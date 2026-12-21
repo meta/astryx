@@ -33,10 +33,9 @@
  *     shrinks or grows under the list (the composer growing, the keyboard, a drawer) keeps the newest row visible by
  *     scrolling by the same delta, without animation, in the layout pass that reported it.
  *   - Only the reader moves the "at the latest" state: it changes on user drags and their momentum (and a status-bar
- *     tap, which scrolls to the top), and on the scrolls keyboard focus makes while it is on a view inside the list (a
- *     focused row scrolled into view: a Tab walk up the thread stops following, back on the newest row it follows),
- *     never on the list's own scrolls (an append, a stream step, an inset delta), so following never switches itself
- *     off.
+ *     tap, which scrolls to the top), and on the scrolls keyboard focus makes while it is on a view in the list (a Tab
+ *     walk up the thread stops following; back on the newest row it follows). It never changes on the list's own
+ *     scrolls (an append, a stream step, an inset delta), so following never switches itself off.
  *   - The reader's scroll is never interrupted: while a finger is on the list or the fling it let go with is moving, no
  *     follow scrolls (a size report, a frame or dock change, its settle); a follow passed over is made once the scroll
  *     rests, if the reader is still at the latest. Scrolling commits nothing in React per frame: the short thread's
@@ -82,6 +81,7 @@ import {
   CHAT_LIST_DENSITY_GAP,
   CHAT_LIST_FITS_REVEAL_CAP_MS,
   CHAT_LIST_FRAME_SETTLE_MS,
+  CHAT_LIST_OWN_SCROLL_MS,
   CHAT_LIST_INITIAL_TAIL,
   CHAT_LIST_REST_QUIET_MS,
   CHAT_LIST_OPEN_WINDOW,
@@ -430,13 +430,12 @@ export function ChatMessageList({
   // move between the rows) change it.
   const isAtLatest = React.useRef(true);
   const userScrolling = React.useRef(false);
-  // Keyboard focus is on a view inside the list (a hardware keyboard or switch access moving through the rows; focus
-  // events bubble from every view). The scroll view scrolls a focused row into view itself, with no drag around it: that
-  // scroll is the reader's, and it judges "at the latest" as a drag does. Without it a focus walk up the thread left the
-  // list "at the latest", and the next size report (the rows rendering above as the focus went up) pinned the end, with
-  // the focused row scrolled away (Android, Tab and Shift+Tab through a thread). A focus back on the newest row follows
-  // again. Outside the list (the composer focused), the list's own scrolls and the keyboard's keep their rules.
+  // Keyboard focus is on a view in the list. Focus events bubble from every row. The scroll view scrolls a focused row
+  // into view with no drag. That scroll is the reader's, so it judges "at the latest" as a drag does. The list's own
+  // follow scrolls judge nothing (`ownScrollAt`). With the focus outside the list, no scroll without a drag judges.
   const focusInside = React.useRef(false);
+  // When the list last started its own scroll to the end, or null when none is in flight.
+  const ownScrollAt = React.useRef<number | null>(null);
   const onFocusInside = React.useCallback(() => {
     focusInside.current = true;
   }, []);
@@ -469,6 +468,19 @@ export function ChatMessageList({
     setWindowed(true);
   }, []);
   const lastOffset = React.useRef<number | null>(null);
+  // Whether a scroll event belongs to the list's own scroll to the end. An animated follow sends an event per frame
+  // short of the end. The scroll is done when an event reaches the end or the time is over.
+  const ownScrollInFlight = React.useCallback((event: NativeScrollEvent) => {
+    const at = ownScrollAt.current;
+    if (at === null) {
+      return false;
+    }
+    if (isAtEnd(event, 1) || Date.now() - at > CHAT_LIST_OWN_SCROLL_MS) {
+      ownScrollAt.current = null;
+      return isAtEnd(event, 1);
+    }
+    return true;
+  }, []);
   const lastInsetBottom = React.useRef(0);
   const onScroll = React.useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -513,15 +525,22 @@ export function ChatMessageList({
         }
       }
       if (!userScrolling.current) {
-        // A scroll the keyboard focus made (a row scrolled into view) is the reader's; the list's own are not.
-        if (focusInside.current && shown.current) {
+        // Read first: an event at the end closes the list's own scroll whatever the focus does.
+        const own = ownScrollInFlight(event.nativeEvent);
+        if (focusInside.current && shown.current && !own) {
           setAtLatest(isAtEnd(event.nativeEvent));
         }
         return;
       }
       setAtLatest(isAtEnd(event.nativeEvent));
     },
-    [layout?.overlay, reveal, setAtLatest, updateVisibleHeight],
+    [
+      layout?.overlay,
+      ownScrollInFlight,
+      reveal,
+      setAtLatest,
+      updateVisibleHeight,
+    ],
   );
   const onScrollEnd = React.useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -635,6 +654,7 @@ export function ChatMessageList({
         }
         return;
       }
+      ownScrollAt.current = Date.now();
       if (layout?.overlay) {
         // Under the overlaid dock the end includes the dock's native bottom inset, which only the scroll view knows:
         // its own scrollToEnd (the live content size plus the inset, no cell metrics).

@@ -539,6 +539,8 @@ describe('ChatMessageList', () => {
     );
     const {tree, list, calls} = mountList(view(['a', 'b']));
     reveal(list);
+    // The mount's pin lands at the end (its scroll event).
+    ownScroll(list(), 500);
     calls.length = 0;
     // Focus walks up the thread: the scroll view scrolls the focused row into view (no drag). The rows rendering above
     // report sizes: nothing pins the end under the focused row, and an append lights the button instead of following.
@@ -564,6 +566,43 @@ describe('ChatMessageList', () => {
     act(() => tree.update(themedElement(view(['a', 'b', 'c', 'd', 'e']))));
     contentSized(list(), 1340);
     expect(calls).toEqual([{offset: 840, animated: true}]);
+  });
+
+  it("keyboard focus on the newest row: the list's own animated follow to a new message keeps following, frame by frame, and a reply streaming in during it is followed too", () => {
+    const view = (texts: string[], streaming = false) => (
+      <ChatMessageList isStreaming={streaming}>
+        {texts.map((text, i) => (
+          <Row key={i} id={String(i)} text={text} />
+        ))}
+      </ChatMessageList>
+    );
+    const {tree, list, calls} = mountList(view(['a', 'b']));
+    reveal(list);
+    calls.length = 0;
+    act(() => list().props.onFocus({nativeEvent: {}}));
+    // A new message: the follow is animated; its first frames are short of the new end (600).
+    act(() => tree.update(themedElement(view(['a', 'b', 'c']))));
+    contentSized(list(), 1100);
+    expect(calls).toEqual([{offset: 600, animated: true}]);
+    ownScroll(list(), 520, 1100);
+    // The reply streams in during the scroll: each size report is followed.
+    act(() => tree.update(themedElement(view(['a', 'b', 'c d'], true))));
+    contentSized(list(), 1140);
+    contentSized(list(), 1180);
+    expect(calls).toEqual([
+      {offset: 600, animated: true},
+      {offset: 640, animated: false},
+      {offset: 680, animated: false},
+    ]);
+    // Landed at the end; a focus scroll after that, away from the end, is the reader's again.
+    ownScroll(list(), 680, 1180);
+    act(() => jest.advanceTimersByTime(1000));
+    calls.length = 0;
+    ownScroll(list(), 100, 1180);
+    act(() => tree.update(themedElement(view(['a', 'b', 'c d', 'e']))));
+    contentSized(list(), 1280);
+    act(() => jest.runOnlyPendingTimers());
+    expect(calls).toEqual([]);
   });
 
   it('a thread is settled at the reveal: its first append is followed and load-older is armed with no further size change; emptied, it mounts tail-first again', async () => {
