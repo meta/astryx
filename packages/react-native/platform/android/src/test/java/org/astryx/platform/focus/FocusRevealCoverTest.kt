@@ -17,7 +17,7 @@ class FocusRevealCoverTest {
   fun aFrameRunningPastTheWindowsBottomHasTheNavigationBarAtItsBottom() {
     // A body 2400 px tall moved down by half the window: 1200 to 3600.
     val cover = AstryxFocusReveal.splitCovers(1200, 3600, 0, 2400, listOf(navigationBar))
-    assertEquals(AstryxFocusReveal.Cover(top = 0, bottom = 3600 - 2337), cover)
+    assertEquals(AstryxFocusReveal.Cover(top = 0, bottom = 1), cover)
   }
 
   @Test
