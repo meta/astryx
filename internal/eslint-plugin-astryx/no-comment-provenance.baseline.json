@@ -947,15 +947,6 @@
     "spec:AST-105"
   ],
   "packages/core/src/Text/text.stylex.ts": ["FR3", "spec quote"],
-  "packages/core/src/TextArea/TextArea.tsx": [
-    "FR2",
-    "FR8",
-    "INV16",
-    "architecture:react-component-runtime",
-    "spec:AST-085",
-    "spec:AST-085",
-    "spec:AST-086"
-  ],
   "packages/core/src/TextInput/TextInput.tsx": [
     "#6082",
     "FR2",
