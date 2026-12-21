@@ -82,7 +82,6 @@ const privateAttributeBaseline = JSON.parse(
   ),
 );
 
-
 // The internal plugin is plain untyped JS (kept out of the lint/type surface),
 // so its inferred shape doesn't satisfy ESLint's strict `Plugin` type. One
 // localized assertion here keeps every `plugins` entry below type-checked.

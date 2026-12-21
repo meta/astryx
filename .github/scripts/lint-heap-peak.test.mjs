@@ -4,8 +4,8 @@
  * @file Contract: the Lint job records the heap each ESLint process peaked at,
  *   shows it, and warns before it runs out.
  *
- * The full ESLint pass and the comment-provenance check load core's
- * TypeScript program, which grows with core. A preload records each Node
+ * The full ESLint pass loads core's TypeScript program, which grows with
+ * core. A preload records each Node
  * process's peak heap; a report step names the largest share of its heap
  * limit in the job summary and warns at 80%. It never fails the job.
  */
@@ -261,11 +261,7 @@ describe('the Lint job', () => {
   it('preloads the recorder into every step that runs ESLint, and reports after them without failing', () => {
     const preload =
       '--import=${{ github.workspace }}/.github/scripts/lint-heap-peak.mjs';
-    for (const name of [
-      'Check the comment-provenance baseline',
-      'Run ESLint',
-      'Run ESLint on changed docsite files',
-    ]) {
+    for (const name of ['Run ESLint', 'Run ESLint on changed docsite files']) {
       expect(step(name).env.NODE_OPTIONS, name).toBe(
         `--max-old-space-size=6144 ${preload}`,
       );
