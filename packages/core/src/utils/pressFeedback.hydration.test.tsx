@@ -21,6 +21,10 @@ function Late(): ReactNode {
   return <Button label="Save" onClick={() => {}} />;
 }
 
+// React's private keys and markers that isAwaitingHydration reads.
+const UPGRADE_GUARD =
+  'If a React upgrade broke this (__reactProps$, __reactContainer$, __reactFiber$ or the Suspense markers), update isAwaitingHydration in utils/pressFeedback.ts';
+
 const page = (content: ReactNode) => (
   <main>
     <Button label="Menu" onClick={() => {}} />
@@ -99,10 +103,7 @@ describe('press feedback during partial hydration (AST-013 FR9)', () => {
     // hydrates.
     const [menu, save] = container.querySelectorAll('button');
     fingerDown(save);
-    expect(
-      save,
-      'If a React upgrade broke this, update isAwaitingHydration in utils/pressFeedback.ts',
-    ).not.toHaveAttribute(PRESSED_ATTRIBUTE);
+    expect(save, UPGRADE_GUARD).not.toHaveAttribute(PRESSED_ATTRIBUTE);
 
     // The boundary's code arrives during the press, and it hydrates.
     await act(async () => {
@@ -117,10 +118,7 @@ describe('press feedback during partial hydration (AST-013 FR9)', () => {
 
     // A surface React has hydrated still paints a finger's press at once.
     fingerDown(menu);
-    expect(
-      menu,
-      'If a React upgrade broke this, update isAwaitingHydration in utils/pressFeedback.ts',
-    ).toHaveAttribute(PRESSED_ATTRIBUTE, 'on');
+    expect(menu, UPGRADE_GUARD).toHaveAttribute(PRESSED_ATTRIBUTE, 'on');
     fingerUp(menu);
   });
 });
@@ -145,10 +143,7 @@ describe('press feedback on a root with no hydrated element around the surface',
     });
     const [, save] = container.querySelectorAll('button');
     fingerDown(save);
-    expect(
-      save,
-      'If a React upgrade broke this, update isAwaitingHydration in utils/pressFeedback.ts',
-    ).not.toHaveAttribute(PRESSED_ATTRIBUTE);
+    expect(save, UPGRADE_GUARD).not.toHaveAttribute(PRESSED_ATTRIBUTE);
     fingerUp(save);
   });
 
@@ -173,10 +168,7 @@ describe('press feedback on a root with no hydrated element around the surface',
     });
     const save = container.querySelector('button')!;
     fingerDown(save);
-    expect(
-      save,
-      'If a React upgrade broke this, update isAwaitingHydration in utils/pressFeedback.ts',
-    ).not.toHaveAttribute(PRESSED_ATTRIBUTE);
+    expect(save, UPGRADE_GUARD).not.toHaveAttribute(PRESSED_ATTRIBUTE);
     fingerUp(save);
   });
 
@@ -194,10 +186,7 @@ describe('press feedback on a root with no hydrated element around the surface',
       // React hydrates the root after this callback; the press lands first.
       root = hydrateRoot(container, early);
       fingerDown(button);
-      expect(
-        button,
-        'If a React upgrade broke this, update isAwaitingHydration in utils/pressFeedback.ts',
-      ).not.toHaveAttribute(PRESSED_ATTRIBUTE);
+      expect(button, UPGRADE_GUARD).not.toHaveAttribute(PRESSED_ATTRIBUTE);
       fingerUp(button);
     });
     fingerDown(button);
@@ -292,15 +281,87 @@ describe('press feedback on a root with no hydrated element around the surface',
         </html>,
       );
       fingerDown(button);
-      expect(
-        button,
-        'If a React upgrade broke this, update isAwaitingHydration in utils/pressFeedback.ts',
-      ).not.toHaveAttribute(PRESSED_ATTRIBUTE);
+      expect(button, UPGRADE_GUARD).not.toHaveAttribute(PRESSED_ATTRIBUTE);
       fingerUp(button);
     });
     fingerDown(button);
     expect(button).toHaveAttribute(PRESSED_ATTRIBUTE, 'on');
     fingerUp(button);
+  });
+
+  it('paints markup React did not render beside a hydrated boundary', async () => {
+    const container = document.createElement('div');
+    container.innerHTML = renderToString(page(<Late />));
+    document.body.append(container);
+    await act(async () => {
+      root = hydrateRoot(container, page(<Late />));
+    });
+    const [, save] = container.querySelectorAll('button');
+    // Placed inside the hydrated boundary's markers.
+    const added = document.createElement('button');
+    added.type = 'button';
+    added.setAttribute('data-astryx-pressable', '');
+    save.after(added);
+    fingerDown(added);
+    expect(added).toHaveAttribute(PRESSED_ATTRIBUTE, 'on');
+    fingerUp(added);
+  });
+
+  it('paints markup after a Suspense-looking comment that React did not render', () => {
+    const container = document.createElement('div');
+    document.body.append(container);
+    act(() =>
+      helperRoot(container).render(
+        <>
+          <Button label="Menu" onClick={() => {}} />
+          <div
+            // eslint-disable-next-line @eslint-react/dom-no-dangerously-set-innerhtml -- the case under test is fixed markup React does not render
+            dangerouslySetInnerHTML={{
+              __html:
+                '<!--$--><button type="button" data-astryx-pressable="">Inner</button><!--/$-->',
+            }}
+          />
+        </>,
+      ),
+    );
+    const inner = [...container.querySelectorAll('button')].find(
+      button => button.textContent === 'Inner',
+    )!;
+    fingerDown(inner);
+    expect(inner).toHaveAttribute(PRESSED_ATTRIBUTE, 'on');
+    fingerUp(inner);
+  });
+
+  it('paints no surface in a server-complete boundary that has not hydrated, also inside another one', async () => {
+    const Outer = (): ReactNode => (
+      <Suspense fallback={null}>
+        <Late />
+      </Suspense>
+    );
+    const container = document.createElement('div');
+    // Server markup: <!--$--><!--$--><button>Save</button><!--/$--><!--/$-->
+    container.innerHTML = renderToString(page(<Outer />));
+    document.body.append(container);
+    let deliver: () => void = () => {};
+    const OuterCode = lazy(
+      async () =>
+        new Promise<{default: () => ReactNode}>(resolve => {
+          deliver = () => resolve({default: Outer});
+        }),
+    );
+    await act(async () => {
+      root = hydrateRoot(container, page(<OuterCode />));
+    });
+    const [, save] = container.querySelectorAll('button');
+    fingerDown(save);
+    expect(save, UPGRADE_GUARD).not.toHaveAttribute(PRESSED_ATTRIBUTE);
+    fingerUp(save);
+    await act(async () => {
+      deliver();
+    });
+    fingerDown(save);
+    expect(save).toHaveAttribute(PRESSED_ATTRIBUTE, 'on');
+    fingerUp(save);
   });
 
   it('paints a surface placed in a container whose root has unmounted', () => {

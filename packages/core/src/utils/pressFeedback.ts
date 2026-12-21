@@ -440,6 +440,7 @@ function isLiveSurface(element: Element | null): element is HTMLElement {
 
 const REACT_PROPS_KEY = '__reactProps$';
 const REACT_CONTAINER_KEY = '__reactContainer$';
+const REACT_FIBER_KEY = '__reactFiber$';
 
 /**
  * Whether React has not hydrated the element yet. An attribute written on it
@@ -451,10 +452,11 @@ const REACT_CONTAINER_KEY = '__reactContainer$';
  * with `__reactContainer$`. It sets that key to null when the root unmounts.
  *
  * An element without props waits for hydration in two cases. Its nearest
- * React-rendered ancestor or root container holds it inside open Suspense or
- * Activity markers. Or its nearest root container belongs to a root that has
- * not hydrated yet. Other markup paints: `dangerouslySetInnerHTML` content, a
- * node a ref appends, markup in an unmounted root, and markup outside React.
+ * React-rendered ancestor or root container holds it inside a Suspense or
+ * Activity boundary that React has not hydrated yet. Or its nearest root
+ * container belongs to a root that has not hydrated yet. Other markup paints:
+ * `dangerouslySetInnerHTML` content, a node a ref appends, markup in an
+ * unmounted root, and markup outside React.
  */
 function isAwaitingHydration(element: Element): boolean {
   if (reactValueOf(element, REACT_PROPS_KEY) != null) {
@@ -471,11 +473,11 @@ function isAwaitingHydration(element: Element): boolean {
       const rootFiber = reactValueOf(ancestor, REACT_CONTAINER_KEY);
       return (
         rootFiber != null &&
-        (isInsideBoundaryMarkers(child) || isRootDehydrated(rootFiber))
+        (isInsideDehydratedBoundary(child) || isRootDehydrated(rootFiber))
       );
     }
     if (reactValueOf(ancestor, REACT_PROPS_KEY) != null) {
-      return isInsideBoundaryMarkers(child);
+      return isInsideDehydratedBoundary(child);
     }
     child = ancestor;
   }
@@ -501,10 +503,12 @@ const BOUNDARY_END_MARKERS = new Set(['/$', '/&']);
 const COMMENT_NODE = 8;
 
 /**
- * Whether an open boundary start marker comes before `node` among its
- * siblings. React reads its own server markup the same way.
+ * Whether `node` sits inside a boundary that React has not hydrated yet. The
+ * scan reads the boundary markers before `node`, as React reads its own
+ * server markup. A boundary inside a dehydrated boundary has no fiber yet, so
+ * the scan goes on to the boundaries around it.
  */
-function isInsideBoundaryMarkers(node: Node): boolean {
+function isInsideDehydratedBoundary(node: Node): boolean {
   let depth = 0;
   for (
     let sibling = node.previousSibling;
@@ -514,17 +518,44 @@ function isInsideBoundaryMarkers(node: Node): boolean {
     if (sibling.nodeType !== COMMENT_NODE) {
       continue;
     }
-    const marker = (sibling as Comment).data;
-    if (BOUNDARY_START_MARKERS.has(marker)) {
-      if (depth === 0) {
+    const marker = sibling as Comment;
+    if (BOUNDARY_START_MARKERS.has(marker.data)) {
+      if (depth > 0) {
+        depth--;
+      } else if (isDehydratedBoundaryStart(marker)) {
         return true;
       }
-      depth--;
-    } else if (BOUNDARY_END_MARKERS.has(marker)) {
+    } else if (BOUNDARY_END_MARKERS.has(marker.data)) {
       depth++;
     }
   }
   return false;
+}
+
+type BoundaryFiber = {
+  memoizedState?: {dehydrated?: unknown} | null;
+  alternate?: BoundaryFiber | null;
+};
+
+/**
+ * Whether a start marker opens a boundary that React has not hydrated yet.
+ * React caches the boundary's fiber on the marker when the boundary mounts
+ * dehydrated. That fiber or its alternate is the current one. When the
+ * boundary hydrates, the new current fiber holds no dehydrated state. A
+ * comment that React did not render has no fiber, so it does not count.
+ */
+function isDehydratedBoundaryStart(marker: Comment): boolean {
+  const fiber = reactValueOf(marker, REACT_FIBER_KEY) as
+    BoundaryFiber | null | undefined;
+  return (
+    fiber != null &&
+    holdsDehydratedState(fiber) &&
+    (fiber.alternate == null || holdsDehydratedState(fiber.alternate))
+  );
+}
+
+function holdsDehydratedState(fiber: BoundaryFiber): boolean {
+  return fiber.memoizedState?.dehydrated != null;
 }
 
 /**
