@@ -109,10 +109,10 @@ const DISABLED = ':disabled, [aria-disabled="true"]';
  * The `<input>` types a Space press activates as a button. Browsers hold
  * `:active` on these (and on `<button>`) while Space is down; on a link or a
  * `role="button"` element Space does nothing, so neither paints there. A
- * checkbox or radio is left out: its pressable surface is the row around it,
- * and desktop Chromium and WebKit leave that row at rest for a Space press
- * (only the input matches `:active`), so it paints nothing here either,
- * unless it is a container's own action (isContainerOwnAction).
+ * checkbox or radio is left out. Its pressable surface is the row around it.
+ * Desktop Chromium and WebKit leave that row at rest for a Space press,
+ * because only the input matches `:active`. A container's own action is the
+ * exception (isContainerOwnAction).
  */
 const SPACE_ACTIVATED_INPUT_TYPES: ReadonlySet<string> = new Set([
   'button',
