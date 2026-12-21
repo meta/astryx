@@ -57,9 +57,9 @@ const styles = stylex.create({
       [OWNER_FOCUSED]: focusVars['--focus-outline-offset'],
     },
   },
-  // The same ring for a wrapper that also takes focus itself, such as a row
-  // whose root is a link: it rings while it has keyboard focus, or while its
-  // marked control does.
+  // The same ring for a wrapper that takes focus itself, such as a link-root
+  // row. It rings while it has keyboard focus or while its marked control has
+  // it.
   focusVisibleOrWithinOwner: {
     outlineWidth: {
       default: '0',

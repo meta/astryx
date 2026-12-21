@@ -6,8 +6,9 @@
  * @input The built "a11y/Item link root" story; real Chromium keyboard input
  * @output Browser evidence that a row whose root is the caller's plain anchor,
  *   with no role, draws the shared focus ring on that root under keyboard
- *   focus: enabled, disabled, and while the row's own button has focus. A
- *   mouse press draws no ring
+ *   focus: enabled, disabled, and while the row's own button has focus. Inside
+ *   a card that draws a focus-owner ring, only the link rings. A mouse press
+ *   draws no ring
  * @position Chromium proof for component:Item, with the focus indicator of
  *   spec:AST-085 FR6 and the owning indicator of architecture:interaction-modality
  *   INV3. jsdom resolves no `:focus-visible`, so only a browser shows the ring.
@@ -115,6 +116,24 @@ test('a link-root row draws the shared focus ring while its own button has keybo
   const button = page.getByRole('link', {name: /^Reports/}).getByRole('button');
   await expect(button).toBeFocused();
   expect(await ringOf(page, 'Reports')).toEqual(shared);
+});
+
+test('a link-root row inside a focus-owner card draws the one ring', async ({
+  page,
+}) => {
+  await page.goto(
+    `${storybook.origin}/iframe.html?id=a11y-item-link-root--in-card&viewMode=story&globals=colorMode:light;astryxTheme:neutral`,
+  );
+  await holdMotionStill(page);
+  const shared = await sharedRingIn(page, 'Billing');
+  await tabTo(page, 'Billing');
+  const ringed = await page.evaluate(() =>
+    [...document.querySelectorAll('#storybook-root *')]
+      .filter(el => getComputedStyle(el).outlineStyle !== 'none')
+      .map(el => el.getAttribute('href') ?? el.tagName),
+  );
+  expect(ringed).toEqual(['#billing']);
+  expect(await ringOf(page, 'Billing')).toEqual(shared);
 });
 
 test('a mouse press on a link-root row draws no focus ring', async ({page}) => {

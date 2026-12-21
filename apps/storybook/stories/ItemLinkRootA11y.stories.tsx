@@ -4,13 +4,15 @@
  * @file ItemLinkRootA11y.stories.tsx
  * @input Item rows whose root is a plain anchor passed through `as`
  * @output Browser fixtures for the focus ring on a link-root row: enabled,
- *   disabled, and with an `onClick`, which also renders the row's own button
+ *   disabled, with an `onClick`, which also renders the row's own button, and
+ *   as the direct child of a card that draws a focus-owner ring
  * @position Fixtures for ItemLinkRootFocusRing.a11y.chromium.spec.ts; not a
  *   usage example
  */
 
 import type {ComponentPropsWithRef} from 'react';
 import type {Meta, StoryObj} from '@storybook/react';
+import {ClickableCard} from '@astryxdesign/core/ClickableCard';
 import {Item} from '@astryxdesign/core/Item';
 import {Stack} from '@astryxdesign/core/Layout';
 
@@ -50,5 +52,19 @@ export const Rows: StoryObj = {
         onClick={() => {}}
       />
     </Stack>
+  ),
+};
+
+/** A focus-owner wrapper directly around a link-root row. */
+export const InCard: StoryObj = {
+  render: () => (
+    <ClickableCard label="Open the account" onClick={() => {}}>
+      <Item
+        as={PlainLink}
+        label="Billing"
+        description="Invoices and payment methods"
+        href="#billing"
+      />
+    </ClickableCard>
   ),
 };
