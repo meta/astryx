@@ -44,9 +44,9 @@ minimumReleaseAgeExclude:
 # not workspace pins.
 catalog:
   vite: ^8.4.2
-  '@stylexjs/stylex': ^0.19.1
-  '@stylexjs/babel-plugin': ^0.19.1
-  '@stylexjs/postcss-plugin': ^0.19.1
+  '@stylexjs/stylex': ^0.19.2
+  '@stylexjs/babel-plugin': ^0.19.2
+  '@stylexjs/postcss-plugin': ^0.19.2
   # Keep all four on the same Babel major. Dependabot raised cli (#4067) and
   # preset-react (#3839) to 8.x on their own while core and preset-typescript
   # stayed on 7.x, and 8.x peers on `@babel/core: ^8.0.0` — a combination no
@@ -85,6 +85,15 @@ overrides:
   # each without them.
   '@babel/parser': 7.29.17
   '@babel/types': 7.29.17
+  # One StyleX copy in the workspace: Core's `@stylexjs/stylex` peer (^0.19.0)
+  # and build's `@stylexjs/babel-plugin`/`unplugin` peers (>=0.18.0) stay as
+  # published (spec:AST-017 FR12), and 0.19.1 already satisfies them, so these
+  # pin every workspace range to the catalog's 0.19.2. Drop them when every
+  # workspace range resolves 0.19.2 without them.
+  '@stylexjs/stylex': 0.19.2
+  '@stylexjs/babel-plugin': 0.19.2
+  '@stylexjs/postcss-plugin': 0.19.2
+  '@stylexjs/unplugin': 0.19.2
 
   # Every entry below is a LIVE security floor, annotated with the dependent that
   # pins the vulnerable version and the condition for deleting it. To re-verify
