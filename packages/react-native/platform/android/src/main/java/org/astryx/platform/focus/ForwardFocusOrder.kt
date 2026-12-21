@@ -72,9 +72,9 @@ internal object ForwardFocusOrder {
   fun install(root: View, owner: View, inScope: (ViewGroup) -> Boolean) {
     val entry =
         installed.getOrPut(root) {
-          val hold = TabHold()
           // The same window path takes the context-menu keys (ContextMenuKey), one state per window.
           val menuKeys = ContextMenuKey.WindowKeys()
+          val hold = TabHold()
           val listener =
               ViewCompat.OnUnhandledKeyEventListenerCompat { view, event ->
                 ((view as? ViewGroup)?.let { onUnhandledKey(it, event, inScope, hold) } ?: false) || menuKeys.handle(view, event)

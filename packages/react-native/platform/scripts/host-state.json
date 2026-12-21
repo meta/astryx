@@ -277,7 +277,7 @@
       "file": "android/src/main/java/org/astryx/platform/focus/ForwardFocusOrder.kt",
       "symbol": "installed",
       "scope": "process",
-      "reason": "The window roots with the key listener on (Tab and the context-menu keys; weakly held; the listener holds no view and reads the root it is called with), each with the stack screens that asked for it (weakly held), so a window gets one listener and loses it with its last screen. No runtime data."
+      "reason": "The window roots with the key listener on (weakly held keys; the listener reads the root it is called with, and no entry holds a view), each with the stack screens that asked for it (weakly held), so a window gets one listener and loses it, with its entry, when its last screen uninstalls it. No runtime data."
     },
     {
       "file": "android/src/main/java/org/astryx/platform/AstryxBackOrder.kt",
