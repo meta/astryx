@@ -108,6 +108,7 @@ import {useInspectable} from '../platform/inspect/InspectProvider';
 import {pressHandler} from '../internal/pressProps';
 import {withInspectRef} from '../platform/inspect/registry';
 import {reportUnknownProps} from '../../platform/src/warnings';
+import {screenReaderElementProps} from '../internal/screenReaderElement';
 
 export type ItemProps = ItemCoreProps & RNBaseProps;
 
@@ -736,7 +737,7 @@ function staticElementProps(
   stateLabel: string | undefined,
 ) {
   return {
-    accessible: true,
+    ...screenReaderElementProps(),
     accessibilityLabel: name,
     accessibilityState: {
       selected: isSelected,

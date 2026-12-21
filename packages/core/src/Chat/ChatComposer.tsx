@@ -297,6 +297,11 @@ const styles = stylex.create({
     },
     outlineOffset: {default: null, '@media (forced-colors: active)': '-1px'},
   },
+  // Keyboard focus in the editor shows the shared ring. The flat body drops
+  // its inset ring, so one ring shows.
+  flatKeyboardFocus: {
+    boxShadow: 'none',
+  },
   compact: {
     // Override the padding var (not the `padding` property) so both the base
     // body padding and the border-inset calc in elevationStyles.none pick up
@@ -315,9 +320,10 @@ const styles = stylex.create({
 //   border is drawn *inside* the padding — its width is subtracted from every
 //   side (like Card) so total inset (border + padding) equals the elevated
 //   case and content geometry is unchanged. Border color, hover, and focus
-//   states mirror TextInput (shared `inputWrapperStyles.base` treatment):
-//   the control edge at rest → accent on focus-within, with the same inset
-//   shadow rings on hover and focus.
+//   states mirror TextInput (shared `inputWrapperStyles.base` treatment).
+//   The control edge goes from its rest color to accent on focus-within,
+//   with the same inset shadow rings on hover and pointer focus. Keyboard
+//   focus in the editor shows the shared ring instead of the inset focus ring.
 const elevationStyles = stylex.create({
   low: {
     boxShadow: {
@@ -583,6 +589,9 @@ export function ChatComposer(props: ChatComposerProps) {
             inputWrapperStyles.textField,
             elevationStyles[elevation],
             hasKeyboardEditorFocus && focusOutlineStyles.focusWithin,
+            hasKeyboardEditorFocus &&
+              elevation === 'none' &&
+              styles.flatKeyboardFocus,
             density === 'compact' && styles.compact,
             xstyle,
           )}>

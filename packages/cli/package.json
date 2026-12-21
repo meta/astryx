@@ -164,6 +164,6 @@
     "@stylexjs/stylex": "catalog:",
     "@types/babel__core": "^7.20.5",
     "lucide-react": "^1.66.0",
-    "recharts": "^3.10.1"
+    "recharts": "^3.11.3"
   }
 }
