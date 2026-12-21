@@ -13,13 +13,14 @@
 //
 // Focus: React Native's views have no way for JavaScript to give one the keyboard focus, and the menu draws in a layer
 // above the screen, after it in the focus order. So after the action, on each frame until it has drawn (for up to
-// MENU_WAIT_MS),
-// the first focusable view that was not in the window before the key takes the focus: the menu's first row. The menu is
-// the outermost new view around that row (below a host that is always there, such as a LayerProvider's layer host) (a sub-menu's rows replace its rows inside it; when the focused row hides, its first row on
-// screen takes the focus). When the menu closes and the focus was still in it (the window then has no focus, or gives it to its first focusable view),
-// the control the key opened it from takes the focus back, if it is still on screen. Focus that a person moved out of
-// the open menu stays where they put it. Touch mode is left alone. Escape and Back close the menu through the back
-// path the menu already listens to (Escape falls back to Back in Android's key map; in a Modal's window, AstryxDialogBack).
+// MENU_WAIT_MS), the first focusable view that was not in the window before the key takes the focus: the menu's first
+// row. The menu is the outermost new view around that row, below a host that is always there (a LayerProvider's layer
+// host); a drilled-in sub-menu's rows replace its rows inside it, and a flyout sub-menu the focus enters counts as part
+// of it. When the menu closes and the focus was still in it (the window then has no focus, or gives it to its first
+// focusable view), the control the key opened it from takes the focus back, if it is still on screen. Focus that a
+// person moved out of the open menu stays where they put it. Touch mode is left alone. Back closes the menu through the
+// back path the menu already listens to, and so does Escape where Escape reaches that path: in the generated shell's
+// activity (AstryxDialogBack's main-window Escape) and in a Modal's window (AstryxDialogBack).
 //
 // Installed with ForwardFocusOrder's listener: one per window that holds a stack screen, for the keys no view in the
 // window handled, so a Menu key or Shift+F10 that a control (a text field) handles stays with that control. Emulator
