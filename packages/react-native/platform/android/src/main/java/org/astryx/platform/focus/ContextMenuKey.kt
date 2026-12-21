@@ -145,10 +145,18 @@ internal object ContextMenuKey {
       private var groupsBefore: Set<View>?,
   ) : Choreographer.FrameCallback, ViewTreeObserver.OnGlobalFocusChangeListener {
     private val deadline = SystemClock.uptimeMillis() + MENU_WAIT_MS
-    /** The menu's layer: the outermost new view around its first row (a sub-menu's rows replace that row inside it). */
-    private var menu: View? = null
+    /**
+     * The menu's layers: the outermost new view around its first row (a drilled-in sub-menu's rows replace that row
+     * inside it), then each layer the same host gains while the menu is open that the focus enters (a flyout sub-menu).
+     */
+    private val layers = ArrayList<View>()
+    /** The host the menu's layer opened in, and the views it held when the menu drew. */
+    private var host: ViewGroup? = null
+    private var hostBefore: Set<View> = emptySet()
     /** The view in the menu that last had the focus (the window may report the old focus as null). */
     private var lastInMenu: WeakReference<View>? = null
+    /** The rows a sub-menu opened from, newest last: one of them takes the focus back when its sub-menu goes. */
+    private val openedFrom = ArrayList<WeakReference<View>>()
 
     fun start() = Choreographer.getInstance().postFrameCallback(this)
 
@@ -161,7 +169,11 @@ internal object ContextMenuKey {
         return
       }
       val first = fresh.first()
-      menu = layerOf(first, root)
+      val layer = layerOf(first, root)
+      layers.add(layer)
+      host = layer.parent as? ViewGroup
+      // The host's other views now came before the menu or with it (a dismiss shield); a flyout comes later.
+      hostBefore = host?.let { h -> (0 until h.childCount).map { h.getChildAt(it) }.filterTo(identitySet()) { it !== layer } }.orEmpty()
       drop()
       if (!first.requestFocus()) return
       lastInMenu = WeakReference(first)
@@ -188,23 +200,49 @@ internal object ContextMenuKey {
       groupsBefore = null
     }
 
+    /** The menu layer [view] is in: a layer already known, or a new view the host gained while the menu is open. */
+    private fun layerHolding(view: View): View? {
+      layers.firstOrNull { isInside(view, it) }?.let { return it }
+      val h = host ?: return null
+      var child: View = view
+      while (true) {
+        val parent = child.parent as? View ?: return null
+        if (parent === h) break
+        child = parent
+      }
+      if (child in hostBefore) return null
+      layers.add(child)
+      return child
+    }
+
+    private fun shown(view: View) = view.isAttachedToWindow && view.isShown
+
     override fun onGlobalFocusChanged(oldFocus: View?, newFocus: View?) {
-      val layer = menu ?: return
-      if (newFocus != null && isInside(newFocus, layer)) {
-        lastInMenu = WeakReference(newFocus)
-        return
+      if (layers.isEmpty()) return
+      if (newFocus != null) {
+        val into = layerHolding(newFocus)
+        if (into != null) {
+          // Into a flyout sub-menu (another layer) from a row: that row takes the focus back when the flyout goes.
+          val from = oldFocus ?: lastInMenu?.get()
+          if (from != null && layers.firstOrNull { isInside(from, it) }.let { it != null && it !== into }) openedFrom.add(WeakReference(from))
+          lastInMenu = WeakReference(newFocus)
+          return
+        }
       }
       val root = window.get()
-      val open = layer.isAttachedToWindow && layer.isShown
-      val rowHid = listOfNotNull(oldFocus, lastInMenu?.get()).any { isInside(it, layer) && !it.isShown }
-      val rowGone = listOfNotNull(oldFocus, lastInMenu?.get()).any { !it.isAttachedToWindow }
+      val open = layers.any { shown(it) }
+      val last = lastInMenu?.get()
+      val rowHid = listOfNotNull(oldFocus, last).any { row -> layers.any { isInside(row, it) } && row.isAttachedToWindow && !row.isShown }
+      val rowGone = listOfNotNull(oldFocus, last).any { !it.isAttachedToWindow }
       if (open && (oldFocus == null || rowHid || rowGone)) {
         // The focus was taken from the menu's row (it hid or went) and the window gave it to its first view: not the
-        // person's move. Decided after the mount batch: while the layer shows a row (a sub-menu opened, or the person
-        // went back from one), its first row on screen takes the focus; a closing menu removes its rows before its
-        // layer, and then only a scroll container is left, so the trigger takes it.
-        layer.post {
-          val row = if (layer.isAttachedToWindow && layer.isShown) firstShownRow(layer) else null
+        // person's move. A row that hid opened a drilled-in sub-menu: it takes the focus back when that level goes.
+        // Decided after the mount batch: while a layer shows a row, the row a gone sub-menu opened from takes the
+        // focus, else the newest layer's first row on screen; a closing menu removes its rows before its layers, and
+        // then only scroll containers are left, so the trigger takes it.
+        if (last != null && last.isAttachedToWindow && !last.isShown) openedFrom.add(WeakReference(last))
+        root?.post {
+          val row = nextRow()
           if (row == null || !row.requestFocus()) {
             stop(window.get())
             giveBack()
@@ -230,14 +268,30 @@ internal object ContextMenuKey {
       }
     }
 
+    /** The row to focus while the menu stays open: the newest row a sub-menu opened from, else a layer's first row. */
+    private fun nextRow(): View? {
+      openedFrom.removeAll { it.get()?.isAttachedToWindow != true }
+      openedFrom.lastOrNull { it.get()?.let(::shown) == true }?.get()?.let { row ->
+        openedFrom.removeAll { it.get() === row }
+        return row
+      }
+      return layers.asReversed().filter { shown(it) }.firstNotNullOfOrNull { firstShownRow(it) }
+    }
+
     private fun stop(root: View?) {
       root?.viewTreeObserver?.takeIf { it.isAlive }?.removeOnGlobalFocusChangeListener(this)
+      layers.clear()
+      openedFrom.clear()
+      host = null
+      hostBefore = emptySet()
     }
   }
 
+  private fun identitySet(): MutableSet<View> = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<View, Boolean>())
+
   /** Every view group in [window] (by identity), the window's root included. */
   private fun groupsOf(window: View): Set<View> {
-    val out = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<View, Boolean>())
+    val out = identitySet()
     val stack = ArrayDeque<View>().apply { add(window) }
     while (stack.isNotEmpty()) {
       val view = stack.removeLast()

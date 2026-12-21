@@ -251,10 +251,12 @@ internal class ContextMenuKeyTest {
   }
 
   @Test
-  fun goingBackFromASubMenuKeepsTheFocusInTheMenu() {
+  fun goingBackFromASubMenuGivesTheFocusToTheRowItOpenedFrom() {
     focusBubble()
     press(KeyEvent.KEYCODE_MENU)
     waitForFocus(firstMenuRow(), "the menu's first row has the focus")
+    val opener = menuRows[1]
+    instrumentation.runOnMainSync { assertTrue(opener.requestFocus()) }
     lateinit var subRow: View
     instrumentation.runOnMainSync {
       subRow = View(activity).apply { isFocusable = true }
@@ -267,9 +269,61 @@ internal class ContextMenuKeyTest {
       menu!!.removeView(subRow)
       for (row in menuRows) row.visibility = View.VISIBLE
     }
-    waitForFocus(menuRows.first(), "the menu's first row has the focus again after going back")
+    waitForFocus(opener, "the row the sub-menu opened from has the focus again after going back")
     SystemClock.sleep(200)
-    assertSame("the focus stays in the open menu", menuRows.first(), focused())
+    assertSame("the focus stays in the open menu", opener, focused())
+    closeMenu()
+    waitForFocus(bubble, "the bubble has the focus back after the menu closed")
+  }
+
+  /** A flyout sub-menu: its own layer beside the menu in the layer host, with one row; null while closed. */
+  private var flyout: ViewGroup? = null
+
+  private fun openFlyout(): View {
+    lateinit var row: View
+    instrumentation.runOnMainSync {
+      val layer = FrameLayout(activity)
+      row = View(activity).apply { isFocusable = true }
+      layer.addView(row, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ROW_PX))
+      layerHost.addView(layer, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ROW_PX).apply { topMargin = 6 * ROW_PX })
+      flyout = layer
+      assertTrue(row.requestFocus())
+    }
+    instrumentation.waitForIdleSync()
+    return row
+  }
+
+  @Test
+  fun aFlyoutSubMenuIsPartOfTheMenuAndClosingAllGivesTheFocusBack() {
+    focusBubble()
+    press(KeyEvent.KEYCODE_MENU)
+    waitForFocus(firstMenuRow(), "the menu's first row has the focus")
+    val flyRow = openFlyout()
+    SystemClock.sleep(200)
+    assertSame("the flyout's row keeps the focus", flyRow, focused())
+    // Escape or Back closes the whole menu, the flyout included.
+    instrumentation.runOnMainSync {
+      flyout?.let { layerHost.removeView(it) }
+      flyout = null
+      menu?.let { layerHost.removeView(it) }
+      menu = null
+    }
+    waitForFocus(bubble, "the bubble has the focus back after the menu and its flyout closed")
+  }
+
+  @Test
+  fun aFlyoutThatClosesAloneGivesTheFocusToItsRow() {
+    focusBubble()
+    press(KeyEvent.KEYCODE_MENU)
+    waitForFocus(firstMenuRow(), "the menu's first row has the focus")
+    val opener = menuRows[1]
+    instrumentation.runOnMainSync { assertTrue(opener.requestFocus()) }
+    openFlyout()
+    instrumentation.runOnMainSync {
+      flyout?.let { layerHost.removeView(it) }
+      flyout = null
+    }
+    waitForFocus(opener, "the row the flyout opened from has the focus again")
     closeMenu()
     waitForFocus(bubble, "the bubble has the focus back after the menu closed")
   }
