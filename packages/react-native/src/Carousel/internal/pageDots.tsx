@@ -240,6 +240,9 @@ export function PageDotsView({
       onPress={(event: GestureResponderEvent) => {
         go(current + tapStep(event.nativeEvent.locationX, rowWidth, a.isRTL));
       }}
+      // An assistive activation has no touch position to pick a side from. It steps forward, as the increment action
+      // does.
+      {...(isDisabled ? null : {onAccessibilityTap: () => go(current + 1)})}
       {...(isDisabled ? {disabled: true} : null)}
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}
