@@ -4,8 +4,9 @@
 
 /**
  * @file TimestampHoverCard.tsx
- * @input Uses React, useHoverCard, a stable trigger ref, IconButton, the theme's
- *   `timestamp-copy` icon slot, formatted lines
+ * @input Uses React, useHoverCard, the shared action-trigger check, a stable
+ *   trigger ref, IconButton, the theme's `timestamp-copy` icon slot, formatted
+ *   lines
  * @output Default-exports the lazily-loaded copyable hover card for Timestamp
  * @position Split out of Timestamp so the overlay (HoverCard) and the copy
  *   affordance's Icon/IconButton load only when a card is actually shown — the
@@ -30,6 +31,7 @@ import type {ReactNode, RefObject} from 'react';
 import {useCallback, useRef} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {useHoverCard} from '../HoverCard/useHoverCard';
+import {isActionTrigger} from '../Layer/useTouchTrigger';
 import {useIsomorphicLayoutEffect} from '../hooks/useIsomorphicLayoutEffect';
 import {ButtonTooltipInNameContext} from '../Button/Button';
 import {IconButton} from '../IconButton/IconButton';
@@ -322,8 +324,7 @@ function CardLines({
  * trailing action column carrying that row's copy button, so buttons align
  * down one column. With a single default line this is a one-row card carrying
  * the full absolute time, copyable. Opens on hover and on keyboard focus (the
- * anchor's tab stop), with a dashed-underline affordance signalling it is
- * interactive.
+ * anchor's tab stop).
  */
 export default function TimestampHoverCard({
   getLines,
@@ -360,10 +361,15 @@ export default function TimestampHoverCard({
     positionRef(trigger);
     interactionRef(trigger);
     // Focus can reach the trigger before this module loads. Open the card
-    // only if the trigger still has focus.
+    // only if the trigger still has focus. A tap or a click on a link also
+    // focuses it, and a tap on a link opens no card, so a link opens the card
+    // here only for keyboard focus.
     if (!didAttachRef.current) {
       didAttachRef.current = true;
-      if (trigger.ownerDocument.activeElement === trigger) {
+      if (
+        trigger.ownerDocument.activeElement === trigger &&
+        (!isActionTrigger(trigger) || trigger.matches(':focus-visible'))
+      ) {
         show();
       }
     }
