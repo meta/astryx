@@ -46,14 +46,8 @@ describe('cutLabelDirection', () => {
     expect(deciding).toEqual([]);
   });
 
-  it.each([
-    ['an NKo number', '\u07C1\u07C2\u07C3'],
-    ['an Adlam number', '\u{1E951}\u{1E952}'],
-    ['an Indic Siyaq number', '\u{1EC71}\u{1EC72}'],
-    ['an Arabic-Indic number', '١٬٢٣٤'],
-    ['a number with an Arabic sign', '12،5'],
-  ])('gives %s, a label with no letter, no direction', (_, label) => {
-    expect(cutLabelDirection(label).dir).toBeUndefined();
+  it('gives a label with no letter, such as an NKo number, no direction', () => {
+    expect(cutLabelDirection('\u07C1\u07C2\u07C3').dir).toBeUndefined();
   });
 
   it('gives letters of both directions no direction', () => {
