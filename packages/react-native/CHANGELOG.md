@@ -12,6 +12,23 @@
   Shift+Tab entering a scroll view from outside it takes its first or last view in sight (on screen and clear of a
   header or bar drawn over it), not a mounted row out of sight; with none in sight, the nearest one. No app change is
   needed.
+- **Android: the Menu key and Shift+F10 open a `ContextMenu` from a hardware keyboard.** A keyboard-only user (no
+  screen reader) could not open a context menu: it opened from a touch hold, from the screen reader's "Show menu"
+  action and from the More button a screen reader adds, and no key opened it. Now, on the focused trigger, the Menu
+  key or Shift+F10 opens the menu against the trigger, as the web's keyboard-opened menu does: the key runs the
+  trigger's "Show menu" action. The popover menu's first row then takes the keyboard focus (a bottom-sheet menu opens
+  in its own window, which this does not reach). Back closes the menu, and so does Escape in the generated shell's
+  activity or a Modal's window, and the trigger, if it is still on screen, takes the focus back; focus that the person
+  moved out of the open menu stays where they put it. It works in a window that holds a stack screen, on a focused
+  element that carries the "Show menu" action (the ContextMenu's single child when it passes accessibility props to
+  its native view: a React Native `Pressable`, `View` or `Text`, the library's `Pressable`, or an app component that
+  does; an interactive `Item` or `ListItem`, a `ClickableCard` or a `SelectableCard` inside it; or an element using
+  `useContextMenuAccessibilityActions`; a library `Button`, `IconButton`, `Link`, `Text`, `CheckboxListItem`,
+  `RadioListItem`, `TableRow` or `SideNavItem` carries none), and only when no view handled the key (a text field
+  keeps its own); a trigger in a window without a stack screen (a Dialog, or a Drawer or BottomSheet with its scrim)
+  gets no key, nor does a ContextMenu whose several children carry no element with the action. Other keys, and a
+  focused control with no context menu, are left alone. iOS is not built (no key opens the menu there). No app change
+  is needed.
 - **Android: a hardware keyboard's Escape on a stack screen in the activity's main window is the same press as
   Back.** Escape already went back one level inside a Modal's window, but on a stack screen in the app's main window it
   did nothing while Back went up a level. Now, in the generated shell's activity, an Escape that no view or the activity
