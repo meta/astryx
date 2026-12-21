@@ -12,6 +12,9 @@
 //   `textAlign: 'left' | 'right'` (logical edges only), `SafeAreaView`, `useColorScheme`, `Platform.OS`,
 //   `I18nManager`, `InteractionManager` (removed from React Native core), `AccessibilityInfo.` (except src/internal/a11y.ts), and no `onPress` in an exported *Props type except
 //   beside `onClick` in the same type (a pressable takes `onClick` or `onPress`, the same press).
+// Everywhere in src outside tests: a library Pressable whose inline `onPress` takes its event names its own
+//   `onAccessibilityTap`. On iOS the Pressable answers an assistive activation with `onPress` and an event that has no
+//   position, so a press that reads a position answers the activation itself.
 // Words (wave-4 merge; outside src/i18n, tests, examples, typecheck files and generated contracts): no batch-local words
 //   file (`words.ts`, or a top-level `*_WORDS`/`*_STRINGS`/`*_LABELS` constant) — words go in src/i18n/strings.ts —
 //   and no English literal in a spoken position: an `accessibilityLabel`/`accessibilityHint`/`aria-label`/
@@ -222,6 +225,25 @@ export function onPressInPublicProps(source) {
     };
     visit(statement);
   }
+  return lines;
+}
+
+/** Lines of a `*Pressable` element whose inline `onPress` function takes a parameter and that names no `onAccessibilityTap`. */
+export function pressEventReadFindings(source) {
+  const lines = [];
+  const visit = node => {
+    if ((ts.isJsxSelfClosingElement(node) || ts.isJsxOpeningElement(node)) && /Pressable$/.test(node.tagName.getText(source))) {
+      const attributes = node.attributes.properties;
+      const onPress = attributes.find(attribute => ts.isJsxAttribute(attribute) && attribute.name.getText(source) === 'onPress');
+      const handler = onPress?.initializer && ts.isJsxExpression(onPress.initializer) ? onPress.initializer.expression : undefined;
+      const readsEvent = handler !== undefined && (ts.isArrowFunction(handler) || ts.isFunctionExpression(handler)) && handler.parameters.length > 0;
+      if (readsEvent && !attributes.some(attribute => attribute.getText(source).includes('onAccessibilityTap'))) {
+        lines.push(source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1);
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
   return lines;
 }
 
@@ -456,6 +478,9 @@ export function checkSourceRules(root = PACKAGE_ROOT) {
     // platform/shrinkToFit.ts sets React Native's shrink prop (banned in components): only Text may use it.
     for (const node of moduleSpecifiers(source)) {
       if (/(^|\/)platform\/shrinkToFit$/.test(node.text) && relative !== 'Text/Text.tsx' && !test) findings.push(`src/${relative}:${source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1}: platform/shrinkToFit is Text's only (hasShrinkToFit)`);
+    }
+    if (tsx && !test) {
+      for (const line of pressEventReadFindings(source)) findings.push(`src/${relative}:${line}: a Pressable whose onPress reads its event names no onAccessibilityTap (an iOS assistive activation has no position)`);
     }
     // Test files drive fakes (AccessibilityInfo) and hold fixture strings; they get the import rule only.
     if (EXEMPT_FOLDERS.includes(folder) || THEME_DEFINITION_FILE.test(relative) || test) return;
