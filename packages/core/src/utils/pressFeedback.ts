@@ -22,7 +22,9 @@
 // costs one attribute write and no React render.
 //
 // Where the primary pointer is fine, the controller ignores the mouse and the
-// keyboard, and CSS `:active` keeps their press. A surface that owns a
+// keyboard, and CSS `:active` keeps their press. A Space press on a
+// container's own action is the exception: a key's `:active` reaches only the
+// focused element, so the controller paints the container. A surface that owns a
 // control's box (pressBox.stylex.ts), as a checkbox or a radio row does, is
 // the exception. There the controller paints a mouse's or a pen's press at
 // once and fades it on release, as it does a finger's. The surface's `:active`
@@ -109,7 +111,8 @@ const DISABLED = ':disabled, [aria-disabled="true"]';
  * `role="button"` element Space does nothing, so neither paints there. A
  * checkbox or radio is left out: its pressable surface is the row around it,
  * and desktop Chromium and WebKit leave that row at rest for a Space press
- * (only the input matches `:active`), so it paints nothing here either.
+ * (only the input matches `:active`), so it paints nothing here either,
+ * unless it is a container's own action (isContainerOwnAction).
  */
 const SPACE_ACTIVATED_INPUT_TYPES: ReadonlySet<string> = new Set([
   'button',
@@ -564,7 +567,6 @@ function buttonSurfaceAt(
   return element;
 }
 
-/** Whether `target` is the own action of the container `surface`. */
 function isOwnActionOf(target: EventTarget | null, surface: Element): boolean {
   return target instanceof Element && pressOwnActionSurface(target) === surface;
 }
@@ -881,8 +883,8 @@ function isContainerOwnAction(target: EventTarget | null): boolean {
 }
 
 /**
- * Space went down on a focused button that is itself a pressable surface.
- * Heard in the BUBBLE phase, after the page's own handlers, so a press the
+ * Space went down on a focused button that is itself a pressable surface, or
+ * on a container's own action. Heard in the BUBBLE phase, after the page's own handlers, so a press the
  * page cancelled (`preventDefault`) paints nothing, exactly as `:active` does
  * not engage for one.
  */
