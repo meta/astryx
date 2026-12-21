@@ -57,7 +57,7 @@ catalog:
   '@babel/preset-typescript': ^7.29.7
   '@testing-library/react': ^16.3.3
   '@testing-library/jest-dom': ^6.6.0
-  prettier: ^3.9.10
+  prettier: ^3.10.2
   esbuild: ^0.28.2
   # The CLI's `experimental export` builds with a native esbuild in this
   # range, the project's own or one beside the CLI, else with this one, which
@@ -75,9 +75,16 @@ overrides:
   # Receipt JavaScript bytes mirror shadcn 4.19.0's transform. Keep its floating
   # parser/printer aligned with the exact runtime pins in packages/cli.
   'shadcn@4.19.0>@babel/core': 7.29.7
-  'shadcn@4.19.0>@babel/parser': 7.29.8
+  'shadcn@4.19.0>@babel/parser': 7.29.17
   'shadcn@4.19.0>@babel/plugin-transform-typescript': 7.29.7
   'shadcn@4.19.0>recast': 0.23.21
+  # The CLI, Core and shadcn reach one @babel/parser and one @babel/types
+  # (apps/docsite/scripts/lockfile-overrides.test.mjs). Keep these equal to
+  # the CLI's `@babel/parser` and `@babel/types` pins; `source-variants.test.mjs`
+  # checks it. Drop them, with that check, when the graph keeps one version of
+  # each without them.
+  '@babel/parser': 7.29.17
+  '@babel/types': 7.29.17
 
   # Every entry below is a LIVE security floor, annotated with the dependent that
   # pins the vulnerable version and the condition for deleting it. To re-verify
