@@ -750,8 +750,8 @@ describe('ChatMessageList', () => {
     act(() => list().props.onFocus({nativeEvent: {}}));
     focusCell(tree, 0);
     ownScroll(list(), 100);
-    focusCell(tree, 1);
     ownScroll(list(), 300);
+    focusCell(tree, 1);
     act(() => list().props.onBlur({nativeEvent: {}}));
     calls.length = 0;
     act(() => tree.update(themedElement(view(['a', 'b', 'c', 'd']))));
