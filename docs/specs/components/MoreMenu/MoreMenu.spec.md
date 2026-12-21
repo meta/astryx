@@ -154,8 +154,9 @@ DropdownMenu's; consumer props are documented in `MoreMenu.doc.mjs`.
 - **AR1 — The anchored trigger is a Menu Button.** In the anchored pointer
   presentation MoreMenu's icon-only trigger meets the APG Menu Button pattern's
   required parts: `button` role, its label as the name, `aria-haspopup="menu"`,
-  `aria-expanded`, `aria-controls`, and Enter or Space opening with focus on the
-  first enabled row. ArrowDown opening on the first and ArrowUp on the last
+  `aria-expanded`, `aria-controls` while the menu is open (a closed trigger
+  names no menu, as `component:DropdownMenu` AR4 states), and Enter or Space
+  opening with focus on the first enabled row. ArrowDown opening on the first and ArrowUp on the last
   enabled row go beyond the pattern's required set and are a named exception
   (`spec:AST-020` FR15), kept because they ship. A pointer open focuses the menu container, and the first
   ArrowDown then moves to the first row. In the bottom-sheet presentation the

@@ -2012,7 +2012,10 @@ function DropdownMenuPopover({
           }}
           aria-haspopup={hasRegions ? 'dialog' : 'menu'}
           aria-expanded={isOpen}
-          aria-controls={hasRegions ? popover.id : menuId}
+          // A closed trigger names no popup.
+          aria-controls={
+            isOpen ? (hasRegions ? popover.id : menuId) : undefined
+          }
           data-testid={testId}
         />
       )}
