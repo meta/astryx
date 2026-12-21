@@ -98,6 +98,12 @@ On a light media surface, accent text and accent icons use the surface's
 accent, `--color-on-light` (`neutral.dark[10]`, `#101314`), at 18.7:1 against a
 white surface. On a dark media surface they keep `neutral.dark[95]`.
 
+`architecture:theme-application` INV8 gap: Gothic's coloured Cards set primary,
+secondary and accent text for their fill but no icon role, so their secondary
+and accent icons take colours chosen for another surface. On the blue Card's
+`#a3b5d6` a secondary icon reads at 1.28:1 and an accent icon at 1.81:1 today;
+under INV8 a dark media surface gives both `--color-on-dark`, at 1.81:1.
+
 ## Build and artifact contract
 
 The package and CLI template carry identical palette requests, generated
