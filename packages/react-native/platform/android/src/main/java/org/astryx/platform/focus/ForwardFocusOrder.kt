@@ -31,7 +31,7 @@
 // app bar, or a wrap from the window's end), Tab goes to its first view in sight in reading order (on screen and clear
 // of the bars drawn over the scroll view, AstryxFocusReveal.inSight: a list mounts rows above what it shows; with none
 // in sight, to the view nearest to it) and Shift+Tab to its last mounted view (the last on screen in a list that clips
-// its rows), which the focus reveal scrolls into sight.
+// its rows), which the focus reveal scrolls into sight unless the scroll view turns focus scrolling off.
 //
 // Reading order: views are grouped into rows, a view joining a row when its vertical range overlaps the row's first
 // view by at least half of the shorter one; rows go by their first view's top edge, and a row by the start edge in the
@@ -175,7 +175,7 @@ internal object ForwardFocusOrder {
       return outside(scroller, direction)?.requestFocus(direction) ?: false
     }
     // Entering a scroll view from outside it (a control before the list, or a wrap from the window's end): its first
-    // view in sight in reading order for Tab, its last view for Shift+Tab.
+    // view in sight in reading order for Tab, its last mounted view for Shift+Tab.
     val entering = scrollersAround(next).filter(inScope).lastOrNull { !isInside(focused, it) } ?: return false
     val order = orderIn(entering, direction, entering.layoutDirection == View.LAYOUT_DIRECTION_RTL, keep)
     val sight = AstryxFocusReveal.inSight(entering)?.let { Frame(it.left, it.top, it.right, it.bottom) }
@@ -191,7 +191,8 @@ internal object ForwardFocusOrder {
    * first. Shift+Tab takes the last one: it enters from a control after the list (a tab bar, a floating button, the
    * window's wrap from its first control), and the rows below the sight come next going back. Skipping them leaves them
    * out of the Shift+Tab walk (a watch page's "Up next" list below the screen). In a list that clips its rows, the last
-   * mounted one is the last on screen. The focus reveal scrolls the view into sight.
+   * mounted one is the last on screen. The focus reveal scrolls the view into sight, unless the scroll view turns
+   * focus scrolling off (`scrollsChildToFocus` false).
    */
   fun entered(frames: List<Frame>, sight: Frame?, direction: Int): Int? {
     if (frames.isEmpty()) return null

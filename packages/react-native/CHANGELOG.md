@@ -2,12 +2,13 @@
 
 ## Unreleased
 
-- **Android: Shift+Tab entering a stack screen's scroll view takes its last view again.** Shift+Tab from a control after
-  the scroll view (a tab bar, a floating button, or the wrap from the window's first control) took the last view on
-  screen, so the views below the screen were left out of the Shift+Tab walk (a watch page's "Up next" list). It now
-  takes the scroll view's last mounted view (the last on screen in a list that clips its rows, such as a FlatList on
-  Android), which the focus reveal scrolls into sight. Tab entering a scroll view still takes the first view on screen.
-  No app change is needed.
+- **Android: Shift+Tab entering a stack screen's scroll view takes its last mounted view again.** Shift+Tab from a
+  control after the scroll view (a tab bar, a floating button, or the wrap from the window's first control) took the
+  last view on screen, so the views below the screen were left out of the Shift+Tab walk (a watch page's "Up next"
+  list). It now takes the scroll view's last mounted view (the last on screen in a list that clips its rows, such as a
+  FlatList on Android), which the focus reveal scrolls into sight (a scroll view with `scrollsChildToFocus={false}` does
+  not scroll for focus, so there the view can stay off screen). Tab entering a scroll view still takes the first view on
+  screen. No app change is needed.
 - **ChatMessageList: a keyboard-focus walk back down the thread follows new messages again.** A walk up the thread with
   Tab or Shift+Tab stops the list following its newest row, as a drag away does. Walking back down, the focus scroll
   that brings the newest row into view can stop short of the list's end, so the list kept not following and a message
