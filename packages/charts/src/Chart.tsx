@@ -41,6 +41,7 @@ import {
   type ChartPointerInput,
 } from './ChartContext';
 import {
+  Heading,
   Text,
   VStack,
   HStack,
@@ -131,6 +132,8 @@ export interface ChartProps extends BaseProps<HTMLDivElement> {
   children?: ReactNode;
   /** Visible chart heading and accessible name for the SVG image. */
   title?: string;
+  /** Heading level and size for the visible title. Ignored without a title. @default 4 */
+  titleHeadingLevel?: 1 | 2 | 3 | 4;
   /** Visible supporting text and accessible description for the SVG image. */
   subtitle?: string;
   /**
@@ -177,6 +180,13 @@ const styles = stylex.create({
     flex: 1,
     minWidth: 0,
     overflow: 'clip',
+  },
+  barEndMeasure: {
+    position: 'absolute',
+    inlineSize: spacingVars['--spacing-4'],
+    blockSize: 0,
+    visibility: 'hidden',
+    pointerEvents: 'none',
   },
   reservedHeight: (height: number) => ({
     height,
@@ -286,6 +296,7 @@ export function Chart({
   interactions,
   children,
   title,
+  titleHeadingLevel = 4,
   subtitle,
   bottomAxisTitle,
   leftAxisTitle,
@@ -438,6 +449,23 @@ export function Chart({
     needsColor[i]._resolvedColor = palette[i % palette.length];
   }
 
+  // CSS resolves the theme token; the scale needs its width in pixels.
+  const [barEndSpacing, setBarEndSpacing] = useState(0);
+  const measureBarEndSpacing = useCallback(
+    (element: HTMLSpanElement | null) => {
+      if (!element) {
+        return;
+      }
+      return observeResize(element, entry => {
+        const width = entry.contentRect?.width;
+        if (width != null && Number.isFinite(width) && width >= 0) {
+          setBarEndSpacing(width);
+        }
+      });
+    },
+    [],
+  );
+
   // ─── Layout pass ──────────────────────────────────────────────────────
   const layout = useMemo(
     () =>
@@ -447,12 +475,34 @@ export function Chart({
         series,
         width: innerWidth,
         height: innerHeight,
+        barEndSpacing,
         yBaseline,
         yDomain,
         xDomain,
       }),
-    [data, xKey, series, innerWidth, innerHeight, yBaseline, yDomain, xDomain],
+    [
+      data,
+      xKey,
+      series,
+      innerWidth,
+      innerHeight,
+      barEndSpacing,
+      yBaseline,
+      yDomain,
+      xDomain,
+    ],
   );
+  const measuresBarEnds =
+    isBandScale(layout.xScale) &&
+    layout.yBandScale == null &&
+    series.some(mark => mark.type === 'bar');
+  const barSpacingMeasure = measuresBarEnds ? (
+    <span
+      aria-hidden="true"
+      ref={measureBarEndSpacing}
+      {...stylex.props(styles.barEndMeasure)}
+    />
+  ) : null;
 
   // Runs after palette assignment and layout, every render, because a theme
   // change moves palette colors without a new series array.
@@ -640,8 +690,9 @@ export function Chart({
           className,
           style,
         )}
-        {...rest}
-      />
+        {...rest}>
+        {barSpacingMeasure}
+      </div>
     );
   }
 
@@ -650,15 +701,16 @@ export function Chart({
       ref={mergedContainerRef}
       {...mergeProps(stylex.props(styles.container, xstyle), className, style)}
       {...rest}>
+      {barSpacingMeasure}
       {(title || subtitle) && (
         <div {...stylex.props(styles.title)}>
           {/* Text in one script reads in its own direction, so punctuation
               stays at its end. Mixed text follows the region. The block
               keeps the region's direction and alignment. */}
           {title && (
-            <Text type="body" weight="semibold" display="block">
+            <Heading level={titleHeadingLevel}>
               <span {...cutTextDirection(title)}>{title}</span>
-            </Text>
+            </Heading>
           )}
           {subtitle && (
             <Text type="supporting" display="block">
