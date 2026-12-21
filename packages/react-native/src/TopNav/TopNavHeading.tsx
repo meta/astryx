@@ -33,6 +33,7 @@ import type {TopNavHeadingCoreProps} from './TopNavHeading.contract';
 import {useTopNavHeadingStyles} from './TopNavHeading.styles';
 import {useComponentOverrides} from '../theme/componentOverrides';
 import {useInspectable} from '../platform/inspect/InspectProvider';
+import {screenReaderElementProps} from '../internal/screenReaderElement';
 
 export type TopNavHeadingProps = TopNavHeadingCoreProps & RNBaseProps;
 
@@ -54,6 +55,15 @@ interface PressProps {
 }
 
 /** One press target of the heading: the whole block, a word line or the chevron. */
+/**
+ * A heading line that is no control: one screen-reader element, and not keyboard-focusable (a Pressable is focusable
+ * unless it says `focusable={false}`).
+ */
+function readOnlyPressProps() {
+  const element = screenReaderElementProps();
+  return element.accessible ? element : {...element, focusable: false};
+}
+
 function HeadingPress({
   part,
   label,
@@ -90,7 +100,7 @@ function HeadingPress({
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}
       {...(isActionable ? {android_ripple: feedback.androidRipple} : null)}
-      accessible
+      {...(isActionable ? {accessible: true} : readOnlyPressProps())}
       accessibilityRole={role}
       accessibilityLabel={composeLabel(strings, [label])}
       {...(isExpanded !== undefined

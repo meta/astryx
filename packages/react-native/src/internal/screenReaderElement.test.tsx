@@ -2,7 +2,8 @@
 
 /**
  * @file src/internal/screenReaderElement.test.tsx
- * @input the read-only library views that are one screen-reader element (an image, a status dot, a words value)
+ * @input the read-only library views that are one screen-reader element (an image, a status, a words value, a row
+ *   with no action)
  * @output their element's props on Android 9 and later and on Android 8.1 and older; a source guard for new ones
  * @position React Native on Android makes an `accessible` view keyboard-focusable: a Tab, arrow-key and D-pad stop.
  *   A read-only element takes `screenReaderElementProps()` instead: from Android 9 (API 28) `screenReaderFocusable`
@@ -17,7 +18,10 @@ import type {ReactTestInstance} from 'react-test-renderer';
 import {renderWithTheme} from '../../test/render';
 import {isHost} from '../../test/tree';
 import {AvatarStatusDot} from '../Avatar/AvatarStatusDot';
+import {AvatarGroupOverflow} from '../AvatarGroup/AvatarGroupOverflow';
 import {Banner} from '../Banner/Banner';
+import {BreadcrumbItem} from '../Breadcrumbs/BreadcrumbItem';
+import {Calendar} from '../Calendar/Calendar';
 import {PageDotsView} from '../Carousel/internal/pageDots';
 import {ChatMessageMetadata} from '../Chat/ChatMessageMetadata';
 import {ChatToolCalls} from '../Chat/ChatToolCalls';
@@ -25,15 +29,30 @@ import {Citation} from '../Citation/Citation';
 import {CommandPaletteEmpty} from '../CommandPalette/CommandPaletteEmpty';
 import {CommandPaletteFooter} from '../CommandPalette/CommandPaletteFooter';
 import {FieldStatus} from '../FieldStatus/FieldStatus';
+import {FileInput} from '../FileInput/FileInput';
 import {Icon} from '../Icon/Icon';
 import {Image} from '../Image/Image';
+import {Item} from '../Item/Item';
 import {Kbd} from '../Kbd/Kbd';
+import {Lightbox} from '../Lightbox/Lightbox';
+import {List} from '../List/List';
+import {ListItem} from '../List/ListItem';
+import {Markdown} from '../Markdown/Markdown';
 import {MetadataListItem} from '../MetadataList/MetadataListItem';
 import {ProgressBar} from '../ProgressBar/ProgressBar';
 import {Spinner} from '../Spinner/Spinner';
 import {StatusDot} from '../StatusDot/StatusDot';
+import {Step} from '../Stepper/Step';
+import {Table} from '../Table/Table';
+import {TableBody} from '../Table/TableBody';
+import {TableCell} from '../Table/TableCell';
+import {TableRow} from '../Table/TableRow';
 import {Thumbnail} from '../Thumbnail/Thumbnail';
+import {Toast} from '../Toast/Toast';
 import {Token} from '../Token/Token';
+import {TopNavHeading} from '../TopNav/TopNavHeading';
+import {TopNavMegaMenuFeaturedCard} from '../TopNav/TopNavMegaMenuFeaturedCard';
+import {TreeList} from '../TreeList/TreeList';
 import {Vector} from '../Vector/Vector';
 import {PlaceholderArt} from './placeholderArt/PlaceholderArt';
 import {StaticPreview} from './staticPreview';
@@ -44,13 +63,20 @@ jest.mock('../CommandPalette/internal/hardwareKeyboard', () => ({
 }));
 
 const SRC = 'https://example.com/a.jpg';
+const noop = () => undefined;
 
-/** How a case finds its element: by its screen-reader name, or by its test id. */
-type Find = {label: string} | {testID: string} | {role: string};
+/** How a case finds its element: by its name, a pattern of its name, its test id, or its role. */
+type Find =
+  {label: string} | {labelMatch: RegExp} | {testID: string} | {role: string};
 
-/** Each read-only view, rendered, and how to find its one element. */
+/** Each read-only view, rendered, and how to find its one element (the first, where a view draws several). */
 const READ_ONLY_VIEWS: ReadonlyArray<[string, () => React.ReactElement, Find]> =
   [
+    [
+      'AvatarGroupOverflow (no press)',
+      () => <AvatarGroupOverflow id="v" count={12} />,
+      {testID: 'v'},
+    ],
     [
       'AvatarStatusDot',
       () => <AvatarStatusDot id="v" label="Online" />,
@@ -60,6 +86,23 @@ const READ_ONLY_VIEWS: ReadonlyArray<[string, () => React.ReactElement, Find]> =
       'Banner (its message)',
       () => <Banner id="b" status="info" title="Hello" />,
       {testID: 'b-message'},
+    ],
+    [
+      'BreadcrumbItem (no link)',
+      () => <BreadcrumbItem id="v">Home</BreadcrumbItem>,
+      {testID: 'v'},
+    ],
+    [
+      'Calendar (a week number)',
+      () => (
+        <Calendar
+          value="2026-03-21"
+          onChange={noop}
+          hasWeekNumbers
+          weekStartsOn={1}
+        />
+      ),
+      {labelMatch: /^Week /},
     ],
     [
       'Carousel page dots (not a control)',
@@ -109,16 +152,80 @@ const READ_ONLY_VIEWS: ReadonlyArray<[string, () => React.ReactElement, Find]> =
       {testID: 'v'},
     ],
     [
+      'FileInput (a file name)',
+      () => (
+        <FileInput
+          id="v"
+          label="Attachment"
+          value={[{name: 'a.pdf', size: 2500, type: 'application/pdf'}]}
+          onChange={noop}
+        />
+      ),
+      {labelMatch: /a\.pdf/},
+    ],
+    [
       'Icon (labelled)',
-      () => <Icon id="v" icon="check" label="Read" />,
-      {label: 'Read'},
+      () => <Icon id="v" icon="check" label="Done" />,
+      {label: 'Done'},
     ],
     [
       'Image',
       () => <Image id="v" src={SRC} alt="A beach" />,
       {label: 'A beach'},
     ],
+    [
+      'Item (a static row, in a List)',
+      () => (
+        <List>
+          <ListItem id="r" label="Inbox" />
+        </List>
+      ),
+      {label: 'Inbox'},
+    ],
     ['Kbd', () => <Kbd id="v" keys="mod+k" />, {testID: 'v'}],
+    [
+      'Lightbox (a picture)',
+      () => (
+        <Lightbox
+          id="v"
+          isOpen
+          onOpenChange={noop}
+          media={[{src: 'a.png', alt: 'A beach'}]}
+        />
+      ),
+      {label: 'A beach'},
+    ],
+    [
+      'Lightbox (a video)',
+      () => (
+        <Lightbox
+          id="v"
+          isOpen
+          onOpenChange={noop}
+          media={[{src: 'a.mp4', alt: 'A clip', type: 'video'}]}
+        />
+      ),
+      {label: 'A clip'},
+    ],
+    [
+      'List (an inset-grouped header)',
+      () => (
+        <List variant="insetGrouped" header="Folders">
+          <ListItem id="r" label="Inbox" />
+        </List>
+      ),
+      {role: 'header'},
+    ],
+    [
+      'Markdown (a task checkbox)',
+      () => <Markdown>{'- [x] done'}</Markdown>,
+      {role: 'checkbox'},
+    ],
+    [
+      'Markdown (an image)',
+      () => <Markdown>{'![A chart](https://example.com/chart.png)'}</Markdown>,
+      {label: 'A chart'},
+    ],
     [
       'MetadataListItem (words)',
       () => (
@@ -154,14 +261,96 @@ const READ_ONLY_VIEWS: ReadonlyArray<[string, () => React.ReactElement, Find]> =
       {label: 'New'},
     ],
     [
-      'Token (no press, no remove)',
-      () => <Token id="v" label="kbd" />,
-      {label: 'kbd'},
+      'Step (not pressable)',
+      () => <Step step={0} label="First" />,
+      {labelMatch: /First/},
+    ],
+    [
+      'Table (a named cell)',
+      () => (
+        <Table
+          id="v"
+          data={[{id: 'a', name: 'Alice'}]}
+          columns={[{key: 'name', header: 'Name'}]}
+        />
+      ),
+      {label: 'Name'},
+    ],
+    [
+      'Table (loading rows)',
+      () => (
+        <Table
+          id="v"
+          data={[]}
+          columns={[{key: 'name', header: 'Name'}]}
+          isLoading
+          loadingLabel="Loading people"
+        />
+      ),
+      {label: 'Loading people'},
+    ],
+    [
+      'TableRow (a row with words and no press)',
+      () => (
+        <Table>
+          <TableBody>
+            <TableRow accessibilityLabel="Notebook">
+              <TableCell>Notebook</TableCell>
+            </TableRow>
+          </TableBody>
+        </Table>
+      ),
+      {label: 'Notebook'},
     ],
     [
       'Thumbnail (no press)',
       () => <Thumbnail id="v" src={SRC} alt="A beach" />,
       {label: 'A beach'},
+    ],
+    [
+      'Toast (its message)',
+      () => <Toast id="v" body="Saved" onDismiss={noop} />,
+      {testID: 'v-message'},
+    ],
+    [
+      'Token (no press, no selection)',
+      () => <Token id="v" label="kbd" />,
+      {label: 'kbd'},
+    ],
+    [
+      'Token (a chip that is no press target)',
+      () => <Token id="v" label="Tag" value="tag" />,
+      {label: 'Tag'},
+    ],
+    [
+      'TopNavHeading (a line whose link is not accepted)',
+      () => (
+        <TopNavHeading
+          id="v"
+          superheading="Acme"
+          superheadingHref="javascript:void(0)"
+          heading="Console"
+          headingHref="https://example.com"
+        />
+      ),
+      {testID: 'v-superheading'},
+    ],
+    [
+      'TopNavMegaMenuFeaturedCard (a picture)',
+      () => (
+        <TopNavMegaMenuFeaturedCard
+          id="v"
+          title="New"
+          image="https://example.com/a.png"
+          imageAlt="Chart"
+        />
+      ),
+      {label: 'Chart'},
+    ],
+    [
+      'TreeList (a row that does not expand)',
+      () => <TreeList items={[{id: 'a', label: 'Alpha'}]} />,
+      {label: 'Alpha'},
     ],
     [
       'Vector (labelled)',
@@ -178,28 +367,25 @@ const READ_ONLY_VIEWS: ReadonlyArray<[string, () => React.ReactElement, Find]> =
     ],
   ];
 
-/** The case's element: the one host view that carries the name or the test id (the first text element for a role). */
+/** The case's element: the first host view that matches. */
 function elementOf(root: ReactTestInstance, find: Find): ReactTestInstance {
   const matches = root.findAll(node => {
     if (!isHost(node)) {
       return false;
     }
+    const label = node.props.accessibilityLabel;
     if ('label' in find) {
-      return node.props.accessibilityLabel === find.label;
+      return label === find.label;
+    }
+    if ('labelMatch' in find) {
+      return typeof label === 'string' && find.labelMatch.test(label);
     }
     if ('testID' in find) {
       return node.props.testID === find.testID;
     }
-    return (
-      node.props.accessibilityRole === find.role &&
-      node.props.accessibilityLabel !== undefined
-    );
+    return node.props.accessibilityRole === find.role;
   });
-  if ('role' in find) {
-    expect(matches.length).toBeGreaterThan(0);
-  } else {
-    expect(matches.length).toBe(1);
-  }
+  expect(matches.length).toBeGreaterThan(0);
   return matches[0]!;
 }
 
@@ -257,7 +443,7 @@ describe('read-only views: one screen-reader element, no keyboard stop on Androi
     onAndroid(28, () => {
       const element = elementOf(
         renderWithTheme(
-          <Thumbnail id="v" src={SRC} alt="A beach" onClick={() => {}} />,
+          <Thumbnail id="v" src={SRC} alt="A beach" onClick={noop} />,
         ).root,
         {label: 'A beach'},
       );
@@ -268,16 +454,22 @@ describe('read-only views: one screen-reader element, no keyboard stop on Androi
 });
 
 /**
- * Every place in the library source that sets `accessible` true, by file, as reviewed. A control (a button, a field,
- * a row with an action, an adjustable) must be `accessible`. A read-only element (an image, a status, words) takes
- * `screenReaderElementProps()` instead. A new site, or one more in a file, fails here: decide which it is, then use
- * the helper or add it to CONTROLS.
+ * iOS-only `accessible` sites, which never draw on Android: a BottomSheet's heading over the system grabber (the
+ * drawn sheet's heading on iOS, and the native sheet).
+ */
+const IOS_ONLY: Readonly<Record<string, number>> = {
+  'BottomSheet/BottomSheet.shared.tsx': 1,
+  'BottomSheet/internal/NativeSheet.tsx': 1,
+};
+
+/**
+ * Every other place in the library source that sets `accessible` to anything but false, by file, as reviewed: each is
+ * a control (a button, a link, a field, a row or a part with an action, an adjustable) and must be `accessible`. A
+ * read-only element (an image, a status, words, a row with no action) takes `screenReaderElementProps()` instead. A new
+ * site, or one more in a file, fails here: decide which it is, then use the helper or add it here.
  */
 const CONTROLS: Readonly<Record<string, number>> = {
-  'AvatarGroup/AvatarGroupOverflow.tsx': 1,
-  'BottomSheet/BottomSheet.shared.tsx': 2,
-  'BottomSheet/internal/NativeSheet.tsx': 1,
-  'Breadcrumbs/BreadcrumbItem.tsx': 1,
+  'BottomSheet/BottomSheet.shared.tsx': 1,
   'Card/internal/PressableCard.tsx': 1,
   'Chat/ChatComposerInput.tsx': 1,
   'CheckboxInput/internal/ChoicePressable.tsx': 1,
@@ -286,49 +478,49 @@ const CONTROLS: Readonly<Record<string, number>> = {
   'CommandPalette/CommandPaletteInput.tsx': 1,
   'CommandPalette/CommandPaletteItem.tsx': 1,
   'DateInput/internal/DateSegment.tsx': 1,
+  'deprecated/BarTitleCapsule/BarTitleCapsule.tsx': 1,
   'DropdownMenu/internal/MenuRow.tsx': 1,
   'FileInput/FileInput.tsx': 1,
   'FileInput/internal/PhotoGrid.tsx': 1,
-  'Item/Item.tsx': 3,
+  'internal/chart/ChartFrame.tsx': 2,
+  'internal/screenReaderElement.ts': 1,
+  'internal/searchSheet.tsx': 1,
+  'Item/Item.tsx': 2,
   'List/ListItem.tsx': 1,
-  'Markdown/internal/render.tsx': 1,
   'NumberInput/NumberInput.tsx': 1,
   'Outline/Outline.tsx': 1,
   'Pagination/internal/PageButton.tsx': 1,
   'Popover/Popover.tsx': 2,
+  'PowerSearch/internal/PowerSearchSheet.tsx': 2,
   'PowerSearch/PowerSearch.tsx': 1,
-  'PowerSearch/internal/PowerSearchSheet.tsx': 3,
   'Resizable/ResizeHandle.tsx': 1,
   'SegmentedControl/SegmentedControlItem.tsx': 1,
   'Selector/internal/OptionList.tsx': 1,
   'Selector/internal/SelectorControl.tsx': 1,
   'Slider/Slider.tsx': 1,
-  'Stepper/Step.tsx': 2,
+  'Stepper/Step.tsx': 1,
   'Switch/Switch.shared.tsx': 2,
-  'Table/Table.tsx': 2,
-  'Table/TableRow.tsx': 2,
   'Table/internal/CellFrame.tsx': 1,
+  'Table/Table.tsx': 1,
+  'Table/TableRow.tsx': 1,
   'TextArea/TextArea.shared.tsx': 1,
   'TextInput/TextInput.shared.tsx': 1,
   'Thumbnail/Thumbnail.tsx': 2,
   'TimeInput/internal/TimeSegment.tsx': 1,
-  'Tokenizer/Tokenizer.tsx': 1,
   'Tokenizer/internal/TokenizerSheet.tsx': 2,
+  'Tokenizer/Tokenizer.tsx': 1,
+  'TopNav/internal/NavItemFrame.tsx': 1,
   'TopNav/TopNavHeading.tsx': 1,
   'TopNav/TopNavMegaMenuItem.tsx': 1,
-  'TopNav/internal/NavItemFrame.tsx': 1,
-  'TreeList/TreeList.tsx': 2,
+  'TreeList/TreeList.tsx': 1,
   'Typeahead/BaseTypeahead.tsx': 1,
   'Typeahead/Typeahead.tsx': 1,
-  'deprecated/BarTitleCapsule/BarTitleCapsule.tsx': 1,
-  'internal/chart/ChartFrame.tsx': 1,
-  'internal/screenReaderElement.ts': 1,
-  'internal/searchSheet.tsx': 1,
 };
 
 const SRC_DIR = path.resolve(__dirname, '..');
-const ACCESSIBLE_TRUE =
-  /(\baccessible:\s*true\b|\baccessible=\{true\}|^\s+accessible\s*$)/;
+// `accessible` set to anything but false: true, a bare JSX `accessible`, or an expression.
+const ACCESSIBLE_SET =
+  /(\baccessible:\s*(?!false\b|boolean\b)[^,}\s]|\baccessible=\{(?!false\})|^\s+accessible\s*$)/;
 
 function sourceFiles(dir: string): string[] {
   return fs.readdirSync(dir, {withFileTypes: true}).flatMap(entry => {
@@ -350,7 +542,7 @@ function accessibleSites(): Record<string, number> {
       .readFileSync(file, 'utf8')
       .split('\n')
       .filter(
-        line => !/^\s*(\*|\/\/|\/\*)/.test(line) && ACCESSIBLE_TRUE.test(line),
+        line => !/^\s*(\*|\/\/|\/\*)/.test(line) && ACCESSIBLE_SET.test(line),
       ).length;
     if (count > 0) {
       sites[path.relative(SRC_DIR, file).split(path.sep).join('/')] = count;
@@ -360,13 +552,39 @@ function accessibleSites(): Record<string, number> {
 }
 
 describe('guard: no new read-only `accessible` root (a keyboard stop on Android)', () => {
-  it('every `accessible` true site in the source is a reviewed control', () => {
-    // A file this tree does not have (a deprecated part that another tree drops) is no site.
-    const reviewed = Object.fromEntries(
-      Object.entries(CONTROLS).filter(([file]) =>
-        fs.existsSync(path.join(SRC_DIR, file)),
-      ),
-    );
+  it('every `accessible` site in the source is a reviewed control or iOS-only', () => {
+    const reviewed: Record<string, number> = {};
+    for (const [file, count] of [
+      ...Object.entries(CONTROLS),
+      ...Object.entries(IOS_ONLY),
+    ]) {
+      // A file this tree does not have (a deprecated part that another tree drops) is no site.
+      if (fs.existsSync(path.join(SRC_DIR, file))) {
+        reviewed[file] = (reviewed[file] ?? 0) + count;
+      }
+    }
     expect(accessibleSites()).toEqual(reviewed);
+  });
+
+  it("the PowerSearch sheet's filter row with no press takes the helper", () => {
+    const sheet = fs.readFileSync(
+      path.join(SRC_DIR, 'PowerSearch/internal/PowerSearchSheet.tsx'),
+      'utf8',
+    );
+    expect(sheet).toMatch(
+      /if \(!onPress\) \{\s+return \(\s+<View\s+style=\{frame\}\s+\{\.\.\.screenReaderElementProps\(\)\}/,
+    );
+  });
+
+  it('both forms of a Toast message (with and without the native drag view) take the helper', () => {
+    const toast = fs.readFileSync(
+      path.join(SRC_DIR, 'Toast/Toast.tsx'),
+      'utf8',
+    );
+    const messages =
+      toast.match(
+        /\{\.\.\.screenReaderElementProps\(\)\}\s+accessibilityRole="text"\s+accessibilityLabel=\{spoken\}/g,
+      ) ?? [];
+    expect(messages.length).toBe(2);
   });
 });

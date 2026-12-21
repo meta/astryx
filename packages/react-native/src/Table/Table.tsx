@@ -1162,7 +1162,7 @@ function StackedRow({
       style={frame}
       {...(isGrouped
         ? {
-            accessible: true,
+            ...screenReaderElementProps(),
             accessibilityLabel:
               value !== undefined ? `${label}, ${value}` : label,
             ...(isSelected ? {accessibilityState: {selected: true}} : null),

@@ -3,17 +3,20 @@
 ## Unreleased
 
 - **Android 9 and later: read-only views are no keyboard focus stops.** React Native makes an `accessible` view
-  keyboard-focusable on Android, so Tab, the arrow keys and a D-pad stopped on views that are only a picture, a status
-  or words: a labelled Icon (a chat message's "Read" receipt), an Image or Thumbnail with `alt` and no press, a labelled
-  Vector, StatusDot and AvatarStatusDot, a MetadataListItem with a words value, Kbd, Spinner, ProgressBar, FieldStatus,
-  a Banner's message, a Citation that is no link, a Carousel's page dots that are no control, a chat message's delivery
-  status and a tool-call row, the CommandPalette's empty words and key hints, a Token that is no press target, a Toast's
-  message, a Lightbox's picture, a Table's named cells and loading rows, a Calendar's week numbers, a FileInput's file
-  name, a TopNav featured card's picture, and placeholder art and previews with a name. On Android 9 (API 28) and later
-  these views set `screenReaderFocusable` and `collapsable: false` instead of `accessible`, as a plain Avatar or a Badge
-  does: they are not keyboard-focusable. Android 8.1 and older keep `accessible`, so there they stay keyboard stops.
-  Live regions keep announcing. A Thumbnail that is a press target stays a button. iOS is unchanged. No app change is
-  needed.
+  keyboard-focusable on Android, so Tab, the arrow keys and a D-pad stopped on views that are only a picture, a status,
+  words or a row with no action: a labelled Icon, an Image or Thumbnail with `alt` and no press, a labelled Vector,
+  StatusDot and AvatarStatusDot, an AvatarGroup overflow with no press, a MetadataListItem with a words value, Kbd,
+  Spinner, ProgressBar, FieldStatus, a Banner's message, a Citation or a crumb that is no link, a Carousel's page dots
+  that are no control, a chat message's delivery status and a tool-call row, the CommandPalette's empty words and key
+  hints, a Token that is no press target, a Toast's message, a Lightbox's picture, a static Item or List row, an
+  inset-grouped List's header, a TreeList row that does not expand, a Step that is not pressable, a Table's named cells,
+  rows with no press and loading rows, a Calendar's week numbers, a FileInput's file name, a TopNav heading line with no
+  link and a featured card's picture, a PowerSearch sheet row with no press, a Markdown task checkbox and image, and
+  placeholder art and previews with a name. On Android 9 (API 28) and later these views set `screenReaderFocusable` and
+  `collapsable: false` instead of `accessible`, as a plain Avatar or a Badge does: each stays one screen-reader element
+  with its name, and is not keyboard-focusable. Android 8.1 and older keep `accessible`, so there they stay keyboard
+  stops. The CommandPalette's empty words keep their polite live region. A Thumbnail that is a press target stays a
+  button. iOS is unchanged. No app change is needed.
 
 - **iOS: a Pressable target answers its own assistive activation, outside touch-opening wrappers.** On React Native's
   new architecture, `accessibilityActivate` (VoiceOver's double-tap, Full Keyboard Access's Space) calls only a view's
