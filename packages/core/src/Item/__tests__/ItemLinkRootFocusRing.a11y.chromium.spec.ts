@@ -1,5 +1,5 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
-// @pr-a11y scope core/Item core/privateAttributes ^apps/storybook/stories/Item
+// @pr-a11y scope core/Item ^packages/core/src/privateAttributes/focusOwner ^apps/storybook/stories/Item
 
 /**
  * @file ItemLinkRootFocusRing.a11y.chromium.spec.ts
