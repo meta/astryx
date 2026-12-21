@@ -85,10 +85,10 @@ describe('ui-test-list', () => {
     expect(testUi.steps.indexOf(download)).toBeLessThan(
       testUi.steps.indexOf(run),
     );
-    // The legs take the scoped branch only on ui-test-list's own decision,
-    // made once, and only when their own scope agrees.
+    // Every leg takes the scoped branch on ui-test-list's one decision, made
+    // once for all four legs: no leg mixes the list with the full suite.
     expect(run.env.SCOPED).toBe(
-      "${{ needs.ui-test-list.outputs.listed == 'true' && steps.scope.outputs.vitest_full_suite == 'false' }}",
+      "${{ needs.ui-test-list.outputs.listed == 'true' }}",
     );
     expect(run.run).toContain(
       'mapfile -t TESTS < "$RUNNER_TEMP/ui-test-list/ui-tests.txt"',
@@ -118,9 +118,17 @@ describe('ui-test-list', () => {
       );
     /**
      * Runs the leg's script with `pnpm` stubbed to print its arguments, as
-     * leg 1 of the matrix, and returns what it ran and its exit code.
+     * one leg of four (leg 1 unless `leg` says), and returns what it ran and
+     * its exit code.
      */
-    function runLeg({SCOPED, list, LIST_BUILT = '', LEG_SCOPED = 'false'}) {
+    function runLeg({
+      SCOPED,
+      list,
+      LIST_BUILT = '',
+      LEG_SCOPED = 'false',
+      LAB_ONLY = 'false',
+      leg = 1,
+    }) {
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ui-leg-'));
       try {
         const bin = path.join(dir, 'bin');
@@ -138,7 +146,7 @@ describe('ui-test-list', () => {
           );
         }
         const script = run.run
-          .replaceAll('${{ matrix.shard }}', '1')
+          .replaceAll('${{ matrix.shard }}', String(leg))
           .replaceAll('${{ strategy.job-total }}', '4');
         const result = spawnSync('bash', ['-e', '-c', script], {
           cwd: path.resolve(import.meta.dirname, '../..'),
@@ -150,7 +158,7 @@ describe('ui-test-list', () => {
             SCOPED,
             LIST_BUILT,
             LEG_SCOPED,
-            LAB_ONLY: 'false',
+            LAB_ONLY,
           },
         });
         return {status: result.status, out: result.stdout};
@@ -178,18 +186,74 @@ describe('ui-test-list', () => {
       }
     });
 
-    it("runs every test, with one warning, when the leg's own scope fell back to the full suite", () => {
-      expect(scoped('true', 'true')).toBe('false');
+    const LIST = [
+      'packages/core/src/A/A.test.tsx',
+      'packages/core/src/B/B.test.tsx',
+      'packages/lab/src/C/C.test.tsx',
+    ];
+
+    it("follows the list, with one warning, when the leg's own scope fell back to the full suite", () => {
+      expect(scoped('true', 'true')).toBe('true');
       const leg = runLeg({
         SCOPED: scoped('true', 'true'),
         LIST_BUILT: 'true',
         LEG_SCOPED: 'false',
+        list: LIST,
       });
       expect(leg.status).toBe(0);
-      expect(leg.out).toContain('pnpm test:ui --shard=1/4');
+      expect(leg.out).toContain(
+        `pnpm exec vitest run --project ui --passWithNoTests --shard=1/4 ${LIST.join(' ')}`,
+      );
+      expect(leg.out).not.toContain('pnpm test:ui --shard=1/4');
       expect(warnings(leg.out)).toHaveLength(1);
       expect(warnings(leg.out)[0]).toContain(
-        "this leg's own scope fell back to the full suite",
+        "This leg's own scope fell back to the full suite, but ui-test-list built a list",
+      );
+    });
+
+    it("runs every file of the list in exactly one leg when one leg's own scope fell back", () => {
+      // Leg 2's own scope fell back to the full suite; the list job built a
+      // list, so all four legs follow it.
+      const ran = [1, 2, 3, 4].map(leg =>
+        runLeg({
+          SCOPED: scoped('true', leg === 2 ? 'true' : 'false'),
+          LIST_BUILT: 'true',
+          LEG_SCOPED: leg === 2 ? 'false' : 'true',
+          list: LIST,
+          leg,
+        }),
+      );
+      for (const [index, leg] of ran.entries()) {
+        expect(leg.status).toBe(0);
+        expect(leg.out).toContain(
+          `pnpm exec vitest run --project ui --passWithNoTests --shard=${index + 1}/4 ${LIST.join(' ')}`,
+        );
+        expect(leg.out).not.toContain('pnpm test:ui');
+      }
+      // Every leg hands Vitest the same list with its own shard, and the
+      // sequencer splits that list over the four legs, each file once.
+      const legs = partitionUiByDuration(LIST, 4, readUiDurations(), {
+        firstLegReserve: 0,
+      });
+      expect(legs.flat().sort()).toEqual([...LIST].sort());
+    });
+
+    it("follows the list, with one warning, when the leg's own scope says Lab-only", () => {
+      const leg = runLeg({
+        SCOPED: scoped('true', 'false'),
+        LIST_BUILT: 'true',
+        LEG_SCOPED: 'true',
+        LAB_ONLY: 'true',
+        list: LIST,
+      });
+      expect(leg.status).toBe(0);
+      expect(leg.out).toContain(
+        `pnpm exec vitest run --project ui --passWithNoTests --shard=1/4 ${LIST.join(' ')}`,
+      );
+      expect(leg.out).not.toContain('packages/lab/\n');
+      expect(warnings(leg.out)).toHaveLength(1);
+      expect(warnings(leg.out)[0]).toContain(
+        "This leg's own scope says Lab-only",
       );
     });
 
@@ -206,7 +270,7 @@ describe('ui-test-list', () => {
     it('runs the list when ui-test-list built it and the leg agrees, and fails without the file', () => {
       expect(scoped('true', 'false')).toBe('true');
       const leg = runLeg({
-        SCOPED: 'true',
+        SCOPED: scoped('true', 'false'),
         LIST_BUILT: 'true',
         LEG_SCOPED: 'true',
         list: [

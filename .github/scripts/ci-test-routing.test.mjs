@@ -198,7 +198,29 @@ describe.each(Object.entries(WORKFLOWS))(
       if (graphScoped) {
         expect(share.run.trim()).toBe(
           [
-            'if [ "$LAB_ONLY" = true ]; then',
+            'if [ "$SCOPED" = true ]; then',
+            '  # Fail open, but loud: a leg whose own scope disagrees with',
+            "  # ui-test-list's decision follows the list, as every leg does,",
+            '  # and says so, once.',
+            '  if [ "$LEG_SCOPED" != true ]; then',
+            `    echo "::warning title=UI tests follow the list::This leg's own scope fell back to the full suite, but ui-test-list built a list, so this leg runs its share of that list, as every leg does. Check this leg's scope step."`,
+            '  fi',
+            '  if [ "$LEG_SCOPED" = true ] && [ "$LAB_ONLY" = true ]; then',
+            `    echo "::warning title=UI tests follow the list::This leg's own scope says Lab-only, but ui-test-list built a list, so this leg runs its share of that list, as every leg does. Check this leg's scope step."`,
+            '  fi',
+            '  # One run covers the tests the change reaches and the tests no',
+            '  # module graph relates to it: guards that read sources, and tests',
+            '  # that load a changed package from its build (by name or its',
+            '  # dist/). ui-test-list built that list once, for every leg, so',
+            '  # every leg splits the same list; a leg without it fails rather',
+            '  # than split a different one. Vitest runs',
+            '  # directly, each path its own argument: a package script joins',
+            '  # them into one shell string, which Linux caps at 128 KiB.',
+            '  mapfile -t TESTS < "$RUNNER_TEMP/ui-test-list/ui-tests.txt"',
+            '  if [ "${#TESTS[@]}" -gt 0 ]; then',
+            `    .github/scripts/run-named.sh "Tests the change reaches and tests that read source files" -- pnpm exec vitest run --project ui --passWithNoTests ${SHARD_ARG} "\${TESTS[@]}"`,
+            '  fi',
+            'elif [ "$LAB_ONLY" = true ]; then',
             '  # A change only to the Lab package runs every Lab test across the',
             '  # same legs, and the guards below as any scoped run does',
             '  # (spec:AST-030 FR26).',
@@ -212,34 +234,19 @@ describe.each(Object.entries(WORKFLOWS))(
             '  if [ "${#GUARDS[@]}" -gt 0 ]; then',
             `    .github/scripts/run-named.sh "Tests that read source files" -- pnpm test:ui --passWithNoTests ${SHARD_ARG} "\${GUARDS[@]}"`,
             '  fi',
-            'elif [ "$SCOPED" = true ]; then',
-            '  # One run covers the tests the change reaches and the tests no',
-            '  # module graph relates to it: guards that read sources, and tests',
-            '  # that load a changed package from its build (by name or its',
-            '  # dist/). ui-test-list built that list once, for every leg, so',
-            '  # every leg splits the same list; a leg without it fails rather',
-            '  # than split a different one. Vitest runs',
-            '  # directly, each path its own argument: a package script joins',
-            '  # them into one shell string, which Linux caps at 128 KiB.',
-            '  mapfile -t TESTS < "$RUNNER_TEMP/ui-test-list/ui-tests.txt"',
-            '  if [ "${#TESTS[@]}" -gt 0 ]; then',
-            `    .github/scripts/run-named.sh "Tests the change reaches and tests that read source files" -- pnpm exec vitest run --project ui --passWithNoTests ${SHARD_ARG} "\${TESTS[@]}"`,
-            '  fi',
             'else',
-            '  # Fail open, but loud: a leg that runs every test because the two',
-            '  # scope decisions disagree says why, once.',
-            '  if [ "$LIST_BUILT" != true ] && [ "$LEG_SCOPED" = true ]; then',
-            `    echo "::warning title=UI tests not scoped::ui-test-list built no list (listed: '\${LIST_BUILT}') while this leg's scope is scoped, so this leg runs every UI test. Check ui-test-list's scope and list steps."`,
-            '  elif [ "$LIST_BUILT" = true ] && [ "$LEG_SCOPED" != true ]; then',
-            `    echo "::warning title=UI tests not scoped::ui-test-list built a list, but this leg's own scope fell back to the full suite, so this leg runs every UI test. Check this leg's scope step."`,
+            '  # Fail open, but loud: when ui-test-list built no list while this',
+            "  # leg's scope is scoped, every leg runs every test, and says why.",
+            '  if [ "$LEG_SCOPED" = true ]; then',
+            `    echo "::warning title=UI tests not scoped::ui-test-list built no list (listed: '\${LIST_BUILT}') while this leg's scope is scoped, so every leg runs every UI test. Check ui-test-list's scope and list steps."`,
             '  fi',
             `  pnpm test:ui ${SHARD_ARG}`,
             'fi',
           ].join('\n'),
         );
-        // The scoped list exists only when ui-test-list built it.
+        // ui-test-list decides once, for every leg, whether they run its list.
         expect(share.env.SCOPED).toBe(
-          "${{ needs.ui-test-list.outputs.listed == 'true' && steps.scope.outputs.vitest_full_suite == 'false' }}",
+          "${{ needs.ui-test-list.outputs.listed == 'true' }}",
         );
         // The Node lane runs its scoped tests and guards in one run, so its
         // duration legs balance both lists together.
@@ -445,19 +452,19 @@ describe('Vitest scoping for shared infrastructure the module graph reaches (spe
     expect(scopedEnv('test-node', 'Run this shard of the Node tests')).toBe(
       "${{ github.event_name == 'pull_request' && steps.scope.outputs.vitest_full_suite == 'false' }}",
     );
-    // The UI legs also need the list ui-test-list built, which it builds
-    // for a pull request whose vitest_full_suite is false.
+    // The UI legs follow ui-test-list's one decision, which it makes for a
+    // pull request whose vitest_full_suite is false.
     expect(scopedEnv('test-ui', 'Run this shard of the UI tests')).toBe(
-      "${{ needs.ui-test-list.outputs.listed == 'true' && steps.scope.outputs.vitest_full_suite == 'false' }}",
+      "${{ needs.ui-test-list.outputs.listed == 'true' }}",
     );
   });
 
   it('keeps every other owner on full_suite', () => {
     const text = read('.github/workflows/ci.yml');
-    // test-ui's and test-node's scoped runs, ui-test-list's decision to
-    // list test-ui's scoped tests once, and test-ui's own decision, which a
-    // leg compares with that list to warn when they disagree.
-    expect(text.match(/outputs\.vitest_full_suite/g)).toHaveLength(4);
+    // test-node's scoped run, ui-test-list's decision to list test-ui's
+    // scoped tests once, and test-ui's own scope, which a leg compares with
+    // that decision to warn when they disagree.
+    expect(text.match(/outputs\.vitest_full_suite/g)).toHaveLength(3);
     expect(text).toContain("steps.scope.outputs.full_suite == 'false'");
   });
 });
