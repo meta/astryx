@@ -131,16 +131,43 @@ function readPopoverOpen(selector: string): string {
     .join('');
 }
 
-/** Clears the open state of `node` and of every popover inside it. */
+/** Set once any element gets a shadow root, so clearing walks shadow roots. */
+let hasShadowRoots = false;
+
+/**
+ * Clears the open state of `node` and of every popover inside it, shadow
+ * roots included.
+ */
 function clearPopoverOpen(node: Node | null): void {
+  if (
+    !(node instanceof Element) &&
+    !(node instanceof DocumentFragment) &&
+    !(node instanceof Document)
+  ) {
+    return;
+  }
   if (node instanceof Element) {
     node.removeAttribute(POPOVER_OPEN_ATTRIBUTE);
   }
-  if (node instanceof Element || node instanceof DocumentFragment) {
-    for (const open of node.querySelectorAll(`[${POPOVER_OPEN_ATTRIBUTE}]`)) {
-      open.removeAttribute(POPOVER_OPEN_ATTRIBUTE);
+  for (const open of node.querySelectorAll(`[${POPOVER_OPEN_ATTRIBUTE}]`)) {
+    open.removeAttribute(POPOVER_OPEN_ATTRIBUTE);
+  }
+  if (hasShadowRoots) {
+    const hosts = node instanceof Element ? [node] : [];
+    for (const element of [...hosts, ...node.querySelectorAll('*')]) {
+      if (element.shadowRoot != null) {
+        clearPopoverOpen(element.shadowRoot);
+      }
     }
   }
+}
+
+/**
+ * The nodes a call inserts: a fragment's children, which leave the fragment
+ * during the call, or the node itself.
+ */
+function insertedNodes(node: Node): Node[] {
+  return node instanceof DocumentFragment ? [...node.childNodes] : [node];
 }
 
 if (typeof HTMLElement.prototype.showPopover === 'undefined') {
@@ -165,20 +192,27 @@ if (typeof HTMLElement.prototype.showPopover === 'undefined') {
 
   // A browser hides a popover that leaves the document or moves, and never
   // shows one outside the document. So once one of these five calls
-  // completes, the node it inserted or removed, and every popover inside it,
-  // is not shown.
+  // completes, each node it inserted or removed (for a fragment, the
+  // fragment's children), and every popover inside it, is not shown.
+  const {attachShadow} = Element.prototype;
+  Element.prototype.attachShadow = function (init: ShadowRootInit) {
+    hasShadowRoots = true;
+    return attachShadow.call(this, init);
+  };
   const {appendChild, insertBefore, removeChild, replaceChild} = Node.prototype;
   Node.prototype.appendChild = function <T extends Node>(node: T): T {
+    const nodes = insertedNodes(node);
     const inserted = appendChild.call(this, node) as T;
-    clearPopoverOpen(node);
+    nodes.forEach(clearPopoverOpen);
     return inserted;
   };
   Node.prototype.insertBefore = function <T extends Node>(
     node: T,
     child: Node | null,
   ): T {
+    const nodes = insertedNodes(node);
     const inserted = insertBefore.call(this, node, child) as T;
-    clearPopoverOpen(node);
+    nodes.forEach(clearPopoverOpen);
     return inserted;
   };
   Node.prototype.removeChild = function <T extends Node>(child: T): T {
@@ -190,8 +224,9 @@ if (typeof HTMLElement.prototype.showPopover === 'undefined') {
     node: Node,
     child: T,
   ): T {
+    const nodes = insertedNodes(node);
     const replaced = replaceChild.call(this, node, child) as T;
-    clearPopoverOpen(node);
+    nodes.forEach(clearPopoverOpen);
     clearPopoverOpen(child);
     return replaced;
   };
@@ -204,7 +239,9 @@ if (typeof HTMLElement.prototype.showPopover === 'undefined') {
     }
   };
 
-  // A copy of a shown popover is not shown, as in a browser.
+  // A `cloneNode` or `importNode` copy of a shown popover is not shown, as in
+  // a browser. Markup copied as text (`innerHTML`, `outerHTML`,
+  // `insertAdjacentHTML`) and a `Range` copy keep the test-only attribute.
   const {cloneNode} = Node.prototype;
   Node.prototype.cloneNode = function (deep?: boolean) {
     const copy = cloneNode.call(this, deep);

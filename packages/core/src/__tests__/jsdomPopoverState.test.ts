@@ -94,19 +94,43 @@ describe('jsdom popover state', () => {
     expect(shown.matches(':popover-open')).toBe(false);
   });
 
-  it('does not copy the open state to a clone or an imported node', () => {
+  it('does not copy the open state to a cloneNode or importNode copy', () => {
     const menu = popover('menu');
     const submenu = popover('submenu', menu);
     menu.showPopover();
     submenu.showPopover();
 
     const clone = menu.cloneNode(true) as HTMLElement;
-    document.body.appendChild(clone);
     const imported = document.importNode(menu, true);
-    document.body.appendChild(imported);
-    expect(document.querySelectorAll(':popover-open')).toHaveLength(2);
+    // Checked before insertion, which clears state on its own.
     expect(clone.matches(':popover-open')).toBe(false);
+    expect(clone.querySelector(':popover-open')).toBeNull();
     expect(imported.matches(':popover-open')).toBe(false);
+    expect(imported.querySelector(':popover-open')).toBeNull();
+    expect(document.querySelectorAll(':popover-open')).toHaveLength(2);
+  });
+
+  it('clears a popover that arrives through a fragment or sits in a moved shadow root', () => {
+    const fragment = document.createDocumentFragment();
+    const fromFragment = popover('from-fragment', fragment);
+    fromFragment.showPopover();
+    document.body.appendChild(fragment);
+    expect(fromFragment.matches(':popover-open')).toBe(false);
+
+    const first = document.createElement('section');
+    const second = document.createElement('section');
+    document.body.append(first, second);
+    const host = document.createElement('div');
+    first.appendChild(host);
+    const shadow = host.attachShadow({mode: 'open'});
+    const inShadow = popover('in-shadow', shadow);
+    inShadow.showPopover();
+    second.appendChild(host);
+    expect(inShadow.matches(':popover-open')).toBe(false);
+
+    inShadow.showPopover();
+    host.remove();
+    expect(inShadow.matches(':popover-open')).toBe(false);
   });
 
   it('keeps :popover-open inside a quoted attribute value as text', () => {
