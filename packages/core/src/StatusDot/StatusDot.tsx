@@ -80,6 +80,12 @@ const styles = stylex.create({
       animationName: 'none',
     },
   },
+  // A host slot can take no pointer events, as Button's icon box does. A
+  // hosted dot takes them back, so a hover still previews its tooltip; the
+  // click still bubbles to the control.
+  hosted: {
+    pointerEvents: 'auto',
+  },
   // A user-supplied icon fills the whole 8px field and paints from
   // `currentColor` (the variant's ink).
   icon: {
@@ -239,6 +245,7 @@ export function StatusDot({
           isPulsing && styles.pulsing,
           isPulsing && styles.reducedMotion,
           isFocusStop && focusOutlineStyles.focusVisible,
+          Boolean(tooltip) && isInsideHost && styles.hosted,
           xstyle,
         ),
         className,

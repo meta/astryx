@@ -519,6 +519,24 @@ describe('StatusDot tooltip placement', () => {
     ).toBeInTheDocument();
   });
 
+  it("takes pointer events back in a Button's icon slot, so a hover still previews its tooltip", () => {
+    render(
+      <Button
+        label="Ana"
+        onClick={() => {}}
+        icon={
+          <StatusDot variant="warning" label="Busy" tooltip="In a meeting" />
+        }
+      />,
+    );
+    const dot = screen.getByRole('img', {name: 'Busy'});
+    // Button's icon box takes no pointer events.
+    expect(
+      getComputedStyle(dot.parentElement as HTMLElement).pointerEvents,
+    ).toBe('none');
+    expect(getComputedStyle(dot).pointerEvents).toBe('auto');
+  });
+
   it('joins the tooltip text to a menu item row name', () => {
     render(
       <Item
