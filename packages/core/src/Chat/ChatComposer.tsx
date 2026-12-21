@@ -312,13 +312,18 @@ const styles = stylex.create({
   },
 });
 
-// The elements that count as the composer's editor.
+// isComposerEditor and the flat ring read one list.
 const COMPOSER_EDITOR_SELECTOR =
   'textarea, [contenteditable="true"], [role="textbox"], [role="combobox"][contenteditable], input:not([type]), input[type="text"], input[type="search"], input[type="email"], input[type="url"], input[type="tel"], input[type="password"]';
 
-// Focus is in the body, and no control other than the editor has keyboard
+// An editable region matches :focus-visible on every focus, so a custom
+// editor that is not in the list never counts as a control.
+const EDITABLE_REGION_SELECTOR =
+  '[contenteditable]:not([contenteditable="false"])';
+
+// Focus is in the body, and no control other than an editor has keyboard
 // focus. A focused control then shows only its own ring.
-const FOCUS_WITHOUT_CONTROL_RING = `:focus-within:not(:has(:focus-visible:not(${COMPOSER_EDITOR_SELECTOR})))`;
+const FOCUS_WITHOUT_CONTROL_RING = `:focus-within:not(:has(:focus-visible:not(${COMPOSER_EDITOR_SELECTOR}, ${EDITABLE_REGION_SELECTOR})))`;
 
 // Resting elevation for the composer body, narrowed to two steps.
 // - `low` (default) preserves today's look: low at rest, bumping to med on
