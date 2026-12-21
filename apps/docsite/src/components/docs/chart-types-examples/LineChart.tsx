@@ -16,7 +16,7 @@ export default function LineChart() {
   return (
     <Chart
       title="Weekly online orders"
-      subtitle="Orders per week · No data for Jun 15"
+      subtitle="Orders per week · Weeks of Jun 1–29 · No data for Jun 15"
       data={data}
       xKey="week"
       height={220}

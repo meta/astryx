@@ -27,7 +27,7 @@ export default function ReferenceChart() {
   return (
     <Chart
       title="Orders against a weekly target"
-      subtitle="Orders per week · Near target: 55–65"
+      subtitle="Orders per week · Weeks of Jun 1–29 · Near target: 55–65"
       data={data}
       xKey="week"
       height={220}
