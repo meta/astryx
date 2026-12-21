@@ -304,7 +304,7 @@ const READ_ONLY_VIEWS: ReadonlyArray<Case> = [
   [
     'Table (the empty "No rows" line)',
     () => <Table id="v" data={[]} columns={[{key: 'name', header: 'Name'}]} />,
-    {labelMatch: /\S/, testID: undefined} as never,
+    {label: 'No rows'},
   ],
   [
     'TextArea (its character counter)',
