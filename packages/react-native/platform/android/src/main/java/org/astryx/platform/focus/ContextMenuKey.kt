@@ -24,8 +24,8 @@
 //
 // Keys inside the open menu: the menu is a layer in the screen's window, so the window's focus search from its end rows
 // finds the screen under it. Up on the first row goes to the last row, and Down on the last row goes to the first. The
-// web menu's arrow keys wrap the same way. Left and Right move only between the menu's levels, as the web menu's do: a
-// move out of the menu stays put. A move that stays in the menu is the window's own. A held arrow repeats the same
+// web menu's arrow keys wrap the same way. Left and Right no longer move the focus out of the menu: a move out stays
+// put, and they open or close no sub-menu level. A move that stays in the menu is the window's own. A held arrow repeats the same
 // moves. The rule holds while the menu is open, also after the focus left the menu (a touch) and came back. Tab and
 // Shift+Tab on a row close the whole menu, as on the web: one Back press per level, so the focus goes back to the
 // control. Unlike the web, that Tab does not also move on to the next control; the next Tab does.
@@ -143,7 +143,7 @@ internal object ContextMenuKey {
         return kept
       }
       if (direction == View.FOCUS_LEFT || direction == View.FOCUS_RIGHT) {
-        // Left and Right move only between the menu's levels (a flyout sub-menu beside it): a move out stays put.
+        // Left and Right never take the focus out of the menu (a move into a flyout beside it is the window's).
         keptAt = event.downTime
         return true
       }
