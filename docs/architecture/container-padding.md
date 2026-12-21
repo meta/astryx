@@ -14,6 +14,7 @@ applies_to:
     packages/core/src/Layout/container.stylex.ts,
     packages/core/src/Layout/containerCorners.stylex.ts,
     packages/core/src/Layout/containerBlockBleed.stylex.ts,
+    packages/core/src/privateAttributes/sectionBleed.stylex.ts,
     packages/core/src/theme/derivedVarRegistry.ts,
     packages/core/src/theme/generateThemeRules.ts,
     packages/core/src/Layout/padding.stylex.ts,
