@@ -120,7 +120,8 @@ const QUOTED_STRING = /("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')/;
 
 function readPopoverOpen(selector: string): string {
   // The selector methods turn any argument into a string, as a browser does.
-  return String(selector)
+  // A template literal converts as WebIDL does: a symbol throws a TypeError.
+  return `${selector}`
     .split(QUOTED_STRING)
     .map((part, index) =>
       index % 2 === 1
@@ -261,12 +262,16 @@ if (typeof HTMLElement.prototype.showPopover === 'undefined') {
     return copy;
   };
 
+  // A call with no selector reaches jsdom unchanged, so it throws jsdom's own
+  // TypeError, as in a browser.
+  const readSelectorArguments = (args: string[]): string[] =>
+    args.length === 0 ? args : [readPopoverOpen(args[0])];
   const {matches, closest} = Element.prototype;
-  Element.prototype.matches = function (this: Element, selector: string) {
-    return matches.call(this, readPopoverOpen(selector));
+  Element.prototype.matches = function (this: Element, ...args: string[]) {
+    return matches.apply(this, readSelectorArguments(args) as [string]);
   } as typeof Element.prototype.matches;
-  Element.prototype.closest = function (this: Element, selector: string) {
-    return closest.call(this, readPopoverOpen(selector));
+  Element.prototype.closest = function (this: Element, ...args: string[]) {
+    return closest.apply(this, readSelectorArguments(args) as [string]);
   } as typeof Element.prototype.closest;
   for (const owner of [
     Element.prototype,
@@ -274,11 +279,14 @@ if (typeof HTMLElement.prototype.showPopover === 'undefined') {
     DocumentFragment.prototype,
   ]) {
     const {querySelector, querySelectorAll} = owner;
-    owner.querySelector = function (this: ParentNode, selector: string) {
-      return querySelector.call(this, readPopoverOpen(selector));
+    owner.querySelector = function (this: ParentNode, ...args: string[]) {
+      return querySelector.apply(this, readSelectorArguments(args) as [string]);
     } as typeof owner.querySelector;
-    owner.querySelectorAll = function (this: ParentNode, selector: string) {
-      return querySelectorAll.call(this, readPopoverOpen(selector));
+    owner.querySelectorAll = function (this: ParentNode, ...args: string[]) {
+      return querySelectorAll.apply(
+        this,
+        readSelectorArguments(args) as [string],
+      );
     } as typeof owner.querySelectorAll;
   }
 }

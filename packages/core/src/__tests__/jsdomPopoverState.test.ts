@@ -145,6 +145,30 @@ describe('jsdom popover state', () => {
     const element = popover('menu');
     expect(element.matches(null as unknown as string)).toBe(false);
     expect(document.querySelector(undefined as unknown as string)).toBeNull();
+    // jsdom throws its own window's TypeError, so the name is compared.
+    const thrownName = (call: () => unknown) => {
+      try {
+        call();
+      } catch (error) {
+        return (error as Error).name;
+      }
+      return null;
+    };
+    expect(
+      thrownName(() => element.matches(Symbol('x') as unknown as string)),
+    ).toBe('TypeError');
+    expect(
+      thrownName(() =>
+        (element.matches as unknown as () => boolean).call(element),
+      ),
+    ).toBe('TypeError');
+    expect(
+      thrownName(() =>
+        (document.querySelector as unknown as () => Element | null).call(
+          document,
+        ),
+      ),
+    ).toBe('TypeError');
   });
 
   it('keeps :popover-open inside a quoted attribute value as text', () => {
