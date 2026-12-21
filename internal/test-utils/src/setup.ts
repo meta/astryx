@@ -4,7 +4,8 @@
  * @file setup.ts
  * @input Uses @testing-library/jest-dom/vitest
  * @output Extends Vitest expect with jest-dom matchers (toBeInTheDocument, etc.),
- *   jsdom polyfills, and keeps the group last-member rule out of jsdom's
+ *   jsdom polyfills (the Popover API stand-in tracks open state), and keeps
+ *   the group last-member rule out of jsdom's
  *   stylesheet. Waits for each file's pending `import()` calls before its
  *   environment closes
  * @position Test setup; loaded by vitest.config.ts before all tests
@@ -106,14 +107,102 @@ if (typeof window !== 'undefined' && !window.matchMedia) {
   };
 }
 
-// Polyfill for Popover API (not supported in jsdom)
-// This prevents errors when testing components that use XDSTooltip
+// Popover API stand-in. jsdom has no popover state, so `showPopover()` and
+// `hidePopover()` record it in a test-only attribute, and the selector
+// methods read `:popover-open` as that attribute. A shown popover then
+// matches `:popover-open` until it is hidden, as in a browser.
+const POPOVER_OPEN_ATTRIBUTE = 'data-jsdom-popover-open';
+const POPOVER_OPEN_PSEUDO_CLASS = /:popover-open(?![\w-])/g;
+
+function readPopoverOpen(selector: string): string {
+  return selector.replace(
+    POPOVER_OPEN_PSEUDO_CLASS,
+    `[${POPOVER_OPEN_ATTRIBUTE}]`,
+  );
+}
+
 if (typeof HTMLElement.prototype.showPopover === 'undefined') {
-  HTMLElement.prototype.showPopover = function () {};
-  HTMLElement.prototype.hidePopover = function () {};
-  HTMLElement.prototype.togglePopover = function () {
-    return false;
+  HTMLElement.prototype.showPopover = function () {
+    this.setAttribute(POPOVER_OPEN_ATTRIBUTE, '');
   };
+  HTMLElement.prototype.hidePopover = function () {
+    this.removeAttribute(POPOVER_OPEN_ATTRIBUTE);
+  };
+  HTMLElement.prototype.togglePopover = function (
+    options?: boolean | {force?: boolean},
+  ) {
+    const force = typeof options === 'boolean' ? options : options?.force;
+    const isOpen = force ?? !this.hasAttribute(POPOVER_OPEN_ATTRIBUTE);
+    if (isOpen) {
+      this.showPopover();
+    } else {
+      this.hidePopover();
+    }
+    return isOpen;
+  };
+
+  // A browser hides a shown popover when it leaves the document, also when
+  // it moves to another parent. The stand-in clears the state the same way
+  // for the DOM methods that React and Core use to move or remove nodes.
+  const hideLeavingPopovers = (node: Node | null) => {
+    if (!(node instanceof Element) || !node.isConnected) {
+      return;
+    }
+    node.removeAttribute(POPOVER_OPEN_ATTRIBUTE);
+    for (const open of node.querySelectorAll(`[${POPOVER_OPEN_ATTRIBUTE}]`)) {
+      open.removeAttribute(POPOVER_OPEN_ATTRIBUTE);
+    }
+  };
+  const {appendChild, insertBefore, removeChild, replaceChild} = Node.prototype;
+  Node.prototype.appendChild = function <T extends Node>(node: T): T {
+    hideLeavingPopovers(node);
+    return appendChild.call(this, node) as T;
+  };
+  Node.prototype.insertBefore = function <T extends Node>(
+    node: T,
+    child: Node | null,
+  ): T {
+    hideLeavingPopovers(node);
+    return insertBefore.call(this, node, child) as T;
+  };
+  Node.prototype.removeChild = function <T extends Node>(child: T): T {
+    hideLeavingPopovers(child);
+    return removeChild.call(this, child) as T;
+  };
+  Node.prototype.replaceChild = function <T extends Node>(
+    node: Node,
+    child: T,
+  ): T {
+    hideLeavingPopovers(node);
+    hideLeavingPopovers(child);
+    return replaceChild.call(this, node, child) as T;
+  };
+  const {remove} = Element.prototype;
+  Element.prototype.remove = function () {
+    hideLeavingPopovers(this);
+    remove.call(this);
+  };
+
+  const {matches, closest} = Element.prototype;
+  Element.prototype.matches = function (this: Element, selector: string) {
+    return matches.call(this, readPopoverOpen(selector));
+  } as typeof Element.prototype.matches;
+  Element.prototype.closest = function (this: Element, selector: string) {
+    return closest.call(this, readPopoverOpen(selector));
+  } as typeof Element.prototype.closest;
+  for (const owner of [
+    Element.prototype,
+    Document.prototype,
+    DocumentFragment.prototype,
+  ]) {
+    const {querySelector, querySelectorAll} = owner;
+    owner.querySelector = function (this: ParentNode, selector: string) {
+      return querySelector.call(this, readPopoverOpen(selector));
+    } as typeof owner.querySelector;
+    owner.querySelectorAll = function (this: ParentNode, selector: string) {
+      return querySelectorAll.call(this, readPopoverOpen(selector));
+    } as typeof owner.querySelectorAll;
+  }
 }
 
 // Polyfill for matchMedia (not supported in jsdom)
