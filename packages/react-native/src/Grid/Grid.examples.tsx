@@ -321,13 +321,7 @@ export const examples = defineExamples<GridProps>({
       render: props => (
         <SampleFrame>
           <Grid {...props}>
-            {tiles([
-              '李小龍',
-              'مرحبا بالعالم',
-              'Привет',
-              'こんにちは',
-              'नमस्ते',
-            ])}
+            {tiles(['李小龍', 'مرحبا بالعالم', 'Привет', 'こんにちは', 'नमस्ते'])}
           </Grid>
         </SampleFrame>
       ),

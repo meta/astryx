@@ -352,10 +352,10 @@ export interface TimeInputProps extends Omit<
   placeholder?: string;
 
   /**
-   * The size of the input.
-   * - 'sm': Compact size (18px height)
-   * - 'md': Default size (26px height)
-   * @default 'md'
+   * The size of the input. The field height follows the theme's element-size
+   * token for the chosen size (`--size-element-sm`, `--size-element-md`, or
+   * `--size-element-lg`).
+   * @default the surrounding SizeProvider size, else 'md'
    */
   size?: TimeInputSize;
 
@@ -620,7 +620,9 @@ function TimeField({
     inputLabelID,
     [
       description ? descriptionID : null,
-      statusVariant !== 'tooltip' && fieldStatus?.message
+      // Inside an InputGroup the hidden status node renders for every status
+      // variant, so it always describes the control.
+      (inputGroup || statusVariant !== 'tooltip') && fieldStatus?.message
         ? statusMessageID
         : null,
       // The tooltip variant renders no message box; describe the input by the
@@ -670,15 +672,15 @@ function TimeField({
       : '';
   }, [pendingInput, optimisticValue, formatDisplayTime, hasSeconds]);
 
-  // Placeholder that shows format hint when focused and empty
+  // A disabled field keeps its placeholder, because it takes no typing.
   const displayPlaceholder = useMemo(() => {
-    if (isFocused && !displayValue) {
+    if (isFocused && !isDisabled && !displayValue) {
       return hourFormat === '12h'
         ? t('@astryx.dateTimeInput.timeHint12h')
         : t('@astryx.dateTimeInput.timeHint24h');
     }
     return placeholder;
-  }, [isFocused, displayValue, hourFormat, placeholder, t]);
+  }, [isFocused, isDisabled, displayValue, hourFormat, placeholder, t]);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const time = typedTime.handleChange(e.target.value);
@@ -687,16 +689,9 @@ function TimeField({
     }
   };
 
-  // Handle focus
   const handleFocus = useCallback(() => {
-    // A disabled input stays focusable (via aria-disabled) so its reason is
-    // discoverable, but it must not present editing affordances — keep the
-    // static placeholder rather than swapping in the format hint.
-    if (isDisabled) {
-      return;
-    }
     setIsFocused(true);
-  }, [isDisabled]);
+  }, []);
 
   // Blur commits the draft; a rejected draft stays in the field.
   const handleBlur = (_e: FocusEvent<HTMLInputElement>) => {
