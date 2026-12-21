@@ -163,11 +163,10 @@ work.
   conditions. ChatComposer's body keeps its own keyboard-only ring condition,
   because the shared `:focus-visible` style would also ring the body on a
   pointer click, which `component:ChatComposer` FR8 rules out. Keyboard focus
-  on a text field in a ChatComposer slot shows the body's shared ring beside
-  the field's own, and in a flat (`elevation="none"`) body outside forced
-  colors, keyboard focus on a slot control inside a shadow root shows the
-  body's `:focus-within` ring beside the control's own: two indicators for one
-  focus move.
+  on a text field in a ChatComposer slot, or, in a flat (`elevation="none"`)
+  body outside forced colors, on a slot control inside a shadow root, also
+  shows a body ring beside the field's or control's own: two indicators for
+  one focus move.
 - **INV4 — Every modality has an operable path.** Keyboard, pointer, and touch or
   pen can reach each supported interaction. Hover is never the only discovery or
   activation path. A tooltip's scrolling overflow is the one exception, as
