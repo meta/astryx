@@ -20,8 +20,10 @@
 //                        width, height, margin, padding, position, flex, border widths, font metrics and the rest. The
 //                        native driver logs "Style property '<key>' is not supported by native animated module"; the JS
 //                        driver runs layout on the JS thread every frame. Inside `transform`, a key outside the
-//                        supported transforms. The style of an `Animated.*` element or a createAnimatedComponent one:
-//                        object literals in the prop, and `const` object literals of the same file it names.
+//                        supported transforms. The style of an `Animated.*` element or a createAnimatedComponent one
+//                        made in this file: object literals in the prop, and `const` object literals of the same file
+//                        it names (by scope). Not seen: a value from props or another module's hook, an animated
+//                        component made in another module, a spread (`{...pos.getLayout()}`) or a style a call returns.
 //
 // Render is the body of a component or hook (a Capitalized function, a `memo` or `forwardRef` callback taking its
 // variable's name, a `use…` hook, or a class's `render()` method) together with the callbacks that run during it:
@@ -445,6 +447,32 @@ function animatedNamesOf(sf) {
   return ctx;
 }
 
+/** Whether an identifier reads a variable: not a property name (`a.name`), an object key (`{name: …}`) or a label. */
+function isReference(identifier) {
+  const parent = identifier.parent;
+  if (!parent) return true;
+  if (ts.isPropertyAccessExpression(parent) && parent.name === identifier)
+    return false;
+  if (
+    (ts.isPropertyAssignment(parent) ||
+      ts.isMethodDeclaration(parent) ||
+      ts.isPropertyDeclaration(parent) ||
+      ts.isGetAccessorDeclaration(parent) ||
+      ts.isSetAccessorDeclaration(parent)) &&
+    parent.name === identifier
+  )
+    return false;
+  if (ts.isBindingElement(parent) && parent.propertyName === identifier)
+    return false;
+  if (
+    (ts.isLabeledStatement(parent) || ts.isBreakOrContinueStatement(parent)) &&
+    parent.label === identifier
+  )
+    return false;
+  if (ts.isJsxAttribute(parent) && parent.name === identifier) return false;
+  return true;
+}
+
 const NO_NAMES = {names: new Set(), refs: new Set(), resolve: () => null};
 
 function isAnimatedExpression(expression, sf, ctx = NO_NAMES) {
@@ -465,7 +493,11 @@ function isAnimatedExpression(expression, sf, ctx = NO_NAMES) {
         node.expression.name.text === 'interpolate'
       )
         found = true;
-    } else if (ts.isIdentifier(node) && ctx.names.has(ctx.resolve(node)))
+    } else if (
+      ts.isIdentifier(node) &&
+      isReference(node) &&
+      ctx.names.has(ctx.resolve(node))
+    )
       found = true;
     else if (
       ts.isPropertyAccessExpression(node) &&
@@ -505,7 +537,15 @@ export function hitsIn(source, fileName = 'file.tsx') {
     sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1;
   const animated = animatedNamesOf(sf);
   const animatedComponents = new Set();
-  const constObjects = new Map();
+  const constObjectOf = identifier => {
+    const decl = animated.resolve(identifier);
+    return decl &&
+      ts.isVariableDeclaration(decl) &&
+      decl.initializer &&
+      ts.isObjectLiteralExpression(stripParens(decl.initializer))
+      ? stripParens(decl.initializer)
+      : null;
+  };
   const collect = node => {
     if (
       ts.isVariableDeclaration(node) &&
@@ -519,8 +559,6 @@ export function hitsIn(source, fileName = 'file.tsx') {
         )
       )
         animatedComponents.add(node.name.text);
-      if (ts.isObjectLiteralExpression(node.initializer))
-        constObjects.set(node.name.text, node.initializer);
     }
     ts.forEachChild(node, collect);
   };
@@ -531,11 +569,11 @@ export function hitsIn(source, fileName = 'file.tsx') {
     if (ts.isObjectLiteralExpression(expression)) out.push(expression);
     else if (
       ts.isIdentifier(expression) &&
-      constObjects.has(expression.text) &&
-      !seen.has(expression.text)
+      constObjectOf(expression) &&
+      !seen.has(constObjectOf(expression))
     ) {
-      seen.add(expression.text);
-      out.push(constObjects.get(expression.text));
+      seen.add(constObjectOf(expression));
+      out.push(constObjectOf(expression));
     } else if (ts.isArrayLiteralExpression(expression))
       expression.elements.forEach(element => styleObjects(element, out, seen));
     else if (ts.isConditionalExpression(expression)) {

@@ -378,6 +378,39 @@ test('motion-layout-slot: a name is resolved by scope (another function binding 
   );
 });
 
+test('motion-layout-slot: property names, object keys and same-named const styles in other functions are not the animated value', () => {
+  assert.deepEqual(
+    rules(
+      `function A({box}) { const height = useAnimatedValue(0); return <Animated.View style={{top: box.height, opacity: height}} />; }`,
+    ),
+    [],
+  );
+  assert.deepEqual(
+    rules(
+      `function A({layout}) { const width = useAnimatedValue(0); return <Animated.View style={{height: layout.width, opacity: width}} />; }`,
+    ),
+    [],
+  );
+  assert.deepEqual(
+    rules(
+      `function A() { const width = useAnimatedValue(0); return <Animated.View style={{height: pick({width: 1}), opacity: width}} />; }`,
+    ),
+    [],
+  );
+  assert.deepEqual(
+    rules(
+      `function A() { const box = {height: 10}; return <Animated.View style={box} />; }\nfunction B() { const h = useAnimatedValue(0); const box = {opacity: h}; return <Animated.View style={box} />; }`,
+    ),
+    [],
+  );
+  assert.deepEqual(
+    rules(
+      `function A() { const h = useAnimatedValue(0); const box = {height: h}; return <Animated.View style={box} />; }\nfunction B() { const box = {height: 10}; return <View style={box} />; }`,
+    ),
+    ['motion-layout-slot'],
+  );
+});
+
 test('motion-layout-slot: supported keys and transforms, static layout, or a plain View — passes', () => {
   assert.deepEqual(
     rules(
