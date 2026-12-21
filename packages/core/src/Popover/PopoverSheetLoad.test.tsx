@@ -12,6 +12,7 @@
  * @position Testing for Popover.tsx and lazyPopoverBottomSheet.ts
  */
 
+import {useRef, type RefObject} from 'react';
 import {act, fireEvent, render, screen} from '@testing-library/react';
 import {beforeEach, expect, it, vi} from 'vitest';
 import type * as PopoverModule from './Popover';
@@ -53,6 +54,16 @@ function renderPopover() {
   return screen.getByRole('button', {name: 'Filter'});
 }
 
+/** Waits for one request of the sheet's module, without importing it. */
+async function expectSheetRequested() {
+  await vi.waitFor(
+    () => {
+      expect(requests.sheet).toBe(1);
+    },
+    {timeout: 30_000},
+  );
+}
+
 /** Runs everything ready to run: a task boundary, not a wait. */
 async function nextTask() {
   await act(async () => {
@@ -70,8 +81,7 @@ it('requests no sheet at rest', async () => {
 it('requests the sheet when a mouse enters the trigger', async () => {
   const trigger = renderPopover();
   fireEvent.pointerEnter(trigger, {pointerType: 'mouse'});
-  await nextTask();
-  expect(requests.sheet).toBe(1);
+  await expectSheetRequested();
 });
 
 it('waits for a finger to press: a finger entering the trigger requests nothing, its pointer down does', async () => {
@@ -80,8 +90,7 @@ it('waits for a finger to press: a finger entering the trigger requests nothing,
   await nextTask();
   expect(requests.sheet).toBe(0);
   fireEvent.pointerDown(trigger, {pointerType: 'touch'});
-  await nextTask();
-  expect(requests.sheet).toBe(1);
+  await expectSheetRequested();
 });
 
 it('requests the sheet when the trigger takes focus', async () => {
@@ -89,8 +98,7 @@ it('requests the sheet when the trigger takes focus', async () => {
   act(() => {
     trigger.focus();
   });
-  await nextTask();
-  expect(requests.sheet).toBe(1);
+  await expectSheetRequested();
 });
 
 it('opens the sheet once it loads when the first intent is the open itself', async () => {
@@ -109,4 +117,55 @@ it('opens the sheet once it loads when the first intent is the open itself', asy
   );
   expect(requests.sheet).toBe(1);
   expect(HTMLDialogElement.prototype.showModal).toHaveBeenCalledTimes(1);
+});
+
+it('requests the sheet when a mouse enters an anchorRef trigger, and none before', async () => {
+  function Sibling() {
+    const anchorRef = useRef<HTMLButtonElement>(null);
+    return (
+      <>
+        <button type="button" ref={anchorRef}>
+          Filter
+        </button>
+        <Popover
+          label="Filters"
+          presentation="bottom-sheet"
+          anchorRef={anchorRef as RefObject<HTMLElement>}
+          content={<button type="button">Apply</button>}
+        />
+      </>
+    );
+  }
+  render(<Sibling />);
+  await nextTask();
+  expect(requests.sheet).toBe(0);
+  fireEvent.pointerEnter(screen.getByRole('button', {name: 'Filter'}), {
+    pointerType: 'mouse',
+  });
+  await expectSheetRequested();
+});
+
+it('keeps a render-prop trigger\u2019s aria-controls naming an element in the document at rest', async () => {
+  render(
+    <Popover
+      label="Filters"
+      presentation="bottom-sheet"
+      content={<button type="button">Apply</button>}>
+      {props => (
+        <button type="button" {...props}>
+          Filter
+        </button>
+      )}
+    </Popover>,
+  );
+  const trigger = screen.getByRole('button', {name: 'Filter'});
+  const controls = trigger.getAttribute('aria-controls');
+  expect(controls).toBeTruthy();
+  // The closed sheet mounts once its module loads.
+  await vi.waitFor(
+    () => {
+      expect(document.getElementById(controls!)).not.toBeNull();
+    },
+    {timeout: 30_000},
+  );
 });

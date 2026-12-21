@@ -671,12 +671,12 @@ function DropdownMenuBottomSheet({
   if (isOpen && !hasSheetIntent) {
     setHasSheetIntent(true);
   }
-  const startSheetLoad = () => {
-    if (!hasSheetIntent) {
-      setHasSheetIntent(true);
-      void preloadMenuBottomSheetActionList();
-    }
-  };
+  // React drops a repeated state update, and the loader keeps loaded rows, so
+  // each later intent costs nothing.
+  const startSheetLoad = useCallback(() => {
+    setHasSheetIntent(true);
+    void preloadMenuBottomSheetActionList();
+  }, []);
   // The control's name is only readable from the DOM once it is rendered.
   const [triggerName, setTriggerName] = useState<string | undefined>(undefined);
   useIsomorphicLayoutEffect(() => {
@@ -860,12 +860,28 @@ function DropdownMenuBottomSheet({
   );
   // A stable ref: an inline one re-runs on every render (null, then the element).
   const sheetModalityRef = modality.ref;
+  // A caller's control gets no pointer-enter prop. This listener starts the
+  // sheet's load when a mouse or pen enters it; a touch reports its own
+  // pointer down.
+  const stopSheetHoverRef = useRef<(() => void) | null>(null);
   const sheetTriggerRef = useCallback(
     (el: HTMLElement | null) => {
       buttonRef.current = el;
       sheetModalityRef(el);
+      stopSheetHoverRef.current?.();
+      stopSheetHoverRef.current = null;
+      if (el != null) {
+        const startOnPointerEnter = (event: PointerEvent) => {
+          if (event.pointerType !== 'touch') {
+            startSheetLoad();
+          }
+        };
+        el.addEventListener('pointerenter', startOnPointerEnter);
+        stopSheetHoverRef.current = () =>
+          el.removeEventListener('pointerenter', startOnPointerEnter);
+      }
     },
-    [sheetModalityRef],
+    [sheetModalityRef, startSheetLoad],
   );
   return (
     <>

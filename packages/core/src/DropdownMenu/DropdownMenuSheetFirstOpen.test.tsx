@@ -55,6 +55,23 @@ function renderMenu() {
   return screen.getByRole('button', {name: /Project actions/});
 }
 
+/** Runs everything ready to run: a task boundary that imports nothing. */
+async function nextTask() {
+  await act(async () => {
+    await new Promise(resolve => setTimeout(resolve, 0));
+  });
+}
+
+/** Waits for one request of each module, without importing either. */
+async function expectBothRequested() {
+  await vi.waitFor(
+    () => {
+      expect(requests).toEqual({sheet: 1, rows: 1});
+    },
+    {timeout: 30_000},
+  );
+}
+
 /** Lets every load and lazy resolution that is ready run. */
 async function settle() {
   await act(async () => {
@@ -70,9 +87,7 @@ async function settle() {
 
 it('requests neither the sheet nor its rows at rest', async () => {
   renderMenu();
-  await act(async () => {
-    await new Promise(resolve => setTimeout(resolve, 0));
-  });
+  await nextTask();
   expect(requests).toEqual({sheet: 0, rows: 0});
   expect(document.querySelector('dialog')).toBeNull();
 });
@@ -80,9 +95,8 @@ it('requests neither the sheet nor its rows at rest', async () => {
 it('requests them when a mouse enters the trigger, so the first open renders the actions in the same commit', async () => {
   const trigger = renderMenu();
   fireEvent.pointerEnter(trigger, {pointerType: 'mouse'});
+  await expectBothRequested();
   await settle();
-  expect(requests.sheet).toBeGreaterThan(0);
-  expect(requests.rows).toBeGreaterThan(0);
 
   // The rows render in the same commit as the opening: nothing suspends.
   act(() => {
@@ -95,15 +109,11 @@ it('requests them when a mouse enters the trigger, so the first open renders the
 it('waits for a finger to press: a finger entering the trigger requests nothing, its pointer down does', async () => {
   const trigger = renderMenu();
   fireEvent.pointerEnter(trigger, {pointerType: 'touch'});
-  await act(async () => {
-    await new Promise(resolve => setTimeout(resolve, 0));
-  });
+  await nextTask();
   expect(requests).toEqual({sheet: 0, rows: 0});
 
   fireEvent.pointerDown(trigger, {pointerType: 'touch'});
-  await settle();
-  expect(requests.sheet).toBeGreaterThan(0);
-  expect(requests.rows).toBeGreaterThan(0);
+  await expectBothRequested();
 });
 
 it('requests them when the trigger takes focus, so Enter opens the actions', async () => {
@@ -111,13 +121,31 @@ it('requests them when the trigger takes focus, so Enter opens the actions', asy
   act(() => {
     trigger.focus();
   });
+  await expectBothRequested();
   await settle();
-  expect(requests.sheet).toBeGreaterThan(0);
-  expect(requests.rows).toBeGreaterThan(0);
 
   act(() => {
     fireEvent.keyDown(trigger, {key: 'Enter'});
     fireEvent.click(trigger);
   });
   expect(screen.getByRole('button', {name: 'Edit project'})).toBeVisible();
+});
+
+it('requests them when a mouse enters a caller-rendered trigger', async () => {
+  render(
+    <DropdownMenu
+      presentation="bottom-sheet"
+      renderTrigger={props => (
+        <button type="button" {...props}>
+          Project actions
+        </button>
+      )}
+      items={[{label: 'Edit project'}, {label: 'Archive'}]}
+    />,
+  );
+  const trigger = screen.getByRole('button', {name: 'Project actions'});
+  await nextTask();
+  expect(requests).toEqual({sheet: 0, rows: 0});
+  fireEvent.pointerEnter(trigger, {pointerType: 'mouse'});
+  await expectBothRequested();
 });

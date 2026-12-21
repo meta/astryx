@@ -748,23 +748,42 @@ export function Popover({
   }, [hasSheetBeenOpen, isSheetOpen, releaseSheet]);
   // The sheet loads at the trigger's first intent: a mouse or pen entering it,
   // any pointer down, focus, or an open. Before that, nothing of the sheet
-  // renders or loads.
+  // renders or loads, except for a render-prop trigger. React drops a repeated state update, and the import
+  // keeps a loaded module, so each later intent costs nothing.
   const [hasSheetIntent, setHasSheetIntent] = useState(false);
   if (isSheetOpen && !hasSheetIntent) {
     setHasSheetIntent(true);
   }
-  const startSheetLoad = () => {
-    if (!hasSheetIntent && resolvedPresentation === 'bottom-sheet') {
+  const startSheetLoad = useCallback(() => {
+    if (resolvedPresentation === 'bottom-sheet') {
       setHasSheetIntent(true);
       preloadPopoverBottomSheet();
     }
-  };
-  // A touch reports its own pointer down, which starts the load.
-  const startSheetLoadOnPointerEnter = (event: React.PointerEvent) => {
-    if (event.pointerType !== 'touch') {
-      startSheetLoad();
-    }
-  };
+  }, [resolvedPresentation]);
+  // A render-prop trigger's `aria-controls` always names the sheet, so that
+  // sheet stays mounted at rest and loads at render.
+  const isSheetMountedAtRest = typeof children === 'function';
+  // The trigger can be the caller's element, which gets no pointer props, so
+  // the intent listeners go on the element itself. A touch reports its own
+  // pointer down, which starts the load.
+  const listenForSheetIntent = useCallback(
+    (trigger: HTMLElement) => {
+      const startOnPointerEnter = (event: PointerEvent) => {
+        if (event.pointerType !== 'touch') {
+          startSheetLoad();
+        }
+      };
+      trigger.addEventListener('pointerenter', startOnPointerEnter);
+      trigger.addEventListener('pointerdown', startSheetLoad);
+      trigger.addEventListener('focus', startSheetLoad);
+      return () => {
+        trigger.removeEventListener('pointerenter', startOnPointerEnter);
+        trigger.removeEventListener('pointerdown', startSheetLoad);
+        trigger.removeEventListener('focus', startSheetLoad);
+      };
+    },
+    [startSheetLoad],
+  );
   const isAnySurfaceOpen = popover.isOpen || isSheetOpen;
   const sheetId = `${popover.id}-sheet`;
 
@@ -965,8 +984,10 @@ export function Popover({
       if (needsKeyDown) {
         button.addEventListener('keydown', handleTriggerKeyDown);
       }
+      const stopSheetIntent = listenForSheetIntent(button);
 
       return () => {
+        stopSheetIntent();
         button.removeAttribute('aria-haspopup');
         button.removeAttribute('aria-expanded');
         button.removeAttribute('aria-controls');
@@ -984,6 +1005,7 @@ export function Popover({
       sheetId,
       handleTriggerClick,
       handleTriggerKeyDown,
+      listenForSheetIntent,
     ],
   );
 
@@ -1112,14 +1134,15 @@ export function Popover({
       {isContentInSheet ? null : content}
     </div>
   );
-  // The sheet renders from the trigger's first intent while it is the surface
-  // an opening would choose, while it is open, and through its exit. It
+  // The sheet renders while it is the surface an opening would choose, from
+  // the trigger's first intent (from render for a render-prop trigger), while
+  // it is open, and through its exit. It
   // always light-dismisses: a tap outside it or a swipe down closes it,
   // whatever `hasLightDismiss` says, so a finger always has a way out
   // (DEC-8). Escape follows `hasEscapeDismiss`, and the fallback close stays
   // hidden until it is reached, as on the anchored surface.
   const sheet =
-    isSheetMounted && hasSheetIntent ? (
+    isSheetMounted && (hasSheetIntent || isSheetMountedAtRest) ? (
       <BottomSheetEscapeContext value={hasEscapeDismiss}>
         <PopoverBottomSheet
           ref={attachSheetPanel}
@@ -1193,12 +1216,7 @@ export function Popover({
   return (
     <>
       <InteractiveRoleContext value="button">
-        <div
-          ref={wrapperRef}
-          onPointerEnter={startSheetLoadOnPointerEnter}
-          onPointerDown={startSheetLoad}
-          onFocus={startSheetLoad}
-          {...stylex.props(styles.anchorWrapper)}>
+        <div ref={wrapperRef} {...stylex.props(styles.anchorWrapper)}>
           {children}
         </div>
       </InteractiveRoleContext>

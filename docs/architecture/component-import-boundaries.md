@@ -397,13 +397,11 @@ an allowlist row does.
 - INV2 gap: Timestamp's details card and ProgressBar's mark tooltips render
   a `React.lazy` component with no intent gate, so their import starts at
   render, server render and hydration included.
-- INV2 gap: a data-driven DropdownMenu whose presentation resolves to the
-  sheet loads the sheet and its rows at mount, with no intent, and
-  `component:DropdownMenu` names no such moment. A popover menu loads
-  neither.
-- INV2 gap: a Popover whose presentation resolves to the sheet loads the
-  BottomSheet module in an Effect at mount, with no intent, and
-  `component:Popover` DEC-8 names no such moment.
+- INV2 gap: a Popover with a render-function trigger, whose presentation
+  resolves to the sheet, mounts the closed sheet at render, so the BottomSheet
+  module loads with no intent. The trigger's `aria-controls` always names
+  the sheet, so the sheet stays in the document, and `component:Popover`
+  DEC-8 names no such moment.
 - INV9 gap: the check does not fail when a module newly calls an existing
   module-loader function, which starts a listed load from a new place, or when
   a change adds an `import()` together with its own `DEFERRED_LOADS` row; it
