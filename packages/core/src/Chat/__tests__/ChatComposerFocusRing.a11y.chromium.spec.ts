@@ -8,9 +8,10 @@
  *   and forced colors
  * @output Browser evidence for `architecture:interaction-modality` INV3:
  *   keyboard focus in the editor shows exactly one focus indicator, the
- *   shared ring on the body, and pointer focus shows no outline
+ *   shared ring on the body; keyboard focus on Send shows only Send's ring;
+ *   and pointer focus shows no outline
  * @position Regression proof for the flat body, whose inset focus ring
- *   stands down while the shared ring shows
+ *   stands down under keyboard focus
  */
 
 import {expect, test, type Page} from '@astryxdesign/a11y-spec/playwright';
@@ -128,6 +129,20 @@ for (const story of ['flat', 'simplest']) {
       const indicators = await focusIndicators(page);
       expect(indicators.filter(item => item.endsWith('outline'))).toEqual([]);
       expect(indicators.length).toBeLessThanOrEqual(1);
+    });
+
+    test(`${story}, ${colors}: keyboard focus on Send shows one indicator`, async ({
+      page,
+    }) => {
+      await open(page, story, forcedColors);
+      await page.locator(EDITOR).click();
+      await page.keyboard.type('Hi');
+      await page.keyboard.press('Tab');
+
+      await expect(
+        page.locator('#storybook-root button:focus-visible'),
+      ).toHaveCount(1);
+      expect(await focusIndicators(page)).toEqual(['button outline']);
     });
   }
 }

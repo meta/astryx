@@ -312,6 +312,20 @@ const styles = stylex.create({
   },
 });
 
+// isComposerEditor and the flat ring read one list.
+const COMPOSER_EDITOR_SELECTOR =
+  'textarea, [contenteditable="true"], [role="textbox"], [role="combobox"][contenteditable], input:not([type]), input[type="text"], input[type="search"], input[type="email"], input[type="url"], input[type="tel"], input[type="password"]';
+
+// An editable region matches :focus-visible on every focus, so a custom
+// editor that is not in the list never counts as a control.
+const EDITABLE_REGION_SELECTOR =
+  '[contenteditable]:not([contenteditable="false"])';
+
+// Focus is in the body, and no control other than an editor has keyboard
+// focus. :has() does not see focus inside a shadow root, so a control there
+// keeps the inset ring beside its own.
+const FOCUS_WITHOUT_CONTROL_RING = `:focus-within:not(:has(:focus-visible:not(${COMPOSER_EDITOR_SELECTOR}, ${EDITABLE_REGION_SELECTOR})))`;
+
 // Resting elevation for the composer body, narrowed to two steps.
 // - `low` (default) preserves today's look: low at rest, bumping to med on
 //   hover / focus-within. The WCAG focus indicator is a separate shared ring,
@@ -323,7 +337,8 @@ const styles = stylex.create({
 //   states mirror TextInput (shared `inputWrapperStyles.base` treatment).
 //   The control edge goes from its rest color to accent on focus-within,
 //   with the same inset shadow rings on hover and pointer focus. Keyboard
-//   focus in the editor shows the shared ring instead of the inset focus ring.
+//   focus in the editor shows the shared ring, and keyboard focus on a
+//   control outside a shadow root shows only that control's ring.
 const elevationStyles = stylex.create({
   low: {
     boxShadow: {
@@ -353,17 +368,14 @@ const elevationStyles = stylex.create({
         {
           '@media (hover: hover)': `inset 0px 0px 0px 2px color-mix(in srgb, ${colorVars['--color-border-control']} 30%, transparent)`,
         },
-      ':focus-within': `inset 0px 0px 0px 2px ${colorVars['--color-accent-muted']}`,
+      [FOCUS_WITHOUT_CONTROL_RING]: `inset 0px 0px 0px 2px ${colorVars['--color-accent-muted']}`,
     },
   },
 });
 
 function isComposerEditor(target: EventTarget | null): target is HTMLElement {
   return (
-    target instanceof HTMLElement &&
-    target.matches(
-      'textarea, [contenteditable="true"], [role="textbox"], [role="combobox"][contenteditable], input:not([type]), input[type="text"], input[type="search"], input[type="email"], input[type="url"], input[type="tel"], input[type="password"]',
-    )
+    target instanceof HTMLElement && target.matches(COMPOSER_EDITOR_SELECTOR)
   );
 }
 
