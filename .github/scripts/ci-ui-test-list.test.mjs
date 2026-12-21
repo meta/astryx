@@ -120,7 +120,7 @@ describe('ui-test-list', () => {
      * Runs the leg's script with `pnpm` stubbed to print its arguments, as
      * leg 1 of the matrix, and returns what it ran and its exit code.
      */
-    function runLeg({SCOPED, list}) {
+    function runLeg({SCOPED, list, LIST_BUILT = '', LEG_SCOPED = 'false'}) {
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ui-leg-'));
       try {
         const bin = path.join(dir, 'bin');
@@ -148,6 +148,8 @@ describe('ui-test-list', () => {
             PATH: `${bin}:${process.env.PATH}`,
             RUNNER_TEMP: dir,
             SCOPED,
+            LIST_BUILT,
+            LEG_SCOPED,
             LAB_ONLY: 'false',
           },
         });
@@ -157,28 +159,63 @@ describe('ui-test-list', () => {
       }
     }
 
-    it("runs every test when ui-test-list built no list, whatever the leg's own scope says", () => {
+    const warnings = out =>
+      out.split('\n').filter(line => line.startsWith('::warning'));
+
+    it('runs every test, with one warning, when ui-test-list built no list for a scoped leg', () => {
       expect(scoped('false', 'false')).toBe('false');
       expect(scoped('', 'false')).toBe('false');
-      const leg = runLeg({SCOPED: scoped('false', 'false')});
-      expect(leg.status).toBe(0);
-      expect(leg.out.trim()).toBe('pnpm test:ui --shard=1/4');
+      for (const LIST_BUILT of ['false', '']) {
+        const leg = runLeg({
+          SCOPED: scoped(LIST_BUILT, 'false'),
+          LIST_BUILT,
+          LEG_SCOPED: 'true',
+        });
+        expect(leg.status).toBe(0);
+        expect(leg.out).toContain('pnpm test:ui --shard=1/4');
+        expect(warnings(leg.out)).toHaveLength(1);
+        expect(warnings(leg.out)[0]).toContain('ui-test-list built no list');
+      }
     });
 
-    it("runs every test when the leg's own scope fell back to the full suite", () => {
+    it("runs every test, with one warning, when the leg's own scope fell back to the full suite", () => {
       expect(scoped('true', 'true')).toBe('false');
+      const leg = runLeg({
+        SCOPED: scoped('true', 'true'),
+        LIST_BUILT: 'true',
+        LEG_SCOPED: 'false',
+      });
+      expect(leg.status).toBe(0);
+      expect(leg.out).toContain('pnpm test:ui --shard=1/4');
+      expect(warnings(leg.out)).toHaveLength(1);
+      expect(warnings(leg.out)[0]).toContain(
+        "this leg's own scope fell back to the full suite",
+      );
+    });
+
+    it('runs every test with no warning when both decisions say full', () => {
+      const leg = runLeg({
+        SCOPED: scoped('false', 'true'),
+        LIST_BUILT: 'false',
+        LEG_SCOPED: 'false',
+      });
+      expect(leg.status).toBe(0);
+      expect(leg.out.trim()).toBe('pnpm test:ui --shard=1/4');
     });
 
     it('runs the list when ui-test-list built it and the leg agrees, and fails without the file', () => {
       expect(scoped('true', 'false')).toBe('true');
       const leg = runLeg({
         SCOPED: 'true',
+        LIST_BUILT: 'true',
+        LEG_SCOPED: 'true',
         list: [
           'packages/core/src/A/A.test.tsx',
           'packages/core/src/B/B.test.tsx',
         ],
       });
       expect(leg.status).toBe(0);
+      expect(warnings(leg.out)).toEqual([]);
       expect(leg.out).toContain(
         'pnpm exec vitest run --project ui --passWithNoTests --shard=1/4 packages/core/src/A/A.test.tsx packages/core/src/B/B.test.tsx',
       );

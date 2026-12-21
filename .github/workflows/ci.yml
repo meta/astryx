@@ -1601,6 +1601,10 @@ jobs:
           # as a run that is not scoped does, and never waits for a list that
           # does not exist.
           SCOPED: ${{ needs.ui-test-list.outputs.listed == 'true' && steps.scope.outputs.vitest_full_suite == 'false' }}
+          # The two decisions SCOPED joins, so a leg that runs every test
+          # because they disagree warns with the reason.
+          LIST_BUILT: ${{ needs.ui-test-list.outputs.listed }}
+          LEG_SCOPED: ${{ github.event_name == 'pull_request' && steps.scope.outputs.vitest_full_suite == 'false' }}
           LAB_ONLY: ${{ steps.scope.outputs.lab_only }}
           # Leg 1 also runs the checks above and the isolated benchmark below:
           # 85 to 165 s more than the other legs in the measured runs. At
@@ -1636,6 +1640,13 @@ jobs:
               .github/scripts/run-named.sh "Tests the change reaches and tests that read source files" -- pnpm exec vitest run --project ui --passWithNoTests --shard=${{ matrix.shard }}/${{ strategy.job-total }} "${TESTS[@]}"
             fi
           else
+            # Fail open, but loud: a leg that runs every test because the two
+            # scope decisions disagree says why, once.
+            if [ "$LIST_BUILT" != true ] && [ "$LEG_SCOPED" = true ]; then
+              echo "::warning title=UI tests not scoped::ui-test-list built no list (listed: '${LIST_BUILT}') while this leg's scope is scoped, so this leg runs every UI test. Check ui-test-list's scope and list steps."
+            elif [ "$LIST_BUILT" = true ] && [ "$LEG_SCOPED" != true ]; then
+              echo "::warning title=UI tests not scoped::ui-test-list built a list, but this leg's own scope fell back to the full suite, so this leg runs every UI test. Check this leg's scope step."
+            fi
             pnpm test:ui --shard=${{ matrix.shard }}/${{ strategy.job-total }}
           fi
         if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true'
