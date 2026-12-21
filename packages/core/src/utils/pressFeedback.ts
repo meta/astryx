@@ -426,8 +426,8 @@ function surfaceAt(
 /**
  * Whether `element` is a surface that paints a press. A held surface (an open
  * swipe row) is read as a disabled one: it takes the press and paints nothing
- * (privateAttributes/pressHeld.stylex.ts). So is server markup that React has
- * not hydrated yet.
+ * (privateAttributes/pressHeld.stylex.ts). So is a surface that
+ * `isAwaitingHydration` finds React has not reached.
  */
 function isLiveSurface(element: Element | null): element is HTMLElement {
   return (
