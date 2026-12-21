@@ -127,7 +127,12 @@ export function NoteCard({
           </Text>
         </View>
         <View style={s.footer}>
-          <Avatar name={author.name} size={CARD_AVATAR} tooltip={false} />
+          <Avatar
+            name={author.name}
+            alt=""
+            size={CARD_AVATAR}
+            tooltip={false}
+          />
           <View style={s.name}>
             <Text type="supporting" color="secondary" maxLines={1}>
               {author.name}

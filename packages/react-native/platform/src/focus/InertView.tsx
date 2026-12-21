@@ -19,7 +19,7 @@
  */
 import React from 'react';
 import {Platform, View} from 'react-native';
-import type {HostComponent, ViewProps} from 'react-native';
+import type {HostComponent, HostInstance, ViewProps} from 'react-native';
 import {AstryxPlatform} from '../platform';
 import NativeInertView from '../specs/AstryxInertViewNativeComponent';
 import type {NativeProps as InertViewNativeProps} from '../specs/AstryxInertViewNativeComponent';
@@ -39,12 +39,17 @@ export type InertViewProps = Omit<
 > & {
   /** True: the subtree takes no touch, no assistive technology and no keyboard focus. */
   inert: boolean;
+  /** The touch rule while not inert (default `auto`; `box-none` for a container that lets touches pass around its children). */
+  activePointerEvents?: 'auto' | 'box-none';
+  /** The host view (React 19 passes `ref` as a prop). */
+  ref?: React.Ref<HostInstance> | undefined;
   children?: React.ReactNode;
 };
 
 /** The touch and accessibility props for an inert or active subtree (pure; Jest reads it). */
 export function inertViewProps(
   inert: boolean,
+  activePointerEvents: 'auto' | 'box-none' = 'auto',
 ): Required<
   Pick<
     ViewProps,
@@ -54,7 +59,7 @@ export function inertViewProps(
   >
 > {
   return {
-    pointerEvents: inert ? 'none' : 'auto',
+    pointerEvents: inert ? 'none' : activePointerEvents,
     accessibilityElementsHidden: inert,
     importantForAccessibility: inert ? 'no-hide-descendants' : 'auto',
   };
@@ -65,10 +70,11 @@ const Native =
 
 export function InertView({
   inert,
+  activePointerEvents,
   children,
   ...rest
 }: InertViewProps): React.JSX.Element {
-  const props = {...rest, ...inertViewProps(inert)};
+  const props = {...rest, ...inertViewProps(inert, activePointerEvents)};
   if (!isInertViewAvailable()) {
     return <View {...props}>{children}</View>;
   }

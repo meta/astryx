@@ -27,6 +27,7 @@ import type {SizeValue} from '../utils/types';
 import {focusOutlineProps} from '../utils/focusOutline.stylex';
 import {visibleText} from '../utils/accessibleName';
 import {
+  TooltipAttachmentContext,
   useTooltip,
   type TooltipFocusTrigger,
   type TooltipTouchTrigger,
@@ -90,7 +91,9 @@ export interface TooltipProps {
   alignment?: LayerAlignment;
 
   /**
-   * Delay before showing on hover (ms)
+   * Delay before showing on hover (ms). While a tooltip that a hover opened is
+   * still open, and keyboard focus has not reached its trigger since, moving
+   * the pointer to this trigger in the same document shows at once.
    * @default 200
    */
   delay?: number;
@@ -440,10 +443,14 @@ Tooltip.displayName = 'Tooltip';
  * with this module; the Tooltip entry does not export it.
  */
 export function UndescribedTooltip(props: UndescribedTooltipProps): ReactNode {
+  // eslint-disable-next-line @eslint-react/no-unstable-context-value -- the tooltip re-renders with this component
+  const value = {triggerRef: props.anchorRef};
   // No hidden copy: the anchor's own text is the tooltip's content.
   return (
     <TooltipDescribesContext value={false}>
-      <UndescribedTooltipLayer {...props} />
+      <TooltipAttachmentContext value={value}>
+        <UndescribedTooltipLayer {...props} />
+      </TooltipAttachmentContext>
     </TooltipDescribesContext>
   );
 }
@@ -457,26 +464,11 @@ interface UndescribedTooltipProps {
 }
 
 function UndescribedTooltipLayer({
-  anchorRef,
   content,
   placement = 'above',
   isOpen,
   onHide,
 }: UndescribedTooltipProps): ReactNode {
   const tooltip = useTooltip({placement, isOpen, onHide});
-  const attach = tooltip.ref;
-  // Syncs the trigger listeners with the anchor's current element on every
-  // render: a Button that renders a new element (a link Button that becomes
-  // disabled) moves them to it. Attaching the same element again is a no-op.
-  useIsomorphicLayoutEffect(() => {
-    attach(anchorRef.current);
-  });
-  // Syncs the trigger listeners with this tooltip's lifetime.
-  useIsomorphicLayoutEffect(
-    () => () => {
-      attach(null);
-    },
-    [attach],
-  );
   return tooltip.renderTooltip(content);
 }

@@ -4492,6 +4492,12 @@ export const probeTheme = defineTheme({
         borderColor: 'hsl(101.0 93% 25%)',
         outlineColor: 'hsl(268.1 72% 25%)',
       },
+      disabled: {
+        backgroundColor: 'hsl(357.1 93% 59%)',
+        color: 'hsl(8.2 79% 12%)',
+        borderColor: 'hsl(166.1 94% 25%)',
+        outlineColor: 'hsl(52.1 74% 25%)',
+      },
     },
     selector: {
       base: {
@@ -5625,6 +5631,12 @@ export const probeTheme = defineTheme({
         color: 'hsl(89.5 82% 12%)',
         borderColor: 'hsl(183.1 79% 25%)',
         outlineColor: 'hsl(282.6 75% 25%)',
+      },
+      disabled: {
+        backgroundColor: 'hsl(315.1 75% 47%)',
+        color: 'hsl(203.1 89% 12%)',
+        borderColor: 'hsl(153.1 82% 25%)',
+        outlineColor: 'hsl(263.3 88% 25%)',
       },
     },
     'time-input': {

@@ -19,7 +19,7 @@
  * `getIndicator` is overloaded along that seam: a core name resolves to a
  * component, an augmented name resolves to a component *or* `undefined`, and
  * the caller has to say what to do about it. Typing the map as total over the
- * open union instead — which is what shipped in #4712 — made the compiler
+ * open union instead made the compiler
  * promise a component for `getIndicator('brand-star')` and hand back
  * `undefined` at runtime.
  */

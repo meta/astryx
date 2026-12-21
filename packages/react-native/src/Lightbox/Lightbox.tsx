@@ -37,6 +37,7 @@ import {ModalWindow} from '../internal/modalWindow';
 import {AnnounceWindow} from '../Layer/internal/context';
 import {useNativeZoomPager} from '../platform/gestures/zoomPager';
 import {LightboxZoomPager} from './internal/LightboxZoomPager';
+import {screenReaderElementProps} from '../internal/screenReaderElement';
 
 export type LightboxProps = LightboxCoreProps & RNBaseProps;
 
@@ -64,7 +65,7 @@ function MediaView({
     return (
       <View
         style={styles.media.video}
-        accessible
+        {...screenReaderElementProps()}
         accessibilityRole="image"
         accessibilityLabel={item.alt}
         {...(testID !== undefined ? {testID} : null)}>
@@ -78,7 +79,7 @@ function MediaView({
       source={{uri: item.src}}
       resizeMode="contain"
       style={styles.media.image}
-      accessible
+      {...screenReaderElementProps()}
       accessibilityRole="image"
       accessibilityLabel={item.alt}
       {...(testID !== undefined ? {testID} : null)}

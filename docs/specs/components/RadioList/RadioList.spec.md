@@ -40,7 +40,7 @@ architecture:
     architecture:public-component-api,
   ]
 contributing: []
-system_specs: [spec:AST-085]
+system_specs: [spec:AST-085, spec:AST-085/FR2]
 ---
 
 # RadioList component contract

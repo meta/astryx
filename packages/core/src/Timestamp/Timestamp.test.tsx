@@ -1780,6 +1780,28 @@ describe('Timestamp', () => {
       expect(card).toHaveAttribute('aria-label', 'Timestamp details');
     });
 
+    it('gives each card value the direction of its format', async () => {
+      render(
+        <div dir="ltr">
+          <InternationalizationProvider locale="ar" dir="ltr">
+            <Timestamp
+              value={VALUE}
+              format="relative"
+              tooltipEntries={[
+                {timezoneID: 'UTC', format: 'date_time'},
+                {timezoneID: 'UTC', format: 'system_date_time'},
+              ]}
+            />
+          </InternationalizationProvider>
+        </div>,
+      );
+      const card = await openTimestampHoverCard();
+      const directions = [...card.querySelectorAll('dd span[dir]')].map(value =>
+        value.getAttribute('dir'),
+      );
+      expect(directions).toEqual(['rtl', 'ltr']);
+    });
+
     it('renders one row per configured entry, read-only by default', async () => {
       render(
         <Timestamp
@@ -3124,5 +3146,61 @@ describe('Timestamp formatter builds', () => {
         });
       }
     }
+  });
+});
+
+describe('Timestamp text direction', () => {
+  function timeIn(
+    locale: string,
+    pageDir: 'ltr' | 'rtl',
+    props: Partial<Parameters<typeof Timestamp>[0]> = {},
+  ) {
+    const {container} = render(
+      <div dir={pageDir}>
+        <InternationalizationProvider locale={locale} dir={pageDir}>
+          <Timestamp
+            value="2026-03-21T14:51:00Z"
+            format="date"
+            timezoneID="UTC"
+            {...props}
+          />
+        </InternationalizationProvider>
+      </div>,
+    );
+    return container.querySelector('time')!;
+  }
+
+  it('gives a left-to-right locale its direction on a right-to-left page', () => {
+    expect(timeIn('de-DE', 'rtl')).toHaveAttribute('dir', 'ltr');
+    expect(timeIn('en-US', 'rtl', {format: 'time'})).toHaveAttribute(
+      'dir',
+      'ltr',
+    );
+  });
+
+  it('gives a right-to-left locale its direction on a left-to-right page', () => {
+    expect(timeIn('ar', 'ltr')).toHaveAttribute('dir', 'rtl');
+    expect(timeIn('he', 'ltr', {format: 'date_time'})).toHaveAttribute(
+      'dir',
+      'rtl',
+    );
+    expect(timeIn('fa', 'ltr', {format: 'relative'})).toHaveAttribute(
+      'dir',
+      'rtl',
+    );
+  });
+
+  it("keeps a caller's dir", () => {
+    expect(timeIn('ar', 'ltr', {dir: 'auto'})).toHaveAttribute('dir', 'auto');
+  });
+
+  it('reads the system and unix shapes left to right on any page', () => {
+    expect(
+      timeIn('de-DE', 'rtl', {format: 'system_date_time'}),
+    ).toHaveAttribute('dir', 'ltr');
+    expect(timeIn('ar', 'rtl', {format: 'unix_seconds'})).toHaveAttribute(
+      'dir',
+      'ltr',
+    );
   });
 });

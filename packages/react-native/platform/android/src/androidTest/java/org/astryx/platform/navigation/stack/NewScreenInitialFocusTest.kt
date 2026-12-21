@@ -7,7 +7,9 @@
 // that becomes focusable, so a row far down a long list took it and the scroll view scrolled to it. The screen a change
 // brings on top takes its initial focus from its own top instead: its list stays at offset 0 and the control nearest its
 // top has the focus. Touch mode is unchanged (nothing takes focus), and a pop leaves the revealed screen the focus the
-// platform gives it. Runs on an emulator (needs the `navigation` capability):
+// platform gives it. Tab and Shift+Tab from a pushed screen never land in the screen it covers and reach every row of
+// its content (screens without an app bar here), and walk the revealed screen again after a pop. Runs on an emulator
+// (needs the `navigation` capability):
 // `:astryxdesign_react-native:connectedDebugAndroidTest`, or the test APK through `am instrument`.
 package org.astryx.platform.navigation.stack
 
@@ -396,6 +398,99 @@ internal class NewScreenInitialFocusTest {
     assertFeedAtTop(feed)
   }
 
+  @Test
+  fun anOuterScreenLeavesANestedStacksNewScreenItsOwnInitialFocus() {
+    instrumentation.setInTouchMode(false)
+    instrumentation.runOnMainSync { activity.window.decorView.findFocus()?.clearFocus() }
+    // An app embedded in this one: the outer stack's screen holds a nested stack, whose first screen has nothing to focus.
+    // Both screens wait for a control.
+    val outer = AstryxStackScreenView(themed)
+    outer.applyProp("routeKey", "outer")
+    outer.applyProp("headerShown", false)
+    var nested: AstryxStackHostView? = null
+    instrumentation.runOnMainSync {
+      val content = ReactViewGroup(themed)
+      content.layout(0, 0, windowWidth, windowHeight)
+      outer.addView(content)
+      nested = AstryxStackHostView(themed, TestEngine())
+      content.addView(nested)
+      nested!!.measure(View.MeasureSpec.makeMeasureSpec(windowWidth, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(windowHeight, View.MeasureSpec.EXACTLY))
+      nested!!.layout(0, 0, windowWidth, windowHeight)
+    }
+    push(outer, 0)
+    val (base, _) = plainScreen("base", 0)
+    instrumentation.runOnMainSync { nested!!.addScreen(base, 0) }
+    settleHost(nested!!)
+    org.junit.Assume.assumeTrue("needs animations (the push's transition)", android.animation.ValueAnimator.getDurationScale() > 0f)
+    // The nested stack pushes a feed. While its change runs, a row lower in the feed is the only control in view; its top
+    // control turns focusable before the change settles. The nested stack gives the feed its focus from its top; the outer
+    // screen, settled long before and still waiting, takes nothing of it.
+    val feed = feedScreen("feed", headerLater = true)
+    val low = feed.rows[3]
+    instrumentation.runOnMainSync {
+      low.layout(0, 3 * ROW_PX, windowWidth / 2, 4 * ROW_PX)
+      low.isFocusable = true
+      nested!!.addScreen(feed.screen, 1)
+      // The push is a 300 ms shared-axis transition: the feed fades in from about a third of it. Its top control turns
+      // focusable two thirds in, while the lower row is already seen and before the push settles.
+      nested!!.postDelayed({ feed.header.isFocusable = true }, (TOP_CONTROL_DELAY_MS * android.animation.ValueAnimator.getDurationScale()).toLong())
+    }
+    settleHost(nested!!)
+    settle()
+    assertFeedAtTop(feed)
+  }
+
+  @Test
+  fun anOuterScreenFocusesItsOwnControlWhenANestedStacksNewScreenSettlesWithNone() {
+    instrumentation.setInTouchMode(false)
+    instrumentation.runOnMainSync { activity.window.decorView.findFocus()?.clearFocus() }
+    // An app embedded in this one, beside the outer screen's own bar (a tab bar). Nothing is focusable when the outer
+    // screen settles, so it waits.
+    val outer = AstryxStackScreenView(themed)
+    outer.applyProp("routeKey", "outer")
+    outer.applyProp("headerShown", false)
+    var nested: AstryxStackHostView? = null
+    var bar: View? = null
+    instrumentation.runOnMainSync {
+      val content = ReactViewGroup(themed)
+      content.layout(0, 0, windowWidth, windowHeight)
+      outer.addView(content)
+      nested = AstryxStackHostView(themed, TestEngine())
+      content.addView(nested)
+      nested!!.measure(View.MeasureSpec.makeMeasureSpec(windowWidth, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(windowHeight - ROW_PX, View.MeasureSpec.EXACTLY))
+      nested!!.layout(0, 0, windowWidth, windowHeight - ROW_PX)
+      bar = ReactViewGroup(themed).apply { id = BAR_ID }
+      content.addView(bar)
+      bar!!.layout(0, windowHeight - ROW_PX, ROW_PX, windowHeight)
+    }
+    push(outer, 0)
+    // The nested stack shows a screen with no control (empty, read-only, a failed load) while the bar turns focusable:
+    // the outer screen waits for the nested screen, then, once that settles with nothing to focus, focuses the bar.
+    val (empty, _) = plainScreen("empty", 0)
+    instrumentation.runOnMainSync {
+      nested!!.addScreen(empty, 0)
+      nested!!.reconcile()
+      bar!!.isFocusable = true
+    }
+    settleHost(nested!!)
+    settle()
+    assertSame("the outer screen's own control has the focus (got ${focused()?.id})", bar, focused())
+  }
+
+  /** As [settle], for another stack host. */
+  private fun settleHost(stack: AstryxStackHostView) {
+    val deadline = System.currentTimeMillis() + SETTLE_MS
+    var transitioning = true
+    while (System.currentTimeMillis() < deadline) {
+      instrumentation.waitForIdleSync()
+      instrumentation.runOnMainSync { transitioning = stack.isTransitioning() }
+      if (!transitioning) break
+      Thread.sleep(20)
+    }
+    Thread.sleep(300)
+    instrumentation.waitForIdleSync()
+  }
+
   private fun assertFeedAtTop(feed: Feed, expected: View = feed.header) {
     val now = focused()
     assertEquals("the feed did not scroll", 0, scrollY(feed.scroll))
@@ -438,6 +533,69 @@ internal class NewScreenInitialFocusTest {
     assertTrue("after the pop the focus is on the revealed screen (got ${now?.id})", now in rows)
   }
 
+  /**
+   * Presses Tab ([direction] FOCUS_FORWARD) or Shift+Tab (FOCUS_BACKWARD) [presses] times from [start], moving the focus
+   * as the window's key handling does (a search from the focused view, then a request on its result); the view that has
+   * the focus after each press.
+   */
+  private fun keyboardWalk(start: View, direction: Int, presses: Int): List<View?> {
+    val focusAfter = ArrayList<View?>()
+    instrumentation.runOnMainSync { start.requestFocus() }
+    repeat(presses) {
+      instrumentation.runOnMainSync {
+        activity.window.decorView.findFocus()?.focusSearch(direction)?.requestFocus(direction)
+        focusAfter.add(activity.window.decorView.findFocus())
+      }
+    }
+    return focusAfter
+  }
+
+  @Test
+  fun tabAndShiftTabNeverReachTheScreenAPushCovers() {
+    instrumentation.setInTouchMode(false)
+    val (first, firstRowsMade) = plainScreen("first", 4)
+    push(first, 0)
+    // The control that pushes the next screen has the focus, as a keyboard user leaves it.
+    instrumentation.runOnMainSync { assertTrue("a first-screen row takes focus", firstRowsMade.last().requestFocus()) }
+    val (second, secondRowsMade) = plainScreen("second", 3)
+    push(second, 1)
+    val now = focused()
+    assertTrue("the pushed screen has the focus (got ${now?.id})", now in secondRowsMade)
+    var coveredAttached = true
+    instrumentation.runOnMainSync { coveredAttached = firstRowsMade.any { it.isAttachedToWindow } }
+    assertTrue("the covered screen's views are out of the window", !coveredAttached)
+    // More presses than both screens have stops: each walk wraps or stops, and never lands under the top screen.
+    val presses = 3 * (secondRowsMade.size + firstRowsMade.size)
+    for ((name, start, direction) in listOf(
+        Triple("Tab", secondRowsMade.first(), View.FOCUS_FORWARD),
+        Triple("Shift+Tab", secondRowsMade.last(), View.FOCUS_BACKWARD))) {
+      val focusAfter = keyboardWalk(start, direction, presses)
+      assertTrue("$name leaves the focus only on the top screen (got ${focusAfter.map { it?.id }})", focusAfter.all { it in secondRowsMade })
+      assertTrue("$name reaches every row of the top screen", focusAfter.containsAll(secondRowsMade.minus(start)))
+    }
+  }
+
+  @Test
+  fun afterAPopTabWalksTheRevealedScreenAgain() {
+    instrumentation.setInTouchMode(false)
+    val (first, firstRowsMade) = plainScreen("first", 4)
+    push(first, 0)
+    instrumentation.runOnMainSync { firstRowsMade.last().requestFocus() }
+    val (second, secondRowsMade) = plainScreen("second", 3)
+    push(second, 1)
+    pop(second)
+    val now = focused()
+    assertTrue("after the pop the focus is on the revealed screen (got ${now?.id})", now in firstRowsMade)
+    val presses = 3 * firstRowsMade.size
+    for ((name, start, direction) in listOf(
+        Triple("Tab", firstRowsMade.first(), View.FOCUS_FORWARD),
+        Triple("Shift+Tab", firstRowsMade.last(), View.FOCUS_BACKWARD))) {
+      val focusAfter = keyboardWalk(start, direction, presses)
+      assertTrue("$name leaves the focus only on the revealed screen (got ${focusAfter.map { it?.id }})", focusAfter.all { it in firstRowsMade })
+      assertTrue("$name reaches every row of the revealed screen", focusAfter.containsAll(firstRowsMade.minus(start)))
+    }
+  }
+
   private companion object {
     const val ROW_PX = 200
     const val FEED_ROWS = 40
@@ -446,5 +604,7 @@ internal class NewScreenInitialFocusTest {
     const val BESIDE_ID = 998
     const val BAR_ID = 997
     const val SETTLE_MS = 5000L
+    /** Two thirds into the nested stack's push transition (300 ms at a duration scale of 1), before it settles. */
+    const val TOP_CONTROL_DELAY_MS = 200L
   }
 }

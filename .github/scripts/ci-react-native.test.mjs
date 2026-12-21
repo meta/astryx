@@ -65,6 +65,7 @@ describe('React Native routing', () => {
       RELEASE_BUMP: 'false',
       RELEASE_BUMP_RESULT: 'skipped',
       TEST_UI_RESULT: 'success',
+      REPO_CHECKS_RESULT: 'success',
       TEST_NODE_RESULT: 'success',
       NODE_BROWSER_CONTRACTS_RESULT: 'success',
       SWIZZLE_PROOF_SCOPE_RESULT: 'success',

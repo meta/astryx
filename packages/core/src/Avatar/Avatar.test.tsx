@@ -725,6 +725,22 @@ describe('Avatar', () => {
       expect(tooltip).not.toHaveTextContent('alovelace');
     });
 
+    it('shows the name tooltip again when it returns while keyboard focus stays on the root', () => {
+      const {rerender} = render(<Avatar name="Ann Le" data-testid="a" />);
+      const root = screen.getByTestId('a');
+      const matches = root.matches.bind(root);
+      vi.spyOn(root, 'matches').mockImplementation(selector =>
+        selector === ':focus-visible' ? true : matches(selector),
+      );
+      act(() => root.focus());
+      vi.mocked(HTMLElement.prototype.showPopover).mockClear();
+
+      rerender(<Avatar name="Ann Le" tooltip={false} data-testid="a" />);
+      rerender(<Avatar name="Ann Le" data-testid="a" />);
+      expect(root).toHaveFocus();
+      expect(HTMLElement.prototype.showPopover).toHaveBeenCalled();
+    });
+
     it('renders no tooltip when tooltip={false}', () => {
       render(<Avatar name="Ada Lovelace" tooltip={false} />);
       expect(screen.queryByRole('tooltip', {hidden: true})).toBeNull();

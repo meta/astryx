@@ -36,7 +36,14 @@ architecture:
   ]
 contributing: []
 system_specs:
-  [spec:AST-085, spec:AST-086, spec:AST-102, spec:AST-117, spec:AST-118]
+  [
+    spec:AST-085,
+    spec:AST-086,
+    spec:AST-102,
+    spec:AST-117,
+    spec:AST-118,
+    spec:AST-085/FR2,
+  ]
 ---
 
 # NumberInput component contract

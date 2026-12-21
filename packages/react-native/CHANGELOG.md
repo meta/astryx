@@ -2,6 +2,203 @@
 
 ## Unreleased
 
+- **Android: keyboard focus in a Modal's window stays in sight, a sheet at a partial stop included.** A drawn
+  BottomSheet at a partial stop is a panel moved down in its Modal's window, so its body's frame runs below the
+  window's edge, and React Native's scroll view scrolls a focused row into its own frame only: Tab moved onto rows below
+  the screen's edge with nothing shown (seen on Android 15). The platform's focus reveal, which keeps a focused view
+  clear of the system bars and of bars drawn over it, watched only the activity's window and windows with a stack or
+  tabs host; it now also watches every React Native Modal's window as React Native reports it, so the sheet's body
+  scrolls the focused row into the window's uncovered part. No app change is needed.
+- **ChatMessageList: a keyboard-focus walk up the thread stays where the focus is.** The list follows its newest row
+  only while the reader is at the latest messages, and only a drag (or its fling) moved that state. Tab and Shift+Tab
+  through the rows scroll the focused row into view with no drag, so the list still followed the end: the next size
+  report (the rows rendering above as the focus went up) pinned it back to the bottom, and the focused row was left off
+  screen. While keyboard focus is on a view inside the list, the scroll the focus makes now moves "at the latest" as a
+  drag does: a walk up the thread stops following, and focus back on the newest row follows again. The list's own
+  scrolls to the end (following a new message, animated or not) still never change that state. With the focus outside
+  the list (the composer focused), the list's own scrolls and the keyboard keep their rules. Android, in a stack
+  screen's scroll views (where the library orders Tab by reading order): Tab or Shift+Tab entering such a scroll view
+  from outside it takes its first or last view in sight (on screen and clear of a header or bar drawn over it), not a
+  mounted row out of sight; with none in sight, the nearest one. Other scroll views keep Android's own order. No app
+  change is needed.
+- **Android: the Menu key and Shift+F10 open a `ContextMenu` from a hardware keyboard.** A keyboard-only user (no
+  screen reader) could not open a context menu: it opened from a touch hold, from the screen reader's "Show menu"
+  action and from the More button a screen reader adds, and no key opened it. Now, on the focused trigger, the Menu
+  key or Shift+F10 opens the menu against the trigger, as the web's keyboard-opened menu does: the key runs the
+  trigger's "Show menu" action. The popover menu's first row then takes the keyboard focus (a bottom-sheet menu opens
+  in its own window, which this does not reach). Back closes the menu, and so does Escape in the generated shell's
+  activity or a Modal's window, and the trigger, if it is still on screen, takes the focus back; focus that the person
+  moved out of the open menu stays where they put it. It works in a window that holds a stack screen, on a focused
+  element that carries the "Show menu" action (the ContextMenu's single child when it passes accessibility props to
+  its native view: a React Native `Pressable`, `View` or `Text`, the library's `Pressable`, or an app component that
+  does; an interactive `Item` or `ListItem`, a `ClickableCard` or a `SelectableCard` inside it; or an element using
+  `useContextMenuAccessibilityActions`; a library `Button`, `IconButton`, `Link`, `Text`, `CheckboxListItem`,
+  `RadioListItem`, `TableRow` or `SideNavItem` carries none), and only when no view handled the key (a text field
+  keeps its own); a trigger in a window without a stack screen (a Dialog, or a Drawer or BottomSheet with its scrim)
+  gets no key, nor does a ContextMenu whose several children carry no element with the action. Other keys, and a
+  focused control with no context menu, are left alone. iOS is not built (no key opens the menu there). No app change
+  is needed.
+- **Android: a hardware keyboard's Escape on a stack screen in the activity's main window is the same press as
+  Back.** Escape already went back one level inside a Modal's window, but on a stack screen in the app's main window it
+  did nothing while Back went up a level. Now, in the generated shell's activity, an Escape that no view or the activity
+  handles goes to the activity's back dispatcher once, on the key's release: an open menu or other back consumer closes
+  first, a stack that can go back pops one screen, and the software keyboard, when it shows, hides first. A Modal,
+  dialog or sheet still answers its own Escape. Escape never leaves the app: when nothing in the app takes back it stays
+  unhandled, and when a `BackHandler` listener gets the press but none takes it, nothing happens. An activity subclass
+  whose `onKeyDown` handles Escape before calling `super` keeps it, and an app's own React Native activity keeps Escape as
+  before. No app change is needed.
+
+- **Android 9 and later: read-only views are no keyboard focus stops.** React Native makes an `accessible` view
+  keyboard-focusable on Android, so Tab, the arrow keys and a D-pad stopped on views that are only a picture, a status,
+  words or a row with no action: a labelled Icon, an Image or Thumbnail with `alt` and no press, a labelled Vector,
+  StatusDot and AvatarStatusDot, an AvatarGroup overflow with no press, a MetadataListItem with a words value, Kbd,
+  Spinner, ProgressBar, FieldStatus, a Banner's message, a Citation or a crumb that is no link, a Carousel's page dots
+  that are no control, a chat message's delivery status and a tool-call row, the CommandPalette's empty words and key
+  hints, a Token that is no press target, a Toast's message, a Lightbox's picture, a static Item or List row, an
+  inset-grouped List's header, a TreeList row that does not expand, a Step that is not pressable, a Table's named cells,
+  rows with no press (stacked too), loading rows and empty line, a TextArea's character counter, a Calendar's week
+  numbers, a FileInput's file name, a TopNav heading line with no link and a featured card's picture, a PowerSearch
+  sheet row with no press, a Markdown task checkbox and image, and placeholder art and previews with a name. On Android
+  9 (API 28) and later these views set `screenReaderFocusable` and `collapsable: false` instead of `accessible`, and
+  keep their label, as a plain Avatar or a Badge does: they are not keyboard-focusable. Android 8.1 and older keep
+  `accessible`, so there they stay keyboard stops. The CommandPalette's empty words keep their polite live region. A
+  Thumbnail that is a press target stays a button. iOS is unchanged. No app change is needed.
+
+- **Android: a List row parked off screen is no keyboard stop.** The List recycler parks the slots it does not need
+  far above the content, hidden from assistive technology, and a parked slot keeps the row it last showed. Android's
+  focus search ignores position and the accessibility tree, so a parked row's controls (a photo cell in a grid) stayed
+  in the keyboard focus order. A parked slot is now inert (the platform's inert view): its row takes no keyboard focus
+  and no touch, and it is hidden from assistive technology as before. A slot that shows a row again takes all three
+  back. A key that leaves the list from a live row, the header or the footer (Shift+Tab or Up toward the top, Tab
+  or Down toward the end) goes on to the control outside it, in a page scroll view too: React Native's scroll view
+  offers a parked row in that search, and the list passes it over. No app change is needed.
+
+- **iOS: a Pressable target answers its own assistive activation, outside touch-opening wrappers.** On React Native's
+  new architecture, `accessibilityActivate` (VoiceOver's double-tap, Full Keyboard Access's Space) calls only a view's
+  `onAccessibilityTap`; without one, UIKit taps the element's centre. Every press target built on the library's
+  Pressable (Button, IconButton, ToggleButton, a DropdownMenu or MoreMenu trigger and the rest) now answers
+  `accessibilityActivate` with its own press instead of that tap at its centre, except inside a wrapper that opens from
+  its child's touches (a Popover's trigger, a HoverCard or Tooltip with `touchTrigger="tap"`), where UIKit's tap stays
+  so the wrapper still opens. A disabled target runs nothing, and a target that names its own activation keeps it. The
+  activation has no touch position: Carousel's page dots step forward one page (as their increment action does), and
+  MobileNavToggle opens the drawer from its own side. An app's own `onPress` or `onClick` on such a target gets an event
+  with no position then. Not covered: a link inside text (Markdown's inline links), which keeps UIKit's tap. Android is
+  unchanged: TalkBack's double-tap goes through the press. An app's own Pressable whose `onPress` reads the press
+  position sets its own `onAccessibilityTap`, as the page dots and MobileNavToggle do.
+
+- **Android: in a stack screen's scroll view, Tab and Shift+Tab follow reading order.** React Native mounts the children
+  of a view that only draws a background (a list item's root with a fill) beside that view, so the background view spans
+  the whole item, and the window's Tab order took the item's controls by their start edge alone. With React Native's
+  scroll view rule for Tab (when the next focus lies outside the scroll view, the topmost view below the focused one or
+  to its end side), Tab could cycle inside one list item and never leave it: in a feed post it went photo, Like, author,
+  Comment, Share, More options and back to the photo. In a stack screen, Tab and Shift+Tab now take a scroll view's
+  focusable views in reading order (rows from the top, each row from its start edge), a carousel's cards one by one,
+  then the first view of the next clipped row, then the next view after the scroll view; Tab into the list from outside
+  it (a control above it, an app bar) takes its first view in reading order, and Shift+Tab into it from below takes its
+  last mounted view (the last on screen in a list that clips its rows). Rows read from the scroll view's own start edge,
+  so an app forced to right-to-left reads them from the right. A held Tab moves one stop per repeat. An app's own order
+  (`nextFocusForward`) is kept. Scroll views outside a stack screen (a tab without a stack, a dialog or other modal
+  window), other keys, touch and screen readers are unchanged. No app change is needed.
+
+- **Android: a tab bar hidden by scroll is no keyboard stop.** With `minimize="onScrollDown"` (drawn tabs) or
+  `tabBarMinimizeBehavior: 'onScrollDown'` (the system tabs host), the bar slides below the screen as the content
+  scrolls down, and Android's focus search ignores the slide, so Tab and the arrow keys stopped on tab items nobody could
+  see (the last stops of a long screen). While the bar is wholly away, it and its bottom accessory now leave keyboard
+  focus and the accessibility tree, and a focus inside moves out; as it slides back, both return. The drawn bar's
+  floating action button, whose lane the slide leaves on screen, keeps its touch and focus; under Reduce Motion, where
+  the bar fades instead, it leaves with the bar. A drawn bar hidden with `isVisible={false}` leaves keyboard focus too,
+  its floating action button included. No app change is needed.
+
+- **Android: Chat's scroll-to-latest button is no keyboard stop while it is faded out.** At the end of a transcript the
+  button stays mounted for its fade, hidden from touch and screen readers, but Tab, a D-pad or switch access could still
+  land on it. It now sits in the platform's inert view while hidden, as an unselected drawn tab does, and comes back
+  when shown. iOS is unchanged (the hidden button already takes no keyboard focus there). No app change is needed.
+
+- **Android, in activity and navigator windows: Tab no longer stops under the system bars or a bar drawn over a library
+  scroll view, or off screen in a snapping carousel.** In an activity's window or a window with an Astryx stack or tabs
+  host, a focus change out of touch mode (Tab, the arrow keys, a D-pad, switch access) now scrolls every scroll view
+  around the focused view, innermost first, until the view is clear of the system bars, the soft keyboard and a bar
+  drawn over the scroll view. Surfaces in their own modal window (Dialog, AlertDialog, BottomSheet, Lightbox, a modal
+  Drawer and other React Native Modals without a stack or tabs host), rows under a sticky header and a tab bar that
+  hides while its screen scrolls are unchanged.
+  - A carousel that snaps (`hasSnap` and other `snapToInterval`/`snapToOffsets` rows, which React Native's ScrollView
+    turns into paging on Android) never scrolled for focus, so Tab walked onto cards off screen. It now scrolls the
+    card into view; its offset is then where the card shows, not a snap point, until the next drag.
+  - A screen's scroll view lies under the system bars in an edge-to-edge window and under a header, tab bar or docked
+    bar drawn over it, and React Native scrolls a focused row only into the scroll view's frame, so Tab could stop on a
+    row under the navigation bar or the tab bar. What covers the scroll view now counts: the window's system bar,
+    display cutout and soft keyboard insets, and a view drawn over it (by drawing order or a higher elevation) that
+    draws something, spans at least half its width and less than half its height, and lies across the focused view's
+    columns (a small floating button does not count).
+  - React Native's `scrollsChildToFocus={false}` still turns it off for a scroll view, and a scroll stops at the
+    content's end. Touch focus (a tapped text field) is unchanged. No app change is needed.
+- **Android 9 and later: hidden words are no longer invisible keyboard stops.** `VisuallyHidden` (a Carousel's region
+  name, a group's name) and a Popover's or HoverCard's hidden name were `accessible`, and React Native makes an
+  `accessible` view keyboard-focusable on Android, so Tab and the arrow keys stopped on them with nothing to see (a
+  2 × 2 "Carousel" stop between a carousel's cards). On Android 9 (API 28) and later these views now set
+  `screenReaderFocusable` and `collapsable: false` instead of `accessible`, as a plain Avatar or Badge does: they are
+  not keyboard-focusable. Android 8.1 and older keep `accessible`, so there they stay keyboard stops. iOS is unchanged.
+  Undrawn close buttons (Popover, BottomSheet) are unchanged.
+
+- **Android: a tab navigator's bar hides while an on-screen keyboard is docked.** Under edge-to-edge (enforced from
+  Android 15; React Native 0.88 turns it on by default), `adjustResize` no longer shrinks the window for the keyboard,
+  so the tab bar stayed at the window's bottom under the keyboard, which drew over it and took the taps meant for it.
+  While a docked on-screen keyboard is up, the bar and a docked bottom accessory now hide (drawn tabs and the system
+  tabs host's bar alike; they are GONE / `display: 'none'`, so they leave touch, the accessibility tree and keyboard
+  focus), and the tab screens' bottom inset drops them, as on iOS, where the keyboard covers the bar. On Android 11
+  and later, with the platform's keyboard dock (the system tabs host always), the bar goes when the keyboard's show
+  animation ends and comes back when its hide starts, so the keyboard covers it through both; on older versions the
+  system tabs host changes it when the keyboard's insets change; drawn tabs in a binary without the dock follow React
+  Native's keyboard events instead (the bar goes as the show starts and comes back after the keyboard has gone). A
+  hardware keyboard with no on-screen keyboard, or a floating keyboard, keeps the bar. Surfaces that already ride the
+  keyboard (KeyboardAccessoryView, a drawn sheet's lift) keep their place above it. While drawn tabs are mounted, the
+  shared keyboard frame hears the keyboard's hide as its animation starts (it did so already whenever a
+  KeyboardAccessoryView was mounted). The rail on wide windows stays. No app change is needed.
+
+- **Android 9 and later: a plain Avatar or a Badge that is not a press target is no keyboard focus stop.** React
+  Native makes an `accessible` view keyboard-focusable on Android, so a named Avatar without `onClick`, `href` or a
+  tooltip, a label Badge and an anchored Badge that is not a button each took a Tab, arrow key and D-pad stop of its
+  own: an Item row with an Avatar at its start took two stops, a duration Badge on a thumbnail took one, and in a
+  scroll view whose last stop was such an element at the start edge, Tab went back to a control higher up instead of
+  leaving the list (to a tab bar below it). On Android 9 (API 28) and later these views now set `screenReaderFocusable`
+  and `collapsable: false` instead of `accessible`: they are not keyboard-focusable, and their text stays inside them.
+  Android 8.1 and older keep `accessible`, so there they stay keyboard stops. iOS is unchanged. No app change is
+  needed.
+- **Android: a hardware keyboard's Escape in a Modal is the same press as Back.** Android's Dialog cancels a
+  cancelable dialog as the Escape key goes down, and a React Native Modal's dialog let that key through, so Escape
+  removed the whole Modal window without `onRequestClose`: a menu open in a full-screen modal route closed together with
+  the route's window (the route stayed presented in JavaScript), and a dialog, sheet or palette in a Modal went away
+  without its owner hearing it. Escape is now the same press as Back there, answered once on its release: a stack in the
+  Modal that can go back pops, otherwise `onRequestClose` lets the topmost layer close, and the window stays up until its
+  owner closes it. While the software keyboard shows in the Modal, Escape first hides it, as Back does. No app change
+  is needed.
+- **Android: a screen in a stack nested in another stack's new screen takes its initial focus from its own top.** Out
+  of touch mode, when a stack's new screen holds another stack whose own new screen is still settling (an app opened
+  inside another app), the outer screen could settle first and focus whatever of the inner screen was ready at that
+  moment: a lower control, before the top one was laid out. A keyboard user's first focus then landed below the top
+  (on a cold open of an embedded app at the default text size, in about one open in five). While a nested stack's new
+  screen is still settling, the outer screen now waits, and the nested stack gives the focus from its screen's top when
+  its change settles. If that screen settles with no control to focus (empty, read-only, a failed load), the outer
+  screen gives its own initial focus, as before. No app change is needed.
+- **Drawn tabs on Android: leaving a tab by keyboard closes the soft keyboard a text field there left up.** A keyboard
+  user leaves a tab by moving the focus from the text field to the tab bar, or to a button in the tab that switches
+  tabs, and pressing Enter, so the field has already lost the focus when the tab turns inert, and its soft keyboard
+  stayed up over the next tab. When a tab turns inert while no text field holds the focus and the last text field that
+  held it is inside that tab, the soft keyboard now closes. A text field outside the tab keeps its keyboard, and
+  leaving by touch while the field still holds the focus is unchanged; a tap on another tab after Tab moved the focus
+  off the field now closes the keyboard too. No app change is needed.
+- **iOS: under a stack or tabs host, a scroll view whose offset a later commit puts back reports its drawn offset
+  again.** On a surface with an Astryx stack or tabs host, UIKit can move a list's offset when the list reaches the
+  window under a navigation bar (the automatic top inset), and the scroll view reports the new offset to the shadow
+  tree. In React Native 0.88 a JavaScript commit that started before that report landed could still mount the older
+  offset a moment later: it lays the list out from the older state and keeps that state when it retries. Until the
+  person scrolled, `measure` and `measureInWindow` inside the list then read the bar's height off. When a mount
+  transaction updates a scroll view to a state that is not newer than the one it replaces, or to a state that keeps the
+  replaced state's offset, and the offset UIKit draws differs from that state's, the scroll view now reports its drawn
+  offset again once that transaction ends: one state update, and one `onScroll` with the true offset when its
+  `scrollEventThrottle` allows it. Updates that move the offset to a newer state are left to React Native. A surface
+  with no stack or tabs host is not checked, and inside an app extension a mount is checked only while a stack or tabs
+  host of its surface is in a window. No app change is needed.
 - **Android: a repeated `assertive` announcement changes its live region again.** On Android, an `assertive`
   announcement of the same words as the last one now changes the window's live region again (it used to keep the old
   words, so nothing changed), and the region empties 2 s after the last message. Each window's region has two slots

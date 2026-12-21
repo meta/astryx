@@ -48,9 +48,9 @@ import type {ThemeDataAttributes} from '../utils/themeProps';
 registerEnglishFallback(english);
 
 // Below the popover layer's 400px floor (see popoverLayerStyles in
-// PowerSearch.tsx) the chip rows collapse from one line to wrapped lines.
-// A container query, not a viewport one, so the rows track the width the
-// popover actually got (#4761).
+// PowerSearch.tsx) the chip rows collapse from one line to wrapped lines. A
+// container query, not a viewport one, so the rows track the width the popover
+// actually got.
 const CHIP_ROW_COLLAPSE = '@container (max-width: 399px)';
 
 const styles = stylex.create({
@@ -82,8 +82,8 @@ const styles = stylex.create({
   operatorSelector: {
     flexGrow: 1,
     flexShrink: 0,
-    // Long translated operator labels truncate in the Selector trigger
-    // instead of pushing the row wider than the popover (#4761).
+    // Long translated operator labels truncate in the Selector trigger instead
+    // of pushing the row wider than the popover.
     maxWidth: '100%',
   },
   valueEditor: {

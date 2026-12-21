@@ -4,7 +4,7 @@
 
 /**
  * @file useTooltip.tsx
- * @input Uses useLayer, useTouchTriggerInternal, React hooks
+ * @input Uses useLayer, useTouchTriggerInternal, the hover recognizer, React hooks
  * @output Exports useTooltip hook with stable trigger refs for hover/focus/tap tooltips,
  *   imperative show() and hide() for an app-built toggle trigger, and the internal
  *   TooltipAttachment used by Button and Avatar
@@ -32,15 +32,13 @@ import {useCommittedRef} from '../hooks/useCommittedRef';
 import {getNodeText} from '../utils/getNodeText';
 import {holdMouseMoves, isMouseMove} from '../utils/inputStream';
 import {createStore, type SharedStore} from '../utils/sharedRealm';
+import {createSharedContext} from '../utils/sharedContext';
 import {useIsomorphicLayoutEffect} from '../hooks/useIsomorphicLayoutEffect';
 import {
   DESCRIPTION_SUFFIX,
-  TooltipAnchorRefContext,
   TooltipDescribesContext,
   TooltipDescriptionIdContext,
-  TooltipLayerIdContext,
   TooltipPresentInterestContext,
-  type TooltipPresentInterestState,
 } from './tooltipPresentInterest';
 import {createTriggerFocusGate, isFocusOnTrigger} from '../utils/triggerFocus';
 import {getInteractionModality} from '../utils/interactionModality';
@@ -59,6 +57,7 @@ import {
   type LayerTouchTrigger,
 } from '../Layer/useTouchTrigger';
 import {useAnnounceRenderedText} from '../hooks/useAnnounceRenderedText';
+import {HoverGestureRecognizer, type HoverIntent} from './hoverIntent';
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import {layerAnimations} from '../Layer/layerAnimations.stylex';
 import {registerLayerSurface} from '../Layer/layerSurfacePress';
@@ -96,6 +95,15 @@ function isTextField(element: HTMLElement): boolean {
  * the tooltip surface without the tooltip disappearing (WCAG 1.4.13 hoverable).
  */
 const HOVER_BRIDGE_DELAY = 100;
+
+/** The hover timing of one tooltip; the tooltips in a document share a group. */
+function tooltipHoverIntent(delay: number, hideDelay: number): HoverIntent {
+  return {
+    enterMs: delay,
+    exitMs: hideDelay > 0 ? hideDelay : HOVER_BRIDGE_DELAY,
+    group: 'tooltip',
+  };
+}
 
 const dynamicStyles = stylex.create({
   contentMaxWidth: (maxWidth: string) => ({maxWidth}),
@@ -167,6 +175,31 @@ export type TooltipFocusTrigger = 'auto' | 'always' | 'never';
  */
 export type TooltipTouchTrigger = LayerTouchTrigger;
 
+interface TooltipAttachmentContextValue {
+  /** The layer id the trigger names in `aria-describedby` in server markup. */
+  id?: string;
+  /** The trigger element the sibling tooltip attaches to. */
+  triggerRef: RefObject<HTMLElement | null>;
+}
+
+/**
+ * The trigger and layer id a sibling tooltip attaches to. Core components that
+ * mount `TooltipAttachment` only while tooltip content is present render the
+ * trigger themselves, so they pass its ref here and the tooltip syncs its
+ * listeners with the element. It is not exported from the package entry.
+ */
+export const TooltipAttachmentContext =
+  createSharedContext<TooltipAttachmentContextValue | null>(
+    'TooltipAttachmentContext',
+    1,
+    null,
+  );
+TooltipAttachmentContext.displayName = 'TooltipAttachmentContext';
+
+// Triggers an attachment mounted to, so a later attachment answers keyboard
+// focus that stayed on the trigger.
+const attachedAnchors = new WeakSet<HTMLElement>();
+
 export interface TooltipOptions {
   /**
    * Position placement relative to anchor
@@ -181,7 +214,9 @@ export interface TooltipOptions {
   alignment?: LayerAlignment;
 
   /**
-   * Delay before showing on hover (ms)
+   * Delay before showing on hover (ms). While a tooltip that a hover opened is
+   * still open, and keyboard focus has not reached its trigger since, moving
+   * the pointer to this trigger in the same document shows at once.
    * @default 200
    */
   delay?: number;
@@ -454,17 +489,18 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
     onHide,
   } = options;
   const maxWidthValue = resolveMaxWidth(maxWidth);
+  // Set by a sibling attachment whose component renders the trigger element.
+  const attachment = use(TooltipAttachmentContext);
+  const anchorRef = attachment?.triggerRef ?? null;
 
   // A tooltip stays open while its trigger is hovered, so it must never settle
-  // over the trigger: content taller than the room above and below opens
-  // beside it, or on the roomier side sized to that room, and scrolls what does not
-  // fit inside the surface, which stays hoverable (spec:AST-059 FR4).
-  // The layer mounts at its first show and then stays. A page of closed
-  // tooltips mounts no layers.
-  const providedLayerId = use(TooltipLayerIdContext);
+  // over the trigger. Content taller than the room above and below opens beside
+  // the trigger, or on the roomier side sized to that room. What does not fit
+  // scrolls inside the surface, which stays hoverable. The layer mounts at its
+  // first show and then stays. A page of closed tooltips mounts no layers.
   const layer = useLayerInternal({
     mode: 'context',
-    id: providedLayerId ?? undefined,
+    id: attachment?.id,
     onShow,
     onHide,
     keepsAnchorClear: true,
@@ -491,11 +527,9 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
 
   const popoverXstyle = styles.container;
 
-  const showTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const hideTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Times the hover show and hide, and hands off between open tooltips.
+  const [hover] = useState(() => new HoverGestureRecognizer());
   const triggerRef = useRef<HTMLElement | null>(null);
-  // Set by a sibling attachment whose component renders the trigger element.
-  const anchorRef = use(TooltipAnchorRefContext);
   // Set only by a Core component that mounts the tooltip on interaction.
   const presentInterest = use(TooltipPresentInterestContext);
   // Counts the renders in which the tooltip is disabled. A pending show
@@ -507,16 +541,12 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
   }
 
   // Clear all timeouts
+  // Also leaves the tooltip group: a show or hide outside the hover timers,
+  // such as keyboard focus, a press or Escape, ends this tooltip's hover turn.
   const clearTimeouts = useCallback(() => {
-    if (showTimeoutRef.current) {
-      clearTimeout(showTimeoutRef.current);
-      showTimeoutRef.current = null;
-    }
-    if (hideTimeoutRef.current) {
-      clearTimeout(hideTimeoutRef.current);
-      hideTimeoutRef.current = null;
-    }
-  }, []);
+    hover.cancel();
+    hover.closed();
+  }, [hover]);
 
   // Touch resolves immediately: the hover delays exist to filter out a pointer
   // passing across the trigger, and a tap is never that.
@@ -657,16 +687,38 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
     if (!isEnabled || isOpen === false) {
       return;
     }
-    clearTimeouts();
     const disabledRenders = disabledRendersRef.current;
-    showTimeoutRef.current = setTimeout(() => {
-      // A show runs only if the tooltip stayed enabled since it was
-      // scheduled: nothing would close a tooltip that opens after a disable.
-      if (disabledRendersRef.current === disabledRenders) {
-        showLayer();
-      }
-    }, delay);
-  }, [isEnabled, isOpen, clearTimeouts, showLayer, delay]);
+    // An uncontrolled tooltip that the app's show() does not hold joins the
+    // document's tooltip group: while another member is open, it opens at once.
+    const joinsGroup = () =>
+      latestRef.current.isOpen === undefined && !isHeldRef.current;
+    hover.enter(
+      triggerRef.current?.ownerDocument ?? document,
+      tooltipHoverIntent(delay, hideDelay),
+      {
+        // A show runs only if the tooltip stayed enabled since it was
+        // scheduled: nothing would close a tooltip that opens after a disable.
+        canShow: () => disabledRendersRef.current === disabledRenders,
+        joinsGroup,
+        isOpen: () => latestRef.current.isLayerOpen,
+        show: showLayer,
+        hide: () => {
+          if (joinsGroup()) {
+            hideLayer();
+          }
+        },
+      },
+    );
+  }, [
+    isEnabled,
+    isOpen,
+    hover,
+    latestRef,
+    showLayer,
+    hideLayer,
+    delay,
+    hideDelay,
+  ]);
 
   // Schedule hide with delay (suppressed when isOpen is true).
   // A small hover bridge (when hideDelay is 0) lets the pointer travel from the
@@ -676,20 +728,13 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
     if (isOpen === true || isHeldOpen()) {
       return;
     }
-    clearTimeouts();
-    const effectiveHideDelay = hideDelay > 0 ? hideDelay : HOVER_BRIDGE_DELAY;
-    hideTimeoutRef.current = setTimeout(() => {
-      hideLayer();
-    }, effectiveHideDelay);
-  }, [isOpen, isHeldOpen, clearTimeouts, hideLayer, hideDelay]);
+    hover.leave(tooltipHoverIntent(delay, hideDelay), hideLayer);
+  }, [isOpen, isHeldOpen, hover, hideLayer, delay, hideDelay]);
 
   // Cancel a pending hide (e.g. the pointer entered the tooltip surface).
   const cancelHide = useCallback(() => {
-    if (hideTimeoutRef.current) {
-      clearTimeout(hideTimeoutRef.current);
-      hideTimeoutRef.current = null;
-    }
-  }, []);
+    hover.cancelExit();
+  }, [hover]);
 
   // Event handlers
   const handleHover = useCallback(() => {
@@ -877,10 +922,7 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
       if (handleTouchPointerDown(event)) {
         // A pen in range starts the hover show before it lands. Left pending,
         // that show opens the layer during the press. The tap then closes it.
-        if (showTimeoutRef.current) {
-          clearTimeout(showTimeoutRef.current);
-          showTimeoutRef.current = null;
-        }
+        hover.cancelEnter();
         return;
       }
       if (isOpen !== undefined) {
@@ -893,6 +935,7 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
       handleTouchPointerDown,
       trackTriggerPress,
       isOpen,
+      hover,
       clearTimeouts,
       hideLayer,
     ],
@@ -918,6 +961,7 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
     showNow,
     opensOnFocus,
     presentInterest,
+    reattach: attachment?.id != null,
     answerTap,
   });
 
@@ -1048,11 +1092,16 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
       // dismissed with Escape stays closed.
       const focused = el.ownerDocument.activeElement;
       const wasSuppressed = wasSuppressedRef.current;
+      const reattach = latest().reattach;
+      const wasAttached = reattach && attachedAnchors.has(el);
+      if (reattach) {
+        attachedAnchors.add(el);
+      }
       if (latest().isEnabled) {
         wasSuppressedRef.current = false;
       }
       if (
-        wasSuppressed &&
+        (wasSuppressed || wasAttached) &&
         latest().isEnabled &&
         latest().isOpen === undefined &&
         latest().focusTrigger !== 'never' &&
@@ -1324,7 +1373,9 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
   );
 
   const show = useCallback(() => {
-    clearTimeouts();
+    // A pin keeps a hover-opened tooltip in its group: the hand-off then
+    // opens the next tooltip at once and leaves the pinned one open.
+    hover.cancel();
     if (!isEnabled) {
       return;
     }
@@ -1341,14 +1392,7 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
       return;
     }
     showLayer();
-  }, [
-    clearTimeouts,
-    isEnabled,
-    setHeld,
-    armOutsideDismiss,
-    showLayer,
-    latestRef,
-  ]);
+  }, [hover, isEnabled, setHeld, armOutsideDismiss, showLayer, latestRef]);
 
   const hide = useCallback(() => {
     clearTimeouts();
@@ -1370,37 +1414,32 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
 interface TooltipAttachmentProps {
   content: ReactNode;
   id: string;
-  interestRef: RefObject<TooltipPresentInterestState>;
   triggerRef: RefObject<HTMLElement | null>;
 }
 
 /**
  * Internal sibling for core components that should not create tooltip behavior
  * until they have tooltip content. The trigger stays in its existing tree slot;
- * the caller passes the layer id its trigger names in `aria-describedby`, the
- * trigger's ref and the focus interest it recorded while no attachment was
- * mounted.
+ * the caller passes the layer id its trigger names in `aria-describedby` and
+ * its ref. `UndescribedTooltip` provides the same anchor context, so both use
+ * the hook's one attach path, which answers focus that stayed on the trigger.
  *
  * @internal
  */
 export function TooltipAttachment({
   content,
   id,
-  interestRef,
   triggerRef,
 }: TooltipAttachmentProps): ReactNode {
+  // eslint-disable-next-line @eslint-react/no-unstable-context-value -- the tooltip re-renders with this component
+  const value = {id, triggerRef};
   return (
-    <TooltipPresentInterestContext value={interestRef}>
-      <TooltipLayerIdContext value={id}>
-        <TooltipAnchorRefContext value={triggerRef}>
-          <TooltipAttachmentLayer content={content} />
-        </TooltipAnchorRefContext>
-      </TooltipLayerIdContext>
-    </TooltipPresentInterestContext>
+    <TooltipAttachmentContext value={value}>
+      <TooltipAttachmentLayer content={content} />
+    </TooltipAttachmentContext>
   );
 }
 
 function TooltipAttachmentLayer({content}: {content: ReactNode}): ReactNode {
-  const tooltip = useTooltip({placement: 'above'});
-  return <>{tooltip.renderTooltip(content)}</>;
+  return useTooltip({placement: 'above'}).renderTooltip(content);
 }

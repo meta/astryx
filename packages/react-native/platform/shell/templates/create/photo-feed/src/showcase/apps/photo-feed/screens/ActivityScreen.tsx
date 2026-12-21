@@ -87,7 +87,7 @@ function ActivityRow({item}: {item: Activity}): React.JSX.Element {
       {...FULL_WIDTH_ROW}
       label={`${who.handle} ${activityText(item)}`}
       labelLines={3}
-      startContent={<Avatar name={who.name} size="md" tooltip={false} />}
+      startContent={<Avatar name={who.name} alt="" size="md" tooltip={false} />}
       endContent={end}
       isHighlighted={item.isNew && state.activityUnread > 0}
       onClick={() => nav.openPerson(who.id)}

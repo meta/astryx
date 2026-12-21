@@ -2483,6 +2483,7 @@
       ],
       "gaps": [
         "Opens on a long press (500 ms) instead of a right-click; a pointer’s secondary button is not read.",
+        "Hardware keyboard, Android: in a window that holds a stack screen, the Menu key or Shift+F10 on the focused element that carries the Show menu action (the single child when it passes accessibility props to its native view: a React Native Pressable, View or Text, the library’s Pressable, or an app component that does; an interactive Item or ListItem, a ClickableCard or a SelectableCard inside it; or an element using useContextMenuAccessibilityActions; a library Button, IconButton, Link, Text, CheckboxListItem, RadioListItem, TableRow or SideNavItem carries none) opens the menu against the area, as the web’s keyboard-opened menu does; the popover menu’s first row takes the keyboard focus (not checked for the bottom-sheet presentation), Back closes it, and so does Escape in the generated shell’s activity or a Modal’s window, and the trigger, if it is still on screen, takes the focus back. A trigger in a window without a stack screen (a Dialog, or a Drawer or BottomSheet with its scrim) gets no key, nor does a ContextMenu whose several children carry no element with the action. iOS (an iPad’s hardware keyboard): not built; no key opens the menu.",
         "Drawn menu: the hold that opens the menu cancels the press of a library control inside the area (its highlight goes; the release does nothing); its single child’s own onPress/onClick (an app’s cell, a React Native Pressable) skips that release too; a pressable deeper inside an app’s cell guards its handler with useContextMenuPressScope. The drawn menu has no lifted preview or dimmed backdrop (audit row 3); the iOS system context menu (SystemMenuProvider with the platform package) has both and cancels every touch inside the area, as UIKit does.",
         "iOS system context menu: UIContextMenuInteraction lifts the area itself as the preview and dims the backdrop (no custom preview content); unavailable rows are hidden (HIG › Context menus); rows with React content keep the drawn menu; opened from the screen-reader button it appears anchored at the area without the lifted preview (UIKit opens a context interaction only from a touch); Android draws the Material 3 look. Whether a Pressable inside the area still fires after the hold is not measured.",
         "Press-drag-release is not built: lift the finger, then tap a row.",
@@ -2493,6 +2494,7 @@
       ],
       "gapKinds": [
         "missing",
+        "platform",
         "missing",
         "platform",
         "missing",
@@ -9178,7 +9180,7 @@
         "Core has no app-drawn tab bar; lab TabBar is its web counterpart and the API takes its shape (TabBarItem children, value / onChange / onReselect, moreValue); accessory (the circle), accessoryEdge and bottomAccessory are this library’s. The floating pill is its own look (`layout=\"pill\"`, with an IconButton as its `accessory`). TabBarItem panelId and TabBarMoreList are web-only.",
         "The bar does not own navigation: the app or its router keeps the selected tab (in a tab navigator’s `tabBar`, TabBar.ForNavigation).",
         "iOS: drawn on the chrome glass to the system bar’s sizes; it is not UITabBar (no system search tab, sidebar adaptation or customization). The minimize springs only where the platform’s glass view animates layout; drawn, the layout swaps.",
-        "Android: Material 3’s navigation bar, drawn; minimize hides the bar on scroll (both minimize values)."
+        "Android: Material 3’s navigation bar, drawn; minimize hides the bar on scroll (both minimize values), and while it is wholly away it leaves keyboard focus and the accessibility tree. In a tab navigator the bar also hides while an on-screen keyboard is docked (it leaves touch, the accessibility tree and keyboard focus, and the screens’ bottom inset drops it) and comes back as the keyboard hides, as the keyboard covers the bar on iOS; a hardware keyboard with no on-screen keyboard keeps it."
       ],
       "gapKinds": [
         "missing",

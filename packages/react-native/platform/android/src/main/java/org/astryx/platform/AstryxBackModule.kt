@@ -12,11 +12,20 @@
 // change starts with its callback on), and withdrawn (null: the activity's callback on, as ReactActivity's) when the
 // runtime goes away. A namespaced runtime is served the module (the embedder's module table: `ui`) but it changes
 // nothing there: it acts for the app's own runtime only (StorageNamespace.isApp), so the activity's back stays the app's.
+//
+// It also adopts every React Native Modal dialog of its runtime (AstryxDialogBack) as React Native reports the window
+// (ReactContext.onExtraWindowCreate, after each dialog's show), so with or without a stack inside it Escape is the same
+// press as Back there (one press to the dialog's dispatcher, or first the software keyboard hidden) and never cancels the
+// dialog natively. The same report installs the focus reveal on each such window (focus/AstryxFocusReveal.kt). A drawn
+// sheet's body at a partial stop runs below the window's edge.
 package org.astryx.platform
 
+import android.view.Window
+import androidx.activity.ComponentDialog
 import com.facebook.react.bridge.LifecycleEventListener
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReadableMap
+import com.facebook.react.interfaces.ExtraWindowEventListener
 import org.astryx.platform.seam.AstryxBackSeamRootBackRequest
 import org.astryx.platform.seam.AstryxBackModule as BackSeam
 
@@ -27,10 +36,23 @@ public class AstryxBackModule(reactContext: ReactApplicationContext) : NativeAst
   /** The module's work, behind its native seam (AstryxBackWork): the root back gate, over this module's runtime. */
   private val work = AstryxBackWork(AstryxReactModuleHost(reactContext))
 
+  /** React Native's Modal windows: each dialog is adopted once, on its window's creation. */
+  private val modalWindows =
+      object : ExtraWindowEventListener {
+        override fun onExtraWindowCreate(window: Window) {
+          // A Dialog is its window's callback (Dialog sets itself); React Native's Modal builds a ComponentDialog.
+          (window.callback as? ComponentDialog)?.let { AstryxDialogBack.adoptDialog(it, reactApplicationContext) }
+          org.astryx.platform.focus.AstryxFocusReveal.install(window.decorView)
+        }
+
+        override fun onExtraWindowDestroy(window: Window): Unit = Unit
+      }
+
   // After `work` exists: React Native calls onHostResume at once when the host is already resumed (a module created
   // after launch), and Kotlin runs initializers in the order they are written.
   init {
     reactContext.addLifecycleEventListener(this)
+    reactContext.addExtraWindowEventListener(modalWindows)
   }
 
   /** The engine-neutral seam (the generated `AstryxBackModule` interface). */
@@ -51,6 +73,7 @@ public class AstryxBackModule(reactContext: ReactApplicationContext) : NativeAst
 
   override fun invalidate() {
     reactApplicationContext.removeLifecycleEventListener(this)
+    reactApplicationContext.removeExtraWindowEventListener(modalWindows)
     work.invalidate()
     super.invalidate()
   }

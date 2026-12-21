@@ -43,7 +43,7 @@ architecture:
     architecture:public-component-api,
   ]
 contributing: []
-system_specs: [spec:AST-020, spec:AST-085, spec:AST-102]
+system_specs: [spec:AST-020, spec:AST-085, spec:AST-102, spec:AST-085/FR2]
 ---
 
 # SegmentedControlItem component contract

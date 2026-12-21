@@ -21,13 +21,11 @@
 import {
   isValidElement,
   use,
-  useCallback,
   useEffect,
   useId,
   useRef,
   useState,
   useTransition,
-  type FocusEvent as ReactFocusEvent,
   type ReactNode,
 } from 'react';
 import type {BaseProps} from '../BaseProps';
@@ -38,11 +36,9 @@ import {TooltipAttachment} from '../Tooltip/useTooltip';
 import {
   DESCRIPTION_SUFFIX,
   TooltipDescribesContext,
-  type TooltipPresentInterestState,
 } from '../Tooltip/tooltipPresentInterest';
 import {useCutTextOnKeyboardFocus} from '../Text/cutTextOnKeyboardFocus';
 import {composeEventHandlers} from '../utils/composeEventHandlers';
-import {isElement} from '../utils/nodeType';
 import {
   colorVars,
   sizeVars,
@@ -370,8 +366,8 @@ const variants = stylex.create({
     '--_button-fill': colorVars['--color-error'],
     '--_button-on-fill': colorVars['--color-on-error'],
     // Forced colors replace the fill with ButtonFace; the solid-variant edge
-    // (`forcedColorsEdge`) keeps the destructive fill's shape visible
-    // (architecture:theme-tokens INV11), in this color. A border, not an
+    // (`forcedColorsEdge`) keeps the destructive fill's shape visible,
+    // in this color. A border, not an
     // outline, leaves the shared focus ring intact.
     borderColor: {
       default: null,
@@ -559,7 +555,7 @@ const SPINNER_DELAY = durationVars['--duration-medium-min'];
 const loadingStyles = stylex.create({
   // Hide the button's own content while the spinner overlay is shown. Applied
   // to the content wrapper (not the button) so the button keeps its variant
-  // foreground color, which the spinner inherits via shade="inherit" (#2717).
+  // foreground color, which the spinner inherits via shade="inherit".
   hiddenContent: {
     color: 'transparent',
   },
@@ -817,8 +813,8 @@ export function Button({
   const isLoadingState = isLoading || isPending;
   // The loading live region must exist empty before it receives "Loading":
   // many screen readers skip a live region that mounts already holding its
-  // text, which is what a Button first rendered loading did (spec:AST-086
-  // FR3). Only that case holds the text back, until the frame after the
+  // text, which is what a Button first rendered loading did. Only that
+  // case holds the text back, until the frame after the
   // region mounts; a Button mounted idle never re-renders for this.
   const [isLiveRegionReady, setIsLiveRegionReady] = useState(
     () => !isLoadingState,
@@ -876,45 +872,12 @@ export function Button({
   // disabled. Disabled links are an accessibility anti-pattern, so a
   // genuinely isDisabled/group-disabled button falls back to <button>.
   // Busy-only does NOT fall back: swapping <a> for a disabled <button>
-  // mid-action would drop focus the same way the native attribute does
-  // (credit @AKnassa, #4879), which is exactly the bug this PR fixes.
+  // mid-action would drop focus the same way the native attribute does.
   const renderAsLink = href != null && !isTrueDisabled;
 
   const hasTooltip = Boolean(tooltip);
   const tooltipId = useId();
-  const tooltipDescriptionId = `${tooltipId}${DESCRIPTION_SUFFIX}`;
   const tooltipTriggerRef = useRef<HTMLElement | null>(null);
-  // Focus can arrive while no attachment is mounted (DropdownMenu clears the
-  // trigger's tooltip while its menu is open). Record it here so the
-  // attachment that mounts when the tooltip returns answers it, as the
-  // mounted hook's own listener would have. A tooltip that was never attached
-  // leaves the trigger as it was.
-  const tooltipInterestRef = useRef<TooltipPresentInterestState>({
-    interest: null,
-    tapEvent: null,
-    isRead: false,
-  });
-  const wasTooltipAttachedRef = useRef(hasTooltip);
-  wasTooltipAttachedRef.current ||= hasTooltip;
-  const onTooltipFocus = useCallback(() => {
-    if (hasTooltip || !wasTooltipAttachedRef.current) {
-      return;
-    }
-    const state = tooltipInterestRef.current;
-    state.interest = 'focus';
-    state.tapEvent = null;
-    state.isRead = false;
-  }, [hasTooltip]);
-  const onTooltipBlur = useCallback((event: ReactFocusEvent<HTMLElement>) => {
-    const next = event.relatedTarget;
-    if (isElement(next) && event.currentTarget.contains(next)) {
-      return;
-    }
-    const state = tooltipInterestRef.current;
-    if (!state.isRead && state.interest === 'focus') {
-      state.interest = null;
-    }
-  }, []);
 
   // A label cut short by its row shows in full in a tooltip when keyboard
   // focus reaches the Button; a caller's own tooltip replaces it.
@@ -1156,7 +1119,10 @@ export function Button({
     hasTooltip && !isTooltipName
       ? {
           'aria-describedby':
-            [props['aria-describedby'], tooltipDescriptionId]
+            [
+              props['aria-describedby'],
+              `${tooltipId}${DESCRIPTION_SUFFIX}`,
+            ]
               .filter(Boolean)
               .join(' ') || undefined,
         }
@@ -1198,16 +1164,8 @@ export function Button({
           props.onPointerDown,
           cutLabel.onPointerDown,
         )}
-        onFocus={composeEventHandlers(
-          props.onFocus,
-          cutLabel.onFocus,
-          onTooltipFocus,
-        )}
-        onBlur={composeEventHandlers(
-          props.onBlur,
-          cutLabel.onBlur,
-          onTooltipBlur,
-        )}
+        onFocus={composeEventHandlers(props.onFocus, cutLabel.onFocus)}
+        onBlur={composeEventHandlers(props.onBlur, cutLabel.onBlur)}
         onClick={handleClick}
         onKeyDown={handleKeyDown}>
         {buttonContent}
@@ -1238,16 +1196,8 @@ export function Button({
           callerProps.onPointerDown,
           cutLabel.onPointerDown,
         )}
-        onFocus={composeEventHandlers(
-          props.onFocus,
-          cutLabel.onFocus,
-          onTooltipFocus,
-        )}
-        onBlur={composeEventHandlers(
-          props.onBlur,
-          cutLabel.onBlur,
-          onTooltipBlur,
-        )}
+        onFocus={composeEventHandlers(props.onFocus, cutLabel.onFocus)}
+        onBlur={composeEventHandlers(props.onBlur, cutLabel.onBlur)}
         onClick={handleClick}
         onKeyDown={handleKeyDown}>
         {buttonContent}
@@ -1266,7 +1216,6 @@ export function Button({
           <TooltipAttachment
             content={tooltip}
             id={tooltipId}
-            interestRef={tooltipInterestRef}
             triggerRef={tooltipTriggerRef}
           />
         </TooltipDescribesContext>

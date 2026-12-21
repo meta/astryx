@@ -656,11 +656,11 @@ function getPercent(val: number, min: number, max: number): number {
 
 /**
  * Thumb travel is inset by half a thumb at each end — the geometry a native
- * `input[type=range]` uses — so the thumb stays inside the component box at
- * min and max instead of overhanging it by half its width (#5050). The fill
- * and the marks map through the same inset, and `travelFraction` inverts it,
- * so the thumb tracks the pointer that grabbed it. Both directions read
- * THUMB_SIZE, so a theme cannot resize the thumb through CSS alone.
+ * `input[type=range]` uses — so the thumb stays inside the component box at min
+ * and max instead of overhanging it by half its width. The fill and the marks
+ * map through the same inset, and `travelFraction` inverts it, so the thumb
+ * tracks the pointer that grabbed it. Both directions read THUMB_SIZE, so a
+ * theme cannot resize the thumb through CSS alone.
  */
 const THUMB_INSET = THUMB_SIZE / 2;
 
@@ -889,7 +889,7 @@ export function Slider({ref, ...props}: SliderProps) {
 
   const handleThumbFocus = useCallback(
     (thumbIndex: number, _e: FocusEvent<HTMLDivElement>) => {
-      // A focused disabled thumb still shows the ring (spec:AST-085 FR6).
+      // A focused disabled thumb still shows the ring.
       setKeyboardFocusThumb(readModality() === 'keyboard' ? thumbIndex : null);
     },
     [readModality],
@@ -1092,7 +1092,7 @@ export function Slider({ref, ...props}: SliderProps) {
 
   // Removes the document lostpointercapture listener of the drag in progress.
   // It exists only while a drag does, so an idle slider holds no document
-  // listener (react-component-runtime INV5).
+  // listener.
   const detachLostCaptureRef = useRef<(() => void) | null>(null);
 
   const endDrag = useCallback(
@@ -1622,7 +1622,7 @@ export function Slider({ref, ...props}: SliderProps) {
         ref={trigger != null ? trigger.ref : !isRange ? ref : undefined}
         id={!isRange ? id : undefined}
         role="slider"
-        // A disabled thumb keeps its Tab stop (spec:AST-085 FR1).
+        // A disabled thumb keeps its Tab stop.
         tabIndex={0}
         aria-valuemin={ariaValueMin}
         aria-valuemax={ariaValueMax}
@@ -1797,7 +1797,7 @@ export function Slider({ref, ...props}: SliderProps) {
               styles.sliderRowMarkLabels,
           ),
         )}>
-        {/* A disabled slider submits no value (spec:AST-085 FR3). */}
+        {/* A disabled slider submits no value. */}
         {htmlName != null &&
           !isDisabled &&
           values.map((v, i) => (

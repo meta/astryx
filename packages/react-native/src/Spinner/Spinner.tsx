@@ -27,6 +27,7 @@ import {useAstryx} from '../theme/useAstryx';
 import type {SpinnerCoreProps} from './Spinner.contract';
 import {inheritedRing, spinnerTurnMs, useSpinnerStyles} from './Spinner.styles';
 import {useInspectable} from '../platform/inspect/InspectProvider';
+import {screenReaderElementProps} from '../internal/screenReaderElement';
 
 export type SpinnerProps = SpinnerCoreProps & RNBaseProps;
 
@@ -73,7 +74,7 @@ export function Spinner({
   const baseProps = baseTargetProps(base);
   return (
     <View
-      accessible
+      {...screenReaderElementProps()}
       accessibilityRole="progressbar"
       accessibilityLabel={composeLabel(strings, [
         hasLabel ? label : strings.loading,

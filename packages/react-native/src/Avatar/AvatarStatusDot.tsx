@@ -20,6 +20,7 @@ import type {AvatarStatusDotCoreProps} from './AvatarStatusDot.contract';
 import {useAvatarStatusDotStyles} from './AvatarStatusDot.styles';
 import {AvatarSlotContext} from './internal/context';
 import {useInspectable} from '../platform/inspect/InspectProvider';
+import {screenReaderElementProps} from '../internal/screenReaderElement';
 
 export type AvatarStatusDotProps = AvatarStatusDotCoreProps & RNBaseProps;
 
@@ -51,7 +52,7 @@ export function AvatarStatusDot({
       }
     : name
       ? {
-          accessible: true,
+          ...screenReaderElementProps(),
           accessibilityRole: 'image' as const,
           accessibilityLabel: name,
         }
