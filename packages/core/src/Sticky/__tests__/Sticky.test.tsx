@@ -9,27 +9,41 @@ import {Sticky} from '../Sticky';
 
 const customStyles = stylex.create({custom: {marginTop: 16}});
 
+function resolveVar(element: HTMLElement, raw: string): string {
+  const match = /^var\((--[\w-]+)\)$/.exec(raw);
+  return match == null ? raw : element.style.getPropertyValue(match[1]) || raw;
+}
+
 /**
- * The computed edge for each side. The block edges are inline logical
- * properties; the inline edges come from StyleX classes, whose `var(--x-*)`
- * indirection is resolved to the value the style carries.
+ * The computed edge for each side. The block edges are the logical
+ * `inset-block` shorthand and the inline edges are logical longhands, all from
+ * StyleX classes whose `var(--x-*)` indirection is resolved to the value the
+ * style carries. An unset edge is `auto`, reported as empty.
  */
 function edgeValue(
   element: HTMLElement,
   edge: keyof ReturnType<typeof rawEdges>,
 ) {
-  const raw = rawEdges(element)[edge];
-  const match = /^var\((--[\w-]+)\)$/.exec(raw);
-  const value =
-    match == null ? raw : element.style.getPropertyValue(match[1]) || raw;
-  return value === '0px' ? '0' : value;
+  const value = resolveVar(element, rawEdges(element)[edge]);
+  return value === '0px' ? '0' : value === 'auto' ? '' : value;
 }
 
 function rawEdges(element: HTMLElement) {
   const style = getComputedStyle(element);
+  let blockStart = style.insetBlockStart;
+  let blockEnd = style.insetBlockEnd;
+  // jsdom leaves the logical shorthand unexpanded in computed style.
+  if (blockStart === '' && blockEnd === '') {
+    const shorthand = resolveVar(element, style.insetBlock).trim();
+    if (shorthand !== '') {
+      const [start, end = start] = shorthand.split(/\s+/);
+      blockStart = start;
+      blockEnd = end;
+    }
+  }
   return {
-    blockStart: style.insetBlockStart,
-    blockEnd: style.insetBlockEnd,
+    blockStart,
+    blockEnd,
     inlineStart: style.insetInlineStart,
     inlineEnd: style.insetInlineEnd,
   };
@@ -208,27 +222,6 @@ describe('Sticky component', () => {
       inlineStart: '0',
       inlineEnd: '',
     });
-  });
-
-  it('sets the block edges as logical inline properties, not top and bottom', () => {
-    render(
-      <Sticky
-        axis="block"
-        inset={{blockStart: 8, blockEnd: 16}}
-        data-testid="sticky">
-        <div data-testid="child">Test Content</div>
-      </Sticky>,
-    );
-
-    const stickyElement = screen.getByTestId('sticky');
-    expect(stickyElement.style.getPropertyValue('inset-block-start')).toBe(
-      '8px',
-    );
-    expect(stickyElement.style.getPropertyValue('inset-block-end')).toBe(
-      '16px',
-    );
-    expect(getComputedStyle(stickyElement).top).toBe('');
-    expect(getComputedStyle(stickyElement).bottom).toBe('');
   });
 
   it('ignores the inset of an axis that is not enabled', () => {
