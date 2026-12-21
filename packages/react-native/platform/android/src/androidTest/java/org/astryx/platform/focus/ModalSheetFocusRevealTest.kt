@@ -139,10 +139,17 @@ internal class ModalSheetFocusRevealTest {
   /** Focuses [sheet]'s first row out of touch mode, then presses Tab [presses] times; returns the focused row's tag. */
   private fun tabFromTheFirstRow(sheet: Sheet, presses: Int): String? {
     instrumentation.setInTouchMode(false)
-    val deadline = System.currentTimeMillis() + 5_000
+    // The dialog's window takes input focus a moment after it shows (the previous test's window may still be closing);
+    // leaving touch mode reaches it a moment later too, and until then a request to focus a plain view is refused.
+    val deadline = System.currentTimeMillis() + 10_000
+    var windowFocused = false
+    while (!windowFocused && System.currentTimeMillis() < deadline) {
+      instrumentation.runOnMainSync { windowFocused = sheet.root.hasWindowFocus() }
+      if (!windowFocused) Thread.sleep(50)
+    }
     var ready = false
-    while (!ready && System.currentTimeMillis() < deadline) {
-      instrumentation.runOnMainSync { ready = sheet.root.hasWindowFocus() && sheet.rows.first().requestFocus() }
+    while (!ready && System.currentTimeMillis() < deadline + 5_000) {
+      instrumentation.runOnMainSync { ready = sheet.rows.first().requestFocus() }
       if (!ready) Thread.sleep(50)
     }
     instrumentation.waitForIdleSync()
@@ -178,19 +185,16 @@ internal class ModalSheetFocusRevealTest {
   }
 
   @Test
-  fun withoutTheRevealARowBelowTheWindowsEdgeTakesTheFocusUnseen() {
-    // The defect this covers: no reveal on the Modal's window; the body scrolls only for rows outside its own frame.
+  fun withoutTheRevealARowBelowTheWindowsEdgeStaysUnseen() {
+    // The defect this covers, with no reveal on the Modal's window: what a focus change asks of the body (its
+    // requestChildFocus) scrolls a row into the body's own frame only, so a row inside the frame but below the window's
+    // edge stays there. Asked directly, so no window focus or touch mode is involved.
     val sheet = showSheet(reported = false)
-    assertEquals("row 0", tabFromTheFirstRow(sheet, 0))
-    var focusedFive = false
-    instrumentation.runOnMainSync { focusedFive = sheet.rows[5].requestFocus() }
-    instrumentation.waitForIdleSync()
-    assertTrue("row 5 takes the focus", focusedFive)
     instrumentation.runOnMainSync {
-      val focused = sheet.root.findFocus()!!
-      assertEquals("row 5", focused.tag)
-      assertFalse("row 5 is below the window's edge", uncovered(sheet.root).contains(windowRect(focused)))
+      val row = sheet.rows[5]
+      sheet.body.requestChildFocus(sheet.body.getChildAt(0), row)
       assertEquals("the body did not scroll", 0, sheet.body.scrollY)
+      assertFalse("row 5 is below the window's edge", uncovered(sheet.root).contains(windowRect(row)))
     }
   }
 }

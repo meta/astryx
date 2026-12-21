@@ -113,10 +113,9 @@ internal object AstryxFocusReveal {
   internal data class Cover(val top: Int, val bottom: Int)
 
   /**
-   * Splits covering bands (each `top to bottom`, window coordinates) of a frame from [frameTop] to [frameBottom] into its
-   * covered top and bottom (see drawnOver): a band whose middle is in the lower half of the frame's part inside the
-   * window (from [windowTop] to [windowBottom]) covers from its top to the frame's bottom; else from the frame's top to
-   * its bottom. A frame wholly outside the window is split at its own middle.
+   * Splits [bands] into the covered top and bottom of a frame from [frameTop] to [frameBottom]. A band whose middle is
+   * below the middle of the frame's part in the window covers the bottom; any other band covers the top. A frame wholly
+   * outside the window uses its own middle.
    */
   internal fun splitCovers(frameTop: Int, frameBottom: Int, windowTop: Int, windowBottom: Int, bands: List<Pair<Int, Int>>): Cover {
     val visibleTop = maxOf(frameTop, windowTop)
@@ -134,10 +133,8 @@ internal object AstryxFocusReveal {
   /**
    * The top and bottom of [scroller]'s [frame] covered by views drawn over it in its window (see the file comment):
    * the siblings of the scroll view and of each view above it that are drawn over that branch (drawnAbove), searched
-   * down to the views that draw. A covering view whose middle is in the lower half of the frame's part inside the window
-   * covers from its top to the frame's bottom; else from the frame's top to its bottom. The part inside the window
-   * counts because a sheet at a partial stop moves its body's frame partly below the window: the navigation bar's
-   * band is then in the upper half of the whole frame.
+   * down to the views that draw, split by splitCovers. The middle is the visible part's. A sheet at a partial stop
+   * moves its body's frame partly below the window, so the navigation bar lies in the upper half of the whole frame.
    */
   private fun drawnOver(scroller: View, frame: Rect, columns: IntRange): Cover {
     val found = ArrayList<Rect>()
