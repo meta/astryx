@@ -844,7 +844,7 @@ function main(argv) {
     process.exit(1);
   }
   process.stdout.write(
-    `check-motion-render: ${result.scanned} files, ${result.hits.length} allowed hit(s), no motion value read, subscribed or created in render, none in a layout style key\n`,
+    `check-motion-render: ${result.scanned} files, ${result.hits.length} allowed hit(s): no Animated read, subscription or new value in render; no same-file animated value in a layout key of the styles it reads\n`,
   );
 }
 
