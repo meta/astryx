@@ -22,9 +22,12 @@
  *     UIKit reconfigures only visible cells). A scroll that reaches a waiting row refreshes it in the same render.
  *   - No motion in JS: the scroll is the platform's; JS only places a slot when it changes rows. Sticky rows follow the
  *     scroll through a native-driver interpolation of the scroll offset (UI thread).
- *   - Assistive technology reads live rows in row order (screen readers order siblings by their frames; with `slotOrder`
- *     `row` the views are in row order too); parked slots are off screen and hidden from assistive technology. While a
- *     screen reader runs, the row it focused keeps its slot through the page scroll it makes at the edge.
+ *   - Assistive technology reads live rows in row order. Screen readers order siblings by their frames; with
+ *     `slotOrder` `row` the views are in row order too. While a screen reader runs, the row it focused keeps its slot
+ *     through the page scroll it makes at the edge.
+ *   - Parked slots are off screen and inert (InertView). They are hidden from assistive technology and take no touch.
+ *     On Android they take no keyboard focus, and a focus search from a live row, the header or the footer passes over
+ *     them.
  */
 import React from 'react';
 import {
@@ -67,6 +70,7 @@ import {
   type SideInsets,
 } from './contentPadding';
 import {isIOS} from '../../platform/constants';
+import {InertView} from '../../../platform/src/focus/InertView';
 
 export interface RecyclerHandle {
   /** Scrolls so row `index`'s item sits at `viewPosition` (0 top, 0.5 middle, 1 bottom) of the viewport. */
@@ -366,14 +370,15 @@ function SlotViewInner<T>({
       </Animated.View>
     );
   }
+  // Android's focus search ignores position and the accessibility tree. Inert keeps a parked row's controls out of it.
   return (
-    <View
+    <InertView
       ref={parked ? undefined : hostRef}
       style={style}
       onLayout={parked ? undefined : onLayout}
-      {...hidden}>
+      inert={parked}>
       {content}
-    </View>
+    </InertView>
   );
 }
 
@@ -1640,8 +1645,10 @@ function RecyclerInner<T>(
       ) : null}
       {hasHeader ? (
         // Always this wrapper (the header keeps its place in the tree when the padding comes or goes): the padding's top
-        // and sides; the inner view measures the header alone, again on every size change.
-        <View
+        // and sides; the inner view measures the header alone, again on every size change. An InertView that is never
+        // inert: on Android a focus search from the header passes over a parked row, as from a live slot.
+        <InertView
+          inert={false}
           style={
             padding.top > 0 || side !== null
               ? [
@@ -1659,11 +1666,12 @@ function RecyclerInner<T>(
             }}>
             {header}
           </View>
-        </View>
+        </InertView>
       ) : null}
       {slotViews}
       {hasFooter ? (
-        <View
+        <InertView
+          inert={false}
           style={[styles.slot, side, {top: headerHeight + total}]}
           onLayout={event => {
             const height = event.nativeEvent.layout.height;
@@ -1672,7 +1680,7 @@ function RecyclerInner<T>(
             );
           }}>
           {footer}
-        </View>
+        </InertView>
       ) : null}
       {onFirstRows !== undefined ? (
         <View

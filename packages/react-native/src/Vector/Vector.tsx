@@ -37,6 +37,7 @@ import {encodeScene} from './internal/encode';
 import {binarySceneVersion} from './internal/sceneVersion';
 import type {VectorCoreProps} from './Vector.contract';
 import {useVectorStyles} from './Vector.styles';
+import {screenReaderElementProps} from '../internal/screenReaderElement';
 
 export type VectorProps = VectorCoreProps & RNBaseProps;
 
@@ -83,7 +84,7 @@ export function Vector({
   const size = {width: width ?? '100%', height: height ?? '100%'} as const;
   const a11y = label
     ? {
-        accessible: true,
+        ...screenReaderElementProps(),
         accessibilityRole: 'image' as const,
         accessibilityLabel: label,
       }
