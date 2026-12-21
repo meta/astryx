@@ -67,6 +67,8 @@ export const CHAT_LIST_REST_QUIET_MS = 50;
 /** After a frame change, the end is pinned again once the frame's native animation is done: the keyboard event's duration, else this. */
 export const CHAT_LIST_FRAME_SETTLE_MS = 250;
 
+/** ms a scroll the list itself starts (a follow to the end) counts as in flight: its scroll events judge nothing. */
+export const CHAT_LIST_OWN_SCROLL_MS = 500;
 /** `onStartReachedThreshold`: screens of content from the top within which older messages start loading. */
 export const CHAT_LIST_START_REACHED_THRESHOLD = 0.5;
 
