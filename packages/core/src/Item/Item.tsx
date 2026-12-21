@@ -931,10 +931,9 @@ export function Item({
       return;
     }
     if (isLinkRow) {
-      // A click anywhere on the row that is not a nested control follows its
-      // link, with the click's modifier keys, from every pointer: the row's
-      // padding, its end content and, under a coarse pointer, its touch band.
-      // A click with no pointer behind it (detail 0) does not.
+      // Any pointer's click on the row follows the link, with its modifier
+      // keys. This covers the padding, the end content and a coarse pointer's
+      // touch band. A click with no pointer (detail 0) does not follow.
       if (e.detail > 0) {
         containerOnClick(e as React.MouseEvent<HTMLElement>);
       }
