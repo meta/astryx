@@ -3362,6 +3362,7 @@ describe('Timestamp live refresh cadence (FR4, PR1)', () => {
   it.each([
     {
       tier: 'under a minute',
+      now: NOW,
       ageSeconds: 15,
       intervalMs: 1000,
       before: '15 seconds ago',
@@ -3369,6 +3370,7 @@ describe('Timestamp live refresh cadence (FR4, PR1)', () => {
     },
     {
       tier: 'under an hour',
+      now: NOW,
       ageSeconds: 10 * 60 + 45,
       intervalMs: 30_000,
       before: '10 minutes ago',
@@ -3376,6 +3378,7 @@ describe('Timestamp live refresh cadence (FR4, PR1)', () => {
     },
     {
       tier: 'under a day',
+      now: NOW,
       ageSeconds: 3 * 3600 - 15,
       intervalMs: 60_000,
       before: '2 hours ago',
@@ -3383,17 +3386,21 @@ describe('Timestamp live refresh cadence (FR4, PR1)', () => {
     },
     {
       tier: 'a day or more',
-      ageSeconds: 2 * 86400 - 120,
+      // Local times, so the next day starts at the next tick in any zone: 47
+      // hours and 55 minutes back, on the previous calendar day.
+      now: new Date(2026, 2, 25, 23, 55),
+      ageSeconds: 47 * 3600 + 55 * 60,
       intervalMs: 300_000,
       before: 'yesterday',
       after: '2 days ago',
     },
   ])(
     'refreshes $tier every $intervalMs ms',
-    ({ageSeconds, intervalMs, before, after}) => {
+    ({now, ageSeconds, intervalMs, before, after}) => {
+      vi.setSystemTime(now);
       render(
         <Timestamp
-          value={NOW.getTime() / 1000 - ageSeconds}
+          value={Date.now() / 1000 - ageSeconds}
           format="relative"
           hasTooltip={false}
           isLive

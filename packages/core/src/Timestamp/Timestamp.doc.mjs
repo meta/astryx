@@ -339,7 +339,7 @@ export const docsZh = {
       {
         guidance: true,
         description:
-          "Pass href when the time opens what it dates, like a comment's permalink in a feed. Don't wrap a Timestamp in your own link: its hover card then needs a second tab stop inside the link.",
+          '时间指向它所标注的内容时（如信息流中评论的永久链接），传入 href。不要把 Timestamp 包在你自己的链接里：那样它的悬停卡片需要在链接内再占一个 Tab 焦点。',
       },
       {
         guidance: false,

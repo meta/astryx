@@ -6,13 +6,14 @@
  * @input Built Storybook, keyboard navigation in Chromium and WebKit, and a
  *   delayed card chunk
  * @output Proof of sequential copy access, focus preservation on cold loads,
- *   a linked timestamp's single tab stop, and a tap on a link that follows it
- *   with no card, even before the card loads
+ *   a linked timestamp's single tab stop, and, before the card loads, a tap
+ *   on a link that follows it with no card and keyboard or mouse focus that
+ *   opens it
  * @position Browser regressions for Timestamp's lazy details attachment
  */
 
 import AxeBuilder from '@axe-core/playwright';
-import {expect, test} from '@astryxdesign/a11y-spec/playwright';
+import {expect, test, type Page} from '@astryxdesign/a11y-spec/playwright';
 import {
   DEFAULT_STORYBOOK_DIR,
   serveStorybook,
@@ -178,11 +179,8 @@ test('a linked timestamp: the link is the tab stop and names its open card', asy
   await expect(page).toHaveURL(/#comment-1$/);
 });
 
-test('a tap on a link before its card loads follows the link and opens no card', async ({
-  browser,
-}) => {
-  const context = await browser.newContext({hasTouch: true, isMobile: true});
-  const page = await context.newPage();
+/** Holds the card's chunk until the returned release runs. */
+async function holdCardChunk(page: Page): Promise<() => Promise<void>> {
   let release!: () => void;
   const heldChunk = new Promise<void>(resolve => {
     release = resolve;
@@ -191,27 +189,69 @@ test('a tap on a link before its card loads follows the link and opens no card',
     await heldChunk;
     await route.continue();
   });
+  return async () => {
+    const chunk = page.waitForResponse(/TimestampHoverCard[^/]*\.js/);
+    release();
+    await chunk;
+    // Let the lazy card commit and attach to the link.
+    await page.evaluate(
+      async () =>
+        new Promise<void>(resolve => {
+          setTimeout(() => {
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+          }, 0);
+        }),
+    );
+  };
+}
+
+test('a tap on a link before its card loads follows the link and opens no card', async ({
+  browser,
+}) => {
+  const context = await browser.newContext({hasTouch: true, isMobile: true});
+  const page = await context.newPage();
   try {
+    const release = await holdCardChunk(page);
     await page.goto(
       `${storybook.origin}/iframe.html?id=core-timestamp--linked&viewMode=story`,
     );
     const link = page.locator('#storybook-root a[href]').first();
+    // Chromium focuses a tapped link; WebKit does not, so there this case
+    // only checks that the tap follows the link.
     await link.tap();
     await expect(page).toHaveURL(/#comment-1$/);
-    // Chromium focuses a tapped link. The card then attaches to that link.
-    const chunk = page.waitForResponse(/TimestampHoverCard[^/]*\.js/);
-    release();
-    await chunk;
-    await page.waitForTimeout(500);
+    await release();
     await expect(link).toHaveAttribute('aria-expanded', 'false');
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    // The card did attach: keyboard focus on the link opens it.
-    await link.blur();
-    await page.keyboard.press('Shift');
-    await link.focus();
-    await expect(link).toHaveAttribute('aria-expanded', 'true');
   } finally {
-    release();
     await context.close();
   }
 });
+
+for (const input of ['keyboard', 'mouse'] as const) {
+  test(`${input} focus on a link before its card loads opens the card when it loads`, async ({
+    page,
+  }) => {
+    const release = await holdCardChunk(page);
+    await page.goto(
+      `${storybook.origin}/iframe.html?id=core-timestamp--linked&viewMode=story`,
+    );
+    const link = page.locator('#storybook-root a[href]').first();
+    if (input === 'keyboard') {
+      // WebKit leaves links out of the Tab order, so the key press first
+      // makes the scripted focus count as keyboard focus.
+      await page.keyboard.press('Shift');
+      await link.focus();
+    } else {
+      await link.click();
+      await expect(page).toHaveURL(/#comment-1$/);
+      // WebKit does not focus a clicked link, so it opens no card here.
+      test.skip(
+        !(await link.evaluate(node => node === document.activeElement)),
+        'the browser does not focus a clicked link',
+      );
+    }
+    await release();
+    await expect(link).toHaveAttribute('aria-expanded', 'true');
+  });
+}

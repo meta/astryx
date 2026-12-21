@@ -387,6 +387,9 @@ export function Timestamp({
   const mergedTimeRef = useMergedRefs(ref, timeRef);
   const LinkComponent = useLinkComponent(as);
   const linkRef = useRef<HTMLElement>(null);
+  // A touch or pen press on the link can focus it before the card loads. The
+  // card then attaches to a focused link, but a tap on a link opens no card.
+  const isLinkTapRef = useRef(false);
   // A rejected destination renders no link. The time then keeps its own tab
   // stop, so the card stays reachable from the keyboard.
   const isLinked = href != null && isSafeDestination(href);
@@ -662,6 +665,13 @@ export function Timestamp({
       href={href}
       {...computeTargetAndRel(target, rel)}
       {...focusOutlineProps.focusVisible(styles.link)}
+      onPointerDown={(event: React.PointerEvent) => {
+        isLinkTapRef.current =
+          event.pointerType === 'touch' || event.pointerType === 'pen';
+      }}
+      onBlur={() => {
+        isLinkTapRef.current = false;
+      }}
       {...(isCardUnavailable ? {onFocus: retryCard} : null)}
       {...(showTooltip
         ? labelledTriggerAttributes(
@@ -699,6 +709,7 @@ export function Timestamp({
             label={t('@astryx.timestamp.detailsLabel')}
             triggerRef={isLinked ? linkRef : timeRef}
             onCardOpenChange={setOpenCardId}
+            isLinkTapRef={isLinkTapRef}
           />
         </LazySurfaceBoundary>
       )}

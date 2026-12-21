@@ -4,9 +4,9 @@
 
 /**
  * @file TimestampHoverCard.tsx
- * @input Uses React, useHoverCard, the shared action-trigger check, a stable
- *   trigger ref, IconButton, the theme's `timestamp-copy` icon slot, formatted
- *   lines
+ * @input Uses React, useHoverCard, a stable trigger ref and whether a touch
+ *   press focused it, IconButton, the theme's `timestamp-copy` icon slot,
+ *   formatted lines
  * @output Default-exports the lazily-loaded copyable hover card for Timestamp
  * @position Split out of Timestamp so the overlay (HoverCard) and the copy
  *   affordance's Icon/IconButton load only when a card is actually shown — the
@@ -31,7 +31,6 @@ import type {ReactNode, RefObject} from 'react';
 import {useCallback, useRef} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {useHoverCard} from '../HoverCard/useHoverCard';
-import {isActionTrigger} from '../Layer/useTouchTrigger';
 import {useIsomorphicLayoutEffect} from '../hooks/useIsomorphicLayoutEffect';
 import {ButtonTooltipInNameContext} from '../Button/Button';
 import {IconButton} from '../IconButton/IconButton';
@@ -263,6 +262,12 @@ export interface TimestampHoverCardProps {
    * trigger can name it through `aria-controls`.
    */
   onCardOpenChange: (cardId: string | null) => void;
+  /**
+   * True when the last press on the link was a touch or pen press. A tap on a
+   * link follows it and opens no card, also when the card loads after the
+   * tap.
+   */
+  isLinkTapRef: RefObject<boolean>;
 }
 
 function gridTemplateFor(
@@ -331,6 +336,7 @@ export default function TimestampHoverCard({
   label,
   triggerRef,
   onCardOpenChange,
+  isLinkTapRef,
 }: TimestampHoverCardProps): ReactNode {
   const cardIdRef = useRef<string | null>(null);
   const handleShow = useCallback(() => {
@@ -361,14 +367,13 @@ export default function TimestampHoverCard({
     positionRef(trigger);
     interactionRef(trigger);
     // Focus can reach the trigger before this module loads. Open the card
-    // only if the trigger still has focus. A tap or a click on a link also
-    // focuses it, and a tap on a link opens no card, so a link opens the card
-    // here only for keyboard focus.
+    // only if the trigger still has focus, and not for the focus of a tap on
+    // a link.
     if (!didAttachRef.current) {
       didAttachRef.current = true;
       if (
         trigger.ownerDocument.activeElement === trigger &&
-        (!isActionTrigger(trigger) || trigger.matches(':focus-visible'))
+        !isLinkTapRef.current
       ) {
         show();
       }
@@ -377,7 +382,7 @@ export default function TimestampHoverCard({
       positionRef(null);
       interactionRef(null);
     };
-  }, [triggerRef, positionRef, interactionRef, show, id]);
+  }, [triggerRef, positionRef, interactionRef, show, id, isLinkTapRef]);
 
   return renderHoverCard(<CardLines getLines={getLines} />);
 }
