@@ -30,6 +30,7 @@ import {
 import type {BaseProps} from '../BaseProps';
 import type {Elevation, SizeValue} from '../utils/types';
 import * as stylex from '@stylexjs/stylex';
+import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
 import {useTooltip} from '../Tooltip/useTooltip';
 import {TooltipDescribesContext} from '../Tooltip/tooltipPresentInterest';
 import {useCutTextOnKeyboardFocus} from '../Text/cutTextOnKeyboardFocus';
@@ -185,7 +186,7 @@ const styles = stylex.create({
       // paints on the touch and outlives a scroll), so the touch press model
       // writes `data-astryx-press` instead; see interactionOverlay.stylex.ts.
       [`:active:where(:not(:disabled,[aria-disabled="true"],${POPUP_OPEN}))`]: {
-        default: 'scale(var(--_astryx-press-scale, 0.98))',
+        default: reducedMotionTransform.pressScale,
         '@media (pointer: coarse)': 'scale(1)',
         // Under reduced motion a press never scales the button. The overlay
         // alone shows the press.
@@ -195,7 +196,7 @@ const styles = stylex.create({
           'scale(1)',
       },
       [`${PRESSED_ON}:not(${POPUP_OPEN})`]: {
-        default: 'scale(var(--_astryx-press-scale, 0.98))',
+        default: reducedMotionTransform.pressScale,
         '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
           'scale(1)',
         '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
@@ -214,7 +215,7 @@ const styles = stylex.create({
     transform: {
       default: 'scale(1)',
       [`${PRESSED_ON}:not(${POPUP_OPEN})`]: {
-        default: 'scale(var(--_astryx-press-scale, 0.98))',
+        default: reducedMotionTransform.pressScale,
         '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
           'scale(1)',
         '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
@@ -264,6 +265,10 @@ const styles = stylex.create({
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
+    // A press on the glyph targets the content box. A theme can map each
+    // icon to its own component. A state change then replaces the `<svg>`,
+    // and a reader of the event target would hold a node outside the page.
+    pointerEvents: 'none',
   },
   // A real box, not `display: contents`: WebKit before macOS 15 drops an
   // accessible name computed through a `display: contents` element, so
@@ -358,8 +363,8 @@ const variants = stylex.create({
     '--_button-fill': colorVars['--color-error'],
     '--_button-on-fill': colorVars['--color-on-error'],
     // Forced colors replace the fill with ButtonFace; the solid-variant edge
-    // (`forcedColorsEdge`) keeps the destructive fill's shape visible
-    // (architecture:theme-tokens INV11), in this color. A border, not an
+    // (`forcedColorsEdge`) keeps the destructive fill's shape visible,
+    // in this color. A border, not an
     // outline, leaves the shared focus ring intact.
     borderColor: {
       default: null,
@@ -470,7 +475,9 @@ export interface ButtonProps extends BaseProps<HTMLButtonElement> {
     e: React.MouseEvent<HTMLButtonElement>,
   ) => void | Promise<void>;
   /**
-   * Icon element rendered before the label text.
+   * Icon element rendered before the label text. The icon box takes no
+   * pointer events, so a press on the icon targets the Button, unless the
+   * content sets `pointer-events: auto` on itself.
    */
   icon?: ReactNode;
   /**
@@ -545,7 +552,7 @@ const SPINNER_DELAY = durationVars['--duration-medium-min'];
 const loadingStyles = stylex.create({
   // Hide the button's own content while the spinner overlay is shown. Applied
   // to the content wrapper (not the button) so the button keeps its variant
-  // foreground color, which the spinner inherits via shade="inherit" (#2717).
+  // foreground color, which the spinner inherits via shade="inherit".
   hiddenContent: {
     color: 'transparent',
   },
@@ -803,8 +810,8 @@ export function Button({
   const isLoadingState = isLoading || isPending;
   // The loading live region must exist empty before it receives "Loading":
   // many screen readers skip a live region that mounts already holding its
-  // text, which is what a Button first rendered loading did (spec:AST-086
-  // FR3). Only that case holds the text back, until the frame after the
+  // text, which is what a Button first rendered loading did. Only that
+  // case holds the text back, until the frame after the
   // region mounts; a Button mounted idle never re-renders for this.
   const [isLiveRegionReady, setIsLiveRegionReady] = useState(
     () => !isLoadingState,
@@ -862,8 +869,7 @@ export function Button({
   // disabled. Disabled links are an accessibility anti-pattern, so a
   // genuinely isDisabled/group-disabled button falls back to <button>.
   // Busy-only does NOT fall back: swapping <a> for a disabled <button>
-  // mid-action would drop focus the same way the native attribute does
-  // (credit @AKnassa, #4879), which is exactly the bug this PR fixes.
+  // mid-action would drop focus the same way the native attribute does.
   const renderAsLink = href != null && !isTrueDisabled;
 
   // Attach tooltip behavior via the hook rather than wrapping the button in a

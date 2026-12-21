@@ -1,5 +1,78 @@
 # @astryxdesign/theme-butter
 
+# 0.7.31
+
+---
+
+# 0.7.30
+
+---
+
+# 0.7.29
+
+---
+
+# 0.7.28
+
+---
+
+# 0.7.27
+
+#### Fixes
+
+- Butter's field targets no longer override the border, so its fields show the same focus and status edges as Core. Before, a Butter text field kept the plain control edge when it had keyboard focus and when it had an error, warning or success status, so only a faint inner ring marked most focused fields. Fields with no status look the same at rest.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @cixzhang
+
+---
+
+# 0.7.26
+
+---
+
+# 0.7.25
+
+---
+
+# 0.7.24
+
+---
+
+# 0.7.23
+
+#### Fixes
+
+- Theme docs: the theme READMEs, Core's Quick Start and `astryx docs use-a-theme` now say that the module `astryx theme add` generates already imports the theme's `theme.css` and `fonts.css`. Import them in your own stylesheet only when you wire the theme by hand, or when your toolchain cannot import CSS from a JavaScript module. An app that did both registered each font face twice.
+
+#### Documentation
+
+- Butter docs say the theme itself sets Sarina on display text. (#14653)
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @cixzhang
+- @imdreamrunner
+
+---
+
+# 0.7.22
+
+---
+
+# 0.7.21
+
+---
+
+# 0.7.20
+
+---
+
 # 0.7.19
 
 ---

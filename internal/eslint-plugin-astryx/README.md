@@ -84,6 +84,8 @@ Approved implementations:
   formatted and parsed back
 - `packages/core/src/i18n/useCollator.ts`
 - `packages/charts/src/formatters.ts`
+- `packages/charts/src/internal/wordSegments.ts` — word boundaries for
+  wrapping category axis labels, for the provider locale
 
 Named test oracles:
 
@@ -344,11 +346,15 @@ yet stays in the baseline until it can.
 The repo config turns it on for `packages/*/src`, outside tests, stories and
 test helpers, at the strict-mode severity (an error in CI). Sites that existed
 when the rule arrived are listed by file in
-`no-comment-provenance.baseline.json`, once per site, and that many stay
-allowed until they are removed; remove an entry when you remove its site, and
-never add one.
+`no-comment-provenance.baseline.json`, once per site; never add one.
 `node internal/eslint-plugin-astryx/no-comment-provenance.baseline.mjs`
-rewrites the list from the source (`--check` verifies it).
+rewrites the list from the source and prunes entries whose site is gone.
+`--check` fails on a site the list does not hold; an entry whose site is gone
+passes until a rewrite prunes it. With `--base <commit>`, as a pull request's
+lint runs it, `--check` also fails on a site a changed file adds against that
+commit, so an entry allows only a site the commit had. The list names files by
+path, so a renamed file's sites are no longer allowed: remove its citations
+when you rename it.
 
 ### `@astryx/no-core-internal-import`
 

@@ -97,8 +97,8 @@ describe('checksCell', () => {
     );
     // A changed shot is for review, not a failure: ✗ means only that something needs a fix.
     expect(checksCell({visual: 'changed'})).toBe('Δ · — · —');
-    // A stale RTL verified-N/A reason needs a new look, not a fix.
-    expect(checksCell({rtl: 'reverify'})).toBe('— · — · ↻');
+    // A stale RTL entry is a failure, marked ✗; no other mark stands for it.
+    expect(checksCell({rtl: 'fail'})).toBe('— · — · ✗');
   });
 });
 
@@ -235,7 +235,7 @@ describe('buildComponentTable', () => {
     });
     expect(table).toMatch(/^\| \[Chat\][^\n]* \| Δ · ✓ · ✗ \|$/m);
     expect(table).toContain(
-      '✓ passed · ✗ needs a fix · Δ changed, for review in the shots below · ↻ needs re-verify · — did not run',
+      '✓ passed · ✗ needs a fix · Δ changed, for review in the shots below · — did not run',
     );
     expect(table).toMatch(/^\| \[lab\/Chat\][^\n]* \| ✓ · ✓ · ✓ \|$/m);
   });
@@ -612,9 +612,7 @@ describe('apiChangesLine', () => {
     expect(out.split('\n')[0]).toBe(
       "**API changes:** `core` +1 · ~1 · −1; `charts` not in the merge base's build",
     );
-    expect(out).toContain(
-      '<details><summary>3 API changes (advisory)</summary>',
-    );
+    expect(out).toContain('<details><summary>3 API changes</summary>');
     expect(out).toContain('| Package | Where | Signature | Usage |');
     expect(out).toContain(
       "| ~ | `core` | `. · Components · component Button` | `size = 'md'` → `size = 'sm'` | `<Button />` |",

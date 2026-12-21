@@ -2105,6 +2105,46 @@ describe('emptyState', () => {
       expect(tfoot).toHaveAttribute('data-testid', 'tfoot');
       expect(tfoot).toHaveAttribute('id', 'foot-1');
     });
+
+    it('puts the table-header, table-body and table-footer targets on their sections', () => {
+      const {container: dataMode} = render(
+        <Table data={users} columns={columns} aria-label="Users" />,
+      );
+      expect(dataMode.querySelector('thead')).toHaveClass(
+        'astryx-table-header',
+      );
+      expect(dataMode.querySelector('tbody')).toHaveClass('astryx-table-body');
+      expect(dataMode.querySelector('tfoot')).toBeNull();
+
+      const {container: childrenMode} = render(
+        <Table aria-label="Totals">
+          <TableHeader>
+            <TableRow>
+              <TableCell>Item</TableCell>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            <TableRow>
+              <TableCell>Pens</TableCell>
+            </TableRow>
+          </TableBody>
+          <TableFooter>
+            <TableRow>
+              <TableCell>Total</TableCell>
+            </TableRow>
+          </TableFooter>
+        </Table>,
+      );
+      expect(childrenMode.querySelector('thead')).toHaveClass(
+        'astryx-table-header',
+      );
+      expect(childrenMode.querySelector('tbody')).toHaveClass(
+        'astryx-table-body',
+      );
+      expect(childrenMode.querySelector('tfoot')).toHaveClass(
+        'astryx-table-footer',
+      );
+    });
   });
 });
 

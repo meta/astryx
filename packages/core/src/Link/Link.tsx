@@ -408,7 +408,7 @@ export function Link({
     use(TextClampContext) && display === 'inline' && maxLines === 0;
 
   // The reflected theme attributes win over a caller's same-named `data-*`, so
-  // theme targeting always sees the real value (public-component-api INV5).
+  // theme targeting always sees the real value.
   const reflectedAttributes = themeDataAttributes({color});
   // For a color the root paints, the label inherits it, so the label, the
   // underline, and the icon keep one color at rest and on hover, whatever a

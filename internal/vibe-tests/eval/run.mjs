@@ -14,7 +14,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {parseArgs} from 'node:util';
-import {safeFetchError} from '../../../.github/scripts/lib/fetch-error.js';
+import {safeFetchError} from './lib/fetch-error.mjs';
 import {killAllAgents, runClaudeCode} from './lib/agent-claude-code.mjs';
 import {resolveArms} from './lib/arms.mjs';
 import {gradeWorkspace, launchBrowser} from './lib/grade.mjs';
@@ -461,7 +461,11 @@ async function main() {
   else await evaluate(options);
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === fs.realpathSync(process.argv[1])) {
+if (
+  process.argv[1] &&
+  fs.existsSync(process.argv[1]) &&
+  fileURLToPath(import.meta.url) === fs.realpathSync(process.argv[1])
+) {
   main().catch(error => {
     process.stderr.write(`${error instanceof Error ? error.message : error}\n${USAGE}\n`);
     process.exitCode = 1;

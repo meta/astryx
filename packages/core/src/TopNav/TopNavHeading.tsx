@@ -31,6 +31,7 @@ import {
   typeScaleVars,
 } from '../theme/tokens.stylex';
 import {usePopoverInternal} from '../Popover/usePopover';
+import {holdMenuTouchOutside} from '../Layer/inputHold';
 import {Link} from '../Link';
 import {Icon} from '../Icon';
 import {useLinkComponent} from '../Link/useLinkComponent';
@@ -396,6 +397,7 @@ export function TopNavHeading({
   const popover = usePopoverInternal({
     // The menu, not the layer, owns what a touch outside that pans does.
     ownsOutsidePan: true,
+    touchOutsideHold: holdMenuTouchOutside,
     dialogLabel: t('@astryx.topNav.heading.dialogLabel'),
     // The popup exposes its own role="menu" semantics; a role="dialog"
     // aria-modal wrapper would announce "dialog, Navigation menu" around a
@@ -421,9 +423,9 @@ export function TopNavHeading({
   });
 
   // A press that slides across the product menu's items acts on the item it
-  // lifts on, the highlight following the pointer (`family:action-groups`
-  // FR1-FR3, FR5); a mouse released outside closes it. Only the role="menu"
-  // region is tracked, not the heading above it.
+  // lifts on, the highlight following the pointer; a mouse released outside
+  // closes it. Only the role="menu" region is tracked, not the heading above
+  // it.
   const productMenuRef = useRef<HTMLDivElement>(null);
   const productMenuPress = useMenuPress({
     menuRef: productMenuRef,
