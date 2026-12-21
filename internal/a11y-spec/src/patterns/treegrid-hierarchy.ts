@@ -37,7 +37,7 @@ export const TREEGRID_HIERARCHY_EXPECTATIONS: readonly Expectation<TreegridHiera
           standard: 'apg',
           pattern: 'treegrid',
           requirement:
-            'An expandable row exposes its expansion state; rows that do not control the display of child rows do not expose aria-expanded.',
+            'The aria-expanded state is set to false when the child rows are not displayed and set to true when the child rows are displayed. Rows that do not control display of child rows do not have the aria-expanded attribute because, if they were to have it, they would be incorrectly described to assistive technologies as parent rows.',
           url: 'https://www.w3.org/WAI/ARIA/apg/patterns/treegrid/#wai-ariaroles,states,andproperties',
         },
         {
@@ -45,7 +45,7 @@ export const TREEGRID_HIERARCHY_EXPECTATIONS: readonly Expectation<TreegridHiera
           id: 'module:Table/TableAccessibility',
           clause: 'FR6',
           requirement:
-            'Each body row exposes its level, its position and size within its sibling group, and expanded state only if it has children.',
+            'In tree grid mode every body row has `aria-level` (row meta level plus one), every row with children has `aria-expanded`, and every row has `aria-posinset` and `aria-setsize` for its sibling group: from row meta when it supplies both, otherwise from the rows sharing its parent among the rows Table receives.',
           url: 'https://github.com/meta/astryx/blob/c3759bb485822f869acef3d9ab67ac1c1bb44d36/docs/specs/components/Table/plugins/accessibility/TableAccessibility.spec.md#L165',
         },
       ],
