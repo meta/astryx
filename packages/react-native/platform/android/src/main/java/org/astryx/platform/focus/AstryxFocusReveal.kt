@@ -110,17 +110,36 @@ internal object AstryxFocusReveal {
   }
 
   /** How much of [frame] (a scroll view's, window coordinates) is covered at its top and bottom by views drawn over it. */
-  private data class Cover(val top: Int, val bottom: Int)
+  internal data class Cover(val top: Int, val bottom: Int)
+
+  /**
+   * Splits covering bands (each `top to bottom`, window coordinates) of a frame from [frameTop] to [frameBottom] into its
+   * covered top and bottom (see drawnOver): a band whose middle is in the lower half of the frame's part inside the
+   * window (from [windowTop] to [windowBottom]) covers from its top to the frame's bottom; else from the frame's top to
+   * its bottom. A frame wholly outside the window is split at its own middle.
+   */
+  internal fun splitCovers(frameTop: Int, frameBottom: Int, windowTop: Int, windowBottom: Int, bands: List<Pair<Int, Int>>): Cover {
+    val visibleTop = maxOf(frameTop, windowTop)
+    val visibleBottom = minOf(frameBottom, windowBottom)
+    val middle = if (visibleTop < visibleBottom) (visibleTop + visibleBottom) / 2 else (frameTop + frameBottom) / 2
+    var top = 0
+    var bottom = 0
+    for ((bandTop, bandBottom) in bands) {
+      if ((bandTop + bandBottom) / 2 >= middle) bottom = maxOf(bottom, frameBottom - bandTop)
+      else top = maxOf(top, bandBottom - frameTop)
+    }
+    return Cover(top, bottom)
+  }
 
   /**
    * The top and bottom of [scroller]'s [frame] covered by views drawn over it in its window (see the file comment):
    * the siblings of the scroll view and of each view above it that are drawn over that branch (drawnAbove), searched
-   * down to the views that draw. A covering view whose middle is in the frame's lower half covers from its top to the frame's bottom; else from
-   * the frame's top to its bottom.
+   * down to the views that draw. A covering view whose middle is in the lower half of the frame's part inside the window
+   * covers from its top to the frame's bottom; else from the frame's top to its bottom. The part inside the window
+   * counts because a sheet at a partial stop moves its body's frame partly below the window: the navigation bar's
+   * band is then in the upper half of the whole frame.
    */
   private fun drawnOver(scroller: View, frame: Rect, columns: IntRange): Cover {
-    var top = 0
-    var bottom = 0
     val found = ArrayList<Rect>()
     var node: View = scroller
     var parent = node.parent
@@ -131,11 +150,7 @@ internal object AstryxFocusReveal {
       node = parent
       parent = parent.parent
     }
-    for (rect in found) {
-      if (rect.centerY() >= frame.centerY()) bottom = maxOf(bottom, frame.bottom - rect.top)
-      else top = maxOf(top, rect.bottom - frame.top)
-    }
-    return Cover(top, bottom)
+    return splitCovers(frame.top, frame.bottom, 0, scroller.rootView.height, found.map { it.top to it.bottom })
   }
 
   /**

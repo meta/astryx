@@ -181,9 +181,14 @@ internal class ModalSheetFocusRevealTest {
   fun withoutTheRevealARowBelowTheWindowsEdgeTakesTheFocusUnseen() {
     // The defect this covers: no reveal on the Modal's window; the body scrolls only for rows outside its own frame.
     val sheet = showSheet(reported = false)
-    assertEquals("row 5", tabFromTheFirstRow(sheet, 5))
+    assertEquals("row 0", tabFromTheFirstRow(sheet, 0))
+    var focusedFive = false
+    instrumentation.runOnMainSync { focusedFive = sheet.rows[5].requestFocus() }
+    instrumentation.waitForIdleSync()
+    assertTrue("row 5 takes the focus", focusedFive)
     instrumentation.runOnMainSync {
       val focused = sheet.root.findFocus()!!
+      assertEquals("row 5", focused.tag)
       assertFalse("row 5 is below the window's edge", uncovered(sheet.root).contains(windowRect(focused)))
       assertEquals("the body did not scroll", 0, sheet.body.scrollY)
     }
