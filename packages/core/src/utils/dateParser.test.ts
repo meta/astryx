@@ -59,6 +59,17 @@ describe('parseDateInput', () => {
         month: 4,
         day: 30,
       });
+      // Native `Date` reads a zero-padded lead as the month.
+      expect(parseDateInput('0004/30/26')).toEqual({
+        year: 2026,
+        month: 4,
+        day: 30,
+      });
+      expect(parseDateInput('0002/29/24')).toEqual({
+        year: 2024,
+        month: 2,
+        day: 29,
+      });
       expect(parseDateInput('2024.2.29')).toEqual({
         year: 2024,
         month: 2,
