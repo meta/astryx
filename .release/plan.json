@@ -1,0 +1,392 @@
+{
+  "schemaVersion": 2,
+  "version": "0.7.32",
+  "branch": "release/v0.7.32",
+  "cutSha": "a934e928f84f53245284a252e3f549912f94d913",
+  "changesets": [
+    {
+      "path": ".changeset/animated-layout-reveal-clamp-turn.md",
+      "sha256": "ac157527f09cd555662d6a32bfc53800f1249365a6ad03be0f4e4eb6ac0dcd3a",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "Collapsible: an item that opens or closes beside a moving neighbour, as in a single-open group, keeps its moving edge on the next item from the first moment. Before, an opening item's content could start to show before the next item moved, running up to 4 px into the space above it, and a closing item's content could start to hide before the next item arrived, for up to one frame (each open on a 120 Hz screen, or after a stall).",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/build-no-match-browse-type.md",
+      "sha256": "2133633fe6f5f2939a9768143bf2f9e39a924b6430737eb3455ea485b14bf7ce",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "chore",
+      "headline": "Internal: the command that lists each `astryx search --type` domain now lives in one table, `LISTING_COMMANDS` in `api/search/_query.mjs`, which search's no-match browse line reads. Search output does not change.",
+      "contributors": [
+        "dante01yoon"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/chat-composer-flat-control-one-ring.md",
+      "sha256": "0d39a9ac9870f2158446bca663f4d3ffa179045f2751e0689459dd4891c69b29",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "ChatComposer with `elevation=\"none\"`: keyboard focus on Send, or on a button or other non-text control in a header, footer or send slot whose focus is not inside a shadow root, now shows only that control's focus ring. The composer's inner ring no longer shows beside it. A click on a control looks as before, and a custom editor keeps its ring.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/chat-composer-flat-one-focus-ring.md",
+      "sha256": "0ab2018f4c37181089a61e998a3c358323b4cbc52f0c14a0fe881889197a7d23",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "ChatComposer with `elevation=\"none\"`: keyboard focus in the editor now shows one focus ring, the shared ring around the composer. The thick inner ring no longer shows beside it. A click in the editor still shows the inner ring and the accent border, as before.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/cli-babel-parser-types-7-29-17.md",
+      "sha256": "d27ff6e1c531d46e2879559da86ca4f3636781eea3db248b9fc98ea90532736a",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "chore",
+      "headline": "The CLI's exact `@babel/parser` and `@babel/types` pins move from 7.29.8 to 7.29.17. The JavaScript it writes for a ShadCN registry is unchanged.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/cli-jscodeshift-17-4-1.md",
+      "sha256": "2da666209e1c0bc495e4f9fe9b1e988a3f8a7837b3ba513a2aef9852fdfa18e3",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "The CLI depends on `jscodeshift` `^17.4.1`, the release its codemods are tested with.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/cli-render-recharts-3-11.md",
+      "sha256": "5a0f2d756443357fb5257e60f2a710709031b178b9fe4fb84a11a7b6fa8181c1",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "`astryx experimental export` keeps room for a recharts legend with recharts 3.11.3, which reads the legend's size in a way the export's chart document did not answer. `astryx experimental export` is tested with recharts 3.11.3. The dashboard-cohort-funnel and dashboard-progress templates' chart tooltips no longer outline the hovered bar.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/cli-stylex-babel-plugin-0-19-2.md",
+      "sha256": "94a3aad4e9e18bddb3c064dc451bedbe8a513a1e3cdaf01f7c11e34f99415fc6",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "The CLI depends on `@stylexjs/babel-plugin` `^0.19.2`, the StyleX release Astryx is tested with.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/core-stylex-0-19-2-compile.md",
+      "sha256": "be7cc4eb6360ba2b659028614fc2eff85924c041c3a0fb9045efe8d7065c88f8",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "chore",
+      "headline": "Core is compiled with StyleX 0.19.2. Class names and styles are unchanged, and it still works with `@stylexjs/stylex` 0.19.0 and later.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/dropdownmenu-aria-controls-only-while-open.md",
+      "sha256": "a8c54bae9bb42e09074d580441325ddf6e0514b1254dc64b5e7958e56accdeb6",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "DropdownMenu and MoreMenu: the Button trigger sets `aria-controls` only while its menu is open, and removes it when the menu closes. Before, a closed trigger still named the hidden menu, or with a header or footer the hidden popover. A `renderTrigger` control still receives `aria-controls` in its props. A test that finds a closed menu through a Button trigger's `aria-controls` now finds none; find it by its role instead.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/focusable-fieldset-hidden-ancestor.md",
+      "sha256": "ee20e337a9f3c86887489226a5ef8321c8545465d998c1f21b1382707ce6987a",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "Focus traps in Dialog, Drawer, Popover and the other layers that hold focus no longer count a control that a disabled `<fieldset>` disables, or one inside an ancestor that does not display, as a place keyboard focus can go, and a DropdownMenu's header and footer no longer count a fieldset-disabled control. Tab at a trapped layer's edge now wraps from the control that really is last or first.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/focusable-reachability-one-check.md",
+      "sha256": "69faef878be22bad6297055c71b350954d68ff9dd119b20da698b007ba8785a3",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "Focus traps, a DropdownMenu's header and footer, focus return, and a bottom sheet's first focus and autofocus field now read one check for whether a control is rendered. In every browser, focus traps, menu headers and footers, SideNav and focus return's first stop no longer stop on a `visibility: collapse` control, and a bottom sheet's first focus and its autofocus field skip a `visibility: hidden` or `visibility: collapse` control, which the browser cannot focus. In a browser without `checkVisibility()`, focus traps, a bottom sheet's first focus and autofocus field, and focus return skip a control inside an ancestor that does not display.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/item-disabled-link-root-tab-stop.md",
+      "sha256": "bb0f68480fd4081251c668bca7e4cf4de6a9ca34903bbfdd6d2b3ba46ea1613c",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "A disabled Item whose root is a link that renders a plain anchor (`as` a link component, with `href`) stays in the keyboard tab order. It takes `aria-disabled`, and the link role when the caller gives no role of its own; it goes nowhere, and keeps focus when it becomes disabled while focused. A caller's `tabIndex` still decides its place.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/menus-touch-outside-hold.md",
+      "sha256": "847b3ab31c1d7f4848a16841bd8771c65cb34a075958b6a5cb6b1697ae9be024",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "TabMenu, TopNavMenu, and the TopNav and SideNav heading menus: on a touch screen, a finger's or a pen's tap outside the open menu, its trigger and any closed shadow root that holds it closes the menu at its lift, and a button, link or other control beneath it in the menu's document, outside such a shadow root, that acts on a click no longer gets the tap, as with DropdownMenu's touch presentation. A control that acts on the touch itself, such as a range input or a select, still can. A pan outside still scrolls the page, and a mouse click outside works as before. ContextMenu is not covered yet.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/production-dependency-floors.md",
+      "sha256": "cf1f2f1eba174bd79a7d8488f84733728162ea3446dd9e6c571e9b948099b7aa",
+      "packages": [
+        {
+          "name": "@astryxdesign/build",
+          "bump": "patch"
+        },
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        },
+        {
+          "name": "@astryxdesign/theme-butter",
+          "bump": "patch"
+        },
+        {
+          "name": "@astryxdesign/theme-chocolate",
+          "bump": "patch"
+        },
+        {
+          "name": "@astryxdesign/theme-gothic",
+          "bump": "patch"
+        },
+        {
+          "name": "@astryxdesign/theme-matcha",
+          "bump": "patch"
+        },
+        {
+          "name": "@astryxdesign/theme-neutral",
+          "bump": "patch"
+        },
+        {
+          "name": "@astryxdesign/theme-stone",
+          "bump": "patch"
+        },
+        {
+          "name": "@astryxdesign/theme-y2k",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "Dependency floors move to newer patch and minor releases:",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": "- `@astryxdesign/build`: `autoprefixer` `^10.7.1` and `browserslist` `^4.29.6`. Its `vite` peer stays `^8.1.3`.\n- `@astryxdesign/cli`: `postcss` `^8.5.35`, `postcss-selector-parser` `^7.2.1`, `ignore` `^7.0.17`, `globals` `17.15.0` and `@csstools/css-syntax-patches-for-csstree` `1.1.17`.\n- The butter, chocolate, gothic, matcha, neutral, stone and y2k themes: `lucide-react` `^1.91.0`."
+    },
+    {
+      "path": ".changeset/richtext-disabled-editor-tab-order.md",
+      "sha256": "89950714d7a72d246814fffabc0fe7c4ce1c5314a84383007fc8637127f23bc9",
+      "packages": [
+        {
+          "name": "@astryxdesign/richtext",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "A disabled RichTextEditor stays in the tab order and is announced as disabled, so keyboard and screen-reader users can find it and hear why it takes no input. Under keyboard focus it shows the field's focus ring. It still refuses input, and its links still do not navigate and are not tab stops.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/selector-press-scale-reduced-motion.md",
+      "sha256": "e50abcb0d4695ffc3b071c22e4362902061038f4b9ed6c8cd743aef83e6ef2ed",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "Selector, MultiSelector and ComplexSelector: with Reduce Motion on, a ghost or secondary trigger no longer shrinks when pressed, as Button already does. The press still shows through the trigger's fill.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/thumbnail-label-tooltip-keyboard.md",
+      "sha256": "bd7fa33ed5bf693c20a37e0e50261c4dc30c0b83cee721d0a0e46c58205f818b",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "`Thumbnail`: keyboard focus on the open or remove button now shows the label tooltip, and while the open button can act, a tap on it, or on the remove button beside it, only performs that action.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/time-input-grouped-tooltip-status.md",
+      "sha256": "b5a0ed870e507b4b8193968aea7cca2c9aecd6fe8df2bf8ec71c068f811c9185",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "TimeInput: inside an InputGroup with `statusVariant=\"tooltip\"`, the field's own status message now describes the typed or native field, so a screen reader reads it with the field, not only once when it appears. A focused, empty field that becomes disabled now drops the format hint at once and shows its placeholder, and one that becomes enabled shows the hint at once.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/timer-reading-locale-direction.md",
+      "sha256": "84041a76936ea00dc8aa85557f17ee42cac36159346e5cb534dfbaa432605f04",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "`Timer`: an elapsed reading takes its locale's direction, so on a right-to-left page a reading in a left-to-right locale keeps its order (`34 Sek.` no longer reads `.Sek 34`), and on a left-to-right page an Arabic or Hebrew reading keeps its order too.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/timestamp-identifier-and-card-direction.md",
+      "sha256": "898c77d0cbd0c55138487be30dd1c1721198ef26cb58bbdd0ab11e76b33a9210",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "Timestamp: `system_date_time` keeps its date before its time on a right-to-left page, as in `2026-03-21 14:51:00`. The other `system_*` formats and `unix_seconds` already read in order and now carry `dir=\"ltr\"` as well. Each hover card value takes the direction of its own format: text the locale writes takes the locale's direction, and an ISO or Unix-seconds value reads left to right. A caller's `dir` on the timestamp still wins, and alignment follows the page.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/timestamp-locale-direction.md",
+      "sha256": "56e4724ddad9bc814d302b0ca104125b63cf2d1d05658071ab2b8ffa4c82bbeb",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "Timestamp: the timestamp's own text, when the locale writes it, now keeps its character order on a page of the other direction: a German date on a right-to-left page and an Arabic, Hebrew or Persian date on a left-to-right page no longer reorder. For text the locale writes, the time element takes the locale's direction; a caller's `dir` wins, and alignment follows the page. The hover card's rows and the `system_*` and `unix_seconds` formats are unchanged.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    }
+  ]
+}
