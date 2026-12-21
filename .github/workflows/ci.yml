@@ -1379,7 +1379,8 @@ jobs:
           echo "$(grep -c . "$RUNNER_TEMP/ui-tests.txt" || true) UI test files to run."
 
       # Kept for thirty days, the time GitHub allows a re-run: a re-run of a
-      # failed leg downloads this list.
+      # failed leg downloads this list. A re-run of the whole run uploads it
+      # again under the same name, so the upload replaces the earlier one.
       - name: Upload the UI test list
         if: steps.mode.outputs.mode == 'list'
         uses: actions/upload-artifact@v7
@@ -1388,6 +1389,7 @@ jobs:
           path: ${{ runner.temp }}/ui-tests.txt
           if-no-files-found: error
           retention-days: 30
+          overwrite: true
 
   # Tests run as two parallel lanes joined by `test` below.
   #
@@ -1576,9 +1578,11 @@ jobs:
       - name: Run this shard of the UI tests
         env:
           # ui-test-list decides once, for every leg, what the legs run: the
-          # list, the Lab tests or every UI test. Every leg follows it, so no
-          # leg mixes two modes. Each leg's own scope (LEG_SCOPED, LAB_ONLY)
-          # only decides whether the leg warns that it disagrees.
+          # list, the Lab tests or every UI test. Every leg that runs this step
+          # follows it, so no leg mixes two modes, and the leg's own scope
+          # (LEG_SCOPED, LAB_ONLY) only decides whether it warns. Whether a leg
+          # runs this step at all (`if:` below) is still its own scope's
+          # decision, as on main.
           MODE: ${{ needs.ui-test-list.outputs.mode }}
           LEG_SCOPED: ${{ github.event_name == 'pull_request' && steps.scope.outputs.vitest_full_suite == 'false' }}
           LAB_ONLY: ${{ steps.scope.outputs.lab_only }}

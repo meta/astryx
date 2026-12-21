@@ -70,6 +70,9 @@ describe('ui-test-list', () => {
     expect(upload.with['retention-days']).toBeGreaterThanOrEqual(
       RERUN_WINDOW_DAYS,
     );
+    // A re-run of the whole run uploads the list again under the same name:
+    // the upload replaces it rather than fail.
+    expect(upload.with.overwrite).toBe(true);
     // It starts with the legs, behind the same admission and scope.
     expect(list.if).toBe(testUi.if);
     expect(list.needs).toEqual(['admission', 'heavy-ci']);
