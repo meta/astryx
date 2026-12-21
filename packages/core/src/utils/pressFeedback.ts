@@ -65,6 +65,7 @@ import {msSinceInput} from './inputAge';
 import {TOUCH_QUERY} from './touchPresentation';
 import {pressBoxesIn} from '../privateAttributes/pressBox.stylex';
 import {pressDelegateRow} from '../privateAttributes/pressDelegate.stylex';
+import {pressOwnActionSurface} from '../privateAttributes/pressOwnAction.stylex';
 import {isPrimaryClick} from './primaryClick';
 import {holdsPressThroughDrag} from '../privateAttributes/pressHoldsDrag.stylex';
 import {isTrackedByGroup} from '../privateAttributes/pressGroupItem.stylex';
@@ -538,8 +539,8 @@ function paintsFinePointerPress(surface: Element): boolean {
 /**
  * The surface a mouse button's or the Space key's press paints, if any: the
  * innermost marked surface, outside a menu and off a tracked action. A key's
- * press paints only a focused element that is itself the surface, as
- * `:active` does.
+ * press paints a focused element that is itself the surface, as `:active`
+ * does, or the container whose own action the element is.
  */
 function buttonSurfaceAt(
   target: EventTarget | null,
@@ -553,10 +554,19 @@ function buttonSurfaceAt(
   if (pointerId != null && isTrackedByGroup(element, 'mouse')) {
     return null;
   }
-  if (pointerId == null && element !== target) {
+  if (
+    pointerId == null &&
+    element !== target &&
+    !isOwnActionOf(target, element)
+  ) {
     return null;
   }
   return element;
+}
+
+/** Whether `target` is the own action of the container `surface`. */
+function isOwnActionOf(target: EventTarget | null, surface: Element): boolean {
+  return target instanceof Element && pressOwnActionSurface(target) === surface;
 }
 
 /** Start a mouse button's or the Space key's press on the surface, if there is one. */
@@ -861,6 +871,16 @@ function isTrackedAction(target: EventTarget | null): boolean {
 }
 
 /**
+ * A browser gives a key's `:active` only to the focused element, so the
+ * container around its own action never paints it. The key's press paints the
+ * container here. An own action is a button, a checkbox or a radio, which
+ * Space activates on release.
+ */
+function isContainerOwnAction(target: EventTarget | null): boolean {
+  return target instanceof Element && pressOwnActionSurface(target) != null;
+}
+
+/**
  * Space went down on a focused button that is itself a pressable surface.
  * Heard in the BUBBLE phase, after the page's own handlers, so a press the
  * page cancelled (`preventDefault`) paints nothing, exactly as `:active` does
@@ -871,13 +891,16 @@ function onKeyDown(event: KeyboardEvent): void {
     event.key !== ' ' ||
     event.repeat ||
     event.isComposing ||
-    event.defaultPrevented ||
-    !activatesOnSpace(event.target) ||
-    !(stylesheetDroppedActive() || isTrackedAction(event.target))
+    event.defaultPrevented
   ) {
     return;
   }
-  pressButton(event.target, null);
+  const paintsSurface =
+    activatesOnSpace(event.target) &&
+    (stylesheetDroppedActive() || isTrackedAction(event.target));
+  if (paintsSurface || isContainerOwnAction(event.target)) {
+    pressButton(event.target, null);
+  }
 }
 
 function onKeyUp(event: KeyboardEvent): void {

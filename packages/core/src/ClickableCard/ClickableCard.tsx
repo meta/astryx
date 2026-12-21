@@ -57,6 +57,7 @@ import {
   focusOwnerProps,
   focusWithinOwner,
 } from '../privateAttributes/focusOwner.stylex';
+import {pressOwnActionProps} from '../privateAttributes/pressOwnAction.stylex';
 import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
 import {usePressFeedback} from '../hooks/usePressFeedback';
 
@@ -533,6 +534,7 @@ export function ClickableCard({
           // Focusable while disabled (FR1), but inert (FR2).
           {...(isDisabled ? disabledInteractionProps() : null)}
           {...focusOwnerProps}
+          {...pressOwnActionProps}
           {...stylex.props(styles.srOnly)}
         />
       )}

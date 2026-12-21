@@ -72,6 +72,7 @@ import {
   focusOwnerProps,
   focusWithinOwner,
 } from '../privateAttributes/focusOwner.stylex';
+import {pressOwnActionProps} from '../privateAttributes/pressOwnAction.stylex';
 import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
 import {rowPressLayerStyles} from '../privateAttributes/press.stylex';
 import {isCoarsePointer} from '../utils/coarsePointer';
@@ -1004,6 +1005,7 @@ export function Item({
             ? disabledInteractionProps<HTMLButtonElement>()
             : null)}
           {...focusOwnerProps}
+          {...pressOwnActionProps}
           {...stylex.props(
             styles.invisibleButton,
             align === 'center' && !isInline && styles.centeredAction,
