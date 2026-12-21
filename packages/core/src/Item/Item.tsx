@@ -72,6 +72,7 @@ import {
   focusOwnerProps,
   focusWithinOwner,
 } from '../privateAttributes/focusOwner.stylex';
+import {pressOwnActionProps} from '../privateAttributes/pressOwnAction.stylex';
 import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
 import {rowPressLayerStyles} from '../privateAttributes/press.stylex';
 import {isCoarsePointer} from '../utils/coarsePointer';
@@ -775,12 +776,18 @@ export function Item({
     swipe != null && (swipeActions != null || swipeBehavior != null),
   );
   const linkRootProps = isLinkRoot
-    ? {
-        // A disabled row keeps its place in the tree but goes nowhere.
-        href: isDisabled ? undefined : href,
-        target: isDisabled ? undefined : target,
-        rel: isDisabled ? undefined : rel,
-      }
+    ? isDisabled
+      ? {
+          // A disabled row keeps its place in the tree but goes nowhere. An
+          // anchor with no href leaves the tab order. The row keeps the link's
+          // tab stop, so a keyboard still reaches it. A caller's tabIndex
+          // still decides the order.
+          href: undefined,
+          target: undefined,
+          rel: undefined,
+          tabIndex: restProps.tabIndex ?? 0,
+        }
+      : {href, target, rel}
     : null;
   // aria-selected is only valid on selectable roles (option, tab, treeitem,
   // grid cells). On the default div/li root the attribute is invalid ARIA
@@ -1004,6 +1011,7 @@ export function Item({
             ? disabledInteractionProps<HTMLButtonElement>()
             : null)}
           {...focusOwnerProps}
+          {...pressOwnActionProps}
           {...stylex.props(
             styles.invisibleButton,
             align === 'center' && !isInline && styles.centeredAction,
@@ -1142,7 +1150,9 @@ export function Item({
         className,
         style,
       )}
-      role={role}
+      // An anchor with no href has no role, so a disabled link root names
+      // itself a link. A caller's role wins.
+      role={role ?? (isLinkRoot && isDisabled ? 'link' : undefined)}
       onClick={primaryOnClick}>
       <ItemTrailingContext value={null}>
         <ItemDescriptionContext

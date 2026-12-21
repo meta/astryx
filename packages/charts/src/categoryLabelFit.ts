@@ -24,17 +24,18 @@ import {estimateTextWidth, fitText} from './internal/textFit';
 
 export type AxisEdge = 'top' | 'right' | 'bottom' | 'left';
 
-export const LABEL_FONT_SIZE = 12;
-/** The distance between two lines of one label, and between rotated labels. */
-export const LABEL_LINE_HEIGHT = 14;
-/** The outward length of a tick mark. */
-export const TICK_SIZE = 6;
-/** The first baseline below a bottom edge. */
-export const FLAT_BASELINE = TICK_SIZE + 12;
-/** The first baseline above a top edge. */
-export const TOP_BASELINE = TICK_SIZE + 4;
-/** The distance from the edge to a rotated label's end, and to a side label. */
-export const LABEL_OFFSET = TICK_SIZE + 4;
+export interface LabelMetrics {
+  readonly fontSize: number;
+  readonly lineHeight: number;
+  readonly gap: number;
+}
+
+// Base Supporting type and spacing-2, before the browser resolves the theme.
+export const DEFAULT_LABEL_METRICS: LabelMetrics = {
+  fontSize: 12,
+  lineHeight: 20,
+  gap: 8,
+};
 /** The default and fallback of `maxLabelLines`. */
 export const DEFAULT_MAX_LABEL_LINES = 2;
 /**
@@ -45,7 +46,10 @@ export const MINIMUM_KEEP = 4;
 
 const LABEL_GAP = 8;
 const EDGE_GAP = 2;
-const DESCENT = 6;
+// The font's ascent and descent can occupy more than one em.
+export function estimatedLineBox(fontSize: number): number {
+  return fontSize * (4 / 3);
+}
 const FIRST_ANGLE = 45;
 
 export interface CategoryLabelInput {
@@ -95,6 +99,7 @@ export interface CategoryLabelOptions {
   readonly maxTicks: number | undefined;
   /** The provider locale, for word boundaries. */
   readonly locale: string;
+  readonly metrics: LabelMetrics;
 }
 
 /**
@@ -128,23 +133,26 @@ export function resolveMaxLabelLines(value: number | undefined): number {
  * The most lines of flat labels that `room` holds below or above an edge;
  * 0 when it holds not even one.
  */
-export function linesInRoom(room: number): number {
+export function linesInRoom(
+  room: number,
+  {gap, fontSize, lineHeight}: LabelMetrics,
+): number {
   return Math.max(
     0,
-    1 + Math.floor((room - FLAT_BASELINE - DESCENT) / LABEL_LINE_HEIGHT),
+    1 + Math.floor((room - gap - estimatedLineBox(fontSize)) / lineHeight),
   );
-}
-
-function width(text: string): number {
-  return estimateTextWidth(text, LABEL_FONT_SIZE);
 }
 
 /**
  * The text that fits `length` on one line, with no space left before an
  * added ellipsis; null when not even one character fits with it.
  */
-function shorten(text: string, length: number): string | null {
-  const fitted = fitText(text, length, LABEL_FONT_SIZE);
+function shorten(
+  text: string,
+  length: number,
+  fontSize: number,
+): string | null {
+  const fitted = fitText(text, length, fontSize);
   if (!fitted) {
     return null;
   }
@@ -177,6 +185,7 @@ function fitLines(
   lineWidth: number,
   maxLines: number,
   locale: string,
+  fontSize: number,
 ): FittedLines {
   if (text === '') {
     return {lines: [], shortened: false, kept: 0};
@@ -190,7 +199,7 @@ function fitLines(
       line === ''
         ? unit.text
         : line + (unit.spaceBefore ? ' ' : '') + unit.text;
-    if (width(candidate) <= lineWidth) {
+    if (estimateTextWidth(candidate, fontSize) <= lineWidth) {
       line = candidate;
       continue;
     }
@@ -198,13 +207,13 @@ function fitLines(
     if (line !== '' && !isLastLine) {
       lines.push(line);
       line = unit.text;
-      if (width(line) <= lineWidth) {
+      if (estimateTextWidth(line, fontSize) <= lineWidth) {
         continue;
       }
     }
     // This line overflows: shorten it, and drop the rest of the text.
     const rest = line === unit.text ? line : candidate;
-    const fitted = shorten(rest, lineWidth);
+    const fitted = shorten(rest, lineWidth, fontSize);
     if (fitted) {
       lines.push(fitted);
     }
@@ -271,11 +280,15 @@ function planned(
   label: CategoryLabelInput,
   lines: readonly string[],
   fitShortened: boolean,
+  fontSize: number,
 ): PlannedLabel {
   return {
     index,
     lines,
-    width: lines.reduce((max, line) => Math.max(max, width(line)), 0),
+    width: lines.reduce(
+      (max, line) => Math.max(max, estimateTextWidth(line, fontSize)),
+      0,
+    ),
     shortened:
       label.fullText !== '' &&
       (fitShortened || label.truncated || lines.length === 0),
@@ -288,13 +301,23 @@ function planFlat(
   options: CategoryLabelOptions,
   allowShortening: 'none' | 'minimum' | 'any',
 ): PlannedLabel[] | null {
-  const maxLines = Math.min(options.maxLines, linesInRoom(options.roomCap));
+  const {fontSize} = options.metrics;
+  const maxLines = Math.min(
+    options.maxLines,
+    linesInRoom(options.roomCap, options.metrics),
+  );
   if (maxLines < 1) {
     return null;
   }
   const result: PlannedLabel[] = [];
   for (const {index, label, slot} of slots(kept, options)) {
-    const fitted = fitLines(label.text, slot, maxLines, options.locale);
+    const fitted = fitLines(
+      label.text,
+      slot,
+      maxLines,
+      options.locale,
+      fontSize,
+    );
     if (fitted.shortened) {
       if (allowShortening === 'none') {
         return null;
@@ -306,41 +329,50 @@ function planFlat(
         return null;
       }
     }
-    result.push(planned(index, label, fitted.lines, fitted.shortened));
+    result.push(
+      planned(index, label, fitted.lines, fitted.shortened, fontSize),
+    );
   }
   return result;
 }
 
-function flatRoom(labels: readonly PlannedLabel[]): number {
+function flatRoom(
+  labels: readonly PlannedLabel[],
+  {gap, fontSize, lineHeight}: LabelMetrics,
+): number {
   const lines = labels.reduce(
     (max, label) => Math.max(max, label.lines.length),
     1,
   );
-  return FLAT_BASELINE + (lines - 1) * LABEL_LINE_HEIGHT + DESCENT;
+  return gap + (lines - 1) * lineHeight + estimatedLineBox(fontSize);
 }
 
-function rotatedRoom(labelWidth: number, angle: number): number {
+function rotatedRoom(
+  labelWidth: number,
+  angle: number,
+  {gap, fontSize}: LabelMetrics,
+): number {
   const radians = (angle * Math.PI) / 180;
   return (
-    LABEL_OFFSET +
+    gap +
     labelWidth * Math.sin(radians) +
-    LABEL_FONT_SIZE * Math.cos(radians) +
+    (estimatedLineBox(fontSize) / 2) * Math.cos(radians) +
     EDGE_GAP * 2
   );
 }
 
 /** The angle at which labels `spacing` apart keep a line between them. */
-export function rotationFor(spacing: number): number {
+export function rotationFor(spacing: number, lineBox: number): number {
   if (!(spacing < Number.POSITIVE_INFINITY)) {
     return FIRST_ANGLE;
   }
-  if (spacing * Math.sin((FIRST_ANGLE * Math.PI) / 180) >= LABEL_LINE_HEIGHT) {
+  if (spacing * Math.sin((FIRST_ANGLE * Math.PI) / 180) >= lineBox) {
     return FIRST_ANGLE;
   }
-  if (spacing < LABEL_LINE_HEIGHT) {
+  if (spacing < lineBox) {
     return 90;
   }
-  return (Math.asin(LABEL_LINE_HEIGHT / spacing) * 180) / Math.PI;
+  return (Math.asin(lineBox / spacing) * 180) / Math.PI;
 }
 
 /** Form 4 on a top or bottom edge: rotated labels shortened to their budget. */
@@ -352,24 +384,29 @@ function planRotated(
   const radians = (angle * Math.PI) / 180;
   const sin = Math.sin(radians);
   const cos = Math.cos(radians);
+  const {gap, fontSize} = options.metrics;
+  const halfLineBox = estimatedLineBox(fontSize) / 2;
   const roomBudget =
-    (options.roomCap - LABEL_OFFSET - LABEL_FONT_SIZE * cos - EDGE_GAP * 2) /
-    sin;
+    (options.roomCap - gap - halfLineBox * cos - EDGE_GAP * 2) / sin;
   return kept.map(index => {
     const label = options.labels[index];
     // A rotated label ends at its tick and reaches toward the axis's start,
     // so its horizontal reach must stay inside the svg.
     const reach = label.offset + options.insetStart - EDGE_GAP;
     const edgeBudget =
-      cos < 1e-6
-        ? Number.POSITIVE_INFINITY
-        : (reach - (LABEL_FONT_SIZE / 2) * sin) / cos;
+      cos < 1e-6 ? Number.POSITIVE_INFINITY : (reach - halfLineBox * sin) / cos;
     const budget = Math.min(roomBudget, edgeBudget);
     if (label.text === '') {
-      return planned(index, label, [], false);
+      return planned(index, label, [], false, fontSize);
     }
-    const fitted = budget > 0 ? shorten(label.text, budget) : null;
-    return planned(index, label, fitted ? [fitted] : [], fitted !== label.text);
+    const fitted = budget > 0 ? shorten(label.text, budget, fontSize) : null;
+    return planned(
+      index,
+      label,
+      fitted ? [fitted] : [],
+      fitted !== label.text,
+      fontSize,
+    );
   });
 }
 
@@ -419,7 +456,8 @@ export function thinToSpacing(
 }
 
 function planHorizontalEdge(options: CategoryLabelOptions): CategoryLabelPlan {
-  const {labels, maxTicks} = options;
+  const {labels, maxTicks, metrics} = options;
+  const lineBox = estimatedLineBox(metrics.fontSize);
   const forced = maxTicks != null;
   let kept = forced
     ? keptByMaxTicks(labels.length, maxTicks)
@@ -427,63 +465,75 @@ function planHorizontalEdge(options: CategoryLabelOptions): CategoryLabelPlan {
   for (const allow of ['none', 'minimum'] as const) {
     const flat = planFlat(kept, options, allow);
     if (flat) {
-      return {labels: flat, angle: 0, room: flatRoom(flat)};
+      return {labels: flat, angle: 0, room: flatRoom(flat, metrics)};
     }
   }
   const spacing = minimumSpacing(kept, labels);
-  if (!forced && spacing < LABEL_LINE_HEIGHT) {
-    kept = thinToSpacing(labels, LABEL_LINE_HEIGHT);
+  if (!forced && spacing < lineBox) {
+    kept = thinToSpacing(labels, lineBox);
     const rotated = planRotated(kept, options, 90);
-    return {labels: rotated, angle: 90, room: rotatedPlanRoom(rotated, 90)};
+    return {
+      labels: rotated,
+      angle: 90,
+      room: rotatedPlanRoom(rotated, 90, metrics),
+    };
   }
-  const angle = rotationFor(spacing);
+  const angle = rotationFor(spacing, lineBox);
   const rotated = planRotated(kept, options, angle);
-  return {labels: rotated, angle, room: rotatedPlanRoom(rotated, angle)};
+  return {
+    labels: rotated,
+    angle,
+    room: rotatedPlanRoom(rotated, angle, metrics),
+  };
 }
 
 function rotatedPlanRoom(
   labels: readonly PlannedLabel[],
   angle: number,
+  metrics: LabelMetrics,
 ): number {
   // Labels that draw no glyph need no room beyond the base inset.
   if (labels.every(label => label.lines.length === 0)) {
     return 0;
   }
   const widest = labels.reduce((max, label) => Math.max(max, label.width), 0);
-  return rotatedRoom(widest, angle);
+  return rotatedRoom(widest, angle, metrics);
 }
 
 function planVerticalEdge(options: CategoryLabelOptions): CategoryLabelPlan {
-  const {labels, maxTicks, roomCap} = options;
+  const {labels, maxTicks, roomCap, metrics} = options;
+  const {gap, fontSize} = metrics;
+  const lineBox = estimatedLineBox(fontSize);
   const forced = maxTicks != null;
   let kept = forced
     ? keptByMaxTicks(labels.length, maxTicks)
     : labels.map((_, i) => i);
-  if (!forced && minimumSpacing(kept, labels) < LABEL_LINE_HEIGHT) {
-    kept = thinToSpacing(labels, LABEL_LINE_HEIGHT);
+  if (!forced && minimumSpacing(kept, labels) < lineBox) {
+    kept = thinToSpacing(labels, lineBox);
   }
-  const lineWidth = roomCap - LABEL_OFFSET - EDGE_GAP;
+  const lineWidth = roomCap - gap - EDGE_GAP;
   const result = slots(kept, options).map(({index, label, slot}) => {
     // Along a side edge the slot is the label's band height. A band that
     // holds not even one line, or a room narrower than the label offset,
     // draws no glyph.
-    const bandLines = Math.floor((slot + LABEL_GAP) / LABEL_LINE_HEIGHT);
+    const bandLines = linesInRoom(slot + LABEL_GAP, {...metrics, gap: 0});
     if (label.text === '') {
-      return planned(index, label, [], false);
+      return planned(index, label, [], false, fontSize);
     }
     if (bandLines < 1 || lineWidth <= 0) {
-      return planned(index, label, [], true);
+      return planned(index, label, [], true, fontSize);
     }
     const fitted = fitLines(
       label.text,
       lineWidth,
       Math.min(options.maxLines, bandLines),
       options.locale,
+      fontSize,
     );
-    return planned(index, label, fitted.lines, fitted.shortened);
+    return planned(index, label, fitted.lines, fitted.shortened, fontSize);
   });
   const widest = result.reduce((max, label) => Math.max(max, label.width), 0);
-  const room = widest > 0 ? LABEL_OFFSET + widest + EDGE_GAP : 0;
+  const room = widest > 0 ? gap + widest + EDGE_GAP : 0;
   return {labels: result, angle: 0, room};
 }
 

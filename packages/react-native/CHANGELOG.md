@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- **ChatMessageList: a keyboard-focus walk back down the thread follows new messages again.** A walk up the thread with
+  Tab or Shift+Tab stops the list following its newest row, as a drag away does. Walking back down, the focus scroll
+  that brings the newest row into view can stop short of the list's end, so the list kept not following and a message
+  sent next stayed below the screen. Keyboard focus landing on the newest row now turns following back on, wherever its
+  scroll stops. While the focus stays there, a scroll with no drag keeps following on only while any of that row is on
+  screen. No app change is needed.
+- **Android: keyboard focus in a Modal's window stays in sight, a sheet at a partial stop included.** A drawn
+  BottomSheet at a partial stop is a panel moved down in its Modal's window, so its body's frame runs below the
+  window's edge, and React Native's scroll view scrolls a focused row into its own frame only: Tab moved onto rows below
+  the screen's edge with nothing shown (seen on Android 15). The platform's focus reveal, which keeps a focused view
+  clear of the system bars and of bars drawn over it, watched only the activity's window and windows with a stack or
+  tabs host; it now also watches every React Native Modal's window as React Native reports it, so the sheet's body
+  scrolls the focused row into the window's uncovered part. No app change is needed.
 - **ChatMessageList: a keyboard-focus walk up the thread stays where the focus is.** The list follows its newest row
   only while the reader is at the latest messages, and only a drag (or its fling) moved that state. Tab and Shift+Tab
   through the rows scroll the focused row into view with no drag, so the list still followed the end: the next size

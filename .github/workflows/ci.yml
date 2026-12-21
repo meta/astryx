@@ -2586,8 +2586,10 @@ jobs:
         if: needs.react-native-runner.outputs.ios == 'true'
         run: bash .github/scripts/react-native.sh ios
 
-  # A Gradle build of the same shell, with the JVM unit tests. The shell's
-  # Gradle wrapper is validated against Gradle's published checksums first.
+  # A Gradle build of the same shell, then the package's JVM unit tests from
+  # the source tree in it (platform/scripts/android-jvm-tests.sh: the packed
+  # install leaves the test sources out). The shell's Gradle wrapper is
+  # validated against Gradle's published checksums first.
   test-react-native-android:
     needs: [admission, heavy-ci, react-native-runner]
     if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (github.event_name != 'workflow_dispatch' && always() && !cancelled())) }}
