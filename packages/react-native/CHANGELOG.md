@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Android: keyboard focus in a Modal's window stays in sight, a sheet at a partial stop included.** A drawn
+  BottomSheet at a partial stop is a panel moved down in its Modal's window, so its body's frame runs below the
+  window's edge, and React Native's scroll view scrolls a focused row into its own frame only: Tab moved onto rows below
+  the screen's edge with nothing shown (seen on Android 15). The platform's focus reveal, which keeps a focused view
+  clear of the system bars and of bars drawn over it, watched only the activity's window and windows with a stack or
+  tabs host; it now also watches every React Native Modal's window as React Native reports it, so the sheet's body
+  scrolls the focused row into the window's uncovered part. No app change is needed.
 - **Android: a hardware keyboard's Escape on a stack screen in the activity's main window is the same press as
   Back.** Escape already went back one level inside a Modal's window, but on a stack screen in the app's main window it
   did nothing while Back went up a level. Now, in the generated shell's activity, an Escape that no view or the activity

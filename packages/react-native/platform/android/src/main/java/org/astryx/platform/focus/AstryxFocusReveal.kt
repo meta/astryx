@@ -22,9 +22,10 @@
 // such a scroll is where the card shows, not a snap point; the next drag snaps. Touch focus (a tapped text field) is
 // left to the window's own soft-keyboard handling.
 //
-// Installed on every activity's window from process start (AstryxActivities), and on any window a stack or tabs host is
-// attached to (a React Native Modal's dialog window, which holds a full-screen modal route). A dialog with neither is not
-// covered. Emulator evidence only.
+// Installed on every activity's window from process start (AstryxActivities), on every React Native Modal's dialog
+// window as React Native reports it (AstryxBack: ReactContext.onExtraWindowCreate; a drawn sheet, a Dialog, a palette),
+// and on any window a stack or tabs host is attached to. A dialog the app opens itself, outside React Native's Modal and
+// with neither host, is not covered. Emulator evidence only.
 package org.astryx.platform.focus
 
 import android.app.Activity
