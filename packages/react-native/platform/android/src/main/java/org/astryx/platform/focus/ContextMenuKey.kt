@@ -138,12 +138,12 @@ internal object ContextMenuKey {
         return true
       }
       val next = focused.focusSearch(direction)
-      if (next != null && open.holds(next)) {
+      if (next != null && open.reaches(next)) {
         if (kept) next.requestFocus(direction)
         return kept
       }
       if (direction == View.FOCUS_LEFT || direction == View.FOCUS_RIGHT) {
-        // Left and Right never take the focus out of the menu (a move into a flyout beside it is the window's).
+        // Left and Right never take the focus out of the menu (a move into an open flyout beside it is the window's, above).
         keptAt = event.downTime
         return true
       }
@@ -306,6 +306,13 @@ internal object ContextMenuKey {
     /** The menu layer [view] is in: a layer already known, or a new view the host gained while the menu is open. */
     private fun layerHolding(view: View): View? {
       layers.firstOrNull { isInside(view, it) }?.let { return it }
+      val layer = newLayerOf(view) ?: return null
+      layers.add(layer)
+      return layer
+    }
+
+    /** The view the host gained while the menu is open that [view] is in (a flyout sub-menu), or null. */
+    private fun newLayerOf(view: View): View? {
       val h = host ?: return null
       var child: View = view
       while (true) {
@@ -313,10 +320,14 @@ internal object ContextMenuKey {
         if (parent === h) break
         child = parent
       }
-      if (child in hostBefore) return null
-      layers.add(child)
-      return child
+      return if (child in hostBefore) null else child
     }
+
+    /**
+     * Whether a move to [view] stays in the menu: a known layer of it, or a layer the host gained while it is open (a
+     * flyout sub-menu, which joins the menu once the focus enters it).
+     */
+    fun reaches(view: View): Boolean = holds(view) || newLayerOf(view) != null
 
     private fun shown(view: View) = view.isAttachedToWindow && view.isShown
 

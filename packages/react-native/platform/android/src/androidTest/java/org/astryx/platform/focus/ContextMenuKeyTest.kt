@@ -431,6 +431,45 @@ internal class ContextMenuKeyTest {
   }
 
   @Test
+  fun rightIntoAnOpenFlyoutBesideTheMenuIsTheWindowsMove() {
+    focusBubble()
+    press(KeyEvent.KEYCODE_MENU)
+    val first = firstMenuRow()
+    waitForFocus(first, "the menu's first row has the focus")
+    // A flyout sub-menu opens beside the first row (a new layer in the host); the keyboard focus stays on the row.
+    lateinit var flyoutRow: View
+    instrumentation.runOnMainSync {
+      val layer = FrameLayout(activity)
+      flyoutRow = View(activity).apply { isFocusable = true }
+      layer.addView(flyoutRow, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ROW_PX))
+      val at = IntArray(2)
+      first.getLocationInWindow(at)
+      val host = IntArray(2)
+      layerHost.getLocationInWindow(host)
+      layerHost.addView(
+          layer,
+          FrameLayout.LayoutParams(layerHost.width / 2, ROW_PX).apply {
+            leftMargin = layerHost.width / 2
+            topMargin = at[1] - host[1]
+          })
+      flyout = layer
+      // The menu's rows take the left half, so the flyout lies to their right.
+      for (row in menuRows) row.layoutParams = (row.layoutParams as LinearLayout.LayoutParams).apply { width = layerHost.width / 2 - 10 }
+      menu!!.requestLayout()
+    }
+    instrumentation.waitForIdleSync()
+    assertSame("the row keeps the focus while the flyout opens", first, focused())
+    press(KeyEvent.KEYCODE_DPAD_RIGHT)
+    assertSame("Right from the row moves into the open flyout", flyoutRow, focused())
+    instrumentation.runOnMainSync {
+      flyout?.let { layerHost.removeView(it) }
+      flyout = null
+    }
+    closeMenu()
+    waitForFocus(bubble, "the bubble has the focus back after the menu closed")
+  }
+
+  @Test
   fun leftAndRightStayInTheOpenMenu() {
     focusBubble()
     press(KeyEvent.KEYCODE_MENU)
