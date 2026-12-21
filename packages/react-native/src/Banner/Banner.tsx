@@ -36,6 +36,7 @@ import {useAstryx} from '../theme/useAstryx';
 import type {BannerCoreProps} from './Banner.contract';
 import {useBannerStyles, type BannerStatus} from './Banner.styles';
 import {useInspectable} from '../platform/inspect/InspectProvider';
+import {screenReaderElementProps} from '../internal/screenReaderElement';
 
 export type BannerProps = BannerCoreProps & RNBaseProps;
 
@@ -141,7 +142,7 @@ export function Banner({
                 colour and icon carry the status to sight only. Controls beside it stay elements of their own. */}
             <View
               style={s.lead}
-              accessible
+              {...screenReaderElementProps()}
               accessibilityRole="text"
               accessibilityLabel={composeLabel(strings, [
                 statusWord,

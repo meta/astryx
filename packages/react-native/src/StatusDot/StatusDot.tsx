@@ -36,6 +36,7 @@ import {
 import {useAstryx} from '../theme/useAstryx';
 import {useInspectable} from '../platform/inspect/InspectProvider';
 import {withInspectRef} from '../platform/inspect/registry';
+import {screenReaderElementProps} from '../internal/screenReaderElement';
 
 export type StatusDotProps = StatusDotCoreProps & RNBaseProps;
 
@@ -78,7 +79,7 @@ export function StatusDot({
 
   const baseProps = baseTargetProps(base);
   const accessibility = {
-    accessible: true,
+    ...screenReaderElementProps(),
     accessibilityRole: 'image' as const,
     accessibilityLabel: composeLabel(strings, [label]),
     ...(hasTooltip && tooltip !== label

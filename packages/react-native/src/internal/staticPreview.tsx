@@ -12,6 +12,7 @@
 import React from 'react';
 import {StyleSheet, View, type StyleProp, type ViewStyle} from 'react-native';
 import {formatMessage, useStrings} from '../i18n/strings';
+import {screenReaderElementProps} from './screenReaderElement';
 
 /** The container layout the hiding view takes over from the frame, so the content lays out as if it were the frame's. */
 const CONTAINER_KEYS = [
@@ -59,7 +60,7 @@ export function StaticPreview({
   const strings = useStrings();
   return (
     <View
-      accessible
+      {...screenReaderElementProps()}
       accessibilityRole="image"
       accessibilityLabel={
         name !== undefined && name !== ''

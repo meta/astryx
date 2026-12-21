@@ -4,8 +4,8 @@
 
 /**
  * @file Timestamp.tsx
- * @input Uses React, Text, lazy TimestampHoverCard, provider locale and
- *   calendar, Timestamp formatters, and the shared link component
+ * @input Uses React, Text, lazy TimestampHoverCard, provider locale, its
+ *   direction and calendar, Timestamp formatters, and the shared link component
  * @output Exports Timestamp component and related types
  * @position Core implementation; a stable time node, or the link around it,
  *   anchors lazily attached details
@@ -36,7 +36,7 @@ import {
   ROLELESS_TRIGGER,
   labelledTriggerAttributes,
 } from '../HoverCard/popupTrigger';
-import {formatInstant, formatZoneName} from './formatInstant';
+import {formatInstant, formatZoneName, textDirection} from './formatInstant';
 import {formatRelativeTime} from './formatRelativeTime';
 import {formatTooltipLines, resolveTimezoneID} from './tooltipEntries';
 import type {
@@ -595,6 +595,7 @@ export function Timestamp({
               timeZone: undefined,
               calendar,
             }),
+            dir: textDirection('full', locale),
             zoneName: formatZoneName(date, locale),
             isCopyable: true,
           },
@@ -611,6 +612,9 @@ export function Timestamp({
       ref={mergedTimeRef}
       dateTime={isoString}
       data-testid={testId}
+      // The text keeps its character order on a page of either direction.
+      // A caller's dir wins.
+      dir={textDirection(effectiveFormat, locale)}
       {...stylex.props(styles.time)}
       {...rest}
       // `ariaLabelText` is '' only for an invalid date, which bails out

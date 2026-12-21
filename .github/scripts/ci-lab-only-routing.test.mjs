@@ -156,8 +156,8 @@ describe('Lab-only lane (spec:AST-030 FR26)', () => {
     expect(labBranch.indexOf('packages/lab/')).toBeLessThan(
       labBranch.indexOf('fs-guard-tests'),
     );
-    // Checkout, setup and the repository-wide guards still run: a guard break
-    // that landed would turn every later pull request red.
+    // Checkout, setup and the repository-wide guards (in repo-checks) still
+    // run: a guard break that landed would turn every later pull request red.
     for (const name of [
       'Check knowledge schema history',
       'Check copyright headers',
@@ -166,7 +166,7 @@ describe('Lab-only lane (spec:AST-030 FR26)', () => {
       'Check token docs are in sync',
       'Check lab readiness manifest is current',
     ]) {
-      expect(step('test-ui', name).if, name).not.toContain('lab_only');
+      expect(step('repo-checks', name).if, name).not.toContain('lab_only');
     }
     for (const s of steps('test-ui').filter(
       s =>
