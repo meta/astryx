@@ -60,6 +60,8 @@ export type {
   MotionScrollSource,
   MotionSettled,
 } from './sources';
+export {scrollEndFadeRange, useScrollEndFade} from './scrollEndFade';
+export type {ScrollEndFade} from './scrollEndFade';
 export {resolveMotionTransitions, useMotionTransitions} from './transitions';
 export type {
   MotionDecayOptions,

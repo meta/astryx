@@ -27,7 +27,7 @@ import {
 import type {ColorValue} from 'react-native';
 import type {HostInstance} from 'react-native';
 import {useAccessibilityFocus} from '../../internal/a11y';
-import {useScrollEndFade} from '../../internal/scroll/scrollEndFade';
+import {useScrollEndFade} from '../../internal/motion/motion';
 import {formatMessage, useStrings} from '../../i18n/strings';
 import {textRamp} from '../../theme/typography';
 import type {MenuRowDensity} from '../DropdownMenuItem.styles';
@@ -357,7 +357,7 @@ export function snapRowsCap(
 /** The fade's bands over the bottom rows (alpha of the surface fill, top to bottom) and each band's height. */
 const FADE_BANDS = [0.2, 0.45, 0.7, 0.9] as const;
 const FADE_BAND_HEIGHT = 6;
-/** The fade thins to clear over its own height as the rows reach their end (internal/scroll/scrollEndFade). */
+/** The fade thins to clear over its own height as the rows reach their end (internal/motion/scrollEndFade). */
 const FADE_HEIGHT = FADE_BANDS.length * FADE_BAND_HEIGHT;
 
 /**

@@ -4,7 +4,7 @@
  * A floating surface's body when the surface is capped (FloatingSurface `capsContent` and `useFloatingMaxHeight`): it
  * scrolls inside the cap instead of overflowing it, flashes its scroll indicator once the overflow is known, and while
  * content remains below the fold its bottom edge fades into the surface fill, thinning natively over the fade's own
- * height as it reaches the end (internal/scroll/scrollEndFade: no JavaScript or render while scrolling). The scroll
+ * height as it reaches the end (internal/motion/scrollEndFade: no JavaScript or render while scrolling). The scroll
  * view is always there (uncapped: no height limit, scrolling off), so a cap that appears or lifts while the surface is
  * open (rotation, a text-size change, content growing past the room) never remounts the body: focus and the state of a
  * field inside are kept. Used by the drawn Popover; the drawn menus have their own rows' scroll view.
@@ -12,7 +12,7 @@
 import React from 'react';
 import {Animated, ScrollView, StyleSheet, View} from 'react-native';
 import type {ColorValue} from 'react-native';
-import {useScrollEndFade} from '../../internal/scroll/scrollEndFade';
+import {useScrollEndFade} from '../../internal/motion/motion';
 import {translucentFill} from '../../platform/capabilities/MaterialSurface.styles';
 import {useFloatingMaxHeight} from './anchored';
 

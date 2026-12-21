@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * The bottom-edge fade of a vertical scroll view (internal/scroll/scrollEndFade): its range, its native mapping, no
+ * The bottom-edge fade of a vertical scroll view (internal/motion/scrollEndFade): its range, its native mapping, no
  * render while scrolling, one bound style object across re-renders (on Android a re-commit of a natively animated prop
  * can put back its stale JavaScript value), and nothing left live after unmount.
  */
@@ -10,8 +10,11 @@ import {Animated, ScrollView, View} from 'react-native';
 import {act, create} from 'react-test-renderer';
 import type {ReactTestRenderer} from 'react-test-renderer';
 import {boundOpacity, captureNativeScroll} from '../../../test/nativeScroll';
-import {motionLiveCountForTesting} from '../motion/motion';
-import {scrollEndFadeRange, useScrollEndFade} from './scrollEndFade';
+import {
+  motionLiveCountForTesting,
+  scrollEndFadeRange,
+  useScrollEndFade,
+} from './motion';
 
 it('thins over the fade’s own distance before the end, full above it; never a range shorter than 1 dp', () => {
   expect(scrollEndFadeRange(280, 24)).toEqual([256, 280]);

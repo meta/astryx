@@ -22,8 +22,7 @@ import type {
   MotionScrollSource,
   MotionTransition,
 } from '../../internal/motion/motion';
-import {isAndroid, isIOS} from '../../platform/constants';
-import {flushNativeAnimatedOps} from '../../platform/internal/nativeAnimatedFlush';
+import {isIOS} from '../../platform/constants';
 import {edgeFadeRanges} from './edgeFade';
 
 /** One native step (never a JavaScript write). */
@@ -85,21 +84,13 @@ export function useEdgeFades(
     rested.current = true;
     animate(offset, overflow, JUMP);
   }, [restsAtOverflow, overflow, offset]);
-  const sourceRef = source.ref;
-  const ref = React.useCallback(
-    (node: unknown) => {
-      const detach = sourceRef(node);
-      // On Android without the C++ animated backend the mapping is a queued native operation, sent only at the next
-      // animation boundary (elsewhere it is sent at once); send it now so the first scroll already moves the fades.
-      if (node !== null && isAndroid()) {
-        flushNativeAnimatedOps();
-      }
-      return detach;
-    },
-    [sourceRef],
-  );
   return React.useMemo(
-    () => ({ref, scrollEventThrottle: source.scrollEventThrottle, start, end}),
-    [ref, source.scrollEventThrottle, start, end],
+    () => ({
+      ref: source.ref,
+      scrollEventThrottle: source.scrollEventThrottle,
+      start,
+      end,
+    }),
+    [source, start, end],
   );
 }

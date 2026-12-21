@@ -47,7 +47,10 @@ export interface EdgeFadeRange {
  * the leading edge (React Native 0.88 RCTScrollViewComponentView sends `scrollView.contentOffset` to native animations
  * and converts only the event JavaScript gets), so it is logical already; Android maps the View's `scrollX`, from the
  * content's left edge, so logical = range − x and both ranges mirror. Left to right every platform maps the logical
- * offset.
+ * offset. Bound: this is React Native 0.88's default native-animated route. With its experimental C++ Animated backend
+ * (`cxxNativeAnimatedEnabled`) iOS skips that route and the mapping reads the converted event, as on Android, so right to
+ * left an iOS strip's fades would sit at the opposite edges; no exported React Native API tells JavaScript which route
+ * runs, so the strip follows the default.
  */
 export function edgeFadeRanges(
   range: number,
