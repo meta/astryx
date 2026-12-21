@@ -34,7 +34,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.7",
-    "recharts": "^3.10.1"
+    "recharts": "^3.11.3"
   },
   "devDependencies": {
     "@astryxdesign/build": "*",

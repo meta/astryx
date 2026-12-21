@@ -9,6 +9,7 @@ import React from 'react';
 import {View} from 'react-native';
 import {Text as AstryxText} from '../../Text/Text';
 import {useVisuallyHiddenStyles} from '../VisuallyHidden.styles';
+import {screenReaderElementProps} from '../../internal/screenReaderElement';
 
 export function GroupSample({
   name,
@@ -29,7 +30,7 @@ export function GroupSample({
       {items.map(item => (
         <View
           key={item}
-          accessible
+          {...screenReaderElementProps()}
           style={styles.sample.item}
           testID={`group-item-${item}`}>
           <AstryxText type="label">{item}</AstryxText>

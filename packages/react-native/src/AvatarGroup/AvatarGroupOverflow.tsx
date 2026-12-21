@@ -29,6 +29,7 @@ import {useAvatarGroupOverflowStyles} from './AvatarGroupOverflow.styles';
 import {useInspectable} from '../platform/inspect/InspectProvider';
 import {pressHandler} from '../internal/pressProps';
 import {withInspectRef} from '../platform/inspect/registry';
+import {screenReaderElementProps} from '../internal/screenReaderElement';
 
 export type AvatarGroupOverflowProps = AvatarGroupOverflowCoreProps &
   RNBaseProps;
@@ -83,7 +84,7 @@ export function AvatarGroupOverflow({
   if (onClick === undefined) {
     return (
       <View
-        accessible
+        {...screenReaderElementProps()}
         accessibilityRole="text"
         accessibilityLabel={label}
         {...baseProps}
