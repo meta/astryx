@@ -12,6 +12,18 @@
   `scrollProps`) now also carry the scroll view's drag and momentum handlers; a scroll view fed through
   `scrollViewRef` that does not spread them comes to rest on a short pause. iOS minimizes in steps and never stopped
   part-way. No app change is needed.
+- **ChatMessageList: a keyboard-focus walk up the thread stays where the focus is.** The list follows its newest row
+  only while the reader is at the latest messages, and only a drag (or its fling) moved that state. Tab and Shift+Tab
+  through the rows scroll the focused row into view with no drag, so the list still followed the end: the next size
+  report (the rows rendering above as the focus went up) pinned it back to the bottom, and the focused row was left off
+  screen. While keyboard focus is on a view inside the list, the scroll the focus makes now moves "at the latest" as a
+  drag does: a walk up the thread stops following, and focus back on the newest row follows again. The list's own
+  scrolls to the end (following a new message, animated or not) still never change that state. With the focus outside
+  the list (the composer focused), the list's own scrolls and the keyboard keep their rules. Android, in a stack
+  screen's scroll views (where the library orders Tab by reading order): Tab or Shift+Tab entering such a scroll view
+  from outside it takes its first or last view in sight (on screen and clear of a header or bar drawn over it), not a
+  mounted row out of sight; with none in sight, the nearest one. Other scroll views keep Android's own order. No app
+  change is needed.
 - **Android: the Menu key and Shift+F10 open a `ContextMenu` from a hardware keyboard.** A keyboard-only user (no
   screen reader) could not open a context menu: it opened from a touch hold, from the screen reader's "Show menu"
   action and from the More button a screen reader adds, and no key opened it. Now, on the focused trigger, the Menu

@@ -65,6 +65,22 @@ internal object AstryxFocusReveal {
     return band.takeIf { it.width() > 0 && it.height() > 0 }
   }
 
+  /**
+   * The part of [scroller]'s frame (window coordinates) in sight: not under the window's system bars, display cutout or
+   * soft keyboard, nor under a bar drawn over it (a header, a tab bar, a docked player; see the file comment) across its
+   * whole width. Null when nothing of it is in sight.
+   */
+  internal fun inSight(scroller: ViewGroup): Rect? {
+    if (!scroller.isAttachedToWindow || scroller.width == 0 || scroller.height == 0) return null
+    val at = IntArray(2)
+    scroller.getLocationInWindow(at)
+    val frame = Rect(at[0], at[1], at[0] + scroller.width, at[1] + scroller.height)
+    val chrome = drawnOver(scroller, frame, frame.left until frame.right)
+    val sight = Rect(frame.left, frame.top + chrome.top, frame.right, frame.bottom - chrome.bottom)
+    uncovered(scroller.rootView)?.let { band -> if (!sight.intersect(band)) return null }
+    return sight.takeIf { it.width() > 0 && it.height() > 0 }
+  }
+
   private fun scrolls(group: ViewGroup): Boolean = group is ScrollView || group is HorizontalScrollView || group is NestedScrollView
 
   /**

@@ -339,7 +339,7 @@ jobs:
         timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 125 || 13 }}
         with:
           phase: room
-          peak: ${{ github.event_name == 'workflow_dispatch' && 48 || 22 }}
+          peak: ${{ github.event_name == 'workflow_dispatch' && 48 || 23 }}
           main: ${{ github.event_name == 'workflow_dispatch' }}
           max-wait-minutes: ${{ github.event_name == 'workflow_dispatch' && 120 || 12 }}
           max-looks: ${{ github.event_name == 'workflow_dispatch' && 30 || 2 }}
@@ -425,7 +425,7 @@ jobs:
           looks: ${{ needs.room.outputs.looks }}
           next: ${{ needs.room.outputs.next }}
           wide: ${{ needs.room.outputs.wide }}
-          peak: ${{ github.event_name == 'workflow_dispatch' && 48 || 22 }}
+          peak: ${{ github.event_name == 'workflow_dispatch' && 48 || 23 }}
           main: ${{ github.event_name == 'workflow_dispatch' }}
           max-wait-minutes: ${{ github.event_name == 'workflow_dispatch' && 120 || 12 }}
           max-looks: ${{ github.event_name == 'workflow_dispatch' && 30 || 2 }}
@@ -1292,6 +1292,110 @@ jobs:
             [ "$BROWSER" = false ] && [ "$BROWSER_RESULT" = skipped ] || exit 1
           fi
 
+  # Decides once, for every test-ui leg that runs its UI tests, what those
+  # tests are (`mode`): `list`, a scoped pull request's UI test list, which
+  # it builds here once: the tests Vitest's module graph relates to the diff
+  # (`--changed`), and the tests no module graph relates to it
+  # (fs-guard-tests.mjs); `lab`, a Lab-only change's Lab tests and
+  # source-reading guards; or `full`, every UI test. Whether a leg skips its
+  # UI tests for a docsite-only, spec-only or tooling-only change is still
+  # each leg's own decision, as on main, and so are leg 1's isolated Markdown
+  # benchmark and a spec-only change's record readers. Each leg used to
+  # decide and build the list itself, about 1:30 a leg. It starts with the
+  # legs, behind the same admission.
+  ui-test-list:
+    needs: [admission, heavy-ci]
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (needs.admission.result == 'success' && (github.event_name != 'workflow_dispatch'))) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      mode: ${{ steps.mode.outputs.mode }}
+    steps:
+      - *check-out-the-scope-action
+      - *clear-the-first-try-s-folder
+      - *check-out-the-scope-action-second-try
+      - *stop-when-the-checkout-failed-twice
+      - name: Decide this job's scope
+        id: scope
+        uses: ./.test-scope/.github/actions/test-scope
+
+      # What every leg that runs its UI tests runs: the list for a scoped
+      # pull request, the Lab tests for a Lab-only change, otherwise every UI
+      # test. Every step below and those legs read this one decision; each
+      # leg's own scope still decides whether it runs its UI tests at all.
+      - name: Decide what the UI legs run
+        id: mode
+        env:
+          LISTED: ${{ github.event_name == 'pull_request' && steps.scope.outputs.vitest_full_suite == 'false' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' }}
+          LAB: ${{ steps.scope.outputs.lab_only == 'true' }}
+        run: |
+          if [ "$LISTED" = true ]; then
+            mode=list
+          elif [ "$LAB" = true ]; then
+            mode=lab
+          else
+            mode=full
+          fi
+          echo "The UI legs run: $mode."
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+
+      # Two commits: a pull request's merge commit and its base parent, the
+      # diff the list follows.
+      - name: Check out the repository
+        id: checkout_3
+        if: steps.mode.outputs.mode == 'list'
+        uses: actions/checkout@v7
+        timeout-minutes: 5
+        continue-on-error: true
+        with:
+          fetch-depth: 2
+
+      - name: Clear the first try's folder
+        if: steps.checkout_3.outcome == 'failure'
+        run: bash -c "$CLEAR_FIRST_TRY" - . || true
+      - name: Check out the repository (second try)
+        id: checkout_3_again
+        if: (steps.mode.outputs.mode == 'list') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped'
+        uses: actions/checkout@v7
+        timeout-minutes: 5
+        continue-on-error: true
+        with:
+          fetch-depth: 2
+
+      - name: Stop when the checkout failed twice
+        if: (steps.mode.outputs.mode == 'list') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped' && steps.checkout_3_again.outcome != 'success'
+        run: |
+          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
+          exit 1
+
+      - uses: ./.github/actions/setup
+        if: steps.mode.outputs.mode == 'list'
+
+      # The lists go through files so a failing lister fails the step.
+      # Vitest walks the module graph once, for the list.
+      - name: List the UI tests a scoped change runs
+        if: steps.mode.outputs.mode == 'list'
+        run: |
+          .github/scripts/run-named.sh "List the tests the change reaches" -- pnpm exec vitest list --project ui --changed=HEAD^1 --filesOnly --passWithNoTests --json="$RUNNER_TEMP/reached.json"
+          .github/scripts/run-named.sh "List the tests to run" --stdout "$RUNNER_TEMP/ui-tests.txt" -- node .github/scripts/fs-guard-tests.mjs --changed HEAD^1 --reached "$RUNNER_TEMP/reached.json"
+          echo "$(grep -c . "$RUNNER_TEMP/ui-tests.txt" || true) UI test files to run."
+
+      # Kept for thirty days, the time GitHub allows a re-run: a re-run of a
+      # failed leg downloads this list. A re-run of the whole run uploads it
+      # again under the same name, so the upload replaces the earlier one.
+      - name: Upload the UI test list
+        if: steps.mode.outputs.mode == 'list'
+        uses: actions/upload-artifact@v7
+        with:
+          name: ui-test-list
+          path: ${{ runner.temp }}/ui-tests.txt
+          if-no-files-found: error
+          retention-days: 30
+          overwrite: true
+
   # Tests run as two parallel lanes joined by `test` below.
   #
   # They used to be one `pnpm test` on a 2-core runner, which ran both Vitest
@@ -1316,7 +1420,7 @@ jobs:
   # build-storybook + typecheck below.
   test-ui:
     name: test-ui (${{ matrix.shard }}/${{ strategy.job-total }})
-    needs: [admission, heavy-ci]
+    needs: [admission, heavy-ci, ui-test-list]
     if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (needs.admission.result == 'success' && (github.event_name != 'workflow_dispatch'))) }}
     # One runner ran the whole UI project in ~16 minutes and set the PR's wall
     # time. Each leg runs files chosen by their recorded time
@@ -1461,6 +1565,15 @@ jobs:
         uses: ./.github/actions/setup
         if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true'
 
+      # The list ui-test-list built for a scoped pull request, the same for
+      # every leg.
+      - name: Download the UI test list
+        if: needs.ui-test-list.outputs.mode == 'list'
+        uses: actions/download-artifact@v8
+        with:
+          name: ui-test-list
+          path: ${{ runner.temp }}/ui-test-list
+
       # A scoped pull request runs the tests Vitest's module graph relates to
       # its diff against the base (`--changed`): the changed tests, and every
       # test that imports a changed module, however indirectly. That includes
@@ -1469,7 +1582,14 @@ jobs:
       # Anything else runs every test.
       - name: Run this shard of the UI tests
         env:
-          SCOPED: ${{ github.event_name == 'pull_request' && steps.scope.outputs.vitest_full_suite == 'false' }}
+          # ui-test-list decides once, for every leg, what the legs run: the
+          # list, the Lab tests or every UI test. Every leg that runs this step
+          # follows it, so no leg mixes two modes, and the leg's own scope
+          # (LEG_SCOPED, LAB_ONLY) only decides whether it warns. Whether a leg
+          # runs this step at all (`if:` below) is still its own scope's
+          # decision, as on main.
+          MODE: ${{ needs.ui-test-list.outputs.mode }}
+          LEG_SCOPED: ${{ github.event_name == 'pull_request' && steps.scope.outputs.vitest_full_suite == 'false' }}
           LAB_ONLY: ${{ steps.scope.outputs.lab_only }}
           # Leg 1 also runs the isolated benchmark below: 17 to 31 s more than
           # the other legs in the measured runs. At three workers, that is
@@ -1477,7 +1597,31 @@ jobs:
           # so all legs split the files the same way.
           VITEST_UI_FIRST_LEG_RESERVE_SECONDS: 75
         run: |
-          if [ "$LAB_ONLY" = true ]; then
+          # Fail open, but loud: a leg whose own scope disagrees with
+          # ui-test-list's mode follows the mode, as every leg does, and says
+          # so, once.
+          if [ "$MODE" = list ]; then
+            if [ "$LAB_ONLY" = true ]; then
+              echo "::warning title=UI legs follow ui-test-list::This leg's own scope says Lab-only, but ui-test-list decided the list, so this leg runs its share of that list, as every leg does. Check this leg's scope step."
+            elif [ "$LEG_SCOPED" != true ]; then
+              echo "::warning title=UI legs follow ui-test-list::This leg's own scope fell back to the full suite, but ui-test-list decided the list, so this leg runs its share of that list, as every leg does. Check this leg's scope step."
+            fi
+            # One run covers the tests the change reaches and the tests no
+            # module graph relates to it: guards that read sources, and tests
+            # that load a changed package from its build (by name or its
+            # dist/). ui-test-list built that list once, for every leg, so
+            # every leg splits the same list; a leg without it fails rather
+            # than split a different one. Vitest runs
+            # directly, each path its own argument: a package script joins
+            # them into one shell string, which Linux caps at 128 KiB.
+            mapfile -t TESTS < "$RUNNER_TEMP/ui-test-list/ui-tests.txt"
+            if [ "${#TESTS[@]}" -gt 0 ]; then
+              .github/scripts/run-named.sh "Tests the change reaches and tests that read source files" -- pnpm exec vitest run --project ui --passWithNoTests --shard=${{ matrix.shard }}/${{ strategy.job-total }} "${TESTS[@]}"
+            fi
+          elif [ "$MODE" = lab ]; then
+            if [ "$LAB_ONLY" != true ]; then
+              echo "::warning title=UI legs follow ui-test-list::This leg's own scope is not Lab-only, but ui-test-list decided Lab-only, so this leg runs its share of the Lab tests, as every leg does. Check this leg's scope step."
+            fi
             # A change only to the Lab package runs every Lab test across the
             # same legs, and the guards below as any scoped run does
             # (spec:AST-030 FR26).
@@ -1491,24 +1635,13 @@ jobs:
             if [ "${#GUARDS[@]}" -gt 0 ]; then
               .github/scripts/run-named.sh "Tests that read source files" -- pnpm test:ui --passWithNoTests --shard=${{ matrix.shard }}/${{ strategy.job-total }} "${GUARDS[@]}"
             fi
-          elif [ "$SCOPED" = true ]; then
-            # One run covers the tests the change reaches and the tests no
-            # module graph relates to it: guards that read sources, and tests
-            # that load a changed package from its build (by name or its
-            # dist/). Vitest walks the module graph once, for the list; a
-            # second `--changed` walk would cost each leg as long again.
-            # The lists go through files so a failing lister fails the step.
-            # Every leg splits the same list, so a leg that cannot list the
-            # tests fails rather than split a different one. Vitest runs
-            # directly, each path its own argument: a package script joins
-            # them into one shell string, which Linux caps at 128 KiB.
-            .github/scripts/run-named.sh "List the tests the change reaches" -- pnpm exec vitest list --project ui --changed=HEAD^1 --filesOnly --passWithNoTests --json="$RUNNER_TEMP/reached.json"
-            .github/scripts/run-named.sh "List the tests to run" --stdout "$RUNNER_TEMP/ui-tests.txt" -- node .github/scripts/fs-guard-tests.mjs --changed HEAD^1 --reached "$RUNNER_TEMP/reached.json"
-            mapfile -t TESTS < "$RUNNER_TEMP/ui-tests.txt"
-            if [ "${#TESTS[@]}" -gt 0 ]; then
-              .github/scripts/run-named.sh "Tests the change reaches and tests that read source files" -- pnpm exec vitest run --project ui --passWithNoTests --shard=${{ matrix.shard }}/${{ strategy.job-total }} "${TESTS[@]}"
-            fi
           else
+            # ui-test-list decided the full suite, or gave no mode.
+            if [ "$LAB_ONLY" = true ]; then
+              echo "::warning title=UI legs follow ui-test-list::This leg's own scope says Lab-only, but ui-test-list decided the full suite (mode: '${MODE}'), so every leg runs every UI test. Check ui-test-list's scope step."
+            elif [ "$LEG_SCOPED" = true ]; then
+              echo "::warning title=UI legs follow ui-test-list::This leg's own scope is scoped, but ui-test-list decided the full suite (mode: '${MODE}'), so every leg runs every UI test. Check ui-test-list's scope and list steps."
+            fi
             pnpm test:ui --shard=${{ matrix.shard }}/${{ strategy.job-total }}
           fi
         if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true'
