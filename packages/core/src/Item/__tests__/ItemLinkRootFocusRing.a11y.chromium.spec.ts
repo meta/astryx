@@ -1,12 +1,13 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
-// @pr-a11y scope core/Item ^apps/storybook/stories/Item
+// @pr-a11y scope core/Item core/privateAttributes ^apps/storybook/stories/Item
 
 /**
  * @file ItemLinkRootFocusRing.a11y.chromium.spec.ts
- * @input The built Core/Item "LinkRoot" story; real Chromium keyboard input
- * @output Browser evidence that a row whose root is the caller's plain anchor
- *   draws the shared focus ring on that root under keyboard focus, enabled and
- *   disabled, and draws no ring under a mouse press
+ * @input The built "a11y/Item link root" story; real Chromium keyboard input
+ * @output Browser evidence that a row whose root is the caller's plain anchor,
+ *   with no role, draws the shared focus ring on that root under keyboard
+ *   focus: enabled, disabled, and while the row's own button has focus. A
+ *   mouse press draws no ring
  * @position Chromium proof for component:Item, with the focus indicator of
  *   spec:AST-085 FR6 and the owning indicator of architecture:interaction-modality
  *   INV3. jsdom resolves no `:focus-visible`, so only a browser shows the ring.
@@ -31,6 +32,9 @@ test.afterAll(async () => {
 });
 
 test.use({viewport: {width: 640, height: 480}});
+
+const storyUrl = () =>
+  `${storybook.origin}/iframe.html?id=a11y-item-link-root--rows&viewMode=story&globals=colorMode:light;astryxTheme:neutral`;
 
 type Ring = {style: string; width: string; color: string};
 
@@ -79,33 +83,42 @@ async function tabTo(page: Page, label: string) {
   throw new Error(`Tab did not reach the ${label} row`);
 }
 
-for (const mode of ['light', 'dark'] as const) {
-  for (const label of ['Billing', 'Archive']) {
-    const state = label === 'Billing' ? 'an enabled' : 'a disabled';
-    test(`${state} link-root row draws the shared focus ring under keyboard focus (${mode})`, async ({
-      page,
-    }) => {
-      await page.goto(
-        `${storybook.origin}/iframe.html?id=core-item--link-root&viewMode=story&globals=colorMode:${mode};astryxTheme:neutral`,
-      );
-      await holdMotionStill(page);
-      const shared = await sharedRingIn(page, label);
-      expect(shared.style).not.toBe('none');
+// Light only: dark changes the token values, not the rule.
+for (const label of ['Billing', 'Archive']) {
+  const state = label === 'Billing' ? 'an enabled' : 'a disabled';
+  test(`${state} link-root row draws the shared focus ring under keyboard focus`, async ({
+    page,
+  }) => {
+    await page.goto(storyUrl());
+    await holdMotionStill(page);
+    const shared = await sharedRingIn(page, label);
+    expect(shared.style).not.toBe('none');
 
-      const atRest = await ringOf(page, label);
-      expect(atRest.style).toBe('none');
+    const atRest = await ringOf(page, label);
+    expect(atRest.style).toBe('none');
 
-      await tabTo(page, label);
-      const focused = await ringOf(page, label);
-      expect(focused).toEqual(shared);
-    });
-  }
+    await tabTo(page, label);
+    const focused = await ringOf(page, label);
+    expect(focused).toEqual(shared);
+  });
 }
 
+test('a link-root row draws the shared focus ring while its own button has keyboard focus', async ({
+  page,
+}) => {
+  await page.goto(storyUrl());
+  await holdMotionStill(page);
+  const shared = await sharedRingIn(page, 'Reports');
+  await tabTo(page, 'Reports');
+  // The row's own button is the next stop, inside the link.
+  await page.keyboard.press('Tab');
+  const button = page.getByRole('link', {name: /^Reports/}).getByRole('button');
+  await expect(button).toBeFocused();
+  expect(await ringOf(page, 'Reports')).toEqual(shared);
+});
+
 test('a mouse press on a link-root row draws no focus ring', async ({page}) => {
-  await page.goto(
-    `${storybook.origin}/iframe.html?id=core-item--link-root&viewMode=story&globals=colorMode:light;astryxTheme:neutral`,
-  );
+  await page.goto(storyUrl());
   await holdMotionStill(page);
   const billing = page.getByRole('link', {name: /^Billing/});
   const box = await billing.boundingBox();

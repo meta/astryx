@@ -7,12 +7,7 @@
  * @position Storybook examples and Item/List regression evidence
  */
 
-import {
-  useMemo,
-  useState,
-  type ComponentPropsWithRef,
-  type ReactNode,
-} from 'react';
+import {useMemo, useState, type ReactNode} from 'react';
 import {Button} from '@astryxdesign/core/Button';
 import * as stylex from '@stylexjs/stylex';
 import type {Meta, StoryObj} from '@storybook/react';
@@ -409,37 +404,6 @@ export const Disabled: Story = {
         label="Disabled item"
         description="This item cannot be interacted with"
         onClick={() => {}}
-        isDisabled
-      />
-    </Stack>
-  ),
-};
-
-/** A plain anchor that draws no focus ring of its own, like most router links. */
-function PlainLink({ref, ...props}: ComponentPropsWithRef<'a'>) {
-  return <a ref={ref} {...props} />;
-}
-
-/**
- * Rows whose root is the caller's link component (`as` plus `href`). The row
- * draws the focus ring on that root under keyboard focus, enabled or disabled.
- */
-export const LinkRoot: Story = {
-  render: () => (
-    <Stack gap={0}>
-      <Item
-        as={PlainLink}
-        startContent={<Icon icon={DocumentIcon} size="sm" />}
-        label="Billing"
-        description="Invoices and payment methods"
-        href="#billing"
-      />
-      <Item
-        as={PlainLink}
-        startContent={<Icon icon={DocumentIcon} size="sm" />}
-        label="Archive"
-        description="Not available on this plan"
-        href="#archive"
         isDisabled
       />
     </Stack>
