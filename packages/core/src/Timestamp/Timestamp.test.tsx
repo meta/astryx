@@ -1780,6 +1780,28 @@ describe('Timestamp', () => {
       expect(card).toHaveAttribute('aria-label', 'Timestamp details');
     });
 
+    it('gives each card value the direction of its format', async () => {
+      render(
+        <div dir="ltr">
+          <InternationalizationProvider locale="ar" dir="ltr">
+            <Timestamp
+              value={VALUE}
+              format="relative"
+              tooltipEntries={[
+                {timezoneID: 'UTC', format: 'date_time'},
+                {timezoneID: 'UTC', format: 'system_date_time'},
+              ]}
+            />
+          </InternationalizationProvider>
+        </div>,
+      );
+      const card = await openTimestampHoverCard();
+      const directions = [...card.querySelectorAll('dd > span[dir]')].map(
+        value => value.getAttribute('dir'),
+      );
+      expect(directions).toEqual(['rtl', 'ltr']);
+    });
+
     it('renders one row per configured entry, read-only by default', async () => {
       render(
         <Timestamp
@@ -3172,12 +3194,13 @@ describe('Timestamp text direction', () => {
     expect(timeIn('ar', 'ltr', {dir: 'auto'})).toHaveAttribute('dir', 'auto');
   });
 
-  it('leaves the system and unix shapes to the page direction', () => {
+  it('reads the system and unix shapes left to right on any page', () => {
     expect(
-      timeIn('ar', 'ltr', {format: 'system_date_time'}),
-    ).not.toHaveAttribute('dir');
-    expect(timeIn('ar', 'ltr', {format: 'unix_seconds'})).not.toHaveAttribute(
+      timeIn('de-DE', 'rtl', {format: 'system_date_time'}),
+    ).toHaveAttribute('dir', 'ltr');
+    expect(timeIn('ar', 'rtl', {format: 'unix_seconds'})).toHaveAttribute(
       'dir',
+      'ltr',
     );
   });
 });
