@@ -339,7 +339,7 @@ jobs:
         timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 125 || 13 }}
         with:
           phase: room
-          peak: ${{ github.event_name == 'workflow_dispatch' && 48 || 21 }}
+          peak: ${{ github.event_name == 'workflow_dispatch' && 48 || 22 }}
           main: ${{ github.event_name == 'workflow_dispatch' }}
           max-wait-minutes: ${{ github.event_name == 'workflow_dispatch' && 120 || 12 }}
           max-looks: ${{ github.event_name == 'workflow_dispatch' && 30 || 2 }}
@@ -425,7 +425,7 @@ jobs:
           looks: ${{ needs.room.outputs.looks }}
           next: ${{ needs.room.outputs.next }}
           wide: ${{ needs.room.outputs.wide }}
-          peak: ${{ github.event_name == 'workflow_dispatch' && 48 || 21 }}
+          peak: ${{ github.event_name == 'workflow_dispatch' && 48 || 22 }}
           main: ${{ github.event_name == 'workflow_dispatch' }}
           max-wait-minutes: ${{ github.event_name == 'workflow_dispatch' && 120 || 12 }}
           max-looks: ${{ github.event_name == 'workflow_dispatch' && 30 || 2 }}
@@ -1361,7 +1361,7 @@ jobs:
       - name: 'Lab-only: Lab tests + Storybook build'
         if: steps.scope.outputs.lab_only == 'true'
         run: |
-          echo "::notice title=Lab-only::Lab-only: Lab tests + Storybook build. This job runs the Lab package's tests, the source-reading guard tests and the repository guards (spec:AST-030 FR26)."
+          echo "::notice title=Lab-only::Lab-only: Lab tests + Storybook build. This job runs the Lab package's tests and the source-reading guard tests; repo-checks runs the repository guards (spec:AST-030 FR26)."
 
       - name: Skip heavy work for a specialized lane
         if: steps.scope.outputs.docsite_only == 'true' || steps.scope.outputs.spec_only == 'true' || steps.scope.outputs.tooling_only == 'true'
@@ -1460,39 +1460,6 @@ jobs:
         uses: ./.github/actions/setup
         if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true'
 
-      - name: Check knowledge schema history
-        if: >-
-          matrix.shard == 1 &&
-          github.event_name == 'pull_request' &&
-          steps.scope.outputs.docsite_only != 'true' &&
-          steps.scope.outputs.spec_only != 'true' &&
-          steps.scope.outputs.tooling_only != 'true'
-        run: |
-          git fetch origin "${{ github.event.pull_request.base.sha }}" --depth=1
-          node scripts/check-knowledge.mjs --base "${{ github.event.pull_request.base.sha }}"
-
-      - name: Check copyright headers
-        if: matrix.shard == 1 && steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true'
-        run: ./scripts/add-copyright.sh --check
-
-      - name: Check package.json exports are in sync
-        if: matrix.shard == 1 && steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true'
-        run: node scripts/sync-exports.js --check
-
-      - name: Verify the published CLI ./api type surface
-        if: matrix.shard == 1 && steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true'
-        run: node .github/scripts/cli-api-types-verify.mjs
-
-      - name: Check token docs are in sync
-        if: matrix.shard == 1 && steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true'
-        run: node scripts/generate-token-docs.mjs --check
-
-      # Fails when the lab readiness manifest claims a check the source tree
-      # contradicts — the report is derived, never hand-maintained.
-      - name: Check lab readiness manifest is current
-        if: matrix.shard == 1 && steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true'
-        run: pnpm lab:readiness:check
-
       # A scoped pull request runs the tests Vitest's module graph relates to
       # its diff against the base (`--changed`): the changed tests, and every
       # test that imports a changed module, however indirectly. That includes
@@ -1503,11 +1470,11 @@ jobs:
         env:
           SCOPED: ${{ github.event_name == 'pull_request' && steps.scope.outputs.vitest_full_suite == 'false' }}
           LAB_ONLY: ${{ steps.scope.outputs.lab_only }}
-          # Leg 1 also runs the checks above and the isolated benchmark below:
-          # 85 to 165 s more than the other legs in the measured runs. At
-          # three workers, that is about 420 s of recorded test time. Every
-          # leg reads the same value, so all legs split the files the same way.
-          VITEST_UI_FIRST_LEG_RESERVE_SECONDS: 420
+          # Leg 1 also runs the isolated benchmark below: 17 to 31 s more than
+          # the other legs in the measured runs. At three workers, that is
+          # about 75 s of recorded test time. Every leg reads the same value,
+          # so all legs split the files the same way.
+          VITEST_UI_FIRST_LEG_RESERVE_SECONDS: 75
         run: |
           if [ "$LAB_ONLY" = true ]; then
             # A change only to the Lab package runs every Lab test across the
@@ -1556,6 +1523,86 @@ jobs:
   # output instead of building it again. The output is every file the build
   # writes under packages/core that git ignores. A specialized lane builds
   # nothing and uploads nothing, as its legs skip their work.
+  # The repository checks a pull request's first UI leg ran before its tests:
+  # knowledge schema history, copyright headers, package exports, the
+  # published CLI ./api type surface, token docs and the Lab readiness
+  # manifest. They run here, in the same scope as the UI tests, so every
+  # test-ui leg runs only tests and the legs' split by recorded time holds.
+  # `test` requires this job (ci-test-join.mjs), as it requires test-ui.
+  repo-checks:
+    needs: [admission, heavy-ci]
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (needs.admission.result == 'success' && (github.event_name != 'workflow_dispatch'))) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - *check-out-the-scope-action
+      - *clear-the-first-try-s-folder
+      - *check-out-the-scope-action-second-try
+      - *stop-when-the-checkout-failed-twice
+      - *decide-this-job-s-scope
+
+      - name: Skip the checks for a specialized lane
+        if: steps.scope.outputs.docsite_only == 'true' || steps.scope.outputs.spec_only == 'true' || steps.scope.outputs.tooling_only == 'true'
+        run: echo "Specialized PR lane — skipping the repository checks the UI tests' scope skips"
+
+      - name: Check out the repository
+        id: checkout_3
+        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true'
+        uses: actions/checkout@v7
+        timeout-minutes: 5
+        continue-on-error: true
+
+      - *clear-workspace-after-checkout-3
+      - name: Check out the repository (second try)
+        id: checkout_3_again
+        if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped'
+        uses: actions/checkout@v7
+        timeout-minutes: 5
+        continue-on-error: true
+
+      - name: Stop when the checkout failed twice
+        if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped' && steps.checkout_3_again.outcome != 'success'
+        run: |
+          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
+          exit 1
+
+      - *github-actions-setup-3
+
+      - name: Check knowledge schema history
+        if: >-
+          github.event_name == 'pull_request' &&
+          steps.scope.outputs.docsite_only != 'true' &&
+          steps.scope.outputs.spec_only != 'true' &&
+          steps.scope.outputs.tooling_only != 'true'
+        run: |
+          git fetch origin "${{ github.event.pull_request.base.sha }}" --depth=1
+          node scripts/check-knowledge.mjs --base "${{ github.event.pull_request.base.sha }}"
+
+      - name: Check copyright headers
+        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true'
+        run: ./scripts/add-copyright.sh --check
+
+      - name: Check package.json exports are in sync
+        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true'
+        run: node scripts/sync-exports.js --check
+
+      - name: Verify the published CLI ./api type surface
+        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true'
+        run: node .github/scripts/cli-api-types-verify.mjs
+
+      - name: Check token docs are in sync
+        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true'
+        run: node scripts/generate-token-docs.mjs --check
+
+      # Fails when the lab readiness manifest claims a check the source tree
+      # contradicts — the report is derived, never hand-maintained.
+      - name: Check lab readiness manifest is current
+        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true'
+        run: pnpm lab:readiness:check
+
   build-core:
     needs: [admission, heavy-ci]
     if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (needs.admission.result == 'success' && (github.event_name != 'workflow_dispatch'))) }}
@@ -2637,6 +2684,7 @@ jobs:
         heavy-ci,
         release-bump,
         test-ui,
+        repo-checks,
         test-node,
         node-browser-contracts,
         swizzle-proof-scope,
@@ -2834,6 +2882,7 @@ jobs:
           LAB_ONLY: ${{ steps.scope.outputs.lab_only }}
           RN_ONLY: ${{ steps.scope.outputs.rn_only }}
           TEST_UI_RESULT: ${{ needs.test-ui.result }}
+          REPO_CHECKS_RESULT: ${{ needs.repo-checks.result }}
           TEST_NODE_RESULT: ${{ needs.test-node.result }}
           NODE_BROWSER_CONTRACTS_RESULT: ${{ needs.node-browser-contracts.result }}
           SWIZZLE_PROOF_SCOPE_RESULT: ${{ needs.swizzle-proof-scope.result }}
