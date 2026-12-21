@@ -338,6 +338,11 @@ async function observe(page: Page) {
       ),
       cards,
       landmarks: regions.length,
+      // Counts every Notifications landmark, empty or not, so a landmark
+      // left behind after the last dismissal shows.
+      namedLandmarks: document.querySelectorAll(
+        '[role="region"][aria-label="Notifications"]',
+      ).length,
       region:
         region == null
           ? null
@@ -568,7 +573,10 @@ for (const item of cases) {
     }
     if (item.action === 'f6-dismiss') {
       // FR10: dismissing the last toast returns focus where it was.
-      check(observed.landmarks === 0, `${observed.landmarks} landmarks remain`);
+      check(
+        observed.namedLandmarks === 0,
+        `${observed.namedLandmarks} Notifications landmarks remain`,
+      );
       check(
         observed.focused?.name === trigger,
         `focus after dismissal on ${JSON.stringify(observed.focused)}, expected the ${trigger} button`,
