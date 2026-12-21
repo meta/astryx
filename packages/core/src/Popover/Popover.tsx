@@ -746,13 +746,25 @@ export function Popover({
     dialog.addEventListener('close', releaseSheet);
     return () => dialog.removeEventListener('close', releaseSheet);
   }, [hasSheetBeenOpen, isSheetOpen, releaseSheet]);
-  // An open on a compact touch screen shows the sheet at once: its module
-  // loads as soon as the sheet can be the surface, with nothing rendered.
-  useEffect(() => {
-    if (resolvedPresentation === 'bottom-sheet') {
+  // The sheet loads at the trigger's first intent: a mouse or pen entering it,
+  // any pointer down, focus, or an open. Before that, nothing of the sheet
+  // renders or loads.
+  const [hasSheetIntent, setHasSheetIntent] = useState(false);
+  if (isSheetOpen && !hasSheetIntent) {
+    setHasSheetIntent(true);
+  }
+  const startSheetLoad = () => {
+    if (!hasSheetIntent && resolvedPresentation === 'bottom-sheet') {
+      setHasSheetIntent(true);
       preloadPopoverBottomSheet();
     }
-  }, [resolvedPresentation]);
+  };
+  // A touch reports its own pointer down, which starts the load.
+  const startSheetLoadOnPointerEnter = (event: React.PointerEvent) => {
+    if (event.pointerType !== 'touch') {
+      startSheetLoad();
+    }
+  };
   const isAnySurfaceOpen = popover.isOpen || isSheetOpen;
   const sheetId = `${popover.id}-sheet`;
 
@@ -1100,38 +1112,40 @@ export function Popover({
       {isContentInSheet ? null : content}
     </div>
   );
-  // The sheet renders while it is the open surface and through its exit. It
+  // The sheet renders from the trigger's first intent while it is the surface
+  // an opening would choose, while it is open, and through its exit. It
   // always light-dismisses: a tap outside it or a swipe down closes it,
   // whatever `hasLightDismiss` says, so a finger always has a way out
   // (DEC-8). Escape follows `hasEscapeDismiss`, and the fallback close stays
   // hidden until it is reached, as on the anchored surface.
-  const sheet = isSheetMounted ? (
-    <BottomSheetEscapeContext value={hasEscapeDismiss}>
-      <PopoverBottomSheet
-        ref={attachSheetPanel}
-        id={sheetId}
-        isOpen={isSheetOpen}
-        onOpenChange={setSheetOpen}
-        label={label ?? triggerText}
-        height="tall"
-        padding={padding}
-        xstyle={xstyle}
-        className={className}
-        style={style}
-        data-testid={isContentInSheet ? testId : undefined}>
-        {isContentInSheet ? content : null}
-        {isContentInSheet && hasCloseButton !== false ? (
-          <Button
-            data-astryx-popover-fallback-close=""
-            variant="secondary"
-            label={closeButtonLabel ?? t('@astryx.popover.close')}
-            onClick={() => setSheetOpen(false)}
-            xstyle={styles.sheetFallbackClose}
-          />
-        ) : null}
-      </PopoverBottomSheet>
-    </BottomSheetEscapeContext>
-  ) : null;
+  const sheet =
+    isSheetMounted && hasSheetIntent ? (
+      <BottomSheetEscapeContext value={hasEscapeDismiss}>
+        <PopoverBottomSheet
+          ref={attachSheetPanel}
+          id={sheetId}
+          isOpen={isSheetOpen}
+          onOpenChange={setSheetOpen}
+          label={label ?? triggerText}
+          height="tall"
+          padding={padding}
+          xstyle={xstyle}
+          className={className}
+          style={style}
+          data-testid={isContentInSheet ? testId : undefined}>
+          {isContentInSheet ? content : null}
+          {isContentInSheet && hasCloseButton !== false ? (
+            <Button
+              data-astryx-popover-fallback-close=""
+              variant="secondary"
+              label={closeButtonLabel ?? t('@astryx.popover.close')}
+              onClick={() => setSheetOpen(false)}
+              xstyle={styles.sheetFallbackClose}
+            />
+          ) : null}
+        </PopoverBottomSheet>
+      </BottomSheetEscapeContext>
+    ) : null;
 
   // The anchored layer, unless the sheet is the presentation that is mounted.
   const anchoredLayer = isSheetMounted
@@ -1179,7 +1193,12 @@ export function Popover({
   return (
     <>
       <InteractiveRoleContext value="button">
-        <div ref={wrapperRef} {...stylex.props(styles.anchorWrapper)}>
+        <div
+          ref={wrapperRef}
+          onPointerEnter={startSheetLoadOnPointerEnter}
+          onPointerDown={startSheetLoad}
+          onFocus={startSheetLoad}
+          {...stylex.props(styles.anchorWrapper)}>
           {children}
         </div>
       </InteractiveRoleContext>

@@ -3,51 +3,37 @@
 /**
  * @file DropdownMenuSheetFirstOpen.test.tsx
  * @input vitest (jsdom), Testing Library, DropdownMenu, module mocks that
- *   record when the lazily loaded sheet modules are requested and loaded
- * @output Checks that a bottom-sheet DropdownMenu loads its sheet and rows at
- *   rest. So the first open renders the actions in the same commit, cold (no
- *   warm-up). It waits on the dropdown's own requests and on the loads, never
- *   on a clock. A cold load can outlast any fixed wait on a loaded machine.
+ *   count each request for the lazily loaded sheet modules
+ * @output Checks that a bottom-sheet DropdownMenu requests its sheet and rows
+ *   at the trigger's first intent, never at rest: a mouse entering the
+ *   trigger, a finger's pointer down, or focus. So the first open after that
+ *   intent renders the actions in the same commit. Each case loads a new copy
+ *   of DropdownMenu, so the cases pass in any order. It waits on the loads,
+ *   never on a clock.
  * @position Testing for DropdownMenu.tsx and lazyMenuBottomSheet.ts
  */
 
 import {act, fireEvent, render, screen} from '@testing-library/react';
 import {beforeEach, expect, it, vi} from 'vitest';
-import {DropdownMenu} from './DropdownMenu';
-import type * as MenuBottomSheetModule from './MenuBottomSheet';
-import type * as ActionListModule from './MenuBottomSheetActionList';
+import type * as DropdownMenuModule from './DropdownMenu';
 
-const modules = vi.hoisted(() => {
-  /** A promise the module's own request settles. */
-  const signal = () => {
-    let fire = () => {};
-    const fired = new Promise<void>(resolve => {
-      fire = resolve;
-    });
-    return {fire, fired};
-  };
-  return {
-    loaded: new Set<string>(),
-    sheetRequested: signal(),
-    rowsRequested: signal(),
-  };
-});
+const requests = vi.hoisted(() => ({sheet: 0, rows: 0}));
 
-vi.mock('./MenuBottomSheet', async importOriginal => {
-  modules.sheetRequested.fire();
-  const module = await importOriginal<typeof MenuBottomSheetModule>();
-  modules.loaded.add('sheet');
-  return module;
-});
+let DropdownMenu: typeof DropdownMenuModule.DropdownMenu;
 
-vi.mock('./MenuBottomSheetActionList', async importOriginal => {
-  modules.rowsRequested.fire();
-  const module = await importOriginal<typeof ActionListModule>();
-  modules.loaded.add('rows');
-  return module;
-});
-
-beforeEach(() => {
+beforeEach(async () => {
+  requests.sheet = 0;
+  requests.rows = 0;
+  vi.resetModules();
+  vi.doMock('./MenuBottomSheet', async importOriginal => {
+    requests.sheet += 1;
+    return importOriginal();
+  });
+  vi.doMock('./MenuBottomSheetActionList', async importOriginal => {
+    requests.rows += 1;
+    return importOriginal();
+  });
+  ({DropdownMenu} = await import('./DropdownMenu'));
   HTMLDialogElement.prototype.showModal = vi.fn(function (
     this: HTMLDialogElement,
   ) {
@@ -58,7 +44,7 @@ beforeEach(() => {
   });
 });
 
-it('loads the sheet and its rows at rest, so the first open renders the actions in the same commit', async () => {
+function renderMenu() {
   render(
     <DropdownMenu
       button={{label: 'Project actions'}}
@@ -66,29 +52,72 @@ it('loads the sheet and its rows at rest, so the first open renders the actions 
       items={[{label: 'Edit project'}, {label: 'Archive'}]}
     />,
   );
-  // Closed, the sheet renders nothing, yet the dropdown requests both modules
-  // and both load, however long a cold load takes.
-  expect(document.querySelector('dialog')).toBeNull();
+  return screen.getByRole('button', {name: /Project actions/});
+}
+
+/** Lets every load and lazy resolution that is ready run. */
+async function settle() {
   await act(async () => {
-    await Promise.all([
-      modules.sheetRequested.fired,
-      modules.rowsRequested.fired,
-    ]);
     await Promise.all([
       import('./MenuBottomSheet'),
       import('./MenuBottomSheetActionList'),
     ]);
-    // A task boundary, not a wait. What the loads let through runs in
-    // microtasks: the dropdown keeps the rows' module, and the lazy sheet
-    // resolves. They have all run once the next task starts.
+    // A task boundary, not a wait: what the loads let through runs in
+    // microtasks, and they have all run once the next task starts.
     await new Promise(resolve => setTimeout(resolve, 0));
   });
-  expect([...modules.loaded].sort()).toEqual(['rows', 'sheet']);
+}
+
+it('requests neither the sheet nor its rows at rest', async () => {
+  renderMenu();
+  await act(async () => {
+    await new Promise(resolve => setTimeout(resolve, 0));
+  });
+  expect(requests).toEqual({sheet: 0, rows: 0});
+  expect(document.querySelector('dialog')).toBeNull();
+});
+
+it('requests them when a mouse enters the trigger, so the first open renders the actions in the same commit', async () => {
+  const trigger = renderMenu();
+  fireEvent.pointerEnter(trigger, {pointerType: 'mouse'});
+  await settle();
+  expect(requests.sheet).toBeGreaterThan(0);
+  expect(requests.rows).toBeGreaterThan(0);
 
   // The rows render in the same commit as the opening: nothing suspends.
   act(() => {
-    fireEvent.click(screen.getByRole('button', {name: /Project actions/}));
+    fireEvent.click(trigger);
   });
   expect(screen.getByRole('button', {name: 'Edit project'})).toBeVisible();
   expect(screen.getByRole('button', {name: 'Archive'})).toBeVisible();
+});
+
+it('waits for a finger to press: a finger entering the trigger requests nothing, its pointer down does', async () => {
+  const trigger = renderMenu();
+  fireEvent.pointerEnter(trigger, {pointerType: 'touch'});
+  await act(async () => {
+    await new Promise(resolve => setTimeout(resolve, 0));
+  });
+  expect(requests).toEqual({sheet: 0, rows: 0});
+
+  fireEvent.pointerDown(trigger, {pointerType: 'touch'});
+  await settle();
+  expect(requests.sheet).toBeGreaterThan(0);
+  expect(requests.rows).toBeGreaterThan(0);
+});
+
+it('requests them when the trigger takes focus, so Enter opens the actions', async () => {
+  const trigger = renderMenu();
+  act(() => {
+    trigger.focus();
+  });
+  await settle();
+  expect(requests.sheet).toBeGreaterThan(0);
+  expect(requests.rows).toBeGreaterThan(0);
+
+  act(() => {
+    fireEvent.keyDown(trigger, {key: 'Enter'});
+    fireEvent.click(trigger);
+  });
+  expect(screen.getByRole('button', {name: 'Edit project'})).toBeVisible();
 });

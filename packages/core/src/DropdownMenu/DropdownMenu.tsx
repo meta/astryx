@@ -663,12 +663,20 @@ function DropdownMenuBottomSheet({
     boolean,
     (string | undefined)[]
   >(isOpen, emptyTitles);
-  // The closed sheet renders nothing, so load its rows at rest: the first
-  // open shows the actions at once. The preload's result says whether they
-  // loaded; after a failure the first open loads them.
-  useEffect(() => {
-    void preloadMenuBottomSheetActionList();
-  }, []);
+  // The sheet and its rows load at the trigger's first intent: a mouse or pen
+  // entering it, any pointer down, focus, or an open. Before that, nothing of
+  // the sheet renders or loads. The rows' preload says whether they loaded;
+  // after a failure the first open loads them.
+  const [hasSheetIntent, setHasSheetIntent] = useState(false);
+  if (isOpen && !hasSheetIntent) {
+    setHasSheetIntent(true);
+  }
+  const startSheetLoad = () => {
+    if (!hasSheetIntent) {
+      setHasSheetIntent(true);
+      void preloadMenuBottomSheetActionList();
+    }
+  };
   // The control's name is only readable from the DOM once it is rendered.
   const [triggerName, setTriggerName] = useState<string | undefined>(undefined);
   useIsomorphicLayoutEffect(() => {
@@ -805,6 +813,11 @@ function DropdownMenuBottomSheet({
 
   const handleSheetTriggerPointerDown = () => {
     openModalityRef.current = 'pointer';
+    startSheetLoad();
+  };
+  const handleSheetTriggerFocus = () => {
+    onFocusReturnTargetFocus();
+    startSheetLoad();
   };
   const handleSheetTriggerKeyDown = (event: React.KeyboardEvent) => {
     if (
@@ -865,7 +878,7 @@ function DropdownMenuBottomSheet({
           onPointerDown: handleSheetTriggerPointerDown,
           onContextMenu: () => {},
           onKeyDown: handleSheetTriggerKeyDown,
-          onFocus: onFocusReturnTargetFocus,
+          onFocus: handleSheetTriggerFocus,
           'aria-haspopup': 'dialog',
           'aria-expanded': isOpen,
           'aria-controls': sheetId,
@@ -881,6 +894,13 @@ function DropdownMenuBottomSheet({
           ]}
           tooltip={isOpen ? undefined : button.tooltip}
           endContent={resolvedEndContent}
+          onPointerEnter={event => {
+            button.onPointerEnter?.(event);
+            // A touch reports its own pointer down, which starts the load.
+            if (event.pointerType !== 'touch') {
+              startSheetLoad();
+            }
+          }}
           onPointerDown={event => {
             button.onPointerDown?.(event);
             handleSheetTriggerPointerDown();
@@ -891,7 +911,7 @@ function DropdownMenuBottomSheet({
           }}
           onFocus={event => {
             button.onFocus?.(event);
-            onFocusReturnTargetFocus();
+            handleSheetTriggerFocus();
           }}
           onClick={handleSheetTriggerClick}
           aria-haspopup="dialog"
@@ -900,72 +920,76 @@ function DropdownMenuBottomSheet({
         />
       )}
 
-      <MenuBottomSheet
-        isOpen={isOpen}
-        onOpenChange={setOpen}
-        finalFocusRef={buttonRef}
-        label={sheetLabel}>
-        <div
-          ref={actionListRef}
-          id={sheetId}
-          {...rest}
-          {...mergeProps(
-            themeProps('dropdown-menu', {presentation: 'bottom-sheet'}),
-            stylex.props(
-              bottomSheetStyles.content,
-              menuBottomSheetStyles.content,
-              xstyle,
-            ),
-            className,
-            style,
-          )}>
-          {submenuDepth > 0 ? (
-            <div {...stylex.props(bottomSheetStyles.header)}>
-              <Button
-                label={backLabel}
-                variant="ghost"
-                size="sm"
-                icon={
-                  <Icon
-                    icon="chevronLeft"
-                    size="sm"
-                    xstyle={menuDirectionMirror.mirror}
-                  />
-                }
-                isIconOnly
-                onClick={() => {
-                  setSubmenuPath(path => path.slice(0, submenuDepth - 1));
-                  setSubmenuTitles(titles => titles.slice(0, submenuDepth - 1));
-                }}
-              />
-              {viewHeading}
-            </div>
-          ) : (
-            viewHeading
-          )}
-          {isRenderable(header) && (
-            <div {...stylex.props(bottomSheetStyles.region)}>{header}</div>
-          )}
-          <MenuBottomSheetActionList
-            items={currentItems}
-            onSelect={handleSelect}
-            onOpenSubmenu={(item, title) => {
-              const key = {
-                id: item.id,
-                index: rowsOf(currentItems).indexOf(item),
-              };
-              setSubmenuPath(path => [...path.slice(0, submenuDepth), key]);
-              setSubmenuTitles(titles => [
-                ...titles.slice(0, submenuDepth),
-                title,
-              ]);
-            }}
-          />
-          {isRenderable(footer) && (
-            <div {...stylex.props(bottomSheetStyles.region)}>{footer}</div>
-          )}
-        </div>
-      </MenuBottomSheet>
+      {hasSheetIntent ? (
+        <MenuBottomSheet
+          isOpen={isOpen}
+          onOpenChange={setOpen}
+          finalFocusRef={buttonRef}
+          label={sheetLabel}>
+          <div
+            ref={actionListRef}
+            id={sheetId}
+            {...rest}
+            {...mergeProps(
+              themeProps('dropdown-menu', {presentation: 'bottom-sheet'}),
+              stylex.props(
+                bottomSheetStyles.content,
+                menuBottomSheetStyles.content,
+                xstyle,
+              ),
+              className,
+              style,
+            )}>
+            {submenuDepth > 0 ? (
+              <div {...stylex.props(bottomSheetStyles.header)}>
+                <Button
+                  label={backLabel}
+                  variant="ghost"
+                  size="sm"
+                  icon={
+                    <Icon
+                      icon="chevronLeft"
+                      size="sm"
+                      xstyle={menuDirectionMirror.mirror}
+                    />
+                  }
+                  isIconOnly
+                  onClick={() => {
+                    setSubmenuPath(path => path.slice(0, submenuDepth - 1));
+                    setSubmenuTitles(titles =>
+                      titles.slice(0, submenuDepth - 1),
+                    );
+                  }}
+                />
+                {viewHeading}
+              </div>
+            ) : (
+              viewHeading
+            )}
+            {isRenderable(header) && (
+              <div {...stylex.props(bottomSheetStyles.region)}>{header}</div>
+            )}
+            <MenuBottomSheetActionList
+              items={currentItems}
+              onSelect={handleSelect}
+              onOpenSubmenu={(item, title) => {
+                const key = {
+                  id: item.id,
+                  index: rowsOf(currentItems).indexOf(item),
+                };
+                setSubmenuPath(path => [...path.slice(0, submenuDepth), key]);
+                setSubmenuTitles(titles => [
+                  ...titles.slice(0, submenuDepth),
+                  title,
+                ]);
+              }}
+            />
+            {isRenderable(footer) && (
+              <div {...stylex.props(bottomSheetStyles.region)}>{footer}</div>
+            )}
+          </div>
+        </MenuBottomSheet>
+      ) : null}
     </>
   );
 }
