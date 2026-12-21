@@ -13,7 +13,9 @@
 //                        initializer). A bare creation resets
 //                        the value (and its animation) on every render; `useRef(new …)` builds and drops one per render.
 //                        Use React Native's useAnimatedValue / useAnimatedValueXY, or a lazy initializer.
-//   motion-layout-slot   an animated value in a style key that React Native 0.88's native driver does not animate
+//   motion-layout-slot   an animated value this file makes (new Animated.*, useAnimatedValue, Animated math or
+//                        interpolate: bound by `const` directly, through a useMemo / useState initializer or a lazily
+//                        set ref) in a style key that React Native 0.88's native driver does not animate
 //                        (Libraries/Animated/NativeAnimatedAllowlist.js, with its feature flags at their defaults):
 //                        width, height, margin, padding, position, flex, border widths, font metrics and the rest. The
 //                        native driver logs "Style property '<key>' is not supported by native animated module"; the JS
@@ -157,11 +159,27 @@ function functionName(fn) {
   return null;
 }
 
+/** `export default function () {…}`, `export default () => …`, `export default memo(() => …)`: an unnamed component. */
+function isDefaultExport(fn) {
+  if (ts.isFunctionDeclaration(fn))
+    return (fn.modifiers ?? []).some(
+      m => m.kind === ts.SyntaxKind.DefaultKeyword,
+    );
+  let parent = fn.parent;
+  while (
+    parent &&
+    (ts.isCallExpression(parent) || ts.isParenthesizedExpression(parent))
+  )
+    parent = parent.parent;
+  return Boolean(parent && ts.isExportAssignment(parent));
+}
+
 function isRenderFunction(fn) {
   const name = functionName(fn);
   if (ts.isMethodDeclaration(fn))
     return name === 'render' && ts.isClassLike(fn.parent);
-  return name !== null && (/^[A-Z]/.test(name) || /^use[A-Z0-9]/.test(name));
+  if (name === null) return isDefaultExport(fn);
+  return /^[A-Z]/.test(name) || /^use[A-Z0-9]/.test(name);
 }
 
 // Callbacks that run during render, as part of it: `useMemo` / `useState` / `useReducer` initializers, array
@@ -204,7 +222,8 @@ function renderOwnerOf(node, sf) {
   for (;;) {
     while (parent && !isFunction(parent)) parent = parent.parent;
     if (!parent) return null;
-    if (isRenderFunction(parent)) return {owner: functionName(parent), once};
+    if (isRenderFunction(parent))
+      return {owner: functionName(parent) ?? 'the default export', once};
     const kind = renderCallbackKind(parent, sf);
     if (kind === null) return null;
     if (kind === 'once') once = true;
@@ -233,13 +252,7 @@ function isLazyInit(node, sf) {
   if (assign.operatorToken.kind === ts.SyntaxKind.QuestionQuestionEqualsToken)
     return true;
   if (assign.operatorToken.kind !== ts.SyntaxKind.EqualsToken) return false;
-  const escaped = assign.left
-    .getText(sf)
-    .replace(/\s+/g, '')
-    .replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const guard = new RegExp(
-    `(^|[^\\w.$!=])(${escaped}===?(null|undefined)|(null|undefined)===?${escaped}|!${escaped})($|[^\\w.$=])`,
-  );
+  const target = assign.left.getText(sf).replace(/\s+/g, '');
   let child = assign;
   for (
     let parent = assign.parent;
@@ -249,23 +262,128 @@ function isLazyInit(node, sf) {
     if (
       ts.isIfStatement(parent) &&
       parent.thenStatement === child &&
-      guard.test(parent.expression.getText(sf).replace(/\s+/g, ''))
+      isNullGuard(parent.expression, target, sf)
     )
       return true;
   }
   return false;
 }
 
-/** Names the file binds to an animated node: `const x = <animated expression>` or `const x = useRef(<animated>).current`. */
-function animatedNamesOf(sf) {
-  const names = new Set();
-  const visit = node => {
+const stripParens = expression => {
+  while (ts.isParenthesizedExpression(expression))
+    expression = expression.expression;
+  return expression;
+};
+const isNullish = (expression, sf) => {
+  const e = stripParens(expression);
+  return (
+    e.kind === ts.SyntaxKind.NullKeyword ||
+    (ts.isIdentifier(e) && e.text === 'undefined') ||
+    e.getText(sf) === 'void 0'
+  );
+};
+
+/** A condition that holds only when `target` is null or undefined: `target === null` (`==`, `undefined`), `!target`, or a `&&` chain holding one. */
+function isNullGuard(condition, target, sf) {
+  const e = stripParens(condition);
+  const same = node =>
+    stripParens(node).getText(sf).replace(/\s+/g, '') === target;
+  if (ts.isBinaryExpression(e)) {
+    const op = e.operatorToken.kind;
+    if (op === ts.SyntaxKind.AmpersandAmpersandToken)
+      return (
+        isNullGuard(e.left, target, sf) || isNullGuard(e.right, target, sf)
+      );
     if (
-      ts.isVariableDeclaration(node) &&
-      ts.isIdentifier(node.name) &&
-      node.initializer
-    ) {
-      let init = node.initializer;
+      op === ts.SyntaxKind.EqualsEqualsEqualsToken ||
+      op === ts.SyntaxKind.EqualsEqualsToken
+    )
+      return (
+        (same(e.left) && isNullish(e.right, sf)) ||
+        (same(e.right) && isNullish(e.left, sf))
+      );
+    return false;
+  }
+  return (
+    ts.isPrefixUnaryExpression(e) &&
+    e.operator === ts.SyntaxKind.ExclamationToken &&
+    same(e.operand)
+  );
+}
+
+/** The expression a lazy initializer function returns: `() => expr`, or the `return expr` statements of its body. */
+function returnedExpressions(fn) {
+  if (!fn || !(ts.isArrowFunction(fn) || ts.isFunctionExpression(fn)))
+    return [];
+  if (!ts.isBlock(fn.body)) return [fn.body];
+  const out = [];
+  const visit = node => {
+    if (ts.isReturnStatement(node) && node.expression)
+      out.push(node.expression);
+    if (!isFunction(node)) ts.forEachChild(node, visit);
+  };
+  ts.forEachChild(fn.body, visit);
+  return out;
+}
+
+/**
+ * Resolves an identifier to the declaration it names in this file (a `const` / `let` / `var` binding, an array or
+ * object binding's element, or a parameter), by its scopes: so two functions that each bind `top` are told apart.
+ */
+function makeResolver(sf) {
+  const scopes = new Map();
+  const declare = (scope, name, decl) => {
+    if (!scopes.has(scope)) scopes.set(scope, new Map());
+    scopes.get(scope).set(name, decl);
+  };
+  const isScope = node =>
+    ts.isBlock(node) ||
+    ts.isSourceFile(node) ||
+    isFunction(node) ||
+    ts.isForStatement(node) ||
+    ts.isForOfStatement(node) ||
+    ts.isForInStatement(node) ||
+    ts.isCaseBlock(node);
+  const scopeOf = node => {
+    let parent = node.parent;
+    while (parent && !isScope(parent)) parent = parent.parent;
+    return parent;
+  };
+  const bindNames = (name, decl, scope) => {
+    if (ts.isIdentifier(name)) declare(scope, name.text, decl);
+    else if (ts.isArrayBindingPattern(name) || ts.isObjectBindingPattern(name))
+      for (const element of name.elements)
+        if (ts.isBindingElement(element))
+          bindNames(element.name, element, scope);
+  };
+  const visit = node => {
+    if (ts.isVariableDeclaration(node))
+      bindNames(node.name, node, scopeOf(node));
+    else if (ts.isParameter(node)) bindNames(node.name, node, node.parent);
+    ts.forEachChild(node, visit);
+  };
+  visit(sf);
+  return identifier => {
+    for (let node = identifier.parent; node; node = node.parent) {
+      const found = scopes.get(node)?.get(identifier.text);
+      if (found) return found;
+    }
+    return null;
+  };
+}
+
+/**
+ * The declarations in this file bound to an animated node, and the refs whose `.current` holds one: `const x =
+ * <animated expression>`, `const x = useRef(<animated>).current`, `const x = useMemo(() => <animated>, …)`, `const [x] =
+ * useState(() => <animated>)`, and a ref `r` with `r.current = <animated>` (a lazy initializer) or `const r =
+ * useRef(<animated>)`. Values from props or from another module's hooks are not seen.
+ */
+function animatedNamesOf(sf) {
+  const ctx = {names: new Set(), refs: new Set(), resolve: makeResolver(sf)};
+  const lazyHook = /^(React\.)?(useMemo|useState)$/;
+  const visit = node => {
+    if (ts.isVariableDeclaration(node) && node.initializer) {
+      let init = stripParens(node.initializer);
       if (
         ts.isPropertyAccessExpression(init) &&
         init.name.text === 'current' &&
@@ -273,17 +391,63 @@ function animatedNamesOf(sf) {
         init.expression.arguments.length === 1
       )
         init = init.expression.arguments[0];
-      if (isAnimatedExpression(init, sf, names)) names.add(node.name.text);
+      let animated = isAnimatedExpression(init, sf, ctx);
+      if (
+        !animated &&
+        ts.isCallExpression(init) &&
+        lazyHook.test(init.expression.getText(sf))
+      ) {
+        const first = init.arguments[0];
+        animated = (
+          first && isFunction(first)
+            ? returnedExpressions(first)
+            : first
+              ? [first]
+              : []
+        ).some(e => isAnimatedExpression(e, sf, ctx));
+      }
+      if (animated) {
+        if (ts.isIdentifier(node.name)) ctx.names.add(node);
+        else if (
+          ts.isArrayBindingPattern(node.name) &&
+          node.name.elements[0] &&
+          ts.isBindingElement(node.name.elements[0])
+        )
+          ctx.names.add(node.name.elements[0]);
+      }
+      if (
+        ts.isIdentifier(node.name) &&
+        ts.isCallExpression(init) &&
+        /^(React\.)?useRef$/.test(init.expression.getText(sf)) &&
+        init.arguments[0] &&
+        isAnimatedExpression(init.arguments[0], sf, ctx)
+      )
+        ctx.refs.add(node);
+    }
+    if (
+      ts.isBinaryExpression(node) &&
+      (node.operatorToken.kind === ts.SyntaxKind.EqualsToken ||
+        node.operatorToken.kind ===
+          ts.SyntaxKind.QuestionQuestionEqualsToken) &&
+      ts.isPropertyAccessExpression(node.left) &&
+      node.left.name.text === 'current' &&
+      ts.isIdentifier(node.left.expression) &&
+      isAnimatedExpression(node.right, sf, ctx)
+    ) {
+      const decl = ctx.resolve(node.left.expression);
+      if (decl) ctx.refs.add(decl);
     }
     ts.forEachChild(node, visit);
   };
-  // Twice, so `const b = a.interpolate(…)` after `const a = useAnimatedValue(0)` and its reverse order both count.
+  // Twice, so a name bound after its use (`const b = a.interpolate(…)` above `const a = …`) counts too.
   visit(sf);
   visit(sf);
-  return names;
+  return ctx;
 }
 
-function isAnimatedExpression(expression, sf, names) {
+const NO_NAMES = {names: new Set(), refs: new Set(), resolve: () => null};
+
+function isAnimatedExpression(expression, sf, ctx = NO_NAMES) {
   let found = false;
   const visit = node => {
     if (found) return;
@@ -301,7 +465,15 @@ function isAnimatedExpression(expression, sf, names) {
         node.expression.name.text === 'interpolate'
       )
         found = true;
-    } else if (ts.isIdentifier(node) && names.has(node.text)) found = true;
+    } else if (ts.isIdentifier(node) && ctx.names.has(ctx.resolve(node)))
+      found = true;
+    else if (
+      ts.isPropertyAccessExpression(node) &&
+      node.name.text === 'current' &&
+      ts.isIdentifier(node.expression) &&
+      ctx.refs.has(ctx.resolve(node.expression))
+    )
+      found = true;
     if (!found && !isFunction(node)) ts.forEachChild(node, visit);
   };
   visit(expression);
@@ -331,7 +503,7 @@ export function hitsIn(source, fileName = 'file.tsx') {
   const hits = [];
   const line = node =>
     sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1;
-  const animatedNames = animatedNamesOf(sf);
+  const animated = animatedNamesOf(sf);
   const animatedComponents = new Set();
   const constObjects = new Map();
   const collect = node => {
@@ -455,7 +627,7 @@ export function hitsIn(source, fileName = 'file.tsx') {
                   const transform = keyOf(entry, sf);
                   if (
                     !SUPPORTED_TRANSFORMS.has(transform) &&
-                    isAnimatedExpression(entry.initializer, sf, animatedNames)
+                    isAnimatedExpression(entry.initializer, sf, animated)
                   )
                     hits.push({
                       rule: 'motion-layout-slot',
@@ -468,7 +640,7 @@ export function hitsIn(source, fileName = 'file.tsx') {
             } else if (
               key !== null &&
               !SUPPORTED_STYLES.has(key) &&
-              isAnimatedExpression(value, sf, animatedNames)
+              isAnimatedExpression(value, sf, animated)
             ) {
               hits.push({
                 rule: 'motion-layout-slot',

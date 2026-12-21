@@ -78,6 +78,25 @@ test('motion-render-read: the same in a callback that runs during render (useMem
   );
 });
 
+test('motion-render-read: an unnamed default-exported component counts as a component', () => {
+  assert.deepEqual(
+    rules(`export default function ({v}) { v.__getValue(); return null; }`),
+    ['motion-render-read'],
+  );
+  assert.deepEqual(
+    rules(
+      `export default React.memo(({v}) => { v.addListener(f); return null; });`,
+    ),
+    ['motion-render-read'],
+  );
+  assert.deepEqual(
+    rules(
+      `export default () => { const s = useStore(); return null; };\nexport function helper(v) { return v.__getValue(); }`,
+    ),
+    [],
+  );
+});
+
 test('motion-render-read: the same in an effect, a callback, an event handler or a plain helper — passes', () => {
   assert.deepEqual(
     rules(
@@ -189,6 +208,27 @@ test('motion-render-create: creation in an array callback or an IIFE during rend
   );
 });
 
+test('motion-render-create: a null test under a negation is not a lazy guard', () => {
+  assert.deepEqual(
+    rules(
+      `function useT() { const r = useRef(null); if (!(r.current === null)) r.current = new Animated.Value(0); return r; }`,
+    ),
+    ['motion-render-create'],
+  );
+  assert.deepEqual(
+    rules(
+      `function useT() { const r = useRef(null); if (r.current === null || x) r.current = new Animated.Value(0); return r; }`,
+    ),
+    ['motion-render-create'],
+  );
+  assert.deepEqual(
+    rules(
+      `function useT() { const r = useRef(null); if (ready && r.current == null) r.current = new Animated.Value(0); return r; }`,
+    ),
+    [],
+  );
+});
+
 test('motion-render-create: useAnimatedValue, a lazy initializer, useMemo, module scope or a factory — passes', () => {
   assert.deepEqual(
     rules(`function Fade() { const v = useAnimatedValue(0); return null; }`),
@@ -287,6 +327,54 @@ test('motion-layout-slot: an animated value in a layout key, or in an unsupporte
       `function A() { const v = useAnimatedValue(0); const px = v.interpolate({inputRange: [0, 1], outputRange: [0, 40]}); return <Animated.View style={{left: px}} />; }`,
     ),
     ['motion-layout-slot'],
+  );
+});
+
+test('motion-layout-slot: values made by the lazy forms the create rule recommends count too', () => {
+  assert.deepEqual(
+    rules(
+      `function A() { const [h] = React.useState(() => new Animated.Value(0)); return <Animated.View style={{height: h}} />; }`,
+    ),
+    ['motion-layout-slot'],
+  );
+  assert.deepEqual(
+    rules(
+      `function A() { const w = React.useMemo(() => new Animated.Value(0), []); return <Animated.View style={{width: w}} />; }`,
+    ),
+    ['motion-layout-slot'],
+  );
+  assert.deepEqual(
+    rules(
+      `function A() { const r = React.useRef(null); if (r.current === null) r.current = new Animated.Value(0); return <Animated.View style={{marginTop: r.current}} />; }`,
+    ),
+    ['motion-layout-slot'],
+  );
+  assert.deepEqual(
+    rules(
+      `function A() { const r = React.useRef(null); if (r.current === null) r.current = new Animated.Value(0); const v = r.current; return <Animated.View style={{top: v.interpolate(c)}} />; }`,
+    ),
+    ['motion-layout-slot'],
+  );
+  assert.deepEqual(
+    rules(
+      `function A() { const [h] = React.useState(() => new Animated.Value(0)); return <Animated.View style={{opacity: h, transform: [{translateY: h}]}} />; }`,
+    ),
+    [],
+  );
+});
+
+test('motion-layout-slot: a name is resolved by scope (another function binding the same name to an animated value does not count)', () => {
+  assert.deepEqual(
+    rules(
+      `function stick(v) { const base = v.interpolate(c); return base; }\nfunction Row({insets}) { const base = insets; return <Animated.View style={{left: base.left, top: base.top}} />; }`,
+    ),
+    [],
+  );
+  assert.deepEqual(
+    rules(
+      `function Row({top}) { const v = useAnimatedValue(0); return <Animated.View style={{top, opacity: v}} />; }\nfunction other() { const top = useAnimatedValue(1); return top; }`,
+    ),
+    [],
   );
 });
 
