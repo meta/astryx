@@ -36,6 +36,7 @@ import {
 import type {TreeListCoreProps} from './TreeList.contract';
 import {useTreeListStyles} from './TreeList.styles';
 import {useInspectable} from '../platform/inspect/InspectProvider';
+import {screenReaderElementProps} from '../internal/screenReaderElement';
 
 export type TreeListProps = TreeListCoreProps & RNBaseProps;
 type Density = NonNullable<TreeListCoreProps['density']>;
@@ -181,7 +182,7 @@ const TreeListRow = React.memo(function TreeListRowView({
   if (!isExpandable) {
     return (
       <View
-        accessible
+        {...screenReaderElementProps()}
         accessibilityLabel={label}
         accessibilityState={{selected: isSelected, disabled: isDisabled}}
         style={frame}>

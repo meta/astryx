@@ -39,6 +39,7 @@ import {useBreadcrumbItemStyles} from './BreadcrumbItem.styles';
 import {useInspectable} from '../platform/inspect/InspectProvider';
 import {pressHandler} from '../internal/pressProps';
 import {withInspectRef} from '../platform/inspect/registry';
+import {screenReaderElementProps} from '../internal/screenReaderElement';
 
 export type BreadcrumbItemProps = BreadcrumbItemCoreProps & RNBaseProps;
 
@@ -157,7 +158,7 @@ export function BreadcrumbItem({
     <View
       {...baseProps}
       ref={withInspectRef(baseProps, ref)}
-      accessible
+      {...screenReaderElementProps()}
       accessibilityRole="text"
       accessibilityLabel={composeLabel(strings, [
         children,
