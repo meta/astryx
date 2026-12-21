@@ -20,7 +20,7 @@
 // focusable view), the control the key opened it from takes the focus back, if it is still on screen. Focus that a
 // person moved out of the open menu stays where they put it. Touch mode is left alone. Back closes the menu through the
 // back path the menu already listens to, and so does Escape where Escape reaches that path: in the generated shell's
-// activity (AstryxDialogBack's main-window Escape) and in a Modal's window (AstryxDialogBack).
+// activity (AstryxDialogBack.MainWindowEscape) and in a Modal's window (AstryxDialogBack).
 //
 // Installed with ForwardFocusOrder's listener: one per window that holds a stack screen, for the keys no view in the
 // window handled, so a Menu key or Shift+F10 that a control (a text field) handles stays with that control. Emulator
