@@ -28,10 +28,10 @@ const EXPECTED = {
   '--color-overlay-hover': ['#0000000D', '#FFFFFF0D'],
   '--color-background-surface': ['#FFFFFF', '#262626'],
   '--color-background-card': ['#FFFFFF', '#1B1B1B'],
-  '--color-data-gray-1': ['#F1F4F7', '#F2F4F6'],
-  '--color-data-yellow-1': ['#FDF6BA', '#FDF6BA'],
-  '--color-data-neutral': ['#8494A3', '#8C939B'],
-  '--color-data-categorical-blue': ['#0171E3', '#0171E3'],
+  '--color-data-gray-1': ['#E2E2E2', '#E2E2E2'],
+  '--color-data-yellow-1': ['#FFE193', '#FAE19E'],
+  '--color-data-neutral': ['#848484', '#9E9E9E'],
+  '--color-data-categorical-blue': ['#1E81F0', '#5AA0F8'],
 };
 
 describe('swatchValue', () => {

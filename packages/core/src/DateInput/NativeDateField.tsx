@@ -336,8 +336,7 @@ export function NativeDateField({
   const [, startTransition] = useTransition();
   const [optimisticValue, setOptimisticValue] = useOptimistic(value);
   const isBusy = isLoading || optimisticValue !== value;
-  // The busy Spinner is decorative; this control announces its busy start
-  // (spec:AST-086 FR8).
+  // The busy Spinner is decorative; this control announces its busy start.
   useBusyAnnouncement(isBusy, t('@astryx.spinner.loading'), inputRef);
   // Keep the OS picker mounted and focusable while its own Action is pending.
   // Native TimeInput follows the same pattern: commit guards block duplicates,
@@ -346,7 +345,7 @@ export function NativeDateField({
   const isEffectivelyDisabled = isDisabled || isLoading;
 
   // Same contract as the other two surfaces: a disabled field never renders
-  // native `disabled` (spec:AST-085 FR1); the input stays focusable via
+  // native `disabled`; the input stays focusable via
   // aria-disabled and readOnly. The disabled-reason tooltip's listeners
   // attach to the wrapper.
   const showsDisabledMessage = isDisabled && !!disabledMessage;
@@ -644,8 +643,7 @@ export function NativeDateField({
           inputRowSizeStyles[size],
           styles.wrapper,
           // Disabled paint belongs to the disabled state only; a busy field
-          // keeps its ordinary paint and shows the Spinner (spec:AST-085
-          // FR6, family:buttons FR4).
+          // keeps its ordinary paint and shows the Spinner.
           isDisabled && inputWrapperStyles.disabled,
           isEffectivelyDisabled && inputDisabledFocusStyles.inputFocusRing,
           fieldStatus && inputStatusBorderStyles[fieldStatus.type],
@@ -732,10 +730,14 @@ export function NativeDateField({
         )}
       </span>
       {/*
-          Announces the rejection message that the field status does not
-          announce. The field status announces the rest.
+          Announces the rejection message that no status announces. The field
+          status, or the group status of a grouped field, announces the rest.
         */}
-      <VisuallyHidden as="div" role="alert" aria-live="assertive">
+      <VisuallyHidden
+        as="div"
+        role="alert"
+        aria-live="assertive"
+        ref={rejection.alertRef}>
         {rejection.alertMessage}
       </VisuallyHidden>
       {hasClear && value !== undefined && !isEffectivelyDisabled && !isBusy && (

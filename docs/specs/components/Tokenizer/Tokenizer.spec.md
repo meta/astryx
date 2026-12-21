@@ -32,13 +32,25 @@ verified_by:
     scripts/check-knowledge.mjs,
   ]
 modules: []
-families: [family:input-fields, family:overlay-dismissal]
+families:
+  [
+    family:input-fields,
+    family:input-fields/FR7,
+    family:input-fields/FR10,
+    family:overlay-dismissal,
+  ]
 design_specs: []
 architecture:
   [
+    architecture:component-style-authoring/INV7,
     architecture:interaction-modality,
     architecture:layer-runtime,
     architecture:public-component-api,
+    architecture:public-component-api/INV3,
+    architecture:react-component-runtime/INV2,
+    architecture:react-component-runtime/INV3,
+    architecture:react-component-runtime/INV6,
+    architecture:react-component-runtime/INV10,
   ]
 contributing: [contributing:api-conventions]
 system_specs:
@@ -52,12 +64,18 @@ system_specs:
     spec:AST-017/FR23,
     spec:AST-017/FR60,
     spec:AST-020/FR1,
+    spec:AST-020/FR9,
+    spec:AST-056/FR1,
     spec:AST-056/FR3,
     spec:AST-058/FR9,
     spec:AST-085/FR1,
     spec:AST-085/FR4,
     spec:AST-085/FR5,
+    spec:AST-086/FR2,
+    spec:AST-086/FR8,
+    spec:AST-086/FR11,
     spec:AST-086/FR14,
+    spec:AST-092/FR1,
     spec:AST-094/FR13,
   ]
 ---

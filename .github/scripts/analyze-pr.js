@@ -3,9 +3,11 @@
 
 /**
  * @description Analyzes PR changes to detect new/modified components and gather stats
- * @input --base <branch> --head <ref> --output <file> [--base-record <file>] [--force-full]
- *   | --main-record --output <file>
+ * @input --base <branch|merge base> --head <ref> --output <file> [--exact-base]
+ *   [--base-record <file>] [--force-full] | --main-record --output <file>
  * @output JSON file with component analysis; exits non-zero if the base...head diff fails (e.g. shallow clone without a merge base).
+ *   With --exact-base, --base is the exact merge base, so the diff reads base
+ *   to head directly and fetches nothing.
  *   With --base-record (the merge base's record, which Main keeps for each
  *   commit), the analysis also carries baseComponentStats, baseBundlePackages
  *   and baseComponentSizes read from it.
@@ -48,6 +50,7 @@ const outputFile = getArg('output') || 'analysis.json';
 const baseRecordFile = getArg('base-record');
 const mainRecordMode = args.includes('--main-record');
 const forceFull = args.includes('--force-full');
+const exactBase = args.includes('--exact-base');
 
 const STORYBOOK_STORIES = 'apps/storybook/stories';
 
@@ -197,6 +200,26 @@ function componentIndexRef(pkg, componentName) {
 // in the analysis output so consumers know when the file list is approximate.
 // Returns { files, diffMode: 'three-dot' | 'two-dot' }.
 function getChangedFiles() {
+  // An exact merge base gives the three-dot file list as a plain diff from it.
+  // A merge base fetched alone is not joined to the shallow head history, so
+  // the three-dot form would fail and deepen the clone for nothing.
+  if (exactBase) {
+    try {
+      const output = execSync(`git diff --name-only ${baseBranch} ${headRef}`, {
+        encoding: 'utf8',
+        stdio: 'pipe',
+      });
+      return {
+        files: output.trim().split('\n').filter(Boolean),
+        diffMode: 'three-dot',
+      };
+    } catch (e) {
+      console.error(
+        `::error::git diff ${baseBranch} ${headRef} failed: ${diffErrorDetail(e)}`,
+      );
+      process.exit(1);
+    }
+  }
   const threeDot = `${baseBranch}...${headRef}`;
   const tryThreeDot = () => {
     // An explicit stdio keeps git's stderr in the error, so the warning

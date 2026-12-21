@@ -1,5 +1,43 @@
 # @astryxdesign/theme-butter
 
+# 0.7.31
+
+---
+
+# 0.7.30
+
+---
+
+# 0.7.29
+
+---
+
+# 0.7.28
+
+---
+
+# 0.7.27
+
+#### Fixes
+
+- Butter's field targets no longer override the border, so its fields show the same focus and status edges as Core. Before, a Butter text field kept the plain control edge when it had keyboard focus and when it had an error, warning or success status, so only a faint inner ring marked most focused fields. Fields with no status look the same at rest.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @cixzhang
+
+---
+
+# 0.7.26
+
+---
+
+# 0.7.25
+
+---
+
 # 0.7.24
 
 ---

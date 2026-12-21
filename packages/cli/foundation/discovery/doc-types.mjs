@@ -44,7 +44,7 @@ import * as path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {
   resolveProjectTypeScript,
-  TYPESCRIPT_FIX,
+  typescriptFix,
   unusableTypeScriptReason,
 } from './project-typescript.mjs';
 import {keepSourceFiles} from './source-file-cache.mjs';
@@ -99,8 +99,15 @@ import {compareText} from '../text/compare-text.mjs';
 
 const NOT_CHECKED = 'so docs were not checked against the authoring types.';
 
-/** The line both surfaces print when the compiler is missing. */
-export const DOC_TYPES_TYPESCRIPT_MISSING_REASON = `TypeScript is not installed in this project, ${NOT_CHECKED} ${TYPESCRIPT_FIX}`;
+/**
+ * The line both surfaces print when the compiler is missing, naming the
+ * install step with the project's package manager.
+ * @param {string} [dir]
+ * @returns {string}
+ */
+export function docTypesTypeScriptMissingReason(dir) {
+  return `TypeScript is not installed in this project, ${NOT_CHECKED} ${typescriptFix(dir)}`;
+}
 
 /**
  * The line in a folder outside any package, where no project install step
@@ -976,6 +983,7 @@ export async function checkDocTypes(files, options) {
   if (files.length === 0) {
     return {status: 'checked', docs: 0, findings: [], unchecked: []};
   }
+  const projectDir = resolveFrom.find(Boolean) || packageDir;
   const compiler = resolveProjectTypeScript(resolveFrom);
   if (!compiler?.ts) {
     return {
@@ -983,10 +991,11 @@ export async function checkDocTypes(files, options) {
       reason: compiler
         ? unusableTypeScriptReason(compiler.version, 'docs were not checked', {
             here: outsideAnyPackage,
+            dir: projectDir,
           })
         : outsideAnyPackage
           ? DOC_TYPES_TYPESCRIPT_MISSING_HERE
-          : DOC_TYPES_TYPESCRIPT_MISSING_REASON,
+          : docTypesTypeScriptMissingReason(projectDir),
       docs: 0,
       findings: [],
       unchecked: [],
@@ -1003,7 +1012,7 @@ export async function checkDocTypes(files, options) {
   if (major < needMajor || (major === needMajor && minor < needMinor)) {
     return {
       status: 'skipped',
-      reason: `TypeScript ${version} cannot check ${hasJs ? 'a JavaScript doc' : 'a doc'} against its type (that needs TypeScript ${needMajor}.${needMinor} or later), so docs were not checked.${outsideAnyPackage ? '' : ` ${TYPESCRIPT_FIX}`}`,
+      reason: `TypeScript ${version} cannot check ${hasJs ? 'a JavaScript doc' : 'a doc'} against its type (that needs TypeScript ${needMajor}.${needMinor} or later), so docs were not checked.${outsideAnyPackage ? '' : ` ${typescriptFix(projectDir)}`}`,
       docs: 0,
       findings: [],
       unchecked: [],

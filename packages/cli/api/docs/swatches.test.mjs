@@ -75,7 +75,7 @@ const SWATCHES_AS_VALUES = [
     headers: ['Element', 'Dark mode'],
     rows: [
       ['Grid lines', '#FFFFFF1A'],
-      ['Bars', '#F2F4F6 Fill, #FFFFFF1A outline'],
+      ['Bars', '#E2E2E2 Fill, #FFFFFF1A outline'],
     ],
   },
   {
@@ -202,7 +202,7 @@ describe('a default read', () => {
       const text = await runCli(['docs', 'swatch-guide', '--full'], tmpDir);
       expect(text.status).toBe(0);
       expect(text.stdout).toContain('Text is #000000 on light.');
-      expect(text.stdout).toContain('#F2F4F6 Fill, #FFFFFF1A outline');
+      expect(text.stdout).toContain('#E2E2E2 Fill, #FFFFFF1A outline');
       expect(text.stdout).not.toContain('{@swatch --color-data-gray-1');
       const json = await runCli(['docs', 'swatch-guide', '--json'], tmpDir);
       expect(json.status).toBe(0);
@@ -422,13 +422,13 @@ const SEARCHED = {
 };
 
 describe('search', () => {
-  // Search reads `#F2F4F6` typed with its `#` the same way whether a doc
+  // Search reads `#E2E2E2` typed with its `#` the same way whether a doc
   // writes the value or a tag stands for it, so each query is the hex.
   for (const [place, query] of [
-    ['prose', 'FDF6BA'],
-    ['a list item', '8494A3'],
-    ['a table cell', 'F2F4F6'],
-    ['a table header', 'B3B0FE'],
+    ['prose', 'FFE193'],
+    ['a list item', '848484'],
+    ['a table cell', 'E2E2E2'],
+    ['a table header', 'E496F6'],
   ]) {
     it(
       `finds a section by the value a tag in ${place} stands for`,
@@ -789,7 +789,7 @@ describe('a tag beside an image', () => {
       scaffold({'@cli-stand-in/kit': {'swatch-pictured.doc.mjs': PICTURED}});
       expect((await read('swatch-pictured', 'colors')).content).toEqual([
         {type: 'prose', text: 'Image: Grid lines behind four bars.'},
-        {type: 'prose', text: 'Grid lines are #FFFFFF1A, bars #0171E3.'},
+        {type: 'prose', text: 'Grid lines are #FFFFFF1A, bars #1E81F0.'},
         {
           type: 'list',
           style: 'do',
@@ -800,7 +800,7 @@ describe('a tag beside an image', () => {
         .content;
       expect(kept[0]).toMatchObject({
         type: 'image',
-        caption: 'Grid lines are #FFFFFF1A, bars #0171E3.',
+        caption: 'Grid lines are #FFFFFF1A, bars #1E81F0.',
       });
       expect(kept[1].items[0]).toMatchObject({text: 'Draw text in #000000.'});
     },
@@ -831,7 +831,7 @@ describe('a tag beside an image', () => {
     'is found by its value in a caption',
     async () => {
       scaffold({'@cli-stand-in/kit': {'swatch-pictured.doc.mjs': PICTURED}});
-      const found = await search('0171E3', {cwd: tmpDir, type: 'doc'});
+      const found = await search('1E81F0', {cwd: tmpDir, type: 'doc'});
       expect(JSON.stringify(found)).toContain('swatch-pictured');
     },
     SLOW,

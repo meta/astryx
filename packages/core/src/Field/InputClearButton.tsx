@@ -62,6 +62,14 @@ const styles = stylex.create({
       clipPath: 'var(--_input-clear-target-hole)',
     },
   },
+  // Button's icon box takes no pointer events. This wrapper gives them back to
+  // the glyph, so a theme's glyph hover applies. It has `display: contents`,
+  // so the glyph keeps its layout and classes. The glyph is always `close`,
+  // so no state change replaces it.
+  glyphPointer: {
+    display: 'contents',
+    pointerEvents: 'auto',
+  },
 });
 
 export interface InputClearButtonProps {
@@ -121,16 +129,18 @@ function renderInputClearButton({
         tooltip={tooltip}
         className={buttonTargetClassName}
         icon={
-          <Icon
-            icon="close"
-            size="sm"
-            color="secondary"
-            className={
-              iconClassName != null
-                ? `${iconTargetClassName} ${iconClassName}`
-                : iconTargetClassName
-            }
-          />
+          <span {...stylex.props(styles.glyphPointer)}>
+            <Icon
+              icon="close"
+              size="sm"
+              color="secondary"
+              className={
+                iconClassName != null
+                  ? `${iconTargetClassName} ${iconClassName}`
+                  : iconTargetClassName
+              }
+            />
+          </span>
         }
         onPointerDown={e => {
           // WebKit drops the click of a touch whose pointerdown is cancelled.

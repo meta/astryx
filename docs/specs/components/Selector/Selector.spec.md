@@ -35,7 +35,21 @@ architecture:
     architecture:public-component-api,
   ]
 contributing: []
-system_specs: [spec:AST-004/DEC-1, spec:AST-011/DEC-1, spec:AST-055]
+system_specs:
+  [
+    spec:AST-004/DEC-1,
+    spec:AST-011/DEC-1,
+    spec:AST-055,
+    spec:AST-055/AR3,
+    spec:AST-058/FR9,
+    spec:AST-075/DEC-2,
+    spec:AST-075/OQ2,
+    spec:AST-086/FR8,
+    spec:AST-056/AR1,
+    spec:AST-085/FR2,
+    spec:AST-085/FR1,
+    spec:AST-085/FR3,
+  ]
 ---
 
 # Selector component contract

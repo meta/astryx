@@ -162,7 +162,7 @@ export type TimeInputHourFormat = '12h' | '24h';
 /** @deprecated Use {@link TimeInputPresentation} via the `presentation` prop. */
 export type TimeInputNativePicker = 'touch' | 'always' | 'never';
 
-/** Which surface TimeInput uses for time selection (`spec:AST-043` FR1). */
+/** Which surface TimeInput uses for time selection. */
 export type TimeInputPresentation = InputPresentation;
 
 // Re-export shared types for convenience
@@ -354,10 +354,10 @@ export interface TimeInputProps extends Omit<
   placeholder?: string;
 
   /**
-   * The size of the input.
-   * - 'sm': Compact size (18px height)
-   * - 'md': Default size (26px height)
-   * @default 'md'
+   * The size of the input. The field height follows the theme's element-size
+   * token for the chosen size (`--size-element-sm`, `--size-element-md`, or
+   * `--size-element-lg`).
+   * @default the surrounding SizeProvider size, else 'md'
    */
   size?: TimeInputSize;
 
@@ -370,7 +370,10 @@ export interface TimeInputProps extends Omit<
    * control outside `min` or `max`, the field shows its own error message in
    * place of `status`. An `error` status with a message shows instead, and
    * the rejection is still announced. A `warning` or `success` status never
-   * replaces a rejection.
+   * replaces a rejection. Inside an InputGroup, the field's own error message
+   * shows below the group, as the group's status, unless the group has an `error`
+   * status with a message or an earlier field of the group already shows its
+   * rejection there.
    */
   status?: InputStatus;
 
@@ -552,8 +555,7 @@ function TimeField({
   const [, startTransition] = useTransition();
   const [optimisticValue, setOptimisticValue] = useOptimistic(value);
   const isBusy = isLoading || optimisticValue !== value;
-  // The busy Spinner is decorative; this control announces its busy start
-  // (spec:AST-086 FR8).
+  // The busy Spinner is decorative; this control announces its busy start.
   useBusyAnnouncement(isBusy, t('@astryx.spinner.loading'), containerRef);
 
   // In grouped mode the status message renders as a visually-hidden node that
@@ -573,10 +575,10 @@ function TimeField({
     }
   }, [announce, inputGroup, status?.message, status?.type]);
 
-  // A disabled field never renders native `disabled` (spec:AST-085 FR1): the
-  // input stays focusable via aria-disabled, and readOnly plus the value
-  // mutation guards block typing. The disabled-reason tooltip's listeners
-  // attach to the input container.
+  // A disabled field never renders native `disabled`: the input stays focusable
+  // via aria-disabled, and readOnly plus the value mutation guards block
+  // typing. The disabled-reason tooltip's listeners attach to the input
+  // container.
   const showsDisabledMessage = isDisabled && !!disabledMessage;
   const disabledMessageTooltip = useTooltip({
     placement: 'above',
@@ -620,7 +622,9 @@ function TimeField({
     inputLabelID,
     [
       description ? descriptionID : null,
-      statusVariant !== 'tooltip' && fieldStatus?.message
+      // Inside an InputGroup the hidden status node renders for every status
+      // variant, so it always describes the control.
+      (inputGroup || statusVariant !== 'tooltip') && fieldStatus?.message
         ? statusMessageID
         : null,
       // The tooltip variant renders no message box; describe the input by the
@@ -670,15 +674,15 @@ function TimeField({
       : '';
   }, [pendingInput, optimisticValue, formatDisplayTime, hasSeconds]);
 
-  // Placeholder that shows format hint when focused and empty
+  // A disabled field keeps its placeholder, because it takes no typing.
   const displayPlaceholder = useMemo(() => {
-    if (isFocused && !displayValue) {
+    if (isFocused && !isDisabled && !displayValue) {
       return hourFormat === '12h'
         ? t('@astryx.dateTimeInput.timeHint12h')
         : t('@astryx.dateTimeInput.timeHint24h');
     }
     return placeholder;
-  }, [isFocused, displayValue, hourFormat, placeholder, t]);
+  }, [isFocused, isDisabled, displayValue, hourFormat, placeholder, t]);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const time = typedTime.handleChange(e.target.value);
@@ -687,16 +691,9 @@ function TimeField({
     }
   };
 
-  // Handle focus
   const handleFocus = useCallback(() => {
-    // A disabled input stays focusable (via aria-disabled) so its reason is
-    // discoverable, but it must not present editing affordances — keep the
-    // static placeholder rather than swapping in the format hint.
-    if (isDisabled) {
-      return;
-    }
     setIsFocused(true);
-  }, [isDisabled]);
+  }, []);
 
   // Blur commits the draft; a rejected draft stays in the field.
   const handleBlur = (_e: FocusEvent<HTMLInputElement>) => {
@@ -884,6 +881,7 @@ function TimeField({
           onRejectedChange={typedTime.setSurfaceRejected}
           onCommit={typedTime.commitSurface}
           alertMessage={typedTime.alertMessage}
+          alertRef={typedTime.alertRef}
           controlProps={{
             ...restControlProps,
             onFocus: onFocusProp,
@@ -918,7 +916,7 @@ function TimeField({
             aria-disabled={isDisabled ? 'true' : undefined}
             readOnly={isDisabled || undefined}
             // The browser still dispatches a click on an aria-disabled input,
-            // so a caller's onClick is skipped too (spec:AST-085 FR2).
+            // so a caller's onClick is skipped too.
             onClick={isDisabled ? undefined : controlProps.onClick}
             autoFocus={hasAutoFocus}
             data-autofocus={hasAutoFocus || undefined}
@@ -952,10 +950,14 @@ function TimeField({
             />
           )}
           {/*
-              Announces the rejection message that the field status does not
-              announce. The field status announces the rest.
+              Announces the rejection message that no status announces. The field
+              status, or the group status of a grouped field, announces the rest.
             */}
-          <VisuallyHidden as="div" role="alert" aria-live="assertive">
+          <VisuallyHidden
+            as="div"
+            role="alert"
+            aria-live="assertive"
+            ref={typedTime.alertRef}>
             {typedTime.alertMessage}
           </VisuallyHidden>
         </>

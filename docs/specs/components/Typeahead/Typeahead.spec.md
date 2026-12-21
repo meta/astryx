@@ -22,7 +22,13 @@ verified_by:
     scripts/check-knowledge.mjs,
   ]
 modules: []
-families: [family:input-fields, family:overlay-dismissal]
+families:
+  [
+    family:input-fields,
+    family:input-fields/FR7,
+    family:input-fields/FR10,
+    family:overlay-dismissal,
+  ]
 design_specs: []
 architecture:
   [
@@ -31,7 +37,15 @@ architecture:
     architecture:public-component-api,
   ]
 contributing: []
-system_specs: [spec:AST-085]
+system_specs:
+  [
+    spec:AST-020/FR9,
+    spec:AST-056/FR1,
+    spec:AST-085,
+    spec:AST-085/FR1,
+    spec:AST-086/FR8,
+    spec:AST-092/FR4,
+  ]
 ---
 
 # Typeahead component contract

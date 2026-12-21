@@ -92,7 +92,13 @@ describe('spec-only change scope', () => {
         'scripts/vitest-node-durations.json',
         'scripts/vitest-node-durations.min-node.json',
       ],
-      // The recorded interaction test times: planning data the same way.
+      // The recorded UI and interaction test times: planning data the same
+      // way, alone and beside the Node record.
+      ['scripts/vitest-ui-durations.json'],
+      [
+        'scripts/vitest-node-durations.json',
+        'scripts/vitest-ui-durations.json',
+      ],
       ['.github/playwright-leg-durations.json'],
       [
         '.github/playwright-leg-durations.json',
@@ -112,24 +118,26 @@ describe('spec-only change scope', () => {
     }
   });
 
-  it.each([
-    'packages/core/src/Button/Button.tsx',
-    'docs/specs/AST-030/spec.md',
-    'scripts/vitest-node-legs.mjs',
-    '.github/workflows/ci.yml',
-  ])(
-    'runs the recorded Node test times beside %s as today: the full suite',
-    other => {
-      const result = classifyChanges([
-        {filename: 'scripts/vitest-node-durations.json', status: 'M'},
-        {filename: other, status: 'M'},
-      ]);
-      expect(result.specOnly).toBe(false);
-      expect(result.timesOnly).toBe(false);
-      expect(result.fullSuite).toBe(true);
-      expect(result.vitestFullSuite).toBe(true);
-    },
-  );
+  it.each(
+    [
+      'packages/core/src/Button/Button.tsx',
+      'docs/specs/AST-030/spec.md',
+      'scripts/vitest-node-legs.mjs',
+      '.github/workflows/ci.yml',
+    ].flatMap(other => [
+      ['scripts/vitest-node-durations.json', other],
+      ['scripts/vitest-ui-durations.json', other],
+    ]),
+  )('runs %s beside %s as today: the full suite', (record, other) => {
+    const result = classifyChanges([
+      {filename: record, status: 'M'},
+      {filename: other, status: 'M'},
+    ]);
+    expect(result.specOnly).toBe(false);
+    expect(result.timesOnly).toBe(false);
+    expect(result.fullSuite).toBe(true);
+    expect(result.vitestFullSuite).toBe(true);
+  });
 
   it.each([
     'packages/core/src/Button/Button.tsx',
@@ -1093,5 +1101,99 @@ describe('Lab component folders (spec:AST-030 FR26)', () => {
       {patches: {[ROUTES_LOCK]: routePatch}},
     );
     expect(result.labOnly).toBe(false);
+  });
+});
+
+describe('React Native-only change scope', () => {
+  const rn = [
+    'packages/react-native/src/Button/Button.tsx',
+    'packages/react-native/platform/ios/controls/AstryxButtonView.mm',
+    'packages/react-native/package.json',
+    'packages/react-native/react-native.config.js',
+    'packages/react-native-expo/plugin/index.js',
+  ];
+
+  it('is React Native-only when every changed path is in the React Native packages', () => {
+    const result = classifyChanges(rn.map(filename => ({filename})));
+    expect(result).toMatchObject({
+      rnOnly: true,
+      labOnly: false,
+      specOnly: false,
+      docsiteOnly: false,
+      toolingOnly: false,
+      fullSuite: false,
+      vitestFullSuite: false,
+    });
+    expect(result.surfaces).toEqual([
+      'runtime:react-native',
+      'runtime:react-native-expo',
+    ]);
+    expect(result.reason).toBe('only the React Native packages changed');
+  });
+
+  it('stays React Native-only beside its release notes, but a Changeset alone is not', () => {
+    expect(
+      classifyChanges(
+        [...rn, '.changeset/rn-button.md'].map(filename => ({filename})),
+      ).rnOnly,
+    ).toBe(true);
+    expect(
+      classifyChanges([{filename: '.changeset/rn-button.md'}]).rnOnly,
+    ).toBe(false);
+  });
+
+  it('runs full CI for a React Native change beside Core', () => {
+    const result = classifyChanges(
+      [...rn, 'packages/core/src/Button/Button.tsx'].map(filename => ({
+        filename,
+      })),
+    );
+    expect(result.rnOnly).toBe(false);
+    expect(result.fullSuite).toBe(true);
+  });
+
+  it('is neither Lab-only nor React Native-only for a Lab and React Native change', () => {
+    const result = classifyChanges(
+      [...rn, 'packages/lab/src/Tour/Tour.tsx'].map(filename => ({filename})),
+    );
+    expect(result.rnOnly).toBe(false);
+    expect(result.labOnly).toBe(false);
+  });
+
+  it('is not React Native-only beside any other path', () => {
+    for (const other of [
+      '.github/scripts/react-native.sh',
+      '.github/workflows/ci.yml',
+      'pnpm-lock.yaml',
+      'package.json',
+      'eslint.config.mjs',
+      'packages/native/src/index.ts',
+      'packages/react-nativeish/index.ts',
+      'docs/specs/AST-112/spec.md',
+    ]) {
+      expect(
+        classifyChanges([...rn, other].map(filename => ({filename}))).rnOnly,
+        other,
+      ).toBe(false);
+    }
+  });
+
+  it('checks both sides of a rename and is never React Native-only for an incomplete or empty list', () => {
+    expect(
+      classifyChanges([
+        {
+          filename: 'packages/react-native/src/Tour/Tour.tsx',
+          previous_filename: 'packages/core/src/Tour/Tour.tsx',
+          status: 'R100',
+        },
+      ]).rnOnly,
+    ).toBe(false);
+    expect(
+      classifyChanges(
+        rn.map(filename => ({filename})),
+        {expectedCount: rn.length + 1},
+      ).rnOnly,
+    ).toBe(false);
+    expect(classifyChanges([]).rnOnly).toBe(false);
   });
 });

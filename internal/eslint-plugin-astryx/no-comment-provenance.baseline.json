@@ -947,15 +947,6 @@
     "spec:AST-105"
   ],
   "packages/core/src/Text/text.stylex.ts": ["FR3", "spec quote"],
-  "packages/core/src/TextArea/TextArea.tsx": [
-    "FR2",
-    "FR8",
-    "INV16",
-    "architecture:react-component-runtime",
-    "spec:AST-085",
-    "spec:AST-085",
-    "spec:AST-086"
-  ],
   "packages/core/src/TextInput/TextInput.tsx": [
     "#6082",
     "FR2",
@@ -1260,7 +1251,6 @@
     "FR2",
     "FR2",
     "FR2",
-    "FR2",
     "FR4",
     "FR4",
     "FR4",
@@ -1293,7 +1283,6 @@
     "spec:AST-056",
     "spec:AST-058",
     "spec:AST-059",
-    "spec:AST-085",
     "spec:AST-085",
     "spec:AST-085",
     "spec:AST-085",
@@ -2266,7 +2255,6 @@
     "INV2",
     "INV3"
   ],
-  "packages/lab/src/DiffViewer/DiffViewer.tsx": ["FR13", "FR3", "FR3"],
   "packages/lab/src/LogStream/LogStream.tsx": ["FR3"],
   "packages/lab/src/Sankey/SankeyLabel.tsx": ["#0", "#1"],
   "packages/lab/src/Schedule/MonthlyView.tsx": [
