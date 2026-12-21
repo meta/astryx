@@ -13,29 +13,46 @@
  *   no checkout; nothing from the pull request runs
  *
  * The pattern list has one rule per line: `PATTERNS<TAB><regex>` matches
- * ignoring case, `CASE_PATTERNS<TAB><regex>` matches case. A list with no rule
- * fails the check, so an unset secret never passes a pull request. A CSS hex
- * color (`#D4485150`) is blanked before the scan, so it never reads as an id.
- * The title and body are scanned whole; a file only on the lines it adds.
+ * ignoring case, `CASE_PATTERNS<TAB><regex>` matches case. A list with no such
+ * rule fails the check, so an unset secret never passes a pull request.
+ * `BODY_PATTERNS<TAB><regex>` (case-sensitive) applies to the title and body
+ * only, and `BODY_PROSE_PATTERNS<TAB><regex>` to their prose only: not fenced
+ * or inline code, a URL or a src/href attribute. A CSS hex color (`#D4485150`)
+ * is blanked before the scan, so it never reads as an id. The title and body
+ * are scanned whole; a file only on the lines it adds.
  */
 
 const HEX_COLOR = /#[0-9A-Fa-f]{3,8}(?![0-9A-Za-z_])/g;
 
-/** The rules of a pattern list, in order; throws when it has none. */
+/**
+ * The rules of a pattern list, in order: an array of every-text rules, with
+ * `body` (title and body only) and `prose` (their prose only) arrays on it.
+ * Rule numbers count every line of the list. Throws when it has no
+ * every-text rule.
+ */
 function parsePatterns(text) {
   const rules = [];
+  rules.body = [];
+  rules.prose = [];
+  let number = 0;
   for (const line of String(text ?? '').split(/\r?\n/)) {
-    const match = line.match(/^(PATTERNS|CASE_PATTERNS)\t(.+)$/);
+    const match = line.match(
+      /^(PATTERNS|CASE_PATTERNS|BODY_PATTERNS|BODY_PROSE_PATTERNS)\t(.+)$/,
+    );
     if (!match) continue;
+    number += 1;
     let re;
     try {
       re = new RegExp(match[2], match[1] === 'PATTERNS' ? 'i' : '');
     } catch {
       throw new Error(
-        `pattern ${rules.length + 1} of the pattern list is not a valid regular expression`,
+        `pattern ${number} of the pattern list is not a valid regular expression`,
       );
     }
-    rules.push(re);
+    re.number = number;
+    if (match[1] === 'BODY_PATTERNS') rules.body.push(re);
+    else if (match[1] === 'BODY_PROSE_PATTERNS') rules.prose.push(re);
+    else rules.push(re);
   }
   if (rules.length === 0) {
     throw new Error(
@@ -43,6 +60,39 @@ function parsePatterns(text) {
     );
   }
   return rules;
+}
+
+/**
+ * Text with its fenced and inline code, URLs and src/href attributes blanked,
+ * line for line, so a prose rule never reads a fixture or a link.
+ */
+function proseOf(text) {
+  let fenced = false;
+  return String(text ?? '')
+    .split(/\r?\n/)
+    .map(line => {
+      if (/^\s*(```|~~~)/.test(line)) {
+        fenced = !fenced;
+        return '';
+      }
+      if (fenced) return '';
+      return line
+        .replace(/`[^`]*`/g, '')
+        .replace(/https?:\/\/[^\s)>"']+/g, '')
+        .replace(/(src|href)=("[^"]*"|'[^']*')/g, '');
+    })
+    .join('\n');
+}
+
+/** The title or body's hits: every-text, body and prose rules. */
+function scanBodyText(text, rules) {
+  const all = rules.body ?? [];
+  const prose = rules.prose ?? [];
+  return [
+    ...scanText(text, rules),
+    ...scanText(text, all),
+    ...scanText(proseOf(text), prose),
+  ];
 }
 
 /**
@@ -60,7 +110,7 @@ function scanText(text, rules, firstLine = 1) {
       if (match && match[0].length > 0) {
         hits.push({
           line: firstLine + index,
-          rule: rule + 1,
+          rule: re.number ?? rule + 1,
           length: match[0].length,
         });
       }
@@ -116,10 +166,10 @@ async function scanPullRequest({
     );
   }
   const findings = [];
-  for (const hit of scanText(title, rules)) {
+  for (const hit of scanBodyText(title, rules)) {
     findings.push({where: 'title', rule: hit.rule, length: hit.length});
   }
-  for (const hit of scanText(body, rules)) {
+  for (const hit of scanBodyText(body, rules)) {
     findings.push({where: 'body', ...hit});
   }
   for (const file of files) {
@@ -218,6 +268,7 @@ module.exports = {
   checkPullRequest,
   formatFinding,
   parsePatterns,
+  proseOf,
   scanPullRequest,
   scanText,
   textOrNull,

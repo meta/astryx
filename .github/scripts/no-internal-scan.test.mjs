@@ -30,7 +30,12 @@ const PATTERNS = [
   'PATTERNS\tprivate-tool',
   'CASE_PATTERNS\tZQ[0-9]{6,8}\\b',
   'CASE_PATTERNS\tAB[0-9]{6}\\b',
+  // Title and body only, then their prose only (rules 5 and 6).
+  'BODY_PATTERNS\t\\bsession [0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\b',
+  'BODY_PROSE_PATTERNS\t\\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\b',
 ].join('\n');
+// A made-up id in the session-id shape.
+const ID = '1b2c3d4e-5f60-4a7b-8c9d-0e1f2a3b4c5d';
 const HEAD = 'a'.repeat(40);
 
 function patch(lines) {
@@ -153,6 +158,56 @@ describe('the no-internal check', () => {
     expect(scan.scanText('see AB123456', scan.parsePatterns(PATTERNS))).toEqual(
       [{line: 1, rule: 4, length: 8}],
     );
+  });
+
+  it('fails on a session id in the body or title, by its body rule', async () => {
+    const input = stub({
+      title: `fix: from session ${ID}`,
+      body: `Context.\nWorked on in session ${ID}.`,
+    });
+    const findings = await check(input);
+    expect(findings).toEqual(
+      expect.arrayContaining([
+        {where: 'title', rule: 5, length: 44},
+        {where: 'body', line: 2, rule: 5, length: 44},
+      ]),
+    );
+    expect(printed(input.core)).not.toContain(ID);
+  });
+
+  it('fails on a session URL in the body, by the every-text host rule', async () => {
+    const input = stub({
+      body: `See https://secret-host.example/${ID} for the run.`,
+    });
+    expect(await check(input)).toEqual([
+      {where: 'body', line: 1, rule: 1, length: 19},
+    ]);
+  });
+
+  it('fails on a bare id in body prose, and not in code, a URL or an attribute', async () => {
+    expect(
+      await check(stub({body: `Picked up where ${ID} left off.`})),
+    ).toEqual([{where: 'body', line: 1, rule: 6, length: 36}]);
+    const quiet = [
+      ['```', `const id = '${ID}';`, '```'].join('\n'),
+      `The fixture \`${ID}\` stays.`,
+      `![shot](https://github.com/user-attachments/assets/${ID})`,
+      `<img src="https://github.com/user-attachments/assets/${ID}">`,
+    ].join('\n');
+    expect(await check(stub({body: quiet}))).toEqual([]);
+  });
+
+  it('never applies a body rule to a file', async () => {
+    const input = stub({
+      files: [
+        {
+          filename: 'docs/fixture.md',
+          status: 'modified',
+          patch: patch([`session ${ID}`, ID]),
+        },
+      ],
+    });
+    expect(await check(input)).toEqual([]);
   });
 
   it('matches case only where the rule says so', () => {

@@ -229,7 +229,17 @@ describe('the install-result workflow', () => {
     expect(workflow.permissions).toEqual({});
     expect(job.permissions).toEqual({contents: 'read'});
     expect(JSON.stringify(workflow)).not.toContain('secrets.');
-    expect(job.name).toBe('install-result');
+    // An unlabelled fork's run reports under a waiting name, so the required
+    // check waits instead of passing on a skip.
+    expect(job.name).toContain(
+      "'install-result (waiting for the ci:run label)' || 'install-result'",
+    );
+    expect(job.steps[0]).toMatchObject({if: "env.WITHHELD != ''"});
+    for (const step of job.steps.slice(1)) {
+      expect(String(step.if), step.name ?? step.uses).toMatch(
+        /^env\.WITHHELD == ''/,
+      );
+    }
   });
 
   it('passes at once without a dependency change, and installs the safe way otherwise', () => {

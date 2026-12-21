@@ -40,6 +40,7 @@ const workflows = fs
 // The jobs that report a required context (build, test, docsite-test, lint).
 const REQUIRED = {
   'ci.yml': ['build', 'docsite-test', 'test'],
+  'install-result.yml': ['install-result'],
   'lint.yml': ['lint'],
 };
 

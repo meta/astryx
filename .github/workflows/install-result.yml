@@ -12,8 +12,10 @@
 #
 # pull_request with a read-only token and no secret: it installs the pull
 # request's dependencies, as every CI install already does. It reads the title
-# and body when it runs, so after the body names a package, re-run the job. Like
-# every pull-request workflow it skips a draft and an unlabelled fork (FR17).
+# and body when it runs, so after the body names a package, re-run the job. A
+# draft runs nothing; an outside contributor's pull request without `ci:run`
+# reports under a waiting name, so a required check waits instead of passing
+# (spec:AST-030 FR7, FR17).
 name: Install result
 
 on:
@@ -29,14 +31,27 @@ concurrency:
 
 jobs:
   install-result:
-    name: install-result
-    if: (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run')))
+    name: ${{ github.event_name == 'pull_request' && !(github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run')) && 'install-result (waiting for the ci:run label)' || 'install-result' }}
+    if: (github.event_name != 'pull_request' || !github.event.pull_request.draft)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
       contents: read
+    env:
+      # Why this run reports no `install-result` check, or empty when it runs.
+      WITHHELD: "${{ github.event_name == 'pull_request' && !(github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run')) && 'Waiting for a maintainer''s ci:run label: an outside contributor''s pull request runs CI once a maintainer adds it (spec:AST-030 FR17).' || '' }}"
     steps:
+      # A run that does not run its check reports this job under another name
+      # (see the job's name), so the required check waits as expected instead
+      # of failing or passing (spec:AST-030 FR7).
+      - name: Say why this run does not report the check
+        if: env.WITHHELD != ''
+        run: |
+          echo "::notice title=Not run::$WITHHELD"
+          echo "$WITHHELD" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Find whether the pull request changes its dependencies
+        if: env.WITHHELD == ''
         id: scope
         env:
           GH_TOKEN: ${{ github.token }}
@@ -61,24 +76,24 @@ jobs:
           mb=$(gh api "repos/$REPO/compare/$BASE_SHA...$HEAD_SHA" --jq '.merge_base_commit.sha')
           echo "merge_base=$mb" >> "$GITHUB_OUTPUT"
 
-      - if: steps.scope.outputs.deps == 'true'
+      - if: env.WITHHELD == '' && steps.scope.outputs.deps == 'true'
         uses: actions/checkout@v7
         with:
           persist-credentials: false
 
-      - if: steps.scope.outputs.deps == 'true'
+      - if: env.WITHHELD == '' && steps.scope.outputs.deps == 'true'
         uses: ./.github/actions/setup
         with:
           install: 'false'
 
-      - if: steps.scope.outputs.deps == 'true'
+      - if: env.WITHHELD == '' && steps.scope.outputs.deps == 'true'
         uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           path: .install-result/head
           persist-credentials: false
 
-      - if: steps.scope.outputs.deps == 'true'
+      - if: env.WITHHELD == '' && steps.scope.outputs.deps == 'true'
         uses: actions/checkout@v7
         with:
           ref: ${{ steps.scope.outputs.merge_base }}
@@ -86,7 +101,7 @@ jobs:
           persist-credentials: false
 
       - name: Install the head and its merge base
-        if: steps.scope.outputs.deps == 'true'
+        if: env.WITHHELD == '' && steps.scope.outputs.deps == 'true'
         run: |
           set -euo pipefail
           for tree in base head; do
@@ -94,7 +109,7 @@ jobs:
           done
 
       - name: Compare the packages that link a command
-        if: steps.scope.outputs.deps == 'true'
+        if: env.WITHHELD == '' && steps.scope.outputs.deps == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
