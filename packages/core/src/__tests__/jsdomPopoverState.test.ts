@@ -141,6 +141,12 @@ describe('jsdom popover state', () => {
     expect(element.matches('.a\\:popover-open:popover-open')).toBe(true);
   });
 
+  it('turns a selector that is not a string into one, as the DOM does', () => {
+    const element = popover('menu');
+    expect(element.matches(null as unknown as string)).toBe(false);
+    expect(document.querySelector(undefined as unknown as string)).toBeNull();
+  });
+
   it('keeps :popover-open inside a quoted attribute value as text', () => {
     const element = popover('menu');
     element.title = 'a:popover-open';

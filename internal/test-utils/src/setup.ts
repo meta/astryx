@@ -119,7 +119,8 @@ const POPOVER_OPEN_PSEUDO_CLASS = /(?<!\\):popover-open(?![\w-])/g;
 const QUOTED_STRING = /("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')/;
 
 function readPopoverOpen(selector: string): string {
-  return selector
+  // The selector methods turn any argument into a string, as a browser does.
+  return String(selector)
     .split(QUOTED_STRING)
     .map((part, index) =>
       index % 2 === 1
