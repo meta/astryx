@@ -26,9 +26,6 @@ const {
 const {
   REVIEW_GATE_CONTEXT,
   SPEC_MIRROR_PREFIX,
-  latestReviewAppState,
-  normalizeReviewApp,
-  readHeadPushedAt,
   SPEC_RECONCILING_PREFIX,
   SPEC_TOO_LARGE_TEXT,
   SPEC_WAITING_TEXT,
@@ -67,7 +64,7 @@ function isCommandComment(eventName, payload) {
   return parseOwnerCommandIntent(payload.comment?.body) !== null;
 }
 
-function isAuthorizedEvent(eventName, payload, owners, reviewApp = '') {
+function isAuthorizedEvent(eventName, payload, owners) {
   if (eventName === 'issue_comment') {
     const login = payload.comment?.user?.login?.toLowerCase();
     return Boolean(
@@ -76,12 +73,7 @@ function isAuthorizedEvent(eventName, payload, owners, reviewApp = '') {
   }
   if (eventName === 'pull_request_review') {
     const login = payload.review?.user?.login?.toLowerCase();
-    // The review app's verdict can decide a design owner's design and theme
-    // records, so its review reconciles too.
-    const app = normalizeReviewApp(reviewApp);
-    const byApp =
-      Boolean(app) && login === app && payload.review?.user?.type === 'Bot';
-    return Boolean(login && (owners.has(login) || byApp));
+    return Boolean(login && owners.has(login));
   }
   return true;
 }
@@ -283,14 +275,7 @@ async function reconcileWithinBudget({
     fs.readFileSync(path.join(workspace, '.github/ENGOWNERS'), 'utf8'),
   );
   const allOwners = new Set([...engineeringOwners, ...designOwners]);
-  if (
-    !isAuthorizedEvent(
-      context.eventName,
-      context.payload,
-      allOwners,
-      env.REVIEW_APP,
-    )
-  ) {
+  if (!isAuthorizedEvent(context.eventName, context.payload, allOwners)) {
     core.info('Ignoring an event from someone outside the eligible owners.');
     return;
   }
@@ -1247,48 +1232,11 @@ async function reconcileWithinBudget({
   const specDecision = requiredGroups.spec
     ? resolveOwnerDecision({...decisionInput, owners: engineeringOwners})
     : {approved: true, owner: null};
-  // A design owner cannot approve their own pull request. When it changes only
-  // the records design owners approve (design and theme, DEC-14), the review
-  // app's latest exact-head approval stands in for that approval. Every other
-  // record keeps DEC-11, and a person's request for changes still holds.
-  const reviewApp = normalizeReviewApp(env.REVIEW_APP);
-  let appApprovedHead = false;
-  if (
-    reviewApp &&
-    scope.complete &&
-    !requiredGroups.spec &&
-    (requiredGroups.design || requiredGroups.theme) &&
-    designOwners.includes(authorLogin)
-  ) {
-    const headPushedAt = await readHeadPushedAt({
-      github,
-      owner,
-      repo,
-      sha: initialHead,
-    });
-    appApprovedHead =
-      latestReviewAppState({
-        reviews,
-        headSha: initialHead,
-        headPushedAt,
-        reviewApp,
-      }) === 'APPROVED';
-  }
-  const orReviewApp = decision =>
-    appApprovedHead &&
-    decision.approved !== true &&
-    !(decision.approved === false && decision.source === 'review')
-      ? {approved: true, owner: reviewApp, source: 'review-app'}
-      : decision;
   const designDecision = requiredGroups.design
-    ? orReviewApp(
-        resolveOwnerDecision({...decisionInput, owners: designApprovers}),
-      )
+    ? resolveOwnerDecision({...decisionInput, owners: designApprovers})
     : {approved: true, owner: null};
   const themeDecision = requiredGroups.theme
-    ? orReviewApp(
-        resolveOwnerDecision({...decisionInput, owners: themeApprovers}),
-      )
+    ? resolveOwnerDecision({...decisionInput, owners: themeApprovers})
     : {approved: true, owner: null};
   const approved =
     specDecision.approved && designDecision.approved && themeDecision.approved;

@@ -1166,10 +1166,6 @@ jobs:
 
       - name: Reconcile owner gate
         uses: actions/github-script@v9
-        env:
-          # The review app's exact-head approval stands in for a design owner's
-          # own approval of their design and theme records.
-          REVIEW_APP: ${{ vars.REVIEW_APP }}
         with:
           retries: 3
           script: |

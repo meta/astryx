@@ -2323,106 +2323,36 @@ describe('the spec change summary', () => {
   });
 });
 
-describe("the review app's approval of a design owner's design records", () => {
+describe("an author's own /approve-spec (DEC-14, DEC-30)", () => {
   const APP = 'astracat-bot[bot]';
-  const appReview = (state, extra = {}) => ({
-    user: {login: APP, type: 'Bot'},
-    state,
-    commit_id: head,
-    submitted_at: '2026-08-30T10:00:00Z',
-    ...extra,
+  const ownCommand = login => ({
+    user: {login},
+    body: `/approve-spec ${head}`,
+    created_at: '2026-08-30T10:05:00Z',
   });
-  async function reconcile(harness, runContext) {
+  async function reconcile(harness, author) {
     await reconcileSpecOwnerGate({
       github: harness.github,
-      context: runContext,
+      context: context({runId: 100n, author}),
       core: harness.core,
       workspace,
       env: {...env, REVIEW_APP: APP},
     });
   }
 
-  it("passes the spec half of a design owner's design record at the app's exact-head approval", async () => {
-    const harness = createDesignHarness({reviews: [appReview('APPROVED')]});
-    await reconcile(harness, context({runId: 100n, author: 'ernestt'}));
-
-    expect(latestGateStatus(harness.state).state).toBe('success');
-    expect(latestReviewGate(harness.state).state).toBe('success');
-  });
-
-  it("reconciles on the app's own review event", async () => {
-    const review = appReview('APPROVED');
-    const harness = createDesignHarness({reviews: [review]});
-    await reconcile(
-      harness,
-      context({
-        runId: 100n,
-        eventName: 'pull_request_review',
-        action: 'submitted',
-        actor: APP,
-        author: 'ernestt',
-        review,
-      }),
-    );
+  it("(a) a design owner's own command approves their design record", async () => {
+    const harness = createDesignHarness({comments: [ownCommand('ernestt')]});
+    await reconcile(harness, 'ernestt');
 
     expect(latestGateStatus(harness.state).state).toBe('success');
   });
 
-  it.each([
-    ['no app review', []],
-    [
-      'a later app request for changes',
-      [
-        appReview('APPROVED'),
-        appReview('CHANGES_REQUESTED', {submitted_at: '2026-08-30T10:05:00Z'}),
-      ],
-    ],
-    ['a dismissed app approval', [appReview('DISMISSED')]],
-    [
-      'an app approval of an older head',
-      [appReview('APPROVED', {commit_id: nextHead})],
-    ],
-    [
-      'an app approval re-bound from before the push',
-      [appReview('APPROVED', {submitted_at: '2026-08-30T09:10:00Z'})],
-    ],
-    [
-      'a lookalike that is not a Bot account',
-      [appReview('APPROVED', {user: {login: APP, type: 'User'}})],
-    ],
-  ])('keeps the design half waiting with %s', async (_, reviews) => {
-    const harness = createDesignHarness({reviews});
-    await reconcile(harness, context({runId: 100n, author: 'ernestt'}));
-
-    expect(latestGateStatus(harness.state)).toMatchObject({
-      state: 'pending',
-      description: 'Mirrors review-required · spec waiting (design)',
-    });
-  });
-
-  it("does not outrank a design owner's request for changes", async () => {
-    const harness = createDesignHarness({
-      reviews: [
-        appReview('APPROVED'),
-        {
-          user: {login: 'kentonquatman'},
-          state: 'CHANGES_REQUESTED',
-          commit_id: head,
-          submitted_at: '2026-08-30T10:02:00Z',
-        },
-      ],
-    });
-    await reconcile(harness, context({runId: 100n, author: 'ernestt'}));
-
-    expect(latestGateStatus(harness.state).state).toBe('pending');
-  });
-
-  it('keeps DEC-11 for an architecture record with the same approval', async () => {
+  it("a design owner's own command does not approve their architecture record (the spec group)", async () => {
     const harness = createHarness({
       author: 'ernestt',
-      reviews: [appReview('APPROVED')],
+      comments: [ownCommand('ernestt')],
     });
-    await reconcile(harness, context({runId: 100n, author: 'ernestt'}));
+    await reconcile(harness, 'ernestt');
 
     expect(latestGateStatus(harness.state)).toMatchObject({
       state: 'pending',
@@ -2430,19 +2360,48 @@ describe("the review app's approval of a design owner's design records", () => {
     });
   });
 
-  it.each([
-    ['an engineering owner', 'imdreamrunner'],
-    ['a contributor', 'outside-contributor'],
-  ])(
-    'leaves %s author unchanged: the app does not approve their design record',
-    async (_, author) => {
-      const harness = createDesignHarness({
-        author,
-        reviews: [appReview('APPROVED')],
-      });
-      await reconcile(harness, context({runId: 100n, author}));
+  it("(b) an engineering owner's own command approves their architecture record, as DEC-14 says today", async () => {
+    const harness = createHarness({
+      author: 'imdreamrunner',
+      comments: [ownCommand('imdreamrunner')],
+    });
+    await reconcile(harness, 'imdreamrunner');
 
-      expect(latestGateStatus(harness.state).state).toBe('pending');
-    },
-  );
+    expect(latestGateStatus(harness.state).state).toBe('success');
+  });
+
+  it("an author's own approving review never counts", async () => {
+    const harness = createDesignHarness({
+      reviews: [
+        {
+          user: {login: 'ernestt'},
+          state: 'APPROVED',
+          commit_id: head,
+          submitted_at: '2026-08-30T10:00:00Z',
+        },
+      ],
+    });
+    await reconcile(harness, 'ernestt');
+
+    expect(latestGateStatus(harness.state).state).toBe('pending');
+  });
+
+  it("the review app's approval never approves a record, a design owner's design record included", async () => {
+    const harness = createDesignHarness({
+      reviews: [
+        {
+          user: {login: APP, type: 'Bot'},
+          state: 'APPROVED',
+          commit_id: head,
+          submitted_at: '2026-08-30T10:00:00Z',
+        },
+      ],
+    });
+    await reconcile(harness, 'ernestt');
+
+    expect(latestGateStatus(harness.state)).toMatchObject({
+      state: 'pending',
+      description: 'Mirrors review-required · spec waiting (design)',
+    });
+  });
 });

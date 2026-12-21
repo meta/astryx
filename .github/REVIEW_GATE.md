@@ -68,13 +68,12 @@ family, design, or system spec needs a spec owner's approval of its content
 (`architecture:knowledge-contracts` DEC-14), which `review-required` carries
 after code review: `pending`, never red, with `⏳ Waiting for human spec
 approval: …` naming who can approve. ENGOWNERS approve every record kind;
-design and theme records also accept DESIGNOWNERS. A design owner cannot
-approve their own pull request, so when a design owner's pull request changes
-only design and theme records, the review app's latest approval of the exact
-head stands in for that approval. A later request for changes or dismissal
-from the app, or a new commit, withdraws it, and a person's request for
-changes still holds. Every other record still needs an owner other than the
-author (`architecture:knowledge-contracts` DEC-11). Approve with
+design and theme records also accept DESIGNOWNERS. A design owner approves
+their own pull request's design and theme records with their own
+`/approve-spec <full-sha>` comment; it never approves another record kind
+(`architecture:knowledge-contracts` DEC-14, DEC-30). The review app's approval
+never approves a record. An author's own approving review never counts.
+Approve with
 `/approve-spec <full-sha>` at the start of a comment (the trigger matches the
 raw body) or a non-author review; `/revoke-spec` withdraws. The gate's details
 give the command to copy and why an approval no longer counts; it posts no
