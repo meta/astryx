@@ -123,7 +123,10 @@ internal class MainWindowEscapeKeyTest {
 
   /** One press of [keyCode] (down then up) through the input dispatcher, then time for every path it starts to finish. */
   private fun press(keyCode: Int) {
-    instrumentation.sendKeyDownUpSync(keyCode)
+    // One press as a keyboard sends it: the DOWN and the UP share a down time (sendKeyDownUpSync stamps each with its own).
+    val down = SystemClock.uptimeMillis()
+    instrumentation.sendKeySync(KeyEvent(down, down, KeyEvent.ACTION_DOWN, keyCode, 0))
+    instrumentation.sendKeySync(KeyEvent(down, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, keyCode, 0))
     instrumentation.waitForIdleSync()
     SystemClock.sleep(500)
     instrumentation.waitForIdleSync()
