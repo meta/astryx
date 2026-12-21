@@ -52,6 +52,10 @@ internal class MainWindowEscapeKeyTest {
     instrumentation.runOnMainSync {
       val content = FrameLayout(activity)
       val edit = EditText(activity)
+      // Not focusable until the field case: a focused EditText takes Escape's DOWN itself (then the activity hears only
+      // the UP, which is not its press), and the other cases need the press to reach the activity.
+      edit.isFocusable = false
+      edit.isFocusableInTouchMode = false
       edit.setOnKeyListener { _, keyCode, event ->
         if (keyCode == KeyEvent.KEYCODE_ESCAPE && edit.tag == HANDLES_ESCAPE) {
           if (event.action == KeyEvent.ACTION_UP) fieldEscapes++
@@ -173,6 +177,8 @@ internal class MainWindowEscapeKeyTest {
   fun aFocusedFieldThatHandlesEscapeKeepsIt() {
     instrumentation.runOnMainSync {
       field?.tag = HANDLES_ESCAPE
+      field?.isFocusable = true
+      field?.isFocusableInTouchMode = true
       field?.requestFocus()
     }
     instrumentation.waitForIdleSync()
