@@ -410,9 +410,27 @@ describe('Item', () => {
     expect(followed.mock.calls[2][0].ctrlKey).toBe(true);
   });
 
-  it('does nothing for a mouse click inside a List link row’s box but outside its anchor', () => {
-    const {followed, row} = linkRow();
+  it('with a mouse, follows a List link row’s link on a click in its padding or its end content', () => {
+    const {followed, row} = linkRow(<span data-testid="count">3</span>);
     fireEvent.click(row, {clientX: 4, clientY: 30, detail: 1});
+    expect(followed).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByTestId('count'), {detail: 1});
+    expect(followed).toHaveBeenCalledTimes(2);
+    // Modifier keys carry over, as on the label.
+    fireEvent.click(row, {clientX: 4, clientY: 30, detail: 1, metaKey: true});
+    expect(followed).toHaveBeenCalledTimes(3);
+    expect(followed.mock.calls[2][0].metaKey).toBe(true);
+  });
+
+  it('with a mouse, leaves a click on a control in a List link row’s end content to that control', () => {
+    const control = vi.fn();
+    const {followed} = linkRow(
+      <span role="button" tabIndex={0} onClick={control}>
+        More
+      </span>,
+    );
+    fireEvent.click(screen.getByRole('button', {name: 'More'}), {detail: 1});
+    expect(control).toHaveBeenCalledTimes(1);
     expect(followed).not.toHaveBeenCalled();
   });
 
@@ -432,23 +450,19 @@ describe('Item', () => {
     }
   }
 
-  it('decides a tap in a List link row’s own padding by the primary pointer, not the pointer that made it', () => {
+  it('follows a List link row’s link on a tap in its own padding under either primary pointer', () => {
     const {followed, row} = linkRow();
-    // A fine primary pointer keeps the anchor as the target: a finger's tap in
-    // the padding (a touch screen beside a mouse) does nothing.
     withPrimaryPointer(false, () => {
       fireEvent.pointerDown(row, {pointerType: 'touch'});
       fireEvent.click(row, {clientX: 4, clientY: 30, detail: 1});
     });
-    expect(followed).not.toHaveBeenCalled();
-    // Under a coarse primary pointer the padding is part of the row's
-    // target, whatever pointer made the click (WebKit reports a finger's
-    // click as `mouse`).
+    expect(followed).toHaveBeenCalledTimes(1);
+    // WebKit reports a finger's click as `mouse`.
     withPrimaryPointer(true, () => {
       fireEvent.pointerDown(row, {pointerType: 'mouse'});
       fireEvent.click(row, {clientX: 4, clientY: 30, detail: 1});
     });
-    expect(followed).toHaveBeenCalledTimes(1);
+    expect(followed).toHaveBeenCalledTimes(2);
   });
 
   it('keeps a standalone link Item to its anchor under a finger: a tap in its padding or past its box does nothing', () => {
@@ -529,7 +543,7 @@ describe('Item', () => {
     }
   });
 
-  it('with a mouse, leaves a click in a List link row’s padding to a clickable container around it', () => {
+  it('with a mouse, gives a click in a List link row’s padding to the row, not to a clickable container around it', () => {
     const cardClick = vi.fn();
     function Card({children}: {children: ReactNode}) {
       const cardRef = useRef<HTMLDivElement | null>(null);
@@ -560,12 +574,12 @@ describe('Item', () => {
     withPrimaryPointer(false, () => {
       fireEvent.click(row, {clientX: 4, clientY: 30, detail: 1});
     });
-    expect(followed).not.toHaveBeenCalled();
-    expect(cardClick).toHaveBeenCalledTimes(1);
-    expect(row).not.toHaveAttribute('data-pressable-container');
+    expect(followed).toHaveBeenCalledTimes(1);
+    expect(cardClick).not.toHaveBeenCalled();
+    expect(row).toHaveAttribute('data-pressable-container', 'true');
   });
 
-  it('keeps a List link row unmarked after its Activity hides and shows, so a mouse click in its padding still reaches the card around it', () => {
+  it('keeps a List link row marked after its Activity hides and shows, so a click in its padding stays the row’s, not the card’s around it', () => {
     const cardClick = vi.fn();
     function Card({hidden}: {hidden: boolean}) {
       const cardRef = useRef<HTMLDivElement | null>(null);
@@ -598,12 +612,12 @@ describe('Item', () => {
     expect(followed).toHaveBeenCalledTimes(1);
     rerender(<Card hidden />);
     rerender(<Card hidden={false} />);
-    expect(row).not.toHaveAttribute('data-pressable-container');
+    expect(row).toHaveAttribute('data-pressable-container', 'true');
     withPrimaryPointer(false, () => {
       fireEvent.click(row, {clientX: 4, clientY: 30, detail: 1});
     });
-    expect(cardClick).toHaveBeenCalledTimes(1);
-    expect(followed).toHaveBeenCalledTimes(1);
+    expect(cardClick).not.toHaveBeenCalled();
+    expect(followed).toHaveBeenCalledTimes(2);
   });
 
   it('does nothing for a click with no pointer behind it', () => {
