@@ -713,6 +713,29 @@ describe('ChatMessageList', () => {
     expect(calls).toEqual([]);
   });
 
+  it('keyboard focus resting on a tall newest row: a scroll with no drag that leaves part of the row on screen (its top above the frame) keeps following', () => {
+    const view = (texts: string[]) => (
+      <ChatMessageList>
+        {texts.map((text, i) => (
+          <Row key={i} id={String(i)} text={text} />
+        ))}
+      </ChatMessageList>
+    );
+    const {tree, list, calls} = mountList(view(['a', 'b', 'c']));
+    reveal(list);
+    // The newest row is 700 pt tall: its top at 300, taller than the 500 pt frame.
+    sizeCells(tree, [200, 100, 700]);
+    ownScroll(list(), 500);
+    act(() => list().props.onFocus({nativeEvent: {}}));
+    focusCell(tree, 'newest');
+    // Up by 150 with no drag: the frame shows 350 to 850, the row's top is above it, the row is still on screen.
+    ownScroll(list(), 350);
+    calls.length = 0;
+    act(() => tree.update(themedElement(view(['a', 'b', 'c', 'd']))));
+    contentSized(list(), 1100);
+    expect(calls).toEqual([{offset: 600, animated: true}]);
+  });
+
   it('keyboard focus on a row that is not the newest, after a walk up, keeps following off', () => {
     const view = (texts: string[]) => (
       <ChatMessageList>

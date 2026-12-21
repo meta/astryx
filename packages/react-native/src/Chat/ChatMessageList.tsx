@@ -34,9 +34,10 @@
  *     scrolling by the same delta, without animation, in the layout pass that reported it.
  *   - Only the reader moves the "at the latest" state: it changes on user drags and their momentum (and a status-bar
  *     tap, which scrolls to the top), and on the scrolls keyboard focus makes while it is on a view in the list (a Tab
- *     walk up the thread stops following). Keyboard focus on the newest row is at the latest: a walk back down to it
- *     follows again, wherever the focus scroll stops. It never changes on the list's own scrolls (an append, a stream
- *     step, an inset delta), so following never switches itself off.
+ *     walk up the thread stops following). Keyboard focus landing on the newest row turns following on, wherever its
+ *     focus scroll stops (a walk back down). While the focus stays there, a scroll with no drag (a wheel, a trackpad)
+ *     keeps it on only while any of that row is on screen. It never changes on the list's own scrolls (an append, a
+ *     stream step, an inset delta), so following never switches itself off.
  *   - The reader's scroll is never interrupted: while a finger is on the list or the fling it let go with is moving, no
  *     follow scrolls (a size report, a frame or dock change, its settle); a follow passed over is made once the scroll
  *     rests, if the reader is still at the latest. Scrolling commits nothing in React per frame: the short thread's
@@ -492,10 +493,8 @@ export function ChatMessageList({
     setWindowed(true);
   }, []);
   const lastOffset = React.useRef<number | null>(null);
-  // Whether a scroll event belongs to the list's own scroll to the end. An animated follow sends an event per frame
-  // short of the end. The scroll is done when an event reaches the end or the time is over.
-  // Whether the newest row's top is on screen. A wheel or trackpad scroll sends no drag and keeps the focus on the row:
-  // once that row leaves the screen, the reader has scrolled away.
+  // Whether any of the newest row is on screen: its top is above the frame's bottom. A wheel or trackpad scroll sends no
+  // drag and keeps the focus on the row. Once the row leaves the screen, the reader has scrolled away.
   const newestRowInView = React.useCallback(
     (event: NativeScrollEvent): boolean => {
       const rowsMetrics = metrics.current;
@@ -508,6 +507,8 @@ export function ChatMessageList({
     },
     [],
   );
+  // Whether a scroll event belongs to the list's own scroll to the end. An animated follow sends an event per frame
+  // short of the end. The scroll is done when an event reaches the end or the time is over.
   const ownScrollInFlight = React.useCallback((event: NativeScrollEvent) => {
     const at = ownScrollAt.current;
     if (at === null) {
