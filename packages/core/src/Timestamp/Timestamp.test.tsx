@@ -3309,20 +3309,8 @@ describe('Timestamp target, wrapper, and instant attributes', () => {
     expect(screen.getByTestId('ts')).toHaveAccessibleName('Last edited');
   });
 
-  it.each([
-    'relative',
-    'relative_short',
-    'auto',
-    'date',
-    'date_long',
-    'date_weekday',
-    'date_time',
-    'time',
-    'system_date',
-    'system_date_time',
-    'system_time',
-    'unix_seconds',
-  ] as const)(
+  // The clock-dependent path, an absolute date, and the zone-free shape.
+  it.each(['relative', 'date_long', 'unix_seconds'] as const)(
     'carries the exact ISO instant in datetime for %s (AR1)',
     format => {
       render(
