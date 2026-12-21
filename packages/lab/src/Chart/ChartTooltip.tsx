@@ -13,11 +13,15 @@
 
 'use client';
 
-import {useState, useCallback, useRef, type ReactNode} from 'react';
+import {useState, useCallback, useMemo, useRef, type ReactNode} from 'react';
 import {createPortal} from 'react-dom';
 import {useLayer} from '@astryxdesign/core/Layer';
 import {useTranslator} from '@astryxdesign/core/i18n';
 import {useChart} from './ChartContext';
+import {
+  pointerGestureHandlers,
+  type PointerGestureState,
+} from './pointerGesture';
 import {
   isSamePair,
   useChartCells,
@@ -140,7 +144,7 @@ export function ChartTooltip({
   // Screen-space coords for the tooltip popover
   const [tooltipCoords, setTooltipCoords] = useState({x: 0, y: 0});
   const layerContainerRef = useRef<HTMLElement | null>(null);
-  const active = useRef(false);
+  const gestureRef = useRef<PointerGestureState>({active: false});
 
   const layer = useLayer({mode: 'fixed'});
 
@@ -284,45 +288,22 @@ export function ChartTooltip({
   );
 
   // Touch: tap to show, drag to scrub
-  const handlePointerDown = useCallback(
-    (e: React.PointerEvent<SVGRectElement>) => {
-      if (e.pointerType !== 'mouse') {
-        e.preventDefault(); // blocks text selection on touch
-        active.current = true;
-        updateTooltip(e);
-      }
-    },
-    [updateTooltip],
-  );
-
-  // Mouse: hover to show. Touch: drag to scrub (only if active).
-  const handlePointerMove = useCallback(
-    (e: React.PointerEvent<SVGRectElement>) => {
-      if (e.pointerType !== 'mouse' && !active.current) {
-        return;
-      }
-      updateTooltip(e);
-    },
-    [updateTooltip],
-  );
-
-  // Touch: lift to dismiss
-  const handlePointerUp = useCallback(() => {
-    if (active.current) {
-      active.current = false;
-      setHoverState(null);
-      setHoveredCell?.(() => null);
-      layer.hide();
-    }
+  const clearTooltip = useCallback(() => {
+    setHoverState(null);
+    setHoveredCell?.(() => null);
+    layer.hide();
   }, [layer, setHoveredCell]);
 
-  const handlePointerLeave = useCallback(() => {
-    if (!active.current) {
-      setHoverState(null);
-      setHoveredCell?.(() => null);
-      layer.hide();
-    }
-  }, [layer, setHoveredCell]);
+  // Mouse hovers. Touch and pen select from a press, scrub while down, and
+  // clear on lift.
+  const gesture = useMemo(
+    () =>
+      pointerGestureHandlers<React.PointerEvent<SVGRectElement>>(
+        gestureRef.current,
+        {select: updateTooltip, clear: clearTooltip},
+      ),
+    [updateTooltip, clearTooltip],
+  );
 
   // While mounted, this tooltip's handlers set the chart's hovered cell, so
   // the heatmap's own tracking stands down.
@@ -404,11 +385,11 @@ export function ChartTooltip({
           height={height}
           fill="transparent"
           style={{touchAction: 'none'}}
-          onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerUp}
-          onPointerCancel={handlePointerUp}
-          onPointerLeave={handlePointerLeave}
+          onPointerDown={gesture.down}
+          onPointerMove={gesture.move}
+          onPointerUp={gesture.up}
+          onPointerCancel={gesture.up}
+          onPointerLeave={gesture.leave}
         />
 
         {point && !cellSource && (

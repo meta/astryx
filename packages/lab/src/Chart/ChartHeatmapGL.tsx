@@ -17,6 +17,10 @@ import {
   type ChartCellPair,
   type ChartCellSource,
 } from './ChartCellContext';
+import {
+  pointerGestureHandlers,
+  type PointerGestureState,
+} from './pointerGesture';
 import {isBandScale} from './utils';
 import {
   hexToGL,
@@ -120,7 +124,7 @@ export function ChartHeatmapGL({
   const tooltipCountRef = cells?.tooltipCountRef;
   // A touch or pen gesture outlives a data or layout change, which attaches
   // the marker again; ChartTooltip keeps its gesture the same way.
-  const gestureActiveRef = useRef(false);
+  const gestureRef = useRef<PointerGestureState>({active: false});
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const glRef = useRef<WebGLRenderingContext | null>(null);
   const programRef = useRef<WebGLProgram | null>(null);
@@ -246,36 +250,34 @@ export function ChartHeatmapGL({
         setHoveredCell(prev => (isSamePair(prev, pair) ? prev : pair));
       };
       const clear = () => setHoveredCell(() => null);
+      const gesture = pointerGestureHandlers<PointerEvent>(gestureRef.current, {
+        select: hover,
+        clear,
+        canStart: e => {
+          const p = toPlot(e);
+          return (
+            p != null &&
+            p.px >= 0 &&
+            p.px <= width &&
+            p.py >= 0 &&
+            p.py <= height
+          );
+        },
+      });
       const onDown = (e: PointerEvent) => {
-        const p = toPlot(e);
-        const inPlot =
-          p != null &&
-          p.px >= 0 &&
-          p.px <= width &&
-          p.py >= 0 &&
-          p.py <= height;
-        if (!tooltipOwnsHover() && e.pointerType !== 'mouse' && inPlot) {
-          gestureActiveRef.current = true;
-          hover(e);
+        if (!tooltipOwnsHover()) {
+          gesture.down(e);
         }
       };
       const onMove = (e: PointerEvent) => {
-        if (
-          !tooltipOwnsHover() &&
-          (e.pointerType === 'mouse' || gestureActiveRef.current)
-        ) {
-          hover(e);
+        if (!tooltipOwnsHover()) {
+          gesture.move(e);
         }
       };
-      const onUp = () => {
-        if (gestureActiveRef.current) {
-          gestureActiveRef.current = false;
-          clear();
-        }
-      };
+      const onUp = gesture.up;
       const onLeave = () => {
-        if (!tooltipOwnsHover() && !gestureActiveRef.current) {
-          clear();
+        if (!tooltipOwnsHover()) {
+          gesture.leave();
         }
       };
       svg.addEventListener('pointerdown', onDown);

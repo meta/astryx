@@ -262,6 +262,28 @@ describe('ChartHeatmapGL hover', () => {
     expect(box.y).toBeCloseTo(top + researchB.y, 6);
   });
 
+  it('handles a touch press without a tooltip as the tooltip does', () => {
+    const {container} = renderHeatmap(DATA);
+    const {px, py} = centerOf(drawnBoxes()[2]);
+    const svg = container.querySelector('svg') as SVGSVGElement;
+    let notPrevented = true;
+    act(() => {
+      notPrevented = fireEvent.pointerDown(svg, {
+        clientX: px,
+        clientY: py,
+        pointerType: 'touch',
+      });
+    });
+    // The shared gesture rules block text selection on a press.
+    expect(notPrevented).toBe(false);
+    expect(tints(container)).toHaveLength(1);
+
+    act(() => {
+      fireEvent.pointerUp(svg, {pointerType: 'touch'});
+    });
+    expect(tints(container)).toHaveLength(0);
+  });
+
   it('removes the tint when the pointer leaves the chart', () => {
     const {container} = renderHeatmap(DATA);
     const {px, py} = centerOf(drawnBoxes()[0]);
