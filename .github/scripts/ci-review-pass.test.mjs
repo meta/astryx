@@ -89,8 +89,16 @@ function stubGithub({
   files = [{filename: 'README.md', status: 'modified'}],
   // The checked-in rosters a fork's run reads on the base branch.
   rosters = {},
+  // The pull requests' comments; commentWriteFails makes a write throw.
+  comments = [],
+  commentWriteFails = false,
 }) {
-  const calls = {reRunWorkflow: [], listWorkflowRuns: []};
+  const calls = {
+    reRunWorkflow: [],
+    listWorkflowRuns: [],
+    createComment: [],
+    updateComment: [],
+  };
   const github = {
     paginate: async (method, options) => (await method(options)).data,
     rest: {
@@ -155,6 +163,27 @@ function stubGithub({
       },
       issues: {
         listEvents: async () => ({data: events}),
+        listComments: async () => ({data: comments}),
+        createComment: async ({issue_number, body}) => {
+          if (commentWriteFails)
+            throw new Error('Resource not accessible by integration');
+          calls.createComment.push({issue_number, body});
+          const comment = {
+            id: 900 + comments.length,
+            user: {login: 'github-actions[bot]', type: 'Bot'},
+            body,
+          };
+          comments.push(comment);
+          return {data: comment};
+        },
+        updateComment: async ({comment_id, body}) => {
+          if (commentWriteFails)
+            throw new Error('Resource not accessible by integration');
+          calls.updateComment.push({comment_id, body});
+          const comment = comments.find(item => item.id === comment_id);
+          comment.body = body;
+          return {data: comment};
+        },
       },
       actions: {
         listWorkflowRuns: async options => {
@@ -455,6 +484,111 @@ describe('starting the heavy suites', () => {
     expect(said).toContain(
       "Mark the pull request draft, then ready, to start a fresh run on today's main (no new head, so no new review; a fork head needs its ci:run label first); a push or a main merge also works.",
     );
+  });
+
+  describe('a stale run leaves one note on the pull request', () => {
+    // CI review pass runs on GITHUB_TOKEN, and GitHub starts no workflow run
+    // for an event that token causes, so it cannot start a fresh run itself.
+    // The note names the one action that does, where the author sees it.
+    const sevenHoursOld = '2026-11-17T07:00:00Z';
+    async function startStale({comments = [], runId = 11, ...rest} = {}) {
+      const stub = stubGithub({
+        pulls: [pull(1, 'h1')],
+        runs: [ciRun(runId, 'h1', {created_at: sevenHoursOld})],
+        jobs: {[runId]: deferredJobs},
+        statuses: {h1: passed},
+        comments,
+        ...rest,
+      });
+      const said = await turn.startHeavy({
+        ...REVIEW,
+        ...stub,
+        owner: 'o',
+        repo: 'r',
+        pull: pull(1, 'h1'),
+      });
+      return {stub, said, comments};
+    }
+
+    it('writes one note naming the draft-and-ready action, and re-runs nothing', async () => {
+      const {stub, said} = await startStale();
+
+      expect(stub.calls.reRunWorkflow).toEqual([]);
+      expect(stub.calls.createComment).toHaveLength(1);
+      const [{issue_number: number, body}] = stub.calls.createComment;
+      expect(number).toBe(1);
+      expect(body).toContain('<!-- astryx:heavy-turn-stale run=11 -->');
+      expect(body).toContain('more than 6 hours ago');
+      expect(body).toContain(
+        'mark this pull request as a draft, then ready for review',
+      );
+      expect(said).toMatch(/more than 6 hours ago/);
+      expect(said).toContain('left a note on the pull request');
+    });
+
+    it('writes no second note when the review pass runs again for the same run', async () => {
+      const first = await startStale();
+      const again = await startStale({comments: first.comments});
+
+      expect(again.stub.calls.createComment).toEqual([]);
+      expect(again.stub.calls.updateComment).toEqual([]);
+      expect(again.said).toContain('its note is already on the pull request');
+      expect(first.comments).toHaveLength(1);
+    });
+
+    it('updates its note in place for a newer stale run', async () => {
+      const first = await startStale();
+      const newer = await startStale({comments: first.comments, runId: 12});
+
+      expect(newer.stub.calls.createComment).toEqual([]);
+      expect(newer.stub.calls.updateComment).toHaveLength(1);
+      expect(newer.stub.calls.updateComment[0].comment_id).toBe(900);
+      expect(first.comments).toHaveLength(1);
+      expect(first.comments[0].body).toContain(
+        '<!-- astryx:heavy-turn-stale run=12 -->',
+      );
+    });
+
+    it("ignores the marker in someone else's comment", async () => {
+      const {stub} = await startStale({
+        comments: [
+          {
+            id: 7,
+            user: {login: 'author', type: 'User'},
+            body: '<!-- astryx:heavy-turn-stale run=11 -->',
+          },
+        ],
+      });
+
+      expect(stub.calls.createComment).toHaveLength(1);
+    });
+
+    it('still says why when the note cannot be written', async () => {
+      const {stub, said} = await startStale({commentWriteFails: true});
+
+      expect(stub.calls.reRunWorkflow).toEqual([]);
+      expect(said).toMatch(/more than 6 hours ago/);
+      expect(said).toContain('could not leave a note');
+    });
+
+    it('writes no note for a run under six hours old', async () => {
+      const stub = stubGithub({
+        pulls: [pull(1, 'h1')],
+        runs: [ciRun(11, 'h1')],
+        jobs: {11: deferredJobs},
+        statuses: {h1: passed},
+      });
+      await turn.startHeavy({
+        ...REVIEW,
+        ...stub,
+        owner: 'o',
+        repo: 'r',
+        pull: pull(1, 'h1'),
+      });
+
+      expect(stub.calls.reRunWorkflow).toEqual([11]);
+      expect(stub.calls.createComment).toEqual([]);
+    });
   });
 
   describe('a head a push is about to replace (astryx/push-pending)', () => {
@@ -1085,11 +1219,12 @@ describe('the workflow', () => {
     const job = workflow.jobs.start;
     expect(job['runs-on']).toBe('ubuntu-slim');
     // checks: read lets the review read when the head was pushed.
+    // pull-requests: write leaves the note on a pull request whose run is stale.
     expect(job.permissions).toEqual({
       actions: 'write',
       checks: 'read',
       contents: 'read',
-      'pull-requests': 'read',
+      'pull-requests': 'write',
       statuses: 'read',
     });
     expect(job.if).toContain(
