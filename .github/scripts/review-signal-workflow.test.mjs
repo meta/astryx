@@ -1003,6 +1003,21 @@ describe("a design owner's Core token picks and token defaults (Cindy, 2026-12-2
     },
   );
 
+  it("self-serves a raw value's move to a token, and not the move back", async () => {
+    const rawLines = [...stylexLines];
+    rawLines[4] = "    color: '#666',";
+    const toToken = await run(
+      changeFile(stylexFile, rawLines, 4, 1, [
+        '    color: colorVars.textSecondary,',
+      ]),
+    );
+    expect(lastGate(toToken.mutations).state).toBe('success');
+    const toRaw = await run(
+      changeFile(stylexFile, stylexLines, 4, 1, ["    color: '#666',"]),
+    );
+    expect(lastGate(toRaw.mutations).state).toBe('pending');
+  });
+
   it('(c) keeps a new token key for an engineering owner, even after the app approves', async () => {
     const change = changeFile(tokenFile, tokenLines, 4, 0, [
       "  '--color-accent-strong': 'light-dark(#004BB5, #3D8BFF)',",

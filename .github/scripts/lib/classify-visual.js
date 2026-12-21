@@ -1651,7 +1651,9 @@ function classifyVisualDiff(diffText, opts = {}) {
         rejectAppearance('interaction-affecting style property');
       } else if (isSafeStyleDeclarationLine(content, currentFile)) {
         sawAppearanceDeclaration = true;
-        if (!isTokenStyleDeclarationLine(content)) {
+        // A removed raw value moves toward a token pick, so only the values
+        // a change adds must be picks.
+        if (side === 'added' && !isTokenStyleDeclarationLine(content)) {
           tokenReasons.add('raw style value');
         }
       } else if (isHarmlessStylePunctuation(content)) {
@@ -1734,7 +1736,7 @@ function classifyVisualDiff(diffText, opts = {}) {
     evidence,
     appearanceOnly,
     appearanceReasons: [...appearanceReasons],
-    // A token pick is an appearance-only change whose values are all picks.
+    // A token pick is an appearance-only change whose added values are all picks.
     tokenOnly: appearanceOnly && tokenReasons.size === 0,
     tokenReasons: [...tokenReasons],
     semanticTokenDefinition,

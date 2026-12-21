@@ -362,11 +362,13 @@ describe('classifyVisualDiff', () => {
       expect(result.tokenReasons).toEqual(['raw style value']);
     });
 
-    it('is false when a raw value is replaced, since the removed value is a change too', () => {
-      expect(
-        tokenOnly(['color: colorVars.textSecondary,'], ["color: '#666',"])
-          .tokenOnly,
-      ).toBe(false);
+    it('is true when a raw value becomes a token: only added values must be picks', () => {
+      const result = tokenOnly(
+        ['color: colorVars.textSecondary,'],
+        ["color: '#666',"],
+      );
+      expect(result.appearanceOnly).toBe(true);
+      expect(result.tokenOnly).toBe(true);
     });
 
     it.each([
