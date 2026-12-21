@@ -129,6 +129,10 @@ const APPROVED_IMPLEMENTATION_FILES = [
   // Joins several catalog messages into one locale-correct list (INV8).
   'packages/core/src/i18n/listFormat.ts',
   'packages/charts/src/formatters.ts',
+  // Word boundaries for wrapping category axis labels in scripts written
+  // without spaces, for the provider locale (architecture:internationalization
+  // INV8).
+  'packages/charts/src/internal/wordSegments.ts',
 ];
 
 const APPROVED_TEST_ORACLE_FILES = [

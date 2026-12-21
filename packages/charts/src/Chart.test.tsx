@@ -15,8 +15,16 @@ import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {Profiler, createRef, useLayoutEffect, useState} from 'react';
 import {describe, it, expect, beforeEach, afterEach, vi} from 'vitest';
-import {render, screen, act, within, fireEvent} from '@testing-library/react';
+import {
+  render,
+  screen,
+  act,
+  within,
+  fireEvent,
+  waitFor,
+} from '@testing-library/react';
 import {Chart} from './Chart';
+import {ChartAxis} from './ChartAxis';
 import {observeResize} from '@astryxdesign/core/utils';
 import {useChart} from './ChartContext';
 import {bar, dot, line} from './marks';
@@ -308,6 +316,107 @@ describe('Chart accessible name', () => {
       `Données pour ${label}`,
     );
   });
+});
+
+/**
+ * The direction a browser gives a run of text, by the HTML rules: the nearest
+ * element that sets one decides. `bdi` and `dir="auto"` take the direction of
+ * their text's first strong character; `dir="ltr"` and `dir="rtl"` set it.
+ * Only Latin and Hebrew letters count as strong here, which is enough for
+ * these cases.
+ */
+function textDirection(textElement: Element): 'ltr' | 'rtl' | null {
+  for (let el: Element | null = textElement; el; el = el.parentElement) {
+    const dir = el.getAttribute('dir');
+    if (el.tagName === 'BDI' || dir === 'auto') {
+      const strong = (el.textContent ?? '').match(/[A-Za-z\u0590-\u05FF]/);
+      if (strong) {
+        return /[A-Za-z]/.test(strong[0]) ? 'ltr' : 'rtl';
+      }
+      continue;
+    }
+    if (dir === 'ltr' || dir === 'rtl') {
+      return dir;
+    }
+  }
+  return null;
+}
+
+/** The visible heading text, not the svg's own <title> or <desc>. */
+function headingText(text: string): Element {
+  const run = screen.getAllByText(text).find(el => !el.closest('svg'));
+  if (!run) {
+    throw new Error(`No visible heading text ${text}`);
+  }
+  return run;
+}
+
+/** The element that lays out a heading line: Chart's block around the text. */
+function headingBlock(text: string): Element {
+  const run = headingText(text);
+  const block = run.closest('[class]');
+  if (!block) {
+    throw new Error(`No heading block for ${text}`);
+  }
+  return block;
+}
+
+describe('Chart title and subtitle direction', () => {
+  function renderIn(dir: 'ltr' | 'rtl', title: string, subtitle: string) {
+    render(
+      <div dir={dir}>
+        <Chart
+          data={data}
+          xKey="month"
+          series={[bar('revenue')]}
+          title={title}
+          subtitle={subtitle}
+        />
+      </div>,
+    );
+    reportWidth(600);
+  }
+
+  it('reads an English title and subtitle left to right on a right-to-left page', () => {
+    renderIn('rtl', 'Monthly revenue.', 'Hover or tap a bar.');
+    expect(textDirection(headingText('Monthly revenue.'))).toBe('ltr');
+    expect(textDirection(headingText('Hover or tap a bar.'))).toBe('ltr');
+  });
+
+  it('reads a Hebrew title and subtitle right to left on a right-to-left page', () => {
+    renderIn('rtl', 'הכנסות חודשיות.', 'רחפו מעל עמודה.');
+    expect(textDirection(headingText('הכנסות חודשיות.'))).toBe('rtl');
+    expect(textDirection(headingText('רחפו מעל עמודה.'))).toBe('rtl');
+  });
+
+  it('reads a Hebrew subtitle right to left on a left-to-right page', () => {
+    renderIn('ltr', 'Monthly revenue.', 'רחפו מעל עמודה.');
+    expect(textDirection(headingText('Monthly revenue.'))).toBe('ltr');
+    expect(textDirection(headingText('רחפו מעל עמודה.'))).toBe('rtl');
+  });
+
+  it.each(['ltr', 'rtl'] as const)(
+    'reads a Hebrew subtitle that opens with a Latin word in the %s page direction',
+    dir => {
+      renderIn(dir, 'Monthly revenue.', 'iPhone: מכירות לפי חודש.');
+      expect(textDirection(headingText('iPhone: מכירות לפי חודש.'))).toBe(dir);
+    },
+  );
+
+  // Each row's text reads the other way, so a block that took its text's
+  // direction would fail.
+  it.each([
+    ['ltr', 'הכנסות חודשיות.', 'רחפו מעל עמודה.'],
+    ['rtl', 'Monthly revenue.', 'Hover or tap a bar.'],
+  ] as const)(
+    'keeps the heading blocks in the %s page direction',
+    (dir, title, subtitle) => {
+      renderIn(dir, title, subtitle);
+      for (const text of [title, subtitle]) {
+        expect(textDirection(headingBlock(text))).toBe(dir);
+      }
+    },
+  );
 });
 
 describe('Chart data table fallback', () => {
@@ -938,5 +1047,756 @@ describe('Chart tooltip slot', () => {
     );
     reportWidth(600);
     expect(document.querySelector('[role="tooltip"]')).not.toBeNull();
+  });
+});
+
+describe('Chart axis titles', () => {
+  // A shortened title's target loads Core's tooltip module after it mounts.
+  // Let that load settle inside act before the next test.
+  afterEach(async () => {
+    await act(() => new Promise(resolve => setTimeout(resolve, 20)));
+  });
+
+  // Default base inset {top 24, right 24, bottom 32, left 48} at 600 x 300.
+  // A titled edge adds a 24px allowance outside its base inset.
+  const englishCatalog = JSON.parse(
+    readFileSync(join(__dirname, '../../core/locales/en.json'), 'utf8'),
+  ) as Record<string, {defaultMessage: string}>;
+  const entry = (edge: 'bottom' | 'left', title: string) =>
+    englishCatalog[`@astryx.chart.${edge}AxisTitle`].defaultMessage.replace(
+      '{title}',
+      title,
+    );
+
+  function renderTitled(props: Partial<React.ComponentProps<typeof Chart>>) {
+    const utils = render(
+      <Chart data={data} xKey="month" series={[bar('revenue')]} {...props} />,
+    );
+    reportWidth(600);
+    return utils;
+  }
+
+  const plotGroup = (container: HTMLElement) =>
+    container.querySelector('svg > g')!;
+  const clipRect = (container: HTMLElement) =>
+    container.querySelector('clipPath rect')!;
+  const drawnText = (container: HTMLElement, text: string) =>
+    Array.from(container.querySelectorAll('svg text')).find(
+      node => node.textContent === text,
+    );
+  const targets = (container: HTMLElement) =>
+    Array.from(
+      container.querySelectorAll<HTMLElement>('svg ~ span:not([hidden])'),
+    );
+  // A target's box, in CSS px from the svg's top left corner. Its dynamic
+  // StyleX style sets each value as a CSS variable: the offsets are
+  // `calc(anchor(left) + Npx)` on the svg's anchor name.
+  const boxOf = (target: HTMLElement) => {
+    const value = (name: string) =>
+      target.style.getPropertyValue(`--x-${name}`);
+    const offset = (name: string) =>
+      Number(/\+ (-?[\d.]+)px\)$/.exec(value(name))?.[1]);
+    return {
+      anchor: value('positionAnchor'),
+      x: offset('left'),
+      y: offset('top'),
+      width: Number.parseFloat(value('width')),
+      height: Number.parseFloat(value('height')),
+    };
+  };
+  const describedBy = () =>
+    (screen.getByRole('img').getAttribute('aria-describedby') ?? '')
+      .split(' ')
+      .filter(Boolean)
+      .map(id => document.getElementById(id)?.textContent);
+
+  describe('selected titles (FR1)', () => {
+    it('draws each non-empty title and names it in the description', () => {
+      const {container} = renderTitled({
+        bottomAxisTitle: 'Month',
+        leftAxisTitle: 'Revenue (USD)',
+      });
+      expect(drawnText(container, 'Month')).toBeDefined();
+      expect(drawnText(container, 'Revenue (USD)')).toBeDefined();
+      expect(describedBy()).toEqual([
+        entry('bottom', 'Month'),
+        entry('left', 'Revenue (USD)'),
+      ]);
+    });
+
+    it('treats an empty title as no title', () => {
+      const untitled = renderTitled({});
+      // useId differs between mounts, so compare the markup without ids.
+      const withoutIds = (html: string) => html.replace(/_r_\w+_/g, 'ID');
+      const untitledSvg = withoutIds(
+        untitled.container.querySelector('svg')!.outerHTML,
+      );
+      untitled.unmount();
+      const empty = renderTitled({bottomAxisTitle: '', leftAxisTitle: ''});
+      expect(withoutIds(empty.container.querySelector('svg')!.outerHTML)).toBe(
+        untitledSvg,
+      );
+      expect(empty.container.querySelectorAll('[hidden]')).toHaveLength(0);
+    });
+
+    it('keeps the allowance and the entry of a title too long to draw any glyph', () => {
+      // Plot height 50 - 24 - 32 = -6 clamps to 0: no character fits.
+      const {container} = renderTitled({
+        height: 50,
+        leftAxisTitle: 'Revenue (USD)',
+      });
+      expect(drawnText(container, 'Revenue (USD)')).toBeUndefined();
+      expect(container.querySelectorAll('svg text')).toHaveLength(0);
+      expect(plotGroup(container)).toHaveAttribute(
+        'transform',
+        'translate(72,24)',
+      );
+      expect(describedBy()).toEqual([entry('left', 'Revenue (USD)')]);
+      expect(targets(container)).toHaveLength(0);
+    });
+  });
+
+  describe('the allowance (FR2)', () => {
+    it('adds 24px outside the default base inset of each titled edge', () => {
+      const {container} = renderTitled({
+        bottomAxisTitle: 'Month',
+        leftAxisTitle: 'Revenue (USD)',
+      });
+      expect(plotGroup(container)).toHaveAttribute(
+        'transform',
+        'translate(72,24)',
+      );
+      // 600 - 72 - 24 = 504 wide; 300 - 24 - 56 = 220 tall.
+      expect(clipRect(container)).toHaveAttribute('width', '504');
+      expect(clipRect(container)).toHaveAttribute('height', '220');
+      expect(container.querySelector('svg')).toHaveAttribute('height', '300');
+    });
+
+    it('adds the allowance outside a caller margin, on the titled edge only', () => {
+      const {container} = renderTitled({
+        leftAxisTitle: 'Revenue (USD)',
+        margin: {left: 60, bottom: 40},
+      });
+      expect(plotGroup(container)).toHaveAttribute(
+        'transform',
+        'translate(84,24)',
+      );
+      expect(clipRect(container)).toHaveAttribute('height', String(300 - 64));
+    });
+
+    it('reports the inset with the allowance through useChart', () => {
+      let reported: unknown;
+      function ReadMargin() {
+        reported = useChart().margin;
+        return null;
+      }
+      render(
+        <Chart
+          data={data}
+          xKey="month"
+          series={[bar('revenue')]}
+          bottomAxisTitle="Month"
+          margin={{left: 60}}>
+          <ReadMargin />
+        </Chart>,
+      );
+      reportWidth(600);
+      expect(reported).toEqual({top: 24, right: 24, bottom: 56, left: 60});
+    });
+
+    it('places the pointer layer on the plot inside the allowance', () => {
+      const {container} = renderTitled({bottomAxisTitle: 'Month'});
+      const pointerLayer = container.querySelector('rect[fill="transparent"]');
+      expect(pointerLayer).toHaveAttribute('width', '528');
+      expect(pointerLayer).toHaveAttribute('height', '220');
+    });
+
+    it('shrinks the plot to zero, not below, when the allowance fills the chart', () => {
+      const {container} = renderTitled({height: 60, bottomAxisTitle: 'Month'});
+      expect(clipRect(container)).toHaveAttribute('height', '0');
+      expect(container.innerHTML).not.toContain('NaN');
+    });
+  });
+
+  describe('composition (FR3)', () => {
+    function CompactAxes() {
+      return (
+        <>
+          <ChartAxis position="bottom" />
+          <ChartAxis position="left" />
+        </>
+      );
+    }
+
+    it.each([
+      ['no axes', undefined],
+      ['axes inside a wrapper component', <CompactAxes key="w" />],
+      [
+        'axes given directly',
+        [
+          <ChartAxis key="b" position="bottom" />,
+          <ChartAxis key="l" position="left" />,
+        ],
+      ],
+    ])('draws the titles and their allowance with %s', (_, axes) => {
+      const untitled = renderTitled({axes: axes as React.ReactNode});
+      const untitledLines =
+        untitled.container.querySelectorAll('svg line').length;
+      untitled.unmount();
+      const {container} = renderTitled({
+        axes: axes as React.ReactNode,
+        bottomAxisTitle: 'Month',
+        leftAxisTitle: 'Revenue (USD)',
+      });
+      expect(plotGroup(container)).toHaveAttribute(
+        'transform',
+        'translate(72,24)',
+      );
+      expect(drawnText(container, 'Month')).toBeDefined();
+      expect(drawnText(container, 'Revenue (USD)')).toBeDefined();
+      // A title draws no ticks and no edge line of its own.
+      expect(container.querySelectorAll('svg line')).toHaveLength(
+        untitledLines,
+      );
+    });
+  });
+
+  describe('placement (FR4)', () => {
+    it('centers the bottom title horizontally in its allowance', () => {
+      const {container} = renderTitled({bottomAxisTitle: 'Month'});
+      const title = drawnText(container, 'Month')!;
+      // Plot 528 x 220; the allowance's center line is 12px above the svg edge.
+      expect(title).toHaveAttribute('x', '264');
+      expect(title).toHaveAttribute('y', String(220 + 56 - 12));
+      expect(title).toHaveAttribute('text-anchor', 'middle');
+      expect(title).not.toHaveAttribute('transform');
+    });
+
+    it('rotates the left title counterclockwise, centered on the plot height', () => {
+      const {container} = renderTitled({leftAxisTitle: 'Revenue (USD)'});
+      expect(drawnText(container, 'Revenue (USD)')).toHaveAttribute(
+        'transform',
+        'translate(-60,122) rotate(-90)',
+      );
+    });
+
+    it('keeps both edges physical on a right-to-left page', () => {
+      render(
+        <div dir="rtl">
+          <Chart
+            data={[
+              {month: 'Jan', revenue: -40},
+              {month: 'Feb', revenue: 60},
+            ]}
+            xKey="month"
+            series={[bar('revenue')]}
+            bottomAxisTitle="Month"
+            leftAxisTitle="Revenue (USD)"
+          />
+        </div>,
+      );
+      reportWidth(600);
+      const svg = screen.getByRole('img');
+      expect(
+        within(svg as unknown as HTMLElement).getByText('Revenue (USD)'),
+      ).toHaveAttribute('transform', 'translate(-60,110) rotate(-90)');
+      expect(
+        within(svg as unknown as HTMLElement).getByText('Month'),
+      ).toHaveAttribute('x', '252');
+    });
+  });
+
+  describe('fit (FR5)', () => {
+    const LONG =
+      'Monthly recurring revenue per active customer, by billing month';
+
+    it('shortens a long title with an ellipsis and keeps it in the description', () => {
+      const {container} = renderTitled({height: 160, leftAxisTitle: LONG});
+      const drawn = Array.from(container.querySelectorAll('svg text')).map(
+        node => node.textContent ?? '',
+      );
+      expect(drawn).toHaveLength(1);
+      expect(drawn[0].endsWith('\u2026')).toBe(true);
+      expect(LONG.startsWith(drawn[0].slice(0, -1))).toBe(true);
+      expect(describedBy()).toEqual([entry('left', LONG)]);
+    });
+
+    // No right-to-left letter reads left to right, only right-to-left letters
+    // read right to left, and mixed scripts follow the page, so they set no
+    // direction.
+    it.each([
+      ['a Latin title', 'Revenue (USD)', 'ltr'],
+      ['an Arabic title', 'الإيرادات الشهرية', 'rtl'],
+      ['a Latin title with Arabic words', 'Revenue الإيرادات', null],
+      ['an Arabic title with Latin words', 'الإيرادات USD', null],
+      ['a title of digits and punctuation only', '2024–2025', 'ltr'],
+    ])(
+      'isolates %s in the direction of its full text',
+      (_, axisTitle, direction) => {
+        const {container} = renderTitled({leftAxisTitle: axisTitle});
+        const title = container.querySelector('svg text')!;
+        if (direction == null) {
+          expect(title).not.toHaveAttribute('direction');
+        } else {
+          expect(title).toHaveAttribute('direction', direction);
+        }
+        expect(getComputedStyle(title).getPropertyValue('unicode-bidi')).toBe(
+          'isolate',
+        );
+      },
+    );
+
+    it('reads a shortened title right to left when its only letters are past the drawn digits', () => {
+      // The drawn prefix has digits only; the full title's letters are all
+      // Arabic.
+      const {container} = renderTitled({
+        height: 160,
+        leftAxisTitle: '12345678901234567890 العربية',
+      });
+      const title = container.querySelector('svg text')!;
+      expect(title.textContent).toMatch(/^\d+\u2026$/);
+      expect(title).toHaveAttribute('direction', 'rtl');
+    });
+
+    it('measures no text', () => {
+      const proto = window.SVGElement.prototype as unknown as Record<
+        string,
+        unknown
+      >;
+      const measure = vi.fn(() => {
+        throw new Error('measured');
+      });
+      const saved = {
+        getComputedTextLength: proto.getComputedTextLength,
+        getBBox: proto.getBBox,
+        getSubStringLength: proto.getSubStringLength,
+      };
+      Object.assign(proto, {
+        getComputedTextLength: measure,
+        getBBox: measure,
+        getSubStringLength: measure,
+      });
+      try {
+        const {container} = renderTitled({
+          height: 160,
+          bottomAxisTitle: LONG,
+          leftAxisTitle: LONG,
+        });
+        reportWidth(320);
+        expect(container.querySelectorAll('svg text')).toHaveLength(2);
+        expect(measure).not.toHaveBeenCalled();
+      } finally {
+        Object.assign(proto, saved);
+      }
+    });
+  });
+
+  describe('lifetimes as titles come and go', () => {
+    it('keeps the svg and its children mounted', () => {
+      let mounts = 0;
+      function Probe() {
+        useState(() => {
+          mounts++;
+          return 0;
+        });
+        return <g data-testid="probe" />;
+      }
+      const LONG =
+        'Monthly recurring revenue per active customer, by billing month';
+      const chart = (props: Partial<React.ComponentProps<typeof Chart>>) => (
+        <Chart
+          data={data}
+          xKey="month"
+          series={[bar('revenue')]}
+          axes={<ChartAxis position="bottom" />}
+          height={160}
+          {...props}>
+          <Probe />
+        </Chart>
+      );
+      const {container, rerender} = render(chart({}));
+      reportWidth(320);
+      const svg = container.querySelector('svg');
+      const tick = container.querySelector('svg text');
+      for (const props of [
+        {bottomAxisTitle: 'Month'},
+        {bottomAxisTitle: 'Month', leftAxisTitle: LONG},
+        {leftAxisTitle: LONG},
+        {leftAxisTitle: 'Revenue'},
+        {leftAxisTitle: ''},
+        {},
+      ]) {
+        rerender(chart(props));
+        expect(container.querySelector('svg')).toBe(svg);
+        expect(container.querySelector('svg text')).toBe(tick);
+      }
+      reportWidth(300);
+      expect(container.querySelector('svg')).toBe(svg);
+      expect(mounts).toBe(1);
+    });
+  });
+
+  describe('untitled charts (FR6)', () => {
+    it.each([
+      ['no margin or subtitle', {}],
+      [
+        'a caller margin and a subtitle',
+        {margin: {left: 60}, subtitle: 'Revenue per month'},
+      ],
+    ])(
+      'keep their plot, reported margin and description with %s',
+      (_, props) => {
+        let reported: unknown;
+        function ReadMargin() {
+          reported = useChart().margin;
+          return null;
+        }
+        const {container} = render(
+          <Chart data={data} xKey="month" series={[bar('revenue')]} {...props}>
+            <ReadMargin />
+          </Chart>,
+        );
+        reportWidth(600);
+        const left = 'margin' in props ? 60 : 48;
+        expect(plotGroup(container)).toHaveAttribute(
+          'transform',
+          `translate(${left},24)`,
+        );
+        expect(clipRect(container)).toHaveAttribute(
+          'width',
+          String(600 - left - 24),
+        );
+        expect(clipRect(container)).toHaveAttribute('height', '244');
+        expect(reported).toEqual({top: 24, right: 24, bottom: 32, left});
+        const svg = container.querySelector('svg')!;
+        const desc = svg.querySelector('desc');
+        expect(svg.getAttribute('aria-describedby')).toBe(desc?.id ?? null);
+        expect(container.querySelectorAll('[hidden]')).toHaveLength(0);
+        expect(
+          container.querySelectorAll('svg ~ span:not([hidden])'),
+        ).toHaveLength(0);
+      },
+    );
+  });
+
+  describe('the full-title tooltip (FR7)', () => {
+    const LONG =
+      'Monthly recurring revenue per active customer, by billing month';
+
+    it('puts a target over a shortened title only', () => {
+      const {container} = renderTitled({
+        height: 160,
+        bottomAxisTitle: 'Month',
+        leftAxisTitle: LONG,
+      });
+      // The bottom title fits; the left one, on a 160 - 24 - 56 = 80px plot
+      // height, is shortened.
+      expect(targets(container)).toHaveLength(1);
+    });
+
+    it('puts no target over a title drawn in full', () => {
+      const {container} = renderTitled({
+        height: 160,
+        bottomAxisTitle: LONG,
+        leftAxisTitle: 'Revenue',
+      });
+      reportWidth(320);
+      // The bottom title is shortened on a 248px plot; the left one fits its
+      // 160 - 24 - 56 = 80px plot height.
+      expect(targets(container)).toHaveLength(1);
+      expect(boxOf(targets(container)[0]).y).toBeGreaterThan(0);
+    });
+
+    it('centers the bottom target on the drawn title, inside the allowance', () => {
+      const {container} = renderTitled({height: 160, bottomAxisTitle: LONG});
+      reportWidth(320);
+      // Plot 320 - 48 - 24 = 248 wide and 160 - 24 - 56 = 80 tall, at (48, 24).
+      const box = boxOf(targets(container)[0]);
+      expect(box.x + box.width / 2).toBeCloseTo(48 + 124);
+      expect(box.width).toBeLessThanOrEqual(248);
+      expect(box.width).toBeGreaterThan(0);
+      // Across the edge it covers the allowance: below the base inset, above
+      // the svg edge, so it takes no input from the plot or the tick labels.
+      expect(box.y).toBe(24 + 80 + 32);
+      expect(box.height).toBe(24);
+      expect(box.y + box.height).toBe(160);
+    });
+
+    it('centers the left target on the rotated title, inside the allowance', () => {
+      const {container} = renderTitled({height: 160, leftAxisTitle: LONG});
+      const box = boxOf(targets(container)[0]);
+      // Plot height 160 - 24 - 32 = 104, from y = 24. The left allowance is
+      // the svg's first 24px.
+      expect(box.y + box.height / 2).toBeCloseTo(24 + 52);
+      expect(box.height).toBeLessThanOrEqual(104);
+      expect(box.x).toBe(0);
+      expect(box.width).toBe(24);
+    });
+
+    it('follows the fit as the chart resizes: shortened, full, then no glyph', () => {
+      const {container} = renderTitled({bottomAxisTitle: LONG});
+      reportWidth(300);
+      expect(targets(container)).toHaveLength(1);
+      reportWidth(900);
+      expect(targets(container)).toHaveLength(0);
+      expect(drawnText(container, LONG)).toBeDefined();
+      reportWidth(84);
+      expect(targets(container)).toHaveLength(0);
+      expect(container.querySelectorAll('svg text')).toHaveLength(0);
+      expect(describedBy()).toEqual([entry('bottom', LONG)]);
+    });
+
+    it.each([
+      ['the default inset', undefined],
+      ['a zero caller inset', {top: 0, right: 0, bottom: 0, left: 0}],
+    ])(
+      'spaces short targets for WCAG 2.5.8 on a tiny plot with %s',
+      (_, margin) => {
+        // A 24px plot each way leaves room for one character and an ellipsis
+        // on each edge: targets shorter than 24px along their edge.
+        const base = margin ?? {top: 24, right: 24, bottom: 32, left: 48};
+        const height = 24 + base.top + base.bottom + 24;
+        const {container} = renderTitled({
+          height,
+          margin,
+          bottomAxisTitle: 'Revenue',
+          leftAxisTitle: 'Revenue',
+        });
+        const width = 24 + base.left + 24 + base.right;
+        reportWidth(width);
+        const plot = {
+          x: base.left + 24,
+          y: base.top,
+          width: 24,
+          height: 24,
+        };
+        const boxes = targets(container).map(boxOf);
+        expect(boxes).toHaveLength(2);
+        // Each is 24px deep and shorter than 24px long.
+        for (const box of boxes) {
+          expect(Math.max(box.width, box.height)).toBe(24);
+          expect(Math.min(box.width, box.height)).toBeLessThan(24);
+        }
+        // A 24px circle on each target's center reaches neither the plot nor
+        // the other target.
+        const reaches = (
+          center: {x: number; y: number},
+          rect: {x: number; y: number; width: number; height: number},
+        ) => {
+          const dx = Math.max(
+            rect.x - center.x,
+            0,
+            center.x - (rect.x + rect.width),
+          );
+          const dy = Math.max(
+            rect.y - center.y,
+            0,
+            center.y - (rect.y + rect.height),
+          );
+          return Math.hypot(dx, dy) < 12;
+        };
+        for (const [i, box] of boxes.entries()) {
+          const center = {x: box.x + box.width / 2, y: box.y + box.height / 2};
+          expect(reaches(center, plot)).toBe(false);
+          expect(reaches(center, boxes[1 - i])).toBe(false);
+        }
+      },
+    );
+
+    it('puts a target inside the svg, on the same box, for browsers without anchor positioning', async () => {
+      const proto = window.HTMLElement.prototype;
+      const saved = {show: proto.showPopover, hide: proto.hidePopover};
+      const showPopover = vi.fn<() => void>();
+      proto.showPopover = showPopover;
+      proto.hidePopover = vi.fn();
+      try {
+        const {container} = renderTitled({
+          height: 160,
+          bottomAxisTitle: LONG,
+          leftAxisTitle: LONG,
+        });
+        reportWidth(320);
+        const anchored = targets(container).map(boxOf);
+        const inSvg = Array.from(
+          container.querySelectorAll('svg foreignObject'),
+        );
+        expect(inSvg).toHaveLength(anchored.length);
+        // The svg target sits in the plot group, at the plot inset (72, 24).
+        inSvg.forEach((frame, i) => {
+          expect(Number(frame.getAttribute('x')) + 72).toBeCloseTo(
+            anchored[i].x,
+          );
+          expect(Number(frame.getAttribute('y')) + 24).toBeCloseTo(
+            anchored[i].y,
+          );
+          expect(Number(frame.getAttribute('width'))).toBeCloseTo(
+            anchored[i].width,
+          );
+          expect(Number(frame.getAttribute('height'))).toBeCloseTo(
+            anchored[i].height,
+          );
+          expect(frame.closest('[aria-hidden="true"]')).not.toBeNull();
+        });
+        const span = inSvg[1].querySelector('span')!;
+        expect(span).not.toHaveAttribute('tabindex');
+        fireEvent.pointerEnter(span, {pointerType: 'mouse'});
+        fireEvent.mouseEnter(span);
+        fireEvent.pointerMove(span, {pointerType: 'mouse'});
+        await waitFor(() => expect(showPopover).toHaveBeenCalled(), {
+          timeout: 10_000,
+        });
+        expect(screen.getByRole('tooltip', {hidden: true})).toHaveTextContent(
+          LONG,
+        );
+      } finally {
+        proto.showPopover = saved.show;
+        proto.hidePopover = saved.hide;
+      }
+    });
+
+    it('keeps the target beside a side legend', () => {
+      const {container} = render(
+        <Chart
+          data={data}
+          xKey="month"
+          series={[bar('revenue')]}
+          legend={{position: 'end'}}
+          height={160}
+          leftAxisTitle={LONG}
+        />,
+      );
+      reportWidth(400);
+      expect(targets(container)).toHaveLength(1);
+      expect(boxOf(targets(container)[0]).x).toBe(0);
+    });
+
+    it('adds no native title tooltip to an axis title', () => {
+      const {container} = renderTitled({
+        title: 'Revenue',
+        height: 160,
+        leftAxisTitle: LONG,
+      });
+      const titles = Array.from(container.querySelectorAll('svg title'));
+      expect(titles.map(node => node.textContent)).toEqual(['Revenue']);
+      expect(container.querySelector('[title]')).toBeNull();
+    });
+
+    it('shows the full title in the truncation tooltip on hover', async () => {
+      const proto = window.HTMLElement.prototype;
+      const saved = {show: proto.showPopover, hide: proto.hidePopover};
+      const showPopover = vi.fn();
+      proto.showPopover = showPopover;
+      proto.hidePopover = vi.fn();
+      try {
+        const {container} = renderTitled({height: 160, leftAxisTitle: LONG});
+        const target = targets(container)[0];
+        fireEvent.pointerEnter(target, {pointerType: 'mouse'});
+        fireEvent.mouseEnter(target);
+        fireEvent.pointerMove(target, {pointerType: 'mouse'});
+        await waitFor(() => expect(showPopover).toHaveBeenCalled(), {
+          timeout: 10_000,
+        });
+        const tooltip = screen.getByRole('tooltip', {hidden: true});
+        expect(tooltip).toHaveTextContent(LONG);
+        // The tooltip is undescribed and its content is hidden from AT.
+        expect(tooltip.querySelector('[aria-hidden="true"]')).toHaveTextContent(
+          LONG,
+        );
+        const describers = Array.from(
+          document.querySelectorAll('[aria-describedby]'),
+        );
+        expect(describers).toEqual([screen.getByRole('img')]);
+      } finally {
+        proto.showPopover = saved.show;
+        proto.hidePopover = saved.hide;
+      }
+    });
+  });
+
+  describe('assistive technology (AR1, AR2)', () => {
+    it('reads the subtitle, then the bottom title, then the left title', () => {
+      renderTitled({
+        title: 'Quarterly revenue',
+        subtitle: 'Revenue grew in March.',
+        leftAxisTitle: 'Revenue (USD)',
+        bottomAxisTitle: 'Month',
+      });
+      const svg = screen.getByRole('img', {name: 'Quarterly revenue'});
+      expect(svg).toHaveAccessibleDescription(
+        `Revenue grew in March. ${entry('bottom', 'Month')} ${entry('left', 'Revenue (USD)')}`,
+      );
+    });
+
+    it('keeps each entry id while its title changes', () => {
+      const {rerender} = renderTitled({leftAxisTitle: 'Revenue'});
+      const before = screen.getByRole('img').getAttribute('aria-describedby');
+      rerender(
+        <Chart
+          data={data}
+          xKey="month"
+          series={[bar('revenue')]}
+          leftAxisTitle="Revenue (USD)"
+        />,
+      );
+      expect(screen.getByRole('img').getAttribute('aria-describedby')).toBe(
+        before,
+      );
+      expect(describedBy()).toEqual([entry('left', 'Revenue (USD)')]);
+    });
+
+    it('reads the entries from the provider catalog', () => {
+      render(
+        <InternationalizationProvider
+          locale="fr"
+          messages={{
+            fr: {
+              '@astryx.chart.bottomAxisTitle': {
+                defaultMessage: 'Axe du bas : {title}',
+              },
+              '@astryx.chart.leftAxisTitle': {
+                defaultMessage: 'Axe de gauche : {title}',
+              },
+            },
+          }}>
+          <Chart
+            data={data}
+            xKey="month"
+            series={[bar('revenue')]}
+            bottomAxisTitle="Mois"
+            leftAxisTitle="Revenus"
+          />
+        </InternationalizationProvider>,
+      );
+      reportWidth(600);
+      expect(describedBy()).toEqual([
+        'Axe du bas : Mois',
+        'Axe de gauche : Revenus',
+      ]);
+    });
+
+    it('hides the drawn titles, which can be shortened, from assistive technology', () => {
+      const {container} = renderTitled({
+        height: 160,
+        bottomAxisTitle: 'Month',
+        leftAxisTitle:
+          'Monthly recurring revenue per active customer, by billing month',
+      });
+      for (const text of container.querySelectorAll('svg text')) {
+        expect(text.closest('[aria-hidden="true"]')).not.toBeNull();
+      }
+    });
+
+    it('hides the target from assistive technology and keeps it out of the tab order', () => {
+      const {container} = renderTitled({
+        height: 160,
+        leftAxisTitle:
+          'Monthly recurring revenue per active customer, by billing month',
+      });
+      const target = targets(container)[0];
+      expect(target).toHaveAttribute('aria-hidden', 'true');
+      expect(target).not.toHaveAttribute('tabindex');
+      expect(target.tabIndex).toBe(-1);
+      expect(target).not.toHaveAttribute('aria-describedby');
+    });
   });
 });

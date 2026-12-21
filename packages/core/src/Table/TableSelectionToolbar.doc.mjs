@@ -37,8 +37,8 @@ export const docs = {
       name: 'renderSelectionLabel',
       type: '(selectedCount: number) => ReactNode',
       description:
-        'Overrides the visible count text for localisation or domain-specific copy.',
-      default: 'count => `${count} selected`',
+        'Replaces the default count text with domain-specific copy. The default text comes from the localized catalog and formats the count for the locale.',
+      default: '"{count} selected", localized',
     },
     {
       name: 'clearLabel',
@@ -201,5 +201,9 @@ export const docsDense = {
     size: 'Toolbar size; defaults to sm and cascades to child controls',
     variant: 'Toolbar surface; defaults to muted',
     xstyle: 'caller-owned layout/positioning styles',
+    centerContent: 'centered content; three-lane layout, centered while each side lane fits half the remaining width, wraps when lanes do not fit',
+    gap: 'gap between items in each slot',
+    orientation: 'keyboard navigation orientation (arrow keys)',
+    dividers: 'sides with a divider border',
   },
 };

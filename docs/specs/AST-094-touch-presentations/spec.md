@@ -36,14 +36,41 @@ verified_by:
     "packages/core/src/Layer/inputHold.ts",
     "packages/core/src/gestures/contextRequest.ts",
     "packages/core/src/gestures/tapWobble.ts",
+    "packages/core/src/gestures/GestureArena.ts",
+    "packages/core/src/gestures/GestureHost.ts",
+    "packages/core/src/gestures/GestureRecognizer.ts",
+    "packages/core/src/gestures/PanGestureRecognizer.ts",
+    "packages/core/src/gestures/PressTracker.ts",
+    "packages/core/src/gestures/ScreenEdgePanGestureRecognizer.ts",
+    "packages/core/src/gestures/fingerScroll.ts",
+    "packages/core/src/gestures/pageHold.ts",
+    "packages/core/src/gestures/touchAction.ts",
+    "packages/core/src/gestures/touchActionRule.ts",
+    "packages/core/src/gestures/types.ts",
+    "packages/core/src/gestures/useGestureRecognizer.ts",
+    "packages/core/src/gestures/usePressTracker.ts",
     "packages/core/src/hooks/usePager.ts",
+    "packages/core/src/hooks/useLongPress.ts",
+    "packages/core/src/utils/clickGuard.ts",
+    "packages/core/src/utils/coarsePointer.ts",
+    "packages/core/src/utils/presentation.ts",
+    "packages/core/src/utils/pressFeedback.ts",
+    "packages/core/src/utils/selectionLock.ts",
+    "packages/core/src/utils/touchPresentation.stylex.ts",
     "packages/core/src/motion/uikit/segmented.ts",
     "packages/core/src/motion/uikit/slider.ts",
+    "packages/core/src/motion/animator.ts",
+    "packages/core/src/motion/coast.ts",
+    "packages/core/src/motion/resolveMotion.ts",
+    "packages/core/src/motion/roles.ts",
+    "packages/core/src/motion/uikit/index.ts",
+    "packages/core/src/motion/uikit/springs.ts",
     "packages/core/src/Swipe/useSwipeAction.ts",
     "packages/core/src/dragToSnapPoints/compositorSettle.ts",
     "packages/core/src/Item/Item.sharedDrag.test.tsx",
     "packages/core/src/Item/Item.test.tsx",
-    "packages/core/src/Item/__tests__/ItemSwipeActions.interaction.browser.spec.ts"
+    "packages/core/src/Item/__tests__/ItemSwipeActions.interaction.browser.spec.ts",
+    "packages/core/src/internal/touch.ts"
   ]
 }
 ```
@@ -700,8 +727,9 @@ under a finger, and a mouse follows `module:DropdownMenu/useMenuPress` FR3 and
   programmatic open and a press the menu's press model ignores, such as a
   second finger.
 - **FR32 — A pan outside dismisses.** Under a finger, an open anchored menu MUST close as a touch outside it
-  begins to pan, and at the lift of a tap or hold outside it. Once a
-  DropdownMenu, or a menu built on it (MoreMenu), has entered, a tap outside
+  begins to pan, and at the lift of a tap or hold outside it. Once an anchored menu (a DropdownMenu or a menu built on it, MoreMenu,
+  TabMenu, TopNavMenu, or a TopNav or SideNav heading menu) has entered, a
+  tap outside
   it, and outside any closed shadow root that holds it, closes it, under a
   finger or pen, and no control beneath it in the menu's document that acts
   on a click gets that tap. Like UIKit's, its dismissing touch activates no
@@ -711,11 +739,10 @@ under a finger, and a mouse follows `module:DropdownMenu/useMenuPress` FR3 and
   author's own `touch-action` leaves out `pinch-zoom` (FR10, FR18;
   WCAG 2.2 SC 1.4.4). Listening for that outside touch costs nothing once it ends (FR24). A menu
   whose caller passes `presentation="popover"` keeps its released outside
-  dismissal (FR25). Implementation gap: TabMenu, Breadcrumbs, TopNavMenu, the
-  TopNav and SideNav heading menus and ContextMenu do not take the outside
-  scope yet; a touch outside them can reach the page beneath. A touch that
+  dismissal (FR25). Implementation gap: a BreadcrumbItem menu and ContextMenu do not take the
+  outside scope; a touch outside them can reach the page beneath. A touch that
   lands in another document, such as an iframe beneath the menu or the page
-  that embeds the menu's frame, still reaches that document. A DropdownMenu
+  that embeds the menu's frame, still reaches that document. A menu
   inside a closed shadow root does not hold a touch elsewhere in that root,
   and a pan there does not close it. A native control beneath the menu whose
   default action runs on the touch itself rather than on a click, such as a

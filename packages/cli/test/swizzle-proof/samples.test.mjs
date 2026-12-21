@@ -108,8 +108,8 @@ describe('swizzle proof samples', () => {
         samples: {lab__useExample: () => null},
       }),
     ).toBeNull();
-    // A real hook doc: without its sample, its seven required arguments are
-    // named.
+    // A real hook doc: without its sample, its required config and that
+    // config's seven required fields are named.
     const target = {
       name: 'useTableTreeDataSource',
       pkg: '@astryxdesign/lab',
@@ -117,7 +117,7 @@ describe('swizzle proof samples', () => {
     };
     const real = await docOf(workspacePackages(), target);
     expect(missingSample(target, real, {samples: {}})).toContain(
-      'required prop(s) config.data, config.idKey, config.isItemExpandable, config.loadChildren, config.loadingLabel, config.errorLabel, config.retryLabel',
+      'required prop(s) config, config.data, config.idKey, config.isItemExpandable, config.loadChildren, config.loadingLabel, config.errorLabel, config.retryLabel',
     );
   });
 

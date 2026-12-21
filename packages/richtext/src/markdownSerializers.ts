@@ -47,8 +47,8 @@ export interface MarkdownSerializerOptions {
    */
   nodes?: ReadonlyArray<Klass<LexicalNode>>;
   /**
-   * Markdown plugins to recognize, each adopted with `createRichTextExtension`
-   * (spec:AST-064). Their syntax becomes extension nodes holding its exact
+   * Markdown plugins to recognize, each adopted with `createRichTextExtension`.
+   * Their syntax becomes extension nodes holding its exact
    * source; without them, plugin syntax stays text. Pass the same extensions
    * the surfaces that show the document use.
    */

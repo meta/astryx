@@ -151,6 +151,12 @@ export const docsZh = {
       type: 'LinkComponentType',
       description: '替代 <a> 渲染的自定义组件。覆盖 LinkProvider 设置的提供者级别默认值。必须接受 href、className、style 和 children 属性。',
     },
+    {name: 'onClick', type: 'React.MouseEventHandler<HTMLAnchorElement>', description: '点击处理函数。没有 href 时该项成为操作：role="button"，一个 Tab 停靠点，Enter 在按下时激活，Space 在松开时激活。设置 isDisabled 时仍可聚焦，被播报为禁用，且不执行任何操作。'},
+    {name: 'target', type: 'string', description: '打开链接文档的位置。isDisabled 为 true 时丢弃。'},
+    {name: 'rel', type: 'string', description: '链接关系。'},
+    {name: 'download', type: 'string | boolean', description: '让浏览器下载链接的 URL。字符串为建议的文件名。'},
+    {name: 'referrerPolicy', type: 'HTMLAttributeReferrerPolicy', description: '链接的 Referrer 策略。'},
+    {name: 'size', type: "'sm' | 'md' | 'lg'", description: '该项在抽屉中的尺寸，设置高度和内边距。在水平栏中无效。', default: "'md'"},
   ],
 };
 
@@ -173,5 +179,6 @@ export const docsDense = {
     icon: 'Icon before label.',
     children: 'Custom content instead of label text; replaces label, so it must carry the a11y name. Not rendered when isIconOnly.',
     as: 'Custom link component. Overrides LinkProvider default. Must accept href, className, style, children.',
+    isIconOnly: 'square icon-only item; label becomes aria-label, text hidden; requires icon',
   },
 };

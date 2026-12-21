@@ -146,8 +146,8 @@ export const docsZh = {
   },
   props: [
     {name: 'axis', type: "'both' | 'horizontal' | 'vertical'", description: '选择 Center 模式。横向书写时，horizontal 对应 flex 主轴/行内轴，vertical 对应交叉轴/块轴；纵向书写时，当前单轴行为仍跟随这些逻辑 flex 轴，而不是属性名暗示的物理轴。', default: "'both'"},
-    {name: 'width', type: 'number | string', description: '容器宽度（px 或 CSS 值）。'},
-    {name: 'height', type: 'number | string', description: '容器高度（px 或 CSS 值）。'},
+    {name: 'width', type: 'SizeValue', description: '容器宽度（px 或 CSS 值）。'},
+    {name: 'height', type: 'SizeValue', description: '容器高度（px 或 CSS 值）。'},
     {
       name: 'padding',
       type: '0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10',
@@ -192,6 +192,8 @@ export const docsZh = {
       description:
         '用于布局自定义的 StyleX 样式（外边距、定位、尺寸）。必须是 stylex.create() 的值，不能是 style={{}} 这样的内联样式对象。',
     },
+    {name: 'maxWidth', type: 'SizeValue', description: '容器最大宽度（像素或 CSS 值）。'},
+    {name: 'minHeight', type: 'SizeValue', description: '容器最小高度（像素或 CSS 值）。'},
   ],
   theming: {
     targets: [
@@ -235,5 +237,7 @@ export const docsDense = {
     isInline: 'use inline-flex for text/icons',
     children: 'content to center',
     xstyle: 'StyleX styles for layout (margins, positioning, sizing); must be stylex.create() value',
+    maxWidth: 'max container width (px or CSS value)',
+    minHeight: 'min container height (px or CSS value)',
   },
 };

@@ -194,7 +194,7 @@ export const docs = {
     {
       name: 'hasSeconds',
       type: 'boolean',
-      description: 'Includes seconds in the time display and parsing.',
+      description: 'Includes seconds in the time display and parsing. presentation="native" keeps the browser/OS time control, which takes no seconds, so seconds cannot be entered there.',
       default: 'false',
     },
     {
@@ -255,7 +255,7 @@ export const docs = {
       name: 'status',
       type: "{type: 'warning' | 'error' | 'success', message?: string}",
       description:
-        "Status indicator that colors the border and displays an icon. When a message is provided it is rendered below the input. A typed time the field rejects, and a native edit outside min or max, show the field's own error message instead; an error status with a message shows in its place, and the rejection is still announced. A warning or success never replaces a rejection.",
+        "Status indicator that colors the border and displays an icon. When a message is provided it is rendered below the input. A typed time the field rejects, and a native edit outside min or max, show the field's own error message instead; an error status with a message shows in its place, and the rejection is still announced. A warning or success never replaces a rejection. Inside an InputGroup, the field's own error message shows below the group, as the status of the group, unless the group has an error status with a message or an earlier field of the group already shows its rejection there.",
     },
     {
       name: 'onEntryErrorChange',
@@ -427,7 +427,7 @@ export const docsZh = {
     {
       name: 'hasSeconds',
       type: 'boolean',
-      description: '在时间显示和解析中包含秒。',
+      description: '在时间显示和解析中包含秒。presentation="native" 保留浏览器/操作系统时间控件，该控件不接受秒，因此无法输入秒。',
       default: 'false',
     },
     {
@@ -482,7 +482,7 @@ export const docsZh = {
       name: 'status',
       type: "{type: 'warning' | 'error' | 'success', message?: string}",
       description:
-        '为边框着色并显示图标的状态指示器。当提供消息时，消息渲染在输入框下方。字段拒绝的输入时间，以及超出 min 或 max 的原生编辑，会显示字段自身的错误消息；带消息的 error 状态会显示在其位置，拒绝仍会被播报。warning 或 success 状态不会替代拒绝消息。',
+        '为边框着色并显示图标的状态指示器。当提供消息时，消息渲染在输入框下方。字段拒绝的输入时间，以及超出 min 或 max 的原生编辑，会显示字段自身的错误消息；带消息的 error 状态会显示在其位置，拒绝仍会被播报。warning 或 success 状态不会替代拒绝消息。在 InputGroup 内，字段自身的错误消息显示在组的下方，作为该组的状态；若该组已有带消息的 error 状态，或组内更靠前的字段已在此显示其拒绝消息，则不显示。',
     },
     {
       name: 'onEntryErrorChange',
@@ -542,6 +542,8 @@ export const docsZh = {
       type: 'CSSProperties',
       description: '可见控件框的内联样式，作用目标同 controlXstyle。',
     },
+    {name: 'hasAutoFocus', type: 'boolean', description: '挂载时自动聚焦输入框。', default: 'false'},
+    {name: 'width', type: 'SizeValue', description: '字段宽度（数字为像素，字符串原样使用，如 "100%"）。设置整个字段（标签、控件和状态）的宽度，使三者保持对齐。'},
   ],
   theming: {
     targets: [
@@ -716,7 +718,7 @@ export const docsDense = {
       'Loading state w/ spinner. Typed field stays editable; bottom-sheet surface locks (aria-disabled, no sheet, no clear button).',
     min: 'Min selectable time in ISO format. Out-of-range rejected.',
     max: 'Max selectable time in ISO format. Out-of-range rejected.',
-    hasSeconds: 'Includes seconds in display+parsing.',
+    hasSeconds: 'Includes seconds in display+parsing; presentation="native" keeps the native time control, so no seconds there.',
     hasClear:
       'Shows clear button when value set+not disabled (bottom-sheet: also hidden while loading).',
     hourFormat:
@@ -731,7 +733,7 @@ export const docsDense = {
       'Placeholder when empty. Typed field focused+empty+enabled shows a format hint instead; native + bottom-sheet surfaces never do.',
     size: 'Input element height; defaults to the surrounding SizeProvider size, else md.',
     status:
-      'Colored border+icon. Message rendered below input. A rejected typed time or native edit outside min/max shows its own error instead; an error status w/ message wins (rejection still announced); warning/success never hide a rejection.',
+      'Colored border+icon. Message rendered below input. A rejected typed time or native edit outside min/max shows its own error instead; an error status w/ message wins (rejection still announced); warning/success never hide a rejection. In InputGroup, the own error shows as the group status, unless the group has an error w/ message or an earlier field shows its rejection there.',
     onEntryErrorChange:
       "(error|null) on each typed-rejection change: kind 'unreadable'|'outOfRange' (min/max), text, value (ISO time, outOfRange); shows when the typed time is complete (12h: day period unless hour 0/13-23) or at Enter/blur under complete, only at Enter/blur under blur-or-enter, text kept; also on new min/max/value, disable; never twice for one rejection; null on unmount mid-rejection; never on native/sheet",
     entryErrorBehavior:
@@ -752,5 +754,6 @@ export const docsDense = {
       'class name for the visual control box; same target as controlXstyle',
     controlStyle:
       'inline styles for the visual control box; same target as controlXstyle',
+    width: 'field width: number=px, string as-is (e.g. "100%"); sizes label+control+status together',
   },
 };

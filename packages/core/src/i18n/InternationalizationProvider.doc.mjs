@@ -266,5 +266,6 @@ export const docsDense = {
     dir: "context direction override (default: from locale); does NOT set the DOM dir: set dir on <html>/a wrapper too, since components mirror from the DOM",
     calendar:
       'calendar system for Calendar, DateInput, DateRangeInput, DateTimeInput, Timestamp, PowerSearch, and Schedule dates (default: gregory; a -u-ca- keyword in locale does not select it); values stay Gregorian ISO; non-Gregorian-aligned calendars need Temporal',
+    children: 'content rendered with the provider',
   },
 };

@@ -522,7 +522,7 @@ export const docsZh = {
       name: 'disabledMessage',
       type: 'string',
       description:
-        'Explains why the tokenizer is disabled. With isDisabled, shows a tooltip on hover/keyboard focus and keeps the input focusable via aria-disabled (input stays blocked). Use this instead of wrapping a disabled Tokenizer in Tooltip, so the reason is attached to the field itself.',
+        '说明 Tokenizer 被禁用的原因。与 isDisabled 一起使用时，在悬停或键盘聚焦时显示提示，并通过 aria-disabled 让输入框保持可聚焦（输入仍被阻止）。请用它代替用 Tooltip 包裹禁用的 Tokenizer，使原因关联到字段本身。',
     },
     {
       name: 'status',
@@ -698,6 +698,12 @@ export const docsZh = {
         '字段如何呈现选项。adaptive（默认）在紧凑触摸屏上使用底部面板，其他情况使用 popover，解析方式与 Selector 相同；服务端渲染和水合期间的渲染均为 popover。popover 在所有设备上为内联组合框及其锚定建议菜单。bottom-sheet 在所有设备上改为一个显示已选标记的字段，点按其中的触发按钮后打开一个高的模态底部面板——顶部为搜索行，下方为整行复选框行（面板打开期间位置保持不变），hasCreate 时有「创建」行，底部固定显示需确认的「全部清除」和「保存」；面板编辑的是草稿，onChange 仅在「保存」提交时触发一次，草稿有改动时滑动、点击遮罩或按 Escape 关闭会先询问是否放弃。在底部面板呈现中，字段框包含触发按钮、标记和 endContent，并保留内联字段的外框、主题目标和焦点环；触发按钮即为控件：ref、id、aria-* 和 data-* 都作用于它，ref 在该呈现中收到的是触发按钮，因此请将其类型声明为组件所接受的 Ref<HTMLInputElement | HTMLButtonElement>（TokenizerProps 保留已发布的输入框 ref 类型）。endContent 位于字段的行内末端，renderToken 渲染字段中的标记，与内联字段相同；其中的控件可直接操作，不会打开底部面板。renderItem、hasClear（底部面板自带“全部清除”）、hasEntriesOnFocus、menuWidth、menu、onOpenChange、tokenOverflowBehavior（字段会换行显示标记）和 hasAutoFocus 在底部面板中没有作用对象，传入时开发模式下会警告一次。传入 presentation="popover" 可在所有设备上保留内联字段和这些属性。',
       default: "'adaptive'",
     },
+    {name: 'hasCreate', type: 'boolean', description: '允许用户从自由输入的文本创建新标记。为 true 时，对与现有结果不匹配的输入，下拉框中显示"Create"选项。这些项的 onChange 变更类型为 \'create\'。创建的项为 {id: text, label: text}；若条目类型需要更多字段，请在 onChange 中映射。', default: 'false'},
+    {name: 'width', type: 'SizeValue', description: '字段宽度（数字为像素，字符串原样使用，如 "100%"）。设置整个字段（标签、控件和状态）的宽度，使三者保持对齐。'},
+    {name: 'tokenOverflowBehavior', type: "'none' | 'unfocusedInline' | 'unfocusedLayer'", description: '容器过窄时标记的溢出方式。', default: "'none'"},
+    {name: 'onFocus', type: '(e: React.FocusEvent) => void', description: '焦点从外部进入字段时触发：输入框、标记控件、清除按钮或底部面板触发器。'},
+    {name: 'onBlur', type: '(e: React.FocusEvent) => void', description: '焦点完全离开字段时触发。'},
+    {name: 'onKeyDown', type: '(e: KeyboardEvent<HTMLElement>) => void', description: '按键处理函数。接收来自输入框和字段其他控件（清除按钮和标记）的按键；在底部面板形态下接收来自触发按钮的按键。在输入框上它在内置按键处理之后运行，无法取消导航、选择或标记编辑；清除按钮和标记上的按键先到达它：在那里对 Enter 调用 preventDefault() 会取消该按钮的操作。'},
   ],
   theming: {
     targets: [
@@ -935,5 +941,11 @@ export const docsDense = {
     onOpenChange: 'Inline menu open/close report. Not called by the sheet.',
     presentation:
       "'adaptive' (default: sheet on compact touch, else popover; SSR/hydration render popover) | 'popover' (inline combobox, every device) | 'bottom-sheet' (field box with trigger + one searchable modal sheet of checkbox rows editing a draft that Save commits; onChange fires once, on Save). Sheet: field box keeps the inline box, theming target and focus ring; ref reaches the trigger button; endContent (field end) and renderToken (field tokens) work as inline; renderItem/hasClear/hasEntriesOnFocus/menuWidth/menu/onOpenChange/tokenOverflowBehavior/hasAutoFocus inert (dev warning). presentation=\"popover\" keeps them on every device.",
+    disabledMessage: 'why disabled; w/ isDisabled shows tooltip on hover/focus, input stays focusable via aria-disabled; use instead of Tooltip wrapper',
+    width: 'field width: number=px, string as-is (e.g. "100%"); sizes label+control+status together',
+    tokenOverflowBehavior: 'how tokens overflow a narrow container',
+    onFocus: 'focus enters the field from outside (input, token, clear button, sheet trigger)',
+    onBlur: 'focus leaves the field entirely',
+    onKeyDown: 'keys from the input, tokens, clear button (sheet: trigger); runs after built-in handling on the input; first on clear button/tokens, preventDefault() on Enter cancels their action',
   },
 };

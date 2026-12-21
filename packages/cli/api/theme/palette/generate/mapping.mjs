@@ -295,7 +295,7 @@ export const OFFICIAL_NEUTRAL_STOPS = ownTable({
   '--color-icon-secondary': [{stop: 45}, {stop: 65}],
   '--color-icon-disabled': [{stop: 60}, {stop: 35}],
   '--color-border-emphasized': [{stop: 85}, {stop: 35}],
-  '--color-border-control': [{stop: 55}, {stop: 50}],
+  '--color-border-control': [{stop: 85}, {stop: 35}],
   '--color-skeleton': [{stop: 85}, {stop: 35}],
   '--color-on-dark': [{stop: 100}, {stop: 100}],
   '--color-on-light': [{stop: 5}, {stop: 5}],
@@ -312,7 +312,10 @@ export const OFFICIAL_NEUTRAL_STOPS = ownTable({
     {stop: 100, alpha: '1a'},
   ],
   '--color-text-info': [{stop: 45}, {stop: 80}],
-  '--color-accent-muted': [{stop: 85}, {stop: 30}],
+  '--color-accent-muted': [
+    {stop: 0, alpha: '0e'},
+    {stop: 100, alpha: '0c'},
+  ],
   '--color-info-muted': [{stop: 85}, {stop: 75, alpha: '3d'}],
   '--color-on-info-muted': [{stop: 25}, {stop: 80}],
   '--color-on-accent': [{stop: 100}, {stop: 5}],
@@ -377,7 +380,12 @@ export const NEUTRAL_STOPS = ownTable({
       '--color-skeleton',
       '--color-on-dark',
       '--color-on-light',
-    ].map(t => [t, officialStops(t)]),
+    ].map(t => [
+      t,
+      // The generated fallback keeps the stronger edge used across control
+      // types. The installed Neutral theme's recorded stops can differ.
+      t === '--color-border-control' ? [55, 50] : officialStops(t),
+    ]),
   ),
   '--color-background-inverted': /** @type {[number, number]} */ (
     [...officialStops('--color-background-card')].reverse()
@@ -417,7 +425,10 @@ export const NEUTRAL_TINTS = ownTable(
  */
 export const DARK_FILL = 70;
 export const TEXT_STOP = officialStops('--color-text-info');
-export const ACCENT_MUTED = officialStops('--color-accent-muted');
+/**
+ * @type {[number, number]}
+ */
+const GENERATED_ACCENT_MUTED = [85, 30];
 export const STATUS_MUTED = /** @type {[ number, [number, string], ]} */ (
   (OFFICIAL_NEUTRAL_STOPS['--color-info-muted'] ?? []).map((x, i) =>
     i === 0 ? x.stop : [x.stop, String(x.alpha)],
@@ -1538,11 +1549,10 @@ export function mapPalette(candidate, dials, fills, context) {
         });
       }
     }
-    // The tint: the official stop, never the fill's own shade, see-through
-    // or not.
+    // Use the generated tint's stop, never the fill's own shade.
     const muted = each(m => {
       const i = side(m);
-      const spec = word ? STATUS_MUTED[i] : ACCENT_MUTED[i];
+      const spec = word ? STATUS_MUTED[i] : GENERATED_ACCENT_MUTED[i];
       const [s, alpha] = Array.isArray(spec) ? spec : [spec, undefined];
       // Nearest the official stop first, both ways; on a tie (a layout
       // without that stop) lighter first in light, darker in dark.

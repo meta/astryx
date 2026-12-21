@@ -331,6 +331,11 @@ export const docsZh = {
       type: 'CSSProperties',
       description: '可视控件框的内联样式。',
     },
+    {name: 'changeAction', type: '(files: File | File[] | null) => Promise<void>', description: '异步变更操作（React 19 transitions 模式）。用于选择文件后立即上传。'},
+    {name: 'isOptional', type: 'boolean', description: '在标签旁显示"可选"标识。与 isRequired 互斥。', default: 'false'},
+    {name: 'isRequired', type: 'boolean', description: '在标签旁显示"必填"标识，并为触发器添加仅供屏幕阅读器读取的"Required"描述（辅助技术不能可靠地播报触发器上的 aria-required）。与 isOptional 互斥。', default: 'false'},
+    {name: 'labelTooltip', type: 'string', description: '显示在标签末尾信息图标中的提示文本。'},
+    {name: 'width', type: 'SizeValue', description: '字段宽度（数字为像素，字符串原样使用，如 "100%"）。设置整个字段（标签、控件和状态）的宽度，使三者保持对齐。在水平标签的 FormLayout 中无效。'},
   ],
   theming: {
     targets: [
@@ -410,5 +415,6 @@ export const docsDense = {
     status: 'Validation status; colored border. Message floats below. Replaces the built-in accept/maxSize/maxFiles rejection message while set.',
     statusVariant: 'How status message is placed: attached overlaps below input; detached floats below w/ spacing; tooltip hides the box and shows it on the status icon. Dropzone: attached unsupported; defaults to detached (explicit attached kept until next minor).',
     labelTooltip: 'Tooltip in info icon at label end.',
+    width: 'field width: number=px, string as-is (e.g. "100%"); sizes label+control+status together; no effect in horizontal-labels FormLayout',
   },
 };

@@ -78,6 +78,14 @@ import {
 import {integrationSkillFiles} from '../docs/skills/skills.mjs';
 import {builtinModules, createRequire} from 'node:module';
 import {placeholderUses} from '../../foundation/discovery/template-icons.mjs';
+import {THEME_BUILD_MARKER} from '../../foundation/config/theme-build-header.mjs';
+import {
+  alphaOf,
+  colorsIn,
+  namedColorHex,
+  parseColor,
+  relativeLuminance,
+} from '../../foundation/color/css-color.mjs';
 import {
   buttonsWithoutAction,
   loadFolder,
@@ -125,10 +133,15 @@ export {
 } from '../../foundation/discovery/icon-set-discovery.mjs';
 import {
   elementPropOrigins,
+  elementPropValues,
+  htmlElementSetsScheme,
   rendersElement,
 } from '../../foundation/discovery/module-exports.mjs';
 import {cssImports} from '../../foundation/render/embedded-imports.mjs';
-import {postcss} from '../../foundation/runtime/lazy-dependencies.mjs';
+import {
+  postcss,
+  selectorParser,
+} from '../../foundation/runtime/lazy-dependencies.mjs';
 import {hostedRun} from '../../foundation/runtime/package-root.mjs';
 import {
   doctorChecksOutside,
@@ -422,6 +435,14 @@ const TEST_FOLDER = /(^|\/)(tests?|stories|fixtures|e2e)\//;
  * @param {string} file relative to the project, with `/` separators
  */
 const notPageCode = file => TEST_FILE.test(file) || TEST_FOLDER.test(file);
+
+/**
+ * Whether a project file is test, story or fixture code (see `notPageCode`).
+ * @param {string} file relative to the project, with `/` separators
+ */
+export function doctorNotPageCode(file) {
+  return notPageCode(file);
+}
 
 /**
  * A press listener a script may add through the DOM: `addEventListener`
@@ -947,7 +968,7 @@ export async function discoverDoctorThemes(projectDir) {
 /**
  * Resolve one discovered theme's built module and stylesheets.
  * @param {import('../../foundation/discovery/theme-discovery.mjs').DiscoveredTheme} theme
- * @param {{cwd: string, ownerThemeCount: number}} options
+ * @param {{cwd: string, ownerThemeCount: number, sharedSlug?: boolean}} options
  */
 export function resolveDoctorThemeImports(theme, options) {
   return resolveThemeImports(theme, options);
@@ -1073,6 +1094,25 @@ export function doctorRendersElement(file, element) {
 }
 
 /**
+ * The value each `<Name prop=…>` element of a module gives `prop` (see
+ * `elementPropValues`).
+ * @param {string} file
+ * @param {Parameters<typeof elementPropValues>[1]} element
+ */
+export function doctorElementPropValues(file, element) {
+  return elementPropValues(file, element);
+}
+
+/**
+ * Whether a module renders an `<html>` that fixes the page's scheme (see
+ * `htmlElementSetsScheme`).
+ * @param {string} file
+ */
+export function doctorHtmlSetsScheme(file) {
+  return htmlElementSetsScheme(file);
+}
+
+/**
  * The `@import` specifiers of a stylesheet, quoted or in `url()`, in any case
  * (see `cssImports`); empty for CSS that does not parse.
  * @param {string} css
@@ -1190,6 +1230,332 @@ export function doctorStylesheetImportFile(specifier, fromFile) {
   } catch {
     return null;
   }
+}
+
+/**
+ * Stylesheets the page-color reading does not follow: Astryx's own, which
+ * set the page's scheme and theme colors themselves, and Tailwind's, whose
+ * palette paints nothing until a class uses it.
+ */
+const NOT_THE_APPS_COLORS = /^(?:@astryxdesign\/|tailwindcss(?:\/|$))/u;
+
+/** The same stylesheets reached by a path: an installed copy of either package. */
+const NOT_THE_APPS_FILES =
+  /\/node_modules\/(?:\.pnpm\/[^/]+\/node_modules\/)?(?:@astryxdesign\/|tailwindcss\/)/u;
+
+/** A selector or variant that switches colors on a dark class or attribute. */
+const DARK_CLASS =
+  /\.dark(?![\w-])|\[data-(?:theme|mode|color-scheme|color-mode)\s*=\s*["']?dark["'\]\s]/iu;
+
+/** How deep the reading follows `@import` chains, and how many sheets it reads. */
+const COLOR_IMPORT_DEPTH = 4;
+const COLOR_SHEET_LIMIT = 200;
+
+/** The alpha below which a color is a tint over the surface, not the surface. */
+const OPAQUE = 0.95;
+
+/**
+ * Whether a CSS color literal is an opaque light color, such as a page or
+ * card surface: any fixed color the CLI's color reader reads (a hex, a named
+ * color in any case, a color function or a `color-mix()` of fixed colors)
+ * with a relative luminance of 0.7 or more. A translucent color, a
+ * variable, a keyword, or a color the reader cannot read is not.
+ * @param {string} literal
+ */
+export function isLightColorLiteral(literal) {
+  const text = literal.trim().toLowerCase();
+  const rgb = parseColor(text);
+  return (
+    rgb !== null && alphaOf(text) >= OPAQUE && relativeLuminance(rgb) >= 0.7
+  );
+}
+
+/** A `color-mix()` in a value, read whole: its parts are not its color. */
+const COLOR_MIX = /\bcolor-mix\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)/giu;
+
+/** A variable or a URL in a value, which names a color without being one. */
+const NOT_A_LITERAL = /\b(?:var|url)\([^)]*\)/giu;
+
+/**
+ * A declaration that paints a surface a fixed light color: a `background` or
+ * `background-color` with a light literal, or a custom property whose whole
+ * value is one (a token such as `--background: #fff`).
+ * @param {{prop: string, value: string}} decl
+ */
+function paintsFixedLightSurface({prop, value}) {
+  const name = prop.toLowerCase();
+  if (name.startsWith('--')) return isLightColorLiteral(value);
+  if (name !== 'background' && name !== 'background-color') return false;
+  if (/light-dark\(/iu.test(value)) return false;
+  const mixes = [...value.matchAll(COLOR_MIX)].map(match => match[0]);
+  const literals = value.replace(COLOR_MIX, ' ').replace(NOT_A_LITERAL, ' ');
+  return [
+    ...mixes,
+    ...colorsIn(literals),
+    ...literals
+      .split(/[\s,/()]+/u)
+      .filter(word => namedColorHex(word.toLowerCase())),
+  ].some(isLightColorLiteral);
+}
+
+/**
+ * Whether a parsed selector is the page root itself: `:root` or `html`, or a
+ * `:where()` or `:is()` that holds one, alone or followed by `:not()`
+ * conditions only. `:root:not(.dark)` and `:where(html:not([data-theme]))`
+ * are the root on every page they do not exclude; `html[data-theme="light"]`,
+ * `:root.light` or a descendant applies only to some pages or elements.
+ * Comments never count.
+ * @param {any} selector a postcss-selector-parser selector
+ * @returns {boolean}
+ */
+function isPageRoot(selector) {
+  const [first, ...rest] = selector.nodes.filter(
+    (/** @type {any} */ node) => node.type !== 'comment',
+  );
+  if (!first) return false;
+  const value = String(first.value ?? '').toLowerCase();
+  const root =
+    (first.type === 'tag' && value === 'html') ||
+    (first.type === 'pseudo' && value === ':root') ||
+    (first.type === 'pseudo' &&
+      (value === ':where' || value === ':is') &&
+      first.nodes.some(isPageRoot));
+  return (
+    root &&
+    rest.every(
+      (/** @type {any} */ node) =>
+        node.type === 'pseudo' && String(node.value).toLowerCase() === ':not',
+    )
+  );
+}
+
+/** A `color-scheme` value that fixes the scheme instead of following the OS. */
+const FIXED_SCHEME = /^(?:only\s+)?(?:light|dark)(?:\s+only)?$/iu;
+
+/**
+ * Whether a declaration fixes the page's color scheme: a `color-scheme` of
+ * `light` or `dark` in a rule whose selector list names the page root itself
+ * (see isPageRoot), outside any `@media` query and any other rule. A `color-scheme` on the
+ * body, on a component, on a dark variant alone, under a media query, or
+ * with both schemes does not.
+ * @param {any} node
+ */
+function fixesPageScheme(node) {
+  if (node.prop.toLowerCase() !== 'color-scheme') return false;
+  if (!FIXED_SCHEME.test(node.value.trim())) return false;
+  if (node.parent?.type !== 'rule') return false;
+  for (let parent = node.parent.parent; parent; parent = parent.parent) {
+    if (parent.type === 'rule') return false;
+    if (parent.type === 'atrule' && parent.name.toLowerCase() === 'media') {
+      return false;
+    }
+  }
+  try {
+    return selectorParser()()
+      .astSync(node.parent.selector)
+      .nodes.some(isPageRoot);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Whether a declaration sits in a dark-mode scope, a rule on a dark class or
+ * a `prefers-color-scheme` query, where light text colors are expected.
+ * @param {any} node
+ */
+function inDarkScope(node) {
+  for (let parent = node.parent; parent; parent = parent.parent) {
+    if (parent.type === 'rule' && DARK_CLASS.test(parent.selector)) return true;
+    if (
+      parent.type === 'atrule' &&
+      /prefers-color-scheme\s*:\s*dark/iu.test(parent.params)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * The outermost cascade layer a declaration sits in, or null when it is
+ * unlayered.
+ * @param {any} node
+ * @returns {string | null}
+ */
+function cascadeLayer(node) {
+  /** @type {string | null} */
+  let layer = null;
+  for (let parent = node.parent; parent; parent = parent.parent) {
+    if (parent.type === 'atrule' && parent.name.toLowerCase() === 'layer') {
+      layer = parent.params.trim();
+    }
+  }
+  return layer;
+}
+
+/**
+ * @typedef {{file: string, line: number}} StylesheetPlace
+ * @typedef {{
+ *   scheme: StylesheetPlace | null,
+ *   followsOs: StylesheetPlace | null,
+ *   darkClass: StylesheetPlace | null,
+ *   lightSurface: StylesheetPlace | null,
+ * }} PageColorSignals
+ */
+
+/**
+ * How an app's stylesheets paint the page's colors, read with postcss so
+ * comments never count. The reading starts at the `files` that no other of
+ * them imports, so each sheet is read with the layer its import gives it,
+ * and follows each
+ * `@import` it can resolve (a relative file or a package's stylesheet), up
+ * to four levels deep and 200 sheets, but never Astryx's own stylesheets or
+ * Tailwind's. Each signal is the first
+ * place found, or null:
+ * - `scheme`: a `color-scheme` of `light` or `dark` on the page root (see
+ *   fixesPageScheme), unlayered or in a layer that an app `@layer` order
+ *   statement lists after Core's `reset` (a sheet imported with `layer(…)`
+ *   sits in that layer);
+ * - `followsOs`: a `prefers-color-scheme: dark` media query or variant, or a
+ *   `light-dark()` value;
+ * - `darkClass`: a selector or Tailwind variant on a dark class or
+ *   attribute (`.dark`, `[data-theme="dark"]`);
+ * - `lightSurface`: a fixed light surface color (see paintsFixedLightSurface).
+ * @param {string[]} files
+ * @returns {PageColorSignals}
+ */
+export function doctorPageColorSignals(files) {
+  /** @type {PageColorSignals} */
+  const signals = {
+    scheme: null,
+    followsOs: null,
+    darkClass: null,
+    lightSurface: null,
+  };
+  /** @type {Set<string>} */
+  const read = new Set();
+  /** @type {string[][]} */
+  const layerOrders = [];
+  /** @type {Array<{place: StylesheetPlace, layer: string}>} */
+  const layeredPins = [];
+  /** @type {Set<string>} */
+  const imported = new Set();
+  for (const file of files) {
+    let css;
+    try {
+      css = readTextFile(file);
+    } catch {
+      continue;
+    }
+    for (const spec of cssImports(css)) {
+      const target = doctorStylesheetImportFile(spec, file);
+      if (target) imported.add(target);
+    }
+  }
+  const entries = files.filter(file => !imported.has(file));
+  /** @type {Array<{file: string, depth: number, layer: string | null, media: boolean}>} */
+  const queue = (entries.length > 0 ? entries : files).map(file => ({
+    file,
+    depth: 0,
+    layer: null,
+    media: false,
+  }));
+  while (queue.length > 0 && read.size < COLOR_SHEET_LIMIT) {
+    const {
+      file,
+      depth,
+      layer: importLayer,
+      media: importMedia,
+    } = /** @type {{file: string, depth: number, layer: string | null, media: boolean}} */ (
+      queue.shift()
+    );
+    if (read.has(file)) continue;
+    read.add(file);
+    let root;
+    try {
+      const css = readTextFile(file);
+      if (css.slice(0, 600).includes(THEME_BUILD_MARKER)) continue;
+      root = postcss().parse(css);
+    } catch {
+      continue;
+    }
+    const place = (/** @type {any} */ node) => ({
+      file,
+      line: node.source?.start?.line ?? 1,
+    });
+    root.walk((/** @type {any} */ node) => {
+      if (node.type === 'atrule') {
+        const name = node.name.toLowerCase();
+        if (name === 'import') {
+          if (depth >= COLOR_IMPORT_DEPTH) return;
+          const [spec] = cssImports(`@import ${node.params};`);
+          if (!spec || NOT_THE_APPS_COLORS.test(spec)) return;
+          const target = doctorStylesheetImportFile(spec, file);
+          if (
+            target &&
+            target.endsWith('.css') &&
+            !NOT_THE_APPS_FILES.test(target.split(path.sep).join('/'))
+          ) {
+            const conditions = node.params.replace(
+              /^\s*(?:url\([^)]*\)|(["'])[^"']*\1)/u,
+              '',
+            );
+            const layered = /\blayer(?:\(\s*([^)]*?)\s*\))?/iu.exec(conditions);
+            const mediaList = conditions
+              .replace(/\blayer(?:\([^)]*\))?/giu, '')
+              .replace(/\bsupports\((?:[^()]|\([^()]*\))*\)/giu, '')
+              .trim();
+            queue.push({
+              file: target,
+              depth: depth + 1,
+              layer: importLayer ?? (layered ? (layered[1] ?? '') : null),
+              media: importMedia || mediaList !== '',
+            });
+          }
+          return;
+        }
+        if (name === 'layer' && !node.nodes) {
+          layerOrders.push(
+            node.params
+              .split(',')
+              .map((/** @type {string} */ layer) => layer.trim()),
+          );
+        }
+        if (/prefers-color-scheme\s*:\s*dark/iu.test(node.params)) {
+          signals.followsOs ??= place(node);
+        } else if (
+          (name === 'custom-variant' || name === 'variant') &&
+          DARK_CLASS.test(node.params)
+        ) {
+          signals.darkClass ??= place(node);
+        }
+      } else if (node.type === 'rule') {
+        if (DARK_CLASS.test(node.selector)) signals.darkClass ??= place(node);
+      } else if (node.type === 'decl') {
+        if (!importMedia && fixesPageScheme(node)) {
+          const layer = importLayer ?? cascadeLayer(node);
+          if (layer === null) signals.scheme ??= place(node);
+          else layeredPins.push({place: place(node), layer});
+        }
+        if (/light-dark\(/iu.test(node.value)) {
+          signals.followsOs ??= place(node);
+        }
+        if (paintsFixedLightSurface(node) && !inDarkScope(node)) {
+          signals.lightSurface ??= place(node);
+        }
+      }
+    });
+  }
+  const afterReset = (/** @type {string} */ layer) =>
+    layerOrders.some(order => {
+      const reset = order.indexOf('reset');
+      return reset !== -1 && order.indexOf(layer) > reset;
+    });
+  for (const pin of layeredPins) {
+    if (afterReset(pin.layer)) signals.scheme ??= pin.place;
+  }
+  return signals;
 }
 
 /**

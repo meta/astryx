@@ -88,7 +88,7 @@ export const docs = {
           name: 'delay',
           type: 'number',
           description:
-            'Show delay in milliseconds. It starts when a mouse or pen first moves over the trigger, so a trigger that appears under a still pointer does not open.',
+            'Show delay in milliseconds. It starts when a mouse or pen first moves over the trigger, so a trigger that appears under a still pointer does not open. While a tooltip that a hover opened is still open, and keyboard focus has not reached its trigger since, moving the pointer to this trigger in the same document skips the delay.',
           default: '200',
         },
         {
@@ -133,6 +133,13 @@ export const docs = {
           type: 'boolean',
           description:
             'Whether the tooltip should be shown on mount. Still dismissible.',
+        },
+        {
+          name: 'maxWidth',
+          type: 'SizeValue',
+          description:
+            'Maximum width of the tooltip, padding included, before its content wraps. A number is pixels; a string is a plain positive length, an unsigned number with no exponent, then a unit, such as `24rem`. Any other value keeps the default 300 px cap: a number that is not positive and finite, or a string such as a percentage, a keyword, a function (`calc()`, `var()`), a zero or negative length, a number without a unit, or a unit the browser rejects.',
+          default: '300',
         },
         {
           name: 'isOpen',
@@ -267,6 +274,14 @@ export const docsZh = {
           type: 'boolean',
           description: '是否在挂载时显示工具提示。仍然可以关闭。',
         },
+        {name: 'isOpen', type: 'boolean', description: '提示的受控打开状态。保持关闭时，本会打开它的焦点调用 onOpenChange(true) 但不显示；保持打开时，Escape 调用 onOpenChange(false) 但提示保持显示。'},
+        {
+          name: 'maxWidth',
+          type: 'SizeValue',
+          description:
+            '工具提示（含内边距）在内容换行前的最大宽度。数字以像素为单位；字符串为无正负号、无指数的正数加单位，例如 `24rem`。其他值保留默认的 300 像素上限：不是正有限数的数字，或百分比、关键字、函数（`calc()`、`var()`）、零或负长度、浏览器不接受的单位等字符串。',
+          default: '300',
+        },
       ],
     },
   ],
@@ -366,6 +381,9 @@ export const docsDense = {
           'Callback when visibility changes; true=shown, false=hidden.',
         hasHoverIndication: "Dashed underline on a text trigger (string/number child): 'auto' and true underline it, false never. Element triggers are never underlined.",
         isDefaultOpen: 'Show tooltip on mount. Still dismissible.',
+        isOpen: 'controlled open; held closed, focus calls onOpenChange(true) and shows nothing; held open, Escape calls onOpenChange(false) and it stays',
+        maxWidth:
+          'Max width before wrapping; number = px, string = unsigned positive length with a unit, no exponent, like 24rem. Anything else keeps 300.',
       },
     },
   ],

@@ -292,14 +292,6 @@ export const docsDense = {
       {guidance: false, description: 'Use a tree for flat, non-hierarchical data; use a List instead.'},
     ],
   },
-  propDescriptions: {
-    items: 'Recursive tree item data: id, label, description?, startContent?, endContent?, children?, onClick?, href?, target?, isDisabled?, isSelected?, isExpanded?, xstyle?/className?/style? on its row. isExpanded changes apply to rows the user has not toggled; toggled rows keep the user state.',
-    density: 'Spacing density for items.',
-    variant: 'Guide-line treatment: lineGuides shows connectors, noGuides hides them (indent kept). Orthogonal to density.',
-    animatedLayout: 'handle from useAnimatedLayout({containerRef}); expand/collapse glides the content after the row inside that container on one shared motion role. Omit: content after the tree snaps; under a finger rows inside the tree still glide.',
-    header: 'Header content, linked to tree via aria-labelledby.',
-    xstyle: 'StyleX styles for layout. Must be stylex.create() value.',
-  },
   components: [
     {
       name: 'TreeList',
@@ -311,6 +303,7 @@ export const docsDense = {
         variant: 'Guide-line treatment: lineGuides shows connectors, noGuides hides them (indent kept). Orthogonal to density.',
         header: 'Header content, linked to tree via aria-labelledby.',
         xstyle: 'StyleX styles for layout. Must be stylex.create() value.',
+        animatedLayout: 'handle from useAnimatedLayout({containerRef}); expand/collapse glides the content after the row inside that container on one shared motion role. Omit: content after the tree snaps; under a finger rows inside the tree still glide.',
       },
     },
   ],

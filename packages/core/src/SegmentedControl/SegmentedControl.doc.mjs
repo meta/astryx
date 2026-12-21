@@ -279,5 +279,6 @@ export const docsDense = {
     isDisabled: 'disables entire control',
     children: 'SegmentedControlItem children',
     xstyle: 'additional StyleX styles for container',
+    disabledMessage: 'why disabled (whole group, isDisabled); tooltip on hover/focus and describes each segment; use instead of Tooltip wrapper',
   },
 };

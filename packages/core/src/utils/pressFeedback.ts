@@ -40,7 +40,7 @@
 // follow the same rule.
 //
 // A surface's hold does nothing, so it keeps the browser's long-press text
-// selection (AST-094). Only an element whose hold does something suppresses
+// selection. Only an element whose hold does something suppresses
 // it, through the gesture host. The `touchcancel` listener is on only while
 // the primary pointer is coarse.
 
@@ -369,7 +369,7 @@ function apply(slot: Slot, step: PressStep, sinceEventMs = 0): void {
       );
     };
     if (kind === 'fade') {
-      // The release fade follows the theme's tempo (AST-108). It ends when
+      // The release fade follows the theme's tempo. It ends when
       // its animation ends, however late a busy main thread let it start.
       live.timer = endAfterRelease(
         live.element,
@@ -553,7 +553,7 @@ function takeOver(other: Slot, element: HTMLElement): void {
  * so a layout that must not depend on it stays independent.
  */
 function stylesheetDroppedActive(): boolean {
-  // The shared touch resolver's key (AST-012): the condition under which the
+  // The shared touch resolver's key: the condition under which the
   // stylesheet drops `:active`, read once per press.
   return (
     typeof window.matchMedia === 'function' &&
