@@ -68,18 +68,19 @@ class ForwardFocusOrderTest {
   private val belowSight = Frame(121, 1400, 459, 1526)
 
   @Test
-  fun enteringTakesTheFirstOrLastRowInSight() {
+  fun enteringTakesTheFirstRowInSightOrTheLastRow() {
     val rows = listOf(aboveSight, underHeader, firstShown, middle, lastShown, belowSight)
     assertEquals(2, ForwardFocusOrder.entered(rows, sight, View.FOCUS_FORWARD))
-    assertEquals(4, ForwardFocusOrder.entered(rows, sight, View.FOCUS_BACKWARD))
+    // Shift+Tab takes the last row, below the sight too: the rows there come next going back.
+    assertEquals(5, ForwardFocusOrder.entered(rows, sight, View.FOCUS_BACKWARD))
   }
 
   @Test
   fun aRowHalfInSightCountsAndOneLessDoesNot() {
-    val halfIn = Frame(0, 1266, 500, 1392)
-    val lessIn = Frame(0, 1280, 500, 1406)
-    assertEquals(1, ForwardFocusOrder.entered(listOf(middle, halfIn), sight, View.FOCUS_BACKWARD))
-    assertEquals(0, ForwardFocusOrder.entered(listOf(middle, lessIn), sight, View.FOCUS_BACKWARD))
+    val halfIn = Frame(0, 241, 500, 367)
+    val lessIn = Frame(0, 240, 500, 366)
+    assertEquals(0, ForwardFocusOrder.entered(listOf(halfIn, middle), sight, View.FOCUS_FORWARD))
+    assertEquals(1, ForwardFocusOrder.entered(listOf(lessIn, middle), sight, View.FOCUS_FORWARD))
   }
 
   @Test
@@ -89,11 +90,18 @@ class ForwardFocusOrderTest {
   }
 
   @Test
-  fun withNoRowInSightTheNearestOneIsTaken() {
+  fun withNoRowInSightTabTakesTheNearestOne() {
     val far = Frame(0, -2000, 500, -1900)
     // Above the sight by 551 px, below it by 71 px: the one below.
     assertEquals(2, ForwardFocusOrder.entered(listOf(far, aboveSight, belowSight), sight, View.FOCUS_FORWARD))
-    assertEquals(1, ForwardFocusOrder.entered(listOf(far, belowSight), sight, View.FOCUS_BACKWARD))
+  }
+
+  @Test
+  fun shiftTabTakesTheLastRowWhereverItIs() {
+    // A row in sight, then one below it: the one below (the last in sight would be index 0).
+    assertEquals(1, ForwardFocusOrder.entered(listOf(firstShown, belowSight), sight, View.FOCUS_BACKWARD))
+    // Above, in sight, below: the one below (the last in sight would be index 1).
+    assertEquals(2, ForwardFocusOrder.entered(listOf(aboveSight, firstShown, belowSight), sight, View.FOCUS_BACKWARD))
   }
 
   @Test
