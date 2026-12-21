@@ -654,7 +654,16 @@ export function ChatMessageList({
         }
         return;
       }
-      ownScrollAt.current = Date.now();
+      // A pin that moves the list opens the own-scroll window; a re-pin already at the end sends no scroll event, so
+      // it opens none (a focus step right after it is the reader's).
+      const target =
+        contentHeight.current - frameHeight.current + lastInsetBottom.current;
+      if (
+        lastOffset.current === null ||
+        Math.abs(lastOffset.current - target) > 1
+      ) {
+        ownScrollAt.current = Date.now();
+      }
       if (layout?.overlay) {
         // Under the overlaid dock the end includes the dock's native bottom inset, which only the scroll view knows:
         // its own scrollToEnd (the live content size plus the inset, no cell metrics).

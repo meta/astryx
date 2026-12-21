@@ -605,6 +605,32 @@ describe('ChatMessageList', () => {
     expect(calls).toEqual([]);
   });
 
+  it("keyboard focus inside the list: a re-pin that does not move the list (a frame change's settle at the end) leaves the next focus scroll the reader's", () => {
+    const view = (texts: string[]) => (
+      <ChatMessageList>
+        {texts.map((text, i) => (
+          <Row key={i} id={String(i)} text={text} />
+        ))}
+      </ChatMessageList>
+    );
+    const {tree, list, calls} = mountList(view(['a', 'b']));
+    reveal(list);
+    ownScroll(list(), 500);
+    // The frame shrinks (the keyboard): the pin moves the list to the new end, its scroll event lands there; the
+    // settle's re-pin then finds the list at the end.
+    framed(list(), 400);
+    act(() => list().props.onScroll(event(600, 1000, 400)));
+    act(() => jest.advanceTimersByTime(CHAT_LIST_FRAME_SETTLE_MS + 20));
+    // Within the 500 ms window of that re-pin, focus walks up: the reader's scroll, so nothing follows any more.
+    calls.length = 0;
+    act(() => list().props.onFocus({nativeEvent: {}}));
+    act(() => list().props.onScroll(event(100, 1000, 400)));
+    act(() => tree.update(themedElement(view(['a', 'b', 'c']))));
+    contentSized(list(), 1100);
+    act(() => jest.runOnlyPendingTimers());
+    expect(calls).toEqual([]);
+  });
+
   it('a thread is settled at the reveal: its first append is followed and load-older is armed with no further size change; emptied, it mounts tail-first again', async () => {
     const action = jest.fn(() => Promise.resolve());
     const view = (ids: string[]) => (
