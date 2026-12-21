@@ -100,8 +100,8 @@ describe('breakUnits (FR6)', () => {
   });
 
   describe('without word segmentation', () => {
-    // A platform without Intl word segmentation; the module's grapheme
-    // segmenter was made when it loaded.
+    // A platform without Intl word segmentation. Core's grapheme segmenter
+    // was made when its module loaded, so it still splits graphemes.
     function stubWithoutSegmenter() {
       vi.stubGlobal('Intl', {});
     }
