@@ -305,11 +305,8 @@ const styles = stylex.create({
   },
 });
 
-// The compact row height by size, matching same-size single-line inputs.
-// The padding is what the row leaves after the prompt's line and the
-// borders. A larger or wrapped prompt grows the row from there, so this
-// sets a minimum height rather than a fixed one. The `md` entry keeps the
-// released geometry exactly.
+// The padding is what the row leaves after one line of text and the borders.
+// A larger or wrapped prompt grows the row, so this sets a minimum height.
 const compactSizeStyles = stylex.create({
   sm: {
     minHeight: sizeVars['--size-element-sm'],
@@ -465,7 +462,7 @@ export interface FileInputProps extends Omit<
    *
    * Applies to input mode, where the row height matches same-size
    * single-line inputs. Dropzone mode keeps its own geometry.
-   * @default 'md'
+   * @default the surrounding SizeProvider size, else 'md'
    */
   size?: FileInputSize;
   /**
@@ -547,7 +544,6 @@ export function FileInput({
     containerClassName,
     containerStyle,
   });
-  // An explicit size wins; a wrapping SizeProvider supplies the fallback.
   const size = useSize(sizeProp, 'md');
   const t = useComponentTranslator();
   const generatedID = useId();
