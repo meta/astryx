@@ -1,0 +1,376 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+/**
+ * The native sources that may write a motion root (the only writes a motion value has): a native event mapped onto it
+ * (a gesture host's frame event, a scroll view's offset) through Animated.attachNativeEvent, a native-driver animation
+ * towards a target, and a native gesture view's commands (`snapTo` / `placeAt`). None runs JavaScript per frame. Each
+ * registers on the roots it writes, so releasing a root detaches it (motion/motionValue.ts).
+ */
+import React from 'react';
+import {Animated} from 'react-native';
+import {
+  attachNativeEventMapping,
+  nativeTagOf,
+} from '../../../platform/src/nativeEvent';
+import type {NativeEventMapping} from '../../../platform/src/nativeEvent';
+import {
+  animatedValueOf,
+  assertMotionRoot,
+  isMotionValue,
+  registerAttachment,
+  stopAnimations,
+} from './motionValue';
+import type {MotionAttachment, MotionRoot} from './motionValue';
+import type {MotionTransition} from './transitions';
+
+/** A native event's fields below `nativeEvent` → the roots they write (nested like the event: `{contentOffset: {y}}`). */
+export interface MotionEventMapping {
+  readonly [field: string]: MotionRoot | MotionEventMapping;
+}
+
+function rootsOf(mapping: MotionEventMapping, into: MotionRoot[]): void {
+  for (const value of Object.values(mapping)) {
+    if (isRootLike(value)) {
+      assertMotionRoot(value);
+      into.push(value);
+    } else {
+      rootsOf(value, into);
+    }
+  }
+}
+
+function nativeMapping(mapping: MotionEventMapping): NativeEventMapping {
+  const out: Record<string, Animated.Value | NativeEventMapping> = {};
+  for (const [field, value] of Object.entries(mapping)) {
+    out[field] = isRootLike(value)
+      ? animatedValueOf(value)
+      : nativeMapping(value);
+  }
+  return out;
+}
+
+function isRootLike(
+  value: MotionRoot | MotionEventMapping,
+): value is MotionRoot {
+  return isMotionValue(value);
+}
+
+/**
+ * Maps [target]'s native [eventName] onto the roots of [mapping] with the native driver (no JavaScript per event).
+ * Returns the attachment (released with any of its roots), or null when nothing was attached (no target, no root in the
+ * mapping, or a host that refused it).
+ */
+export function attachMotionEvent(
+  target: unknown,
+  eventName: string,
+  mapping: MotionEventMapping,
+): MotionAttachment | null {
+  if (target === null || target === undefined) {
+    return null;
+  }
+  const targets: MotionRoot[] = [];
+  rootsOf(mapping, targets);
+  if (targets.length === 0) {
+    return null;
+  }
+  let attached: {detach: () => void} | null = null;
+  // Registering holds the roots first: a child view's ref can attach before the owner's effect holds them.
+  const attachment = registerAttachment('mapping', targets, () =>
+    attached?.detach(),
+  );
+  attached = attachNativeEventMapping(
+    target,
+    eventName,
+    nativeMapping(mapping),
+  );
+  if (attached === null) {
+    attachment.detach();
+    return null;
+  }
+  return attachment;
+}
+
+/**
+ * Maps the host's native [eventName] (a gesture host's `on…Frame`) onto [mapping]'s roots while the host, the name and
+ * the mapping stay the same; detaches on change and unmount. The caller memoizes [mapping].
+ */
+export function useMotionEvent(
+  host: React.RefObject<unknown>,
+  eventName: string,
+  mapping: MotionEventMapping | null,
+): void {
+  React.useLayoutEffect(() => {
+    if (mapping === null) {
+      return undefined;
+    }
+    const attachment = attachMotionEvent(host.current, eventName, mapping);
+    return () => attachment?.detach();
+  }, [host, eventName, mapping]);
+}
+
+/** A scroll view's offset axes → the roots they write. */
+export interface MotionScrollOffset {
+  readonly x?: MotionRoot;
+  readonly y?: MotionRoot;
+}
+
+/** The host scroll view of a ScrollView / FlatList / SectionList instance, or the node itself when it is a host view. */
+function scrollHostOf(node: unknown): unknown {
+  if (node === null || typeof node !== 'object') {
+    return null;
+  }
+  const n = node as {
+    getNativeScrollRef?: () => unknown;
+    getScrollResponder?: () =>
+      {getNativeScrollRef?: () => unknown} | null | undefined;
+  };
+  const ref =
+    n.getNativeScrollRef?.() ??
+    n.getScrollResponder?.()?.getNativeScrollRef?.();
+  if (ref !== undefined && ref !== null) {
+    return ref;
+  }
+  return nativeTagOf(node) !== null ? node : null;
+}
+
+/** Maps [node]'s (a scroll view instance) native scroll offset onto [offset]'s roots; null when nothing was attached. */
+export function attachMotionScroll(
+  node: unknown,
+  offset: MotionScrollOffset,
+): MotionAttachment | null {
+  const contentOffset: Record<string, MotionRoot> = {};
+  if (offset.x) {
+    contentOffset.x = offset.x;
+  }
+  if (offset.y) {
+    contentOffset.y = offset.y;
+  }
+  return attachMotionEvent(scrollHostOf(node), 'onScroll', {contentOffset});
+}
+
+/** Props for the scroll view whose offset a scroll source maps: its `ref` and an every-frame scroll event. */
+export interface MotionScrollSource {
+  readonly ref: (node: unknown) => () => void;
+  readonly scrollEventThrottle: 16;
+}
+
+/**
+ * A scroll-bound source: spread onto a ScrollView (FlatList, SectionList) and its offset writes [offset]'s roots
+ * natively. A replaced scroll view (re-keyed, remounted) is followed: the old mapping is detached, the new one attached.
+ * It makes its own mapping: for a scroll view that already feeds a chrome scroll source (`useChromeScroll`), derive from
+ * that source's value with `motionFromAnimated(chrome.scrollY)` instead, so one scroll view never carries two native
+ * scroll mappings.
+ */
+export function useMotionScroll(
+  offset: MotionScrollOffset,
+): MotionScrollSource {
+  const {x, y} = offset;
+  const ref = React.useCallback(
+    (node: unknown) => {
+      const axes: {x?: MotionRoot; y?: MotionRoot} = {};
+      if (x) {
+        axes.x = x;
+      }
+      if (y) {
+        axes.y = y;
+      }
+      const attachment = node === null ? null : attachMotionScroll(node, axes);
+      return () => attachment?.detach();
+    },
+    [x, y],
+  );
+  return React.useMemo(() => ({ref, scrollEventThrottle: 16}), [ref]);
+}
+
+/** A running native-driver animation of a root. */
+export interface MotionAnimation {
+  /** Stops it where it is (its settle callback hears false); idempotent. */
+  stop(): void;
+}
+
+/**
+ * Called once when the animation ends: `finished` is true when it reached its end, false when it was stopped, replaced
+ * or released; `value` is where it ended (read from the native side).
+ */
+export type MotionSettled = (finished: boolean, value: number) => void;
+
+function nativeAnimation(
+  value: Animated.Value,
+  to: number,
+  transition: MotionTransition,
+): Animated.CompositeAnimation {
+  switch (transition.type) {
+    case 'spring': {
+      const {type: _type, ...spring} = transition;
+      return Animated.spring(value, {
+        ...spring,
+        toValue: to,
+        useNativeDriver: true,
+      });
+    }
+    case 'timing':
+      return Animated.timing(value, {
+        toValue: to,
+        duration: transition.duration,
+        easing: transition.easing,
+        useNativeDriver: true,
+      });
+    case 'decay':
+      return Animated.decay(value, {
+        velocity: transition.velocity,
+        deceleration: transition.deceleration,
+        useNativeDriver: true,
+      });
+    case 'jump':
+      // One native step, never a JavaScript write (setValue).
+      return Animated.timing(value, {
+        toValue: to,
+        duration: 0,
+        useNativeDriver: true,
+      });
+  }
+}
+
+/**
+ * Moves [value] to [to] with [transition] (from `useMotionTransitions`) on the native driver. A running animation of the
+ * value is replaced (its settle callback hears false). A decay ignores [to] (it ends where its momentum does). Nothing
+ * here renders: the bound views do not re-render when an animation starts.
+ */
+export function animate(
+  value: MotionRoot,
+  to: number,
+  transition: MotionTransition,
+  onSettled?: MotionSettled,
+): MotionAnimation {
+  const animated = animatedValueOf(value);
+  stopAnimations(value);
+  const animation = nativeAnimation(animated, to, transition);
+  let running = true;
+  const attachment = registerAttachment('animation', [value], () => {
+    if (running) {
+      running = false;
+      animation.stop();
+    }
+  });
+  animation.start(result => {
+    running = false;
+    attachment.detach();
+    onSettled?.(
+      result.finished,
+      result.value ?? (transition.type === 'decay' ? Number.NaN : to),
+    );
+  });
+  return {stop: () => attachment.detach()};
+}
+
+/**
+ * Stops every animation of [value] where it is and reads the value it stopped at from the native side (asynchronously:
+ * a motion value has no synchronous read).
+ */
+export function stopMotion(
+  value: MotionRoot,
+  onStopped?: (value: number) => void,
+): void {
+  stopAnimations(value);
+  animatedValueOf(value).stopAnimation(onStopped);
+}
+
+/** A native gesture view's commands (the drag snap view's handle; a swipe row's `snapTo` takes its own index type). */
+export interface MotionGestureCommands {
+  snapTo(options: {
+    readonly index: number;
+    readonly isAnimated?: boolean;
+  }): void;
+  placeAt?(options: {readonly position: number; readonly index: number}): void;
+}
+
+/** The roots a native gesture view's frame writes. */
+export interface MotionGestureDrives {
+  readonly x?: MotionRoot;
+  readonly y?: MotionRoot;
+  readonly progress?: MotionRoot;
+}
+
+/** A native gesture view as a source: its frame props, its handle and its commands. */
+export interface MotionGestureSource<H extends MotionGestureCommands> {
+  /** Give to the gesture view's `ref`. */
+  readonly ref: React.RefObject<H | null>;
+  /** Spread onto the gesture view: the values its frame event writes natively. */
+  readonly values: {
+    readonly x?: Animated.Value;
+    readonly y?: Animated.Value;
+    readonly progress?: Animated.Value;
+  };
+  /** Moves the view (and its values) to detent `index`: the only JavaScript write of the values. */
+  snapTo(options: {
+    readonly index: number;
+    readonly isAnimated?: boolean;
+  }): void;
+  /** Places the view at `position` resting on `index` (no event). */
+  placeAt(options: {readonly position: number; readonly index: number}): void;
+}
+
+/**
+ * A native gesture view (drag snap, swipe row) as the source of [drives]: the view's frame event writes them natively,
+ * and its commands are the only JavaScript writes. Registered while mounted; releasing a driven root ends it (the
+ * commands then do nothing).
+ */
+export function useMotionGestureView<
+  H extends MotionGestureCommands = MotionGestureCommands,
+>(drives: MotionGestureDrives): MotionGestureSource<H> {
+  const {x, y, progress} = drives;
+  const ref = React.useRef<H | null>(null);
+  const live = React.useRef<MotionAttachment | null>(null);
+  React.useLayoutEffect(() => {
+    const targets = [x, y, progress].filter(
+      (value): value is MotionRoot => value !== undefined,
+    );
+    targets.forEach(assertMotionRoot);
+    if (targets.length === 0) {
+      return undefined;
+    }
+    // The view maps its own frame event onto the values; this registration is what a release ends.
+    const attachment = registerAttachment('mapping', targets, () => undefined);
+    live.current = attachment;
+    return () => {
+      attachment.detach();
+      if (live.current === attachment) {
+        live.current = null;
+      }
+    };
+  }, [x, y, progress]);
+  return React.useMemo(() => {
+    const values: {
+      x?: Animated.Value;
+      y?: Animated.Value;
+      progress?: Animated.Value;
+    } = {};
+    if (x) {
+      values.x = animatedValueOf(x);
+    }
+    if (y) {
+      values.y = animatedValueOf(y);
+    }
+    if (progress) {
+      values.progress = animatedValueOf(progress);
+    }
+    const view = (): H | null => {
+      const attachment = live.current;
+      if (attachment === null || !attachment.isAttached()) {
+        if (__DEV__) {
+          console.warn(
+            'Astryx: a gesture view command after its motion values were released (or before it mounted); it does nothing.',
+          );
+        }
+        return null;
+      }
+      return ref.current;
+    };
+    return {
+      ref,
+      values,
+      snapTo: options => view()?.snapTo(options),
+      placeAt: options => view()?.placeAt?.(options),
+    };
+  }, [x, y, progress]);
+}
