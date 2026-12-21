@@ -2,16 +2,20 @@
 
 ## Unreleased
 
-- **Android: the drawn tab bar never stops part-way when it hides on scroll.** With `minimize`, the bar (and a bottom
-  accessory above it, such as a mini player) slides with the content's scroll. A scroll that is not a drag (the
-  keyboard focus revealing a control, a programmatic scroll) moved it too and could stop with the bar half away, the
-  accessory partly under the system navigation bar. Now, when the scroll comes to rest with the bar part-way (a scroll
-  that is not a drag, or a drag let go mid-travel, after any momentum), the bar settles shown or away on the native
-  driver: it follows the last movement, down hides and up shows, or the nearer end for a movement within the slop.
-  While a finger drags the list the bar follows it as before. A chrome scroll source's `boundsProps` (and
-  `scrollProps`) now also carry the scroll view's drag and momentum handlers; a scroll view fed through
-  `scrollViewRef` that does not spread them comes to rest on a short pause. iOS minimizes in steps and never stopped
-  part-way. No app change is needed.
+- **Android: the drawn tab bar settles shown or away when a scroll comes to rest part-way.** With `minimize`, the bar
+  (and a bottom accessory above it, such as a mini player) slides with the content's scroll. A scroll that is not a
+  drag (the keyboard focus revealing a control, a programmatic scroll) moved it too and could stop with the bar half
+  away, the accessory partly under the system navigation bar. Now, when the scroll comes to rest with the bar part-way
+  (a scroll that is not a drag, or a drag let go mid-travel, after any momentum), and when the bar starts following a
+  list that already rests part-way, the bar settles shown or away on the native driver: it follows the last movement,
+  down hides and up shows, or the nearer end for a movement within the slop. A chrome scroll source's `scrollProps`
+  and `boundsProps` now also carry the scroll view's drag and momentum handlers, which tell when a finger holds the
+  list: while a finger drags a scroll view that passes them on, the bar follows it as before. A scroll view fed
+  through `scrollViewRef` that does not spread them comes to rest on a 120 ms pause, so a finger held still that long
+  mid-drag settles the bar under it. An app that passes its own `onScrollBeginDrag`, `onScrollEndDrag`,
+  `onMomentumScrollBegin` or `onMomentumScrollEnd` beside the spread props calls the source's handler from its own; a
+  missing end report only delays the settle (by up to a second). iOS minimizes in steps and never stopped part-way.
+  Apps that spread the source's props and pass no drag or momentum handler of their own need no change.
 - **ChatMessageList: a keyboard-focus walk up the thread stays where the focus is.** The list follows its newest row
   only while the reader is at the latest messages, and only a drag (or its fling) moved that state. Tab and Shift+Tab
   through the rows scroll the focused row into view with no drag, so the list still followed the end: the next size

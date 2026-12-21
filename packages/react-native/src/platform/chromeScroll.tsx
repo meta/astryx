@@ -35,6 +35,7 @@ import type {
 } from 'react-native';
 import {USE_NATIVE_DRIVER, keepAlive} from '../internal/nativeDriver';
 import {
+  CHROME_SCROLL_HOLD_MAX_MS,
   CHROME_SCROLL_REST_MS,
   setChromeScrollRest,
 } from './internal/chromeScrollRest';
@@ -290,15 +291,20 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
   };
   const scheduleRest = () => {
     cancelRest();
-    if (restListeners.size === 0 || dragging || coasting) {
+    if (restListeners.size === 0) {
       return;
     }
-    restTimer = setTimeout(() => {
-      restTimer = null;
-      if (!dragging && !coasting) {
+    // A drag or momentum holds rest off; an end report that never comes (a replaced handler) only delays it.
+    const held = dragging || coasting;
+    restTimer = setTimeout(
+      () => {
+        restTimer = null;
+        dragging = false;
+        coasting = false;
         restListeners.forEach(listener => listener());
-      }
-    }, CHROME_SCROLL_REST_MS);
+      },
+      held ? CHROME_SCROLL_HOLD_MAX_MS : CHROME_SCROLL_REST_MS,
+    );
   };
   let viewportValueListener: string | null = null;
   // The value's JavaScript reading (the last offset JavaScript saw), for a reader that has not subscribed yet.
@@ -549,7 +555,7 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
     },
     onScrollBeginDrag: () => {
       dragging = true;
-      cancelRest();
+      scheduleRest();
     },
     onScrollEndDrag: () => {
       dragging = false;
@@ -557,7 +563,7 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
     },
     onMomentumScrollBegin: () => {
       coasting = true;
-      cancelRest();
+      scheduleRest();
     },
     onMomentumScrollEnd: () => {
       coasting = false;
@@ -569,6 +575,8 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
     if (restValueListener === null) {
       restValueListener = scrollY.addListener(() => scheduleRest());
     }
+    // A reading that starts while the scroll rests (part-way) gets its rest too.
+    scheduleRest();
     return () => {
       restListeners.delete(listener);
       if (restListeners.size === 0) {
@@ -602,6 +610,10 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
     subscribeViewport: listener => {
       viewportListeners.add(listener);
       if (viewportValueListener === null) {
+        // From here the listener keeps `offset`; start it from the value's reading (a scroll before anyone listened).
+        if (!seeded) {
+          offset = readOffset();
+        }
         viewportValueListener = scrollY.addListener(({value}) => {
           if (value === offset) {
             return;
@@ -861,10 +873,11 @@ export function resetChromeScrollWarnings(): void {
 
 /**
  * A value for hide-on-scroll chrome, on the native driver: 0 shown → 1 hidden over `distance` pt of downward travel,
- * back to 0 over the same upward travel from anywhere in the list (Animated.diffClamp of the offset).
+ * back to 0 over the same upward travel from anywhere in the list (Animated.diffClamp of the offset). The input is the
+ * offset, or a value built from it: the drawn tab bar adds a settle shift to end a travel that rests part-way.
  */
 export function hideOnScroll(
-  scrollY: Animated.Value,
+  scrollY: Parameters<typeof Animated.diffClamp>[0],
   distance: number,
 ): Animated.AnimatedInterpolation<number> {
   const d = Math.max(1, distance);

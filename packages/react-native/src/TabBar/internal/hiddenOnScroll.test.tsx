@@ -4,7 +4,10 @@ import React from 'react';
 import {Animated, Easing} from 'react-native';
 import renderer, {act} from 'react-test-renderer';
 import {createChromeScroll} from '../../platform/chromeScroll';
-import {CHROME_SCROLL_REST_MS} from '../../platform/internal/chromeScrollRest';
+import {
+  CHROME_SCROLL_HOLD_MAX_MS,
+  CHROME_SCROLL_REST_MS,
+} from '../../platform/internal/chromeScrollRest';
 import {
   hideOnScrollTravel,
   settledTravel,
@@ -134,6 +137,63 @@ describe('useHideOnScroll', () => {
     });
     expect(last().isAway).toBe(true);
     expect(shown()).toBe(1);
+    act(() => tree.unmount());
+  });
+
+  it("a replaced end handler (an app's own beside the spread props) only delays the settle", () => {
+    const source = createChromeScroll();
+    const {tree, shown} = mount(source);
+    // The app's own onScrollEndDrag replaced the source's: the drag starts, its end never reaches the source.
+    act(() => source.boundsProps.onScrollBeginDrag?.());
+    act(() => source.scrollY.setValue(60));
+    act(() => {
+      jest.advanceTimersByTime(CHROME_SCROLL_REST_MS * 3);
+    });
+    expect(shown()).toBeCloseTo(0.6, 5);
+    act(() => {
+      jest.advanceTimersByTime(
+        CHROME_SCROLL_HOLD_MAX_MS + MOTION.duration + 50,
+      );
+    });
+    expect(shown()).toBe(1);
+    // The next scroll that is not a drag settles after the plain rest time again.
+    act(() => source.scrollY.setValue(40));
+    act(() => {
+      jest.advanceTimersByTime(CHROME_SCROLL_REST_MS + MOTION.duration + 50);
+    });
+    expect(shown()).toBe(0);
+    act(() => tree.unmount());
+  });
+
+  it('a reading rebuilt while the list rests part-way (a new bar height) settles too', () => {
+    const source = createChromeScroll();
+    const seen: number[] = [];
+    function Reader({distance}: {distance: number}): null {
+      const {value} = useHideOnScroll(source, distance, MOTION);
+      seen.push((value as unknown as {__getValue: () => number}).__getValue());
+      return null;
+    }
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      source.scrollY.setValue(40);
+    });
+    act(() => {
+      tree = renderer.create(<Reader distance={100} />);
+    });
+    const value = () => seen[seen.length - 1]!;
+    expect(value()).toBeCloseTo(0.4, 5);
+    act(() => {
+      jest.advanceTimersByTime(CHROME_SCROLL_REST_MS + MOTION.duration + 50);
+    });
+    act(() => tree.update(<Reader distance={100} />));
+    expect(value()).toBe(0);
+    // A new height while the list still sits at 40 pt: the new reading starts part-way and settles.
+    act(() => tree.update(<Reader distance={150} />));
+    act(() => {
+      jest.advanceTimersByTime(CHROME_SCROLL_REST_MS + MOTION.duration + 50);
+    });
+    act(() => tree.update(<Reader distance={150} />));
+    expect(value()).toBe(0);
     act(() => tree.unmount());
   });
 });

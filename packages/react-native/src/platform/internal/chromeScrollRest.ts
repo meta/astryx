@@ -11,6 +11,12 @@
 /** How long (ms) the offset stays still, with no drag or momentum, before the scroll is at rest. */
 export const CHROME_SCROLL_REST_MS = 120;
 
+/**
+ * The longest a drag or momentum holds rest off while the offset stays still (ms): a lost end report (an app's own
+ * handler that replaced the source's) then only delays the rest.
+ */
+export const CHROME_SCROLL_HOLD_MAX_MS = 1000;
+
 type RestSubscribe = (listener: () => void) => () => void;
 
 const rests = new WeakMap<object, RestSubscribe>();
@@ -26,7 +32,9 @@ export function setChromeScrollRest(
 /**
  * Calls `listener` each time `source`'s scroll comes to rest: the offset has not moved for `CHROME_SCROLL_REST_MS`, with
  * no finger dragging the scroll view and no momentum (from the drag and momentum reports in the source's
- * `boundsProps`; a scroll view that does not pass them on comes to rest on the pause alone). A scroll that is not a drag
+ * `boundsProps`; a scroll view that does not pass them on comes to rest on the pause alone). A drag or momentum whose
+ * end never arrives holds rest off for at most `CHROME_SCROLL_HOLD_MAX_MS` of stillness. Subscribing checks for rest
+ * once, so a reading that starts while the scroll already rests gets a call. A scroll that is not a drag
  * (a focus reveal, a programmatic scroll) comes to rest when it stops. Returns the unsubscribe; a source without a
  * detector (not made by createChromeScroll) never calls.
  */

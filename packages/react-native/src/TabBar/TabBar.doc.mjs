@@ -68,7 +68,7 @@ export default {
     {
       name: "minimize",
       type: "TabBarMinimize",
-      description: "Minimize with the screen's scroll (`useChromeScroll`), `onScrollDown`: iOS shrinks the pill to the selected tab (a press on it\nexpands the bar), the bottom accessory moving inline; Android slides the bar away (back on the way up), and a scroll\nthat comes to rest with the bar part-way (one that is not a drag, such as a focus reveal, or a drag let go mid-travel)\nsettles it shown or away, following the last movement. Never while a screen reader runs. Default `never`.",
+      description: "Minimize with the screen's scroll (`useChromeScroll`), `onScrollDown`: iOS shrinks the pill to the selected tab (a press on it\nexpands the bar), the bottom accessory moving inline; Android slides the bar away (back on the way up), and a scroll\nthat comes to rest with the bar part-way (one that is not a drag, such as a focus reveal, or a drag let go mid-travel)\nsettles it shown or away, following the last movement. Rest is read from the drag and momentum handlers in the scroll\nsource's `scrollProps` (or `boundsProps`); on a scroll view without them, a finger held still for 120 ms mid-drag\nsettles the bar too. Never while a screen reader runs. Default `never`.",
       default: "'never'",
     },
     {

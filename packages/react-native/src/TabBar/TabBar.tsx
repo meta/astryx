@@ -231,9 +231,8 @@ function TabBarView({
       isInteraction: false,
     }).start();
   }, [hidden, isVisible, motion.duration, motion.easing]);
-  // Android: hide on scroll (Material 3), the offset's diffClamp on the native driver, settled to shown or away when
-  // the scroll rests part-way (a focus reveal, a programmatic scroll); read in JavaScript too: whether the bar is wholly
-  // away (it then leaves keyboard focus).
+  // Android: hide on scroll (Material 3), the offset's diffClamp on the native driver. A scroll that rests part-way
+  // settles the bar shown or away. JavaScript reads whether the bar is wholly away: it then leaves keyboard focus.
   const {value: scrolledAway, isAway: isScrolledAway} = useHideOnScroll(
     !ios && follows ? source : null,
     height,

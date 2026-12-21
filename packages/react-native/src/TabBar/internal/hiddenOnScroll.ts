@@ -11,7 +11,7 @@
 import React from 'react';
 import {Animated} from 'react-native';
 import type {EasingFunction} from 'react-native';
-import {CHROME_SCROLL_SLOP} from '../../platform/chromeScroll';
+import {CHROME_SCROLL_SLOP, hideOnScroll} from '../../platform/chromeScroll';
 import {subscribeChromeScrollRest} from '../../platform/internal/chromeScrollRest';
 import type {ChromeScroll} from '../../platform/chromeScroll';
 import {USE_NATIVE_DRIVER} from '../../internal/nativeDriver';
@@ -58,9 +58,9 @@ interface HideOnScrollStore {
 }
 
 /**
- * The offset's diffClamp, plus a settle value added to the offset before the clamp: moving the settle value by the
- * travel left to an end moves the clamp to that end (and its later travel starts there), all on the native driver.
- * JavaScript keeps the same clamp from the offset's frames (a viewport listener) and settles it when the scroll rests.
+ * `hideOnScroll` of the offset plus a settle value. Moving the settle value by the travel left moves the clamp to that
+ * end, on the native driver; later travel starts there. JavaScript keeps the same clamp from the offset's frames (a
+ * viewport listener). It settles the clamp when the scroll rests.
  */
 function hideOnScrollStore(
   source: ChromeScroll,
@@ -70,16 +70,7 @@ function hideOnScrollStore(
   const d = Math.max(1, distance);
   const settle = new Animated.Value(0);
   let settleAt = 0;
-  const clamped = Animated.diffClamp(
-    Animated.add(source.scrollY, settle),
-    0,
-    d,
-  );
-  const value = clamped.interpolate({
-    inputRange: [0, d],
-    outputRange: [0, 1],
-    extrapolate: 'clamp',
-  });
+  const value = hideOnScroll(Animated.add(source.scrollY, settle), d);
   let last = source.getViewport().offset;
   let travel = hideOnScrollTravel(0, last, d);
   let restedAt = last;
@@ -130,11 +121,10 @@ const NO_STORE = {
 };
 
 /**
- * Hide on scroll for `source` over `distance` pt: `value` (0 shown → 1 away, on the native driver; null without a
- * source) follows the offset's diffClamp as the content moves, and when the scroll comes to rest part-way (a scroll
- * that is not a drag, such as a focus reveal, or a drag let go mid-travel) it settles to shown or away (settledTravel)
- * over `motion`. `isAway`: the same travel read in JavaScript, true only while wholly away (a viewport listener while
- * a source is given; it changes only when the view leaves or comes back).
+ * Hide on scroll for `source` over `distance` pt. `value` (0 shown → 1 away, on the native driver; null without a
+ * source) follows the offset's diffClamp as the content moves. When the scroll comes to rest part-way, it settles to
+ * shown or away (settledTravel) over `motion`. `isAway` is the same travel read in JavaScript: true only while wholly
+ * away. It needs a viewport listener while a source is given, and changes only when the view leaves or comes back.
  */
 export function useHideOnScroll(
   source: ChromeScroll | null,
