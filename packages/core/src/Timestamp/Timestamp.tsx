@@ -20,6 +20,7 @@
  */
 
 import {useEffect, useRef, useState, useSyncExternalStore} from 'react';
+import type {PointerEvent as ReactPointerEvent} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {Text} from '../Text';
 import type {TextType, TextSize, TextColor, TextWeight} from '../theme/types';
@@ -669,7 +670,7 @@ export function Timestamp({
       href={href}
       {...computeTargetAndRel(target, rel)}
       {...focusOutlineProps.focusVisible(styles.link)}
-      onPointerDown={event => {
+      onPointerDown={(event: ReactPointerEvent<HTMLElement>) => {
         linkTap.press(event.nativeEvent, event.currentTarget, () => {});
       }}
       onFocus={() => {
