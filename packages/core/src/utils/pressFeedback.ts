@@ -449,13 +449,14 @@ const REACT_CONTAINER_KEY = '__reactContainer$';
  * No public React API tells if an element is hydrated, so this reads React's
  * private keys. React keeps an element's props under an own key that starts
  * with `__reactProps$`. It marks a root's container with an own key that
- * starts with `__reactContainer$`. An element without props inside an element
- * React marks is awaiting hydration. Where React sets neither key, every
- * surface paints. That covers an element outside React, a root that has not
- * started to hydrate, and a React version that renames both keys. If React
- * renames only `__reactProps$`, every surface inside a React root stops
- * painting. The canary in pressFeedback.hydration.test.tsx fails if React
- * stops setting either key.
+ * starts with `__reactContainer$`, and sets that key to null when the root
+ * unmounts, so only a key that holds a value counts. An element without props
+ * inside an element React marks is awaiting hydration. Where React sets
+ * neither key, every surface paints. That covers an element outside React, a
+ * root that has not started to hydrate or has unmounted, and a React version
+ * that renames both keys. If React renames only `__reactProps$`, every
+ * surface inside a React root stops painting. The tests in
+ * pressFeedback.hydration.test.tsx fail if React stops setting either key.
  */
 function isAwaitingHydration(element: Element): boolean {
   if (hasOwnKeyStartingWith(element, REACT_PROPS_KEY)) {
@@ -477,7 +478,9 @@ function isAwaitingHydration(element: Element): boolean {
 }
 
 function hasOwnKeyStartingWith(element: Element, prefix: string): boolean {
-  return Object.keys(element).some(key => key.startsWith(prefix));
+  return Object.entries(element).some(
+    ([key, value]) => key.startsWith(prefix) && value != null,
+  );
 }
 
 /**

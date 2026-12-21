@@ -79,7 +79,10 @@ describe('press feedback during partial hydration (AST-013 FR9)', () => {
     // hydrates.
     const [menu, save] = container.querySelectorAll('button');
     fingerDown(save);
-    expect(save).not.toHaveAttribute(PRESSED_ATTRIBUTE);
+    expect(
+      save,
+      'If a React upgrade broke this, update isAwaitingHydration in utils/pressFeedback.ts',
+    ).not.toHaveAttribute(PRESSED_ATTRIBUTE);
 
     // The boundary's code arrives during the press, and it hydrates.
     await act(async () => {
@@ -94,7 +97,10 @@ describe('press feedback during partial hydration (AST-013 FR9)', () => {
 
     // A surface React has hydrated still paints a finger's press at once.
     fingerDown(menu);
-    expect(menu).toHaveAttribute(PRESSED_ATTRIBUTE, 'on');
+    expect(
+      menu,
+      'If a React upgrade broke this, update isAwaitingHydration in utils/pressFeedback.ts',
+    ).toHaveAttribute(PRESSED_ATTRIBUTE, 'on');
     fingerUp(menu);
   });
 });
@@ -119,7 +125,10 @@ describe('press feedback on a root with no hydrated element around the surface',
     });
     const [, save] = container.querySelectorAll('button');
     fingerDown(save);
-    expect(save).not.toHaveAttribute(PRESSED_ATTRIBUTE);
+    expect(
+      save,
+      'If a React upgrade broke this, update isAwaitingHydration in utils/pressFeedback.ts',
+    ).not.toHaveAttribute(PRESSED_ATTRIBUTE);
     fingerUp(save);
   });
 
@@ -144,7 +153,10 @@ describe('press feedback on a root with no hydrated element around the surface',
     });
     const save = container.querySelector('button')!;
     fingerDown(save);
-    expect(save).not.toHaveAttribute(PRESSED_ATTRIBUTE);
+    expect(
+      save,
+      'If a React upgrade broke this, update isAwaitingHydration in utils/pressFeedback.ts',
+    ).not.toHaveAttribute(PRESSED_ATTRIBUTE);
     fingerUp(save);
     act(() => otherRoot.unmount());
   });
@@ -165,30 +177,24 @@ describe('press feedback on a root with no hydrated element around the surface',
     fingerUp(button);
     act(() => otherRoot.unmount());
   });
-});
 
-// The press controller reads React's private element keys to tell hydrated
-// markup (isAwaitingHydration in pressFeedback.ts). If a React upgrade
-// renames them, the check fails safe and the mismatch above returns; this
-// canary says so loudly.
-describe('React still sets the element keys isAwaitingHydration reads', () => {
-  it('marks a hydrated root container and its elements', async () => {
+  it('paints a surface placed in a container whose root has unmounted', () => {
+    // An installed controller, then a root that renders and unmounts.
+    const other = document.createElement('div');
+    document.body.append(other);
+    const otherRoot = createRoot(other);
+    act(() => otherRoot.render(<Button label="Menu" onClick={() => {}} />));
     const container = document.createElement('div');
-    container.innerHTML = renderToString(page(<Late />));
     document.body.append(container);
-    await act(async () => {
-      root = hydrateRoot(container, page(<Late />));
-    });
-    const keysOf = (element: Element) => Object.keys(element).join(', ');
-    const button = container.querySelector('button');
-    expect(
-      Object.keys(container).some(key => key.startsWith('__reactContainer$')),
-      `React no longer sets __reactContainer$ on a root container (own keys: ${keysOf(container)}). Update isAwaitingHydration in utils/pressFeedback.ts.`,
-    ).toBe(true);
-    expect(
-      button != null &&
-        Object.keys(button).some(key => key.startsWith('__reactProps$')),
-      `React no longer sets __reactProps$ on a hydrated element. Update isAwaitingHydration in utils/pressFeedback.ts.`,
-    ).toBe(true);
+    const gone = createRoot(container);
+    act(() => gone.render(<Button label="Gone" onClick={() => {}} />));
+    act(() => gone.unmount());
+    container.innerHTML =
+      '<button type="button" data-astryx-pressable="">Later</button>';
+    const button = container.querySelector('button')!;
+    fingerDown(button);
+    expect(button).toHaveAttribute(PRESSED_ATTRIBUTE, 'on');
+    fingerUp(button);
+    act(() => otherRoot.unmount());
   });
 });
