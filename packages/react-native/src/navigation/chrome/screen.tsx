@@ -701,7 +701,7 @@ export function ScreenScroll({
         }}
         // The source's touch, drag and momentum reports (when the scroll rests), with the caller's own.
         onTouchStart={event => {
-          screen.onTouchStart?.();
+          screen.onTouchStart?.(event);
           onTouchStart?.(event);
         }}
         onTouchEnd={event => {
@@ -709,23 +709,23 @@ export function ScreenScroll({
           onTouchEnd?.(event);
         }}
         onTouchCancel={event => {
-          screen.onTouchCancel?.();
+          screen.onTouchCancel?.(event);
           onTouchCancel?.(event);
         }}
         onScrollBeginDrag={event => {
-          screen.onScrollBeginDrag?.();
+          screen.onScrollBeginDrag?.(event);
           onScrollBeginDrag?.(event);
         }}
         onScrollEndDrag={event => {
-          screen.onScrollEndDrag?.();
+          screen.onScrollEndDrag?.(event);
           onScrollEndDrag?.(event);
         }}
         onMomentumScrollBegin={event => {
-          screen.onMomentumScrollBegin?.();
+          screen.onMomentumScrollBegin?.(event);
           onMomentumScrollBegin?.(event);
         }}
         onMomentumScrollEnd={event => {
-          screen.onMomentumScrollEnd?.();
+          screen.onMomentumScrollEnd?.(event);
           onMomentumScrollEnd?.(event);
         }}
         {...(screen.contentContainerStyle !== undefined ||

@@ -29,10 +29,10 @@
 import React from 'react';
 import {Animated, findNodeHandle} from 'react-native';
 import type {
-  GestureResponderEvent,
   LayoutChangeEvent,
   NativeScrollEvent,
   NativeSyntheticEvent,
+  ScrollViewProps,
 } from 'react-native';
 import {USE_NATIVE_DRIVER, keepAlive} from '../internal/nativeDriver';
 import {flushNativeAnimatedOps} from './internal/nativeAnimatedFlush';
@@ -54,18 +54,25 @@ export interface ChromeScrollState {
 /**
  * The scroll view's size reports, for the direction's bottom bound (they fire on layout and content changes only), and
  * its touch, drag and momentum reports, for when the scroll comes to rest (the drawn tab bar's hide-on-scroll settles
- * then). The touch reports cover a drag that Android's scroll view starts without a drag report.
+ * then). The touch reports cover a drag that Android's scroll view starts without a drag report. Each handler takes
+ * React Native's event, as ScrollView's own does, so a scroll view's handler can call it with its event.
  */
 export interface ChromeScrollBoundsProps {
   readonly onLayout: (event: LayoutChangeEvent) => void;
   readonly onContentSizeChange: (width: number, height: number) => void;
-  readonly onTouchStart?: () => void;
-  readonly onTouchEnd?: (event: GestureResponderEvent) => void;
-  readonly onTouchCancel?: () => void;
-  readonly onScrollBeginDrag?: () => void;
-  readonly onScrollEndDrag?: () => void;
-  readonly onMomentumScrollBegin?: () => void;
-  readonly onMomentumScrollEnd?: () => void;
+  readonly onTouchStart?: NonNullable<ScrollViewProps['onTouchStart']>;
+  readonly onTouchEnd?: NonNullable<ScrollViewProps['onTouchEnd']>;
+  readonly onTouchCancel?: NonNullable<ScrollViewProps['onTouchCancel']>;
+  readonly onScrollBeginDrag?: NonNullable<
+    ScrollViewProps['onScrollBeginDrag']
+  >;
+  readonly onScrollEndDrag?: NonNullable<ScrollViewProps['onScrollEndDrag']>;
+  readonly onMomentumScrollBegin?: NonNullable<
+    ScrollViewProps['onMomentumScrollBegin']
+  >;
+  readonly onMomentumScrollEnd?: NonNullable<
+    ScrollViewProps['onMomentumScrollEnd']
+  >;
 }
 
 /** Props for an Animated scroll view (`onScroll` is an Animated native event: not for a plain ScrollView). */

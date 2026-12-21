@@ -11,6 +11,7 @@ import path from 'node:path';
 import React from 'react';
 import {Animated, ScrollView} from 'react-native';
 import renderer, {act} from 'react-test-renderer';
+import type {NativeScrollEvent, NativeSyntheticEvent} from 'react-native';
 import {
   CHROME_SCROLL_SLOP,
   ChromeScrollProvider,
@@ -31,6 +32,9 @@ import {
   CHROME_SCROLL_REST_MS,
   subscribeChromeScrollRest,
 } from './internal/chromeScrollRest';
+
+// The source's handlers take React Native's event and ignore it.
+const SCROLL = {} as NativeSyntheticEvent<NativeScrollEvent>;
 
 const read = (value: Animated.AnimatedInterpolation<number>) =>
   (value as unknown as {__getValue(): number}).__getValue();
@@ -756,17 +760,17 @@ describe('the rest detector (subscribeChromeScrollRest)', () => {
     jest.advanceTimersByTime(1);
     expect(rested).toHaveBeenCalledTimes(1);
     // A finger holding the list still is not rest.
-    props.onScrollBeginDrag?.();
+    props.onScrollBeginDrag?.(SCROLL);
     source.scrollY.setValue(70);
     jest.advanceTimersByTime(CHROME_SCROLL_REST_MS * 4);
     expect(rested).toHaveBeenCalledTimes(1);
     // Let go into momentum: still not rest until the momentum ends.
-    props.onScrollEndDrag?.();
-    props.onMomentumScrollBegin?.();
+    props.onScrollEndDrag?.(SCROLL);
+    props.onMomentumScrollBegin?.(SCROLL);
     source.scrollY.setValue(90);
     jest.advanceTimersByTime(CHROME_SCROLL_REST_MS * 4);
     expect(rested).toHaveBeenCalledTimes(1);
-    props.onMomentumScrollEnd?.();
+    props.onMomentumScrollEnd?.(SCROLL);
     jest.advanceTimersByTime(CHROME_SCROLL_REST_MS);
     expect(rested).toHaveBeenCalledTimes(2);
     // Unsubscribed: nothing more, and no listener left on the value.
