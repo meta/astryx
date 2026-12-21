@@ -8,7 +8,10 @@ import ts from 'typescript';
 import {swizzle} from './swizzle.mjs';
 
 // api/swizzle/ -> up 3 = packages/cli, up 4 = repo root (has packages/core).
-const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
+const REPO = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '../../../..',
+);
 
 /**
  * The module specifiers a file imports or re-exports, read from its import and
@@ -90,7 +93,9 @@ describe('swizzle() API', () => {
   });
 
   it('unknown component → AstryxError ERR_UNKNOWN_COMPONENT with suggestions', async () => {
-    await expect(swizzle('NotARealComponent99', {cwd: REPO})).rejects.toMatchObject({
+    await expect(
+      swizzle('NotARealComponent99', {cwd: REPO}),
+    ).rejects.toMatchObject({
       code: 'ERR_UNKNOWN_COMPONENT',
     });
   });
@@ -104,17 +109,16 @@ describe('swizzle imports resolve for components with .stylex imports', () => {
 
   it('Button: every import in the copy resolves, in the core exports map or to a copied file', async () => {
     const corePkg = JSON.parse(
-      fs.readFileSync(
-        path.join(REPO, 'packages/core/package.json'),
-        'utf-8',
-      ),
+      fs.readFileSync(path.join(REPO, 'packages/core/package.json'), 'utf-8'),
     );
     const exportKeys = new Set(Object.keys(corePkg.exports));
 
     const r = await swizzle('Button', {cwd: REPO, output: './' + OUT});
     const outputDir = path.join(REPO, r.data.outputDir);
     const copied = r.data.files
-      .filter(f => (f.endsWith('.ts') || f.endsWith('.tsx')) && !f.includes('.test.'))
+      .filter(
+        f => (f.endsWith('.ts') || f.endsWith('.tsx')) && !f.includes('.test.'),
+      )
       .map(f => path.join(outputDir, f));
 
     for (const file of copied) {
@@ -131,11 +135,29 @@ describe('swizzle imports resolve for components with .stylex imports', () => {
           // component's own, or an owner module carried beside it (FR4).
           const target = path.resolve(path.dirname(file), specifier);
           expect(
-            ['', '.ts', '.tsx', '.mjs', '.js'].some(ext => fs.existsSync(target + ext)),
+            ['', '.ts', '.tsx', '.mjs', '.js'].some(ext =>
+              fs.existsSync(target + ext),
+            ),
             `${specifier} in ${path.relative(outputDir, file)} must name a copied file`,
           ).toBe(true);
         }
       }
     }
+  }, 30_000);
+
+  it('Code: the media-surface marker comes from the package, so a swizzled Code matches the surface MediaTheme marks', async () => {
+    const r = await swizzle('Code', {cwd: REPO, output: './' + OUT});
+    const outputDir = path.join(REPO, r.data.outputDir);
+    const copied = r.data.files.filter(
+      f => (f.endsWith('.ts') || f.endsWith('.tsx')) && !f.includes('.test.'),
+    );
+    // StyleX names a marker after the module that defines it, so a carried
+    // copy of the marker module defines a second marker that MediaTheme
+    // never carries.
+    expect(copied.filter(f => f.includes('mediaSurface'))).toEqual([]);
+    const code = fs.readFileSync(path.join(outputDir, 'Code.tsx'), 'utf-8');
+    expect(importSpecifiers(code, path.join(outputDir, 'Code.tsx'))).toContain(
+      '@astryxdesign/core/theme/mediaSurface.stylex',
+    );
   }, 30_000);
 });
