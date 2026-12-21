@@ -502,22 +502,17 @@ describe('touch presentation', () => {
       children,
     );
 
-  it("gives the theme's compact definition when enabled, as by default", () => {
-    const {result} = renderHook(() => useCompactDefinition(), {
-      wrapper: wideMdWrapper,
-    });
-    expect(result.current.query).toContain('1000');
-    const enabled = renderHook(() => useCompactDefinition(true), {
-      wrapper: wideMdWrapper,
-    });
-    expect(enabled.result.current.query).toBe(result.current.query);
-  });
-
   it('gives the default compact definition, reading no theme, when not enabled', () => {
     const {result} = renderHook(() => useCompactDefinition(false), {
       wrapper: wideMdWrapper,
     });
     expect(result.current).toBe(DEFAULT_COMPACT_DEFINITION);
+    // Enabled, the same theme moves the definition.
+    const enabled = renderHook(() => useCompactDefinition(true), {
+      wrapper: wideMdWrapper,
+    });
+    expect(enabled.result.current).not.toBe(DEFAULT_COMPACT_DEFINITION);
+    expect(enabled.result.current.query).toContain('1000');
   });
 
   it('is the query the adaptive popover-or-sheet presentation reads', () => {

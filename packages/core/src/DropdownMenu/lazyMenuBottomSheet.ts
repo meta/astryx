@@ -18,10 +18,9 @@
  *
  * A sheet menu preloads the action list (DropdownMenu at its trigger's first
  * intent, ContextMenu at rest), and the preload's result says whether it
- * loaded. A failed load is not kept, so the next
- * preload or open asks the module loader again (a loader that retries then
- * loads it; a browser does not fetch a native module again once its import
- * failed).
+ * loaded. A failed load is not kept, so the next preload or open asks the
+ * module loader again (a loader that retries then loads it; a browser does
+ * not fetch a native module again once its import failed).
  *
  * A failed import of the sheet keeps the page and closes an open sheet, so its
  * trigger works again; the next open imports it again.

@@ -693,8 +693,8 @@ function DropdownMenuBottomSheet({
   // The sheet and its rows load at the trigger's first intent: a mouse or pen
   // entering it, any pointer down, focus, or an open. On a compact touch
   // screen they also load once the page has loaded and gone idle. Before
-  // either, nothing of the sheet renders or loads. The rows' preload says whether they loaded;
-  // after a failure the first open loads them.
+  // either, nothing of the sheet renders or loads. The rows' preload says
+  // whether they loaded; after a failure the first open loads them.
   const [hasSheetIntent, setHasSheetIntent] = useState(false);
   if (isOpen && !hasSheetIntent) {
     setHasSheetIntent(true);

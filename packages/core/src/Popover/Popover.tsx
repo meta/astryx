@@ -130,9 +130,9 @@ function startSheetLoadWhenIdle(startSheetLoad: () => void): () => void {
  * compact screen with a coarse pointer, compact as the active theme defines it
  * (narrower than its `md` point or shorter than 500), as `compactTouchQuery`
  * gives it. Only an adaptive popover subscribes to that query, so a default
- * popover holds no
- * viewport or document listener. The theme is the nearest Theme provider's;
- * without one, the registered root theme's, as AppShell reads it.
+ * popover holds no viewport or document listener. The theme is the nearest
+ * Theme provider's; without one, the registered root theme's, as AppShell
+ * reads it.
  */
 function usePresentationSurface(
   presentation: AdaptivePresentation,
