@@ -27,7 +27,7 @@ import type {ScaleLinear} from 'd3-scale';
 import {VisuallyHidden} from '@astryxdesign/core/VisuallyHidden';
 import {isBandScale} from './utils';
 import {ChartProvider} from './ChartContext';
-import type {ChartMargin, ChartScale} from './types';
+import type {ChartCellLookup, ChartMargin, ChartScale} from './types';
 
 /**
  * Controls how the y-axis domain is computed:
@@ -132,6 +132,7 @@ export function Chart({
 }: ChartProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
+  const cellLookupRef = useRef<ChartCellLookup | null>(null);
   const [containerWidth, setContainerWidth] = useState(0);
 
   const attachContainer = useCallback((container: HTMLDivElement) => {
@@ -295,6 +296,7 @@ export function Chart({
       svgRef,
       pointerToData,
       pixelToData,
+      cellLookupRef,
     }),
     [
       innerWidth,

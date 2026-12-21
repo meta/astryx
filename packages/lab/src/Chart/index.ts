@@ -14,20 +14,14 @@ export {ChartBar, type ChartBarProps} from './ChartBar';
 export {ChartLine, type ChartLineProps} from './ChartLine';
 export {ChartArea, type ChartAreaProps} from './ChartArea';
 export {ChartErrorBar, type ChartErrorBarProps} from './ChartErrorBar';
-export {
-  ChartCandlestick,
-  type ChartCandlestickProps,
-} from './ChartCandlestick';
+export {ChartCandlestick, type ChartCandlestickProps} from './ChartCandlestick';
 export {ChartDot, type ChartDotProps} from './ChartDot';
 export {ChartDotGL, type ChartDotGLProps} from './ChartDotGL';
 export {
   ChartDotGLInteractive,
   type ChartDotGLInteractiveProps,
 } from './ChartDotGLInteractive';
-export {
-  ChartHeatmapGL,
-  type ChartHeatmapGLProps,
-} from './ChartHeatmapGL';
+export {ChartHeatmapGL, type ChartHeatmapGLProps} from './ChartHeatmapGL';
 export {
   ChartStreamGL,
   type ChartStreamGLProps,
@@ -44,7 +38,14 @@ export {
   type ChartLegendItem,
 } from './ChartLegend';
 export {useChart} from './ChartContext';
-export type {ChartContext, ChartMargin, ChartScale, DataPoint} from './types';
+export type {
+  ChartCell,
+  ChartCellLookup,
+  ChartContext,
+  ChartMargin,
+  ChartScale,
+  DataPoint,
+} from './types';
 export {m4Reduce, type M4Point} from './m4';
 export {isBandScale, xPixel} from './utils';
 export {useChartColors} from './useChartColors';
