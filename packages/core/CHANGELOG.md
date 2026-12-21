@@ -1,5 +1,36 @@
 # @astryxdesign/core
 
+# 0.7.32
+
+#### Fixes
+
+- Collapsible: an item that opens or closes beside a moving neighbour, as in a single-open group, keeps its moving edge on the next item from the first moment. Before, an opening item's content could start to show before the next item moved, running up to 4 px into the space above it, and a closing item's content could start to hide before the next item arrived, for up to one frame (each open on a 120 Hz screen, or after a stall).
+- ChatComposer with `elevation="none"`: keyboard focus on Send, or on a button or other non-text control in a header, footer or send slot whose focus is not inside a shadow root, now shows only that control's focus ring. The composer's inner ring no longer shows beside it. A click on a control looks as before, and a custom editor keeps its ring.
+- ChatComposer with `elevation="none"`: keyboard focus in the editor now shows one focus ring, the shared ring around the composer. The thick inner ring no longer shows beside it. A click in the editor still shows the inner ring and the accent border, as before.
+- DropdownMenu and MoreMenu: the Button trigger sets `aria-controls` only while its menu is open, and removes it when the menu closes. Before, a closed trigger still named the hidden menu, or with a header or footer the hidden popover. A `renderTrigger` control still receives `aria-controls` in its props. A test that finds a closed menu through a Button trigger's `aria-controls` now finds none; find it by its role instead.
+- Focus traps in Dialog, Drawer, Popover and the other layers that hold focus no longer count a control that a disabled `<fieldset>` disables, or one inside an ancestor that does not display, as a place keyboard focus can go, and a DropdownMenu's header and footer no longer count a fieldset-disabled control. Tab at a trapped layer's edge now wraps from the control that really is last or first.
+- Focus traps, a DropdownMenu's header and footer, focus return, and a bottom sheet's first focus and autofocus field now read one check for whether a control is rendered. In every browser, focus traps, menu headers and footers, SideNav and focus return's first stop no longer stop on a `visibility: collapse` control, and a bottom sheet's first focus and its autofocus field skip a `visibility: hidden` or `visibility: collapse` control, which the browser cannot focus. In a browser without `checkVisibility()`, focus traps, a bottom sheet's first focus and autofocus field, and focus return skip a control inside an ancestor that does not display.
+- A disabled Item whose root is a link that renders a plain anchor (`as` a link component, with `href`) stays in the keyboard tab order. It takes `aria-disabled`, and the link role when the caller gives no role of its own; it goes nowhere, and keeps focus when it becomes disabled while focused. A caller's `tabIndex` still decides its place.
+- TabMenu, TopNavMenu, and the TopNav and SideNav heading menus: on a touch screen, a finger's or a pen's tap outside the open menu, its trigger and any closed shadow root that holds it closes the menu at its lift, and a button, link or other control beneath it in the menu's document, outside such a shadow root, that acts on a click no longer gets the tap, as with DropdownMenu's touch presentation. A control that acts on the touch itself, such as a range input or a select, still can. A pan outside still scrolls the page, and a mouse click outside works as before. ContextMenu is not covered yet.
+- Selector, MultiSelector and ComplexSelector: with Reduce Motion on, a ghost or secondary trigger no longer shrinks when pressed, as Button already does. The press still shows through the trigger's fill.
+- `Thumbnail`: keyboard focus on the open or remove button now shows the label tooltip, and while the open button can act, a tap on it, or on the remove button beside it, only performs that action.
+- TimeInput: inside an InputGroup with `statusVariant="tooltip"`, the field's own status message now describes the typed or native field, so a screen reader reads it with the field, not only once when it appears. A focused, empty field that becomes disabled now drops the format hint at once and shows its placeholder, and one that becomes enabled shows the hint at once.
+- `Timer`: an elapsed reading takes its locale's direction, so on a right-to-left page a reading in a left-to-right locale keeps its order (`34 Sek.` no longer reads `.Sek 34`), and on a left-to-right page an Arabic or Hebrew reading keeps its order too.
+- Timestamp: `system_date_time` keeps its date before its time on a right-to-left page, as in `2026-03-21 14:51:00`. The other `system_*` formats and `unix_seconds` already read in order and now carry `dir="ltr"` as well. Each hover card value takes the direction of its own format: text the locale writes takes the locale's direction, and an ISO or Unix-seconds value reads left to right. A caller's `dir` on the timestamp still wins, and alignment follows the page.
+- Timestamp: the timestamp's own text, when the locale writes it, now keeps its character order on a page of the other direction: a German date on a right-to-left page and an Arabic, Hebrew or Persian date on a left-to-right page no longer reorder. For text the locale writes, the time element takes the locale's direction; a caller's `dir` wins, and alignment follows the page. The hover card's rows and the `system_*` and `unix_seconds` formats are unchanged.
+
+#### Other Changes
+
+- Core is compiled with StyleX 0.19.2. Class names and styles are unchanged, and it still works with `@stylexjs/stylex` 0.19.0 and later.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @cixzhang
+
+---
+
 # 0.7.31
 
 #### Fixes
