@@ -192,16 +192,7 @@ async function holdCardChunk(page: Page): Promise<() => Promise<void>> {
   return async () => {
     const chunk = page.waitForResponse(/TimestampHoverCard[^/]*\.js/);
     release();
-    await chunk;
-    // Let the lazy card commit and attach to the link.
-    await page.evaluate(
-      async () =>
-        new Promise<void>(resolve => {
-          setTimeout(() => {
-            requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
-          }, 0);
-        }),
-    );
+    await (await chunk).finished();
   };
 }
 
@@ -221,7 +212,22 @@ test('a tap on a link before its card loads follows the link and opens no card',
     await link.tap();
     await expect(page).toHaveURL(/#comment-1$/);
     await release();
-    await expect(link).toHaveAttribute('aria-expanded', 'false');
+    // The card attaches as soon as its chunk runs. Watch the link for a
+    // while: it must not open, and expect() would pass before the attach.
+    const opened = await page
+      .waitForFunction(
+        () =>
+          document
+            .querySelector('#storybook-root a[href]')
+            ?.getAttribute('aria-expanded') === 'true',
+        null,
+        {timeout: 1500},
+      )
+      .then(
+        () => true,
+        () => false,
+      );
+    expect(opened).toBe(false);
     await expect(page.getByRole('dialog')).toHaveCount(0);
   } finally {
     await context.close();
