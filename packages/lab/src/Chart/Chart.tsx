@@ -46,7 +46,9 @@ const styles = stylex.create({
     position: 'absolute',
     zIndex: 1,
     pointerEvents: 'none',
-    backgroundColor: colorVars['--color-overlay-hover'],
+    // The same tint as the charts package's bar hover band.
+    backgroundColor: colorVars['--color-tint-hover'],
+    opacity: 0.06,
   },
   cellBox: (left: number, top: number, width: number, height: number) => ({
     left,
