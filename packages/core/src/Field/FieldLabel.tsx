@@ -123,6 +123,7 @@ const styles = stylex.create({
     fontSize: typeScaleVars['--text-supporting-size'],
     lineHeight: typeScaleVars['--text-supporting-leading'],
     color: colorVars['--color-text-secondary'],
+    whiteSpace: 'nowrap',
   },
   description: {
     fontFamily: typographyVars['--font-family-body'],
@@ -306,12 +307,18 @@ export function FieldLabel({
   const labelContent = (
     <>
       {labelIcon && renderIconSlot(labelIcon, {size: 'sm', color: 'inherit'})}
-      {labelText}
-      {statusText && (
-        <span {...stylex.props(styles.optionalRequired)}>
-          <span aria-hidden="true"> ∙ </span>
-          {statusText}
+      {statusText ? (
+        // The label is a flex row. The text and the marker share one flex
+        // item, so the marker follows the last word when the text wraps.
+        <span>
+          {labelText}
+          <span {...stylex.props(styles.optionalRequired)}>
+            <span aria-hidden="true"> ∙ </span>
+            {statusText}
+          </span>
         </span>
+      ) : (
+        labelText
       )}
     </>
   );
