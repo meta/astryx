@@ -20,15 +20,13 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import {expect, test, type Page} from '@astryxdesign/a11y-spec/playwright';
 import {holdMotionStill} from '@astryxdesign/a11y-spec/chromium';
-import {resetAuditEvidence} from '@astryxdesign/a11y-spec/evidence';
 import {
   DEFAULT_STORYBOOK_DIR,
   serveStorybook,
   type StaticServer,
 } from '@astryxdesign/a11y-spec/storybook';
 
-const EVIDENCE = path.resolve('test-results/toast-audit-evidence');
-let OUTPUT = EVIDENCE;
+const OUTPUT = path.resolve('test-results/toast-audit-evidence');
 const WIDE = {width: 800, height: 600};
 const PHONE = {width: 390, height: 844};
 const NARROW = {width: 320, height: 640};
@@ -124,10 +122,15 @@ add('types', ['info', 'error'], ['info', 'error'], TYPES_BODIES, {
   theme: 'y2k',
   modes: ['light'],
 });
-add('types', ['info', 'error'], ['info', 'error'], TYPES_BODIES, {
-  direction: 'rtl',
-  modes: ['light'],
-});
+// The story's own viewport sits inside the right-to-left region; the
+// provider's viewport sits outside it and keeps the page's direction.
+add(
+  'logical-placement',
+  ['Show toast'],
+  ['info'],
+  ['Placement follows the document direction.'],
+  {direction: 'rtl', modes: ['light']},
+);
 add('types', ['info', 'error'], ['info', 'error'], TYPES_BODIES, {
   isReducedMotion: false,
   modes: ['light'],
@@ -169,6 +172,10 @@ async function settle(page: Page, isReducedMotion: boolean) {
     await holdMotionStill(page);
   }
   await page.evaluate(async () => document.fonts.ready);
+  // With motion on, let the entrance finish before the check measures.
+  await page.evaluate(async () => {
+    await Promise.all(document.getAnimations().map(async a => a.finished));
+  });
   await page.evaluate(
     async () =>
       new Promise<void>(resolve =>
@@ -255,9 +262,14 @@ async function observe(page: Page) {
       .map(card => {
         const close = card.querySelector('.astryx-toast-close');
         const icon = close?.querySelector('svg') ?? null;
-        const live = card.querySelector(
-          '[aria-live], [role="status"], [role="alert"], [role="log"]',
-        );
+        // A Button keeps an empty status region for its own loading state
+        // (component:Button AR4). A region that holds the card's words is
+        // what FR9 rules out.
+        const live = Array.from(
+          card.querySelectorAll(
+            '[aria-live], [role="status"], [role="alert"], [role="log"]',
+          ),
+        ).find(region => (region.textContent ?? '').trim() !== '');
         const textNode = Array.from(card.querySelectorAll('*')).find(
           element =>
             element.children.length === 0 &&
@@ -269,6 +281,9 @@ async function observe(page: Page) {
           role: card.getAttribute('role'),
           ariaLive: card.getAttribute('aria-live'),
           liveInside: live == null ? null : live.outerHTML.slice(0, 120),
+          emptyLiveRegions: card.querySelectorAll(
+            '[aria-live], [role="status"], [role="alert"], [role="log"]',
+          ).length,
           body:
             textNode == null
               ? null
@@ -347,7 +362,9 @@ async function observe(page: Page) {
 }
 
 test.beforeAll(async () => {
-  OUTPUT = resetAuditEvidence(EVIDENCE, test.info());
+  // A failed case restarts the worker and runs this hook again, so it keeps
+  // the receipts that earlier cases wrote.
+  fs.mkdirSync(OUTPUT, {recursive: true});
   checkoutSha = execFileSync('git', ['rev-parse', 'HEAD'], {
     encoding: 'utf8',
   }).trim();
@@ -502,19 +519,24 @@ for (const item of cases) {
         observed.region?.ariaModal == null,
         `landmark aria-modal ${observed.region?.ariaModal}`,
       );
-      // FR6: bottomEnd stacks newest nearest the bottom edge, 8 px apart,
-      // at the inline end of the page's direction.
+      // FR6: bottomEnd stacks newest nearest the bottom edge, at the inline
+      // end of the region's direction. The 8 px gap and 16 px gutter are the
+      // neutral theme's spacing steps; another theme scales them.
       const boxes = observed.cards.map(card => card.box);
+      const isNeutral = item.theme === 'neutral';
       for (let index = 1; index < boxes.length; index++) {
         const gap =
           boxes[index].y - (boxes[index - 1].y + boxes[index - 1].height);
-        check(Math.abs(gap - 8) <= 0.5, `gap above card ${index} is ${gap}px`);
+        check(
+          !isNeutral || Math.abs(gap - 8) <= 0.5,
+          `gap above card ${index} is ${gap}px`,
+        );
       }
       const last = boxes.at(-1);
       if (last != null) {
         const bottomGap = observed.viewport.height - (last.y + last.height);
         check(
-          Math.abs(bottomGap - 16) <= 0.5,
+          !isNeutral || Math.abs(bottomGap - 16) <= 0.5,
           `bottom gutter ${bottomGap}px, expected 16px`,
         );
         const startGap =
