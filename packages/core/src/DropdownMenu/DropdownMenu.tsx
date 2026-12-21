@@ -605,17 +605,31 @@ function resolveCustomTriggerMenuName(
 
 /**
  * On a compact touch screen, a first tap opens the sheet, so the sheet loads
- * once the page goes idle after mount and that tap does not wait for it. A
- * failed idle load is silent: the next intent asks again.
+ * once the page has loaded and gone idle after mount, and that tap does not
+ * wait for it. A failed idle load is silent: the next intent asks again.
  * @returns a function that cancels the idle load
  */
 function startSheetLoadWhenIdle(startSheetLoad: () => void): () => void {
-  if (typeof window.requestIdleCallback === 'function') {
-    const handle = window.requestIdleCallback(startSheetLoad, {timeout: 5000});
-    return () => window.cancelIdleCallback(handle);
+  let cancel = () => {};
+  const startWhenIdle = () => {
+    if (typeof window.requestIdleCallback === 'function') {
+      const handle = window.requestIdleCallback(startSheetLoad, {
+        timeout: 5000,
+      });
+      cancel = () => window.cancelIdleCallback(handle);
+    } else {
+      const handle = window.setTimeout(startSheetLoad, 1);
+      cancel = () => window.clearTimeout(handle);
+    }
+  };
+  // The page's own load goes first, so idle time starts after it.
+  if (document.readyState === 'complete') {
+    startWhenIdle();
+  } else {
+    window.addEventListener('load', startWhenIdle, {once: true});
+    cancel = () => window.removeEventListener('load', startWhenIdle);
   }
-  const handle = window.setTimeout(startSheetLoad, 1);
-  return () => window.clearTimeout(handle);
+  return () => cancel();
 }
 
 function DropdownMenuBottomSheet({
@@ -709,7 +723,8 @@ function DropdownMenuBottomSheet({
     modality.ref,
     button.ref,
     startSheetLoadWhenTriggerIdle,
-  ); // The control's name is only readable from the DOM once it is rendered.
+  );
+  // The control's name is only readable from the DOM once it is rendered.
   const [triggerName, setTriggerName] = useState<string | undefined>(undefined);
   useIsomorphicLayoutEffect(() => {
     if (renderTrigger != null && isOpen) {

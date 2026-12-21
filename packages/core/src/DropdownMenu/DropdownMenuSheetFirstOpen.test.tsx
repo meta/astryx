@@ -214,3 +214,33 @@ it('requests nothing when the page goes idle on a desktop', async () => {
     vi.unstubAllGlobals();
   }
 });
+
+it('waits for the page to load before its idle load on a compact touch screen', async () => {
+  const screenStub = stubScreen(true);
+  const readyState = vi
+    .spyOn(document, 'readyState', 'get')
+    .mockReturnValue('loading');
+  try {
+    render(
+      <DropdownMenu
+        button={{label: 'Project actions'}}
+        presentation="adaptive"
+        items={[{label: 'Edit project'}, {label: 'Archive'}]}
+      />,
+    );
+    screenStub.runIdle();
+    await nextTask();
+    expect(requests).toEqual({sheet: 0, rows: 0});
+    readyState.mockReturnValue('complete');
+    act(() => {
+      window.dispatchEvent(new Event('load'));
+    });
+    screenStub.runIdle();
+    await expectBothRequested();
+  } finally {
+    // Unmount first: the unmount cancels the idle load through the stubs.
+    cleanup();
+    readyState.mockRestore();
+    vi.unstubAllGlobals();
+  }
+});

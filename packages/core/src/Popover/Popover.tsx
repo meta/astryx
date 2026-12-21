@@ -101,18 +101,32 @@ const notCompactTouch = () => false;
 
 /**
  * On a compact touch screen, a first tap opens the sheet, so the sheet loads
- * once the page goes idle after mount and that tap does not wait for it. The
- * trigger attaches after mount, never in the server or hydrating render. A
- * failed idle load is silent: the next intent asks again.
+ * once the page has loaded and gone idle after mount, and that tap does not
+ * wait for it. The trigger attaches after mount, never in the server or
+ * hydrating render. A failed idle load is silent: the next intent asks again.
  * @returns a function that cancels the idle load
  */
 function startSheetLoadWhenIdle(startSheetLoad: () => void): () => void {
-  if (typeof window.requestIdleCallback === 'function') {
-    const handle = window.requestIdleCallback(startSheetLoad, {timeout: 5000});
-    return () => window.cancelIdleCallback(handle);
+  let cancel = () => {};
+  const startWhenIdle = () => {
+    if (typeof window.requestIdleCallback === 'function') {
+      const handle = window.requestIdleCallback(startSheetLoad, {
+        timeout: 5000,
+      });
+      cancel = () => window.cancelIdleCallback(handle);
+    } else {
+      const handle = window.setTimeout(startSheetLoad, 1);
+      cancel = () => window.clearTimeout(handle);
+    }
+  };
+  // The page's own load goes first, so idle time starts after it.
+  if (document.readyState === 'complete') {
+    startWhenIdle();
+  } else {
+    window.addEventListener('load', startWhenIdle, {once: true});
+    cancel = () => window.removeEventListener('load', startWhenIdle);
   }
-  const handle = window.setTimeout(startSheetLoad, 1);
-  return () => window.clearTimeout(handle);
+  return () => cancel();
 }
 
 /**
@@ -764,8 +778,9 @@ export function Popover({
   }, [hasSheetBeenOpen, isSheetOpen, releaseSheet]);
   // The sheet loads at the trigger's first intent: a mouse or pen entering it,
   // any pointer down, focus, or an open. Before that, nothing of the sheet
-  // renders or loads, except for a render-prop trigger. React drops a repeated state update, and the import
-  // keeps a loaded module, so each later intent costs nothing.
+  // renders or loads, except for a render-prop trigger. React drops a
+  // repeated state update, and the import keeps a loaded module, so each later
+  // intent costs nothing.
   const [hasSheetIntent, setHasSheetIntent] = useState(false);
   if (isSheetOpen && !hasSheetIntent) {
     setHasSheetIntent(true);
@@ -776,6 +791,18 @@ export function Popover({
       preloadPopoverBottomSheet();
     }
   }, [resolvedPresentation]);
+  // A forced sheet's idle load reads the theme's compact screen, as an
+  // adaptive popover's surface does.
+  const forcedSheetPoints = useThemeDefinition(presentation === 'bottom-sheet')
+    ?.__adaptations?.widthBreakpoints;
+  const forcedSheetCompactQuery = useMemo(
+    () =>
+      (forcedSheetPoints == null
+        ? DEFAULT_COMPACT_DEFINITION
+        : compactDefinition(forcedSheetPoints)
+      ).coarsePointerQuery,
+    [forcedSheetPoints],
+  );
   // A render-prop trigger's `aria-controls` always names the sheet, so that
   // sheet stays mounted at rest and loads at render.
   const isSheetMountedAtRest = typeof children === 'function';
@@ -793,14 +820,11 @@ export function Popover({
       trigger.addEventListener('pointerdown', startSheetLoad);
       trigger.addEventListener('focus', startSheetLoad);
       // An adaptive popover resolves to the sheet only on a compact touch
-      // screen; a forced sheet checks the screen here.
+      // screen; a forced sheet checks the theme's compact screen here.
       const isSheetOnCompactTouch =
         resolvedPresentation === 'bottom-sheet' &&
         (presentation === 'adaptive' ||
-          matchesMediaQuery(
-            window,
-            DEFAULT_COMPACT_DEFINITION.coarsePointerQuery,
-          ));
+          matchesMediaQuery(window, forcedSheetCompactQuery));
       const cancelIdleLoad = isSheetOnCompactTouch
         ? startSheetLoadWhenIdle(startSheetLoad)
         : () => {};
@@ -811,7 +835,12 @@ export function Popover({
         trigger.removeEventListener('focus', startSheetLoad);
       };
     },
-    [presentation, resolvedPresentation, startSheetLoad],
+    [
+      forcedSheetCompactQuery,
+      presentation,
+      resolvedPresentation,
+      startSheetLoad,
+    ],
   );
   const isAnySurfaceOpen = popover.isOpen || isSheetOpen;
   const sheetId = `${popover.id}-sheet`;
@@ -1013,7 +1042,9 @@ export function Popover({
       if (needsKeyDown) {
         button.addEventListener('keydown', handleTriggerKeyDown);
       }
-      const stopSheetIntent = listenForSheetIntent(button);
+      // A popover that never shows the sheet needs no intent listeners.
+      const stopSheetIntent =
+        presentation === 'popover' ? () => {} : listenForSheetIntent(button);
 
       return () => {
         stopSheetIntent();
@@ -1035,6 +1066,7 @@ export function Popover({
       handleTriggerClick,
       handleTriggerKeyDown,
       listenForSheetIntent,
+      presentation,
     ],
   );
 

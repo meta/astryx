@@ -214,8 +214,8 @@ component-local concepts; each keeps its released default.
 - **PR2 — When the sheet loads.** A data-driven menu whose presentation
   resolves to the sheet loads the sheet and its rows at the trigger's first
   intent: a mouse or pen entering it, any pointer down, focus, or an open. On
-  a compact touch screen it also loads them once when the page goes idle after
-  mount, so a first tap does not wait for them. It never loads them in the
+  a compact touch screen it also loads them once when the page has loaded and
+  gone idle after mount, so a first tap does not wait for them. It never loads them in the
   server render or the hydrating render. A failed idle load is silent, and the
   next intent asks again. A popover menu loads neither.
 

@@ -300,12 +300,11 @@ table owns their semantic effect.
 - **PR6 — When the sheet loads.** A Popover whose open would choose the
   sheet loads the sheet's module at the trigger's first intent: a mouse or pen
   entering it, any pointer down, focus, or an open. On a compact touch screen
-  it also loads once when the page goes idle after mount, so a first tap does
-  not wait for it. It never loads in the server render or the hydrating
-  render. A failed idle load is silent, and the next intent asks again. With a
-  render-function trigger the closed sheet mounts at render, because that
-  trigger's `aria-controls` names it. Desktop and anchored popovers load the
-  sheet only at intent.
+  it also loads once when the page has loaded and gone idle after mount, so a
+  first tap does not wait for it. It never loads in the server render or the
+  hydrating render. A failed idle load is silent, and the next intent asks
+  again. On any other screen it loads only at intent. An anchored popover
+  never loads the sheet.
 
 ## Accessibility contract
 
@@ -524,7 +523,7 @@ surface is chosen when the popover opens and stays until it closes, and the
 trigger's expanded state and controlled element follow whichever surface is
 open. The sheet loads on demand, so pages whose popovers stay anchored do not
 load it: at the trigger's first intent and, on a compact touch screen, once
-when the page goes idle after mount (PR6).
+when the page has loaded and gone idle after mount (PR6).
 
 ### DEC-9 — A Popover is a focus region, modal or not
 
