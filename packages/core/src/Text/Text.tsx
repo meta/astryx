@@ -16,7 +16,7 @@
  * - /packages/cli/assets/templates/blocks/components/Text/ (showcase blocks)
  */
 
-import {use, useRef, type ReactNode} from 'react';
+import {use, useCallback, useRef, useState, type ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import type {
   TextType,
@@ -47,6 +47,9 @@ import {
   truncationTooltipStyles,
 } from './text.stylex';
 import {useTruncationMeasure} from './useTruncation';
+import {focusOwnerOf, holdsFocusTaker} from '../hooks/useClickableContainer';
+import {parentAcrossShadow} from '../utils/flatTree';
+import {isElement} from '../utils/nodeType';
 import {
   TruncationTooltip,
   useTruncationTooltipInterest,
@@ -55,6 +58,7 @@ import {composeEventHandlers} from '../utils/composeEventHandlers';
 import type {LayerPlacement} from '../Layer';
 import {mergeProps} from '../utils/mergeProps';
 import {useMergedRefs} from '../hooks/useMergedRefs';
+import {observeMutations} from '../utils/sharedMutationObserver';
 import type {BaseProps} from '../BaseProps';
 import {themeProps} from '../utils/themeProps';
 import {
@@ -103,7 +107,8 @@ export interface TextProps extends Omit<BaseProps, 'children'> {
 
   /**
    * Maximum lines before truncation. 0 = no truncation.
-   * When set, shows tooltip on hover if content is truncated.
+   * When set, truncated content shows its full text in a tooltip on hover,
+   * and is a tab stop so the tooltip opens on keyboard focus too.
    * @default 0
    */
   maxLines?: number;
@@ -210,6 +215,19 @@ export function resolveStyleColor(color: TextColor): BuiltinTextColor {
   return 'primary';
 }
 
+// Text inside (or itself) hidden from assistive technology takes no stop.
+const HIDDEN_SELECTOR = '[aria-hidden="true"], [inert]';
+
+/** The nearest hiding ancestor at or above `node`, along the flat tree. */
+function closestHidden(node: Node | null): Element | null {
+  for (let at = node; at != null; at = parentAcrossShadow(at)) {
+    if (isElement(at) && at.matches(HIDDEN_SELECTOR)) {
+      return at;
+    }
+  }
+  return null;
+}
+
 /**
  * Semantic text component. Renders text with type-based styling from the theme.
  *
@@ -225,6 +243,7 @@ export function resolveStyleColor(color: TextColor): BuiltinTextColor {
  * <Text type="body" maxLines={2}>Clamped text</Text>
  * ```
  */
+
 export function Text({
   type = 'body',
   size,
@@ -272,12 +291,58 @@ export function Text({
     maxLines > 0 &&
     hasTruncateTooltip !== false;
 
+  // A truncated Text is a tab stop, so its tooltip opens from the keyboard.
+  // It takes no stop when a control already takes the focus for it, or when
+  // it holds one. Text hidden from assistive technology (`aria-hidden`,
+  // `inert`) takes no stop either: focus would land on content a screen
+  // reader cannot perceive. A caller's own tabIndex wins. The answer is read
+  // again at each measurement, so a control that a container marks after the
+  // text attaches still counts once the text is cut.
+  const [isExcludedByAncestor, setIsExcludedByAncestor] = useState(false);
+  // The hidden ancestors found so far, each watched until the text detaches,
+  // so content revealed later (a closed Overlay's inert scrim, a collapsed
+  // drawer, a hidden tab panel) gets its stop when the attribute goes away.
+  const hiddenWatchesRef = useRef(new Map<Element, () => void>());
+  const decideTabStop = useCallback((element: HTMLElement) => {
+    const watches = hiddenWatchesRef.current;
+    for (
+      let node = closestHidden(element);
+      node != null;
+      node = closestHidden(parentAcrossShadow(node))
+    ) {
+      if (!watches.has(node)) {
+        watches.set(
+          node,
+          observeMutations(
+            node,
+            {attributes: true, attributeFilter: ['aria-hidden', 'inert']},
+            () => decideTabStop(element),
+          ),
+        );
+      }
+    }
+    setIsExcludedByAncestor(
+      closestHidden(element) != null ||
+        focusOwnerOf(element) != null ||
+        holdsFocusTaker(element),
+    );
+  }, []);
+  const onMeasure = useCallback(
+    (element: HTMLElement, isTruncated: boolean) => {
+      if (isTruncated) {
+        decideTabStop(element);
+      }
+    },
+    [decideTabStop],
+  );
+
   // Truncation detection. Only the tooltip reads the measured overflow, so
   // with the tooltip off the text is clipped by CSS alone and nothing is
   // measured or observed.
   const truncation = useTruncationMeasure({
     maxLines: hasTruncateTooltip === false ? 0 : maxLines,
     measuresOnInterest,
+    onMeasure,
   });
 
   // Ref for the text element (used as tooltip anchor)
@@ -295,8 +360,43 @@ export function Text({
     textRef,
   );
 
+  const controlRef = useCallback(
+    (element: HTMLElement | null) => {
+      if (element == null) {
+        return;
+      }
+      // A row marks the control it delegates to after this ref runs, in the
+      // same commit, so the answer waits until the commit ends.
+      let isAttached = true;
+      queueMicrotask(() => {
+        if (isAttached) {
+          decideTabStop(element);
+        }
+      });
+      return () => {
+        isAttached = false;
+        const watches = hiddenWatchesRef.current;
+        for (const unobserve of watches.values()) {
+          unobserve();
+        }
+        watches.clear();
+      };
+    },
+    [decideTabStop],
+  );
+  // Text that measures only at a hover, tap or focus takes no stop: a
+  // keyboard user never makes it measure, so its stops would follow the
+  // pointer.
+  const isTabStop =
+    tooltipEnabled && !isExcludedByAncestor && !measuresOnInterest;
+
   // Keep the merged ref stable across rerenders.
-  const mergedRef = useMergedRefs(ref, truncation.ref, textRef);
+  const mergedRef = useMergedRefs(
+    ref,
+    truncation.ref,
+    textRef,
+    maxLines > 0 && hasTruncateTooltip !== false ? controlRef : undefined,
+  );
   const isInClampedText = use(TextClampContext);
   // A capsize block removes a multi-line clamp.
   const isClamped = maxLines === 1 || (maxLines > 1 && !hasCapsize);
@@ -339,6 +439,7 @@ export function Text({
           className,
           {...style, ...inlineStyle},
         )}
+        tabIndex={isTabStop ? 0 : undefined}
         {...props}
         onPointerMove={composeEventHandlers(
           tooltipInterest.onPointerMove,

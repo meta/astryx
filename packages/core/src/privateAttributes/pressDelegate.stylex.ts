@@ -4,8 +4,9 @@
  * @file privateAttributes/pressDelegate.stylex.ts
  * @input A control that a row delegates its activation to, and whether the
  *   row does
- * @output setPressDelegate, which marks or frees the control, and
- *   pressDelegateRow, which the press controller reads
+ * @output setPressDelegate, which marks or frees the control,
+ *   pressDelegateRow, which the press controller reads, and
+ *   delegatedControlOf, which finds a row's marked control
  * @position Owner module of the private press-delegate attribute: the only
  *   file that writes its name. Item marks the control it delegates to through
  *   hooks/useClickableContainer.ts, and the press controller reads it
@@ -37,4 +38,17 @@ export function pressDelegateRow(surface: Element): Element | null {
     return null;
   }
   return surface.parentElement?.closest(PRESSABLE) ?? null;
+}
+
+/**
+ * The control that the pressable row `row` delegates its activation to, if
+ * it marks one.
+ */
+export function delegatedControlOf(row: Element): Element | null {
+  for (const control of row.querySelectorAll(`[${PRESS_DELEGATE}]`)) {
+    if (pressDelegateRow(control) === row) {
+      return control;
+    }
+  }
+  return null;
 }

@@ -6,7 +6,8 @@
  * @output focusWithinOwner, the ring a wrapper draws only while its primary
  *   control has keyboard focus, and focusOwnerProps, which mark that control.
  *   focusOwnerGroupProps mark, with the same attribute, a layout cell that
- *   holds the control one level down
+ *   holds the control one level down; markedFocusOwner reads a wrapper's
+ *   marked control
  * @position Owner module of the private focus-owner attribute: the only file
  *   that writes its name or its selector. Core wrappers spread these exports.
  *   No package entry exports it.
@@ -26,6 +27,29 @@ export const focusOwnerProps = {'data-astryx-focus-owner': ''} as const;
 export const focusOwnerGroupProps = {
   'data-astryx-focus-owner': 'group',
 } as const;
+
+/**
+ * The primary control a wrapper marks with focusOwnerProps: a direct child of
+ * `wrapper`, or a child of its marked layout cell. Null when it marks none.
+ */
+export function markedFocusOwner(wrapper: Element): Element | null {
+  // Reads children only. A selector query would visit the whole subtree, and
+  // a caller can ask this of every ancestor of many elements.
+  for (const child of wrapper.children) {
+    const mark = child.getAttribute('data-astryx-focus-owner');
+    if (mark === '') {
+      return child;
+    }
+    if (mark === 'group') {
+      for (const grandchild of child.children) {
+        if (grandchild.getAttribute('data-astryx-focus-owner') === '') {
+          return grandchild;
+        }
+      }
+    }
+  }
+  return null;
+}
 
 const OWNER_FOCUSED =
   ':has(> [data-astryx-focus-owner]:focus-visible, > [data-astryx-focus-owner="group"] > [data-astryx-focus-owner]:focus-visible)';

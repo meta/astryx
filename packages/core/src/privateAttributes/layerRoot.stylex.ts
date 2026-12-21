@@ -12,7 +12,8 @@
  *   every layer root; SelectableCard reads it for its compatibility path
  *   until the next minor; Layer's corrective portal resolver reads it to stop
  *   at the nearest layer root; the input hold reads it to leave a layer
- *   inside a dismissing one live. No package entry exports it.
+ *   inside a dismissing one live; the focus-owner walk stops at it. No
+ *   package entry exports it.
  */
 
 const LAYER_ROOT = 'data-astryx-layer-root';

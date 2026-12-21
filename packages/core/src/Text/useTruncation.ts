@@ -161,6 +161,11 @@ export interface TruncationMeasureOptions extends UseTruncationOptions {
    * After the first measurement, a content change measures again.
    */
   measuresOnInterest?: boolean;
+  /**
+   * Called after each measurement with the measured element and its answer.
+   * Keep it stable: a new function observes the element again.
+   */
+  onMeasure?: (element: HTMLElement, isTruncated: boolean) => void;
 }
 
 /** @internal */
@@ -177,7 +182,12 @@ export interface TruncationMeasureReturn extends UseTruncationReturn {
 export function useTruncationMeasure(
   options: TruncationMeasureOptions,
 ): TruncationMeasureReturn {
-  const {maxLines, isExpanded = false, measuresOnInterest = false} = options;
+  const {
+    maxLines,
+    isExpanded = false,
+    measuresOnInterest = false,
+    onMeasure,
+  } = options;
   const [isTruncated, setTruncatedState] = useState(false);
   const [fullText, setFullTextState] = useState('');
   // The values last set as state. A measurement that finds the same values
@@ -217,8 +227,9 @@ export function useTruncationMeasure(
 
       answerRef.current.isTruncated = measureTruncation(element, maxLines);
       setIsTruncated(answerRef.current.isTruncated);
+      onMeasure?.(element, answerRef.current.isTruncated);
     },
-    [maxLines, setIsTruncated, setFullText],
+    [maxLines, setIsTruncated, setFullText, onMeasure],
   );
 
   const ref: RefCallback<HTMLElement> = useCallback(
