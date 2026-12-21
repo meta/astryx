@@ -24,7 +24,11 @@
  * to the authoring parser (which seals its own zod schema).
  */
 
-import {ASSET_FILE, STYLESHEET_FILE} from './stylesheet-file.mjs';
+import {
+  ASSET_FILE,
+  bundlerFilePart,
+  STYLESHEET_FILE,
+} from './stylesheet-file.mjs';
 import * as path from 'node:path';
 import {AsyncLocalStorage, createHook} from 'node:async_hooks';
 import nodeModule, {createRequire} from 'node:module';
@@ -279,6 +283,15 @@ function isFile(file) {
   }
 }
 
+/** @param {string} folder */
+function isDirectory(folder) {
+  try {
+    return fs.statSync(folder).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
 function removeStylesheetHooks() {
   try {
     stylesheetHooks?.deregister();
@@ -307,14 +320,65 @@ function unloadableFile(error) {
 }
 
 /**
- * On a Node without module hooks, the refusal for a stylesheet or an asset a
- * theme module imports: it names the file and the Node that loads it. Null
- * for any other error.
+ * The stylesheet or asset that a module-not-found error names, as a path. A
+ * theme source can import the stylesheet its own build writes, and a fresh
+ * checkout has none yet. Only a relative, absolute or `file:` import counts:
+ * a package or a path alias keeps its own message. Null for any other error.
+ * @param {unknown} error
+ * @returns {string | null}
+ */
+function missingBundlerFile(error) {
+  const e = /** @type {any} */ (error);
+  if (e?.code !== 'MODULE_NOT_FOUND' && e?.code !== 'ERR_MODULE_NOT_FOUND')
+    return null;
+  const message = String(e.message);
+  const specifier = /^Cannot find (?:module|package) '([^']+)'/.exec(
+    message,
+  )?.[1];
+  if (!specifier) return null;
+  const isRelative = /^\.\.?\//.test(specifier);
+  const isFileUrl = specifier.startsWith('file:');
+  if (!isRelative && !isFileUrl && !path.isAbsolute(specifier)) return null;
+  const from =
+    /\nRequire stack:\n- (.+)/.exec(message)?.[1] ??
+    / imported from (.+)$/m.exec(message)?.[1];
+  const parent =
+    from == null ? null : from.startsWith('file:') ? fileURLToPath(from) : from;
+  if (isRelative && parent == null) return null;
+  /** @param {string} text */
+  const toPath = text =>
+    isRelative && parent != null
+      ? path.resolve(path.dirname(parent), text)
+      : text;
+  // A file URL keeps a `#` or `?` in a folder name percent-encoded, and
+  // reading it as a path drops its query and hash.
+  const text = isFileUrl ? fileURLToPath(specifier) : specifier;
+  // A `#` or `?` in a folder that exists belongs to that folder. Only the
+  // part after the deepest existing folder can hold a query or a hash.
+  for (let end = text.length; end > 0;) {
+    end = Math.max(
+      text.lastIndexOf('/', end - 1),
+      text.lastIndexOf('\\', end - 1),
+    );
+    if (end > 0 && isDirectory(toPath(text.slice(0, end)))) {
+      const rest = bundlerFilePart(text.slice(end + 1));
+      return rest == null ? null : toPath(text.slice(0, end + 1) + rest);
+    }
+  }
+  const file = bundlerFilePart(text);
+  return file == null ? null : toPath(file);
+}
+
+/**
+ * On a Node without module hooks, the refusal for a stylesheet or an asset
+ * that a theme module imports. The file can be there or not built yet. The
+ * refusal names the file and the Node that loads it. Null for any other
+ * error.
  * @param {unknown} error
  * @returns {Error | null}
  */
 function needsModuleHooks(error) {
-  const file = unloadableFile(error);
+  const file = unloadableFile(error) ?? missingBundlerFile(error);
   if (!file || !(STYLESHEET_FILE.test(file) || ASSET_FILE.test(file)))
     return null;
   const relative = path.relative(process.cwd(), file);

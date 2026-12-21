@@ -1,5 +1,31 @@
 # @astryxdesign/cli
 
+# 0.7.32
+
+#### Fixes
+
+- The CLI depends on `jscodeshift` `^17.4.1`, the release its codemods are tested with.
+- `astryx experimental export` keeps room for a recharts legend with recharts 3.11.3, which reads the legend's size in a way the export's chart document did not answer. `astryx experimental export` is tested with recharts 3.11.3. The dashboard-cohort-funnel and dashboard-progress templates' chart tooltips no longer outline the hovered bar.
+- The CLI depends on `@stylexjs/babel-plugin` `^0.19.2`, the StyleX release Astryx is tested with.
+- Dependency floors move to newer patch and minor releases:
+  - `@astryxdesign/build`: `autoprefixer` `^10.7.1` and `browserslist` `^4.29.6`. Its `vite` peer stays `^8.1.3`.
+  - `@astryxdesign/cli`: `postcss` `^8.5.35`, `postcss-selector-parser` `^7.2.1`, `ignore` `^7.0.17`, `globals` `17.15.0` and `@csstools/css-syntax-patches-for-csstree` `1.1.17`.
+  - The butter, chocolate, gothic, matcha, neutral, stone and y2k themes: `lucide-react` `^1.91.0`.
+
+#### Other Changes
+
+- Internal: the command that lists each `astryx search --type` domain now lives in one table, `LISTING_COMMANDS` in `api/search/_query.mjs`, which search's no-match browse line reads. Search output does not change.
+- The CLI's exact `@babel/parser` and `@babel/types` pins move from 7.29.8 to 7.29.17. The JavaScript it writes for a ShadCN registry is unchanged.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @cixzhang
+- @dante01yoon
+
+---
+
 # 0.7.31
 
 #### Fixes
