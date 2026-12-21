@@ -1471,7 +1471,18 @@ function DrawnBottomSheet({
       },
     };
   }, [offset, settleTo, velocity]);
+  // The drawn drag's content scroll (Jest only, like the drag itself: with the native drag view the view hands the drag
+  // to and from the content natively, so the content's scroll view gets no JavaScript scroll handler at all). Each scroll
+  // event keeps the offset (the drag reads it at its moves; no render), and the content-at-top flag the scroll view's
+  // `scrollEnabled` follows is set when a scroll settles (the end of a drag or of its momentum): the flag decides only who
+  // owns the NEXT touch, and a hand-off within a scroll is the responder capture's, which reads the event's own offset.
   const onScroll = React.useCallback(
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      scrollY.current = event.nativeEvent.contentOffset.y;
+    },
+    [],
+  );
+  const onScrollSettled = React.useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
       const y = event.nativeEvent.contentOffset.y;
       scrollY.current = y;
@@ -1479,6 +1490,15 @@ function DrawnBottomSheet({
       setContentAtTop(previous => (previous === atTop ? previous : atTop));
     },
     [],
+  );
+  const drawnScroll = React.useMemo(
+    () => ({
+      onScroll,
+      onScrollEndDrag: onScrollSettled,
+      onMomentumScrollEnd: onScrollSettled,
+      scrollEventThrottle: 16,
+    }),
+    [onScroll, onScrollSettled],
   );
   const onScrollLayout = React.useCallback((event: LayoutChangeEvent) => {
     scrollExtent.current.viewport = event.nativeEvent.layout.height;
@@ -1783,10 +1803,9 @@ function DrawnBottomSheet({
               nestedScrollEnabled={isNativeDrag}
               keyboardShouldPersistTaps="handled"
               bounces={!canDragBody}
-              onScroll={onScroll}
+              {...(drawnDrag ? drawnScroll : null)}
               onLayout={onScrollLayout}
               onContentSizeChange={onContentSizeChange}
-              scrollEventThrottle={16}
               contentContainerStyle={[
                 contentPadding,
                 height !== 'hug' && styles.body.grow,

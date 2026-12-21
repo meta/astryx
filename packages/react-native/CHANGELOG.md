@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Scroll edge fades follow the offset on the UI thread: `DropdownMenu` rows, the capped `Popover` body and the
+  `TopNav` item strip.** Each fade's opacity is derived natively from the scroll offset, so scrolling renders nothing
+  and runs no JavaScript. The fades look as before at rest; near the end (or the start, for the strip's start fade)
+  each now thins over its own size instead of popping off. Right to left, the strip's fades sit at the same edges as
+  before on iOS and Android. `BottomSheet` no longer sets state from its content's scroll events: with the native drag
+  view the content's scroll view has no JavaScript scroll handler, and the drawn (test-only) drag sets its
+  content-at-top flag when a scroll ends. No app change is needed.
 - **`check:motion-render`**: motion values stay out of render. `check:source` now refuses, in library and platform
   components: an animated value read (`__getValue()`, `_value`) or any `addListener(` in render: a component or hook
   body (a Capitalized function, a `use…` hook, a class's `render()`, an unnamed default export), or a callback that

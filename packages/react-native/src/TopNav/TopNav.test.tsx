@@ -5,10 +5,11 @@
  * or what a device lays out.
  */
 import React from 'react';
-import {I18nManager, ScrollView} from 'react-native';
+import {Animated, I18nManager, Platform, ScrollView} from 'react-native';
 import renderer, {act} from 'react-test-renderer';
 import type {ReactTestRenderer} from 'react-test-renderer';
 import {fakeAccessibilityInfo} from '../../test/fakeAccessibilityInfo';
+import {boundOpacity, captureNativeScroll} from '../../test/nativeScroll';
 import {flattenedStyle, renderWithTheme} from '../../test/render';
 import {renderEveryExample, storyCount} from '../../test/renderEveryExample';
 import {expectTwoThemes} from '../../test/themes';
@@ -24,7 +25,11 @@ import {InsetsProvider} from '../platform/insets';
 import {neutralTheme} from '../theme/generated/neutralTheme';
 import {Text} from '../Text/Text';
 import {TopNavBarContext, type TopNavBarValue} from './internal/context';
-import {edgeFadeImage, hiddenEdges} from './internal/edgeFade';
+import {
+  edgeFadeImage,
+  edgeFadeRanges,
+  stripOverflow,
+} from './internal/edgeFade';
 import {TopNav, type TopNavProps} from './TopNav';
 import {TOP_NAV_CONTRACT} from './TopNav.contract';
 import {TopNavItem} from './TopNavItem';
@@ -111,113 +116,155 @@ describe('TopNav', () => {
     ).toBeTruthy();
   });
 
-  it('overflowing start items: a fade at each edge with items out of view; none when they fit; all items stay elements', () => {
-    const items = ['Overview', 'Projects', 'Products', 'Pricing'].map(word => (
-      <TopNavItem
-        key={word}
-        label={word}
-        href={`https://example.com/${word.toLowerCase()}`}
-      />
-    ));
-    const tree = mount(
-      element({startContent: items, endContent: <Text>End</Text>}),
-    );
-    const scroll = tree.root.findByType(ScrollView);
-    // Fits: no fade.
-    act(() =>
-      scroll.props.onLayout({
-        nativeEvent: {layout: {x: 0, y: 0, width: 300, height: 44}},
-      }),
-    );
-    act(() => scroll.props.onContentSizeChange(300, 44));
-    expect(queryByTestID(tree.root, 'nav-fade-end')).toBeNull();
-    // Runs past the viewport: the end fades; scrolled part-way, both edges; at the end, only the start.
-    act(() => scroll.props.onContentSizeChange(520, 44));
-    const endFade = findByTestID(tree.root, 'nav-fade-end');
-    expect(queryByTestID(tree.root, 'nav-fade-start')).toBeNull();
-    expect(endFade.props).toMatchObject({
-      pointerEvents: 'none',
-      accessibilityElementsHidden: true,
-      importantForAccessibility: 'no-hide-descendants',
-    });
-    expect(flattenedStyle(endFade)).toMatchObject({
-      position: 'absolute',
-      end: 0,
-      width: light.space.s8,
-    });
-    expect(String(flattenedStyle(endFade).backgroundImage)).toMatch(
-      /^linear-gradient\(to right, #[0-9a-f]{6}00 0%, #[0-9a-f]{8} 100%\)$/,
-    );
-    act(() =>
-      scroll.props.onScroll({nativeEvent: {contentOffset: {x: 100, y: 0}}}),
-    );
-    expect(findByTestID(tree.root, 'nav-fade-start')).toBeTruthy();
-    expect(findByTestID(tree.root, 'nav-fade-end')).toBeTruthy();
-    act(() =>
-      scroll.props.onScroll({nativeEvent: {contentOffset: {x: 220, y: 0}}}),
-    );
-    expect(queryByTestID(tree.root, 'nav-fade-end')).toBeNull();
-    // Every destination, scrolled off or not, is still an element a screen reader moves through in order.
-    const links = focusableNodes(findByTestID(tree.root, 'nav-start')).map(
-      node => node.props.accessibilityLabel ?? textContent(node),
-    );
-    expect(links).toEqual(['Overview', 'Projects', 'Products', 'Pricing']);
+  it('overflowing start items: a fade at each edge with items out of view, following the offset natively; none when they fit; all items stay elements', () => {
+    const capture = captureNativeScroll();
+    try {
+      const items = ['Overview', 'Projects', 'Products', 'Pricing'].map(
+        word => (
+          <TopNavItem
+            key={word}
+            label={word}
+            href={`https://example.com/${word.toLowerCase()}`}
+          />
+        ),
+      );
+      const tree = mount(
+        element({startContent: items, endContent: <Text>End</Text>}),
+      );
+      const scroll = tree.root.findByType(ScrollView);
+      // Fits: no fade.
+      act(() =>
+        scroll.props.onLayout({
+          nativeEvent: {layout: {x: 0, y: 0, width: 300, height: 44}},
+        }),
+      );
+      act(() => scroll.props.onContentSizeChange(300, 44));
+      expect(queryByTestID(tree.root, 'nav-fade-start')).toBeNull();
+      expect(queryByTestID(tree.root, 'nav-fade-end')).toBeNull();
+      // Runs past the viewport by 220: both fades are drawn; their opacity follows the native offset (no JavaScript
+      // scroll handler of TopNav's own: the strip's onScroll is its gesture owner's).
+      act(() => scroll.props.onContentSizeChange(520, 44));
+      expect(
+        capture.mappings.filter(m => m.isAttached && m.x !== undefined),
+      ).toHaveLength(1);
+      const startFade = () => findByTestID(tree.root, 'nav-fade-start');
+      const endFade = () => findByTestID(tree.root, 'nav-fade-end');
+      expect(endFade().props).toMatchObject({
+        pointerEvents: 'none',
+        accessibilityElementsHidden: true,
+        importantForAccessibility: 'no-hide-descendants',
+      });
+      expect(flattenedStyle(endFade())).toMatchObject({
+        position: 'absolute',
+        end: 0,
+        width: light.space.s8,
+      });
+      expect(String(flattenedStyle(endFade()).backgroundImage)).toMatch(
+        /^linear-gradient\(to right, #[0-9a-f]{6}00 0%, #[0-9a-f]{8} 100%\)$/,
+      );
+      const fades = () => [boundOpacity(startFade()), boundOpacity(endFade())];
+      // At the start only the end has items out of view; part-way both; at the end only the start. Each fade comes in
+      // over its own width (space.s8) of scrolling.
+      expect(fades()).toEqual([0, 1]);
+      act(() => capture.scrollTo({x: light.space.s8 / 2}));
+      expect(fades()[0]).toBeCloseTo(0.5);
+      act(() => capture.scrollTo({x: 100}));
+      expect(fades()).toEqual([1, 1]);
+      act(() => capture.scrollTo({x: 220}));
+      expect(fades()).toEqual([1, 0]);
+      // Every destination, scrolled off or not, is still an element a screen reader moves through in order.
+      const links = focusableNodes(findByTestID(tree.root, 'nav-start')).map(
+        node => node.props.accessibilityLabel ?? textContent(node),
+      );
+      expect(links).toEqual(['Overview', 'Projects', 'Products', 'Pricing']);
+    } finally {
+      capture.restore();
+    }
   });
 
-  it('overflowing start items right to left: the fades follow the start-edge offset (React Native reports the start as the range)', () => {
-    const rtl = jest.replaceProperty(I18nManager, 'isRTL', true);
-    const items = ['Overview', 'Projects', 'Products', 'Pricing'].map(word => (
-      <TopNavItem
-        key={word}
-        label={word}
-        href={`https://example.com/${word.toLowerCase()}`}
-      />
-    ));
-    const tree = mount(
-      element({startContent: items, endContent: <Text>End</Text>}),
-    );
-    const scroll = tree.root.findByType(ScrollView);
-    const metrics = (x: number) => ({
-      contentOffset: {x, y: 0},
-      contentSize: {width: 520, height: 44},
-      layoutMeasurement: {width: 300, height: 44},
-    });
-    act(() =>
-      scroll.props.onLayout({
-        nativeEvent: {layout: {x: 0, y: 0, width: 300, height: 44}},
-      }),
-    );
-    act(() => scroll.props.onContentSizeChange(520, 44));
-    // At the start (reported 220): only the end has items out of view.
-    act(() => scroll.props.onScroll({nativeEvent: metrics(220)}));
-    expect(queryByTestID(tree.root, 'nav-fade-start')).toBeNull();
-    expect(findByTestID(tree.root, 'nav-fade-end')).toBeTruthy();
-    act(() => scroll.props.onScroll({nativeEvent: metrics(100)}));
-    expect(findByTestID(tree.root, 'nav-fade-start')).toBeTruthy();
-    expect(findByTestID(tree.root, 'nav-fade-end')).toBeTruthy();
-    // At the end (reported 0, the content's left edge): only the start.
-    act(() => scroll.props.onScroll({nativeEvent: metrics(0)}));
-    expect(findByTestID(tree.root, 'nav-fade-start')).toBeTruthy();
-    expect(queryByTestID(tree.root, 'nav-fade-end')).toBeNull();
-    rtl.restore();
-  });
+  it.each(['ios', 'android'] as const)(
+    'overflowing start items right to left (%s): the fades follow the start-edge offset (iOS maps the mirrored offset from the leading edge; Android maps scrollX from the left edge and rests at the overflow)',
+    platform => {
+      const rtl = jest.replaceProperty(I18nManager, 'isRTL', true);
+      const os = jest.replaceProperty(Platform, 'OS', platform);
+      const timing = jest.spyOn(Animated, 'timing');
+      const capture = captureNativeScroll();
+      try {
+        const items = ['Overview', 'Projects', 'Products', 'Pricing'].map(
+          word => (
+            <TopNavItem
+              key={word}
+              label={word}
+              href={`https://example.com/${word.toLowerCase()}`}
+            />
+          ),
+        );
+        const tree = mount(
+          element({startContent: items, endContent: <Text>End</Text>}),
+        );
+        const scroll = tree.root.findByType(ScrollView);
+        act(() =>
+          scroll.props.onLayout({
+            nativeEvent: {layout: {x: 0, y: 0, width: 300, height: 44}},
+          }),
+        );
+        act(() => scroll.props.onContentSizeChange(520, 44));
+        const fades = () => [
+          boundOpacity(findByTestID(tree.root, 'nav-fade-start')),
+          boundOpacity(findByTestID(tree.root, 'nav-fade-end')),
+        ];
+        // The native offset at the start: iOS 0 (the leading edge); Android 220 (scrollX: the strip opens at its right
+        // end, and its value takes that resting place in one native step once the overflow is known).
+        const atStart = platform === 'ios' ? 0 : 220;
+        const atEnd = platform === 'ios' ? 220 : 0;
+        const rests = timing.mock.calls.filter(
+          ([, config]) =>
+            (config as {toValue?: unknown}).toValue === 220 &&
+            (config as {duration?: unknown}).duration === 0,
+        );
+        expect(rests).toHaveLength(platform === 'android' ? 1 : 0);
+        act(() => capture.scrollTo({x: atStart}));
+        expect(fades()).toEqual([0, 1]);
+        act(() => capture.scrollTo({x: 100}));
+        expect(fades()).toEqual([1, 1]);
+        act(() => capture.scrollTo({x: atEnd}));
+        expect(fades()).toEqual([1, 0]);
+        // A content change does not take the resting step again (the position is the native view's).
+        act(() => scroll.props.onContentSizeChange(560, 44));
+        expect(
+          timing.mock.calls.filter(
+            ([, config]) =>
+              (config as {duration?: unknown}).duration === 0 &&
+              Number((config as {toValue?: unknown}).toValue) > 0,
+          ),
+        ).toHaveLength(platform === 'android' ? 1 : 0);
+      } finally {
+        capture.restore();
+        timing.mockRestore();
+        os.restore();
+        rtl.restore();
+      }
+    },
+  );
 
-  it('edge fades: both stops are the surface colour (opaque at the edge, clear toward the items); mirrored right to left', () => {
-    expect(hiddenEdges({viewport: 0, content: 500, offset: 0})).toEqual({
-      start: false,
-      end: false,
+  it('edge fades: both stops are the surface colour (opaque at the edge, clear toward the items); mirrored right to left; each fade’s opacity over the native offset', () => {
+    expect(stripOverflow({viewport: 0, content: 500})).toBe(0);
+    expect(stripOverflow({viewport: 300, content: 300.5})).toBe(0);
+    expect(stripOverflow({viewport: 300, content: 500})).toBe(200);
+    const ltr = edgeFadeRanges(200, 32, false, 'android');
+    expect(ltr).toEqual({
+      start: {inputRange: [0, 32], outputRange: [0, 1]},
+      end: {inputRange: [168, 200], outputRange: [1, 0]},
     });
-    expect(hiddenEdges({viewport: 300, content: 300.5, offset: 0})).toEqual({
-      start: false,
-      end: false,
+    expect(edgeFadeRanges(200, 32, true, 'ios')).toEqual(ltr);
+    expect(edgeFadeRanges(200, 32, true, 'android')).toEqual({
+      start: ltr.end,
+      end: ltr.start,
     });
-    expect(hiddenEdges({viewport: 300, content: 500, offset: 0})).toEqual({
-      start: false,
-      end: true,
-    });
-    expect(hiddenEdges({viewport: 300, content: 500, offset: 200})).toEqual({
-      start: true,
-      end: false,
+    // An overflow narrower than the fade: each fade spans the whole overflow.
+    expect(edgeFadeRanges(10, 32, false, 'ios')).toEqual({
+      start: {inputRange: [0, 10], outputRange: [0, 1]},
+      end: {inputRange: [0, 10], outputRange: [1, 0]},
     });
     const surface = light.color.backgroundSurface;
     const end = edgeFadeImage(surface, 'end', false) as string;
