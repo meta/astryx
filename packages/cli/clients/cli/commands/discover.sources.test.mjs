@@ -191,6 +191,39 @@ describe('astryx discover with a discover source', () => {
     ]);
   });
 
+  it('uses the nearest manifest for available packages from a subdirectory', async () => {
+    const manifest = path.join(project, 'package.json');
+    const pkg = JSON.parse(fs.readFileSync(manifest, 'utf8'));
+    pkg.dependencies['@test/charts'] = '2.0.0';
+    fs.writeFileSync(manifest, JSON.stringify(pkg));
+    fs.writeFileSync(
+      path.join(tmpDir, 'package.json'),
+      JSON.stringify({name: 'parent', dependencies: {'@test/boards': '1.0.0'}}),
+    );
+    const nested = path.join(project, 'src', 'components');
+    fs.mkdirSync(nested, {recursive: true});
+
+    for (const cwd of [project, nested]) {
+      const {status, stdout} = await runCli(
+        ['discover', '--available', '--json'],
+        {
+          cwd,
+        },
+      );
+
+      expect(status).toBe(0);
+      const {meta} = JSON.parse(stdout);
+      expect(
+        meta.available.filter(entry => entry.source === 'Test catalog'),
+      ).toEqual([
+        expect.objectContaining({
+          name: '@test/boards',
+          install: expect.stringMatching(/ @test\/boards$/),
+        }),
+      ]);
+    }
+  });
+
   it('prints both sides as records', async () => {
     const {status, stdout} = await runCli(['discover'], {cwd: project});
 

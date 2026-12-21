@@ -501,8 +501,8 @@ export function ChatComposer(props: ChatComposerProps) {
   // holding its text is not reliably announced, so the shared own-content
   // module announces what the bar renders: errors assertively, warnings
   // politely, once per occasion, silent for a status already shown when the
-  // page loads (spec:AST-086 FR2, FR5, FR6, FR11; react-component-runtime
-  // INV10). Changing the status type is a new occasion; clearing it re-arms.
+  // page loads. Changing the status type is a new occasion; clearing it
+  // re-arms.
   const statusRef = useRef<HTMLDivElement>(null);
   useAnnounceRenderedText(
     statusRef,

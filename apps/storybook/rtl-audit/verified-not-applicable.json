@@ -4,8 +4,8 @@
     "reason": "Banner renders a single wrap-capable flex header row — status icon, title/description column, and an end area pushed over with `marginInlineStart: 'auto'` — above an optional content panel. Its status, close and expand glyphs (`info`, `warning`, `error`, `success`, `close`, `chevronDown`) are all radially symmetric or vertical, and the expanded state rotates the chevron 180° about the block axis. Every inset, corner radius and border it draws is a logical property, so the whole banner mirrors under RTL with nothing positioned, ordered or animated along the inline axis for the audit to assert.",
     "evidence": {
       "apps/storybook/stories/Banner.stories.tsx": "sha256:15792a91bf7a7df1d6e15085cc42b9fc7f4df05135d09b6360b2a24ca2a6db5d",
-      "packages/core/src/Banner/Banner.tsx": "sha256:d69e58bc792b8c8802311aacd7b629c890915424f5b575d3bb3f71645db9c77f",
-      "packages/core/src/Banner/index.ts": "sha256:64591b4c3a37ae382a910fc9314300c3045bf8d602b28cc60a681d7b8f3a17f6"
+      "packages/core/src/Banner/Banner.tsx": "sha256:2385851a2ae85c8f2eb0d3232bd1a178621a3f621c21b3e875bd71ca32b05947",
+      "packages/core/src/Banner/index.ts": "sha256:202e7d4b39d08a83f15b4f6f053617e9bf58796c3ab152c1433344fafc52b16b"
     }
   },
   {
@@ -15,15 +15,6 @@
   {
     "component": "core/Field",
     "reason": "The Core/Field stories use block-flow labels, controls, descriptions, and status text without directional icons, side-specific placement, order, scrolling, dragging, overlays, or keyboard behavior."
-  },
-  {
-    "component": "core/FieldLabel",
-    "reason": "FieldLabel owns a horizontal flex label row inside an optional block-flow label/description group. Inline spacing and hidden positioning use logical or direction-neutral properties. Its built-in info icon is radially symmetric and its tooltip uses block-axis placement above the label; caller-supplied label icons retain caller ownership. The component has no side-specific placement, reordering, horizontal scroll or drag action, or horizontal keyboard behavior. The exact-head story covers native, group, hidden, description, optionality, disabled, icon, and tooltip-trigger states without adding a component-owned RTL dimension.",
-    "evidence": {
-      "apps/storybook/stories/FieldLabel.stories.tsx": "sha256:22ea61ef92c7242241fe49715714e2802592534c9466c42a3f3787773e176d0c",
-      "packages/core/src/Field/FieldLabel.tsx": "sha256:e1473a8a0d255536bab7719342cf27a1dbcfbf6792f00782f4ca1606abb28ff0",
-      "packages/core/src/Field/index.ts": "sha256:4e7788b82f7987a991ac62a1f519989027abb639353a1da3884dd9e2a09e98f4"
-    }
   },
   {
     "component": "core/EmptyState",
@@ -95,21 +86,23 @@
   },
   {
     "component": "core/InfoTip",
-    "reason": "InfoTip renders one round icon button holding the registry's `info` glyph, which is symmetric and has no reading direction to mirror; its padding and radius are uniform and it has no control order, scrolling, dragging, or horizontal keyboard behavior. Its help opens in Tooltip's layer on the block axis (above), owned by Tooltip. Under a coarse pointer its invisible hit area grows by insets the shared hit area measures from page rects on each physical side, so the growth follows the mirrored layout and nothing in InfoTip is fixed to left or right.",
+    "reason": "InfoTip renders one round icon button holding the registry's `info` glyph, which is symmetric and has no reading direction to mirror; its padding and radius are uniform and it has no control order, scrolling, dragging, or horizontal keyboard behavior. Its help opens in Tooltip's layer on the block axis (above), owned by Tooltip. Under a coarse pointer its invisible hit area grows by insets the shared touch hit area measures from page rects on each physical side, including toward the edges of a group it ends, so the growth follows the mirrored layout and nothing in InfoTip is fixed to left or right.",
     "evidence": {
-      "apps/storybook/stories/InfoTip.stories.tsx": "sha256:d7c86b16106ac1fbc37e4cfccfbd108969bbfb7da9cbe0ad064943f11af8cb1e",
-      "packages/core/src/InfoTip/InfoTip.tsx": "sha256:8d5ef827f1b5421d42ad420b4aeb1bac9afa617ff640fcdb5b6b37b508e6bd67",
-      "packages/core/src/InfoTip/index.ts": "sha256:0470065a1a899926b2b627db5eaad0d43a41710b0f03ab977b0b8b53ed881ba4",
-      "packages/core/src/utils/hitArea.ts": "sha256:4fccc868c405b1d9f514f0f1089f2ecb2d98de411349feb1b68d58724fc74928"
+      "apps/storybook/stories/InfoTip.stories.tsx": "sha256:a451b7314e7406361fdf247565d83100fda899527c6bd0e2259526c6e4e14e2e",
+      "packages/core/src/InfoTip/InfoTip.tsx": "sha256:df82709fcf6812e6aaf6c70bef77f730212724aef5fc28e8692381e03bcb343b",
+      "packages/core/src/InfoTip/index.ts": "sha256:34dac135edb1121ac27a3b16f896bffcd10ebcc8cf75d575d042d4d211da7144",
+      "packages/core/src/internal/touchHitArea.stylex.ts": "sha256:333f844e10d932ed183c51bf0e9b0ce27b40c78d4f5320f7c0cb19e88d12f0b4",
+      "packages/core/src/utils/hitArea.ts": "sha256:ffc947c0baab06ae884914a0fa33d9258fdce341a512a9bdffc34ed2fb7f09f2",
+      "packages/core/src/utils/touchHitArea.ts": "sha256:66af3db9e11ece8769e7757081d7637ff7c9ff5775ba1549e6a9790c04a4bddf"
     }
   },
   {
     "component": "core/SelectableCard",
-    "reason": "SelectableCard renders content in normal flow inside a symmetric Card. Its hover overlay and selected ring cover all four edges equally, its source uses no physical left/right positioning or directional glyphs, and its checkbox interaction uses only pointer, Space, Enter, and Tab rather than inline-direction keys. Every current story therefore has no component-owned visual or behavioral RTL difference for the audit to measure.",
+    "reason": "SelectableCard renders content in normal flow inside a symmetric Card. Its hover overlay and selected ring cover all four edges equally, and its source uses no physical left/right positioning or directional glyphs. On its own, or in a multiple-choice SelectableCardGroup, its checkbox takes pointer, Space, Enter and Tab, with no inline-direction key. In a one-choice SelectableCardGroup each card is a native radio named by the group: the browser moves between the radios with the arrow keys and follows the region's direction (ArrowLeft reaches the next card in RTL), and SelectableCardGroup owns that group and its RTL check. So the card itself has no component-owned visual or behavioral RTL difference for the audit to measure.",
     "evidence": {
-      "apps/storybook/stories/SelectableCard.stories.tsx": "sha256:f485a23c69f1838b273830babe8ccdc542ce214e22b4cedca99c114caea6ca6a",
-      "packages/core/src/SelectableCard/SelectableCard.tsx": "sha256:085741fdc33371c849e5edd9abf7c52acaefc93ee432eb02f70eae84d793754c",
-      "packages/core/src/SelectableCard/index.ts": "sha256:9cf677856807a09ee444ce68b21118bca9729592485f892da7e0bb64ee1d7501"
+      "apps/storybook/stories/SelectableCard.stories.tsx": "sha256:6e6c0f24cf490c1c1e32bca3d0f4f9aac8343a7d79f6056db025545ccaffab16",
+      "packages/core/src/SelectableCard/SelectableCard.tsx": "sha256:620026ace08b1924b1ac335467fdac65984c22abee86c6c34719f848eba6a0ad",
+      "packages/core/src/SelectableCard/index.ts": "sha256:7e926cf7bae54fc3b322862b459c406ca4ebe508f68dd1e92b63b71e01f0c812"
     }
   },
   {
@@ -132,9 +125,9 @@
     "component": "core/Citation",
     "reason": "Citation renders a direction-neutral inline chip or superscript badge in normal text flow. Its optional icon is caller-owned or a source image; spacing uses logical margin and padding, and the component owns no directional glyph, physical inline positioning, reordering, horizontal scrolling or dragging, side-placed overlay, or horizontal keyboard behavior.",
     "evidence": {
-      "apps/storybook/stories/Citation.stories.tsx": "sha256:c2cafac52d87682547ccfff6185008d704421ef770e22edd7759ccd4b9673554",
-      "packages/core/src/Citation/Citation.tsx": "sha256:3ddc76002e34bf99640b4d2ba3a62add63af29845dc1227825010a64628fc481",
-      "packages/core/src/Citation/index.ts": "sha256:27df0cd0fd0aed1f3722d2b5e1b7be08e940b29094ad23410d7b639b5b9ad976"
+      "apps/storybook/stories/Citation.stories.tsx": "sha256:6706bd1919f75411612c7a2f280ac1d0f6c6e7bf508d8049d7a8bc7e7917a19b",
+      "packages/core/src/Citation/Citation.tsx": "sha256:baea9a9089f5f8f9f120f2bad8a30feb6974fc60d7a5bbabcd52fe2c38e4ba9c",
+      "packages/core/src/Citation/index.ts": "sha256:4ca5c34cda9e96b3fd22bea501d6353a8886d390eeba202bebb1e0104994448f"
     }
   },
   {
@@ -208,10 +201,6 @@
     "reason": "Toolbar start, center, and end slots use CSS flex/grid flow, margin-inline-start, and logical container padding, so visual placement follows document direction without component branching. Its horizontal ArrowLeft/ArrowRight handling means previous/next control in the ARIA toolbar pattern rather than locale-specific content direction; owned glyphs are caller content."
   },
   {
-    "component": "lab/ListInput",
-    "reason": "ListInput is a vertical record editor. Keyboard reordering uses ArrowUp/ArrowDown/Home/End, pointer dragging follows the physical pointer while preserving source direction in the preview, and add/remove motion is block-axis. Its grid and controls follow CSS direction with no component-owned horizontal semantic to mirror."
-  },
-  {
     "component": "core/Dialog",
     "reason": "Dialog uses logical inline offsets, logical container spacing, and direction-aware safe-area fallbacks. Its native modal lifecycle, focus entry and return, backdrop, and close glyph are direction-neutral; the directional entry translation follows the invoker's physical viewport position rather than reading direction. Dialog owns no left/right glyph swap, inline reordering, directional scroll or drag action, or horizontal keyboard behavior for the RTL audit to compare."
   },
@@ -236,7 +225,7 @@
     "reason": "ChatComposerTokenElement is a symmetric inline-flex serialization wrapper. Structured presentation is delegated to Badge and custom presentation is caller-owned; the wrapper owns no directional glyph, inline-axis placement, ordering, scrolling, dragging, overlay, or keyboard behavior.",
     "evidence": {
       "apps/storybook/stories/ChatComposerTokenElement.stories.tsx": "sha256:acb4f39a6a542d05ab32ab7173fb599b45d1ee44bd7a40a8b4005a13e00054a8",
-      "packages/core/src/Chat/ChatComposerInput.tsx": "sha256:aae2cdbd57a365bf750bf8bdfeefb3c70c217af26c7d7d775fb61730679ad8f3",
+      "packages/core/src/Chat/ChatComposerInput.tsx": "sha256:e6b9e9d26616fa612dc1a0ccdb1bc0f1ff812aa1e65f8cab17a5ad940361647d",
       "packages/core/src/Chat/index.ts": "sha256:8cb12e12ffc86807db83fb3ce78573a06b4d0166d0b6aad87ef7a74eb1ec5019"
     }
   },
@@ -254,9 +243,9 @@
     "reason": "ChatComposer arranges caller-owned slots in normal flex and block flow using logical inline properties. Its owned send, stop, status, attachment, microphone, and mention glyphs are direction-neutral; it has no component-owned left/right glyph, physical inline positioning, horizontal scroll or drag behavior, overlay placement, or horizontal keyboard interaction to mirror. Text editing and bidirectional content remain native to the default contenteditable surface or the caller-supplied custom input.",
     "evidence": {
       "apps/storybook/stories/ChatComposer.stories.tsx": "sha256:9b84b6d31f3706a1a8b902f93640eadd1bc674709b472ba2d5297cc53384c9ba",
-      "packages/core/src/Chat/ChatComposer.tsx": "sha256:b1f4af19bd814e8b93df02392562c5ab96a2a4aab018ed23edbcec311cda0e7c",
-      "packages/core/src/Chat/ChatComposerInput.tsx": "sha256:aae2cdbd57a365bf750bf8bdfeefb3c70c217af26c7d7d775fb61730679ad8f3",
-      "packages/core/src/Chat/ChatSendButton.tsx": "sha256:22fd7456abaf42b82093b47be5f413394e43cd468603b0da206abb3bfe92bc16",
+      "packages/core/src/Chat/ChatComposer.tsx": "sha256:8941a92963d6a9f38951acfd2edafc41df36bf0c57a19c78f692998f8cbb315c",
+      "packages/core/src/Chat/ChatComposerInput.tsx": "sha256:e6b9e9d26616fa612dc1a0ccdb1bc0f1ff812aa1e65f8cab17a5ad940361647d",
+      "packages/core/src/Chat/ChatSendButton.tsx": "sha256:c9a90a0347e8dc092210e395f56965e7c62f14647a8f33091873fe670c1325b2",
       "packages/core/src/Chat/index.ts": "sha256:8cb12e12ffc86807db83fb3ce78573a06b4d0166d0b6aad87ef7a74eb1ec5019"
     }
   },
@@ -266,7 +255,7 @@
     "evidence": {
       "apps/storybook/stories/ChatComposer.stories.tsx": "sha256:9b84b6d31f3706a1a8b902f93640eadd1bc674709b472ba2d5297cc53384c9ba",
       "apps/storybook/stories/ChatSendButtonAudit.stories.tsx": "sha256:8a72613f67ffebdb1e5624b3acc53ed5bb2a752457a312664ea5b8d834020862",
-      "packages/core/src/Chat/ChatSendButton.tsx": "sha256:22fd7456abaf42b82093b47be5f413394e43cd468603b0da206abb3bfe92bc16",
+      "packages/core/src/Chat/ChatSendButton.tsx": "sha256:c9a90a0347e8dc092210e395f56965e7c62f14647a8f33091873fe670c1325b2",
       "packages/core/src/Chat/index.ts": "sha256:8cb12e12ffc86807db83fb3ce78573a06b4d0166d0b6aad87ef7a74eb1ec5019"
     }
   },
@@ -388,11 +377,12 @@
   },
   {
     "component": "core/DropdownMenuItem",
-    "reason": "DropdownMenuItem owns one interactive pointer-menu row whose label, icon, description, and end content follow logical document direction. Its insets use logical properties and its text uses start alignment; it renders no component-owned directional glyph, physical inline placement, reordered controls, horizontal scrolling or dragging, side-placed overlay, or horizontal keyboard behavior. DropdownMenu owns directional placement and keyboard navigation. Exact-head frames still render RTL to confirm inherited direction without adding a component-owned RTL dimension.",
+    "reason": "DropdownMenuItem owns one interactive pointer-menu row whose label, icon, description, and end content follow logical document direction. Its insets use logical properties and its text uses start alignment; it renders no component-owned directional glyph, physical inline placement, reordered controls, horizontal scrolling or dragging, side-placed overlay, or horizontal keyboard behavior. DropdownMenu owns directional placement and keyboard navigation. Its corners take one radius from the menu's radius less its padding (menuRowCorners), the same physical corners in either direction, with no direction-sensitive corner mapping. Exact-head frames still render RTL to confirm inherited direction without adding a component-owned RTL dimension.",
     "evidence": {
-      "apps/storybook/stories/DropdownMenuItem.stories.tsx": "sha256:62c041b50e970a0485490de20655fc788b3ea0e848cdcf7464d3725b030281f8",
-      "packages/core/src/DropdownMenu/DropdownMenuItem.tsx": "sha256:3d5ee9cb5422c7fa560a3546ec6783c9473c925a795dd266a8757fe420555d44",
-      "packages/core/src/DropdownMenu/index.ts": "sha256:59bf02be4a577cbecf3ad7e981e2577602375892f74548593aa9b998cae733fa"
+      "apps/storybook/stories/DropdownMenuItem.stories.tsx": "sha256:ed141902728631dcbaca83153525713e55507e20e56b34208cd4d1703e67fed4",
+      "packages/core/src/DropdownMenu/DropdownMenuItem.tsx": "sha256:07ee6fdb169175e8d0e825586eb4b84fb6dd4f6202797dcc83b107406c86e359",
+      "packages/core/src/DropdownMenu/index.ts": "sha256:c589f2c4c5d60e70f8846d21406ca063d804fc950edec1789a61d46d438e1f6f",
+      "packages/core/src/DropdownMenu/menuRowCorners.stylex.ts": "sha256:669befab0692122c51165c8e978772fd7cebe76f4b27c91151ce6b4425cab2c7"
     }
   },
   {
@@ -400,7 +390,7 @@
     "reason": "DropdownMenuGroup owns a block-axis set of menu rows and an optional heading with symmetric logical inline padding. It renders no directional glyph, physical inline placement, reordered content, horizontal scrolling or dragging, side-placed overlay, or horizontal keyboard behavior of its own; DropdownMenu owns menu placement and row navigation. The exact-head audit still renders RTL frames to confirm inherited direction without adding a component-owned RTL dimension.",
     "evidence": {
       "apps/storybook/stories/DropdownMenuGroup.stories.tsx": "sha256:57927e1c41ededf5b0105c2eefab5bf79fc21ceca084f47251aac0057781aec5",
-      "packages/core/src/DropdownMenu/DropdownMenuGroup.tsx": "sha256:b2bfd929c4baf857939de1e5d4245189c90b4d0a471ae84be832dddeccf6e2f6",
+      "packages/core/src/DropdownMenu/DropdownMenuGroup.tsx": "sha256:a3e1f8739aba4e2f636cb043a6aa061ed07adf74671c4307a1adbccfc7e0b1de",
       "packages/core/src/DropdownMenu/index.ts": "sha256:c589f2c4c5d60e70f8846d21406ca063d804fc950edec1789a61d46d438e1f6f"
     }
   },
@@ -419,25 +409,26 @@
     "reason": "DropdownMenuRadioGroup owns one block-axis role=group wrapper whose children remain in document order with a symmetric tokenized gap. It renders no component-owned text, directional glyph, physical inline placement, reordered control, horizontal scroll or drag, side-placed overlay, or horizontal keyboard behavior; DropdownMenu owns placement and navigation, while DropdownMenuRadioItem owns each row and indicator. Exact-head frames still render RTL to confirm inherited direction without adding a component-owned RTL dimension.",
     "evidence": {
       "apps/storybook/stories/DropdownMenuRadioGroup.stories.tsx": "sha256:7548ad7bf7c06f438e243774a8f41d4043defc1a122467747c5ff955f202aee1",
-      "packages/core/src/DropdownMenu/DropdownMenuRadioGroup.tsx": "sha256:3be897ab21dcc6a37fb7ab8a1b6d48254e406c544d95a3b939dfc6593ea99cf1",
+      "packages/core/src/DropdownMenu/DropdownMenuRadioGroup.tsx": "sha256:88c62951f1b762bfc4b7bfe57200d9b6464b6656bcaa7d6c1d63789799ed89db",
       "packages/core/src/DropdownMenu/index.ts": "sha256:c589f2c4c5d60e70f8846d21406ca063d804fc950edec1789a61d46d438e1f6f"
     }
   },
   {
     "component": "core/DropdownMenuRadioItem",
-    "reason": "DropdownMenuRadioItem renders one menuitemradio row through Item: a decorative radio marker, an optional icon, the label and description, and end content in logical inline order. Its only inline placement is the coarse-pointer move of the marker to the row's inline end through flex order and marginInlineStart auto, which mirrors with direction. It draws no directional glyph or contextual separator and uses no physical property, horizontal scroll or drag, side-placed overlay, or horizontal keyboard behavior; DropdownMenu owns placement and navigation. Exact-head frames render RTL, including coarse-pointer RTL, and assert the marker's inline-start and inline-end placement without adding a component-owned RTL dimension.",
+    "reason": "DropdownMenuRadioItem renders one menuitemradio row through Item: a decorative radio marker, an optional icon, the label and description, and end content in logical inline order. Its only inline placement is the coarse-pointer move of the marker to the row's inline end through flex order and marginInlineStart auto, which mirrors with direction. It draws no directional glyph or contextual separator and uses no physical property, horizontal scroll or drag, side-placed overlay, or horizontal keyboard behavior; DropdownMenu owns placement and navigation. Its corners take one radius from the menu's radius less its padding (menuRowCorners), the same physical corners in either direction, with no direction-sensitive corner mapping. Exact-head frames render RTL, including coarse-pointer RTL, and assert the marker's inline-start and inline-end placement without adding a component-owned RTL dimension.",
     "evidence": {
       "apps/storybook/stories/DropdownMenuRadioItem.stories.tsx": "sha256:cfe1bd90a8fc189f0f3a94992dee2a148b7256433775c511099b57690c01a614",
-      "packages/core/src/DropdownMenu/DropdownMenuRadioItem.tsx": "sha256:7d7ce618b802170660763de820c0551fc3c63530ba1c105cb4bf7146d30ad518",
-      "packages/core/src/DropdownMenu/index.ts": "sha256:59bf02be4a577cbecf3ad7e981e2577602375892f74548593aa9b998cae733fa"
+      "packages/core/src/DropdownMenu/DropdownMenuRadioItem.tsx": "sha256:2fb8b78047c0a48e64fde298b665b28bd1324102f0eeb8492845ca97ec482161",
+      "packages/core/src/DropdownMenu/index.ts": "sha256:c589f2c4c5d60e70f8846d21406ca063d804fc950edec1789a61d46d438e1f6f",
+      "packages/core/src/DropdownMenu/menuRowCorners.stylex.ts": "sha256:669befab0692122c51165c8e978772fd7cebe76f4b27c91151ce6b4425cab2c7"
     }
   },
   {
     "component": "core/Kbd",
     "reason": "Kbd renders one inline-flex group of key badges in the order the caller writes the keys, from inline start to inline end with a logical gap, so the sequence follows the region's direction (design:bidirectionality DR3). Its arrow badges name physical keys, so they stay unchanged (DR5): the left key shows ← in both directions, and the arrow glyphs are not Bidi_Mirrored. It draws no contextual separator, uses no physical inline property, and has no positioned affordance, scroll, drag, overlay, or keyboard behavior. Exact-head frames render the group in RTL and assert each badge's direction and inline order, and that every glyph keeps its text and has no transform.",
     "evidence": {
-      "apps/storybook/stories/Kbd.stories.tsx": "sha256:b6770be1b6481064d541e9e9f9a75c3e5e0225aed6da242329c64e8102e03440",
-      "packages/core/src/Kbd/Kbd.tsx": "sha256:e64111634e63600c9a145f18b6e3e2a947bf3b39185ffbdffb0db3578d5e4f24",
+      "apps/storybook/stories/Kbd.stories.tsx": "sha256:1ec5367c2636c92c21d6a7a3cda826ed86d2991c4b4da175dc0550207519d070",
+      "packages/core/src/Kbd/Kbd.tsx": "sha256:5f8e1b4be8979632de4521191514cb71d2f08e597f34f4adf5c24e12d43e77da",
       "packages/core/src/Kbd/index.ts": "sha256:9e1e3942034e17a48c67b4a46161e8c44af9c16360a8d42e5fbb570135a975c2"
     }
   },
@@ -453,8 +444,8 @@
     "component": "core/VisuallyHidden",
     "reason": "VisuallyHidden renders one element clipped to a 1px box (`clip: rect(0, 0, 0, 0)`, `overflow: hidden`, `position: absolute`) and pinned with the logical `insetBlockStart` and `insetInlineStart`, so it paints nothing and its anchor follows the region's direction. It draws no glyph or decoration, takes no pointer input or text selection, and owns no order, scroll, drag, overlay or keyboard behavior; assistive technology reads its content in the document's direction. Its three stories render the hidden node beside visible caller content, which the caller lays out.",
     "evidence": {
-      "apps/storybook/stories/VisuallyHidden.stories.tsx": "sha256:c163e87a911bc4d9413c86b24f9a6dc878a71fdab648bc4475a14b7305a9721e",
-      "packages/core/src/VisuallyHidden/VisuallyHidden.tsx": "sha256:28385fc054e66d4b10ef30cef41954342dce9363d97a283b94ebcd765ef7b992",
+      "apps/storybook/stories/VisuallyHidden.stories.tsx": "sha256:60bea19f4b1d1f2ec022f66dfc598188f5d4ec0686c074b02b9c38f7bfb3ae6b",
+      "packages/core/src/VisuallyHidden/VisuallyHidden.tsx": "sha256:0049f87920534b5c787d1271f7e5afb9ad44e534d15c008c5fa760037df90a14",
       "packages/core/src/VisuallyHidden/index.ts": "sha256:e33d2b0f24e30a768df6b4347eddb0261157a57bb98018048ba60112f4134905"
     }
   },
@@ -465,6 +456,42 @@
       "apps/storybook/stories/Skeleton.stories.tsx": "sha256:1a56f132f13cdadbd3935375abe42ead459b1a53d6a2259dcca799554a28d569",
       "packages/core/src/Skeleton/Skeleton.tsx": "sha256:da844f0bd2eb3de8361fc272c26427c09a2fb53b314415fa8c78e4257694e279",
       "packages/core/src/Skeleton/index.ts": "sha256:151b4088a3a984893e2a9b23cf37dfb3e8081cbc4a7824925d9186701e87f44f"
+    }
+  },
+  {
+    "component": "core/TableHeader",
+    "reason": "TableHeader is the `<thead>` section wrapper: it renders its header rows as given and adds only the `table-header` theme target and caller styles. It draws no glyph, separator, inset, border or background of its own and positions, orders, scrolls or animates nothing on the inline axis; cell direction, sticky columns and sort or filter controls belong to TableHeaderCell, TableCell and the plugins, which carry their own RTL coverage.",
+    "evidence": {
+      "apps/storybook/stories/Table.stories.tsx": "sha256:0c27112a74983a805d61fb0b1e8d75db65eb80ea56c469cb380ed914b9dcb9a2",
+      "packages/core/src/Table/TableHeader.tsx": "sha256:b252e1cbb57f6cbc6889345b8709b8a88d1e4b1ca06e39470c09a18ecef65a29",
+      "packages/core/src/Table/index.ts": "sha256:038238105c99dc5a60c349429954f172bd3b639798b20ac836a55b868dcd3824"
+    }
+  },
+  {
+    "component": "core/TableBody",
+    "reason": "TableBody is the `<tbody>` section wrapper: it renders its rows as given, adds the `table-body` theme target and caller styles, and marks its rows as body rows through context; a children-mode row carries no parity. It draws no glyph, separator, inset or border and positions, orders, scrolls or animates nothing on the inline axis; cell direction, pinned columns and row controls belong to TableCell, the row plugins and BaseTable, which carry their own RTL coverage.",
+    "evidence": {
+      "apps/storybook/stories/Table.stories.tsx": "sha256:0c27112a74983a805d61fb0b1e8d75db65eb80ea56c469cb380ed914b9dcb9a2",
+      "packages/core/src/Table/TableBody.tsx": "sha256:b298c8ae44f3bfe2d777b16da1a35ce5b7fbb66683dce8a71aab7155902702a2",
+      "packages/core/src/Table/index.ts": "sha256:038238105c99dc5a60c349429954f172bd3b639798b20ac836a55b868dcd3824"
+    }
+  },
+  {
+    "component": "core/TableFooter",
+    "reason": "TableFooter is the `<tfoot>` section wrapper: it renders its rows as given and adds only the `table-footer` theme target and caller styles. It draws no glyph, separator, inset, border or background of its own and positions, orders, scrolls or animates nothing on the inline axis; footer cell direction belongs to TableCell, which carries its own RTL coverage.",
+    "evidence": {
+      "apps/storybook/stories/Table.stories.tsx": "sha256:0c27112a74983a805d61fb0b1e8d75db65eb80ea56c469cb380ed914b9dcb9a2",
+      "packages/core/src/Table/TableFooter.tsx": "sha256:2fcc319afb40170c71373102799f0399d576c75b8430415eb94ac8973ec6882e",
+      "packages/core/src/Table/index.ts": "sha256:038238105c99dc5a60c349429954f172bd3b639798b20ac836a55b868dcd3824"
+    }
+  },
+  {
+    "component": "core/TableRow",
+    "reason": "TableRow paints only whole-row state: a stripe on even body and footer rows (skipping expansion panels), a hover tint under a hover-capable pointer, the inheritable `--table-row-overlay` that pinned cells replay, and a private divider variable for row expansion. Every one of these is a background color or a variable on the `<tr>`, the same on both inline edges. It draws no glyph or separator and positions, orders, scrolls or drags nothing on the inline axis; cell order follows the table's direction, and cell content, pinned columns and row controls belong to TableCell and the plugins, which carry their own RTL coverage.",
+    "evidence": {
+      "apps/storybook/stories/Table.stories.tsx": "sha256:0c27112a74983a805d61fb0b1e8d75db65eb80ea56c469cb380ed914b9dcb9a2",
+      "packages/core/src/Table/TableRow.tsx": "sha256:4f595cce465cad0dfceb6925b5177d27f1beaf933e624023af20fc12912f6fde",
+      "packages/core/src/Table/index.ts": "sha256:038238105c99dc5a60c349429954f172bd3b639798b20ac836a55b868dcd3824"
     }
   }
 ]

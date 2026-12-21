@@ -378,9 +378,9 @@ interface NavItemElementProps {
 
 /**
  * Renders `<a>` (via LinkComponent) when `href` is set, otherwise `<button>`.
- * Centralizes the link-vs-button decision used across all SideNavItem paths.
- * A disabled item is a `<button>` that keeps its tab stop and exposes
- * `aria-disabled`, but is inert (spec:AST-085 FR1, FR2).
+ * Centralizes the link-vs-button decision used across all SideNavItem paths. A
+ * disabled item is a `<button>` that keeps its tab stop and exposes
+ * `aria-disabled`, but is inert.
  */
 function NavItemElement({
   href,
@@ -498,7 +498,8 @@ export interface SideNavItemProps extends BaseProps<HTMLElement> {
    */
   children?: ReactNode;
   /**
-   * Enables collapse behavior for items with children.
+   * Collapse behavior for items with children. An item with children is
+   * collapsible by default; pass `false` to keep its children always shown.
    *
    * - `true` — collapsible, starts expanded
    * - Object — configured:
@@ -509,7 +510,7 @@ export interface SideNavItemProps extends BaseProps<HTMLElement> {
    * runs `onClick`, and a separate chevron button expands and collapses the
    * children. Without either, clicking the row toggles them.
    *
-   * @default false
+   * @default true for an item with children
    */
   collapsible?:
     | boolean
@@ -633,7 +634,7 @@ export function SideNavItem({
 
   // The row's root registers with its SideNav, so a collapse that removes the
   // focused row can hand focus to the toggle or the nearest row still in the
-  // rail (`component:SideNav` AR3).
+  // rail.
   const focusTargets = use(SideNavFocusTargetsContext);
   // The collapsed rail renders a top-level row with an icon (FR2).
   const isKeptInRail = !!icon && depth === 0;
@@ -716,7 +717,7 @@ export function SideNavItem({
       isEnabled: isCollapsed && hasChildren,
       // Standard popover toggling: the flyout opens beside the rail, not over
       // the icon, so the click after a hover-open is a deliberate dismissal
-      // rather than the #3121 confirmation the nav menus need.
+      // rather than the confirmation click the nav menus need.
       clickGuardMs: 0,
       ownsFocus: false,
     });
@@ -827,12 +828,12 @@ export function SideNavItem({
       );
     }
 
-    // Items without children: icon-only link or button, its label in a
-    // tooltip. The control is the trigger, so the element that takes focus is
-    // the one described. A disabled control takes no pointer
+    // Items without children: icon-only link or button, its label in a tooltip.
+    // The control is the trigger, so the element that takes focus is the one
+    // described. A disabled control takes no pointer
     // (`navItemStyles.disabled`), so its row listens for the tooltip instead;
     // the control still takes focus (focusin reaches the row) and stays the
-    // element described (spec:AST-085 FR5).
+    // element described.
     const isRowTrigger = isDisabled;
     const collapsedAriaProps = {
       'aria-current': isSelected ? ('page' as const) : undefined,

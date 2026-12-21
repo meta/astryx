@@ -301,7 +301,7 @@ export interface ClickableCardProps extends BaseProps {
 
   /**
    * Internal padding of the card using the spacing scale.
-   * @default 4 (16px)
+   * @default the theme's card padding (spacing step 4 with no theme)
    */
   padding?: SpacingStep;
 
@@ -517,7 +517,7 @@ export function ClickableCard({
           {...(isDisabled ? disabledInteractionProps() : null)}
           aria-label={label}
           aria-disabled={isDisabled || undefined}
-          // A disabled card keeps its Tab stop (spec:AST-085 FR1).
+          // A disabled card keeps its Tab stop.
           tabIndex={0}
           {...focusOwnerProps}
           {...stylex.props(styles.srOnly)}
