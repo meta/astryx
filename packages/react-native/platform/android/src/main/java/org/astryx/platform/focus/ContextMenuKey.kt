@@ -33,6 +33,8 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.HorizontalScrollView
+import android.widget.ScrollView
 import com.facebook.react.R
 import com.facebook.react.bridge.ReadableArray
 import java.lang.ref.WeakReference
@@ -195,18 +197,14 @@ internal object ContextMenuKey {
       val root = window.get()
       val open = layer.isAttachedToWindow && layer.isShown
       val rowHid = listOfNotNull(oldFocus, lastInMenu?.get()).any { isInside(it, layer) && !it.isShown }
-      if (open && (oldFocus == null || rowHid)) {
-        // The focus was taken from the menu's row and the window gave it to its first view: not the person's move.
-        // A closing menu removes its rows before its layer: then the trigger takes the focus. A row that hid (a
-        // sub-menu replaced the rows) leaves the menu open: its first row on screen takes the focus, else the trigger.
-        val last = lastInMenu?.get()
-        if (last != null && !last.isAttachedToWindow) {
-          stop(root)
-          giveBack()
-          return
-        }
+      val rowGone = listOfNotNull(oldFocus, lastInMenu?.get()).any { !it.isAttachedToWindow }
+      if (open && (oldFocus == null || rowHid || rowGone)) {
+        // The focus was taken from the menu's row (it hid or went) and the window gave it to its first view: not the
+        // person's move. Decided after the mount batch: while the layer shows a row (a sub-menu opened, or the person
+        // went back from one), its first row on screen takes the focus; a closing menu removes its rows before its
+        // layer, and then only a scroll container is left, so the trigger takes it.
         layer.post {
-          val row = if (layer.isAttachedToWindow && layer.isShown) firstShownFocusable(layer) else null
+          val row = if (layer.isAttachedToWindow && layer.isShown) firstShownRow(layer) else null
           if (row == null || !row.requestFocus()) {
             stop(window.get())
             giveBack()
@@ -250,8 +248,9 @@ internal object ContextMenuKey {
     return out
   }
 
-  /** The first focusable view on screen inside [layer], in the window's focus order. */
-  private fun firstShownFocusable(layer: View): View? = layer.getFocusables(View.FOCUS_FORWARD).firstOrNull { it.isShown }
+  /** The first focusable row on screen inside [layer], in the window's focus order (a scroll container is not a row). */
+  private fun firstShownRow(layer: View): View? =
+      layer.getFocusables(View.FOCUS_FORWARD).firstOrNull { it.isShown && it !is ScrollView && it !is HorizontalScrollView }
 
   /** Whether [view] is [ancestor] or inside it. */
   private fun isInside(view: View, ancestor: View): Boolean {

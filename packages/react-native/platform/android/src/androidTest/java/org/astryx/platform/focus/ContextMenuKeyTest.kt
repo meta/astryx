@@ -18,6 +18,7 @@ import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import androidx.test.platform.app.InstrumentationRegistry
 import com.facebook.react.R
 import com.facebook.react.bridge.JavaOnlyArray
@@ -238,15 +239,39 @@ internal class ContextMenuKeyTest {
     press(KeyEvent.KEYCODE_MENU)
     waitForFocus(firstMenuRow(), "the menu's first row has the focus")
     // React Native removes a closing menu's rows before its layer; the window gives the focus to its first view. The
-    // layer still holds a view that can take the focus (a scroll view).
+    // layer still holds its scroll view, which can take the focus.
     instrumentation.runOnMainSync {
-      menu!!.isFocusable = true
+      menu!!.addView(ScrollView(activity).apply { isFocusable = true }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ROW_PX))
       for (row in menuRows) menu!!.removeView(row)
     }
     waitForFocus(bubble, "the bubble has the focus back while the closing menu's layer is still there")
     closeMenu()
     SystemClock.sleep(200)
     assertSame("the bubble keeps the focus after the layer went", bubble, focused())
+  }
+
+  @Test
+  fun goingBackFromASubMenuKeepsTheFocusInTheMenu() {
+    focusBubble()
+    press(KeyEvent.KEYCODE_MENU)
+    waitForFocus(firstMenuRow(), "the menu's first row has the focus")
+    lateinit var subRow: View
+    instrumentation.runOnMainSync {
+      subRow = View(activity).apply { isFocusable = true }
+      menu!!.addView(subRow, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ROW_PX))
+      for (row in menuRows) row.visibility = View.GONE
+    }
+    waitForFocus(subRow, "the sub-menu's first row has the focus")
+    // Back from the sub-menu: its level unmounts (its focused row goes) and the menu's own rows show again.
+    instrumentation.runOnMainSync {
+      menu!!.removeView(subRow)
+      for (row in menuRows) row.visibility = View.VISIBLE
+    }
+    waitForFocus(menuRows.first(), "the menu's first row has the focus again after going back")
+    SystemClock.sleep(200)
+    assertSame("the focus stays in the open menu", menuRows.first(), focused())
+    closeMenu()
+    waitForFocus(bubble, "the bubble has the focus back after the menu closed")
   }
 
   @Test
