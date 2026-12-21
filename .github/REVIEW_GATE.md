@@ -57,8 +57,11 @@ family, design, or system spec needs a spec owner's approval of its content
 after code review: `pending`, never red, with `⏳ Waiting for human spec
 approval: …` naming who can approve. ENGOWNERS approve every record kind;
 design and theme records also accept DESIGNOWNERS. Approve with
-`/approve-spec <full-sha>` at the start of a comment (the trigger matches the
-raw body) or a non-author review; `/revoke-spec` withdraws. The gate's details
+`/approve-spec <full-sha>` or a non-author review; `/revoke-spec` withdraws.
+The command must be the whole comment, from its first character: the workflow
+starts only for a body that begins with the command, and the gate then reads
+only a body that, trimmed, is exactly `/approve-spec <full-sha>`. A comment
+that adds a reason decides nothing; post any reason in a separate comment. The gate's details
 give the command to copy and why an approval no longer counts; it posts no
 comments. `spec-owner-approval` records the spec decision the other writers read.
 
