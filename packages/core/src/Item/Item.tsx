@@ -778,9 +778,9 @@ export function Item({
     ? isDisabled
       ? {
           // A disabled row keeps its place in the tree but goes nowhere. An
-          // anchor with no href leaves the tab order, so the row keeps the
-          // link's tab stop: a keyboard still reaches it and hears that it is
-          // disabled. A caller's tabIndex still decides the order.
+          // anchor with no href leaves the tab order. The row keeps the link's
+          // tab stop, so a keyboard still reaches it. A caller's tabIndex
+          // still decides the order.
           href: undefined,
           target: undefined,
           rel: undefined,
