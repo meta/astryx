@@ -24,10 +24,11 @@
 //
 // Keys inside the open menu: the menu is a layer in the screen's window, so the window's focus search from its end rows
 // finds the screen under it. Up on the first row goes to the last row, and Down on the last row goes to the first. The
-// web menu's arrow keys wrap the same way. The rule holds while the menu is open, also after the focus left the menu and
-// came back. A move that stays in the menu is the window's own. A held arrow repeats the same moves. Tab and Shift+Tab on
-// a row close the menu, as on the web, through the Back path, so the focus goes back to the control. Unlike the web, that
-// Tab does not also move on to the next control; the next Tab does. Left and Right are left to the menu (a sub-menu).
+// web menu's arrow keys wrap the same way. Left and Right move only between the menu's levels, as the web menu's do: a
+// move out of the menu stays put. A move that stays in the menu is the window's own. A held arrow repeats the same
+// moves. The rule holds while the menu is open, also after the focus left the menu (a touch) and came back. Tab and
+// Shift+Tab on a row close the whole menu, as on the web: one Back press per level, so the focus goes back to the
+// control. Unlike the web, that Tab does not also move on to the next control; the next Tab does.
 //
 // Installed with ForwardFocusOrder's listener: one per window that holds a stack screen, for the keys no view in the
 // window handled, so a Menu key or Shift+F10 that a control (a text field) handles stays with that control. Emulator
@@ -111,6 +112,13 @@ internal object ContextMenuKey {
       // Once a press is taken here, Android hands its repeats and its release to this listener first and counts them
       // handled, so each repeat moves the focus here (as the window would, or to the other end).
       val kept = keptAt != NONE && event.downTime == keptAt
+      val tab = direction == View.FOCUS_FORWARD || direction == View.FOCUS_BACKWARD
+      // The rest of a held Tab that closed the menu (its repeats and its release) is the window's Tab order's
+      // (ForwardFocusOrder's held Tab).
+      if (kept && tab) {
+        if (event.action == KeyEvent.ACTION_UP) keptAt = NONE
+        return false
+      }
       if (kept && event.action == KeyEvent.ACTION_UP) {
         keptAt = NONE
         return true
@@ -122,18 +130,22 @@ internal object ContextMenuKey {
         if (kept) focused?.focusSearch(direction)?.requestFocus(direction)
         return kept
       }
-      if (direction == View.FOCUS_FORWARD || direction == View.FOCUS_BACKWARD) {
-        // Tab and Shift+Tab on a row close the menu, as on the web; its focus goes back to the control it opened from.
-        if (!kept) {
-          keptAt = event.downTime
-          root.post { closeThroughBack(focused) }
-        }
+      if (tab) {
+        // Tab and Shift+Tab on a row close the whole menu, a drilled-in level included, as on the web; its focus goes
+        // back to the control it opened from.
+        keptAt = event.downTime
+        root.post { open.closeAll(focused) }
         return true
       }
       val next = focused.focusSearch(direction)
       if (next != null && open.holds(next)) {
         if (kept) next.requestFocus(direction)
         return kept
+      }
+      if (direction == View.FOCUS_LEFT || direction == View.FOCUS_RIGHT) {
+        // Left and Right move only between the menu's levels (a flyout sub-menu beside it): a move out stays put.
+        keptAt = event.downTime
+        return true
       }
       val end = open.otherEnd(focused, direction) ?: return kept
       keptAt = event.downTime
@@ -159,6 +171,12 @@ internal object ContextMenuKey {
 
   private const val NONE = Long.MIN_VALUE
 
+  /** The most levels a closing Tab presses Back for (the menu and its drilled-in sub-menus). */
+  private const val MAX_LEVELS = 8
+
+  /** How long a level may take to go after its Back press (the menu re-renders in JavaScript). */
+  private const val LEVEL_WAIT_MS = 1_000L
+
   /**
    * Closes the open menu [row] is in through the Back path it already listens to: the back dispatcher of [row]'s window
    * (its activity's, or a Modal's dialog's). The open menu's back dismiss is the newest back consumer in JavaScript, so
@@ -169,11 +187,13 @@ internal object ContextMenuKey {
     row.findViewTreeOnBackPressedDispatcherOwner()?.onBackPressedDispatcher?.onBackPressed()
   }
 
-  /** The focus direction of an Up, Down, Tab or Shift+Tab press with no other modifier; 0 for any other key. */
+  /** The focus direction of an arrow, Tab or Shift+Tab press with no other modifier; 0 for any other key. */
   private fun menuDirection(event: KeyEvent): Int =
       when {
         event.keyCode == KeyEvent.KEYCODE_DPAD_UP && event.hasNoModifiers() -> View.FOCUS_UP
         event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN && event.hasNoModifiers() -> View.FOCUS_DOWN
+        event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT && event.hasNoModifiers() -> View.FOCUS_LEFT
+        event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT && event.hasNoModifiers() -> View.FOCUS_RIGHT
         event.keyCode == KeyEvent.KEYCODE_TAB && event.hasNoModifiers() -> View.FOCUS_FORWARD
         event.keyCode == KeyEvent.KEYCODE_TAB && event.hasModifiers(KeyEvent.META_SHIFT_ON) -> View.FOCUS_BACKWARD
         else -> 0
@@ -303,6 +323,30 @@ internal object ContextMenuKey {
     /** Whether the menu has drawn and a layer of it is on screen. */
     fun isOpen(): Boolean = layers.any { shown(it) }
 
+    /**
+     * Closes the whole menu from [row]: one Back press per level, through the Back path the menu listens to (a
+     * drilled-in level's Back goes up one level). After each press, once [row]'s level went and the menu is still open,
+     * the next level's row gets the next press. A press that changes nothing within [LEVEL_WAIT_MS] ends it, so no
+     * press reaches past the menu.
+     */
+    fun closeAll(row: View, pressesLeft: Int = MAX_LEVELS) {
+      if (pressesLeft == 0 || !isOpen() || !row.isAttachedToWindow) return
+      closeThroughBack(row)
+      val deadline = SystemClock.uptimeMillis() + LEVEL_WAIT_MS
+      Choreographer.getInstance().postFrameCallback(
+          object : Choreographer.FrameCallback {
+            override fun doFrame(frameTimeNanos: Long) {
+              if (!isOpen()) return
+              if (!row.isAttachedToWindow || !row.isShown) {
+                val next = window.get()?.findFocus()?.takeIf { holds(it) && it !== row } ?: layers.asReversed().filter { shown(it) }.firstNotNullOfOrNull { firstShownRow(it) }
+                if (next != null) closeAll(next, pressesLeft - 1)
+                return
+              }
+              if (SystemClock.uptimeMillis() < deadline) Choreographer.getInstance().postFrameCallback(this)
+            }
+          })
+    }
+
     /** Whether [view] is in a layer of the open menu. */
     fun holds(view: View): Boolean = layers.any { isInside(view, it) }
 
@@ -318,6 +362,12 @@ internal object ContextMenuKey {
 
     override fun onGlobalFocusChanged(oldFocus: View?, newFocus: View?) {
       if (layers.isEmpty()) return
+      // The menu closed while the focus was outside it (no focus change then): this hand-off ends here, before a later
+      // surface in the same host could be taken for it.
+      if (movedOut && layers.none { shown(it) }) {
+        stop(window.get())
+        return
+      }
       if (newFocus != null) {
         val into = layerHolding(newFocus)
         if (into != null) {

@@ -2,12 +2,13 @@
 
 ## Unreleased
 
-- **Android: a key-opened `ContextMenu` keeps the keyboard focus while it is open.** With a menu the Menu key or
-  Shift+F10 opened, Up on its first row moved the keyboard focus to the screen under it while the menu stayed open.
-  Up on the first row and Down on the last now move to the other end, as the web menu's arrow keys wrap, held keys
-  included, also after the focus left the menu and came back. Tab and Shift+Tab on a row close the menu, as on the web,
-  and the focus goes back to the control the menu opened from. One difference from the web: that Tab does not also move
-  on to the next control; the next Tab does. No app change is needed.
+- **Android: a key-opened `ContextMenu` keeps the keyboard focus while it is open, and Tab closes it.** With a menu the
+  Menu key or Shift+F10 opened, Up on its first row moved the keyboard focus to the screen under it while the menu
+  stayed open. Up on the first row and Down on the last now move to the other end, as the web menu's arrow keys wrap,
+  held keys included, also after the focus left the menu and came back. Left and Right move only between the menu's
+  levels, as on the web: a move out of the menu stays put. Tab and Shift+Tab on a row close the whole menu, a drilled-in
+  sub-menu included, as on the web, and the focus goes back to the control the menu opened from. One difference from
+  the web: that Tab does not also move on to the next control; the next Tab does. No app change is needed.
 - **Android: keyboard focus in a Modal's window stays in sight, a sheet at a partial stop included.** A drawn
   BottomSheet at a partial stop is a panel moved down in its Modal's window, so its body's frame runs below the
   window's edge, and React Native's scroll view scrolls a focused row into its own frame only: Tab moved onto rows below

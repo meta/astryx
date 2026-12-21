@@ -78,9 +78,14 @@ internal object ForwardFocusOrder {
           val hold = TabHold()
           val listener =
               ViewCompat.OnUnhandledKeyEventListenerCompat { view, event ->
-                menuKeys.keepInMenu(view, event) ||
-                    ((view as? ViewGroup)?.let { onUnhandledKey(it, event, inScope, hold) } ?: false) ||
-                    menuKeys.handle(view, event)
+                if (menuKeys.keepInMenu(view, event)) {
+                  // A Tab that closed a menu: the rest of the press (a held Tab's repeats, the release) is this
+                  // window's held Tab.
+                  if (event.keyCode == KeyEvent.KEYCODE_TAB && event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) hold.held = true
+                  true
+                } else {
+                  ((view as? ViewGroup)?.let { onUnhandledKey(it, event, inScope, hold) } ?: false) || menuKeys.handle(view, event)
+                }
               }
           ViewCompat.addOnUnhandledKeyEventListener(root, listener)
           Installed(listener)

@@ -5,7 +5,7 @@
 // installs it (it takes the keys no view handled, ContextMenuKey among them). The control's accessibility delegate stands in for React Native's: it lists the named
 // action under a custom id and, when the action runs, mounts a menu with two rows in a layer above the screen (as the
 // drawn ContextMenu does, inside a layer host that is always mounted, as a LayerProvider's is). The key's down runs the action, the menu's first row takes the keyboard focus, and when
-// the menu closes the control has the focus again. While it is open, Up and Down at its ends wrap inside it (held too), and Tab or Shift+Tab closes it through Back. Runs on an emulator: `:astryxdesign_react-native:connectedDebugAndroidTest`,
+// the menu closes the control has the focus again. While it is open, Up and Down at its ends wrap inside it (held too), Left and Right stay in it, and Tab or Shift+Tab closes it, a drilled-in level included, through Back. Runs on an emulator: `:astryxdesign_react-native:connectedDebugAndroidTest`,
 // or the test APK through `am instrument`.
 package org.astryx.platform.focus
 
@@ -47,6 +47,8 @@ internal class ContextMenuKeyTest {
   private var menuRows: List<View> = emptyList()
   private var actionsRun = 0
   private var backPresses = 0
+  /** A drilled-in level's rows while it is open (they replace the menu's rows inside its layer). */
+  private var subRows: List<View> = emptyList()
 
   /** Up and down keys a view in the window saw (the release of a press that opened the menu must reach none). */
   private val keysSeenByViews = ArrayList<String>()
@@ -89,6 +91,14 @@ internal class ContextMenuKeyTest {
           object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
               backPresses += 1
+              // A drilled-in level goes up one level (its rows go, the menu's rows show again), as the drawn menu's
+              // Back does; else the menu closes.
+              if (subRows.isNotEmpty()) {
+                for (row in subRows) menu?.removeView(row)
+                subRows = emptyList()
+                for (row in menuRows) row.visibility = View.VISIBLE
+                return
+              }
               menu?.let { layerHost.removeView(it) }
               menu = null
             }
@@ -399,6 +409,39 @@ internal class ContextMenuKeyTest {
     waitForClosed("Shift+Tab on a row closes the menu")
     assertEquals("the menu closed through one Back press", 1, backPresses)
     waitForFocus(bubble, "the bubble has the focus back after Shift+Tab closed the menu")
+  }
+
+  @Test
+  fun tabInADrilledInSubMenuClosesTheWholeMenu() {
+    focusBubble()
+    press(KeyEvent.KEYCODE_MENU)
+    waitForFocus(firstMenuRow(), "the menu's first row has the focus")
+    lateinit var subRow: View
+    instrumentation.runOnMainSync {
+      subRow = View(activity).apply { isFocusable = true }
+      menu!!.addView(subRow, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ROW_PX))
+      subRows = listOf(subRow)
+      for (row in menuRows) row.visibility = View.GONE
+    }
+    waitForFocus(subRow, "the sub-menu's row has the focus")
+    press(KeyEvent.KEYCODE_TAB)
+    waitForClosed("Tab in the drilled-in sub-menu closes the whole menu")
+    assertEquals("one Back press per level: the sub-menu, then the menu", 2, backPresses)
+    waitForFocus(bubble, "the bubble has the focus back after Tab closed the menu from its sub-menu")
+  }
+
+  @Test
+  fun leftAndRightStayInTheOpenMenu() {
+    focusBubble()
+    press(KeyEvent.KEYCODE_MENU)
+    val first = firstMenuRow()
+    waitForFocus(first, "the menu's first row has the focus")
+    press(KeyEvent.KEYCODE_DPAD_LEFT)
+    assertSame("Left on a row with nothing of the menu beside it stays", first, focused())
+    press(KeyEvent.KEYCODE_DPAD_RIGHT)
+    assertSame("Right on a row with nothing of the menu beside it stays", first, focused())
+    closeMenu()
+    waitForFocus(bubble, "the bubble has the focus back after the menu closed")
   }
 
   @Test
