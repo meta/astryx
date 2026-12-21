@@ -72,7 +72,8 @@
     "@stylexjs/stylex": "catalog:",
     "enhanced-resolve": "^5.21.6",
     "esbuild": "catalog:",
-    "next": "16.5.1"
+    "next": "16.5.1",
+    "vite": "catalog:"
   },
   "peerDependenciesMeta": {
     "@stylexjs/unplugin": {
