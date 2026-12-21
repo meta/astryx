@@ -29,26 +29,32 @@ test.afterAll(async () => {
   await storybook?.close();
 });
 
+// `hasControl`: the trigger has no other test of its press scale with no
+// motion preference. LayerPressTransform covers the Selector triggers.
 const TRIGGERS = [
   {
     name: 'Selector ghost',
     story: 'core-selector--default',
     args: 'variant:ghost',
+    hasControl: false,
   },
   {
     name: 'Selector secondary',
     story: 'core-selector--default',
     args: 'variant:secondary',
+    hasControl: false,
   },
   {
     name: 'MultiSelector ghost',
     story: 'core-multiselector--default',
     args: 'variant:ghost',
+    hasControl: true,
   },
   {
     name: 'ComplexSelector secondary',
     story: 'core-complexselector--secondary-variant',
     args: '',
+    hasControl: true,
   },
 ] as const;
 
@@ -86,7 +92,7 @@ async function scalesWhilePressed(
   return scales;
 }
 
-for (const {name, story, args} of TRIGGERS) {
+for (const {name, story, args, hasControl} of TRIGGERS) {
   test(`${name}: under Reduce Motion a press does not scale the trigger`, async ({
     page,
   }) => {
@@ -94,6 +100,10 @@ for (const {name, story, args} of TRIGGERS) {
     const scales = await scalesWhilePressed(page, story, args);
     expect(scales.filter(scale => scale < 1)).toEqual([]);
   });
+
+  if (!hasControl) {
+    continue;
+  }
 
   test(`${name}: with no preference a press scales the trigger`, async ({
     page,
