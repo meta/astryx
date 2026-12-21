@@ -1078,6 +1078,16 @@
     }
   },
   {
+    "component": "Timestamp",
+    "storyId": "core-timestamp--copyable-hover-card",
+    "dims": ["D2"],
+    "setup": {"click": "#storybook-root time >> nth=0"},
+    "selectors": {
+      "prev": "[role=\"dialog\"] dt >> nth=0",
+      "next": "[role=\"dialog\"] dd >> nth=0"
+    }
+  },
+  {
     "component": "Toast",
     "storyId": "core-toast--logical-placement",
     "dims": ["D4"],
