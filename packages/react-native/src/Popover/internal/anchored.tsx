@@ -28,7 +28,7 @@
  *   it appears at once, unscaled (useMotion).
  */
 import React from 'react';
-import {Animated, StyleSheet, View} from 'react-native';
+import {Animated, StyleSheet, View, useAnimatedValue} from 'react-native';
 import type {
   HostInstance,
   LayoutChangeEvent,
@@ -165,7 +165,7 @@ export function FloatingSurface({
   const paintStyle = useOverlayPaintStyle(paint);
   const motion = useMotion();
   const animates = appear !== undefined && !motion.reduced;
-  const progress = React.useRef(new Animated.Value(animates ? 0 : 1)).current;
+  const progress = useAnimatedValue(animates ? 0 : 1);
   const frame = useLayerFrame();
   const [size, setSize] = React.useState<{
     width: number;

@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- **`check:motion-render`**: motion values stay out of render. `check:source` now refuses, in library and platform
+  components: an animated value read (`__getValue()`, `_value`) or any `addListener(` in render: a component or hook
+  body (a Capitalized function, a `use…` hook, a class's `render()`, an unnamed default export), or a callback that
+  runs during render (a `useMemo` / `useState` initializer, an array `.map`, an immediately invoked function) (on the
+  native driver a value's JavaScript reading is stale until a listener is attached, and a subscription made in render
+  leaks); a `new Animated.Value|ValueXY|Color` in render outside a lazy initializer (a ref guard, `??=` on a ref, a
+  `useMemo` / `useState` initializer; or React Native's `useAnimatedValue`); and an animated value the same file makes
+  (`new Animated.*`, `useAnimatedValue`, Animated math or `interpolate`, bound by `const` directly, through a
+  `useMemo` / `useState` initializer or a lazily set ref) in a style key that React Native's native driver does not
+  animate (width, height, margin, padding, position, flex, border widths, font metrics), in an inline style or a
+  `const` style of the same file, on an `Animated.*` element or a component this file makes with
+  `createAnimatedComponent`. Not seen: a value from props or from another module's hook, an animated component made in
+  another module, a spread (`{...pos.getLayout()}`) or a style a call returns. The key list is React Native 0.88's,
+  with a test that fails when it drifts. Each rule has its own allowlist
+  (`scripts/motion-render-read|motion-render-create|motion-layout-slot-allowlist.json`, a reason per entry, stale
+  entries fail); all three start empty. The 28 library sites that built a new `Animated.Value` on every render
+  (`useRef(new Animated.Value(x)).current`) now use `useAnimatedValue`, with no change in behaviour.
 - **Android: the drawn tab bar settles shown or away when a scroll comes to rest part-way.** With `minimize`, the bar
   (and a bottom accessory above it, such as a mini player) slides with the content's scroll. A scroll that is not a
   drag (the keyboard focus revealing a control, a programmatic scroll) moved it too and could stop with the bar half

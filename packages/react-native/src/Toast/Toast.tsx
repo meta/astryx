@@ -23,7 +23,7 @@
  *   the card's message element is named the same way (an element body gets a hidden leading type word) — core's viewport announces each toast; a toast is an event, not page content.
  */
 import React from 'react';
-import {Animated, View} from 'react-native';
+import {Animated, View, useAnimatedValue} from 'react-native';
 import type {GestureResponderEvent, LayoutChangeEvent} from 'react-native';
 import type {RNBaseProps} from '../contract/base';
 import {usePresence} from '../Dialog/internal/presence';
@@ -211,10 +211,10 @@ export function Toast({
     layer && (config.position === 'topEnd' || config.position === 'topStart')
       ? -1
       : 1;
-  const swipeX = React.useRef(new Animated.Value(0)).current;
-  const swipeY = React.useRef(new Animated.Value(0)).current;
-  const swipeProgress = React.useRef(new Animated.Value(0)).current;
-  const swipeFade = React.useRef(new Animated.Value(1)).current;
+  const swipeX = useAnimatedValue(0);
+  const swipeY = useAnimatedValue(0);
+  const swipeProgress = useAnimatedValue(0);
+  const swipeFade = useAnimatedValue(1);
   const size = React.useRef({width: 0, height: 0});
   // The drag, in page coordinates from the touch start (no PanResponder gesture state), with the velocity of the last
   // 100 ms (internal/velocity): a flick is how the finger left, not the drag's average.
