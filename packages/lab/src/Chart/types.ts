@@ -32,27 +32,6 @@ export interface DataPoint {
   py: number;
 }
 
-/** The heatmap cell under a plot position. */
-export interface ChartCell {
-  /** Column category (the value under the heatmap's xKey) */
-  column: string;
-  /** Row category (the value under the heatmap's yKey) */
-  row: string;
-  /** Data key of the column category */
-  columnKey: string;
-  /** Data key of the row category */
-  rowKey: string;
-  /** Data key of the cell value */
-  valueKey: string;
-  /** The row of data that fills the cell, or null when its value is missing */
-  datum: Record<string, unknown> | null;
-  /** Index of `datum` in the chart's data, or -1 when the value is missing */
-  index: number;
-}
-
-/** Finds the heatmap cell at a position in plot pixels, or null outside every cell. */
-export type ChartCellLookup = (px: number, py: number) => ChartCell | null;
-
 /** Scale context provided by Chart to children */
 export interface ChartContext {
   /** Inner width (SVG width minus margins) */
@@ -80,9 +59,4 @@ export interface ChartContext {
    * Convert pixel coordinates (relative to plot area) to data values.
    */
   pixelToData: (px: number, py: number) => DataPoint;
-  /**
-   * Cell lookup of the chart's heatmap, or null when the chart has none.
-   * ChartTooltip reads it to name the hovered cell instead of a point.
-   */
-  cellLookupRef: React.RefObject<ChartCellLookup | null>;
 }

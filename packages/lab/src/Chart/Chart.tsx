@@ -2,7 +2,8 @@
 
 /**
  * @file Chart.tsx
- * @output Root chart container — sets up SVG, scales, and context
+ * @output Root chart container — sets up SVG, scales, and context; tints the
+ *   hovered heatmap cell above any WebGL canvas
  * @position Parent component; all chart marks/axes/interactions are children
  *
  * Handles the d3 margin convention: outer SVG at full size, inner <g> translated
@@ -22,12 +23,37 @@ import {
   useCallback,
   useLayoutEffect,
 } from 'react';
+import * as stylex from '@stylexjs/stylex';
 import {scaleLinear, scaleBand} from 'd3-scale';
 import type {ScaleLinear} from 'd3-scale';
 import {VisuallyHidden} from '@astryxdesign/core/VisuallyHidden';
+import {colorVars} from '@astryxdesign/core/theme/tokens.stylex';
 import {isBandScale} from './utils';
 import {ChartProvider} from './ChartContext';
-import type {ChartCellLookup, ChartMargin, ChartScale} from './types';
+import {
+  ChartCellProvider,
+  type ChartCellContextValue,
+  type ChartCellPair,
+  type ChartCellSource,
+} from './ChartCellContext';
+import type {ChartMargin, ChartScale} from './types';
+
+const styles = stylex.create({
+  // Positive zIndex keeps the tint above a WebGL canvas that a mark mounts
+  // into the same container, whatever their DOM order.
+  cellTint: {
+    position: 'absolute',
+    zIndex: 1,
+    pointerEvents: 'none',
+    backgroundColor: colorVars['--color-overlay-hover'],
+  },
+  cellBox: (left: number, top: number, width: number, height: number) => ({
+    left,
+    top,
+    width,
+    height,
+  }),
+});
 
 /**
  * Controls how the y-axis domain is computed:
@@ -132,7 +158,12 @@ export function Chart({
 }: ChartProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
-  const cellLookupRef = useRef<ChartCellLookup | null>(null);
+  const [cellSource, setCellSource] = useState<ChartCellSource | null>(null);
+  const [hoveredCell, setHoveredCell] = useState<ChartCellPair | null>(null);
+  const cellCtx = useMemo<ChartCellContextValue>(
+    () => ({source: cellSource, setSource: setCellSource, setHoveredCell}),
+    [cellSource],
+  );
   const [containerWidth, setContainerWidth] = useState(0);
 
   const attachContainer = useCallback((container: HTMLDivElement) => {
@@ -296,7 +327,6 @@ export function Chart({
       svgRef,
       pointerToData,
       pixelToData,
-      cellLookupRef,
     }),
     [
       innerWidth,
@@ -313,9 +343,16 @@ export function Chart({
 
   const containerStyle: CSSProperties = {
     width: '100%',
+    position: cellSource ? 'relative' : undefined,
     touchAction: interactive ? 'none' : undefined,
     userSelect: interactive ? 'none' : undefined,
   };
+
+  // The hovered heatmap cell, resolved against the current data and layout.
+  const hoveredBox =
+    cellSource && hoveredCell
+      ? cellSource.boxFor(hoveredCell.column, hoveredCell.row)
+      : null;
 
   const accessibleLabel = label ?? `Chart of ${yKeys.join(', ')} by ${xKey}`;
   const showDataTable =
@@ -338,9 +375,24 @@ export function Chart({
             </clipPath>
           </defs>
           <g transform={`translate(${margin.left},${margin.top})`}>
-            <ChartProvider value={ctx}>{children}</ChartProvider>
+            <ChartProvider value={ctx}>
+              <ChartCellProvider value={cellCtx}>{children}</ChartCellProvider>
+            </ChartProvider>
           </g>
         </svg>
+      )}
+      {hoveredBox && (
+        <div
+          {...stylex.props(
+            styles.cellTint,
+            styles.cellBox(
+              margin.left + hoveredBox.x0,
+              margin.top + hoveredBox.y0,
+              hoveredBox.width,
+              hoveredBox.height,
+            ),
+          )}
+        />
       )}
       {showDataTable && (
         <VisuallyHidden as="div">

@@ -38,14 +38,7 @@ export {
   type ChartLegendItem,
 } from './ChartLegend';
 export {useChart} from './ChartContext';
-export type {
-  ChartCell,
-  ChartCellLookup,
-  ChartContext,
-  ChartMargin,
-  ChartScale,
-  DataPoint,
-} from './types';
+export type {ChartContext, ChartMargin, ChartScale, DataPoint} from './types';
 export {m4Reduce, type M4Point} from './m4';
 export {isBandScale, xPixel} from './utils';
 export {useChartColors} from './useChartColors';

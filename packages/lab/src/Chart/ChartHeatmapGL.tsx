@@ -3,18 +3,20 @@
 /**
  * @file ChartHeatmapGL.tsx
  * @output WebGL heatmap — 2D grid, canvas mounted outside SVG; a row whose
- *   value is missing or non-finite draws no cell. The hovered cell, missing
- *   or not, gets a tint above the canvas.
+ *   value is missing or non-finite draws no cell. Shares its cells with Chart
+ *   (hover tint) and ChartTooltip (cell content).
  * @position Child of Chart; manages its own y band scale for rows
  */
 
-import {useRef, useEffect, useMemo, useCallback, useState} from 'react';
-import {createPortal} from 'react-dom';
-import * as stylex from '@stylexjs/stylex';
-import {colorVars} from '@astryxdesign/core/theme/tokens.stylex';
+import {useRef, useEffect, useMemo, useCallback} from 'react';
 import {scaleBand, type ScaleBand} from 'd3-scale';
 import {useChart} from './ChartContext';
-import type {ChartCell, ChartCellLookup} from './types';
+import {
+  isSamePair,
+  useChartCells,
+  type ChartCellPair,
+  type ChartCellSource,
+} from './ChartCellContext';
 import {isBandScale} from './utils';
 import {
   hexToGL,
@@ -54,64 +56,34 @@ const FRAG = `
   }
 `;
 
-const styles = stylex.create({
-  hoverTint: {
-    position: 'absolute',
-    pointerEvents: 'none',
-    backgroundColor: colorVars['--color-overlay-hover'],
-  },
-  hoverBox: (left: number, top: number, width: number, height: number) => ({
-    left,
-    top,
-    width,
-    height,
-  }),
-});
-
-interface CellBox {
-  x0: number;
-  y0: number;
-  width: number;
-  height: number;
+interface AxisSteps {
+  categories: string[];
+  indexOf: Map<string, number>;
+  /** Start of the first category's step, centered on its band */
+  start: number;
+  step: number;
+  bandwidth: number;
 }
 
-/**
- * The box a cell fills: its full band step, centered on the band, less the
- * gap. The canvas draws each cell in the same box.
- */
-function cellBox(
-  xScale: ScaleBand<string>,
-  yBandScale: ScaleBand<string>,
-  column: string,
-  row: string,
-  gap: number,
-): CellBox | null {
-  const xVal = xScale(column);
-  const yVal = yBandScale(row);
-  if (xVal == null || yVal == null) {
-    return null;
-  }
-  const xStep = xScale.step();
-  const yStep = yBandScale.step();
+/** A band scale's steps, read once so a pointer lookup copies nothing. */
+function axisSteps(scale: ScaleBand<string>): AxisSteps {
+  const categories = scale.domain();
+  const step = scale.step();
+  const bandwidth = scale.bandwidth();
+  const first = categories.length > 0 ? scale(categories[0]) : undefined;
   return {
-    x0: xVal + xScale.bandwidth() / 2 - xStep / 2 + gap / 2,
-    y0: yVal + yBandScale.bandwidth() / 2 - yStep / 2 + gap / 2,
-    width: xStep - gap,
-    height: yStep - gap,
+    categories,
+    indexOf: new Map(categories.map((c, i) => [c, i])),
+    start: (first ?? 0) + bandwidth / 2 - step / 2,
+    step,
+    bandwidth,
   };
 }
 
-/** The index of the band step that contains the position, or -1. */
-function stepIndex(scale: ScaleBand<string>, position: number): number {
-  const first = scale.domain()[0];
-  const firstVal = first == null ? undefined : scale(first);
-  if (firstVal == null) {
-    return -1;
-  }
-  const step = scale.step();
-  const start = firstVal + scale.bandwidth() / 2 - step / 2;
-  const index = Math.floor((position - start) / step);
-  return index >= 0 && index < scale.domain().length ? index : -1;
+/** The index of the step that contains the position, or -1. */
+function stepAt(axis: AxisSteps, position: number): number {
+  const index = Math.floor((position - axis.start) / axis.step);
+  return index >= 0 && index < axis.categories.length ? index : -1;
 }
 
 function sampleRamp(
@@ -141,7 +113,10 @@ export function ChartHeatmapGL({
   domain: domainProp,
   cellGap = 1,
 }: ChartHeatmapGLProps) {
-  const {data, xScale, width, height, margin, cellLookupRef} = useChart();
+  const {data, xScale, width, height} = useChart();
+  const cells = useChartCells();
+  const setCellSource = cells?.setSource;
+  const setHoveredCell = cells?.setHoveredCell;
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const glRef = useRef<WebGLRenderingContext | null>(null);
   const programRef = useRef<WebGLProgram | null>(null);
@@ -174,10 +149,12 @@ export function ChartHeatmapGL({
     return [min, max];
   }, [data, valueKey, domainProp]);
 
-  const cellLookup = useMemo((): ChartCellLookup | null => {
+  const cellSource = useMemo((): ChartCellSource | null => {
     if (!isBandScale(xScale)) {
       return null;
     }
+    const columns = axisSteps(xScale);
+    const rows = axisSteps(yBandScale);
     const filled = new Map<string, number>();
     data.forEach((d, index) => {
       const v = d[valueKey];
@@ -185,14 +162,10 @@ export function ChartHeatmapGL({
         filled.set(`${String(d[xKey])}\u0000${String(d[yKey])}`, index);
       }
     });
-    return (px, py) => {
-      const columnIndex = stepIndex(xScale, px);
-      const rowIndex = stepIndex(yBandScale, py);
-      if (columnIndex < 0 || rowIndex < 0) {
+    const cellFor = (column: string, row: string) => {
+      if (!columns.indexOf.has(column) || !rows.indexOf.has(row)) {
         return null;
       }
-      const column = xScale.domain()[columnIndex];
-      const row = yBandScale.domain()[rowIndex];
       const index = filled.get(`${column}\u0000${row}`) ?? -1;
       return {
         column,
@@ -204,53 +177,98 @@ export function ChartHeatmapGL({
         index,
       };
     };
-  }, [data, xKey, yKey, valueKey, xScale, yBandScale]);
+    return {
+      cellFor,
+      cellAt(px, py) {
+        const c = stepAt(columns, px);
+        const r = stepAt(rows, py);
+        return c < 0 || r < 0
+          ? null
+          : cellFor(columns.categories[c], rows.categories[r]);
+      },
+      boxFor(column, row) {
+        const c = columns.indexOf.get(column);
+        const r = rows.indexOf.get(row);
+        if (c == null || r == null) {
+          return null;
+        }
+        return {
+          x0: columns.start + c * columns.step + cellGap / 2,
+          y0: rows.start + r * rows.step + cellGap / 2,
+          width: columns.step - cellGap,
+          height: rows.step - cellGap,
+        };
+      },
+    };
+  }, [data, xKey, yKey, valueKey, xScale, yBandScale, cellGap]);
 
-  const [hovered, setHovered] = useState<{
-    cell: ChartCell;
-    host: HTMLElement;
-  } | null>(null);
-
-  // Hover tracking listens on the whole SVG, so it works under a
-  // ChartTooltip's capture rect as well as without one.
+  // Shares the cells with the chart and tracks the hovered pair. The pointer
+  // rules match ChartTooltip's: a mouse hovers; touch and pen act while down.
   const attachMarker = useCallback(
     (marker: SVGGElement | null) => {
       markerRef.current = marker;
       const svg = marker?.ownerSVGElement;
-      const host = svg?.parentElement;
-      if (!marker || !svg || !host || !cellLookup) {
+      if (!marker || !svg || !setCellSource || !setHoveredCell || !cellSource) {
         return;
       }
-      cellLookupRef.current = cellLookup;
-      const onMove = (e: PointerEvent) => {
+      setCellSource(() => cellSource);
+      let active = false;
+      const hover = (e: PointerEvent) => {
         // The chart applies only translate and scale, so e/f/a/d map
         // client space to plot space.
         const ctm = marker.getScreenCTM();
         if (!ctm || ctm.a === 0 || ctm.d === 0) {
           return;
         }
-        const px = (e.clientX - ctm.e) / ctm.a;
-        const py = (e.clientY - ctm.f) / ctm.d;
-        const cell = cellLookup(px, py);
-        setHovered(prev =>
-          prev?.cell.column === cell?.column && prev?.cell.row === cell?.row
-            ? prev
-            : cell && {cell, host},
+        const cell = cellSource.cellAt(
+          (e.clientX - ctm.e) / ctm.a,
+          (e.clientY - ctm.f) / ctm.d,
         );
+        const pair: ChartCellPair | null = cell && {
+          column: cell.column,
+          row: cell.row,
+        };
+        setHoveredCell(prev => (isSamePair(prev, pair) ? prev : pair));
       };
-      const onLeave = () => setHovered(null);
+      const clear = () => setHoveredCell(() => null);
+      const onDown = (e: PointerEvent) => {
+        if (e.pointerType !== 'mouse') {
+          active = true;
+          hover(e);
+        }
+      };
+      const onMove = (e: PointerEvent) => {
+        if (e.pointerType === 'mouse' || active) {
+          hover(e);
+        }
+      };
+      const onUp = () => {
+        if (active) {
+          active = false;
+          clear();
+        }
+      };
+      const onLeave = () => {
+        if (!active) {
+          clear();
+        }
+      };
+      svg.addEventListener('pointerdown', onDown);
       svg.addEventListener('pointermove', onMove);
+      svg.addEventListener('pointerup', onUp);
+      svg.addEventListener('pointercancel', onUp);
       svg.addEventListener('pointerleave', onLeave);
       return () => {
+        svg.removeEventListener('pointerdown', onDown);
         svg.removeEventListener('pointermove', onMove);
+        svg.removeEventListener('pointerup', onUp);
+        svg.removeEventListener('pointercancel', onUp);
         svg.removeEventListener('pointerleave', onLeave);
-        if (cellLookupRef.current === cellLookup) {
-          cellLookupRef.current = null;
-        }
+        setCellSource(prev => (prev === cellSource ? null : prev));
         markerRef.current = null;
       };
     },
-    [cellLookup, cellLookupRef],
+    [setCellSource, setHoveredCell, cellSource],
   );
 
   // Mount canvas
@@ -373,36 +391,5 @@ export function ChartHeatmapGL({
   if (width <= 0 || height <= 0) {
     return null;
   }
-  const box =
-    hovered && isBandScale(xScale)
-      ? cellBox(
-          xScale,
-          yBandScale,
-          hovered.cell.column,
-          hovered.cell.row,
-          cellGap,
-        )
-      : null;
-  return (
-    <g ref={attachMarker}>
-      {hovered &&
-        box &&
-        // The tint is HTML above the canvas: SVG inside the chart paints
-        // under the canvas.
-        createPortal(
-          <div
-            {...stylex.props(
-              styles.hoverTint,
-              styles.hoverBox(
-                margin.left + box.x0,
-                margin.top + box.y0,
-                box.width,
-                box.height,
-              ),
-            )}
-          />,
-          hovered.host,
-        )}
-    </g>
-  );
+  return <g ref={attachMarker} />;
 }

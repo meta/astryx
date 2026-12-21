@@ -7,7 +7,8 @@
  *   identity screen matrix so client coordinates equal plot coordinates
  * @output The hovered cell, missing or not, gets one tint in the box the
  *   canvas draws for it; the tooltip names the hovered cell, says "No data"
- *   for a missing value, and draws no crosshair or dot
+ *   for a missing value, draws no crosshair or dot, follows a data change,
+ *   and opens and closes with the tint for touch and pen
  * @position Colocated test for ChartHeatmapGL.tsx and ChartTooltip.tsx
  */
 
@@ -146,11 +147,8 @@ const DATA = [
   {col: 'B', team: 'Research', v: null},
 ];
 
-function renderHeatmap(
-  rows: Record<string, unknown>[],
-  {tooltip = false}: {tooltip?: boolean} = {},
-) {
-  const view = render(
+function heatmap(rows: Record<string, unknown>[], tooltip: boolean) {
+  return (
     <Chart data={rows} xKey="col" yKeys={['v']}>
       <ChartHeatmapGL
         xKey="col"
@@ -160,8 +158,15 @@ function renderHeatmap(
         domain={[0, 4]}
       />
       {tooltip && <ChartTooltip />}
-    </Chart>,
+    </Chart>
   );
+}
+
+function renderHeatmap(
+  rows: Record<string, unknown>[],
+  {tooltip = false}: {tooltip?: boolean} = {},
+) {
+  const view = render(heatmap(rows, tooltip));
   reportWidth(464);
   return view;
 }
@@ -307,6 +312,70 @@ describe('ChartTooltip over a heatmap', () => {
     expect(container.textContent).toContain('team: Research');
     expect(container.textContent).toContain('v: No data');
     expect(tints(container)).toHaveLength(1);
+  });
+
+  it('reads the hovered cell from new data without another pointer move', () => {
+    const complete = renderHeatmap(DATA.map(d => ({...d, v: 1})));
+    const researchB = drawnBoxes()[3];
+    complete.unmount();
+
+    const view = renderHeatmap(DATA, {tooltip: true});
+    const {px, py} = centerOf(researchB);
+    hoverCapture(view.container, px, py);
+    expect(view.container.textContent).toContain('v: No data');
+
+    // The rows arrive in another order, and Research B gets a value.
+    const refreshed = [
+      {col: 'B', team: 'Research', v: 2.5},
+      {col: 'A', team: 'Research', v: 3},
+      {col: 'B', team: 'Design', v: 2},
+      {col: 'A', team: 'Design', v: 1},
+    ];
+    view.rerender(heatmap(refreshed, true));
+
+    expect(view.container.textContent).toContain('team: Research');
+    expect(view.container.textContent).toContain('col: B');
+    expect(view.container.textContent).toContain('v: 2.5');
+    expect(view.container.textContent).not.toContain('No data');
+    expect(tints(view.container)).toHaveLength(1);
+  });
+
+  it('opens the card and the tint together on a touch, and clears both on lift', () => {
+    const {container} = renderHeatmap(DATA, {tooltip: true});
+    const {px, py} = centerOf(drawnBoxes()[2]);
+    const capture = container.querySelector('svg > g > g > rect') as Element;
+
+    act(() => {
+      fireEvent.pointerDown(capture, {
+        clientX: px,
+        clientY: py,
+        pointerType: 'touch',
+      });
+    });
+    expect(container.textContent).toContain('team: Research');
+    expect(tints(container)).toHaveLength(1);
+
+    act(() => {
+      fireEvent.pointerUp(capture, {pointerType: 'touch'});
+    });
+    expect(container.textContent).not.toContain('team: Research');
+    expect(tints(container)).toHaveLength(0);
+  });
+
+  it('shows neither the card nor the tint for a pen that hovers without contact', () => {
+    const {container} = renderHeatmap(DATA, {tooltip: true});
+    const {px, py} = centerOf(drawnBoxes()[2]);
+    const capture = container.querySelector('svg > g > g > rect') as Element;
+
+    act(() => {
+      fireEvent.pointerMove(capture, {
+        clientX: px,
+        clientY: py,
+        pointerType: 'pen',
+      });
+    });
+    expect(container.textContent).not.toContain('team: Research');
+    expect(tints(container)).toHaveLength(0);
   });
 
   it('keeps the crosshair and dot on a chart without a heatmap', () => {
