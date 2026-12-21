@@ -69,6 +69,54 @@ describe('jsdom popover state', () => {
     expect(removed.matches(':popover-open')).toBe(false);
   });
 
+  it('leaves the state alone when a wrapped call throws', () => {
+    const parent = document.createElement('section');
+    document.body.appendChild(parent);
+    const shown = popover('shown', parent);
+    const inner = document.createElement('div');
+    shown.appendChild(inner);
+    shown.showPopover();
+
+    expect(() => document.body.removeChild(inner)).toThrow();
+    expect(() => inner.appendChild(shown)).toThrow();
+    expect(shown.matches(':popover-open')).toBe(true);
+  });
+
+  it('clears a popover that appendChild inserts from outside the document', () => {
+    const parent = document.createElement('section');
+    document.body.appendChild(parent);
+    const shown = popover('shown', parent);
+    shown.showPopover();
+    // replaceChildren is not wrapped, so the removed popover keeps its state.
+    parent.replaceChildren();
+
+    document.body.appendChild(shown);
+    expect(shown.matches(':popover-open')).toBe(false);
+  });
+
+  it('does not copy the open state to a clone or an imported node', () => {
+    const menu = popover('menu');
+    const submenu = popover('submenu', menu);
+    menu.showPopover();
+    submenu.showPopover();
+
+    const clone = menu.cloneNode(true) as HTMLElement;
+    document.body.appendChild(clone);
+    const imported = document.importNode(menu, true);
+    document.body.appendChild(imported);
+    expect(document.querySelectorAll(':popover-open')).toHaveLength(2);
+    expect(clone.matches(':popover-open')).toBe(false);
+    expect(imported.matches(':popover-open')).toBe(false);
+  });
+
+  it('keeps :popover-open inside a quoted attribute value as text', () => {
+    const element = popover('menu');
+    element.title = 'a:popover-open';
+    expect(element.matches('[title="a:popover-open"]')).toBe(true);
+    element.showPopover();
+    expect(element.matches('[title="a:popover-open"]:popover-open')).toBe(true);
+  });
+
   it('finds only shown popovers by query, closest, in a compound selector, and in a shadow root', () => {
     const layer = popover('layer');
     const nested = popover('nested', layer);

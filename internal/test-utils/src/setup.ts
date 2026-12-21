@@ -107,22 +107,40 @@ if (typeof window !== 'undefined' && !window.matchMedia) {
   };
 }
 
-// Popover API stand-in. jsdom has no popover state, so `showPopover()` and
-// `hidePopover()` record it in a test-only attribute, and `matches`,
-// `closest`, `querySelector` and `querySelectorAll` read `:popover-open` as
-// that attribute. A shown popover then matches `:popover-open` until it is
-// hidden. The stand-in does not check what a browser checks before it shows
-// a popover (a `popover` attribute, a connected element), and it does not
-// close other `auto` popovers or a popover whose `popover` attribute is
-// removed.
+// Popover API stand-in. jsdom has no popover state, so `showPopover()`,
+// `hidePopover()` and `togglePopover()` record it in a test-only attribute,
+// and `matches`, `closest`, `querySelector` and `querySelectorAll` read
+// `:popover-open` as that attribute. The stand-in models only what this file
+// wraps; nothing else about popovers is modeled.
 const POPOVER_OPEN_ATTRIBUTE = 'data-jsdom-popover-open';
 const POPOVER_OPEN_PSEUDO_CLASS = /:popover-open(?![\w-])/g;
+// A quoted string in a selector, such as an attribute value, is left as is.
+const QUOTED_STRING = /("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')/;
 
 function readPopoverOpen(selector: string): string {
-  return selector.replace(
-    POPOVER_OPEN_PSEUDO_CLASS,
-    `[${POPOVER_OPEN_ATTRIBUTE}]`,
-  );
+  return selector
+    .split(QUOTED_STRING)
+    .map((part, index) =>
+      index % 2 === 1
+        ? part
+        : part.replace(
+            POPOVER_OPEN_PSEUDO_CLASS,
+            `[${POPOVER_OPEN_ATTRIBUTE}]`,
+          ),
+    )
+    .join('');
+}
+
+/** Clears the open state of `node` and of every popover inside it. */
+function clearPopoverOpen(node: Node | null): void {
+  if (node instanceof Element) {
+    node.removeAttribute(POPOVER_OPEN_ATTRIBUTE);
+  }
+  if (node instanceof Element || node instanceof DocumentFragment) {
+    for (const open of node.querySelectorAll(`[${POPOVER_OPEN_ATTRIBUTE}]`)) {
+      open.removeAttribute(POPOVER_OPEN_ATTRIBUTE);
+    }
+  }
 }
 
 if (typeof HTMLElement.prototype.showPopover === 'undefined') {
@@ -145,50 +163,62 @@ if (typeof HTMLElement.prototype.showPopover === 'undefined') {
     return isOpen;
   };
 
-  // A browser hides a shown popover when it leaves the document, also when
-  // it moves to another parent. The stand-in clears the state when
-  // `appendChild`, `insertBefore`, `removeChild`, `replaceChild` or
-  // `Element.remove` moves or removes the popover or its ancestor. Other
-  // methods (`append`, `before`, `replaceWith`, `replaceChildren`,
-  // `textContent`, `innerHTML`) keep the state, and so does a popover in a
-  // moved host's shadow root.
-  const hideLeavingPopovers = (node: Node | null) => {
-    if (!(node instanceof Element) || !node.isConnected) {
-      return;
-    }
-    node.removeAttribute(POPOVER_OPEN_ATTRIBUTE);
-    for (const open of node.querySelectorAll(`[${POPOVER_OPEN_ATTRIBUTE}]`)) {
-      open.removeAttribute(POPOVER_OPEN_ATTRIBUTE);
-    }
-  };
+  // A browser hides a popover that leaves the document or moves, and never
+  // shows one outside the document. So once one of these five calls
+  // completes, the node it inserted or removed, and every popover inside it,
+  // is not shown.
   const {appendChild, insertBefore, removeChild, replaceChild} = Node.prototype;
   Node.prototype.appendChild = function <T extends Node>(node: T): T {
-    hideLeavingPopovers(node);
-    return appendChild.call(this, node) as T;
+    const inserted = appendChild.call(this, node) as T;
+    clearPopoverOpen(node);
+    return inserted;
   };
   Node.prototype.insertBefore = function <T extends Node>(
     node: T,
     child: Node | null,
   ): T {
-    hideLeavingPopovers(node);
-    return insertBefore.call(this, node, child) as T;
+    const inserted = insertBefore.call(this, node, child) as T;
+    clearPopoverOpen(node);
+    return inserted;
   };
   Node.prototype.removeChild = function <T extends Node>(child: T): T {
-    hideLeavingPopovers(child);
-    return removeChild.call(this, child) as T;
+    const removed = removeChild.call(this, child) as T;
+    clearPopoverOpen(child);
+    return removed;
   };
   Node.prototype.replaceChild = function <T extends Node>(
     node: Node,
     child: T,
   ): T {
-    hideLeavingPopovers(node);
-    hideLeavingPopovers(child);
-    return replaceChild.call(this, node, child) as T;
+    const replaced = replaceChild.call(this, node, child) as T;
+    clearPopoverOpen(node);
+    clearPopoverOpen(child);
+    return replaced;
   };
   const {remove} = Element.prototype;
   Element.prototype.remove = function () {
-    hideLeavingPopovers(this);
+    const wasConnected = this.parentNode != null;
     remove.call(this);
+    if (wasConnected) {
+      clearPopoverOpen(this);
+    }
+  };
+
+  // A copy of a shown popover is not shown, as in a browser.
+  const {cloneNode} = Node.prototype;
+  Node.prototype.cloneNode = function (deep?: boolean) {
+    const copy = cloneNode.call(this, deep);
+    clearPopoverOpen(copy);
+    return copy;
+  };
+  const {importNode} = Document.prototype;
+  Document.prototype.importNode = function <T extends Node>(
+    node: T,
+    options?: boolean | ImportNodeOptions,
+  ): T {
+    const copy = importNode.call(this, node, options) as T;
+    clearPopoverOpen(copy);
+    return copy;
   };
 
   const {matches, closest} = Element.prototype;
