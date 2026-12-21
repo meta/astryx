@@ -28,9 +28,9 @@
 // Otherwise it goes to the next focusable view below (above) that Fabric finds in a clipped row of a vertical React
 // Native scroll view, and to that row's first view in reading order, else to the next focusable view after (before) the
 // scroll view in the window's order. Entering a scroll view from outside it (a control before the list, a tab bar or an
-// app bar, or a wrap from the window's end), Tab goes to its first view in sight in reading order and Shift+Tab to its
-// last in sight: on screen and clear of the bars drawn over the scroll view (AstryxFocusReveal.inSight), as a list mounts
-// rows beyond what it shows; with none in sight, to the view nearest to it.
+// app bar, or a wrap from the window's end), Tab goes to its first view in sight in reading order (on screen and clear
+// of the bars drawn over the scroll view, AstryxFocusReveal.inSight: a list mounts rows above what it shows; with none
+// in sight, to the view nearest to it) and Shift+Tab to its last view, which the focus reveal scrolls into sight.
 //
 // Reading order: views are grouped into rows, a view joining a row when its vertical range overlaps the row's first
 // view by at least half of the shorter one; rows go by their first view's top edge, and a row by the start edge in the
@@ -174,7 +174,7 @@ internal object ForwardFocusOrder {
       return outside(scroller, direction)?.requestFocus(direction) ?: false
     }
     // Entering a scroll view from outside it (a control before the list, or a wrap from the window's end): its first
-    // view in sight in reading order for Tab, its last in sight for Shift+Tab.
+    // view in sight in reading order for Tab, its last view for Shift+Tab.
     val entering = scrollersAround(next).filter(inScope).lastOrNull { !isInside(focused, it) } ?: return false
     val order = orderIn(entering, direction, entering.layoutDirection == View.LAYOUT_DIRECTION_RTL, keep)
     val sight = AstryxFocusReveal.inSight(entering)?.let { Frame(it.left, it.top, it.right, it.bottom) }
@@ -184,15 +184,18 @@ internal object ForwardFocusOrder {
 
   /**
    * The view a Tab (Shift+Tab) entering a scroll view takes, as an index into [frames] (its focusable views in reading
-   * order): the first (last) one in [sight], the part of the scroll view on screen and clear of the bars drawn over it.
-   * A list mounts rows beyond what it shows (a chat thread's rows under the composer, a feed's next post); entering one
-   * of those put the focus out of sight. In sight: at least half of the view, or half of the sight for a view taller
-   * than it. With none in sight, the one nearest to it; with no sight known, the first (last) mounted.
+   * order). Tab takes the first one in [sight], the part of the scroll view on screen and clear of the bars drawn over
+   * it: a list mounts rows above what it shows, which the reader scrolled past. In sight: at least half of the view, or
+   * half of the sight for a view taller than it. With none in sight, the one nearest to it; with no sight known, the
+   * first. Shift+Tab takes the last one: it enters from a control after the list (a tab bar, a floating button, the
+   * window's wrap from its first control), and the rows below the sight come next going back. Skipping them leaves them
+   * out of the Shift+Tab walk (a watch page's "Up next" list below the screen). The focus reveal scrolls the view into
+   * sight.
    */
   fun entered(frames: List<Frame>, sight: Frame?, direction: Int): Int? {
     if (frames.isEmpty()) return null
     val forward = direction == View.FOCUS_FORWARD
-    if (sight == null) return if (forward) 0 else frames.lastIndex
+    if (!forward || sight == null) return if (forward) 0 else frames.lastIndex
     fun shown(frame: Frame): Int = minOf(frame.bottom, sight.bottom) - maxOf(frame.top, sight.top)
     fun across(frame: Frame): Boolean = minOf(frame.right, sight.right) > maxOf(frame.left, sight.left)
     val inSight = frames.indices.filter { i -> across(frames[i]) && shown(frames[i]) > 0 && shown(frames[i]) * 2 >= minOf(frames[i].height, sight.height) }

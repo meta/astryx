@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Android: Shift+Tab entering a stack screen's scroll view takes its last view again.** Shift+Tab from a control after
+  the scroll view (a tab bar, a floating button, or the wrap from the window's first control) took the last view on
+  screen, so the views below the screen were left out of the Shift+Tab walk (a watch page's "Up next" list). It now
+  takes the scroll view's last view, which the focus reveal scrolls into sight. Tab entering a scroll view still takes
+  the first view on screen. No app change is needed.
 - **Android: keyboard focus in a Modal's window stays in sight, a sheet at a partial stop included.** A drawn
   BottomSheet at a partial stop is a panel moved down in its Modal's window, so its body's frame runs below the
   window's edge, and React Native's scroll view scrolls a focused row into its own frame only: Tab moved onto rows below

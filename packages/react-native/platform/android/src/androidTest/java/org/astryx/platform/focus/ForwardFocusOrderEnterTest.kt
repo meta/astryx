@@ -1,12 +1,13 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Instrumented: Tab and Shift+Tab entering a list from outside it, as in a chat thread. The list mounts every row (a
-// FlatList mounts rows beyond what it shows) and is scrolled to the middle: rows above and below the screen are mounted,
-// and a header drawn over the list's top covers most of the first row on screen. With ForwardFocusOrder installed on the
-// window for the test's screen (as a stack screen installs it), Tab from the header's control takes the first row in
-// sight (on screen and clear of the header), and Shift+Tab from the composer below the list takes the last row in sight,
-// never a mounted row out of sight. Runs on an emulator: `:astryxdesign_react-native:connectedDebugAndroidTest`, or the
-// test APK through `am instrument`.
+// Instrumented: Tab and Shift+Tab entering a list from outside it, as in a chat thread or a watch page. The list mounts
+// every row (a FlatList mounts rows beyond what it shows) and is scrolled to the middle: rows above and below the screen
+// are mounted, and a header drawn over the list's top covers most of the first row on screen. With ForwardFocusOrder
+// installed on the window for the test's screen (as a stack screen installs it), Tab from the header's control takes the
+// first row in sight (on screen and clear of the header): the rows above are ones the reader scrolled past. Shift+Tab
+// from the control below the list takes the list's last row, below the screen: those rows come next going back, and
+// the focus reveal (installed on the window, as the library installs it) scrolls it into sight. Runs on an emulator:
+// `:astryxdesign_react-native:connectedDebugAndroidTest`, or the test APK through `am instrument`.
 package org.astryx.platform.focus
 
 import android.content.Context
@@ -82,6 +83,7 @@ internal class ForwardFocusOrderEnterTest {
       host.addView(composer, FrameLayout.LayoutParams(600, 120).apply { topMargin = LIST_TOP + LIST_HEIGHT + 20 })
       activity.root.addView(host, FrameLayout.LayoutParams(1080, 1500))
       if (guarded) ForwardFocusOrder.install(activity.window.decorView, activity.root, ::inTestScreen)
+      AstryxFocusReveal.install(activity.window.decorView)
       mounted = Mounted(back, composer, scroll, rows)
     }
     instrumentation.waitForIdleSync()
@@ -138,13 +140,13 @@ internal class ForwardFocusOrderEnterTest {
   }
 
   @Test
-  fun shiftTabFromTheComposerTakesTheLastRowInSight() {
+  fun shiftTabFromTheComposerTakesTheListsLastRowAndTheRevealShowsIt() {
     instrumentation.setInTouchMode(false)
     val thread = mount()
     focus(thread.composer)
     val entered = press(shift = true)
-    assertEquals("Shift+Tab takes row 8, the last on screen, not a mounted row below", thread.rows[8].id, entered?.id)
-    assertTrue("the row is in sight", inSight(entered!!))
+    assertEquals("Shift+Tab takes row 11, the list's last row (below the screen), not row 8", thread.rows[11].id, entered?.id)
+    assertTrue("the focus reveal brought it into sight", inSight(entered!!))
   }
 
   @Test
@@ -152,7 +154,7 @@ internal class ForwardFocusOrderEnterTest {
     instrumentation.setInTouchMode(false)
     val thread = mount()
     focus(thread.composer)
-    val walk = (0 until 4).map { press(shift = true)?.id }
-    assertEquals(listOf(8, 7, 6, 5).map { thread.rows[it].id }, walk)
+    val walk = (0 until 6).map { press(shift = true)?.id }
+    assertEquals(listOf(11, 10, 9, 8, 7, 6).map { thread.rows[it].id }, walk)
   }
 }
