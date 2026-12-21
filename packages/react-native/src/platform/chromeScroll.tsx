@@ -277,8 +277,8 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
   let content = 0;
   // The viewport as JavaScript last saw it (the offset exact while a viewport listener reads the value each frame).
   let offset = 0;
-  // Whether `offset` came from a measure (measureOffsetFrom) since the scroll view attached: then it beats the value's
-  // JavaScript reading for a reader that has not subscribed.
+  // Whether `offset` came from a measure (measureOffsetFrom) or the native read on a rest subscription since the scroll
+  // view attached: then it beats the value's JavaScript reading for a reader that has not subscribed.
   let seeded = false;
   const viewportListeners = new Set<(viewport: ChromeScrollViewport) => void>();
   const fedListeners = new Set<(isFed: boolean) => void>();
@@ -300,8 +300,8 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
     if (restListeners.size === 0) {
       return;
     }
-    // A drag or momentum holds rest off for up to CHROME_SCROLL_HOLD_MAX_MS of stillness, so an end report that never
-    // comes (a replaced handler) only delays rest. The flags stay: only the end reports or a new begin change them.
+    // A finger on the content, a drag or momentum holds rest off for up to CHROME_SCROLL_HOLD_MAX_MS of stillness. So an
+    // end report that never comes only delays rest. The flags stay: only the end reports or a new begin change them.
     const held = touching || dragging || coasting;
     restTimer = setTimeout(
       () => {
@@ -596,9 +596,9 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
     if (restValueListener === null) {
       restValueListener = scrollY.addListener(() => scheduleRest());
     }
-    // A reading that starts while the scroll rests (part-way) gets its rest too. On the native driver the value's
-    // JavaScript reading moves only while a listener is attached, so after a scroll nobody watched it is stale: read the
-    // native value once and give viewport listeners the real offset first.
+    // A reading that starts while the scroll rests (part-way) gets its rest too. On the native driver, the value's
+    // JavaScript reading moves only while a listener is attached. After a scroll that no listener saw, that reading is
+    // stale. So read the native value once and give it to the viewport listeners first.
     scheduleRest();
     scrollY.stopAnimation(value => {
       if (!Number.isFinite(value) || restListeners.size === 0) {

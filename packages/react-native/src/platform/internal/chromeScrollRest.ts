@@ -8,7 +8,7 @@
  *   `createChromeScroll` registers its rest detector here; any other object has none (no call).
  */
 
-/** How long (ms) the offset stays still, with no drag or momentum, before the scroll is at rest. */
+/** How long (ms) the offset stays still, with no finger on the content, no drag and no momentum, before rest. */
 export const CHROME_SCROLL_REST_MS = 120;
 
 /**
@@ -31,14 +31,13 @@ export function setChromeScrollRest(
 
 /**
  * Calls `listener` each time `source`'s scroll comes to rest: the offset has not moved for `CHROME_SCROLL_REST_MS`, with
- * no finger dragging the scroll view and no momentum (from the drag and momentum reports in the source's
- * `boundsProps`; a scroll view that does not pass them on comes to rest on the pause alone). A drag or momentum holds
- * rest off for at most `CHROME_SCROLL_HOLD_MAX_MS` of stillness, a finger held still that long included; it is still
- * held after that rest until its end report or a new begin. Subscribing reads the offset from the native value once
- * (viewport listeners hear it) and checks for rest, so a reading that starts while the scroll already rests gets a
- * call. A scroll that is not a drag
- * (a focus reveal, a programmatic scroll) comes to rest when it stops. Returns the unsubscribe; a source without a
- * detector (not made by createChromeScroll) never calls.
+ * no finger on the content, no drag and no momentum. The touch, drag and momentum reports in the source's `boundsProps`
+ * tell this; a scroll view that does not pass them on comes to rest on the pause alone. A touch, a drag or momentum
+ * holds rest off for at most `CHROME_SCROLL_HOLD_MAX_MS` of stillness, a finger held still that long included. It is
+ * still held after that rest, until a touch ends, an end report comes or a new begin. Subscribing reads the offset from
+ * the native value once (viewport listeners hear it) and checks for rest. So a reading that starts while the scroll
+ * already rests gets a call. A scroll that is not a drag (a focus reveal, a programmatic scroll) comes to rest when it
+ * stops. Returns the unsubscribe; a source without a detector (not made by createChromeScroll) never calls.
  */
 export function subscribeChromeScrollRest(
   source: object,
