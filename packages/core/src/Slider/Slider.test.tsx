@@ -680,6 +680,173 @@ describe('Slider', () => {
     expect(handleChangeEnd).toHaveBeenCalledWith([0.2, 0.7]);
   });
 
+  /** A range the owner renders from its own state, as FR5 expects. */
+  function FractionalRange({
+    initial,
+    minStepsBetweenThumbs,
+    onChange,
+    onChangeEnd,
+  }: {
+    initial: [number, number];
+    minStepsBetweenThumbs: number;
+    onChange: (value: [number, number]) => void;
+    onChangeEnd: (value: [number, number]) => void;
+  }) {
+    const [value, setValue] = useState<[number, number]>(initial);
+    return (
+      <Slider
+        label="Range"
+        value={value}
+        min={0}
+        max={1}
+        step={0.1}
+        minStepsBetweenThumbs={minStepsBetweenThumbs}
+        onChange={(next: [number, number]) => {
+          onChange(next);
+          setValue(next);
+        }}
+        onChangeEnd={onChangeEnd}
+      />
+    );
+  }
+
+  it('keeps the gap exact with a fractional step, in aria bounds and on keyboard', async () => {
+    const user = userEvent.setup();
+    const handleChange = vi.fn();
+    const handleChangeEnd = vi.fn();
+    render(
+      <FractionalRange
+        initial={[0.4, 0.7]}
+        minStepsBetweenThumbs={2}
+        onChange={handleChange}
+        onChangeEnd={handleChangeEnd}
+      />,
+    );
+    const sliders = screen.getAllByRole('slider');
+    // 0.7 - 2 * 0.1 is 0.49999999999999994 without rounding
+    expect(sliders[0]).toHaveAttribute('aria-valuemax', '0.5');
+    // 0.4 + 2 * 0.1 is 0.6000000000000001 without rounding
+    expect(sliders[1]).toHaveAttribute('aria-valuemin', '0.6');
+    act(() => {
+      sliders[0].focus();
+    });
+    await user.keyboard('{ArrowRight}');
+    expect(handleChange).toHaveBeenCalledWith([0.5, 0.7]);
+    expect(handleChangeEnd).toHaveBeenCalledWith([0.5, 0.7]);
+    expect(sliders[0]).toHaveAttribute('aria-valuenow', '0.5');
+  });
+
+  it('keeps the gap exact with a fractional step when a thumb pushes past it', async () => {
+    const user = userEvent.setup();
+    const handleChange = vi.fn();
+    const handleChangeEnd = vi.fn();
+    render(
+      <FractionalRange
+        initial={[0.1, 0.6]}
+        minStepsBetweenThumbs={2}
+        onChange={handleChange}
+        onChangeEnd={handleChangeEnd}
+      />,
+    );
+    const sliders = screen.getAllByRole('slider');
+    act(() => {
+      sliders[1].focus();
+    });
+    // PageDown asks for 0.6 - 1. The gap holds the thumb at 0.1 + 2 * 0.1,
+    // which is 0.30000000000000004 without rounding.
+    await user.keyboard('{PageDown}');
+    expect(handleChange).toHaveBeenCalledWith([0.1, 0.3]);
+    expect(handleChangeEnd).toHaveBeenCalledWith([0.1, 0.3]);
+  });
+
+  // Guards the snap of a value that passes the gap without landing on it.
+  it('still snaps a keyboard step that passes a fractional gap to the grid', async () => {
+    const user = userEvent.setup();
+    const handleChange = vi.fn();
+    function OffGridMax() {
+      const [value, setValue] = useState<[number, number]>([0.84, 1.03]);
+      return (
+        <Slider
+          label="Range"
+          value={value}
+          min={0}
+          max={1.03}
+          step={0.1}
+          minStepsBetweenThumbs={1}
+          onChange={(next: [number, number]) => {
+            handleChange(next);
+            setValue(next);
+          }}
+        />
+      );
+    }
+    render(<OffGridMax />);
+    const sliders = screen.getAllByRole('slider');
+    act(() => {
+      sliders[0].focus();
+    });
+    // 0.94 snaps to 0.9, which the 0.93 limit allows
+    await user.keyboard('{ArrowRight}');
+    expect(handleChange).toHaveBeenCalledWith([0.9, 1.03]);
+  });
+
+  // Guards against cutting real digits when the precision passes 20.
+  it('keeps a sibling limit below 1e-20 instead of rounding it to 0', () => {
+    render(
+      <Slider
+        label="Range"
+        value={[0, 2 ** -70] as [number, number]}
+        min={0}
+        max={1}
+        step={2 ** -72}
+        minStepsBetweenThumbs={2}
+      />,
+    );
+    const sliders = screen.getAllByRole('slider');
+    expect(sliders[0]).toHaveAttribute('aria-valuemax', String(2 ** -71));
+  });
+
+  it('reports a gap that cancels to zero as 0, not -0', async () => {
+    const user = userEvent.setup();
+    const handleChange = vi.fn();
+    render(
+      <Slider
+        label="Range"
+        value={[-0.5, 0.3] as [number, number]}
+        min={-1}
+        max={1}
+        step={0.1}
+        minStepsBetweenThumbs={3}
+        onChange={handleChange}
+      />,
+    );
+    const sliders = screen.getAllByRole('slider');
+    act(() => {
+      sliders[0].focus();
+    });
+    // 0.3 - 3 * 0.1 is -5.551115123125783e-17 without rounding
+    await user.keyboard('{End}');
+    const [low] = handleChange.mock.calls.at(-1)![0] as [number, number];
+    expect(Object.is(low, 0)).toBe(true);
+  });
+
+  // Guards against rounding the gap onto the step grid.
+  it('keeps the decimals of an off-grid value across a fractional step gap', () => {
+    render(
+      <Slider
+        label="Range"
+        value={[0.25, 0.75] as [number, number]}
+        min={0}
+        max={1}
+        step={0.1}
+        minStepsBetweenThumbs={1}
+      />,
+    );
+    const sliders = screen.getAllByRole('slider');
+    expect(sliders[0]).toHaveAttribute('aria-valuemax', '0.65');
+    expect(sliders[1]).toHaveAttribute('aria-valuemin', '0.35');
+  });
+
   it('End reaches an off-grid max from a non-zero min, and Home still reaches min', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
