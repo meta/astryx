@@ -14,6 +14,7 @@ package org.astryx.platform.focus
 
 import android.content.Context
 import android.os.Build
+import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
 
@@ -26,6 +27,16 @@ internal object AstryxFocusBlock {
   fun block(group: ViewGroup): Boolean {
     group.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
     return releaseFocusInside(group)
+  }
+
+  /** Whether a view group above [view] blocks focus for its descendants, so [view] cannot take the focus. */
+  fun isBlocked(view: View): Boolean {
+    var parent = view.parent
+    while (parent is ViewGroup) {
+      if (parent.descendantFocusability == ViewGroup.FOCUS_BLOCK_DESCENDANTS) return true
+      parent = parent.parent
+    }
+    return false
   }
 
   /** Gives [group]'s descendants focus again, with the rule it had before [block]. */

@@ -18,6 +18,15 @@
   stops. The CommandPalette's empty words keep their polite live region. A Thumbnail that is a press target stays a
   button. iOS is unchanged. No app change is needed.
 
+- **Android: a List row parked off screen is no keyboard stop.** The List recycler parks the slots it does not need
+  far above the content, hidden from assistive technology, and a parked slot keeps the row it last showed. Android's
+  focus search ignores position and the accessibility tree, so a parked row's controls (a photo cell in a grid) stayed
+  in the keyboard focus order. A parked slot is now inert (the platform's inert view): its row takes no keyboard focus
+  and no touch, and it is hidden from assistive technology as before. A slot that shows a row again takes all three
+  back. A key that leaves the list from a live row, the header or the footer (Shift+Tab or Up toward the top, Tab
+  or Down toward the end) goes on to the control outside it, in a page scroll view too: React Native's scroll view
+  offers a parked row in that search, and the list passes it over. No app change is needed.
+
 - **iOS: a Pressable target answers its own assistive activation, outside touch-opening wrappers.** On React Native's
   new architecture, `accessibilityActivate` (VoiceOver's double-tap, Full Keyboard Access's Space) calls only a view's
   `onAccessibilityTap`; without one, UIKit taps the element's centre. Every press target built on the library's
