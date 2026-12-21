@@ -37,8 +37,7 @@ export interface AstryxProviderProps {
   /** Default: the parent provider's theme, else core's default theme. */
   theme?: ThemeDefinition;
   /**
-   * LIBRARY ADDITION: token values laid over `theme` (or the inherited theme) per mode, at runtime: an accent, radii or
-   * any colour (theme/tokenOverrides.ts; `tokenOverridesFromCssVariables` reads core custom-property names).
+   * Token values laid over `theme` (or the inherited theme) per mode, at runtime: an accent, radii or any colour.
    */
   tokens?: ThemeTokenOverrides;
   /** Upstream native-theme data: its icons and its `components` override layer. */
@@ -58,8 +57,8 @@ export interface AstryxProviderProps {
   fonts?: FontRegistry;
   icons?: IconAssetRegistry;
   /**
-   * Test and doc-site only: forces the text scale `scaled()` metrics use instead of reading useWindowDimensions().fontScale,
-   * and multiplies type in `textStyle()` (`typeScale`), compounding with the system size React Native applies; no caps.
+   * Test and doc-site only: forces the text scale the library's metrics use instead of the system font scale, and
+   * multiplies the library's type by it, compounding with the system size React Native applies.
    */
   textScaleOverride?: number;
   children: React.ReactNode;

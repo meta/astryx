@@ -268,6 +268,18 @@
       "reason": "The app's activities as they are created and resumed (Application.registerActivityLifecycleCallbacks): the window stack both hosts live in. No runtime data."
     },
     {
+      "file": "android/src/main/java/org/astryx/platform/focus/AstryxFocusReveal.kt",
+      "symbol": "installed",
+      "scope": "process",
+      "reason": "The window roots whose focus changes it follows (weakly held), so a window gets its one listener once. The listener reads only the views of the window the focus moved in. No runtime data."
+    },
+    {
+      "file": "android/src/main/java/org/astryx/platform/focus/ForwardFocusOrder.kt",
+      "symbol": "installed",
+      "scope": "process",
+      "reason": "The window roots with the key listener on (weakly held keys; the listener reads the root it is called with, and no entry holds a view), each with the stack screens that asked for it (weakly held), so a window gets one listener and loses it, with its entry, when its last screen uninstalls it. No runtime data."
+    },
+    {
       "file": "android/src/main/java/org/astryx/platform/AstryxBackOrder.kt",
       "symbol": "inner",
       "scope": "process",
@@ -620,6 +632,12 @@
       "symbol": "AstryxChromeTintedBarKey",
       "scope": "process",
       "reason": "An associated-object key (its address is the key): a constant, no host's data."
+    },
+    {
+      "file": "ios/navigation/AstryxStackScreenChrome.mm",
+      "symbol": "AstryxChromeSearchFillWrittenKey",
+      "scope": "process",
+      "reason": "An associated-object key (its address is the key): a constant, no host's data. The mark it keys sits on each search field."
     },
     {
       "file": "android/src/navigation/java/org/astryx/platform/navigation/NavigationIcons.kt",
@@ -1329,6 +1347,12 @@
       "symbol": "AstryxHandledTransaction",
       "scope": "process",
       "reason": "The mount transaction being delivered to its observers right now, by address, surface id and number, so that the stack and tabs hosts that all observe one transaction re-report a stale scroll offset once. It holds no runtime data and is compared on all three fields, so a transaction of another host (another runtime's surface) never matches it."
+    },
+    {
+      "file": "ios/scrollView/AstryxScrollOffsetSync.mm",
+      "symbol": "AstryxScrollOffsetScreens",
+      "scope": "process",
+      "reason": "Every stack and tab screen view of every host, held weakly and only read to find, by tag and the very props object its runtime gave it, a scroll view a mount transaction inserted, or updated to a state that is no newer than the one it replaced or keeps its offset, in a tree no window holds yet. It holds no runtime data, and the props match means another runtime's scroll view with the same tag is never reported."
     }
   ]
 }

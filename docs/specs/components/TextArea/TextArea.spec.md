@@ -45,9 +45,10 @@ architecture:
     architecture:component-theming-surface,
     architecture:internationalization,
     architecture:public-component-api,
+    architecture:react-component-runtime/INV16,
   ]
 contributing: []
-system_specs: [spec:AST-085, spec:AST-086, spec:AST-086/FR8]
+system_specs: [spec:AST-085, spec:AST-086, spec:AST-086/FR8, spec:AST-085/FR2]
 ---
 
 # TextArea component contract

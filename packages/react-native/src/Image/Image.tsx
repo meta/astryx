@@ -37,6 +37,7 @@ import {
   useImageStyles,
 } from './Image.styles';
 import {useInspectable} from '../platform/inspect/InspectProvider';
+import {screenReaderElementProps} from '../internal/screenReaderElement';
 
 export type ImageProps = ImageCoreProps & RNBaseProps;
 
@@ -147,7 +148,7 @@ export function Image({
         importantForAccessibility: 'no-hide-descendants' as const,
       }
     : {
-        accessible: true,
+        ...screenReaderElementProps(),
         accessibilityRole: 'image' as const,
         accessibilityLabel: alt,
         accessibilityState: {busy: phase === 'loading'},

@@ -25,7 +25,7 @@
  * trigger works again; the next open imports it again.
  *
  * No wrapper renders on the server or in the render that hydrates server
- * HTML (spec:AST-013 FR9): a lazy component that has not loaded yet would
+ * HTML: a lazy component that has not loaded yet would
  * leave server markup incomplete and abort hydration. The closed sheet has no
  * visible markup, so it first renders right after hydration.
  */

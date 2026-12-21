@@ -11,6 +11,7 @@ approved_at: 2026-08-30
 owners: [cixzhang, imdreamrunner]
 applies_to:
   [
+    packages/core/src/Popover/Popover.tsx,
     packages/core/src/theme/Theme.tsx,
     packages/core/src/theme/MediaTheme.tsx,
     packages/core/src/theme/useTheme.ts,

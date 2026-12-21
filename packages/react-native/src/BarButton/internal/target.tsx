@@ -131,7 +131,7 @@ export function BarTarget({
       renderTrigger={trigger =>
         pressable(
           trigger.onClick,
-          trigger.isExpanded,
+          trigger['aria-expanded'],
           id !== undefined ? `${id}-trigger` : undefined,
         )
       }

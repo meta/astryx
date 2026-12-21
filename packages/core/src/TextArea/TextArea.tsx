@@ -460,9 +460,9 @@ export function TextArea({
     containerStyle,
   });
   const size = useSize(sizeProp, 'md');
-  // One presence check for the start icon's slot and its padding
-  // (`architecture:react-component-runtime` INV16), on the value the caller
-  // passed: an icon component counts as present, as any non-empty value does.
+  // One presence check for the start icon's slot and its padding, on the value
+  // the caller passed: an icon component counts as present, as any non-empty
+  // value does.
   const hasStartIcon = isRenderable(startIcon as ReactNode);
   const t = useComponentTranslator();
   const isEffectivelyRequired = useResolvedRequired({isRequired, isOptional});
@@ -491,8 +491,8 @@ export function TextArea({
   // disabled attribute. The field is made read-only so it can't be typed into,
   // and value mutation is blocked by the isDisabled guard in handleChange.
   const showsDisabledMessage = isDisabled && !!disabledMessage;
-  // A disabled field keeps its tab stop but, like a natively disabled one,
-  // runs no caller event handler other than focus and blur.
+  // A disabled field keeps its tab stop but, like a natively disabled one, runs
+  // no caller event handler other than focus and blur.
   const fieldProps = withholdCallerHandlers(rest, isDisabled);
   const disabledMessageTooltip = useTooltip({
     placement: 'above',
