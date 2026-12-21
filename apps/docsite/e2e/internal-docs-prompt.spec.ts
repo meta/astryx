@@ -62,10 +62,14 @@ async function routeOn(
 }
 
 // Every route handler of this spec settles before the page closes, so none
-// answers into a closed page. Network idle is not that signal: when a probe
-// frame loads after the page went idle, Playwright can lose its idle timer,
-// and then idle never comes.
-test.afterEach(async () => {
+// answers into a closed page. The route added here runs before the spec's own
+// routes, so a request the page sends from now on (the idle-time search
+// warm-up, for example) is aborted and starts no handler that outlives the
+// test. Network idle is not the signal for this: when a probe frame loads
+// after the page went idle, Playwright can lose its idle timer, and then idle
+// never comes.
+test.afterEach(async ({page}) => {
+  await page.route('**', route => route.abort().catch(() => {}));
   while (routeWork.size > 0) {
     await Promise.allSettled(routeWork);
   }
