@@ -100,6 +100,22 @@ const subscribeToNothing = () => () => {};
 const notCompactTouch = () => false;
 
 /**
+ * On a compact touch screen, a first tap opens the sheet, so the sheet loads
+ * once the page goes idle after mount and that tap does not wait for it. The
+ * trigger attaches after mount, never in the server or hydrating render. A
+ * failed idle load is silent: the next intent asks again.
+ * @returns a function that cancels the idle load
+ */
+function startSheetLoadWhenIdle(startSheetLoad: () => void): () => void {
+  if (typeof window.requestIdleCallback === 'function') {
+    const handle = window.requestIdleCallback(startSheetLoad, {timeout: 5000});
+    return () => window.cancelIdleCallback(handle);
+  }
+  const handle = window.setTimeout(startSheetLoad, 1);
+  return () => window.clearTimeout(handle);
+}
+
+/**
  * The surface `presentation` resolves to now. `adaptive` takes the sheet on a
  * compact screen with a coarse pointer, compact as the active theme defines it
  * (narrower than its `md` point or shorter than 500). Only an adaptive popover
@@ -776,13 +792,26 @@ export function Popover({
       trigger.addEventListener('pointerenter', startOnPointerEnter);
       trigger.addEventListener('pointerdown', startSheetLoad);
       trigger.addEventListener('focus', startSheetLoad);
+      // An adaptive popover resolves to the sheet only on a compact touch
+      // screen; a forced sheet checks the screen here.
+      const isSheetOnCompactTouch =
+        resolvedPresentation === 'bottom-sheet' &&
+        (presentation === 'adaptive' ||
+          matchesMediaQuery(
+            window,
+            DEFAULT_COMPACT_DEFINITION.coarsePointerQuery,
+          ));
+      const cancelIdleLoad = isSheetOnCompactTouch
+        ? startSheetLoadWhenIdle(startSheetLoad)
+        : () => {};
       return () => {
+        cancelIdleLoad();
         trigger.removeEventListener('pointerenter', startOnPointerEnter);
         trigger.removeEventListener('pointerdown', startSheetLoad);
         trigger.removeEventListener('focus', startSheetLoad);
       };
     },
-    [startSheetLoad],
+    [presentation, resolvedPresentation, startSheetLoad],
   );
   const isAnySurfaceOpen = popover.isOpen || isSheetOpen;
   const sheetId = `${popover.id}-sheet`;

@@ -105,6 +105,8 @@ import {
   useAdaptivePresentation,
   type AdaptivePresentation,
 } from '../hooks/useAdaptivePresentation';
+import {matchesMediaQuery} from '../utils/coarsePointer';
+import {useCompactDefinition} from '../utils/touchPresentation';
 // Loaded on demand: only the bottom-sheet presentation renders the sheet.
 import {
   MenuBottomSheet,
@@ -601,6 +603,21 @@ function resolveCustomTriggerMenuName(
     : triggerName;
 }
 
+/**
+ * On a compact touch screen, a first tap opens the sheet, so the sheet loads
+ * once the page goes idle after mount and that tap does not wait for it. A
+ * failed idle load is silent: the next intent asks again.
+ * @returns a function that cancels the idle load
+ */
+function startSheetLoadWhenIdle(startSheetLoad: () => void): () => void {
+  if (typeof window.requestIdleCallback === 'function') {
+    const handle = window.requestIdleCallback(startSheetLoad, {timeout: 5000});
+    return () => window.cancelIdleCallback(handle);
+  }
+  const handle = window.setTimeout(startSheetLoad, 1);
+  return () => window.clearTimeout(handle);
+}
+
 function DropdownMenuBottomSheet({
   button: buttonFromProps,
   renderTrigger,
@@ -629,12 +646,7 @@ function DropdownMenuBottomSheet({
   // The trigger, where focus returns after the sheet closes, carries the
   // modality tracking for its document.
   const modality = useInteractionModalityTracking();
-  // The caller's `button.ref` rides along with the sheet's own trigger ref.
-  const triggerRef = useMergedRefs<HTMLButtonElement>(
-    buttonRef as React.Ref<HTMLButtonElement>,
-    modality.ref,
-    button.ref,
-  );
+
   const triggerId = useId();
   const sheetId = useId();
   const actionListRef = useRef<HTMLDivElement>(null);
@@ -677,7 +689,27 @@ function DropdownMenuBottomSheet({
     setHasSheetIntent(true);
     void preloadMenuBottomSheetActionList();
   }, []);
-  // The control's name is only readable from the DOM once it is rendered.
+  // The trigger attaches after mount, never in the server or hydrating
+  // render, so the idle load starts from its ref.
+  const compactTouchQuery = useCompactDefinition().coarsePointerQuery;
+  const cancelIdleSheetLoadRef = useRef<(() => void) | null>(null);
+  const startSheetLoadWhenTriggerIdle = useCallback(
+    (trigger: HTMLElement | null) => {
+      cancelIdleSheetLoadRef.current?.();
+      cancelIdleSheetLoadRef.current =
+        trigger != null && matchesMediaQuery(window, compactTouchQuery)
+          ? startSheetLoadWhenIdle(startSheetLoad)
+          : null;
+    },
+    [compactTouchQuery, startSheetLoad],
+  );
+  // The caller's `button.ref` rides along with the sheet's own trigger ref.
+  const triggerRef = useMergedRefs<HTMLButtonElement>(
+    buttonRef as React.Ref<HTMLButtonElement>,
+    modality.ref,
+    button.ref,
+    startSheetLoadWhenTriggerIdle,
+  ); // The control's name is only readable from the DOM once it is rendered.
   const [triggerName, setTriggerName] = useState<string | undefined>(undefined);
   useIsomorphicLayoutEffect(() => {
     if (renderTrigger != null && isOpen) {
@@ -868,6 +900,7 @@ function DropdownMenuBottomSheet({
     (el: HTMLElement | null) => {
       buttonRef.current = el;
       sheetModalityRef(el);
+      startSheetLoadWhenTriggerIdle(el);
       stopSheetHoverRef.current?.();
       stopSheetHoverRef.current = null;
       if (el != null) {
@@ -881,7 +914,7 @@ function DropdownMenuBottomSheet({
           el.removeEventListener('pointerenter', startOnPointerEnter);
       }
     },
-    [sheetModalityRef, startSheetLoad],
+    [sheetModalityRef, startSheetLoad, startSheetLoadWhenTriggerIdle],
   );
   return (
     <>

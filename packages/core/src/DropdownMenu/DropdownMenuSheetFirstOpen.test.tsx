@@ -13,7 +13,7 @@
  * @position Testing for DropdownMenu.tsx and lazyMenuBottomSheet.ts
  */
 
-import {act, fireEvent, render, screen} from '@testing-library/react';
+import {act, cleanup, fireEvent, render, screen} from '@testing-library/react';
 import {beforeEach, expect, it, vi} from 'vitest';
 import type * as DropdownMenuModule from './DropdownMenu';
 
@@ -148,4 +148,69 @@ it('requests them when a mouse enters a caller-rendered trigger', async () => {
   expect(requests).toEqual({sheet: 0, rows: 0});
   fireEvent.pointerEnter(trigger, {pointerType: 'mouse'});
   await expectBothRequested();
+});
+
+/** Makes the screen a compact touch screen, or not, and runs idle work on call. */
+function stubScreen(isCompactTouch: boolean) {
+  const idle: (() => void)[] = [];
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn((query: string) => ({
+      matches: isCompactTouch,
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })),
+  );
+  vi.stubGlobal('requestIdleCallback', (callback: () => void) => {
+    idle.push(callback);
+    return idle.length;
+  });
+  vi.stubGlobal('cancelIdleCallback', () => {});
+  return {
+    runIdle: () => {
+      act(() => {
+        idle.splice(0).forEach(callback => callback());
+      });
+    },
+  };
+}
+
+it('requests them once the page goes idle on a compact touch screen', async () => {
+  const screenStub = stubScreen(true);
+  try {
+    render(
+      <DropdownMenu
+        button={{label: 'Project actions'}}
+        presentation="adaptive"
+        items={[{label: 'Edit project'}, {label: 'Archive'}]}
+      />,
+    );
+    await nextTask();
+    expect(requests).toEqual({sheet: 0, rows: 0});
+    screenStub.runIdle();
+    await expectBothRequested();
+  } finally {
+    // Unmount first: the unmount cancels the idle load through the stubs.
+    cleanup();
+    vi.unstubAllGlobals();
+  }
+});
+
+it('requests nothing when the page goes idle on a desktop', async () => {
+  const screenStub = stubScreen(false);
+  try {
+    renderMenu();
+    screenStub.runIdle();
+    await nextTask();
+    expect(requests).toEqual({sheet: 0, rows: 0});
+  } finally {
+    // Unmount first: the unmount cancels the idle load through the stubs.
+    cleanup();
+    vi.unstubAllGlobals();
+  }
 });

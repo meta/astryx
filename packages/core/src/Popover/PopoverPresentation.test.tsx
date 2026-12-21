@@ -233,14 +233,26 @@ describe('Popover presentation', () => {
     },
   );
 
-  it('reads the compact-touch query only for an adaptive popover', async () => {
+  it('subscribes to the compact-touch query only for an adaptive popover', async () => {
+    // A forced sheet reads the query once, as its trigger attaches, to
+    // schedule its idle load; it never subscribes.
+    const compactQuerySubscriptions = () => {
+      const media = vi.mocked(window.matchMedia).mock;
+      return media.results.filter(
+        (result, index) =>
+          media.calls[index][0] === COMPACT_TOUCH_QUERY &&
+          vi.mocked(result.value.addEventListener).mock.calls.length > 0,
+      ).length;
+    };
     const {unmount} = render(<Filters />);
     await tapTrigger();
-    render(<Filters presentation="bottom-sheet" />);
     expect(compactQueryReads()).toBe(0);
     unmount();
+    const sheet = render(<Filters presentation="bottom-sheet" />);
+    expect(compactQuerySubscriptions()).toBe(0);
+    sheet.unmount();
     render(<Filters presentation="adaptive" />);
-    expect(compactQueryReads()).toBeGreaterThan(0);
+    expect(compactQuerySubscriptions()).toBeGreaterThan(0);
   });
 
   it('takes compact from the compact definition: a short landscape phone gets the sheet', async () => {

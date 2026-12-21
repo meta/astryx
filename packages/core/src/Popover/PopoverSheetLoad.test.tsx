@@ -13,7 +13,7 @@
  */
 
 import {useRef, type RefObject} from 'react';
-import {act, fireEvent, render, screen} from '@testing-library/react';
+import {act, cleanup, fireEvent, render, screen} from '@testing-library/react';
 import {beforeEach, expect, it, vi} from 'vitest';
 import type * as PopoverModule from './Popover';
 import type * as ButtonModule from '../Button/Button';
@@ -168,4 +168,70 @@ it('keeps a render-prop trigger\u2019s aria-controls naming an element in the do
     },
     {timeout: 30_000},
   );
+});
+
+/** Makes the screen a compact touch screen, or not, and runs idle work on call. */
+function stubScreen(isCompactTouch: boolean) {
+  const idle: (() => void)[] = [];
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn((query: string) => ({
+      matches: isCompactTouch,
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })),
+  );
+  vi.stubGlobal('requestIdleCallback', (callback: () => void) => {
+    idle.push(callback);
+    return idle.length;
+  });
+  vi.stubGlobal('cancelIdleCallback', () => {});
+  return {
+    runIdle: () => {
+      act(() => {
+        idle.splice(0).forEach(callback => callback());
+      });
+    },
+  };
+}
+
+it('requests the sheet once the page goes idle on a compact touch screen', async () => {
+  const screenStub = stubScreen(true);
+  try {
+    render(
+      <Popover
+        label="Filters"
+        presentation="adaptive"
+        content={<button type="button">Apply</button>}>
+        <Button label="Filter" />
+      </Popover>,
+    );
+    await nextTask();
+    expect(requests.sheet).toBe(0);
+    screenStub.runIdle();
+    await expectSheetRequested();
+  } finally {
+    // Unmount first: the unmount cancels the idle load through the stubs.
+    cleanup();
+    vi.unstubAllGlobals();
+  }
+});
+
+it('requests no sheet when the page goes idle on a desktop', async () => {
+  const screenStub = stubScreen(false);
+  try {
+    renderPopover();
+    screenStub.runIdle();
+    await nextTask();
+    expect(requests.sheet).toBe(0);
+  } finally {
+    // Unmount first: the unmount cancels the idle load through the stubs.
+    cleanup();
+    vi.unstubAllGlobals();
+  }
 });
