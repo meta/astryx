@@ -12,7 +12,7 @@
 # points the app's link at the copy for the run, and puts the link back afterwards (also on failure or a signal). The
 # Kotlin under test is this tree's, and the app's own install is left as it was.
 #
-# Gradle runs with no lasting daemon and in-process Kotlin (nothing outlives the run) and no build cache (a cached Test
+# Every capability links for the run, so each one's tests build. Gradle runs with no lasting daemon and in-process Kotlin (nothing outlives the run) and no build cache (a cached Test
 # task never replays a stale pass: the public-API test reads files Gradle doesn't see as inputs). The JUnit XML is
 # summed into one line:
 #
@@ -73,11 +73,18 @@ fi
 
 # The module's Gradle project name is React Native autolinking's: the package name without its @, / as _.
 mod=${pkg#@}; mod=$(printf '%s' "$mod" | tr / _)
+# Every capability links (platform/declarations: all but the reserved and the core-linked ones), so each one's sources
+# and tests build whatever the host app opted in to.
+caps=$(node -e '
+const fs = require("fs"), dir = "platform/declarations";
+const names = fs.readdirSync(dir).filter(f => f.endsWith(".json") && !["schema.json", "index.json", "core.json"].includes(f));
+console.log(names.filter(f => !["reserved", "core"].includes(JSON.parse(fs.readFileSync(`${dir}/${f}`, "utf8")).status)).map(f => f.slice(0, -5)).sort().join(","));
+') || { echo "android-jvm-tests: FAIL (reading platform/declarations)"; exit 1; }
 results=$under/platform/android/build/test-results/testDebugUnitTest
 rm -rf "$results"
 rc=0
 # shellcheck disable=SC2086  # ASTRYX_GRADLE_ARGS is a list of Gradle arguments
-(cd "$app/android" && sh ./gradlew --no-daemon --no-build-cache --console=plain -Pkotlin.compiler.execution.strategy=in-process ${ASTRYX_GRADLE_ARGS:-} ":$mod:testDebugUnitTest") || rc=$?
+(cd "$app/android" && sh ./gradlew --no-daemon --no-build-cache --console=plain -Pkotlin.compiler.execution.strategy=in-process "-PastryxCapabilities=$caps" ${ASTRYX_GRADLE_ARGS:-} ":$mod:testDebugUnitTest") || rc=$?
 if [ -n "${ASTRYX_JVM_REPORT:-}" ]; then
   mkdir -p "$ASTRYX_JVM_REPORT"
   cp -R "$results" "$ASTRYX_JVM_REPORT/xml" 2>/dev/null
