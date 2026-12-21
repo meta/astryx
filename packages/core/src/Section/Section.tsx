@@ -38,6 +38,10 @@ import {
 import type {SizeValue, SpacingStep} from '../utils/types';
 import {mergeProps} from '../utils/mergeProps';
 import {themeProps} from '../utils/themeProps';
+import {
+  sectionBleedReaderProps,
+  sectionBleedReaderStyles,
+} from '../privateAttributes/sectionBleed.stylex';
 import type {SectionVariantMap} from './index';
 
 /**
@@ -65,16 +69,6 @@ const nestedStyles = stylex.create({
     // Escape horizontal padding using directional vars with shorthand fallback
     marginInlineStart: 'calc(-1 * var(--container-padding-inline-start, 0px))',
     marginInlineEnd: 'calc(-1 * var(--container-padding-inline-end, 0px))',
-    // Escape top padding only if first child
-    marginTop: {
-      default: null,
-      ':first-child': 'calc(-1 * var(--container-padding-block-start, 0px))',
-    },
-    // Escape bottom padding only if last child
-    marginBottom: {
-      default: null,
-      ':last-child': 'calc(-1 * var(--container-padding-block-end, 0px))',
-    },
   },
   // Inner wrapper resets container padding for descendants
   inner: {
@@ -295,6 +289,7 @@ export function Section({
   const fillsMinHeight = minHeight != null;
   const outerStylex = stylex.props(
     nestedStyles.outer,
+    sectionBleedReaderStyles.outer,
     fillsMinHeight && minHeightFillStyles.outer,
     dynamicStyles.sizing(
       width ?? null,
@@ -317,6 +312,7 @@ export function Section({
           ? {...outerStylex.style, ...style}
           : style || outerStylex.style
       }
+      {...sectionBleedReaderProps}
       {...props}>
       <div
         {...mergeProps(

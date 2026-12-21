@@ -43,6 +43,7 @@
 import * as stylex from '@stylexjs/stylex';
 import {spacingVars} from '../theme/tokens.stylex';
 import {containerBlockBleedStyles} from './containerBlockBleed.stylex';
+import {sectionBleedPublishStyles} from '../privateAttributes/sectionBleed.stylex';
 
 /**
  * Spacing token keys for padding props.
@@ -616,6 +617,7 @@ export function container({
       defaults.layoutPaddingInnerY,
       maxHeightStyle,
       containerBlockBleedStyles.publish,
+      sectionBleedPublishStyles.publish,
     ] as const;
   }
 
@@ -631,5 +633,6 @@ export function container({
     paddingInnerYStyles[innerY],
     maxHeightStyle,
     containerBlockBleedStyles.publish,
+    sectionBleedPublishStyles.publish,
   ] as const;
 }

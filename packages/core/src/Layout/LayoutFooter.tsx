@@ -33,6 +33,7 @@ import {
   containerPaddingBlockEndVarStyles,
 } from './padding.stylex';
 import {containerBlockBleedStyles} from './containerBlockBleed.stylex';
+import {sectionBleedPublishStyles} from '../privateAttributes/sectionBleed.stylex';
 
 const styles = stylex.create({
   // Outer shell: owns border/divider and sizing. No padding — that lives on inner.
@@ -185,6 +186,7 @@ export function LayoutFooter({
           padding != null && containerPaddingBlockStartVarStyles[padding],
           padding != null && containerPaddingBlockEndVarStyles[padding],
           containerBlockBleedStyles.publish,
+          sectionBleedPublishStyles.publish,
         )}>
         {children}
       </div>

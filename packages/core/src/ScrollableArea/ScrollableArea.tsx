@@ -33,6 +33,7 @@ import {
   containerPaddingBlockEndVarStyles,
 } from '../Layout/padding.stylex';
 import {containerBlockBleedStyles} from '../Layout/containerBlockBleed.stylex';
+import {sectionBleedPublishStyles} from '../privateAttributes/sectionBleed.stylex';
 import type {SizeValue, SpacingStep} from '../utils/types';
 import {
   useScrollableArea,
@@ -252,6 +253,7 @@ export function ScrollableArea({
             paddingBlockEnd != null &&
               containerPaddingBlockEndVarStyles[paddingBlockEnd],
             containerBlockBleedStyles.publish,
+            sectionBleedPublishStyles.publish,
           ),
         })}>
         {children}

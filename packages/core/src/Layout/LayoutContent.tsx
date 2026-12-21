@@ -35,6 +35,7 @@ import {
   containerPaddingBlockEndVarStyles,
 } from './padding.stylex';
 import {containerBlockBleedStyles} from './containerBlockBleed.stylex';
+import {sectionBleedPublishStyles} from '../privateAttributes/sectionBleed.stylex';
 
 const styles = stylex.create({
   content: {
@@ -240,6 +241,7 @@ export function LayoutContent({
             !isZeroPadding &&
             styles.constrainedSingleEndPanel,
           containerBlockBleedStyles.publish,
+          sectionBleedPublishStyles.publish,
           xstyle,
         ),
         className,

@@ -49,6 +49,7 @@ import {
   containerPaddingBlockEndVarStyles,
 } from './padding.stylex';
 import {containerBlockBleedStyles} from './containerBlockBleed.stylex';
+import {sectionBleedPublishStyles} from '../privateAttributes/sectionBleed.stylex';
 
 const styles = stylex.create({
   panel: {
@@ -398,6 +399,7 @@ export function LayoutPanel({
           shouldCollapseSpacing && collapseStyle,
           isZeroWidth && styles.zeroWidth,
           containerBlockBleedStyles.publish,
+          sectionBleedPublishStyles.publish,
           xstyle,
         ),
         className,
