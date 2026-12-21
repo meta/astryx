@@ -1292,11 +1292,13 @@ jobs:
             [ "$BROWSER" = false ] && [ "$BROWSER_RESULT" = skipped ] || exit 1
           fi
 
-  # A scoped pull request's UI test list, built once for every test-ui leg:
-  # the tests Vitest's module graph relates to the diff (`--changed`), and
-  # the tests no module graph relates to it (fs-guard-tests.mjs). Each leg
-  # used to build the same list itself, about 1:30 a leg. It starts with the
-  # legs' own scope and admission; a run that is not scoped lists nothing.
+  # Decides once, for every test-ui leg, what the legs run (`mode`): `list`,
+  # a scoped pull request's UI test list, which it builds here once: the
+  # tests Vitest's module graph relates to the diff (`--changed`), and the
+  # tests no module graph relates to it (fs-guard-tests.mjs); `lab`, a
+  # Lab-only change's Lab tests and source-reading guards; or `full`, every
+  # UI test. Each leg used to decide and build the list itself, about 1:30 a
+  # leg. It starts with the legs, behind the same admission.
   ui-test-list:
     needs: [admission, heavy-ci]
     if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (needs.admission.result == 'success' && (github.event_name != 'workflow_dispatch'))) }}
@@ -1306,7 +1308,7 @@ jobs:
       contents: read
       pull-requests: read
     outputs:
-      listed: ${{ steps.listed.outputs.run }}
+      mode: ${{ steps.mode.outputs.mode }}
     steps:
       - *check-out-the-scope-action
       - *clear-the-first-try-s-folder
@@ -1316,20 +1318,30 @@ jobs:
         id: scope
         uses: ./.test-scope/.github/actions/test-scope
 
-      # Whether this run's UI tests follow its diff: the legs' scoped
-      # branch, outside the Lab-only run. Every step below and each leg's
-      # download read this one decision.
-      - name: Decide whether the run lists its UI tests
-        id: listed
+      # What every leg runs: the list for a scoped pull request, the Lab
+      # tests for a Lab-only change, otherwise every UI test. Every step below
+      # and every leg read this one decision.
+      - name: Decide what the UI legs run
+        id: mode
         env:
           LISTED: ${{ github.event_name == 'pull_request' && steps.scope.outputs.vitest_full_suite == 'false' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' }}
-        run: echo "run=$LISTED" >> "$GITHUB_OUTPUT"
+          LAB: ${{ steps.scope.outputs.lab_only == 'true' }}
+        run: |
+          if [ "$LISTED" = true ]; then
+            mode=list
+          elif [ "$LAB" = true ]; then
+            mode=lab
+          else
+            mode=full
+          fi
+          echo "The UI legs run: $mode."
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
 
       # Two commits: a pull request's merge commit and its base parent, the
       # diff the list follows.
       - name: Check out the repository
         id: checkout_3
-        if: steps.listed.outputs.run == 'true'
+        if: steps.mode.outputs.mode == 'list'
         uses: actions/checkout@v7
         timeout-minutes: 5
         continue-on-error: true
@@ -1341,7 +1353,7 @@ jobs:
         run: bash -c "$CLEAR_FIRST_TRY" - . || true
       - name: Check out the repository (second try)
         id: checkout_3_again
-        if: (steps.listed.outputs.run == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped'
+        if: (steps.mode.outputs.mode == 'list') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped'
         uses: actions/checkout@v7
         timeout-minutes: 5
         continue-on-error: true
@@ -1349,18 +1361,18 @@ jobs:
           fetch-depth: 2
 
       - name: Stop when the checkout failed twice
-        if: (steps.listed.outputs.run == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped' && steps.checkout_3_again.outcome != 'success'
+        if: (steps.mode.outputs.mode == 'list') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped' && steps.checkout_3_again.outcome != 'success'
         run: |
           echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
 
       - uses: ./.github/actions/setup
-        if: steps.listed.outputs.run == 'true'
+        if: steps.mode.outputs.mode == 'list'
 
       # The lists go through files so a failing lister fails the step.
       # Vitest walks the module graph once, for the list.
       - name: List the UI tests a scoped change runs
-        if: steps.listed.outputs.run == 'true'
+        if: steps.mode.outputs.mode == 'list'
         run: |
           .github/scripts/run-named.sh "List the tests the change reaches" -- pnpm exec vitest list --project ui --changed=HEAD^1 --filesOnly --passWithNoTests --json="$RUNNER_TEMP/reached.json"
           .github/scripts/run-named.sh "List the tests to run" --stdout "$RUNNER_TEMP/ui-tests.txt" -- node .github/scripts/fs-guard-tests.mjs --changed HEAD^1 --reached "$RUNNER_TEMP/reached.json"
@@ -1369,7 +1381,7 @@ jobs:
       # Kept for thirty days, the time GitHub allows a re-run: a re-run of a
       # failed leg downloads this list.
       - name: Upload the UI test list
-        if: steps.listed.outputs.run == 'true'
+        if: steps.mode.outputs.mode == 'list'
         uses: actions/upload-artifact@v7
         with:
           name: ui-test-list
@@ -1581,7 +1593,7 @@ jobs:
       # The list ui-test-list built for a scoped pull request, the same for
       # every leg.
       - name: Download the UI test list
-        if: needs.ui-test-list.outputs.listed == 'true'
+        if: needs.ui-test-list.outputs.mode == 'list'
         uses: actions/download-artifact@v8
         with:
           name: ui-test-list
@@ -1595,14 +1607,11 @@ jobs:
       # Anything else runs every test.
       - name: Run this shard of the UI tests
         env:
-          # ui-test-list decides once, for every leg, whether the legs run its
-          # list: each leg runs its share of that list, or every leg runs as a
-          # run that is not scoped does. A leg never mixes the two, so no file
-          # runs in no leg.
-          SCOPED: ${{ needs.ui-test-list.outputs.listed == 'true' }}
-          # Each leg's own scope, which a leg compares with that decision to
-          # warn when they disagree.
-          LIST_BUILT: ${{ needs.ui-test-list.outputs.listed }}
+          # ui-test-list decides once, for every leg, what the legs run: the
+          # list, the Lab tests or every UI test. Every leg follows it, so no
+          # leg mixes two modes. Each leg's own scope (LEG_SCOPED, LAB_ONLY)
+          # only decides whether the leg warns that it disagrees.
+          MODE: ${{ needs.ui-test-list.outputs.mode }}
           LEG_SCOPED: ${{ github.event_name == 'pull_request' && steps.scope.outputs.vitest_full_suite == 'false' }}
           LAB_ONLY: ${{ steps.scope.outputs.lab_only }}
           # Leg 1 also runs the checks above and the isolated benchmark below:
@@ -1611,15 +1620,14 @@ jobs:
           # leg reads the same value, so all legs split the files the same way.
           VITEST_UI_FIRST_LEG_RESERVE_SECONDS: 420
         run: |
-          if [ "$SCOPED" = true ]; then
-            # Fail open, but loud: a leg whose own scope disagrees with
-            # ui-test-list's decision follows the list, as every leg does,
-            # and says so, once.
-            if [ "$LEG_SCOPED" != true ]; then
-              echo "::warning title=UI tests follow the list::This leg's own scope fell back to the full suite, but ui-test-list built a list, so this leg runs its share of that list, as every leg does. Check this leg's scope step."
-            fi
-            if [ "$LEG_SCOPED" = true ] && [ "$LAB_ONLY" = true ]; then
-              echo "::warning title=UI tests follow the list::This leg's own scope says Lab-only, but ui-test-list built a list, so this leg runs its share of that list, as every leg does. Check this leg's scope step."
+          # Fail open, but loud: a leg whose own scope disagrees with
+          # ui-test-list's mode follows the mode, as every leg does, and says
+          # so, once.
+          if [ "$MODE" = list ]; then
+            if [ "$LAB_ONLY" = true ]; then
+              echo "::warning title=UI legs follow ui-test-list::This leg's own scope says Lab-only, but ui-test-list decided the list, so this leg runs its share of that list, as every leg does. Check this leg's scope step."
+            elif [ "$LEG_SCOPED" != true ]; then
+              echo "::warning title=UI legs follow ui-test-list::This leg's own scope fell back to the full suite, but ui-test-list decided the list, so this leg runs its share of that list, as every leg does. Check this leg's scope step."
             fi
             # One run covers the tests the change reaches and the tests no
             # module graph relates to it: guards that read sources, and tests
@@ -1633,7 +1641,10 @@ jobs:
             if [ "${#TESTS[@]}" -gt 0 ]; then
               .github/scripts/run-named.sh "Tests the change reaches and tests that read source files" -- pnpm exec vitest run --project ui --passWithNoTests --shard=${{ matrix.shard }}/${{ strategy.job-total }} "${TESTS[@]}"
             fi
-          elif [ "$LAB_ONLY" = true ]; then
+          elif [ "$MODE" = lab ]; then
+            if [ "$LAB_ONLY" != true ]; then
+              echo "::warning title=UI legs follow ui-test-list::This leg's own scope is not Lab-only, but ui-test-list decided Lab-only, so this leg runs its share of the Lab tests, as every leg does. Check this leg's scope step."
+            fi
             # A change only to the Lab package runs every Lab test across the
             # same legs, and the guards below as any scoped run does
             # (spec:AST-030 FR26).
@@ -1648,10 +1659,11 @@ jobs:
               .github/scripts/run-named.sh "Tests that read source files" -- pnpm test:ui --passWithNoTests --shard=${{ matrix.shard }}/${{ strategy.job-total }} "${GUARDS[@]}"
             fi
           else
-            # Fail open, but loud: when ui-test-list built no list while this
-            # leg's scope is scoped, every leg runs every test, and says why.
-            if [ "$LEG_SCOPED" = true ]; then
-              echo "::warning title=UI tests not scoped::ui-test-list built no list (listed: '${LIST_BUILT}') while this leg's scope is scoped, so every leg runs every UI test. Check ui-test-list's scope and list steps."
+            # ui-test-list decided the full suite, or gave no mode.
+            if [ "$LAB_ONLY" = true ]; then
+              echo "::warning title=UI legs follow ui-test-list::This leg's own scope says Lab-only, but ui-test-list decided the full suite (mode: '${MODE}'), so every leg runs every UI test. Check ui-test-list's scope step."
+            elif [ "$LEG_SCOPED" = true ]; then
+              echo "::warning title=UI legs follow ui-test-list::This leg's own scope is scoped, but ui-test-list decided the full suite (mode: '${MODE}'), so every leg runs every UI test. Check ui-test-list's scope and list steps."
             fi
             pnpm test:ui --shard=${{ matrix.shard }}/${{ strategy.job-total }}
           fi

@@ -198,15 +198,14 @@ describe.each(Object.entries(WORKFLOWS))(
       if (graphScoped) {
         expect(share.run.trim()).toBe(
           [
-            'if [ "$SCOPED" = true ]; then',
-            '  # Fail open, but loud: a leg whose own scope disagrees with',
-            "  # ui-test-list's decision follows the list, as every leg does,",
-            '  # and says so, once.',
-            '  if [ "$LEG_SCOPED" != true ]; then',
-            `    echo "::warning title=UI tests follow the list::This leg's own scope fell back to the full suite, but ui-test-list built a list, so this leg runs its share of that list, as every leg does. Check this leg's scope step."`,
-            '  fi',
-            '  if [ "$LEG_SCOPED" = true ] && [ "$LAB_ONLY" = true ]; then',
-            `    echo "::warning title=UI tests follow the list::This leg's own scope says Lab-only, but ui-test-list built a list, so this leg runs its share of that list, as every leg does. Check this leg's scope step."`,
+            '# Fail open, but loud: a leg whose own scope disagrees with',
+            "# ui-test-list's mode follows the mode, as every leg does, and says",
+            '# so, once.',
+            'if [ "$MODE" = list ]; then',
+            '  if [ "$LAB_ONLY" = true ]; then',
+            `    echo "::warning title=UI legs follow ui-test-list::This leg's own scope says Lab-only, but ui-test-list decided the list, so this leg runs its share of that list, as every leg does. Check this leg's scope step."`,
+            '  elif [ "$LEG_SCOPED" != true ]; then',
+            `    echo "::warning title=UI legs follow ui-test-list::This leg's own scope fell back to the full suite, but ui-test-list decided the list, so this leg runs its share of that list, as every leg does. Check this leg's scope step."`,
             '  fi',
             '  # One run covers the tests the change reaches and the tests no',
             '  # module graph relates to it: guards that read sources, and tests',
@@ -220,7 +219,10 @@ describe.each(Object.entries(WORKFLOWS))(
             '  if [ "${#TESTS[@]}" -gt 0 ]; then',
             `    .github/scripts/run-named.sh "Tests the change reaches and tests that read source files" -- pnpm exec vitest run --project ui --passWithNoTests ${SHARD_ARG} "\${TESTS[@]}"`,
             '  fi',
-            'elif [ "$LAB_ONLY" = true ]; then',
+            'elif [ "$MODE" = lab ]; then',
+            '  if [ "$LAB_ONLY" != true ]; then',
+            `    echo "::warning title=UI legs follow ui-test-list::This leg's own scope is not Lab-only, but ui-test-list decided Lab-only, so this leg runs its share of the Lab tests, as every leg does. Check this leg's scope step."`,
+            '  fi',
             '  # A change only to the Lab package runs every Lab test across the',
             '  # same legs, and the guards below as any scoped run does',
             '  # (spec:AST-030 FR26).',
@@ -235,19 +237,18 @@ describe.each(Object.entries(WORKFLOWS))(
             `    .github/scripts/run-named.sh "Tests that read source files" -- pnpm test:ui --passWithNoTests ${SHARD_ARG} "\${GUARDS[@]}"`,
             '  fi',
             'else',
-            '  # Fail open, but loud: when ui-test-list built no list while this',
-            "  # leg's scope is scoped, every leg runs every test, and says why.",
-            '  if [ "$LEG_SCOPED" = true ]; then',
-            `    echo "::warning title=UI tests not scoped::ui-test-list built no list (listed: '\${LIST_BUILT}') while this leg's scope is scoped, so every leg runs every UI test. Check ui-test-list's scope and list steps."`,
+            '  # ui-test-list decided the full suite, or gave no mode.',
+            '  if [ "$LAB_ONLY" = true ]; then',
+            `    echo "::warning title=UI legs follow ui-test-list::This leg's own scope says Lab-only, but ui-test-list decided the full suite (mode: '\${MODE}'), so every leg runs every UI test. Check ui-test-list's scope step."`,
+            '  elif [ "$LEG_SCOPED" = true ]; then',
+            `    echo "::warning title=UI legs follow ui-test-list::This leg's own scope is scoped, but ui-test-list decided the full suite (mode: '\${MODE}'), so every leg runs every UI test. Check ui-test-list's scope and list steps."`,
             '  fi',
             `  pnpm test:ui ${SHARD_ARG}`,
             'fi',
           ].join('\n'),
         );
-        // ui-test-list decides once, for every leg, whether they run its list.
-        expect(share.env.SCOPED).toBe(
-          "${{ needs.ui-test-list.outputs.listed == 'true' }}",
-        );
+        // ui-test-list decides once, for every leg, what the legs run.
+        expect(share.env.MODE).toBe('${{ needs.ui-test-list.outputs.mode }}');
         // The Node lane runs its scoped tests and guards in one run, so its
         // duration legs balance both lists together.
         const node = workflow.jobs['test-node'].steps.find(
@@ -452,11 +453,13 @@ describe('Vitest scoping for shared infrastructure the module graph reaches (spe
     expect(scopedEnv('test-node', 'Run this shard of the Node tests')).toBe(
       "${{ github.event_name == 'pull_request' && steps.scope.outputs.vitest_full_suite == 'false' }}",
     );
-    // The UI legs follow ui-test-list's one decision, which it makes for a
-    // pull request whose vitest_full_suite is false.
-    expect(scopedEnv('test-ui', 'Run this shard of the UI tests')).toBe(
-      "${{ needs.ui-test-list.outputs.listed == 'true' }}",
-    );
+    // The UI legs follow ui-test-list's one decision (its mode), which
+    // lists a pull request whose vitest_full_suite is false.
+    expect(
+      workflow.jobs['test-ui'].steps.find(
+        step => step.name === 'Run this shard of the UI tests',
+      ).env.MODE,
+    ).toBe('${{ needs.ui-test-list.outputs.mode }}');
   });
 
   it('keeps every other owner on full_suite', () => {

@@ -136,11 +136,11 @@ describe('Lab-only lane (spec:AST-030 FR26)', () => {
     const suite = step('test-ui', 'Run this shard of the UI tests');
     expect(suite.env.LAB_ONLY).toBe('${{ steps.scope.outputs.lab_only }}');
     expect(suite.if).not.toContain('lab_only');
-    // ui-test-list's decision comes first: a Lab-only change has no list, so
-    // its legs reach the Lab branch.
-    expect(suite.run).toContain('\nelif [ "$LAB_ONLY" = true ]; then\n');
+    // ui-test-list decides Lab-only once, for every leg (its mode).
+    expect(suite.env.MODE).toBe('${{ needs.ui-test-list.outputs.mode }}');
+    expect(suite.run).toContain('\nelif [ "$MODE" = lab ]; then\n');
     const labBranch = suite.run
-      .split('\nelif [ "$LAB_ONLY" = true ]; then\n')[1]
+      .split('\nelif [ "$MODE" = lab ]; then\n')[1]
       .split('\nelse\n')[0];
     expect(labBranch).toContain(
       'pnpm test:ui --passWithNoTests --shard=${{ matrix.shard }}/${{ strategy.job-total }} packages/lab/\n',
