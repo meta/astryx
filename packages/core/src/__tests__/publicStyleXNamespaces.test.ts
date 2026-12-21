@@ -34,6 +34,7 @@ import * as indicatorPress from '@astryxdesign/core/internal/indicatorPress.styl
 import * as reorderHandle from '@astryxdesign/core/internal/reorderHandle.stylex';
 import * as touchHitArea from '@astryxdesign/core/internal/touchHitArea.stylex';
 import * as dataTokens from '@astryxdesign/core/theme/dataTokens.stylex';
+import * as mediaSurface from '@astryxdesign/core/theme/mediaSurface.stylex';
 import * as tokens from '@astryxdesign/core/theme/tokens.stylex';
 import * as focusOutline from '@astryxdesign/core/utils/focusOutline.stylex';
 import * as interactionOverlay from '@astryxdesign/core/utils/interactionOverlay.stylex';
@@ -197,6 +198,7 @@ const styleNamespacesBySubpath = {
   './internal/reorderHandle.stylex': [],
   './internal/touchHitArea.stylex': ['touchHitAreaStyles'],
   './theme/dataTokens.stylex': [],
+  './theme/mediaSurface.stylex': [],
   './theme/tokens.stylex': [],
   './utils/focusOutline.stylex': ['focusOutlineStyles'],
   './utils/interactionOverlay.stylex': ['interactionOverlayStyles'],
@@ -223,6 +225,7 @@ const modulesBySubpath: Readonly<
   './internal/reorderHandle.stylex': reorderHandle,
   './internal/touchHitArea.stylex': touchHitArea,
   './theme/dataTokens.stylex': dataTokens,
+  './theme/mediaSurface.stylex': mediaSurface,
   './theme/tokens.stylex': tokens,
   './utils/focusOutline.stylex': focusOutline,
   './utils/interactionOverlay.stylex': interactionOverlay,

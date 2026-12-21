@@ -8,7 +8,8 @@
  *   inside a media surface styles itself for that surface with
  *   `stylex.when.ancestor('[data-astryx-media]', mediaSurfaceMarker)`. A
  *   scoped marker, so no other `stylex.when` style inside the surface reacts
- *   to the surface's own hover, focus or press.
+ *   to the surface's own hover, focus or press. The package exports it, so a
+ *   swizzled Code imports this marker instead of defining its own.
  *
  * SYNC: When modified, update:
  * - /packages/core/src/theme/MediaTheme.tsx

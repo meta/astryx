@@ -107,6 +107,11 @@ const STATIC_EXPORTS = {
     types: './dist/Icon/IconSize.stylex.d.ts',
     default: './dist/Icon/IconSize.stylex.js',
   },
+  './theme/mediaSurface.stylex': {
+    source: './src/theme/mediaSurface.stylex.ts',
+    types: './dist/theme/mediaSurface.stylex.d.ts',
+    default: './dist/theme/mediaSurface.stylex.js',
+  },
   './Indicator/indicator.markers.stylex': {
     source: './src/Indicator/indicator.markers.stylex.ts',
     types: './dist/Indicator/indicator.markers.stylex.d.ts',

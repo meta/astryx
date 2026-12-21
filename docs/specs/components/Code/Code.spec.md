@@ -166,10 +166,11 @@ No current design record prescribes exact Code pixels; exact tuning stays in cod
 - **DEC-1 — Inherited code on a media surface takes the chip's text.** A
   media surface does not restyle the chip, so text that inherits the
   surface's color can land on a chip of the opposite brightness. Inherited
-  code there takes the chip's own primary text. The chip paints its own
-  opaque fill on the surface, so under `architecture:theme-application` INV8
-  its text roles are the ones its theme sets for that fill, or the side's
-  content colour where the theme sets none. Owner decision, 2026-12-03.
+  code there takes the chip's own primary text. Where a theme paints the chip
+  opaque, `architecture:theme-application` INV8 keeps the text roles that
+  theme sets for that fill, or gives the side's content colour where it sets
+  none; Core's own chip fill is translucent, so there the chip's primary text
+  is the side's content colour. Owner decision, 2026-12-03.
 
 ## Open questions
 
