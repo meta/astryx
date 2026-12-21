@@ -28,8 +28,9 @@
 // Otherwise it goes to the next focusable view below (above) that Fabric finds in a clipped row of a vertical React
 // Native scroll view, and to that row's first view in reading order, else to the next focusable view after (before) the
 // scroll view in the window's order. Entering a scroll view from outside it (a control before the list, a tab bar or an
-// app bar, or a wrap from the window's end), Tab goes to its first view in reading order and Shift+Tab to its last
-// mounted view (the last on screen in a list that clips its rows).
+// app bar, or a wrap from the window's end), Tab goes to its first view in sight in reading order and Shift+Tab to its
+// last in sight: on screen and clear of the bars drawn over the scroll view (AstryxFocusReveal.inSight), as a list mounts
+// rows beyond what it shows; with none in sight, to the view nearest to it.
 //
 // Reading order: views are grouped into rows, a view joining a row when its vertical range overlaps the row's first
 // view by at least half of the shorter one; rows go by their first view's top edge, and a row by the start edge in the
@@ -173,11 +174,33 @@ internal object ForwardFocusOrder {
       return outside(scroller, direction)?.requestFocus(direction) ?: false
     }
     // Entering a scroll view from outside it (a control before the list, or a wrap from the window's end): its first
-    // view in reading order for Tab, its last for Shift+Tab.
+    // view in sight in reading order for Tab, its last in sight for Shift+Tab.
     val entering = scrollersAround(next).filter(inScope).lastOrNull { !isInside(focused, it) } ?: return false
     val order = orderIn(entering, direction, entering.layoutDirection == View.LAYOUT_DIRECTION_RTL, keep)
-    val target = (if (direction == View.FOCUS_FORWARD) order.firstOrNull() else order.lastOrNull()) ?: return false
+    val sight = AstryxFocusReveal.inSight(entering)?.let { Frame(it.left, it.top, it.right, it.bottom) }
+    val target = entered(order.map(::frame), sight, direction)?.let { order[it] } ?: return false
     return target !== next && target.requestFocus(direction)
+  }
+
+  /**
+   * The view a Tab (Shift+Tab) entering a scroll view takes, as an index into [frames] (its focusable views in reading
+   * order): the first (last) one in [sight], the part of the scroll view on screen and clear of the bars drawn over it.
+   * A list mounts rows beyond what it shows (a chat thread's rows under the composer, a feed's next post); entering one
+   * of those put the focus out of sight. In sight: at least half of the view, or half of the sight for a view taller
+   * than it. With none in sight, the one nearest to it; with no sight known, the first (last) mounted.
+   */
+  fun entered(frames: List<Frame>, sight: Frame?, direction: Int): Int? {
+    if (frames.isEmpty()) return null
+    val forward = direction == View.FOCUS_FORWARD
+    if (sight == null) return if (forward) 0 else frames.lastIndex
+    fun shown(frame: Frame): Int = minOf(frame.bottom, sight.bottom) - maxOf(frame.top, sight.top)
+    fun across(frame: Frame): Boolean = minOf(frame.right, sight.right) > maxOf(frame.left, sight.left)
+    val inSight = frames.indices.filter { i -> across(frames[i]) && shown(frames[i]) > 0 && shown(frames[i]) * 2 >= minOf(frames[i].height, sight.height) }
+    if (inSight.isNotEmpty()) return if (forward) inSight.first() else inSight.last()
+    // Nearest: the least distance between the view and the sight, vertically; in reading order on a tie.
+    fun distance(frame: Frame): Int = maxOf(sight.top - frame.bottom, frame.top - sight.bottom, 0)
+    val ordered = if (forward) frames.indices.toList() else frames.indices.reversed()
+    return ordered.minByOrNull { distance(frames[it]) }
   }
 
   /**
