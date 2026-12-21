@@ -10,13 +10,14 @@
   in its own window, which this does not reach). Escape or Back closes the menu, and the trigger, if it is still on
   screen, takes the focus back; focus that the person moved out of the open menu stays where they put it. It works in
   a window that holds a stack screen, on a focused element that carries the "Show menu" action (the ContextMenu's
-  single child when it passes accessibility props to its native view, such as a React Native or library `Pressable`,
-  `View` or `Text`; a library row or pressable card inside it, such as an interactive `Item` or `ListItem` or a
-  pressable `Card`; or an element using `useContextMenuAccessibilityActions`; a library `Button`, `IconButton` or
-  `Link` carries none), and only when no view handled the key (a text field keeps its own); a trigger in a window
-  without a stack screen (a Dialog, or a Drawer or BottomSheet with its scrim) gets no key, nor does a ContextMenu
-  whose several children carry no element with the action. Other keys, and a focused control with no context menu, are
-  left alone. iOS is not built (no key opens the menu there). No app change is needed.
+  single child when it passes accessibility props to its native view: a React Native `Pressable`, `View` or `Text`,
+  the library's `Pressable`, or an app component that does; an interactive `Item` or `ListItem`, a `ClickableCard` or
+  a `SelectableCard` inside it; or an element using `useContextMenuAccessibilityActions`; a library `Button`,
+  `IconButton`, `Link`, `Text`, `CheckboxListItem`, `RadioListItem`, `TableRow` or `SideNavItem` carries none), and
+  only when no view handled the key (a text field keeps its own); a trigger in a window without a stack screen (a
+  Dialog, or a Drawer or BottomSheet with its scrim) gets no key, nor does a ContextMenu whose several children carry
+  no element with the action. Other keys, and a focused control with no context menu, are left alone. iOS is not built
+  (no key opens the menu there). No app change is needed.
 - **Android 9 and later: read-only views are no keyboard focus stops.** React Native makes an `accessible` view
   keyboard-focusable on Android, so Tab, the arrow keys and a D-pad stopped on views that are only a picture, a status,
   words or a row with no action: a labelled Icon, an Image or Thumbnail with `alt` and no press, a labelled Vector,
