@@ -119,6 +119,28 @@ describe('Timer', () => {
     expect(timer).toHaveAttribute('datetime', 'PT128S');
   });
 
+  it('follows a change of the provider locale on the same node', () => {
+    const start = Date.now() - 128_000;
+    const renderTimer = (
+      locale: Parameters<typeof formatElapsedDuration>[0],
+    ) => (
+      <InternationalizationProvider locale={locale}>
+        <Timer startTime={start} data-testid="timer" />
+      </InternationalizationProvider>
+    );
+    const {rerender} = render(renderTimer('de-DE'));
+    const timer = screen.getByTestId('timer');
+    const parts: Parameters<typeof formatElapsedDuration>[1] = [
+      ['minute', 2],
+      ['second', 8],
+    ];
+    expect(timer).toHaveTextContent(formatElapsedDuration('de-DE', parts));
+
+    rerender(renderTimer('ja-JP'));
+    expect(screen.getByTestId('timer')).toBe(timer);
+    expect(timer).toHaveTextContent(formatElapsedDuration('ja-JP', parts));
+  });
+
   it('formats clock durations across minutes and hours', () => {
     const now = Date.now();
     const {rerender} = render(

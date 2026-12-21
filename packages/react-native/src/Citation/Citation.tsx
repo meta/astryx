@@ -35,6 +35,7 @@ import {isAcceptedURL} from './internal/url';
 import {useInspectable} from '../platform/inspect/InspectProvider';
 import {withInspectRef} from '../platform/inspect/registry';
 import {untrustedImageSource} from '../../platform/src/network/untrusted';
+import {screenReaderElementProps} from '../internal/screenReaderElement';
 
 export type CitationProps = CitationCoreProps & RNBaseProps;
 
@@ -108,7 +109,7 @@ export function Citation({
   if (accepted === undefined) {
     return (
       <View
-        accessible
+        {...screenReaderElementProps()}
         accessibilityRole="text"
         accessibilityLabel={label}
         {...baseProps}

@@ -1287,19 +1287,19 @@
         "digest": "2f1505ae",
         "verdict": "native",
         "reason": "Guidance.",
-        "where": "src/Table/Table.tsx:97"
+        "where": "src/Table/Table.tsx:98"
       },
       "Applies a background wash to even-numbered rows.": {
         "digest": "515ee545",
         "verdict": "native",
         "reason": "isStriped.",
-        "where": "src/Table/Table.tsx:99"
+        "where": "src/Table/Table.tsx:100"
       },
       "Array of data items to render as rows.": {
         "digest": "ccf1e31e",
         "verdict": "native",
         "reason": "data.",
-        "where": "src/Table/Table.tsx:97"
+        "where": "src/Table/Table.tsx:98"
       },
       "Children mode: compose the table yourself from TableHeader / TableBody / TableFooter, each holding TableRow and TableCell, instead of using data-driven rendering.": {
         "digest": "f118ba0c",
@@ -1323,7 +1323,7 @@
         "digest": "8e37ac38",
         "verdict": "native",
         "reason": "dividers.",
-        "where": "src/Table/Table.tsx:98"
+        "where": "src/Table/Table.tsx:99"
       },
       "Enable every plugin at once.": {
         "digest": "601865f4",
@@ -1346,13 +1346,13 @@
         "digest": "d64594b7",
         "verdict": "native",
         "reason": "Header cells truncate.",
-        "where": "src/Table/Table.tsx:102"
+        "where": "src/Table/Table.tsx:103"
       },
       "How body cell text behaves when it exceeds the column width.": {
         "digest": "718bef68",
         "verdict": "native",
         "reason": "textOverflow.",
-        "where": "src/Table/Table.tsx:102"
+        "where": "src/Table/Table.tsx:103"
       },
       "If omitted, columns are auto-generated from data object keys.": {
         "digest": "275e340f",
@@ -1387,7 +1387,7 @@
         "digest": "7380a68d",
         "verdict": "native",
         "reason": "Index keys without idKey.",
-        "where": "src/Table/Table.tsx:97"
+        "where": "src/Table/Table.tsx:98"
       },
       "Rely on the 60 dp omitted-width floor when a text-heavy column needs more room; set proportional(1, {minWidth}) on that column instead.": {
         "digest": "23c7b120",
@@ -1399,13 +1399,13 @@
         "digest": "cec0b806",
         "verdict": "native",
         "reason": "density sets padding and type size.",
-        "where": "src/Table/Table.tsx:298"
+        "where": "src/Table/Table.tsx:299"
       },
       "Table displays structured data in rows and columns with consistent dimensionality.": {
         "digest": "435100f3",
         "verdict": "native",
         "reason": "Rows and columns of data.",
-        "where": "src/Table/Table.tsx:97"
+        "where": "src/Table/Table.tsx:98"
       },
       "The `header` field sets the column heading text.": {
         "digest": "53877444",
@@ -1423,31 +1423,31 @@
         "digest": "094a6cc9",
         "verdict": "native",
         "reason": "Guidance.",
-        "where": "src/Table/Table.tsx:97"
+        "where": "src/Table/Table.tsx:98"
       },
       "Use a list or card layout for heterogeneous content.": {
         "digest": "9ae5ce6a",
         "verdict": "native",
         "reason": "Guidance.",
-        "where": "src/Table/Table.tsx:97"
+        "where": "src/Table/Table.tsx:98"
       },
       "Use a table for data without consistent columns.": {
         "digest": "21138962",
         "verdict": "native",
         "reason": "Guidance (a do-not).",
-        "where": "src/Table/Table.tsx:97"
+        "where": "src/Table/Table.tsx:98"
       },
       "Use density and divider variants to match the information density and scanning needs of your data.": {
         "digest": "4d2aa6b5",
         "verdict": "native",
         "reason": "density and dividers.",
-        "where": "src/Table/Table.tsx:98"
+        "where": "src/Table/Table.tsx:99"
       },
       "Vertical alignment for body row cells.": {
         "digest": "150e6c73",
         "verdict": "native",
         "reason": "verticalAlign.",
-        "where": "src/Table/Table.tsx:101"
+        "where": "src/Table/Table.tsx:102"
       }
     },
     "Text": {
@@ -1855,37 +1855,37 @@
     },
     "Toast": {
       "Add a short undo action in the endContent slot for reversible operations.": {
-        "digest": "d99293ff",
+        "digest": "f3deb914",
         "verdict": "native",
         "reason": "endContent.",
         "where": "src/Toast/Toast.tsx:89"
       },
       "Behavior when a toast with matching uniqueID already exists.": {
-        "digest": "512c5f8c",
+        "digest": "cb790165",
         "verdict": "native",
         "reason": "collisionBehavior.",
         "where": "src/Toast/Toast.tsx:91"
       },
       "Callback fired when the toast is dismissed.": {
-        "digest": "a52cc4a6",
+        "digest": "2dee66a2",
         "verdict": "native",
         "reason": "onDismiss.",
         "where": "src/Toast/Toast.tsx:124"
       },
       "Callback fired when the toast is removed.": {
-        "digest": "a62c96f1",
+        "digest": "7aca0ff3",
         "verdict": "native",
         "reason": "onHide.",
         "where": "src/Toast/Toast.tsx:124"
       },
       "Content rendered at the trailing end (e.g. Undo button, link).": {
-        "digest": "86db7941",
+        "digest": "74b7b07a",
         "verdict": "native",
         "reason": "endContent.",
         "where": "src/Toast/Toast.tsx:89"
       },
       "Defaults to true for info, false for error.": {
-        "digest": "a9398345",
+        "digest": "d3ec4b7e",
         "verdict": "native",
         "reason": "Default by type.",
         "where": "src/Toast/Toast.tsx:147"
@@ -1897,55 +1897,55 @@
         "where": "src/Toast/Toast.contract.ts:55"
       },
       "Don't show form validation errors as toasts.": {
-        "digest": "531ca0b8",
+        "digest": "2fa01c9f",
         "verdict": "native",
         "reason": "Guidance.",
         "where": "src/Toast/Toast.tsx:147"
       },
       "Don't use a toast for critical errors that block the user.": {
-        "digest": "9c628857",
+        "digest": "70a44c64",
         "verdict": "native",
         "reason": "Guidance.",
         "where": "src/Toast/Toast.tsx:147"
       },
       "Duration in ms before auto-dismiss.": {
-        "digest": "f330f5ec",
+        "digest": "34e2f94a",
         "verdict": "native",
         "reason": "autoHideDuration.",
         "where": "src/Toast/Toast.tsx:88"
       },
       "Error toasts persist until dismissed.": {
-        "digest": "288ddcac",
+        "digest": "604053eb",
         "verdict": "native",
         "reason": "No auto-hide for error by default.",
         "where": "src/Toast/Toast.tsx:147"
       },
       "Keep action labels short.": {
-        "digest": "6408e8c1",
+        "digest": "1f1e9efa",
         "verdict": "native",
         "reason": "Guidance.",
         "where": "src/Toast/Toast.tsx:89"
       },
       "Keep messages short: only a few words that tell the user what happened, like \"Changes saved\" or \"Message sent\".": {
-        "digest": "133fda4e",
+        "digest": "3f758ba9",
         "verdict": "native",
         "reason": "Guidance.",
         "where": "src/Toast/Toast.tsx:147"
       },
       "Primary message content.": {
-        "digest": "1fad2063",
+        "digest": "f2c9bcac",
         "verdict": "native",
         "reason": "body.",
         "where": "src/Toast/Toast.tsx:85"
       },
       "Set `isAutoHide: false` explicitly when an action or message must remain available.": {
-        "digest": "af1154a9",
+        "digest": "469fd6ba",
         "verdict": "native",
         "reason": "isAutoHide.",
         "where": "src/Toast/Toast.tsx:147"
       },
       "Set isAutoHide to false when the action must remain available.": {
-        "digest": "cd9929c7",
+        "digest": "7c58a2b4",
         "verdict": "native",
         "reason": "isAutoHide.",
         "where": "src/Toast/Toast.tsx:147"
@@ -1966,19 +1966,19 @@
         "reason": "Swipe motion is this library's own, unverified on a device."
       },
       "Timed content must satisfy WCAG 2.2.1.": {
-        "digest": "e2e57793",
+        "digest": "cb6ffab3",
         "verdict": "native",
         "reason": "Guidance.",
         "where": "src/Toast/Toast.tsx:88"
       },
       "Toast shows a brief, non-blocking notification to confirm an action or present temporary information.": {
-        "digest": "b3da00e8",
+        "digest": "2a3c71af",
         "verdict": "native",
         "reason": "A transient card.",
         "where": "src/Toast/Toast.tsx:147"
       },
       "Toast type controlling background color.": {
-        "digest": "7b46909a",
+        "digest": "31f5a67d",
         "verdict": "native",
         "reason": "type.",
         "where": "src/Toast/Toast.tsx:147"
@@ -1989,7 +1989,7 @@
         "reason": "Gutters and swipe direction are this library's own motion, unverified on a device (this doc's differences); the sideways swipe is not mentioned."
       },
       "Unique identifier for deduplication.": {
-        "digest": "e0689067",
+        "digest": "4315b574",
         "verdict": "native",
         "reason": "uniqueID keys the slot.",
         "where": "src/Toast/Toast.tsx:115"
@@ -2001,25 +2001,25 @@
         "where": "src/index.ts:75"
       },
       "Use error type for failures that need attention but not immediate action; it persists until dismissed so the user won't miss it.": {
-        "digest": "8163182a",
+        "digest": "95394a6d",
         "verdict": "native",
         "reason": "An error toast does not auto-hide by default.",
         "where": "src/Toast/Toast.tsx:147"
       },
       "Use inline field validation so the user can see exactly which field needs fixing.": {
-        "digest": "5b82e644",
+        "digest": "559a5f53",
         "verdict": "native",
         "reason": "Guidance.",
         "where": "src/Toast/Toast.tsx:147"
       },
       "Use it for scenarios where the user needs feedback but not a decision, such as saving, deleting, or changing a status.": {
-        "digest": "db1fdb1f",
+        "digest": "2ef689bc",
         "verdict": "native",
         "reason": "Guidance.",
         "where": "src/Toast/Toast.tsx:147"
       },
       "Whether the toast auto-dismisses.": {
-        "digest": "d1c6e23e",
+        "digest": "3ef9c2f9",
         "verdict": "native",
         "reason": "isAutoHide.",
         "where": "src/Toast/Toast.tsx:147"
