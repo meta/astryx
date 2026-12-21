@@ -353,12 +353,17 @@ function missingBundlerFile(error) {
   // A file URL keeps a `#` or `?` in a folder name percent-encoded, and
   // reading it as a path drops its query and hash.
   const text = isFileUrl ? fileURLToPath(specifier) : specifier;
-  // A `#` or `?` before the last separator belongs to a folder when that
-  // folder exists. Only then is the last segment read alone.
-  const separator = Math.max(text.lastIndexOf('/'), text.lastIndexOf('\\'));
-  if (separator > 0 && isDirectory(toPath(text.slice(0, separator)))) {
-    const name = bundlerFilePart(text.slice(separator + 1));
-    return name == null ? null : toPath(text.slice(0, separator + 1) + name);
+  // A `#` or `?` in a folder that exists belongs to that folder. Only the
+  // part after the deepest existing folder can hold a query or a hash.
+  for (let end = text.length; end > 0;) {
+    end = Math.max(
+      text.lastIndexOf('/', end - 1),
+      text.lastIndexOf('\\', end - 1),
+    );
+    if (end > 0 && isDirectory(toPath(text.slice(0, end)))) {
+      const rest = bundlerFilePart(text.slice(end + 1));
+      return rest == null ? null : toPath(text.slice(0, end + 1) + rest);
+    }
   }
   const file = bundlerFilePart(text);
   return file == null ? null : toPath(file);

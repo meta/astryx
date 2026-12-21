@@ -601,6 +601,28 @@ describe('importThemeArtifact', () => {
         await expect(styled).rejects.toThrow(
           /x\.css#1\/p\.css, and loading a theme that imports a stylesheet or asset needs Node 22\.15 or later/,
         );
+        // Into a folder under it that does not exist yet.
+        write(
+          'x.css#1/deep-script.mjs',
+          "import './missing/nothere.js';\nexport const dep = 1;\n",
+        );
+        write(
+          'x.css#1/deep-styled.mjs',
+          "import './styles/p.css?inline';\nexport const dep = 1;\n",
+        );
+        const deepScript = withEmptyStylesheets(async () =>
+          importUrl(pathToFileURL(path.join(folder, 'deep-script.mjs')).href),
+        );
+        await expect(deepScript).rejects.toMatchObject({
+          code: 'ERR_MODULE_NOT_FOUND',
+        });
+        await expect(deepScript).rejects.not.toThrow(/needs Node 22\.15/);
+        const deepStyled = withEmptyStylesheets(async () =>
+          importUrl(pathToFileURL(path.join(folder, 'deep-styled.mjs')).href),
+        );
+        await expect(deepStyled).rejects.toThrow(
+          /x\.css#1\/styles\/p\.css, and loading a theme that imports a stylesheet or asset needs Node 22\.15 or later/,
+        );
       },
     );
 
