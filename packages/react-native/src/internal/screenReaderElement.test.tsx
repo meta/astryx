@@ -32,7 +32,6 @@ import {FieldStatus} from '../FieldStatus/FieldStatus';
 import {FileInput} from '../FileInput/FileInput';
 import {Icon} from '../Icon/Icon';
 import {Image} from '../Image/Image';
-import {Item} from '../Item/Item';
 import {Kbd} from '../Kbd/Kbd';
 import {Lightbox} from '../Lightbox/Lightbox';
 import {List} from '../List/List';
