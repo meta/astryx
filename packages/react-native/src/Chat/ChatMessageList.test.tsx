@@ -758,6 +758,46 @@ describe('ChatMessageList', () => {
     expect(scrolls).not.toContain(false);
   });
 
+  it("a drag that stops a new message's follow short of the end, then keyboard focus on an older row: following stops and a re-measure does not move that row", () => {
+    const scrolls: boolean[] = [];
+    const layout: ChatLayoutValue = {
+      density: 'balanced',
+      registerList: () => undefined,
+      reportScroll: atLatest => scrolls.push(atLatest),
+      reportAdded: () => undefined,
+    };
+    const view = (texts: string[]) => (
+      <ChatLayoutContext.Provider value={layout}>
+        <ChatMessageList>
+          {texts.map((text, i) => (
+            <Row key={i} id={String(i)} text={text} />
+          ))}
+        </ChatMessageList>
+      </ChatLayoutContext.Provider>
+    );
+    const {tree, list, calls} = mountList(view(['a', 'b', 'c']));
+    reveal(list);
+    ownScroll(list(), 500);
+    // A new message: the follow to 600 starts; one frame lands at 520.
+    act(() => tree.update(themedElement(view(['a', 'b', 'c', 'd']))));
+    contentSized(list(), 1100);
+    ownScroll(list(), 520, 1100);
+    // The reader's finger takes the list and lets go at 590 (10 pt short of the end, within the at-the-latest
+    // distance: still following).
+    act(() => list().props.onScrollBeginDrag(event(560, 1100)));
+    act(() => list().props.onScroll(event(590, 1100)));
+    act(() => list().props.onScrollEndDrag(event(590, 1100)));
+    act(() => jest.advanceTimersByTime(2000));
+    // Tab onto an older row, with no scroll: judged on the last scroll, short of the very end.
+    focusCell(tree, 0);
+    act(() => list().props.onFocus({nativeEvent: {}}));
+    expect(scrolls[scrolls.length - 1]).toBe(false);
+    calls.length = 0;
+    contentSized(list(), 1176);
+    act(() => jest.runOnlyPendingTimers());
+    expect(calls).toEqual([]);
+  });
+
   it('keyboard focus resting on the newest row: a scroll up with no drag that takes the row off screen stops following', () => {
     const view = (texts: string[]) => (
       <ChatMessageList>

@@ -487,6 +487,8 @@ export function ChatMessageList({
     // A finger that catches a fling ends it: UIKit sends no momentum end then, and a stale flag would keep this drag's
     // end (without momentum) from closing the reader's scroll.
     momentum.current = false;
+    // A drag ends the list's own scroll to the end, if one is in flight.
+    ownScrollAt.current = null;
     // The reader takes over: the rows above render as they move (FlatList's default window from here).
     setWindowed(true);
   }, []);
@@ -518,8 +520,8 @@ export function ChatMessageList({
     }
     return true;
   }, []);
-  // A scroll that brought an older row into sight short of the end stops following, so a later pin does not take that
-  // row back under the bars drawn over the list.
+  // A focus scroll that leaves an older row short of the end stops following. Then a later pin cannot take that row
+  // back under the bars drawn over the list.
   const focusScrollAtLatest = React.useCallback(
     (event: NativeScrollEvent): boolean =>
       isNewestKey(focusedKey.current)
@@ -528,9 +530,9 @@ export function ChatMessageList({
     [isNewestKey, newestRowInView],
   );
   const lastScroll = React.useRef<NativeScrollEvent | null>(null);
-  // The scroll view (and, on Android, the focus reveal clearing the bars drawn over it) can scroll the focused row into
-  // view just before the focus event comes, also on a move between rows (each blur comes first). That scroll is judged
-  // here. While the list's own scroll to the end is in flight, its own events judge nothing and close it.
+  // The scroll that brings the focused row into view can come just before the focus event. That scroll is judged
+  // here, also on a move between rows (each blur comes first). Android's focus reveal makes such a scroll. While the
+  // list's own scroll to the end is in flight, its own events close it.
   const onFocusInside = React.useCallback(() => {
     const entering = !focusInside.current;
     focusInside.current = true;
