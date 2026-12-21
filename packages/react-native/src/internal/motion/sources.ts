@@ -200,14 +200,18 @@ function nativeAnimation(
   transition: MotionTransition,
 ): Animated.CompositeAnimation {
   switch (transition.type) {
-    case 'spring': {
-      const {type: _type, ...spring} = transition;
+    case 'spring':
       return Animated.spring(value, {
-        ...spring,
+        stiffness: transition.stiffness,
+        damping: transition.damping,
+        mass: transition.mass,
+        velocity: transition.velocity,
+        overshootClamping: transition.overshootClamping,
+        restDisplacementThreshold: transition.restDisplacementThreshold,
+        restSpeedThreshold: transition.restSpeedThreshold,
         toValue: to,
         useNativeDriver: true,
       });
-    }
     case 'timing':
       return Animated.timing(value, {
         toValue: to,

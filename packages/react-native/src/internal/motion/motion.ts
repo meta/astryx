@@ -32,6 +32,7 @@ export type {
   MotionAnimatedRead,
   MotionKind,
   MotionOperand,
+  MotionOperands,
   MotionRoot,
   MotionState,
   MotionValue,

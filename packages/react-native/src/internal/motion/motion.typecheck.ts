@@ -26,6 +26,9 @@ declare const root: MotionRoot;
 declare const host: unknown;
 declare const transition: MotionTransition;
 declare const offColor: string;
+declare const followed: ReturnType<typeof useMotionTarget>;
+/** Takes any value (a use that keeps an expression from being unused). */
+declare function consume(value: unknown): void;
 declare const onColor: string;
 
 const fade = interpolate(root, {inputRange: [0, 1], outputRange: [1, 0]});
@@ -41,7 +44,7 @@ const tint = interpolateColor(root, {
 export function readsAndListeners(): void {
   // prettier-ignore
   // @ts-expect-error A motion value has no JavaScript read.
-  void root.value;
+  consume(root.value);
   // prettier-ignore
   // @ts-expect-error Nor a listener.
   root.addListener(() => undefined);
@@ -50,7 +53,7 @@ export function readsAndListeners(): void {
   root.setValue(1);
   // prettier-ignore
   // @ts-expect-error A derived value neither.
-  void fade.__getValue();
+  consume(fade.__getValue());
 }
 
 export function styleSlots(): void {
@@ -106,16 +109,16 @@ export function kinds(): void {
   // prettier-ignore
   // @ts-expect-error A derived value is no root.
   const written: MotionRoot = derived;
-  void written;
+  consume(written);
 }
 
 export function writes(): void {
   animate(root, 1, transition);
   animate(root, 0, transition, (finished: boolean, value: number) => {
-    void finished;
-    void value;
+    consume(finished);
+    consume(value);
   });
-  stopMotion(root, (value: number) => void value);
+  stopMotion(root, (value: number) => consume(value));
   attachMotionEvent(host, 'onDragFrame', {x: root});
   attachMotionEvent(host, 'onScroll', {contentOffset: {y: root}});
   // prettier-ignore
@@ -129,12 +132,12 @@ export function writes(): void {
   attachMotionEvent(host, 'onDragFrame', {x: fade});
   // prettier-ignore
   // @ts-expect-error A value that follows a target is no root.
-  animate(useMotionTarget(1, transition), 0, transition);
+  animate(followed, 0, transition);
 }
 
 export function adapters(): void {
   const node = motionAsAnimated(fade);
-  void node.interpolate({inputRange: [0, 1], outputRange: [0, 1]});
+  consume(node.interpolate({inputRange: [0, 1], outputRange: [0, 1]}));
   // prettier-ignore
   // @ts-expect-error The adapter's node is read-only.
   motionAsAnimated(root).setValue(1);

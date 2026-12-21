@@ -342,13 +342,13 @@ function motionOperands(
 
 type AnimatedOperand = Parameters<typeof Animated.add>[0];
 
+/** Two operands of which at least one is a motion number (the other may be a constant). */
+export type MotionOperands =
+  | readonly [MotionValue<'number'>, MotionOperand]
+  | readonly [number, MotionValue<'number'>];
+
 /** [a] + [b], natively (one side may be a constant). */
-export function add(
-  a: MotionValue<'number'>,
-  b: MotionOperand,
-): MotionValue<'number'>;
-export function add(a: number, b: MotionValue<'number'>): MotionValue<'number'>;
-export function add(a: MotionOperand, b: MotionOperand): MotionValue<'number'> {
+export function add(...[a, b]: MotionOperands): MotionValue<'number'> {
   return derived(
     Animated.add(operand(a) as AnimatedOperand, operand(b) as AnimatedOperand),
     'number',
@@ -357,18 +357,7 @@ export function add(a: MotionOperand, b: MotionOperand): MotionValue<'number'> {
 }
 
 /** [a] × [b], natively (one side may be a constant). */
-export function multiply(
-  a: MotionValue<'number'>,
-  b: MotionOperand,
-): MotionValue<'number'>;
-export function multiply(
-  a: number,
-  b: MotionValue<'number'>,
-): MotionValue<'number'>;
-export function multiply(
-  a: MotionOperand,
-  b: MotionOperand,
-): MotionValue<'number'> {
+export function multiply(...[a, b]: MotionOperands): MotionValue<'number'> {
   return derived(
     Animated.multiply(
       operand(a) as AnimatedOperand,
