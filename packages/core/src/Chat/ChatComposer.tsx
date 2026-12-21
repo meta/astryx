@@ -297,8 +297,9 @@ const styles = stylex.create({
     },
     outlineOffset: {default: null, '@media (forced-colors: active)': '-1px'},
   },
-  // Keyboard focus in the editor shows the shared ring. The flat body drops
-  // its inset ring, so one ring shows.
+  // Keyboard focus in the editor shows the body's shared ring, and keyboard
+  // focus on another control shows that control's own ring. Either way the
+  // flat body drops its inset ring, so one ring shows.
   flatKeyboardFocus: {
     boxShadow: 'none',
   },
@@ -323,7 +324,8 @@ const styles = stylex.create({
 //   states mirror TextInput (shared `inputWrapperStyles.base` treatment).
 //   The control edge goes from its rest color to accent on focus-within,
 //   with the same inset shadow rings on hover and pointer focus. Keyboard
-//   focus in the editor shows the shared ring instead of the inset focus ring.
+//   focus shows one ring instead of the inset focus ring: the shared ring
+//   for the editor, or the focused control's own ring.
 const elevationStyles = stylex.create({
   low: {
     boxShadow: {
@@ -414,7 +416,11 @@ export function ChatComposer(props: ChatComposerProps) {
     placeholderFromProps ?? t('@astryx.chat.composer.placeholder');
 
   const [internalValue, setInternalValue] = useState('');
-  const [hasKeyboardEditorFocus, setHasKeyboardEditorFocus] = useState(false);
+  // What holds keyboard focus in the body: the editor, another control, or
+  // nothing (no focus, or focus that came from a pointer).
+  const [keyboardFocus, setKeyboardFocus] = useState<
+    'editor' | 'control' | null
+  >(null);
 
   const isControlled = controlledValue !== undefined;
   const currentValue = isControlled ? controlledValue : internalValue;
@@ -487,8 +493,12 @@ export function ChatComposer(props: ChatComposerProps) {
 
   const handleBodyFocusCapture = useCallback(
     (event: FocusEvent<HTMLDivElement>) => {
-      setHasKeyboardEditorFocus(
-        isComposerEditor(event.target) && readModality() === 'keyboard',
+      setKeyboardFocus(
+        readModality() !== 'keyboard'
+          ? null
+          : isComposerEditor(event.target)
+            ? 'editor'
+            : 'control',
       );
     },
     [readModality],
@@ -497,7 +507,7 @@ export function ChatComposer(props: ChatComposerProps) {
   const handleBodyBlurCapture = useCallback(
     (event: FocusEvent<HTMLDivElement>) => {
       if (!event.currentTarget.contains(event.relatedTarget)) {
-        setHasKeyboardEditorFocus(false);
+        setKeyboardFocus(null);
       }
     },
     [],
@@ -581,15 +591,15 @@ export function ChatComposer(props: ChatComposerProps) {
         <div
           ref={bodyComposedRef}
           onClick={handleBodyClick}
-          onPointerDownCapture={() => setHasKeyboardEditorFocus(false)}
+          onPointerDownCapture={() => setKeyboardFocus(null)}
           onFocusCapture={handleBodyFocusCapture}
           onBlurCapture={handleBodyBlurCapture}
           {...stylex.props(
             styles.body,
             inputWrapperStyles.textField,
             elevationStyles[elevation],
-            hasKeyboardEditorFocus && focusOutlineStyles.focusWithin,
-            hasKeyboardEditorFocus &&
+            keyboardFocus === 'editor' && focusOutlineStyles.focusWithin,
+            keyboardFocus !== null &&
               elevation === 'none' &&
               styles.flatKeyboardFocus,
             density === 'compact' && styles.compact,

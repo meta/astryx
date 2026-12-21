@@ -195,6 +195,26 @@ describe('ChatComposer focus indication', () => {
     expect(body.className).toBe(restingClass);
   });
 
+  it('drops a flat body inset ring for keyboard focus on an internal button', () => {
+    const {container} = render(
+      <ChatComposer elevation="none" onSubmit={() => {}} value="Ready" />,
+    );
+    const editor = container.querySelector<HTMLElement>(
+      '[contenteditable="true"]',
+    )!;
+    const body = editor.parentElement!.parentElement!.parentElement!;
+    const sendButton = container.querySelector<HTMLButtonElement>('button')!;
+    const restingClass = body.className;
+
+    fireEvent.pointerDown(sendButton);
+    fireEvent.focus(sendButton);
+    expect(body.className).toBe(restingClass);
+
+    fireEvent.keyDown(document, {key: 'Tab'});
+    fireEvent.focus(sendButton);
+    expect(body.className).not.toBe(restingClass);
+  });
+
   it('leaves focus indication on an internal button instead of the composer', () => {
     const {body, sendButton} = renderComposer();
     const restingClass = body.className;
