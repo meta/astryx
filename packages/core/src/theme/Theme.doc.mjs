@@ -118,5 +118,6 @@ export const docsDense = {
     theme:
       'theme object to apply. Prefer built theme objects for static production themes; use runtime `defineTheme()` for dynamic themes.',
     mode: 'color mode. System takes the page\u2019s scheme (reset.css makes it the reader\u2019s preference; the page or host can set the root\u2019s). defaults to "system"',
+    children: 'content rendered with the theme',
   },
 };

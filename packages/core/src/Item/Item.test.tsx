@@ -10,6 +10,7 @@
  */
 
 import {Activity, use, useRef, useState, type ReactNode} from 'react';
+import {createPortal} from 'react-dom';
 import {
   afterEach,
   beforeAll,
@@ -501,6 +502,14 @@ describe('Item', () => {
     expect(followed).not.toHaveBeenCalled();
   });
 
+  it('does not follow a List link row’s link for a click in content the caller portals out of the row', () => {
+    const {followed} = linkRow(
+      createPortal(<span data-testid="portaled">Portaled</span>, document.body),
+    );
+    fireEvent.click(screen.getByTestId('portaled'), {detail: 1});
+    expect(followed).not.toHaveBeenCalled();
+  });
+
   it('under a finger, does not follow a List link row’s link on the click that ends a text selection in it', () => {
     const {followed, row} = linkRow();
     // Present first: the same tap with no selection follows the link.
@@ -764,6 +773,32 @@ describe('Item', () => {
     const item = screen.getByTestId('item');
     item.dispatchEvent(new MouseEvent('click', {bubbles: true}));
     expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it('does not fire onClick when a disabled row with a parent role is clicked', () => {
+    const onClick = vi.fn();
+    const {rerender} = render(
+      <Item
+        label="Disabled option"
+        role="option"
+        onClick={onClick}
+        isDisabled
+        data-testid="item"
+      />,
+    );
+    fireEvent.click(screen.getByTestId('item'));
+    expect(onClick).not.toHaveBeenCalled();
+
+    rerender(
+      <Item
+        label="Enabled option"
+        role="option"
+        onClick={onClick}
+        data-testid="item"
+      />,
+    );
+    fireEvent.click(screen.getByTestId('item'));
+    expect(onClick).toHaveBeenCalledTimes(1);
   });
 
   it('does not set aria-disabled when not disabled', () => {
@@ -4059,5 +4094,151 @@ describe('Item empty slots', () => {
       <Item label="Item" startContent={0} endContent={0} description={0} />,
     );
     expect(screen.getAllByText('0')).toHaveLength(3);
+  });
+});
+
+describe('Item row onClick: clicks that belong to something else', () => {
+  it('runs for a click on the row itself', async () => {
+    const user = userEvent.setup();
+    const onClick = vi.fn();
+    render(<Item label="Invoice 42" onClick={onClick} />);
+    await user.click(screen.getByText('Invoice 42'));
+    expect(onClick).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not run for a click inside a portal rendered from the row', async () => {
+    const user = userEvent.setup();
+    const onClick = vi.fn();
+    const onPortalClick = vi.fn();
+    render(
+      <Item
+        label="Invoice 42"
+        onClick={onClick}
+        endContent={createPortal(
+          <div data-testid="portal-content" onClick={onPortalClick}>
+            Edit
+          </div>,
+          document.body,
+        )}
+      />,
+    );
+    await user.click(screen.getByTestId('portal-content'));
+    expect(onPortalClick).toHaveBeenCalledTimes(1);
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it.each(['tab', 'switch', 'menuitem', 'checkbox', 'option'])(
+    'does not run for a click on a role="%s" control in endContent',
+    async role => {
+      const user = userEvent.setup();
+      const onClick = vi.fn();
+      render(
+        <Item
+          label="Invoice 42"
+          onClick={onClick}
+          endContent={
+            <div role={role} tabIndex={0} data-testid="control">
+              Control
+            </div>
+          }
+        />,
+      );
+      await user.click(screen.getByTestId('control'));
+      expect(onClick).not.toHaveBeenCalled();
+    },
+  );
+
+  it('does not run for a click on a read-only native input in endContent', async () => {
+    const user = userEvent.setup();
+    const onClick = vi.fn();
+    render(
+      <Item
+        label="Invoice 42"
+        onClick={onClick}
+        endContent={
+          <input
+            type="checkbox"
+            aria-readonly="true"
+            aria-label="Paid"
+            readOnly
+          />
+        }
+      />,
+    );
+    await user.click(screen.getByRole('checkbox', {name: 'Paid'}));
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it('does not run for a click on a native control in endContent', async () => {
+    const user = userEvent.setup();
+    const onClick = vi.fn();
+    render(
+      <Item
+        label="Invoice 42"
+        onClick={onClick}
+        endContent={<button type="button">Action</button>}
+      />,
+    );
+    await user.click(screen.getByRole('button', {name: 'Action'}));
+    expect(onClick).not.toHaveBeenCalled();
+  });
+});
+
+describe("Item — a form control's label inside a row", () => {
+  it('toggles the control and does not run the row', async () => {
+    const user = userEvent.setup();
+    const onClick = vi.fn();
+    render(
+      <Item
+        label="Notifications"
+        onClick={onClick}
+        endContent={
+          <label>
+            <input type="checkbox" /> Mute
+          </label>
+        }
+      />,
+    );
+    await user.click(screen.getByText('Mute'));
+    expect(screen.getByRole('checkbox', {name: 'Mute'})).toBeChecked();
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it('leaves a label click to its control in a row rendered in another window', () => {
+    const frame = document.createElement('iframe');
+    document.body.appendChild(frame);
+    const frameDocument = frame.contentDocument as Document;
+    const host = frameDocument.createElement('div');
+    frameDocument.body.appendChild(host);
+    const onClick = vi.fn();
+    try {
+      const {unmount} = render(
+        <Item
+          label="Notifications"
+          description="Daily summary"
+          onClick={onClick}
+          endContent={
+            <span>
+              <input type="checkbox" id="frame-mute" />
+              <label htmlFor="frame-mute">Mute</label>
+            </span>
+          }
+        />,
+        {container: host},
+      );
+      const label = frameDocument.querySelector('label') as HTMLLabelElement;
+      // Its window's HTMLLabelElement, not this one.
+      expect(label instanceof HTMLLabelElement).toBe(false);
+      fireEvent.click(label);
+      expect(onClick).not.toHaveBeenCalled();
+      const description = Array.from(
+        frameDocument.querySelectorAll('span'),
+      ).find(element => element.textContent === 'Daily summary') as HTMLElement;
+      fireEvent.click(description);
+      expect(onClick).toHaveBeenCalledTimes(1);
+      unmount();
+    } finally {
+      frame.remove();
+    }
   });
 });

@@ -4,7 +4,16 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {describe, expect, it} from 'vitest';
-import {agentErrorReason, agentFromRecord, Budget, modelMismatch, parseOptions, planJobs, sensitiveRootsFor} from './run.mjs';
+import {
+  agentErrorReason,
+  agentFromRecord,
+  Budget,
+  modelMismatch,
+  parseOptions,
+  planJobs,
+  recordHarnessError,
+  sensitiveRootsFor,
+} from './run.mjs';
 
 describe('parseOptions', () => {
   it('requires a pinned model and a total cap for a run', () => {
@@ -98,5 +107,16 @@ describe('sensitiveRootsFor', () => {
     expect(roots).toContain(path.join(os.tmpdir(), 'astryx-vibe-eval'));
     expect(roots).toContain(fs.realpathSync(os.homedir()));
     expect(roots).toContain(path.resolve(os.homedir()));
+  });
+});
+
+describe('recordHarnessError', () => {
+  it('keeps the error without its call log, in the record and in the log line', () => {
+    const callLog = '\nCall log:\n  - → GET https://docs.example.com/data?key=FAKE-KEY\n  - cookie: FAKE-COOKIE=fake-value\n  - authorization: Bearer FAKE-TOKEN';
+    const record = {status: 'started'};
+    const line = recordHarnessError(record, new Error(`apiRequestContext.get: socket hang up${callLog}`), 'task/arm/r1');
+    const text = 'Error: apiRequestContext.get: socket hang up (GET https://docs.example.com/data)';
+    expect(record).toEqual({status: 'harness-error', error: text});
+    expect(line).toBe(`task/arm/r1: harness error ${text}`);
   });
 });

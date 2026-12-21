@@ -9,12 +9,27 @@
  * @output For each component TypeScript can read, whether its props type
  *   takes each prop; the prop names React's types give HTML and SVG elements
  *   and every component; or why the types could not be read.
- * @position Read by `astryx doctor` (api/doctor/_adapter.mjs) for the props a
- *   page gives Core components that Core's docs do not list.
+ * @position Read by the Core prop check that `astryx doctor` and
+ *   `astryx experimental export` share (unknown-core-props.mjs), for the
+ *   props a page gives Core components that Core's docs do not list.
  */
 
 import * as path from 'node:path';
+import {devInstallFor} from './project-typescript.mjs';
 import {propsTypeTakes} from './prop-drift.mjs';
+
+/**
+ * The step that installs React's types in the project at `dir`, with its
+ * package manager, or without a command when that is ambiguous.
+ * @param {string} dir
+ * @returns {string}
+ */
+export function reactTypesFix(dir) {
+  const install = devInstallFor(dir);
+  return 'ambiguous' in install
+    ? `Install React's types (\`@types/react\`) as a dev dependency with the project's package manager; ${install.ambiguous}.`
+    : `Install React's types (\`${install.command('@types/react')}\`).`;
+}
 
 /** The module TypeScript reads Core's types from, as the app imports them. */
 const CORE_PACKAGE = '@astryxdesign/core';
@@ -98,6 +113,7 @@ function isGeneric(ts, checker, type) {
  *   and SVG elements, DOM events and ARIA attributes included, and the props
  *   JSX gives every component
  * @property {string | null} unread why the types could not be read, or null
+ * @property {string} [unreadFix] what to install so they can be read
  */
 
 /**
@@ -199,7 +215,12 @@ export function readCorePropTypes({ts, projectDir, configDir, options: configOpt
   // A string index on what JSX gives every component takes every name.
   const takesEveryName = everywhere != null && checker.getIndexInfoOfType(everywhere, ts.IndexKind.String) != null;
   if (attributes.size === 0) {
-    return {takes, attributes, unread: "TypeScript could not read React's types from this project"};
+    return {
+      takes,
+      attributes,
+      unread: "TypeScript could not read React's types from this project",
+      unreadFix: reactTypesFix(projectDir),
+    };
   }
   // Core's types are unread only when its main module does not load; a
   // component whose own type TypeScript cannot read is not judged.

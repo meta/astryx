@@ -62,12 +62,18 @@ import {
   easeVars,
   spacingVars,
 } from '../theme/tokens.stylex';
-import {Button} from '../Button';
-import {Icon} from '../Icon';
+import {Button} from '../Button/Button';
+import {Icon} from '../Icon/Icon';
 import {Heading} from '../Heading/Heading';
-import {useAppShellMobile} from '../AppShell/AppShellMobileContext';
+import {
+  MAX_CLOSE_DELAY_MS,
+  useAppShellMobile,
+} from '../AppShell/AppShellMobileContext';
+
+export {MAX_CLOSE_DELAY_MS};
 import {holdEntranceInput} from '../Layer/holdEntranceInput';
-import {mergeProps, composeEventHandlers} from '../utils';
+import {mergeProps} from '../utils/mergeProps';
+import {composeEventHandlers} from '../utils/composeEventHandlers';
 import {layerTextReset} from '../Layer/layerTextReset.stylex';
 import {layerStructureReset} from '../Layer/layerStructureReset.stylex';
 import {LayerContentBoundary} from '../Layer/layerScopedContext';
@@ -78,7 +84,6 @@ import {ModalAnnounceProvider} from '../hooks/ModalAnnounceProvider';
 import {useLayerDismissal} from '../Layer/useLayerDismissal';
 import type {BaseProps} from '../BaseProps';
 import {themeProps} from '../utils/themeProps';
-import {matchesMediaQuery} from '../utils/coarsePointer';
 
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import {isRtlElement} from '../hooks/isRtlElement';
@@ -90,6 +95,8 @@ import {
   useComponentTranslator,
 } from '../i18n/useComponentTranslator';
 import english from '../i18n/generated-english/MobileNav/MobileNav.generated';
+import {reducesMotion} from '../privateAttributes/reducedMotion.stylex';
+import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
 
 registerEnglishFallback(english);
 // =============================================================================
@@ -127,17 +134,17 @@ const styles = stylex.create({
     // pinch-zoom is how phone readers resize text (WCAG 1.4.4).
     touchAction: 'pinch-zoom',
     outline: 'none',
-    // Native <dialog> uses display:none when closed.
-    // Open state applied via isOpen prop to avoid :where([open]) specificity issues.
-    // `display` participates in the transition with allow-discrete so it flips
-    // to none only after the slide-out finishes. That also keeps the dialog
-    // rendered until close() has actually run: an open modal dialog that isn't
-    // rendered still blocks the whole document, and a browser that fails to
-    // un-block it on close leaves the page inert with no error (#4290).
-    // Deliberately not shortened under reduced motion: `display` is discrete,
-    // so a long hold animates nothing — it is only the window the close has to
-    // land inside. The visible transitions (the drawer's transform and the
-    // backdrop's opacity) are the ones that respect the preference.
+    // Native <dialog> uses display:none when closed. Open state applied via
+    // isOpen prop to avoid :where([open]) specificity issues. `display`
+    // participates in the transition with allow-discrete so it flips to none
+    // only after the slide-out finishes. That also keeps the dialog rendered
+    // until close() has actually run: an open modal dialog that isn't rendered
+    // still blocks the whole document, and a browser that fails to un-block it
+    // on close leaves the page inert with no error. Deliberately not shortened
+    // under reduced motion: `display` is discrete, so a long hold animates
+    // nothing — it is only the window the close has to land inside. The visible
+    // transitions (the drawer's transform and the backdrop's opacity) are the
+    // ones that respect the preference.
     display: 'none',
     transitionProperty: 'display',
     transitionDuration: durationVars['--duration-medium'],
@@ -188,7 +195,7 @@ const styles = stylex.create({
     boxSizing: 'border-box',
     overflow: 'hidden',
     transitionProperty: 'transform',
-    transitionDuration: durationVars['--duration-medium'],
+    transitionDuration: `calc(${durationVars['--duration-medium']} * ${reducedMotionTransform.factor} + ${reducedMotionTransform.settle})`,
     transitionTimingFunction: easeVars['--ease-standard'],
     outline: 'none',
     '@media (prefers-reduced-motion: reduce)': {
@@ -286,15 +293,6 @@ const dynamicStyles = stylex.create({
 // =============================================================================
 
 /**
- * Longest the drawer will wait before closing, however long the hold is.
- *
- * Exported so `AppShell` can defer hiding this drawer's `Activity` boundary
- * by at least this long too (`ACTIVITY_HIDE_BUFFER_MS` in AppShell.tsx) —
- * otherwise Activity's `display: none !important` lands before this delay's
- * own scheduled `dialog.close()` has a chance to run (#5701).
- */
-export const MAX_CLOSE_DELAY_MS = 250;
-/**
  * Longest the drawer slides in or out for, in ms. Both run for the theme's
  * `--duration-medium`: 410 ms by default, and at most 545 ms on the default
  * scale (`--duration-medium-max`). The slide-out keeps playing after the
@@ -340,21 +338,16 @@ export function parseShortestDurationMs(value: string): number | null {
  * How long to wait before closing the native dialog.
  *
  * The drawer is only rendered for as long as its `display` transition runs, and
- * closing an unrendered modal dialog is what leaves the page inert (#4290). So
- * the close has to land inside that hold. The hold is `--duration-medium`,
- * which themes rewrite — the shipped y2k theme sets it to exactly 250ms — so
- * read the hold in effect rather than assuming it.
+ * closing an unrendered modal dialog is what leaves the page inert. So the
+ * close has to land inside that hold. The hold is `--duration-medium`, which
+ * themes rewrite — the shipped y2k theme sets it to exactly 250ms — so read the
+ * hold in effect rather than assuming it.
  */
 function resolveCloseDelay(dialog: HTMLDialogElement): number {
   // Reduced motion makes the close sooner; it must not make the hold shorter.
   // Shrinking both leaves no slack — one slow frame between the commit and this
   // macrotask and the drawer has already stopped being rendered.
-  const cap = matchesMediaQuery(
-    dialog.ownerDocument.defaultView,
-    '(prefers-reduced-motion: reduce)',
-  )
-    ? 0
-    : MAX_CLOSE_DELAY_MS;
+  const cap = reducesMotion(dialog) ? 0 : MAX_CLOSE_DELAY_MS;
 
   const hold = parseShortestDurationMs(
     window.getComputedStyle(dialog).transitionDuration,

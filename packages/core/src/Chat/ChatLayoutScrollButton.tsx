@@ -37,6 +37,7 @@ import {
   useComponentTranslator,
 } from '../i18n/useComponentTranslator';
 import english from '../i18n/generated-english/Chat/ChatLayoutScrollButton.generated';
+import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
 
 registerEnglishFallback(english);
 
@@ -84,7 +85,7 @@ const styles = stylex.create({
     transitionProperty: 'opacity, transform, max-width, visibility',
     transitionTimingFunction: easeVars['--ease-standard'],
     transitionDuration: {
-      default: durationVars['--duration-fast-max'],
+      default: `calc(${durationVars['--duration-fast-max']} * ${reducedMotionTransform.factor})`,
       '@media (prefers-reduced-motion: reduce)': '0s',
     },
   },
@@ -152,7 +153,7 @@ export function ChatLayoutScrollButton({
     // what a reader sees, so it carries the painted surface AND the public
     // theming target. Keeping the target on the outer element would satisfy
     // every automated check while leaving a theme styling an invisible
-    // full-width row (architecture:component-theming-surface INV4).
+    // full-width row.
     <div
       ref={ref}
       {...mergeProps(stylex.props(styles.wrapper, xstyle), className, style)}

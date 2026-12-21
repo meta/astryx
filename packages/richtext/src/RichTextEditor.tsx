@@ -228,13 +228,31 @@ const styles = stylex.create({
     alignItems: 'center',
   },
   disabled: {
-    // Per #5335: `default`, not `not-allowed`. A disabled control already
-    // carries its own visual treatment, and `not-allowed` is unpaintable on
-    // the part of the library sealed behind `pointer-events: none`, so the
-    // library cannot promise it consistently.
+    // `default`, not `not-allowed`. A disabled control already has its own
+    // visual treatment. The library cannot paint `not-allowed` on the part
+    // sealed behind `pointer-events: none`, so it cannot promise it.
     cursor: {
       default: 'default',
       ':is(:disabled,[aria-disabled="true"])': 'default',
+    },
+  },
+  // The shared disabled style drops the field's focus ring, but a disabled
+  // editor stays a tab stop. Restore the ring while its editing surface,
+  // nested below the toolbar and body, has keyboard focus. A focused toolbar
+  // button keeps only its own outline.
+  disabledFocusRing: {
+    borderColor: {
+      default: colorVars['--color-border-control'],
+      ':has([contenteditable][aria-disabled="true"]:focus-visible)': {
+        default: colorVars['--color-accent'],
+        // Forced colors repaint author borders in one system color and drop
+        // the inset shadow. Highlight keeps the focused editor visible.
+        '@media (forced-colors: active)': 'Highlight',
+      },
+    },
+    boxShadow: {
+      default: 'none',
+      ':has([contenteditable][aria-disabled="true"]:focus-visible)': `inset 0px 0px 0px 2px ${colorVars['--color-accent-muted']}`,
     },
   },
   counter: {
@@ -369,9 +387,10 @@ export interface RichTextEditorProps extends Omit<
    */
   isReadOnly?: boolean;
   /**
-   * Whether the editor is disabled: non-editable, dimmed, out of the tab
-   * order, and announced as disabled. Its links do not navigate and are not
-   * tab stops. Wins when `isReadOnly` is also set.
+   * Whether the editor is disabled: non-editable, dimmed, and announced as
+   * disabled. It stays in the tab order, so people can find it and hear why
+   * it takes no input. Its links do not navigate and are not tab stops.
+   * Wins when `isReadOnly` is also set.
    * Takes effect when changed after mount.
    * @default false
    */
@@ -430,8 +449,8 @@ export interface RichTextEditorProps extends Omit<
   plugins?: ReactNode;
   /**
    * Whether to enable Markdown shortcut typing (e.g. `# ` for a heading,
-   * `- ` for a list). Uses the `transformers` prop (defaults to the standard
-   * `@lexical/markdown` transformers plus GFM tables). At the start of a list
+   * `- ` for a list). Uses the `transformers` prop (by default the Astryx
+   * set; see `transformers`). At the start of a list
    * item, `- `, `1. `, or `[ ] ` switches its list between bullets, numbers,
    * and tasks, and `# ` or `> ` takes a top-level item out of its list as a
    * heading or a quote.
@@ -440,26 +459,23 @@ export interface RichTextEditorProps extends Omit<
   hasMarkdownShortcuts?: boolean;
   /**
    * Markdown transformers — the single source of truth for markdown behaviour.
-   * Defaults to the standard `@lexical/markdown` `TRANSFORMERS` plus GFM
-   * tables. A custom array replaces the default, tables included.
+   * Defaults to the Astryx set: thematic breaks, task list items, `~~~`
+   * fences, the standard `@lexical/markdown` `TRANSFORMERS` changed to keep
+   * the source form, hard line breaks, and GFM tables. A custom array replaces
+   * the whole default: passing `TRANSFORMERS` drops tables, task lists and
+   * thematic breaks.
    *
-   * The same array drives all three markdown operations in Lexical (see the
-   * lexical-playground reference, where one `PLAYGROUND_TRANSFORMERS` array
-   * feeds each):
-   *  - shortcut typing        — `registerMarkdownShortcuts` (wired here today)
-   *  - markdown -> state       — `$convertFromMarkdownString` (future import API)
-   *  - state -> markdown       — `$convertToMarkdownString` (future `getMarkdown`)
-   *
-   * Pass a custom array to support additional node types (e.g. custom
-   * transformers layered in via the `nodes` extension point) consistently
-   * across all three. Shortcut typing is only applied when
-   * `hasMarkdownShortcuts` is true; the array is still the intended input for
-   * the serialization APIs added in later phases.
+   * The array drives shortcut typing and `getMarkdown()`. Pass the same array
+   * to `markdownToEditorStateJSON` and `editorStateJSONToMarkdown` so a
+   * document converts the same way everywhere. Pass a custom array to support
+   * additional node types (e.g. custom transformers layered in via the `nodes`
+   * extension point). Shortcut typing is only applied when
+   * `hasMarkdownShortcuts` is true.
    */
   transformers?: ReadonlyArray<Transformer>;
   /**
    * Markdown plugins whose nodes this surface draws, each adopted with
-   * `createRichTextExtension` (spec:AST-064). A plugin node renders exactly as
+   * `createRichTextExtension`. A plugin node renders exactly as
    * core `Markdown` renders it, and one whose plugin is not given here shows
    * its source. Pass the extensions the content was converted with. Create
    * them in a client module: they hold the plugins' functions, so they are not
@@ -471,7 +487,7 @@ export interface RichTextEditorProps extends Omit<
    * such as `graphql` from `@astryxdesign/core/CodeBlock/languages/graphql`,
    * or made with `createCodeLanguage`. Pass the same list as `Markdown`'s
    * `codeLanguages`, so reading and editing paint and label the same
-   * languages (spec:AST-061).
+   * languages.
    */
   codeLanguages?: ReadonlyArray<CodeLanguage>;
   /** Whether to automatically focus the editor on mount. @default false */
@@ -681,6 +697,7 @@ export const RichTextEditor = function RichTextEditor({
             // keeps full-opacity text and stays keyboard-reachable.
             isDisabled && inputWrapperStyles.disabled,
             isDisabled && styles.disabled,
+            isDisabled && styles.disabledFocusRing,
             status && inputStatusBorderStyles[status.type],
             status &&
               !isDisabled &&
@@ -985,7 +1002,7 @@ function EditorRefBridge({
       getEditorState: () => editor.getEditorState(),
       getMarkdown: () =>
         // Untouched blocks export exactly as imported and changed blocks in
-        // canonical form (spec:AST-062). Honors the same transformers the
+        // canonical form. Honors the same transformers the
         // editor uses for shortcuts, so custom transformers round-trip. Reads
         // the state without changing it.
         editor
@@ -1076,14 +1093,19 @@ function EditorContentEditable({
     'aria-required': ariaRequired ? ('true' as const) : undefined,
     'aria-invalid': ariaInvalid ? ('true' as const) : undefined,
     // Lexical announces every non-editable surface as aria-readonly and
-    // leaves it out of the tab order. Split the two states: read-only stays
-    // reachable and is announced read-only; disabled is announced disabled
-    // instead. These keys land after Lexical's computed attributes, so the
-    // disabled branch's explicit `undefined` removes the wrong read-only
-    // announcement. With neither prop set no keys are passed, so a plugin
-    // that drives editor.setEditable keeps Lexical's own aria-readonly.
+    // leaves it out of the tab order. Both states stay tab stops here. A
+    // read-only editor is announced read-only. A disabled editor is announced
+    // disabled, so a person can find it and hear why it takes no input. These
+    // keys land after Lexical's computed attributes, so the disabled branch's
+    // explicit `undefined` removes the wrong read-only announcement. With
+    // neither prop set, no keys are passed, so a plugin that drives
+    // editor.setEditable keeps Lexical's own aria-readonly.
     ...(isDisabled
-      ? {'aria-disabled': 'true' as const, 'aria-readonly': undefined}
+      ? {
+          tabIndex: 0,
+          'aria-disabled': 'true' as const,
+          'aria-readonly': undefined,
+        }
       : isReadOnly
         ? {tabIndex: 0, 'aria-readonly': 'true' as const}
         : null),

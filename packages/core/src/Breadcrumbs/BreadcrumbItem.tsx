@@ -268,16 +268,6 @@ const menuStyles = stylex.create({
     ),
     overflowY: 'auto',
     '--_dropdown-menu-radius': radiusVars['--radius-container'],
-    // Theme corner variables inherit. Reset them, so a nested surface that the
-    // theme does not style hands out its own radius.
-    '--_dropdown-menu-radius-top-left': 'initial',
-    '--_dropdown-menu-radius-top-right': 'initial',
-    '--_dropdown-menu-radius-bottom-right': 'initial',
-    '--_dropdown-menu-radius-bottom-left': 'initial',
-    '--_dropdown-menu-radius-start-start': 'initial',
-    '--_dropdown-menu-radius-start-end': 'initial',
-    '--_dropdown-menu-radius-end-start': 'initial',
-    '--_dropdown-menu-radius-end-end': 'initial',
     '--_dropdown-menu-padding': spacingVars['--spacing-1'],
     padding: spacingVars['--spacing-1'],
     borderRadius: 'var(--_dropdown-menu-radius)',
@@ -557,8 +547,8 @@ function BreadcrumbMenuTrigger({
   const triggerId = useId();
   const buttonRef = useRef<HTMLButtonElement>(null);
   const isSupporting = variant === 'supporting';
-  // The menu's rows move focus with the last input
-  // (`architecture:interaction-modality` INV1); this menu has no press model
+  // The menu's rows move focus with the last input;
+  // this menu has no press model
   // to activate the tracking they read, so it activates it itself.
   const {ref: modalityRef} = useInteractionModalityTracking();
 
@@ -595,8 +585,8 @@ function BreadcrumbMenuTrigger({
   });
 
   // A press that slides across the menu's items acts on the item it lifts on,
-  // the highlight following the pointer, as DropdownMenu's does
-  // (`family:action-groups` FR1-FR3, FR5); a mouse released outside closes it.
+  // the highlight following the pointer, as DropdownMenu's does;
+  // a mouse released outside closes it.
   const menuPress = useMenuPress({
     menuRef: listRef,
     itemSelector: MENU_ITEM_SELECTOR,

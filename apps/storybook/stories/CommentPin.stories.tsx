@@ -1,9 +1,10 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 import type {Meta, StoryObj} from '@storybook/react';
-import {useEffect, useRef, useState} from 'react';
+import {useEffect, useRef} from 'react';
 import * as stylex from '@stylexjs/stylex';
-import {CommentPin} from '@astryxdesign/lab';
+import {CommentPin} from '@astryxdesign/core/CommentPin';
+import {usePopover} from '@astryxdesign/core/Popover';
 import {Text} from '@astryxdesign/core/Text';
 import {HStack, VStack} from '@astryxdesign/core/Stack';
 import {
@@ -17,27 +18,27 @@ const PEOPLE = {
   ada: {
     id: 'ada',
     name: 'Ada Lovelace',
-    avatarSrc: 'https://i.pravatar.cc/80?img=47',
+    src: 'https://i.pravatar.cc/80?img=47',
   },
   lin: {
     id: 'lin',
     name: 'Lin Chen',
-    avatarSrc: 'https://i.pravatar.cc/80?img=32',
+    src: 'https://i.pravatar.cc/80?img=32',
   },
   mira: {
     id: 'mira',
     name: 'Mira Patel',
-    avatarSrc: 'https://i.pravatar.cc/80?img=5',
+    src: 'https://i.pravatar.cc/80?img=5',
   },
   noah: {
     id: 'noah',
     name: 'Noah Williams',
-    avatarSrc: 'https://i.pravatar.cc/80?img=12',
+    src: 'https://i.pravatar.cc/80?img=12',
   },
   sam: {
     id: 'sam',
     name: 'Sam Rivera',
-    avatarSrc: 'https://i.pravatar.cc/80?img=15',
+    src: 'https://i.pravatar.cc/80?img=15',
   },
 };
 
@@ -70,11 +71,16 @@ const styles = stylex.create({
     height: '100%',
     objectFit: 'cover',
   },
+  // The photo does not mirror in right-to-left, so its point is physical, and
+  // the pin moves back by its own width to bring its bottom-start corner there.
   overMarker: {
     position: 'absolute',
-    insetInlineStart: '38%',
-    insetBlockStart: '34%',
-    transform: 'translateY(-100%)',
+    left: '38%',
+    top: '34%',
+    transform: {
+      default: 'translateY(-100%)',
+      ':dir(rtl)': 'translate(-100%, -100%)',
+    },
   },
   margin: {
     position: 'absolute',
@@ -143,17 +149,17 @@ const SIZE_ROWS = [
     },
   },
   {
-    name: 'Selected group',
+    name: 'Highlighted group',
     props: {
       label: 'Current group of 12 annotations from Ada, Lin, and 3 others',
       participants: EVERYONE,
       threadCount: 12,
-      isSelected: true,
+      isHighlighted: true,
     },
   },
 ] as const;
 
-function FocusedSelectedPin() {
+function FocusedHighlightedPin() {
   const ref = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     ref.current?.focus();
@@ -163,13 +169,13 @@ function FocusedSelectedPin() {
       ref={ref}
       label="Focused current annotation from Ada"
       participants={[PEOPLE.ada]}
-      isSelected
+      isHighlighted
     />
   );
 }
 
 const meta: Meta<typeof CommentPin> = {
-  title: 'Lab/CommentPin',
+  title: 'Core/CommentPin',
   component: CommentPin,
   tags: ['autodocs'],
   parameters: {layout: 'centered'},
@@ -236,29 +242,19 @@ export const StateMatrix: Story = {
       </HStack>
       <HStack gap={4} xstyle={styles.row}>
         <Text type="supporting" xstyle={styles.stateLabel}>
-          Selected
+          Highlighted
         </Text>
         <CommentPin
           label="Current annotation from Ada"
           participants={[PEOPLE.ada]}
-          isSelected
+          isHighlighted
         />
       </HStack>
       <HStack gap={4} xstyle={styles.row}>
         <Text type="supporting" xstyle={styles.stateLabel}>
-          Selected + focus
+          Highlighted + focus
         </Text>
-        <FocusedSelectedPin />
-      </HStack>
-      <HStack gap={4} xstyle={styles.row}>
-        <Text type="supporting" xstyle={styles.stateLabel}>
-          Other pin dimmed
-        </Text>
-        <CommentPin
-          label="Open another annotation from Mira"
-          participants={[PEOPLE.mira]}
-          isDimmed
-        />
+        <FocusedHighlightedPin />
       </HStack>
       <HStack gap={4} xstyle={styles.row}>
         <Text type="supporting" xstyle={styles.stateLabel}>
@@ -272,13 +268,13 @@ export const StateMatrix: Story = {
       </HStack>
       <HStack gap={4} xstyle={styles.row}>
         <Text type="supporting" xstyle={styles.stateLabel}>
-          Selected group
+          Highlighted group
         </Text>
         <CommentPin
           label="Current group of 12 annotations from Ada, Lin, and Mira"
           participants={[PEOPLE.ada, PEOPLE.lin, PEOPLE.mira]}
           threadCount={12}
-          isSelected
+          isHighlighted
         />
       </HStack>
       <HStack gap={4} xstyle={styles.row}>
@@ -326,24 +322,12 @@ export const StateMatrix: Story = {
       </HStack>
       <HStack gap={4} xstyle={styles.row}>
         <Text type="supporting" xstyle={styles.stateLabel}>
-          Resolved, selected
-        </Text>
-        {/* An unselected resolved pin renders nothing. */}
-        <CommentPin
-          label="Current resolved annotation from Mira"
-          participants={[PEOPLE.mira]}
-          isResolved
-          isSelected
-        />
-      </HStack>
-      <HStack gap={4} xstyle={styles.row}>
-        <Text type="supporting" xstyle={styles.stateLabel}>
           Disabled / pending
         </Text>
         <CommentPin
           label="Pending annotation from Ada"
           participants={[PEOPLE.ada]}
-          isSelected
+          isHighlighted
           isDisabled
         />
       </HStack>
@@ -353,12 +337,8 @@ export const StateMatrix: Story = {
 
 export const OverContentAndInMargin: Story = {
   render: function PlacementStory() {
-    const [selected, setSelected] = useState<'content' | 'margin' | null>(
-      'content',
-    );
-    // aria-pressed toggle semantics: activating the selected pin clears it.
-    const toggle = (id: 'content' | 'margin') =>
-      setSelected(current => (current === id ? null : id));
+    const contentThread = usePopover({dialogLabel: '4 annotations'});
+    const marginThread = usePopover({dialogLabel: 'Annotation from Mira'});
     return (
       <div {...stylex.props(styles.canvas)}>
         <img
@@ -370,20 +350,24 @@ export const OverContentAndInMargin: Story = {
           label="Open 4 grouped annotations over the image"
           participants={[PEOPLE.ada, PEOPLE.lin]}
           threadCount={4}
-          isSelected={selected === 'content'}
-          isDimmed={selected != null && selected !== 'content'}
-          onClick={() => toggle('content')}
+          isHighlighted={contentThread.isOpen}
+          ref={contentThread.triggerRef}
+          onClick={contentThread.toggle}
+          {...contentThread.triggerProps}
           xstyle={styles.overMarker}
         />
+        {contentThread.render(<Text type="body">4 annotations</Text>)}
         <div {...stylex.props(styles.margin)}>
           <CommentPin
             label="Open margin annotation from Mira"
             participants={[PEOPLE.mira]}
-            isSelected={selected === 'margin'}
-            isDimmed={selected != null && selected !== 'margin'}
-            onClick={() => toggle('margin')}
+            isHighlighted={marginThread.isOpen}
+            ref={marginThread.triggerRef}
+            onClick={marginThread.toggle}
+            {...marginThread.triggerProps}
             xstyle={styles.marginMarker}
           />
+          {marginThread.render(<Text type="body">Mira: tighten this.</Text>)}
         </div>
       </div>
     );

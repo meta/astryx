@@ -14,8 +14,8 @@
  *   directly with and spread SVG props.
  * - String mode: Pass a semantic name (e.g. 'close', 'chevronDown') — resolved from the
  *   theme's icon registry (or built-in fallback SVGs) and wrapped in a styled span.
- *   A function registry entry receives `{size, variant}`: the size resolved by
- *   ORD1 and the requested variant when the entry can receive it.
+ *   A function registry entry receives `{size, variant}`: the resolved size
+ *   and the requested variant when the entry can receive it.
  *
  * Both modes size the glyph from the `icon` target's private size vars
  * (`iconSizeStyles` in IconSize.stylex.ts, `registrySizeStyles` below), so a
