@@ -1308,7 +1308,8 @@ jobs:
   # comparable measurement — only the node run was bounded to a small worker
   # pool, and node is the project whose cost is per-assertion CLI subprocesses.
   #
-  # The repo-wide guardrail steps ride `test-ui` (~18s of it).
+  # The repository checks run in `repo-checks`, beside the UI legs, so each
+  # test-ui leg runs only tests.
   #
   # `test` remains a job, so the required check of that name still exists and
   # still reports for every PR. This mirrors the `build` join over
@@ -1519,10 +1520,6 @@ jobs:
         run: pnpm test:ui:isolated
         if: matrix.shard == 1 && steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true'
 
-  # Builds the core package once for every test-node leg, which downloads the
-  # output instead of building it again. The output is every file the build
-  # writes under packages/core that git ignores. A specialized lane builds
-  # nothing and uploads nothing, as its legs skip their work.
   # The repository checks a pull request's first UI leg ran before its tests:
   # knowledge schema history, copyright headers, package exports, the
   # published CLI ./api type surface, token docs and the Lab readiness
@@ -1603,6 +1600,10 @@ jobs:
         if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true'
         run: pnpm lab:readiness:check
 
+  # Builds the core package once for every test-node leg, which downloads the
+  # output instead of building it again. The output is every file the build
+  # writes under packages/core that git ignores. A specialized lane builds
+  # nothing and uploads nothing, as its legs skip their work.
   build-core:
     needs: [admission, heavy-ci]
     if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (needs.admission.result == 'success' && (github.event_name != 'workflow_dispatch'))) }}
