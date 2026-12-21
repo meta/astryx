@@ -4,12 +4,13 @@
 // Motion values stay out of render. An Animated node is a UI-thread value; React render is pure. Three rules, each with
 // its own allowlist (scripts/motion-<rule>-allowlist.json). Run by `npm run check:motion-render`, a step of `check:source`.
 //
-//   motion-render-read   in a component or hook body: `x.__getValue()`, `x._value`, or `x.addListener(`. On the native
+//   motion-render-read   in render: `x.__getValue()`, `x._value`, or `x.addListener(`. On the native
 //                        driver a value's JavaScript reading moves only while a listener is attached, so a render read
 //                        can be stale; the React Compiler can also keep a render's read across renders. A subscription
 //                        made in render leaks under Strict Mode and concurrent rendering, whatever it subscribes to.
-//   motion-render-create in a component or hook body: `new Animated.Value|ValueXY|Color(` outside a lazy-init guard
-//                        (`if (r.current === null) r.current = new …`, `r.current ??= new …`). A bare creation resets
+//   motion-render-create in render: `new Animated.Value|ValueXY|Color(` outside a lazy initializer (`if (r.current ===
+//                        null) r.current = new …`, `r.current ??= new …`, a useMemo / useState / useReducer
+//                        initializer). A bare creation resets
 //                        the value (and its animation) on every render; `useRef(new …)` builds and drops one per render.
 //                        Use React Native's useAnimatedValue / useAnimatedValueXY, or a lazy initializer.
 //   motion-layout-slot   an animated value in a style key that React Native 0.88's native driver does not animate
@@ -20,10 +21,11 @@
 //                        supported transforms. The style of an `Animated.*` element or a createAnimatedComponent one:
 //                        object literals in the prop, and `const` object literals of the same file it names.
 //
-// A component or hook body is the innermost function around the code: a Capitalized function (a `memo` or
-// `forwardRef` callback takes its variable's name) or a `use…` hook, or a class's `render()` method. A callback or an
-// effect defined in render is its own function, so code in it is not render. The scan parses each file with the
-// TypeScript compiler (src/**, platform/src/**; not tests, examples, typecheck, contract or generated files).
+// Render is the body of a component or hook (a Capitalized function, a `memo` or `forwardRef` callback taking its
+// variable's name, a `use…` hook, or a class's `render()` method) together with the callbacks that run during it:
+// `useMemo` / `useState` / `useReducer` initializers, array iteration (`.map(…)`, `Array.from(x, fn)`) and
+// immediately invoked functions. Creation in a `useMemo` / `useState` / `useReducer` initializer is a lazy initializer
+// and passes. An effect, an event handler or a callback a hook keeps (`useCallback`) runs later: code in it passes.
 //
 // An allowlist entry names a file (or one declaration of it: `within`, with `block` describing it for the reader) and a
 // one-sentence reason a reviewer accepted. Entries never name line numbers. An entry whose file (or declaration) no
@@ -162,11 +164,52 @@ function isRenderFunction(fn) {
   return name !== null && (/^[A-Z]/.test(name) || /^use[A-Z0-9]/.test(name));
 }
 
-/** The component or hook whose body holds `node` directly (not through a nested function), or null. */
-function renderOwner(node) {
+// Callbacks that run during render, as part of it: `useMemo` / `useState` / `useReducer` initializers, array
+// iteration (`.map(…)` and the like, `Array.from(x, fn)`), and an immediately invoked function. Creation is allowed in
+// the first group, which runs once and keeps its result (a lazy initializer); a read or a subscription is not.
+const RENDER_ONCE_HOOKS = /^(React\.)?(useMemo|useState|useReducer)$/;
+const RENDER_ITERATION =
+  /^(map|forEach|filter|flatMap|reduce|reduceRight|some|every|find|findIndex|findLast|findLastIndex)$/;
+
+/** How a function runs: 'once' (a useMemo / useState / useReducer initializer), 'inline' (iteration, IIFE), or null. */
+function renderCallbackKind(fn, sf) {
+  let parent = fn.parent;
+  let callee = fn;
+  while (parent && ts.isParenthesizedExpression(parent)) {
+    callee = parent;
+    parent = parent.parent;
+  }
+  if (!parent || !ts.isCallExpression(parent)) return null;
+  if (parent.expression === callee) return 'inline';
+  if (!parent.arguments.includes(fn)) return null;
+  const name = parent.expression.getText(sf);
+  if (RENDER_ONCE_HOOKS.test(name)) return 'once';
+  if (
+    ts.isPropertyAccessExpression(parent.expression) &&
+    RENDER_ITERATION.test(parent.expression.name.text)
+  )
+    return 'inline';
+  if (name === 'Array.from' && parent.arguments[1] === fn) return 'inline';
+  return null;
+}
+
+/**
+ * The component or hook whose render runs `node` (directly in its body, or through a callback that runs during render,
+ * renderCallbackKind), with whether such a callback is a lazy initializer (`once`); null when `node` runs later (an
+ * effect, an event handler, a callback a hook keeps) or outside a component.
+ */
+function renderOwnerOf(node, sf) {
+  let once = false;
   let parent = node.parent;
-  while (parent && !isFunction(parent)) parent = parent.parent;
-  return parent && isRenderFunction(parent) ? functionName(parent) : null;
+  for (;;) {
+    while (parent && !isFunction(parent)) parent = parent.parent;
+    if (!parent) return null;
+    if (isRenderFunction(parent)) return {owner: functionName(parent), once};
+    const kind = renderCallbackKind(parent, sf);
+    if (kind === null) return null;
+    if (kind === 'once') once = true;
+    parent = parent.parent;
+  }
 }
 
 const ANIMATED_NEW = /^Animated\.(Value|ValueXY|Color)$/;
@@ -174,32 +217,41 @@ const ANIMATED_MATH =
   /^Animated\.(add|subtract|multiply|divide|modulo|diffClamp)$/;
 const ANIMATED_HOOKS = /^(useAnimatedValue|useAnimatedValueXY)$/;
 
-/** `if (r.current === null) r.current = new …` (or == null / === undefined / !r.current), or `r.current ??= new …`. */
+/**
+ * A lazy initializer of a ref: `if (r.current === null) r.current = new …` (`== null`, `=== undefined`, `!r.current`;
+ * the assignment in the then-branch), or `r.current ??= new …`.
+ */
 function isLazyInit(node, sf) {
   const assign = node.parent;
   if (!assign || !ts.isBinaryExpression(assign) || assign.right !== node)
     return false;
-  const target = assign.left.getText(sf);
+  if (
+    !ts.isPropertyAccessExpression(assign.left) ||
+    assign.left.name.text !== 'current'
+  )
+    return false;
   if (assign.operatorToken.kind === ts.SyntaxKind.QuestionQuestionEqualsToken)
     return true;
   if (assign.operatorToken.kind !== ts.SyntaxKind.EqualsToken) return false;
+  const escaped = assign.left
+    .getText(sf)
+    .replace(/\s+/g, '')
+    .replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const guard = new RegExp(
+    `(^|[^\\w.$!=])(${escaped}===?(null|undefined)|(null|undefined)===?${escaped}|!${escaped})($|[^\\w.$=])`,
+  );
+  let child = assign;
   for (
     let parent = assign.parent;
     parent && !isFunction(parent);
-    parent = parent.parent
+    child = parent, parent = parent.parent
   ) {
-    if (ts.isIfStatement(parent)) {
-      const condition = parent.expression.getText(sf).replace(/\s+/g, '');
-      const escaped = target
-        .replace(/\s+/g, '')
-        .replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      if (
-        new RegExp(
-          `(^|[^\\w.$])(${escaped}(===?|!==?)(null|undefined)|(null|undefined)(===?|!==?)${escaped}|!${escaped})($|[^\\w.$])`,
-        ).test(condition)
-      )
-        return true;
-    }
+    if (
+      ts.isIfStatement(parent) &&
+      parent.thenStatement === child &&
+      guard.test(parent.expression.getText(sf).replace(/\s+/g, ''))
+    )
+      return true;
   }
   return false;
 }
@@ -339,12 +391,12 @@ export function hitsIn(source, fileName = 'file.tsx') {
     ) {
       const method = node.expression.name.text;
       if (method === '__getValue' || method === 'addListener') {
-        const owner = renderOwner(node);
-        if (owner)
+        const render = renderOwnerOf(node, sf);
+        if (render)
           hits.push({
             rule: 'motion-render-read',
             line: line(node),
-            detail: `${owner} calls ${node.expression.expression.getText(sf)}.${method}(…) in render`,
+            detail: `${render.owner} calls ${node.expression.expression.getText(sf)}.${method}(…) in render`,
             node,
           });
       }
@@ -354,12 +406,12 @@ export function hitsIn(source, fileName = 'file.tsx') {
       node.name.text === '_value' &&
       !(ts.isCallExpression(node.parent) && node.parent.expression === node)
     ) {
-      const owner = renderOwner(node);
-      if (owner)
+      const render = renderOwnerOf(node, sf);
+      if (render)
         hits.push({
           rule: 'motion-render-read',
           line: line(node),
-          detail: `${owner} reads ${node.getText(sf)} in render`,
+          detail: `${render.owner} reads ${node.getText(sf)} in render`,
           node,
         });
     }
@@ -367,12 +419,12 @@ export function hitsIn(source, fileName = 'file.tsx') {
       ts.isNewExpression(node) &&
       ANIMATED_NEW.test(node.expression.getText(sf))
     ) {
-      const owner = renderOwner(node);
-      if (owner && !isLazyInit(node, sf))
+      const render = renderOwnerOf(node, sf);
+      if (render && !render.once && !isLazyInit(node, sf))
         hits.push({
           rule: 'motion-render-create',
           line: line(node),
-          detail: `${owner} creates new ${node.expression.getText(sf)}(…) in render`,
+          detail: `${render.owner} creates new ${node.expression.getText(sf)}(…) in render`,
           node,
         });
     }

@@ -53,6 +53,31 @@ test('motion-render-read: __getValue, _value and addListener in a component or h
   );
 });
 
+test('motion-render-read: the same in a callback that runs during render (useMemo, an array map, an IIFE) — refused', () => {
+  assert.deepEqual(
+    rules(
+      `function Bar({v}) { const at = React.useMemo(() => v.__getValue(), [v]); return null; }`,
+    ),
+    ['motion-render-read'],
+  );
+  assert.deepEqual(
+    rules(
+      `function Bar({v}) { React.useMemo(() => v.addListener(f), [v]); return null; }`,
+    ),
+    ['motion-render-read'],
+  );
+  assert.deepEqual(
+    rules(
+      `function Bar({values}) { return values.map(v => <Text key={v.__getValue()} />); }`,
+    ),
+    ['motion-render-read'],
+  );
+  assert.deepEqual(
+    rules(`function Bar({v}) { const at = (() => v._value)(); return null; }`),
+    ['motion-render-read'],
+  );
+});
+
 test('motion-render-read: the same in an effect, a callback, an event handler or a plain helper — passes', () => {
   assert.deepEqual(
     rules(
@@ -111,6 +136,56 @@ test('motion-render-create: a bare creation or an eager useRef(new …) in rende
       `function useTint() { const ref = useRef(null); ref.current = new Animated.Color('red'); return ref; }`,
     ),
     ['motion-render-create'],
+  );
+});
+
+test('motion-render-create: creation in an array callback or an IIFE during render, or behind a guard that is not lazy — refused', () => {
+  assert.deepEqual(
+    rules(
+      `function Dots({n}) { const values = Array.from({length: n}, () => new Animated.Value(0)); return null; }`,
+    ),
+    ['motion-render-create'],
+  );
+  assert.deepEqual(
+    rules(
+      `function Dots({ids}) { const values = ids.map(() => new Animated.Value(0)); return null; }`,
+    ),
+    ['motion-render-create'],
+  );
+  assert.deepEqual(
+    rules(
+      `function Fade() { const v = (() => new Animated.Value(0))(); return null; }`,
+    ),
+    ['motion-render-create'],
+  );
+  assert.deepEqual(
+    rules(
+      `function useT() { const r = useRef(null); if (r.current !== null) r.current = new Animated.Value(0); return r; }`,
+    ),
+    ['motion-render-create'],
+  );
+  assert.deepEqual(
+    rules(
+      `function useT() { const r = useRef(null); if (r.current != null) r.current = new Animated.Value(0); return r; }`,
+    ),
+    ['motion-render-create'],
+  );
+  assert.deepEqual(
+    rules(
+      `function useT() { const r = useRef(null); if (r.current === null) { f(); } else { r.current = new Animated.Value(0); } return r; }`,
+    ),
+    ['motion-render-create'],
+  );
+  assert.deepEqual(
+    rules(`function useT() { let v; v ??= new Animated.Value(0); return v; }`),
+    ['motion-render-create'],
+  );
+  // Inside a useMemo initializer, an array callback is still a lazy initializer.
+  assert.deepEqual(
+    rules(
+      `function Dots({n}) { const values = React.useMemo(() => Array.from({length: n}, () => new Animated.Value(0)), [n]); return null; }`,
+    ),
+    [],
   );
 });
 
