@@ -27,8 +27,8 @@ const ci = yaml.parse(
 const list = ci.jobs['ui-test-list'];
 const testUi = ci.jobs['test-ui'];
 const step = (job, name) => job.steps.find(each => each.name === name);
-/** How long after a run a re-run of its failed legs can still come. */
-const RERUN_WINDOW_DAYS = 7;
+/** How long after a run GitHub allows a re-run of its failed legs. */
+const RERUN_WINDOW_DAYS = 30;
 
 // The legs' scoped branch: a pull request whose UI tests follow its diff,
 // outside the Lab-only run, in the UI tests' scope.
@@ -61,7 +61,7 @@ describe('ui-test-list', () => {
       'if-no-files-found': 'error',
     });
     // A re-run of a failed leg, days later, downloads this same list: it
-    // stays for the seven days a re-run of failed jobs can come.
+    // stays for the thirty days GitHub allows a re-run.
     expect(upload.with['retention-days']).toBeGreaterThanOrEqual(
       RERUN_WINDOW_DAYS,
     );

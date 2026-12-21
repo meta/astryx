@@ -675,13 +675,18 @@ describe('peaks', () => {
     // The jobs that need only the waits (and heavy-ci, which applies the
     // heavy-suite caps; spec:AST-030 FR16) start together the
     // moment admission ends; the Storybook build may still be running then.
+    // test-ui's legs also need ui-test-list, one short job that starts with
+    // them: they count from the start too, beside it.
     const waits = ['room', 'admission', 'heavy-ci'];
+    const feeders = ['ui-test-list'];
     const first = Object.keys(ci.jobs).filter(
       name =>
         !waits.includes(name) &&
         name !== 'ci-full' &&
         !(name in widths) &&
-        needsOf(ci.jobs[name]).every(need => waits.includes(need)),
+        needsOf(ci.jobs[name]).every(
+          need => waits.includes(need) || feeders.includes(need),
+        ),
     );
     const onPullRequest = first.filter(name => {
       const condition = String(ci.jobs[name].if ?? '');
@@ -690,8 +695,17 @@ describe('peaks', () => {
       );
     });
     // The superseded-runs sweep needs no job: it starts before the waits and
-    // counts here with the first jobs.
+    // counts here with the first jobs. So do the UI test list and every
+    // test-ui leg.
     expect(onPullRequest).toContain('superseded-runs');
+    for (const feeder of feeders) {
+      expect(onPullRequest).toContain(feeder);
+      expect(needsOf(ci.jobs[feeder]).every(need => waits.includes(need))).toBe(
+        true,
+      );
+    }
+    expect(onPullRequest).toContain('test-ui');
+    expect(legs(ci.jobs['test-ui'], 'pull_request')).toBe(4);
     const others = onPullRequest
       .map(name => legs(ci.jobs[name], 'pull_request'))
       .reduce((sum, count) => sum + count, 0);
@@ -707,7 +721,9 @@ describe('peaks', () => {
     const peak = Number(
       /\|\| (\d+) \}\}$/.exec(stepOf(ci.jobs.admission).with.peak)[1],
     );
-    expect(peak).toBeGreaterThanOrEqual(startedAt('tight'));
+    // The peak is the full count at tight width: a job or a leg that leaves
+    // the count, or joins it, changes it.
+    expect(peak).toBe(startedAt('tight'));
     // At full width admission reserves `peak + widen`: exactly the legs the
     // matrices add, never fewer.
     expect(startedAt('full') - startedAt('tight')).toBe(widen);

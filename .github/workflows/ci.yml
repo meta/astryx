@@ -1366,8 +1366,8 @@ jobs:
           .github/scripts/run-named.sh "List the tests to run" --stdout "$RUNNER_TEMP/ui-tests.txt" -- node .github/scripts/fs-guard-tests.mjs --changed HEAD^1 --reached "$RUNNER_TEMP/reached.json"
           echo "$(grep -c . "$RUNNER_TEMP/ui-tests.txt" || true) UI test files to run."
 
-      # Kept for seven days: a re-run of a failed leg downloads this list, and
-      # a pull request can wait days before that re-run.
+      # Kept for thirty days, the time GitHub allows a re-run: a re-run of a
+      # failed leg downloads this list.
       - name: Upload the UI test list
         if: steps.listed.outputs.run == 'true'
         uses: actions/upload-artifact@v7
@@ -1375,7 +1375,7 @@ jobs:
           name: ui-test-list
           path: ${{ runner.temp }}/ui-tests.txt
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 30
 
   # Tests run as two parallel lanes joined by `test` below.
   #
