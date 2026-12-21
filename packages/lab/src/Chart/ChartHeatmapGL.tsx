@@ -18,6 +18,7 @@ import {
   type ChartCellSource,
 } from './ChartCellContext';
 import {
+  claimSidewaysScrub,
   createPointerGestureState,
   pointerGestureHandlers,
   type PointerGestureState,
@@ -307,7 +308,9 @@ export function ChartHeatmapGL({
       svg.addEventListener('pointercancel', onCancel);
       svg.addEventListener('pointerleave', onLeave);
       gesture.resume();
+      const releaseScrub = claimSidewaysScrub(svg);
       return () => {
+        releaseScrub();
         gesture.suspend();
         svg.removeEventListener('pointerdown', onDown);
         svg.removeEventListener('pointermove', onMove);

@@ -4,7 +4,7 @@
  * @file pointerGesture.ts
  * @output The pointer rules that ChartTooltip and ChartHeatmapGL share: a
  *   mouse hovers; touch and pen select from a press, scrub while down, and
- *   keep the selection after lift until it is dismissed
+ *   keep the selection after lift until it is dismissed; a page keeps one
  * @position Used by ChartTooltip's capture rect and ChartHeatmapGL's
  *   standalone hover tracking
  */
@@ -43,8 +43,19 @@ export interface PointerGestureHandlers<E extends GesturePointerEvent> {
   suspend(): void;
 }
 
-// One kept touch selection per page: a press on another chart dismisses it.
+// One kept touch selection per page. The latest selection to be kept wins.
 let kept: {state: PointerGestureState; dismiss: () => void} | null = null;
+
+/**
+ * Releases a chart's page listeners and page ownership, for unmount. The
+ * kept flag stays, so a re-attach can resume the selection.
+ */
+export function suspendPointerGesture(state: PointerGestureState): void {
+  state.detach?.();
+  if (kept?.state === state) {
+    kept = null;
+  }
+}
 
 /**
  * Builds the shared pointer handlers. `select` runs for a mouse move and for
@@ -69,16 +80,13 @@ export function pointerGestureHandlers<E extends GesturePointerEvent>(
     isSelected?: (e: E) => boolean;
   },
 ): PointerGestureHandlers<E> {
-  const suspend = () => state.detach?.();
+  const suspend = () => suspendPointerGesture(state);
 
   const dismiss = () => {
     suspend();
     state.kept = false;
     state.active = false;
     state.toggleOnUp = false;
-    if (kept?.state === state) {
-      kept = null;
-    }
     clear();
   };
 
@@ -116,6 +124,7 @@ export function pointerGestureHandlers<E extends GesturePointerEvent>(
     }
   };
   const keep = () => {
+    takePage();
     state.kept = true;
     kept = {state, dismiss};
     attach();
@@ -186,5 +195,31 @@ export function pointerGestureHandlers<E extends GesturePointerEvent>(
       }
     },
     suspend,
+  };
+}
+
+const panClaims = new WeakMap<SVGSVGElement, number>();
+
+/**
+ * Lets a touch drag sideways scrub the chart while vertical swipes and pinch
+ * zoom stay with the page. Browsers read touch-action from the svg, not from
+ * an SVG shape inside it. An interactive chart's 'none' is left alone. Call
+ * from a ref callback; the returned function releases the claim.
+ */
+export function claimSidewaysScrub(svg: SVGSVGElement): () => void {
+  if (svg.style.touchAction === 'none') {
+    return () => {};
+  }
+  const claims = panClaims.get(svg) ?? 0;
+  if (claims === 0) {
+    svg.style.touchAction = 'pan-y pinch-zoom';
+  }
+  panClaims.set(svg, claims + 1);
+  return () => {
+    const left = (panClaims.get(svg) ?? 1) - 1;
+    panClaims.set(svg, left);
+    if (left === 0 && svg.style.touchAction === 'pan-y pinch-zoom') {
+      svg.style.touchAction = '';
+    }
   };
 }

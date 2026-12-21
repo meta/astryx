@@ -316,6 +316,23 @@ describe('ChartHeatmapGL hover', () => {
     expect(tints(view.container)).toHaveLength(0);
   });
 
+  it('keeps a standalone lifted tint through the pointer leave that follows a lift', () => {
+    const {container} = renderHeatmap(DATA);
+    const {px, py} = centerOf(drawnBoxes()[2]);
+    const svg = container.querySelector('svg') as SVGSVGElement;
+    act(() => {
+      fireEvent.pointerDown(svg, {
+        clientX: px,
+        clientY: py,
+        pointerType: 'touch',
+      });
+      fireEvent.pointerUp(svg, {pointerType: 'touch'});
+      fireEvent.pointerLeave(svg, {pointerType: 'touch'});
+    });
+    expect(tints(container)).toHaveLength(1);
+    expect(svg.style.touchAction).toBe('pan-y pinch-zoom');
+  });
+
   it('removes the tint when the pointer leaves the chart', () => {
     const {container} = renderHeatmap(DATA);
     const {px, py} = centerOf(drawnBoxes()[0]);
@@ -433,6 +450,25 @@ describe('ChartTooltip over a heatmap', () => {
       fireEvent.pointerUp(target, {pointerType: 'touch'});
     });
   }
+
+  it('keeps a lifted card through the pointer leave that follows a touch lift', () => {
+    const {container} = renderHeatmap(DATA, {tooltip: true});
+    const {px, py} = centerOf(drawnBoxes()[2]);
+    const capture = container.querySelector('svg > g > g > rect') as Element;
+    tap(capture, px, py);
+    act(() => {
+      fireEvent.pointerLeave(capture, {pointerType: 'touch'});
+    });
+    expect(container.textContent).toContain('team: Research');
+    expect(tints(container)).toHaveLength(1);
+  });
+
+  it('lets a sideways drag scrub while the page keeps vertical pan and pinch', () => {
+    const {container, unmount} = renderHeatmap(DATA, {tooltip: true});
+    const svg = container.querySelector('svg') as SVGSVGElement;
+    expect(svg.style.touchAction).toBe('pan-y pinch-zoom');
+    unmount();
+  });
 
   it('clears a kept card on a second tap on the same cell', () => {
     const {container} = renderHeatmap(DATA, {tooltip: true});

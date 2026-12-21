@@ -19,8 +19,10 @@ import {useLayer} from '@astryxdesign/core/Layer';
 import {useTranslator} from '@astryxdesign/core/i18n';
 import {useChart} from './ChartContext';
 import {
+  claimSidewaysScrub,
   createPointerGestureState,
   pointerGestureHandlers,
+  suspendPointerGesture,
   type PointerGestureState,
 } from './pointerGesture';
 import {
@@ -339,9 +341,13 @@ export function ChartTooltip({
         return;
       }
       tooltipCountRef.current += 1;
+      const releaseScrub = rect.ownerSVGElement
+        ? claimSidewaysScrub(rect.ownerSVGElement)
+        : () => {};
       return () => {
         tooltipCountRef.current -= 1;
-        gestureRef.current.detach?.();
+        releaseScrub();
+        suspendPointerGesture(gestureRef.current);
         captureRef.current = null;
       };
     },
@@ -412,7 +418,7 @@ export function ChartTooltip({
           width={width}
           height={height}
           fill="transparent"
-          style={{touchAction: 'none'}}
+          style={{touchAction: 'pan-y pinch-zoom'}}
           onPointerDown={gesture.down}
           onPointerMove={gesture.move}
           onPointerUp={gesture.up}
