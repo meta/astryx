@@ -1591,10 +1591,11 @@ request made it worse.
 
 A pull request whose author is listed in `.github/DESIGNOWNERS`, and whose
 every change is design-only under `architecture:theme-tokens` DEC-9, needs no
-engineering owner's decision. Its design and theme records take the author's
-own spec approval, and a doc or example update may take the review app's
-approval. A change INV20 of that record names stays with an engineering
-owner.
+engineering owner's decision, except for what DEC-14 keeps with an
+engineering owner. Its design and theme records take the author's own spec
+approval, and the review app's approval at the exact head may clear code
+review for a doc or example update; spec approval stays a person's (INV19). A
+change INV20 of that record names stays with an engineering owner.
 
 ## Verification
 

@@ -49,7 +49,10 @@ deciding_specs: [spec:AST-006/DEC-1, spec:AST-006/DEC-5]
       "INV9",
       "INV10",
       "INV11",
-      "INV12"
+      "INV12",
+      "INV19",
+      "INV20",
+      "INV21"
     ]
   }
 }
@@ -249,18 +252,21 @@ Those concerns belong to separate theming architecture records so a token change
 does not silently change authoring, runtime, compiler, or component contracts.
 
 - **INV19 — Core styles pick from tokens.** A Core component style uses a token
-  for every color, space, size, radius, shadow, type, and motion value; it
-  writes no hard-coded value, except component-local geometry that
+  for every color, space, size, radius, shadow, type, and motion value; it writes
+  no hard-coded value, except component-local geometry that
   `architecture:component-style-authoring` allows as a named component design
-  decision. Each use names the semantically correct role for that part (INV3),
-  so a theme built on Core knows which token it sets.
+  decision. Each use names the semantically correct role for that part (INV3), so
+  a theme built on Core knows which token it sets. INV19 gap: the status pulses in
+  `ChatMessageMetadata` and `StatusDot` write literal animation durations and
+  easings, and the Table tree toggle writes a literal transition duration.
 - **INV20 — A semantic token's meaning is stable.** Adding, removing, or
-  renaming a semantic token, or changing what it means, can break the themes
-  built on Core. Such a change needs an engineering owner's review (DEC-9).
-  A Core component may move a part to another existing token when the new
-  token's meaning fits that part (INV19).
-- **INV21 — A theme sets any value.** A theme package sets values and
-  overrides for any token as it chooses. That is a design-only change (DEC-9).
+  renaming a semantic token, or changing what it means, can break the themes built
+  on Core. Such a change needs an engineering owner's review (DEC-9). A Core
+  component may move a part to another existing token when the new token's meaning
+  fits that part (INV19).
+- **INV21 — A theme sets any value.** A theme package sets values and overrides
+  for any token as it chooses, within INV9 (rem spacing) and INV11 (chromatic
+  status roles). That is a design-only change (DEC-9).
 
 ## Change coupling
 
@@ -386,13 +392,15 @@ Boundaries and invariants replaces the former INV13.
 > approve design owners so they can self merge" — Owner direction,
 > 2026-12-21 09:57 PT (Cindy)
 
-A design owner may change a theme's values and overrides, Core's default
-token values while each token keeps its meaning, which existing token a Core
-component uses for a part when that token's meaning fits, design and theme
-records, and docs and examples, without an engineering owner's review.
-INV19 to INV21 are the heuristics. A change to a semantic token's set or
-meaning stays an engineering-owner review (INV20). The component-local geometry rule in
-`architecture:component-style-authoring` is unchanged.
+A design owner may change a theme's values and overrides, Core's default token
+values while each token keeps its meaning, which existing token a Core component
+uses for a part when that token's meaning fits, design and theme records, and
+docs and examples, without an engineering owner's review, except for what
+`architecture:knowledge-contracts` DEC-14 keeps with an engineering owner. INV19
+to INV21 are the heuristics. A change to a semantic token's set or meaning stays
+an engineering-owner review (INV20). The component-local geometry rule in
+`architecture:component-style-authoring` is unchanged, and INV9 and INV11 still
+bind themes.
 
 ## Verification
 
@@ -407,9 +415,9 @@ meaning stays an engineering-owner review (INV20). The component-local geometry 
 | INV11                        | `scripts/check-muted-status-contrast.test.mjs` (resolves global and Banner pale-surface role pairs), `scripts/check-badge-contrast.test.mjs` (resolves Core Badge defaults plus theme overrides), `scripts/check-status-text-contrast.test.mjs` (resolves `--color-on-<status>` on each strong fill, and `--color-text-<status>`, `--color-icon-<status>`, and `--color-border-<status>` against the surface and card tokens and checks that each status fill and text colour is chromatic in every first-party theme), `neutralTheme.test.ts` (pins reviewed role values and pairings), `tailwind-theme.test.ts` (pins the status utilities, including the released base ones), forced-colors assertions in the Badge, StatusDot, and Banner tests, and theme alias-generation tests | A status role is missing, mispaired, grey, routed to the wrong public utility, or falls below its contrast threshold in light or dark mode, a status fill loses its border in forced-colors mode, or a released status fill or utility changes value without a recorded reason |
 | INV12                        | `packages/core/src/theme/contrast.test.ts` "the stock accent pair meets 4.5:1 in the light/dark theme" (current values: light `#0064E0`, dark `#0171E3`, label `#FFFFFF`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | The stock `--color-on-accent` on `--color-accent` falls below 4.5:1 in light or dark mode                                                                                                                                                                                      |
 | INV14                        | `packages/core/src/theme/contrast.test.ts` resolves `--color-text-secondary` on each default palette tint over the surface and the page body for Core's defaults; `expandColorScale.test.ts` does the same over the generated surface and body for each representative colour-scale config                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | `--color-text-secondary` falls below 4.5:1 on a default palette tint over the surface or the page body in either mode                                                                                                                                                          |
-| INV19                        | ESLint's `@astryx/no-raw-color` (a warning) flags a raw colour value anywhere in Core component source; a space, size, radius, shadow, type, or motion value is checked in review                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | A Core component style writes a literal colour, space, size, radius, shadow, type, or motion value instead of a token, other than component-local geometry that `architecture:component-style-authoring` allows                                                                |
+| INV19                        | ESLint's `@astryx/no-raw-color` (a warning) flags a raw hex, `rgb()`, `hsl()`, or other functional colour in Core component source; named colours, mask properties, and space, size, radius, shadow, type, and motion values are checked in review                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | A Core component style writes a literal colour, space, size, radius, shadow, type, or motion value instead of a token, other than component-local geometry that `architecture:component-style-authoring` allows                                                                |
 | INV20                        | The token inventory and theme-template projection (INV7: `scripts/check-theme-template.test.mjs` and the token-doc generation check) show any added, removed, or renamed semantic token; review confirms an engineering owner reviewed it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | A semantic token is added, removed, renamed, or given a new meaning without an engineering owner's review                                                                                                                                                                      |
-| INV21                        | INV21 grants a theme freedom and requires nothing, so it has no failure state; INV7's theme-template projection is its only guard                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | None: a theme may set any token's value                                                                                                                                                                                                                                        |
+| INV21                        | INV21 grants a theme freedom within INV9 and INV11, which have their own rows; INV7's theme-template projection is its only other guard                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | None beyond INV9 and INV11                                                                                                                                                                                                                                                     |
 | Syntax token regions         | `syntax/tokens.test.ts` (selector and every token), `Theme.test.tsx` "marks only a wrapper whose theme sets Core color tokens, for the syntax token rule", and `ThemeNestedSyntaxValues.a11y.chromium.spec.ts` with the CodeTheme "Nested Themes" story, as shipped and lowered                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Code in a nested Theme that sets Core color tokens shows the page's syntax colors, or a components-only nested theme, a SyntaxTheme inside a Theme, or a SyntaxTheme around one loses its syntax colors                                                                        |
 | Released token compatibility | Type checking plus representative package/source builds                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | A released CSS variable or typed token name disappears without an explicit migration decision                                                                                                                                                                                  |
 | Visual defaults              | Real Chromium examples in light, dark, status, and high-contrast contexts                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | A changed default produces unreadable or semantically inconsistent output                                                                                                                                                                                                      |

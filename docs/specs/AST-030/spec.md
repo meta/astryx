@@ -886,6 +886,11 @@ read change (FR14).
 The nightly perf lane is the one scheduled measurement outside them (FR18).
 The daily minimum-Node run and the daily platform-only run, which runs path-safety's Windows drive-path case and the SF Symbols macOS case on their own runners (as DEC-24's weekly WebKit run does for WebKit), are scheduled test runs outside them.
 
+FR15 gap: for a design owner's design-only change (DEC-35), the review gate
+reads design owners from a repository variable instead of `.github/DESIGNOWNERS`
+on the base branch, does not prove that changed Core style values are token
+references, and does not check that a token-defaults change alters only values.
+
 ## Verification
 
 | Contract             | Verification                                                                                                                                                                                  | Representative states                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Mutation or failure expectation                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
@@ -1803,18 +1808,19 @@ held a run.
 > approve design owners so they can self merge" — Owner direction,
 > 2026-12-21 09:57 PT (Cindy)
 
-The review gate (FR15) passes a design owner's pull request whose every
-change is design-only (`architecture:knowledge-contracts` DEC-30) without
-another review. CI still runs every suite the change reaches (FR20), and a
-failing check still blocks. The gate resolves the author from
-`.github/DESIGNOWNERS` on the base branch. For a design owner it waives code
-review only when every changed path is design-only:
+The review gate (FR15) also waives code review for a design owner's pull request
+whose every change is design-only (`architecture:knowledge-contracts` DEC-30);
+the existing design-owner routes in `architecture:knowledge-contracts` DEC-10
+and INV21 stand. CI still runs every suite the change reaches (FR20), and a
+failing check still blocks. The author is a design owner when
+`.github/DESIGNOWNERS` on the base branch lists them. A change is design-only
+when every changed path is one of these:
 
-- `packages/themes/**`;
+- a theme's value or override files under `packages/themes/`, not its package
+  manifest or build configuration;
 - design or theme records, docs, stories, and examples;
-- Core style code where `.github/scripts/lib/classify-visual.js` proves every
-  changed style value is a reference to an existing token, with no raw colour,
-  length, or radius;
+- Core style code whose every changed style value is a reference to an existing
+  token, with no raw colour, length, or radius;
 - a change to `packages/core/src/theme/tokens.stylex.ts` or
   `packages/core/src/theme/dataTokens.stylex.ts` that alters only the values of
   existing keys in their `*Defaults` objects, with the same key set and no
@@ -1822,10 +1828,10 @@ review only when every changed path is design-only:
   needs the review app's approval at the exact head, as the check that each
   token keeps its meaning.
 
-Any other path, an added, removed, or renamed token key, or any line that is
-not style puts the pull request back on engineering review. For records, docs,
-and examples, the review app's approval at the exact head also satisfies the
-spec approval.
+Any other path, an added, removed, or renamed token key, or any line that is not
+style keeps the pull request on its usual review. The review app's approval at
+the exact head clears code review for docs and examples; spec approval stays a
+person's (`architecture:knowledge-contracts` INV19).
 
 ## Open questions
 
