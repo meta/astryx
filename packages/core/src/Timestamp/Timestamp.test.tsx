@@ -829,6 +829,41 @@ describe('Timestamp', () => {
     expect(screen.getByText('3 months ago')).toBeInTheDocument();
   });
 
+  it.each([360, 362, 364])(
+    'renders %i days ago as 11 months, not 12, below the year tier',
+    days => {
+      render(
+        <Timestamp
+          value={Date.now() / 1000 - days * 86400}
+          format="relative"
+        />,
+      );
+      expect(screen.getByText('11 months ago')).toBeInTheDocument();
+    },
+  );
+
+  it('caps the month tier at 11 in the future and in the short form', () => {
+    const {unmount} = render(
+      <Timestamp value={Date.now() / 1000 + 362 * 86400} format="relative" />,
+    );
+    expect(screen.getByText('in 11 months')).toBeInTheDocument();
+    unmount();
+    render(
+      <Timestamp
+        value={Date.now() / 1000 - 362 * 86400}
+        format="relative_short"
+      />,
+    );
+    expect(screen.getByText('11mo ago')).toBeInTheDocument();
+  });
+
+  it('renders exactly 365 days ago as 1 year, where the year tier starts', () => {
+    render(
+      <Timestamp value={Date.now() / 1000 - 365 * 86400} format="relative" />,
+    );
+    expect(screen.getByText('1 year ago')).toBeInTheDocument();
+  });
+
   it('renders years ago for dates older than 365 days', () => {
     const twoYearsAgo = Date.now() / 1000 - 730 * 86400;
     render(<Timestamp value={twoYearsAgo} format="relative" />);

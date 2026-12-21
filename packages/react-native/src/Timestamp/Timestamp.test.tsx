@@ -296,6 +296,40 @@ describe('Timestamp', () => {
     }
   });
 
+  it('relative: 360 to 364 days read as 11 months, below the year tier', () => {
+    for (const days of [360, 362, 364]) {
+      const past = new Date(NOW - days * 86400 * 1000).toISOString();
+      expect(
+        textContent(
+          renderStamp(<Timestamp id="ts" value={past} format="relative" />)
+            .root,
+        ),
+      ).toBe('11 months ago');
+    }
+    const future = new Date(NOW + 362 * 86400 * 1000).toISOString();
+    expect(
+      textContent(
+        renderStamp(<Timestamp id="ts" value={future} format="relative" />)
+          .root,
+      ),
+    ).toBe('in 11 months');
+    const past362 = new Date(NOW - 362 * 86400 * 1000).toISOString();
+    expect(
+      textContent(
+        renderStamp(
+          <Timestamp id="ts" value={past362} format="relative_short" />,
+        ).root,
+      ),
+    ).toBe('11mo ago');
+    const yearAgo = new Date(NOW - 365 * 86400 * 1000).toISOString();
+    expect(
+      textContent(
+        renderStamp(<Timestamp id="ts" value={yearAgo} format="relative" />)
+          .root,
+      ),
+    ).toBe('1 year ago');
+  });
+
   it('isLive: relative words update as time passes; without it they stay', () => {
     const value = new Date(NOW - 50 * 1000).toISOString();
     const live = renderStamp(

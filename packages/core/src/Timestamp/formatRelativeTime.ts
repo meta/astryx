@@ -79,7 +79,9 @@ export function formatRelativeTime(
     count = Math.floor(absDiff / DAY);
     unit = 'day';
   } else if (absDiff < YEAR) {
-    count = Math.floor(absDiff / MONTH);
+    // Twelve 30-day months are 360 days, short of the 365-day year. Days 360
+    // to 364 would read as 12 months, so the tier stops at 11.
+    count = Math.min(Math.floor(absDiff / MONTH), 11);
     unit = 'month';
   } else {
     count = Math.floor(absDiff / YEAR);

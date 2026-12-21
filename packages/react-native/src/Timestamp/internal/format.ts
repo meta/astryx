@@ -134,7 +134,10 @@ function relative(
     'second',
     1,
   ];
-  const value = Math.trunc(seconds / size);
+  const count = Math.trunc(seconds / size);
+  // Twelve 30-day months are 360 days, short of the 365-day year. Days 360
+  // to 364 would read as 12 months, so the tier stops at 11.
+  const value = unit === 'month' ? Math.max(-11, Math.min(count, 11)) : count;
   if (!hasRelativeFormat()) {
     return englishRelative(value, unit, style);
   }
