@@ -1570,6 +1570,32 @@ repair the base. Rejected: a contrast finding as a ratio alone, because the
 author and the owner then cannot see which use fails or whether the pull
 request made it worse.
 
+### DEC-30 — A design owner's design-only pull request needs no owner decision
+
+**Reference:** `architecture:knowledge-contracts/DEC-30`
+**Decider:** `cixzhang`, `2026-12-21`
+
+> "What i want for design is they should be able to self merge any design only
+> updates. If [a design owner] wants to adjust what colors are used thats fine.
+> Theres just some standard design heuristics id like them to follow: no hard
+> coded values, always pick from tokens, at the core layer tokens used should be
+> semantically correct so themes built on top of core have a clear
+> understanding of what token to use there — semantic whould be reasonably
+> stable and changing it could be breaking so be careful here, at the theme
+> level they can set values and overrides however they like and that's safe."
+> — Owner direction, 2026-12-21 09:57 PT (Cindy)
+
+> "Any doc updates and example updates are low risk and ok for codebunny to
+> approve design owners so they can self merge" — Owner direction,
+> 2026-12-21 09:57 PT (Cindy)
+
+A pull request whose author is listed in `.github/DESIGNOWNERS`, and whose
+every change is design-only under `architecture:theme-tokens` DEC-9, needs no
+engineering owner's decision. Its design and theme records take the author's
+own spec approval, and a doc or example update may take the review app's
+approval. A change INV20 of that record names stays with an engineering
+owner.
+
 ## Verification
 
 | Invariant                         | Evidence                                                                                                                                                                                                                 | Failure signal                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |

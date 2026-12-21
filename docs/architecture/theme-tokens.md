@@ -248,6 +248,18 @@ This record does not own:
 Those concerns belong to separate theming architecture records so a token change
 does not silently change authoring, runtime, compiler, or component contracts.
 
+- **INV19 — Core styles pick from tokens.** A Core component style uses a token
+  for every color, space, size, radius, shadow, type, and motion value; it
+  writes no hard-coded value. Each use names the semantically correct role for
+  that part (INV3), so a theme built on Core knows which token it sets.
+- **INV20 — A semantic token's meaning is stable.** Adding, removing, or
+  renaming a semantic token, or changing what it means, can break the themes
+  built on Core. Such a change needs an engineering owner's review (DEC-9).
+  A Core component may move a part to another existing token when the new
+  token's meaning fits that part (INV19).
+- **INV21 — A theme sets any value.** A theme package sets values and
+  overrides for any token as it chooses. That is a design-only change (DEC-9).
+
 ## Change coupling
 
 - Adding, removing, or renaming a core `*Defaults` family updates its `*Vars`
@@ -352,6 +364,32 @@ Amended `2026-12-16` (Cindy): "we probably dont need that test at all. Control
 broder colors probably shoild just have some guidance attached". No contrast
 floor binds the token itself; the `--color-border-control` guidance under
 Boundaries and invariants replaces the former INV13.
+
+### DEC-9 — Design owners change design within the token heuristics
+
+**Reference:** `architecture:theme-tokens/DEC-9`
+**Decider:** `cixzhang`, `2026-12-21`
+
+> "What i want for design is they should be able to self merge any design only
+> updates. If [a design owner] wants to adjust what colors are used thats fine.
+> Theres just some standard design heuristics id like them to follow: no hard
+> coded values, always pick from tokens, at the core layer tokens used should be
+> semantically correct so themes built on top of core have a clear
+> understanding of what token to use there — semantic whould be reasonably
+> stable and changing it could be breaking so be careful here, at the theme
+> level they can set values and overrides however they like and that's safe."
+> — Owner direction, 2026-12-21 09:57 PT (Cindy)
+
+> "Any doc updates and example updates are low risk and ok for codebunny to
+> approve design owners so they can self merge" — Owner direction,
+> 2026-12-21 09:57 PT (Cindy)
+
+A design owner may change a theme's values and overrides, Core's default
+token values while each token keeps its meaning, which existing token a Core
+component uses for a part when that token's meaning fits, design and theme
+records, and docs and examples, without an engineering owner's review.
+INV19 to INV21 are the heuristics. A change to a semantic token's set or
+meaning stays an engineering-owner review (INV20).
 
 ## Verification
 

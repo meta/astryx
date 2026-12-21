@@ -1784,6 +1784,31 @@ Rejected: keeping the review wait for some authors, because a test result is
 then missing at review for those heads, and a reader cannot tell which rule
 held a run.
 
+### DEC-35 — A design owner's design-only change clears the review gate itself
+
+**Reference:** `spec:AST-030/DEC-35`
+**Decider:** `cixzhang`, `2026-12-21`
+
+> "What i want for design is they should be able to self merge any design only
+> updates. If [a design owner] wants to adjust what colors are used thats fine.
+> Theres just some standard design heuristics id like them to follow: no hard
+> coded values, always pick from tokens, at the core layer tokens used should be
+> semantically correct so themes built on top of core have a clear
+> understanding of what token to use there — semantic whould be reasonably
+> stable and changing it could be breaking so be careful here, at the theme
+> level they can set values and overrides however they like and that's safe."
+> — Owner direction, 2026-12-21 09:57 PT (Cindy)
+
+> "Any doc updates and example updates are low risk and ok for codebunny to
+> approve design owners so they can self merge" — Owner direction,
+> 2026-12-21 09:57 PT (Cindy)
+
+The review gate (FR15) passes a design owner's pull request whose every
+change is design-only (`architecture:knowledge-contracts` DEC-30) without
+another review. CI still runs every suite the change reaches (FR20), and a
+failing check still blocks. [MECHANISM: how the gate tells a design-only
+change apart, filled in from the CI and release review's proposal before review.]
+
 ## Open questions
 
 None.
