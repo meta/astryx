@@ -306,7 +306,7 @@ async function observe(page: Page) {
                   iconRatio:
                     icon == null
                       ? null
-                      : contrast(getComputedStyle(close).color, close),
+                      : contrast(getComputedStyle(icon).color, close),
                 },
         };
       });
@@ -355,6 +355,7 @@ async function observe(page: Page) {
               inToast: active.closest('.astryx-toast') != null,
               matchesFocusVisible: active.matches(':focus-visible'),
               outlineStyle: getComputedStyle(active).outlineStyle,
+              outlineWidth: getComputedStyle(active).outlineWidth,
               boxShadow: getComputedStyle(active).boxShadow,
             },
     };
@@ -557,7 +558,8 @@ for (const item of cases) {
         'F6 focus does not match :focus-visible',
       );
       check(
-        observed.focused?.outlineStyle !== 'none' ||
+        (observed.focused?.outlineStyle !== 'none' &&
+          Number.parseFloat(observed.focused?.outlineWidth ?? '0') > 0) ||
           (observed.focused?.boxShadow ?? 'none') !== 'none',
         'F6 focus paints no indicator',
       );

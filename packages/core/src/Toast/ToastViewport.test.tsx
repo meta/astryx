@@ -4154,7 +4154,6 @@ describe('toast timer lifecycle (#3589)', () => {
     act(() => {
       fireEvent.click(screen.getByText('Show held'));
     });
-    const viewport = screen.getByRole('region', {name: 'Notifications'});
     // The row's wrapper holds the clip, which holds the card.
     const card =
       getToastWrapperByText('Held').firstElementChild?.firstElementChild;
