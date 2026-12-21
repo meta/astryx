@@ -307,14 +307,43 @@ function unloadableFile(error) {
 }
 
 /**
+ * The stylesheet or asset a module-not-found error names, as a path, its
+ * query and hash aside: a theme source can import the stylesheet its own
+ * build writes, which a fresh checkout does not have yet. Relative to the
+ * importing module that the error names, when it names one. Null for any
+ * other error.
+ * @param {unknown} error
+ * @returns {string | null}
+ */
+function missingBundlerFile(error) {
+  const e = /** @type {any} */ (error);
+  if (e?.code !== 'MODULE_NOT_FOUND' && e?.code !== 'ERR_MODULE_NOT_FOUND')
+    return null;
+  const message = String(e.message);
+  const specifier = /^Cannot find (?:module|package) '([^']+)'/.exec(
+    message,
+  )?.[1];
+  if (!specifier) return null;
+  const bare = specifier.replace(/[?#].*$/, '');
+  if (!(STYLESHEET_FILE.test(bare) || ASSET_FILE.test(bare))) return null;
+  const from =
+    /\nRequire stack:\n- (.+)/.exec(message)?.[1] ??
+    / imported from (.+)$/m.exec(message)?.[1];
+  if (bare.startsWith('file:')) return fileURLToPath(bare);
+  if (path.isAbsolute(bare) || !from) return bare;
+  const parent = from.startsWith('file:') ? fileURLToPath(from) : from;
+  return path.resolve(path.dirname(parent), bare);
+}
+
+/**
  * On a Node without module hooks, the refusal for a stylesheet or an asset a
- * theme module imports: it names the file and the Node that loads it. Null
- * for any other error.
+ * theme module imports, whether it is there or not yet built: it names the
+ * file and the Node that loads it. Null for any other error.
  * @param {unknown} error
  * @returns {Error | null}
  */
 function needsModuleHooks(error) {
-  const file = unloadableFile(error);
+  const file = unloadableFile(error) ?? missingBundlerFile(error);
   if (!file || !(STYLESHEET_FILE.test(file) || ASSET_FILE.test(file)))
     return null;
   const relative = path.relative(process.cwd(), file);

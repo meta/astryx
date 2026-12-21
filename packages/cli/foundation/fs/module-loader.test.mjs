@@ -555,6 +555,19 @@ describe('importThemeArtifact', () => {
         );
       },
     );
+
+    it.skipIf(hasModuleHooks)(
+      'fails on a Node without module hooks, naming a stylesheet that is not built yet, not a missing import',
+      async () => {
+        writeStyledPackage('../Theme/brand.css?inline');
+
+        const load = importThemeArtifact('./built.js', tmpDir);
+        await expect(load).rejects.toThrow(
+          /Theme\/brand\.css, and loading a theme that imports a stylesheet or asset needs Node 22\.15 or later/,
+        );
+        await expect(load).rejects.not.toThrow(/Cannot find module/);
+      },
+    );
   });
 });
 
