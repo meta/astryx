@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **`check:motion-render`**: motion values stay out of render. `check:source` now refuses, in library and platform
+  components: an animated value read (`__getValue()`, `_value`) or any `addListener(` in a component or hook body (on
+  the native driver a value's JavaScript reading is stale until a listener is attached, and a subscription made in
+  render leaks); a `new Animated.Value|ValueXY|Color` in render outside a lazy initializer (use React Native's
+  `useAnimatedValue`); and an animated value in a style key that React Native's native driver does not animate (width,
+  height, margin, padding, position, flex, border widths, font metrics; the key list is React Native 0.88's, with a
+  test that fails when it drifts). Each rule has its own allowlist
+  (`scripts/motion-render-read|motion-render-create|motion-layout-slot-allowlist.json`, a reason per entry, stale
+  entries fail); all three start empty. The 28 library sites that built a new `Animated.Value` on every render
+  (`useRef(new Animated.Value(x)).current`) now use `useAnimatedValue`, with no change in behaviour.
 - **ChatMessageList: a keyboard-focus walk back down the thread follows new messages again.** A walk up the thread with
   Tab or Shift+Tab stops the list following its newest row, as a drag away does. Walking back down, the focus scroll
   that brings the newest row into view can stop short of the list's end, so the list kept not following and a message
