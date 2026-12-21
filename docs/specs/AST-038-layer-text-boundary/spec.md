@@ -18,6 +18,17 @@ affects_consumer_docs: [Layer, useLayer, Dialog]
 
 # Layer inherited-text and grouping boundary system spec
 
+<!-- path-applicability:v1 -->
+
+```json
+{
+  "paths": [
+    "packages/core/src/Layer/layerScopedContext.tsx",
+    "packages/core/src/Layer/layerTextReset.stylex.ts"
+  ]
+}
+```
+
 ## Intent
 
 People opening a dialog, menu, tooltip, or other floating reading surface must
@@ -37,10 +48,9 @@ On the same date, `cixzhang` corrected its scope to **text/layout/visual isolati
 only** (DEC-4). Approved DEC-5 removes the requirement to separate visual fields:
 surface/group membership stops as a whole under FR7/FR8. Unrelated ARIA, focus,
 keyboard ownership, dismissal, semantic/data/interaction contexts, and authored
-DOM/accessibility-tree semantics remain unchanged. `cixzhang` approved DEC-4 and
-authorized its spec-only merge on 2026-09-23. [Implementation PR #6457](https://github.com/meta/astryx/pull/6457)
-may align to this accepted contract. Neither this record nor test success
-authorizes implementation merge. Architecture
+DOM/accessibility-tree semantics remain unchanged. `cixzhang` approved DEC-4 on
+2026-09-23. Neither this record nor test success authorizes an implementation
+merge. Architecture
 projects the decision rather than independently approving it.
 
 ### Ownership
@@ -52,15 +62,12 @@ AST-003 remains the owner of accepted hosting and interaction changes; this spec
 neither duplicates those requirements nor makes its unimplemented changes current.
 
 [Layer runtime](../../architecture/layer-runtime.md) describes shipped hosting
-mechanisms and will project the approved text boundary when implemented. Its
+mechanisms. Its
 existing approval cannot authorize this new cross-component styling decision.
 [Component style authoring](../../architecture/component-style-authoring.md),
 [theme application](../../architecture/theme-application.md), and
 [public component API](../../architecture/public-component-api.md) continue to
 own lowering, live theme context, and existing override seams respectively.
-Current records and open work for the affected layer paths, `layerTextReset`,
-`inherited text`, and `AST-038` were checked; the overlapping implementation is
-PR #6457, not an independent approved contract.
 
 ## Non-goals
 
@@ -141,15 +148,15 @@ inline-preview presentations of the same surface MUST share the baseline.
 Compositions receive it at their existing content boundary, not their trigger.
 A nested layer establishes its own boundary.
 
-| Surface family                 | Participating paths                                                                                                                                                                                                                                                                                         | Why / done criteria                                                                                                      |
-| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Layer-backed content           | Context/anchor, context/custom, and fixed Layer; Popover/usePopover; Tooltip/useTooltip; HoverCard/useHoverCard; ContextMenu; DropdownMenu submenus                                                                                                                                                         | The common boundary neutralizes ambient formatting in every renderer without changing geometry or hosting.               |
-| Popover compositions           | DropdownMenu, MoreMenu, NavHeadingMenu, TabMenu, TopNav menus, collapsed SideNav items and heading menus, BreadcrumbItem menus; Selector/MultiSelector/ComplexSelector, Typeahead/BaseTypeahead, date inputs, PowerSearch, ChatComposerInput menus, Table filtering; Lab TourStep, ChatEmojiPicker, InfoTip | Inherit the common reset; no duplicate reset or trigger/API changes.                                                     |
-| Layer utility surfaces         | Keyboard hints, Carousel controls, Tokenizer overflow, chart/radial tooltips, ListInput/TransferList drag previews                                                                                                                                                                                          | Shared host supplies the baseline; authored hint/chart nowrap and component typography still win.                        |
-| Dialog family                  | Modal and inline Dialog, AlertDialog, imperative Dialog/AlertDialog, CommandPalette                                                                                                                                                                                                                         | Native and preview paths agree; component and caller styling stays stronger.                                             |
-| Independent viewers/navigation | Lightbox, MobileNav including AppShell, Lab Drawer in modal and non-modal modes                                                                                                                                                                                                                             | Each independent root participates; media/caption treatment and interaction stay unchanged.                              |
-| Sheets                         | Standalone and switched BottomSheet, including adaptive menu/input presentations                                                                                                                                                                                                                            | The painted content panel owns the boundary, not its transparent shell or each child.                                    |
-| Notifications                  | Promoted and non-top-layer ToastViewport; LayerProvider and imperative fallback                                                                                                                                                                                                                             | The viewport supplies default/custom toast text without resetting page children or changing colors and pointer behavior. |
+| Surface family                 | Participating paths                                                                                                                                                                                                                                                                                     | Why / done criteria                                                                                                      |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Layer-backed content           | Context/anchor, context/custom, and fixed Layer; Popover/usePopover; Tooltip/useTooltip; HoverCard/useHoverCard; ContextMenu; DropdownMenu submenus                                                                                                                                                     | The common boundary neutralizes ambient formatting in every renderer without changing geometry or hosting.               |
+| Popover compositions           | DropdownMenu, MoreMenu, NavHeadingMenu, TabMenu, TopNav menus, collapsed SideNav items and heading menus, BreadcrumbItem menus; Selector/MultiSelector/ComplexSelector, Typeahead/BaseTypeahead, date inputs, PowerSearch, ChatComposerInput menus, Table filtering; Lab Tour, ChatEmojiPicker, InfoTip | Inherit the common reset; no duplicate reset or trigger/API changes.                                                     |
+| Layer utility surfaces         | Keyboard hints, Carousel controls, Tokenizer overflow, chart/radial tooltips, ListInput/TransferList drag previews                                                                                                                                                                                      | Shared host supplies the baseline; authored hint/chart nowrap and component typography still win.                        |
+| Dialog family                  | Modal and inline Dialog, AlertDialog, imperative Dialog/AlertDialog, CommandPalette                                                                                                                                                                                                                     | Native and preview paths agree; component and caller styling stays stronger.                                             |
+| Independent viewers/navigation | Lightbox, MobileNav including AppShell, Lab Drawer in modal and non-modal modes                                                                                                                                                                                                                         | Each independent root participates; media/caption treatment and interaction stay unchanged.                              |
+| Sheets                         | Standalone and switched BottomSheet, including adaptive menu/input presentations                                                                                                                                                                                                                        | The painted content panel owns the boundary, not its transparent shell or each child.                                    |
+| Notifications                  | Promoted and non-top-layer ToastViewport; LayerProvider and imperative fallback                                                                                                                                                                                                                         | The viewport supplies default/custom toast text without resetting page children or changing colors and pointer behavior. |
 
 Consumers of Tooltip/HoverCard (including Button, Link, Text, Timestamp, Avatar,
 StatusDot, and field explanations) require no independent trigger change.

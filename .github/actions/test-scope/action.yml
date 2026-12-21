@@ -68,6 +68,13 @@ outputs:
       The PR changes only spec records, or only the recorded Node test times
       (times_only): the knowledge lane.
     value: ${{ steps.scope.outputs.spec_only }}
+  docs_only:
+    description: >-
+      The PR changes no package or docsite code: only root Markdown, the
+      license, docs/ and Changesets, with or without spec records. It also
+      reports spec_only, so it takes the knowledge lane, and the required
+      joins say it is not affected.
+    value: ${{ steps.scope.outputs.docs_only }}
   times_only:
     description: >-
       The PR changes only the recorded Node test times. It takes the knowledge
@@ -85,6 +92,12 @@ outputs:
       The PR changes only the Lab package (and Changesets): it runs the Lab
       tests and the Storybook build, nothing else (spec:AST-030 FR26).
     value: ${{ steps.scope.outputs.lab_only }}
+  rn_only:
+    description: >-
+      The PR changes only the React Native packages (and Changesets): it runs
+      the React Native lane instead of the web test legs; Storybook, the
+      repository guards and the scoped UI legs still run.
+    value: ${{ steps.scope.outputs.rn_only }}
   full_suite:
     description: The import graph cannot scope this change; run every test.
     value: ${{ steps.scope.outputs.full_suite }}
@@ -166,10 +179,12 @@ runs:
 
           const everything = {
             spec_only: 'false',
+            docs_only: 'false',
             times_only: 'false',
             docsite_only: 'false',
             tooling_only: 'false',
             lab_only: 'false',
+            rn_only: 'false',
             full_suite: 'true',
             vitest_full_suite: 'true',
             release_bump: 'false',
@@ -348,7 +363,7 @@ runs:
               touches = String(files.some(f => pattern.test(f.filename) || (f.previous_filename != null && pattern.test(f.previous_filename))));
             }
             // A base whose classifier predates lab_only reports none: false.
-            const specialized = ['spec_only', 'docsite_only', 'tooling_only', 'lab_only'].some(key => classified[key] === 'true');
+            const specialized = ['spec_only', 'docsite_only', 'tooling_only', 'lab_only', 'rn_only'].some(key => classified[key] === 'true');
             // A Lab-only change skips Lab source, but a changed file the job
             // names (an interaction spec) still runs, alone.
             const labOnly =

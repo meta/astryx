@@ -14,6 +14,7 @@ verified_by:
     scripts/check-segmented-control-label-contrast.test.mjs,
     packages/core/src/SegmentedControl/__tests__/SegmentedControlLabelContrast.a11y.chromium.spec.ts,
     packages/themes/neutral/src/neutralTheme.test.ts,
+    packages/core/src/palette/officialNeutral.test.ts,
   ]
 package: '@astryxdesign/theme-neutral'
 source_theme: packages/themes/neutral/src/neutralTheme.ts
@@ -24,6 +25,9 @@ references:
     architecture:theme-compilation,
     architecture:component-theming-surface,
     spec:AST-006,
+    spec:AST-012,
+    spec:AST-082,
+    design:mobile-typography,
   ]
 ---
 
@@ -42,20 +46,63 @@ an approved public contract.
 Neutral serves builders who want a quiet grayscale foundation with restrained
 surfaces and distinguishable semantic and categorical color. It should remain
 product-neutral while status and interaction states stay recognizable in both
-color modes.
+color modes. In native apps, Neutral's iOS and Android platform rules carry its
+native values, and the two platforms may carry different values.
 
 ## Inheritance and base
 
-Neutral starts from Astryx core defaults and overrides selected typography,
-motion, radius, shadow, semantic color, syntax, icon, and component values. It
-does not currently extend another published package theme.
+Neutral defines its own light and dark values for every public Core color
+role. It uses Core defaults for non-color values it does not override and does
+not extend another published package theme.
 
 ## Portable token overrides
 
 The exact shipped values remain in `source_theme`. Neutral owns its grayscale
 canvas/surface hierarchy, near-black/near-white content roles, status and
-categorical selections, neutral boundaries, and syntax choices. Cross-theme token
-vocabulary remains owned by `architecture:theme-tokens`.
+categorical selections, neutral boundaries, and syntax choices. Chart series, sequential ramps, the
+neutral data color, inverted backgrounds, and tracks resolve to stops from
+Neutral's palette. Token names stay portable; cross-theme token vocabulary
+remains owned by `architecture:theme-tokens`.
+
+### Native apps on iOS and Android
+
+Neutral is one theme on every platform. In native apps on iPhone and iPad (iOS)
+and on Android phones and tablets, its platform rules (`spec:AST-012` FR2) carry
+the values that differ by platform, such as sizes, spacing, and type, and iOS
+and Android may carry different values through them. The values are Neutral's
+theme data (`source_theme`).
+
+- **FR1 — Neutral's adaptation rules.** Neutral's `adaptations.rules` are, in
+  this order: rule 1, its touch type scale, active below `lg`
+  (`design:mobile-typography` DR3); rule 2, a rule with `when: {platform:
+'ios'}`; and rule 3, a rule with `when: {platform: 'android'}`. Rules 2 and 3
+  are Neutral's platform rules, and each applies only on its platform.
+- **FR2 — Controls follow the element sizes.** Every control that takes its
+  height from the element sizes follows the platform rules' element sizes,
+  among them Button, IconButton, the text fields and the pickers' fields,
+  Selector, SegmentedControl, Token, Tab, and Pagination. Controls drawn at
+  fixed sizes of their own keep them, such as Switch, Slider, CheckboxInput,
+  Radio, and Badge, and so do cards and list rows. Touch targets meet the
+  platform minimum through each control's hit area (`spec:AST-082` FR11).
+- **FR3 — Text grows with the person's text size.** Dynamic Type on iOS and
+  the font scale on Android scale every text role, the platform rules' values
+  included, and each control grows with its text (`spec:AST-082` FR11).
+- **FR5 — The web keeps Neutral's web behaviour.** On the web, rules 2 and 3
+  never match and emit no CSS (`spec:AST-012` FR2), so on every device
+  Neutral's web values are its root values and rule 1.
+
+FR1 gap: Neutral's source declares rule 1 only, with a coarse pointer added to
+its condition (`{pointer: 'coarse', width: {below: 'lg'}}`), and `defineTheme`
+accepts no `platform` field. The React Native library's generated Neutral theme
+adds rules 2 and 3 itself, and the Swift Neutral theme carries Neutral's root
+values only.
+
+FR2 gap: on Android, the React Native Button draws md at a fixed height
+whatever the element size.
+
+FR2 gap: in the React Native library, the drawn navigation header, the stack's
+search row, and the tab bar's bottom accessory draw their contents without
+Neutral's platform rules.
 
 ## Theme-local role definitions
 
@@ -73,13 +120,14 @@ implementation or Neutral mapping depends on this alias.
 
 ## Tonal palette definitions
 
-Candidate source work contains complete light and dark ramps for neutral, red,
-orange, yellow, green, teal, cyan, blue, purple, and pink. The committed request,
-generated module, and receipt make the reviewed `astryx-oklch-v1` result
-reproducible. Draft `spec:AST-018` separately owns the cross-theme authoring and
-validation contract. Regeneration is an explicit reviewed palette change and
-never occurs during a normal theme build. Mapping runtime tokens to these stops
-is reviewed in a separate stacked change.
+Neutral defines complete light and dark ramps for neutral, red, orange, yellow,
+green, teal, cyan, blue, purple, pink, brown, and indigo. The public
+`neutralPalettes` export includes all twelve families. Brown and indigo supply
+the existing categorical chart roles, and the palette generator uses their
+Neutral seeds (`#8c5927` and `#5b5bd6`). The committed request, generated module,
+and receipt make the `astryx-oklch-v1` result reproducible. `spec:AST-018` owns
+the cross-theme authoring and validation contract. Regeneration is an explicit
+reviewed palette change and never occurs during a normal theme build.
 
 The approved dark-mode adjustment reduces realized chroma to 50% through stop
 25 for chromatic families, with a 65% family override for yellow, and recovers
@@ -102,9 +150,19 @@ accent, and Banner and the pale destructive Button use the portable overlay
 and neutral roles; Neutral adds no component override for any of them. Every new mapping needs exact-head theme review and
 rendered light/dark evidence; shared color alone is not enough.
 
-Neutral's selected fill, `--color-accent-muted`, is `neutral.light[85]` /
-`neutral.dark[30]` (`#d4d4d4` / `#474747`). Text on it reads at 4.5:1 or more
-in both modes. In dark mode Neutral lifts `--color-text-secondary` to
+Neutral's shared control border, `--color-border-control`, is
+`neutral.light[85]` / `neutral.dark[35]` (`#d4d4d4` / `#525252`).
+
+Neutral's `--color-accent-muted` is a translucent tint: `neutral.light[0]`
+with alpha `0e` (`#0000000e`) and `neutral.dark[100]` with alpha `0c`
+(`#ffffff0c`). It blends with the underlying surface rather than replacing it
+with an opaque gray. It draws approximately `#f1f1f1` over white and `#262626`
+over the dark page (`#1b1b1b`). These token mappings apply to Neutral, not to
+the fallback stops used when generating a color scale. Normal text on the tint
+must meet 4.5:1 against the composited background. The tint alone does not
+guarantee a visible selection or focus cue.
+
+In dark mode Neutral lifts `--color-text-secondary` to
 `neutral.dark[80]` on a selected `item` or `tree-list-item` (a checked
 CheckboxListItem row reflects `selected` on its `item` target), on a
 `citation` with `variant:number`, on a `file-input` with `mode:dropzone`,
@@ -133,6 +191,10 @@ approved semantic meaning become a public compatibility contract of the Neutral
 family. A local-token name, enrolled theme name, or semantic meaning change must
 preserve descendants and consumers through an explicit reviewed migration or
 alias. Compiled CSS does not broaden a role beyond its approved contexts.
+
+An app that extends Neutral sets its own element size or text role with a
+later rule of the same condition; a root value in the extending theme applies
+before Neutral's rules (`spec:AST-012` FR7).
 
 ## Accessibility and contrast evidence
 
@@ -177,14 +239,19 @@ output, and public APIs.
 
 ## Verification map
 
-| Theme contract            | Evidence                                            | Representative states                                          | Failure signal                                                                                                 |
-| ------------------------- | --------------------------------------------------- | -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Current value inventory   | Neutral source and theme tests                      | light/dark token families                                      | Source and record disagree about a theme-owned meaning.                                                        |
-| Local role contract       | Planned AST-006 implementation and Neutral fixtures | exact declaration/use/output name; public meaning; rename      | The shipped name or meaning changes without reviewed compatibility handling, or leaks into portable/Core APIs. |
-| Component mappings        | Theme-spec review and rendered evidence             | Badge info; each future mapping; light/dark; interaction state | A mapping does not genuinely mean filled accent status or lands without contextual evidence.                   |
-| Contrast                  | Badge check plus rendered component matrix          | light/dark and interactive states                              | A required pairing falls below its threshold.                                                                  |
-| Selected runtime refs     | Deterministic regeneration plus exhaustive parity   | every referenced family, mode, and stop                        | A generated reference is missing, extra, invalid, or differs from the committed full palette.                  |
-| Existing package contract | Theme build, package, and resolution tests          | runtime, CSS, declarations, public exports                     | This record implies an artifact that the package does not ship.                                                |
+| Theme contract            | Evidence                                                                                                   | Representative states                                                                                                                                                                     | Failure signal                                                                                                                                              |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Current value inventory   | Neutral source and theme tests                                                                             | light/dark token families                                                                                                                                                                 | Source and record disagree about a theme-owned meaning.                                                                                                     |
+| Local role contract       | Planned AST-006 implementation and Neutral fixtures                                                        | exact declaration/use/output name; public meaning; rename                                                                                                                                 | The shipped name or meaning changes without reviewed compatibility handling, or leaks into portable/Core APIs.                                              |
+| Component mappings        | Theme-spec review and rendered evidence                                                                    | Badge info; each future mapping; light/dark; interaction state                                                                                                                            | A mapping does not genuinely mean filled accent status or lands without contextual evidence.                                                                |
+| Contrast                  | Badge check plus rendered component matrix                                                                 | light/dark and interactive states                                                                                                                                                         | A required pairing falls below its threshold.                                                                                                               |
+| Selected runtime refs     | Deterministic regeneration plus exhaustive parity                                                          | every referenced family, mode, and stop                                                                                                                                                   | A generated reference is missing, extra, invalid, or differs from the committed full palette.                                                               |
+| Existing package contract | Theme build, package, and resolution tests                                                                 | runtime, CSS, declarations, public exports                                                                                                                                                | This record implies an artifact that the package does not ship.                                                                                             |
+| FR1 rules                 | Neutral theme tests of the rule list; native library tests that each platform rule applies on its platform | each rule; iOS and Android; the web; light and dark; a phone width and a wide iPad                                                                                                        | A rule is missing or out of order, a platform rule applies on another platform or on the web, or a resolved native value differs from Neutral's theme data. |
+| FR2 controls              | Native library control tests                                                                               | Button, IconButton, TextInput, Selector, SegmentedControl; a Button in the navigation header and in a bottom accessory; Switch, Slider, CheckboxInput, Badge, a list row; iOS and Android | A control that reads an element size does not follow the platform rule's value, or a fixed-size control or a list row changes height.                       |
+| FR3 text size             | Runs at large Dynamic Type sizes and large Android font scales                                             | body text; Button and TextInput labels; the largest standard text size                                                                                                                    | Text ignores the setting, or a control holds its height and clips its label.                                                                                |
+| FR5 web                   | Neutral theme CSS output and theme tests                                                                   | a desktop browser and a phone browser                                                                                                                                                     | Rule 2 or 3 emits CSS, or a web element size or text role changes.                                                                                          |
+| App values                | Theme extension tests on iOS and Android                                                                   | a theme that extends Neutral with a later `platform: 'ios'` rule setting an element size                                                                                                  | Neutral's rule wins over the later rule.                                                                                                                    |
 
 ## Decision log
 
@@ -321,6 +388,18 @@ used, which `--color-text-<status>` now carries for status text on the page.
 
 Rejected: keeping the nine as deprecated aliases, which would preserve names
 that were never promised and that Neutral no longer reads.
+
+### DEC-7 — Neutral carries its iOS and Android values in platform rules
+
+**Reference:** `theme:neutral/DEC-7`
+
+**Decider:** `imdreamrunner`, `2026-12-15`
+
+Neutral stays one theme on every platform. Its native values are set by one
+platform rule for iOS and one for Android (`spec:AST-012` FR2), so the two
+platforms may carry different values, such as sizes, spacing, and type, without
+a second theme. The values are Neutral's theme data, and the web keeps its
+values.
 
 ## Open questions
 

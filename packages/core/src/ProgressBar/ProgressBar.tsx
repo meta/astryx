@@ -4,7 +4,7 @@
 
 /**
  * @file ProgressBar.tsx
- * @input Uses React, useId, stylex, tokens, ProgressBarTouch, resolveMotion
+ * @input Uses React, useId, stylex, tokens, resolveMotion
  *   and the shared percentage formatter
  * @output Exports ProgressBar component, ProgressBarProps, ProgressBarVariant types
  * @position Core implementation; consumed by index.ts
@@ -34,22 +34,38 @@ import {mergeProps} from '../utils';
 import {focusOutlineStyles} from '../utils/focusOutline.stylex';
 import type {BaseProps} from '../BaseProps';
 import {themeProps} from '../utils/themeProps';
+import {warnOnce} from '../utils/devWarning';
 import {VisuallyHidden} from '../VisuallyHidden';
 import type {ProgressBarVariantMap} from './index';
-import {useProgressBarTouch} from './ProgressBarTouch';
 import {formatMotionRoleValue} from '../motion/roles';
 import {resolveMotion} from '../motion/resolveMotion';
 import {useLocale} from '../i18n/useLocale';
 import {formatPercent} from '../NumberInput/numberParser';
 import {progressBar} from '../motion/uikit/progressBar';
 import {timing} from '../motion/uikit/timing';
+import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
 
 // Every mark is wrapped in a Tooltip (marks always carry a label), so load it
 // lazily: a ProgressBar with no marks never bundles the Tooltip chunk. While it
 // loads, the Suspense fallback shows the bare mark, so nothing disappears; the
 // tooltip simply attaches once the chunk is ready.
-const LazyProgressBarMarkTooltip = lazy(
-  async () => import('./ProgressBarMarkTooltip'),
+// Bundlers replace `process.env.NODE_ENV` at build time. The declaration lets
+// a product without Node's types type-check this file.
+declare const process: {readonly env: {readonly NODE_ENV?: string}};
+// A failed import stays pending. The Suspense fallback, the bare mark with its
+// accessible name, then stays in place, and so does focus on it. The tooltip
+// does not load again until the page reloads.
+const LazyProgressBarMarkTooltip = lazy(async () =>
+  import('./ProgressBarMarkTooltip').catch(async (error: unknown) => {
+    if (process.env.NODE_ENV !== 'production') {
+      warnOnce(
+        'lazy-surface:ProgressBar',
+        'ProgressBar',
+        `The mark tooltips did not load, so they are not shown: ${String(error)}`,
+      );
+    }
+    return new Promise<never>(() => {});
+  }),
 );
 
 /**
@@ -282,33 +298,18 @@ const styles = stylex.create({
   // marks. The layer is declared up front so Safari has the whole bar painted
   // before it first moves.
   //
-  // Under forced colors the fill is sized to the value instead (its `width`,
-  // no transform), as before: the track's clip would cut the CanvasText
-  // outline's start cap off a slid fill, and that outline is what keeps the
-  // fill's shape visible there (architecture:theme-tokens INV11).
-  //
-  // Under a finger (TOUCH_QUERY, on every touch device), the fill moves as
-  // UIProgressView's setProgress(_:animated: true) does. It moves linearly
-  // from wherever it is drawn. Its duration is the `progress.fillTrackMs` role
-  // times the share of the track the value moved (`--_progress-bar-move`).
-  // Its curve is the `progress.curves.fill` role (`--_progress-bar-curve`).
-  // The touch layer (ProgressBarTouch) writes both, and this rule scales the
-  // duration by the theme's tempo. Above zero, the fill never draws shorter
-  // than the touch minimum (`--_progress-bar-min`, 16px on the 8px track). At
-  // zero it paints nothing (`fillEmpty`). Under reduced motion it lands at
-  // once, as everywhere (below). A mouse or trackpad keeps the theme's timing.
+  // Under forced colors the fill is sized to the value instead (its `width`, no
+  // transform), as before: the track's clip would cut the CanvasText outline's
+  // start cap off a slid fill, and that outline is what keeps the fill's shape
+  // visible there.
   fill: {
     width: {
       default: '100%',
-      '@media (forced-colors: active)': {
-        default: 'var(--_progress-bar-fill, 0%)',
-        '@media (pointer: coarse)':
-          'calc(max(var(--_progress-bar-fill, 0%), var(--_progress-bar-min, 0px)) + var(--_progress-bar-flip, 0) * 0.01px)',
-      },
+      '@media (forced-colors: active)': 'var(--_progress-bar-fill, 0%)',
     },
     height: '100%',
     // Forced colors replace status fills with Canvas; this boundary keeps the
-    // fill's shape visible (architecture:theme-tokens INV11).
+    // fill's shape visible.
     outlineWidth: {default: null, '@media (forced-colors: active)': '1px'},
     outlineStyle: {default: null, '@media (forced-colors: active)': 'solid'},
     outlineColor: {
@@ -323,19 +324,6 @@ const styles = stylex.create({
         default: 'translateX(calc(100% - var(--_progress-bar-fill, 0%)))',
         '@media (forced-colors: active)': 'none',
       },
-      '@media (pointer: coarse)': {
-        // `--_progress-bar-flip` steps 0, 1, 2, 0… on every change. It moves
-        // the fill by that many hundredths of a pixel. So a change back to the
-        // value it just left is never the running transition's own start
-        // value. CSS shortens a transition that reverses to its start, which
-        // would halve a return mid-flight (10 → 90 → 10). It takes three
-        // values because two would repeat on that return.
-        default:
-          'translateX(calc(max(var(--_progress-bar-fill, 0%), var(--_progress-bar-min, 0px)) - 100% + var(--_progress-bar-flip, 0) * 0.01px))',
-        ':dir(rtl)':
-          'translateX(calc(min(calc(100% - var(--_progress-bar-fill, 0%)), calc(100% - var(--_progress-bar-min, 0px))) - var(--_progress-bar-flip, 0) * 0.01px))',
-      },
-      // After the touch key, so StyleX negates that key under forced colors.
       '@media (forced-colors: active)': 'none',
     },
     willChange: {
@@ -346,41 +334,17 @@ const styles = stylex.create({
       default: 'transform',
       '@media (forced-colors: active)': 'width',
     },
-    // Under reduced motion a new value lands at once, with a mouse as with a
-    // finger: the fill never travels. The keys are the shared reduced-motion
-    // queries, as the other transitions spell them. The coarse key comes after
-    // the touch key, so it wins there.
+    // Under reduced motion a new value lands at once: the fill never travels.
     transitionDuration: {
-      default: durationVars['--duration-medium'],
-      // The touch layer's move (the `progress.fillTrackMs` role times the
-      // share moved), scaled by the theme's tempo.
-      '@media (pointer: coarse)': {
-        default:
-          'calc(var(--_progress-bar-move, 0ms) * var(--_astryx-motion-tempo, 1))',
-        // Under forced colors the fill is sized by `width` instead. Touch
-        // motion never animates a layout property, so with a finger the new
-        // size lands at once there.
-        '@media (forced-colors: active)': '0s',
-      },
-      '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-        '0s',
-      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)': '0s',
+      default: `calc(${durationVars['--duration-medium']} * ${reducedMotionTransform.factor})`,
+      '@media (prefers-reduced-motion: reduce)': '0s',
     },
-    transitionTimingFunction: {
-      default: easeVars['--ease-standard'],
-      '@media (pointer: coarse)': 'var(--_progress-bar-curve, linear)',
-    },
-  },
-  fillEmpty: {
-    opacity: {
-      default: null,
-      '@media (pointer: coarse)': 0,
-    },
+    transitionTimingFunction: easeVars['--ease-standard'],
   },
   indeterminateFill: {
     height: '100%',
     // Forced colors replace status fills with Canvas; this boundary keeps the
-    // fill's shape visible (architecture:theme-tokens INV11).
+    // fill's shape visible.
     outlineWidth: {default: null, '@media (forced-colors: active)': '1px'},
     outlineStyle: {default: null, '@media (forced-colors: active)': 'solid'},
     outlineColor: {
@@ -540,15 +504,7 @@ type PulseStyle = CSSProperties &
 // `CSSProperties` has no index signature for custom properties, so the fill's
 // inline style — which publishes the filled share as the private
 // `--_progress-bar-fill` — needs this augmentation to typecheck.
-type FillStyle = CSSProperties &
-  Record<
-    | '--_progress-bar-fill'
-    | '--_progress-bar-move'
-    | '--_progress-bar-curve'
-    | '--_progress-bar-flip'
-    | '--_progress-bar-min',
-    string
-  >;
+type FillStyle = CSSProperties & Record<'--_progress-bar-fill', string>;
 
 /**
  * The reduced-motion pulse plays the `progress.reducedMotionPulseMs` role on
@@ -647,15 +603,8 @@ export function ProgressBar({
   const fillStyleKey = Object.hasOwn(variantStyles, fillVariant)
     ? fillVariant
     : 'accent';
-  // Under a finger the fill moves as UIProgressView's does and draws at least
-  // 16px; what that needs from script is the touch layer's (ProgressBarTouch).
-  const touch = useProgressBarTouch(
-    percentage,
-    !isIndeterminate && (marks?.length ?? 0) > 0,
-  );
   const fillStyle: FillStyle = {
     '--_progress-bar-fill': `${percentage}%`,
-    ...touch.fillVars,
   };
 
   // Marks make no sense without a determinate value, so they are only drawn
@@ -679,7 +628,7 @@ export function ProgressBar({
               value: mark.value,
               label: mark.label,
               pct,
-              isOnFill: percentage > 0 && pct <= touch.drawnPercentage,
+              isOnFill: percentage > 0 && pct <= percentage,
             };
           })
       : [];
@@ -729,7 +678,6 @@ export function ProgressBar({
           aria-valuemax={isIndeterminate ? undefined : safeMax}
           aria-labelledby={labelId}
           aria-valuetext={isIndeterminate ? undefined : valueText}
-          ref={touch.trackRef}
           {...mergeProps(
             themeProps('progress-bar-track'),
             stylex.props(styles.track, isDisabled && styles.trackDisabled),
@@ -752,7 +700,6 @@ export function ProgressBar({
                 themeProps('progress-bar-fill', {variant: fillVariant}),
                 stylex.props(
                   styles.fill,
-                  percentage === 0 && styles.fillEmpty,
                   variantStyles[fillStyleKey],
                   isDisabled && styles.fillDisabled,
                 ),

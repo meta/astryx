@@ -34,8 +34,13 @@ function relatedFor(
   state: MenuButtonBindingState,
 ): Readonly<Record<string, Element>> {
   const subject = trigger(state);
+  // A closed Button trigger names no menu, so its menu is found by role.
   const controls = subject.getAttribute('aria-controls');
-  const menu = controls == null ? null : document.getElementById(controls);
+  const menu = state.facts.controls
+    ? controls == null
+      ? null
+      : document.getElementById(controls)
+    : screen.getByRole('menu', {hidden: true});
   if (menu == null) {
     throw new Error(`menu-button state "${state.id}" has no controlled menu`);
   }

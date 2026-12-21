@@ -34,7 +34,7 @@ import {TableContext} from './TableContext';
 import {useBaseTablePlugins} from './useBaseTablePlugins';
 import {useScrollableArea} from '../hooks/useScrollableArea';
 import {scrollEdgeFadeStyles} from '../hooks/scrollEdgeFade';
-import {mergeProps} from '../utils';
+import {mergeProps} from '../utils/mergeProps';
 import {themeProps} from '../utils/themeProps';
 import type {
   BaseTableProps,
@@ -106,7 +106,8 @@ interface TableAppearanceProps<T extends Record<string, unknown>> extends Omit<
    * Header cells follow the same mode: under `'wrap'` a long heading wraps in
    * a data-driven table, and in children mode its column grows to fit it.
    *
-   * @default 'wrap'
+   * @default 'wrap', or 'truncate' when the table is windowed or has a columns
+   *   virtualization capability
    *
    * @example
    * ```
@@ -250,18 +251,17 @@ function TableScrollWrapper({
 }) {
   const t = useComponentTranslator();
   const tableName = use(TableNameContext);
-  // The focusable scroll region takes the table's own name (spec:AST-025
-  // FR12), so two tables are not two groups both named "Table". It is named
-  // the way the table is: `aria-labelledby` wins over `aria-label`, as it does
-  // in accessible-name computation; the generic name is the fallback for an
-  // unnamed table.
+  // The focusable scroll region takes the table's own name, so two tables are
+  // not two groups both named "Table". It is named the way the table is:
+  // `aria-labelledby` wins over `aria-label`, as it does in accessible-name
+  // computation; the generic name is the fallback for an unnamed table.
   const labelledBy = tableName?.labelledBy;
   const label =
     labelledBy != null
       ? undefined
       : (tableName?.label ?? t('@astryx.table.label'));
   const runtime = use(TableRuntimeContext);
-  const hasBlockViewport = runtime?.viewportHeight != null;
+  const hasBlockViewport = runtime?.isBlockViewport === true;
   const {getViewportProps, getContentProps, state} = useScrollableArea({
     axis: hasBlockViewport ? 'both' : 'inline',
     keyboardAccess: {owner: 'content'},
@@ -281,7 +281,7 @@ function TableScrollWrapper({
   const viewportProps = getViewportProps<HTMLDivElement>({
     role: 'group',
     'aria-label': label,
-    // A plugin's explicit name stays authoritative (Table FR1).
+    // A plugin's explicit name stays authoritative.
     'aria-labelledby':
       restHtmlProps['aria-label'] == null ? labelledBy : undefined,
     ...(state.inline.isScrollable || state.block.isScrollable
@@ -369,7 +369,6 @@ function TableInner<T extends Record<string, unknown>>({
   const tablePlugin = useMemo(() => buildTableStylePlugin<T>(), []);
   const basePlugins = useMemo(() => [tablePlugin], [tablePlugin]);
 
-  // Convert named plugin record to stable memoized array
   const mergedPlugins = useBaseTablePlugins<T>(basePlugins, userPlugins);
 
   const contextValue = useMemo(

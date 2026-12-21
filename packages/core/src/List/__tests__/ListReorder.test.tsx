@@ -15,7 +15,8 @@
  *   row that stays at either end is refused and announced. Escape or another
  *   activation ends the mode and keeps the moves; a lost focus keeps it.
  *   While the mode is on, a hint shows the moves and Done as buttons. They
- *   do what the keys do and leave the focus on the handle. The
+ *   do what the keys do and leave the focus on the handle. A move past the
+ *   list's first or last place is disabled, and does nothing. The
  *   object's start(key) enters the same mode from the app's own UI. It keeps
  *   the mode when that UI hands its focus back. It only warns for a key that
  *   cannot move or is not mounted. It uses the list mounted last for an
@@ -1486,6 +1487,50 @@ describe('List reorderable', () => {
     expect(labels()).toEqual(['Sent', 'Inbox', 'Drafts']);
   });
 
+  it("disables the hint's move past either end of the list, updating after each move", async () => {
+    const user = userEvent.setup();
+    const onReorder = vi.fn();
+    render(
+      <ReorderableRows
+        initial={['Inbox', 'Sent', 'Drafts']}
+        onReorder={onReorder}
+      />,
+    );
+    const handle = handleOf('Inbox');
+    await user.click(handle);
+    const up = () => hintButton('Move up') as HTMLElement;
+    const down = () => hintButton('Move down') as HTMLElement;
+    expect(up()).toHaveAttribute('aria-disabled', 'true');
+    expect(down()).not.toHaveAttribute('aria-disabled');
+    // A press on a disabled move does nothing, and the focus stays.
+    await user.click(up());
+    expect(onReorder).not.toHaveBeenCalled();
+    expect(handle).toHaveFocus();
+    await user.click(down());
+    await waitFor(() => expect(up()).not.toHaveAttribute('aria-disabled'));
+    expect(down()).not.toHaveAttribute('aria-disabled');
+    await user.click(down());
+    expect(labels()).toEqual(['Sent', 'Drafts', 'Inbox']);
+    await waitFor(() =>
+      expect(down()).toHaveAttribute('aria-disabled', 'true'),
+    );
+    expect(up()).not.toHaveAttribute('aria-disabled');
+    await user.click(down());
+    expect(onReorder).toHaveBeenCalledTimes(2);
+    expect(handle).toHaveFocus();
+    expect(handle).toHaveAttribute('aria-pressed', 'true');
+    // Done is never disabled.
+    expect(hintButton('Done')).not.toHaveAttribute('aria-disabled');
+  });
+
+  it("disables both of the hint's moves for a list's only row", async () => {
+    const user = userEvent.setup();
+    render(<ReorderableRows initial={['Inbox']} />);
+    await user.click(handleOf('Inbox'));
+    expect(hintButton('Move up')).toHaveAttribute('aria-disabled', 'true');
+    expect(hintButton('Move down')).toHaveAttribute('aria-disabled', 'true');
+  });
+
   it("refuses the hint's move into a row that keeps its place, as the key does", async () => {
     const user = userEvent.setup();
     const onReorder = vi.fn();
@@ -1894,6 +1939,101 @@ describe('List reorderable', () => {
         expect(labels()).toEqual(['B', 'C', 'A', 'D']);
         expect(row.hasAttribute('data-astryx-travelling')).toBe(false);
       } finally {
+        document.body.removeAttribute('data-astryx-reduced-motion');
+      }
+    },
+  );
+
+  it.each([
+    ['a fine', false],
+    ['a coarse', true],
+  ])(
+    'under Reduce Motion with %s primary pointer, times the drop from the release, so it ends within its 200 ms of the release',
+    (_, coarse) => {
+      stubPrimaryPointer(coarse);
+      document.body.setAttribute('data-astryx-reduced-motion', '');
+      // The pointer stamped its release at 1000 ms, and the page handles it,
+      // and commits the move, 40 ms later.
+      let clock = 1000;
+      const now = vi.spyOn(performance, 'now').mockImplementation(() => clock);
+      const glide = vi.spyOn(touchMotion, 'glide');
+      const follow = vi.spyOn(touchMotion, 'follow');
+      try {
+        render(<ReorderableRows initial={['A', 'B', 'C', 'D']} />);
+        const list = screen.getByRole('list');
+        layOut(list);
+        const handle = handleOf('A');
+        mouseDrag(handle, 322, 322 + 70);
+        const up = new PointerEvent('pointerup', {
+          ...MOUSE,
+          clientY: 322 + 70,
+          bubbles: true,
+        });
+        const releasedAt = 1000;
+        Object.defineProperty(up, 'timeStamp', {value: releasedAt});
+        clock = releasedAt + 40;
+        act(() => {
+          handle.dispatchEvent(up);
+        });
+        expect(labels()).toEqual(['B', 'C', 'A', 'D']);
+        const starts = [...glide.mock.calls, ...follow.mock.calls].map(
+          call => call[3],
+        );
+        expect(starts.length).toBeGreaterThan(0);
+        for (const start of starts) {
+          expect(start).toBe(releasedAt);
+        }
+      } finally {
+        glide.mockRestore();
+        follow.mockRestore();
+        now.mockRestore();
+        document.body.removeAttribute('data-astryx-reduced-motion');
+      }
+    },
+  );
+
+  it.each([
+    ['a fine', false],
+    ['a coarse', true],
+  ])(
+    'under Reduce Motion with %s primary pointer, a commit later than half the fade lands the rows at once',
+    (_, coarse) => {
+      stubPrimaryPointer(coarse);
+      document.body.setAttribute('data-astryx-reduced-motion', '');
+      // The pointer stamped its release at 1000 ms, and the page commits the
+      // move 150 ms later, past the fade's first half.
+      let clock = 1000;
+      const now = vi.spyOn(performance, 'now').mockImplementation(() => clock);
+      const glide = vi.spyOn(touchMotion, 'glide');
+      const follow = vi.spyOn(touchMotion, 'follow');
+      try {
+        render(<ReorderableRows initial={['A', 'B', 'C', 'D']} />);
+        const list = screen.getByRole('list');
+        layOut(list);
+        const handle = handleOf('A');
+        const row = handle.closest('li')!;
+        mouseDrag(handle, 322, 322 + 70);
+        const up = new PointerEvent('pointerup', {
+          ...MOUSE,
+          clientY: 322 + 70,
+          bubbles: true,
+        });
+        Object.defineProperty(up, 'timeStamp', {value: 1000});
+        clock = 1150;
+        act(() => {
+          handle.dispatchEvent(up);
+        });
+        expect(labels()).toEqual(['B', 'C', 'A', 'D']);
+        expect(glide).not.toHaveBeenCalled();
+        expect(follow).not.toHaveBeenCalled();
+        expect(row.hasAttribute('data-astryx-travelling')).toBe(false);
+        for (const element of Array.from(list.children) as HTMLElement[]) {
+          expect(element.getAnimations?.() ?? []).toEqual([]);
+        }
+      } finally {
+        glide.mockRestore();
+        follow.mockRestore();
+        now.mockRestore();
         document.body.removeAttribute('data-astryx-reduced-motion');
       }
     },

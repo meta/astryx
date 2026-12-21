@@ -29,6 +29,7 @@ verified_by:
     packages/core/src/CheckboxList/__tests__/CheckboxList.a11y.chromium.spec.ts,
     packages/core/src/CheckboxInput/__tests__/Checkbox.a11y.test.tsx,
     packages/core/src/CheckboxInput/__tests__/Checkbox.a11y.chromium.spec.ts,
+    packages/core/src/CheckboxInput/__tests__/Checkbox.inventory.a11y.chromium.spec.ts,
     packages/core/src/theme/themingTargets.test.ts,
     packages/core/src/CheckboxList/CheckboxList.fr10.test.tsx,
     packages/core/src/CheckboxList/CheckboxList.required.test.tsx,
@@ -45,7 +46,8 @@ architecture:
     architecture:interaction-modality,
   ]
 contributing: []
-system_specs: [spec:AST-011, spec:AST-021, spec:AST-038, spec:AST-085]
+system_specs:
+  [spec:AST-011, spec:AST-021, spec:AST-038, spec:AST-085, spec:AST-002/DEC-1]
 ---
 
 # CheckboxList component contract

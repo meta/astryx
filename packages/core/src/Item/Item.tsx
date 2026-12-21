@@ -32,15 +32,7 @@
  * - /packages/cli/assets/templates/blocks/components/Item/ (showcase blocks)
  */
 
-import {
-  lazy,
-  Suspense,
-  use,
-  useCallback,
-  useId,
-  useRef,
-  type ReactNode,
-} from 'react';
+import {use, useCallback, useId, useRef, type ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {
   colorVars,
@@ -52,6 +44,7 @@ import {
 } from '../theme/tokens.stylex';
 import type {BaseProps} from '../BaseProps';
 import {isRenderable} from '../utils/isRenderable';
+import {lazySurface, LazySurfaceBoundary} from '../utils/lazySurface';
 import {mergeProps} from '../utils/mergeProps';
 import {chainEventHandlers} from '../utils/chainEventHandlers';
 import {useFocusAcrossSwap} from '../utils/useFocusAcrossSwap';
@@ -66,6 +59,7 @@ import {computeTargetAndRel} from '../Link/computeTargetAndRel';
 import {useLinkComponent} from '../Link/useLinkComponent';
 import {
   cancelNestedPress,
+  delegatePressToRow,
   pressBelongsToControl,
   PRESSABLE_CONTAINER_ATTRIBUTE,
   useClickableContainerProxy,
@@ -98,7 +92,7 @@ import {swipeHostStyles} from '../Swipe/swipeHost.stylex';
 // panels the first time a row has them. While the chunk loads the row is
 // already painted and at rest. The panels show nothing at rest, so nothing
 // appears or moves when the layer mounts.
-const DeprecatedSwipeLayer = lazy(
+const DeprecatedSwipeLayer = lazySurface(
   async () => import('../Swipe/SwipeActionsLayer'),
 );
 
@@ -294,7 +288,8 @@ export interface ItemProps extends BaseProps<HTMLElement> {
    * (a menu or a button in `endContent`). An open row closes on a touch tap on
    * its own content, which activates nothing and paints no press. It also
    * closes on a press elsewhere, when the list or page scrolls with focus
-   * outside it, and on Escape.
+   * outside it, and on Escape while focus is inside the open row. A finger
+   * swipe does not move focus into the row.
    *
    * Available on a row whose role permits interactive descendants — a
    * `listitem`, a row with no role — and not served on one whose role forbids
@@ -495,6 +490,13 @@ const styles = stylex.create({
   },
   disabledContent: {
     opacity: 0.5,
+  },
+  // App CSS can make the button or link taller than its content. Then center
+  // the text, so it stays level with a centered icon. A `start` or
+  // `first-line` row keeps its text at the top. An inline row with a
+  // description is a flex row that already centers its text.
+  centeredAction: {
+    justifyContent: 'center',
   },
   invisibleButton: {
     cursor: {
@@ -723,6 +725,7 @@ export function Item({
       event,
       event.currentTarget,
       href != null ? actionLinkRef.current : actionButtonRef.current,
+      pressBelongsToControl,
     );
 
   // The bridge the swipe layer fills, on a row given `swipe` and on the
@@ -772,12 +775,18 @@ export function Item({
     swipe != null && (swipeActions != null || swipeBehavior != null),
   );
   const linkRootProps = isLinkRoot
-    ? {
-        // A disabled row keeps its place in the tree but goes nowhere.
-        href: isDisabled ? undefined : href,
-        target: isDisabled ? undefined : target,
-        rel: isDisabled ? undefined : rel,
-      }
+    ? isDisabled
+      ? {
+          // A disabled row keeps its place in the tree but goes nowhere. An
+          // anchor with no href leaves the tab order. The row keeps the link's
+          // tab stop, so a keyboard still reaches it. A caller's tabIndex
+          // still decides the order.
+          href: undefined,
+          target: undefined,
+          rel: undefined,
+          tabIndex: restProps.tabIndex ?? 0,
+        }
+      : {href, target, rel}
     : null;
   // aria-selected is only valid on selectable roles (option, tab, treeitem,
   // grid cells). On the default div/li root the attribute is invalid ARIA
@@ -819,6 +828,19 @@ export function Item({
         control.removeAttribute('aria-current');
       }
     };
+  });
+
+  // Syncs the row's press with the caller's delegated control, a DOM node the
+  // row does not render and cannot see mount or change. A press on it is the
+  // row's, so the row paints it and the control does not. On each commit the
+  // row marks the control while the row takes presses; cleanup frees it, also
+  // when the ref moves to another node or the row unmounts.
+  useIsomorphicLayoutEffect(() => {
+    const control = interactiveRef?.current;
+    if (!isDelegate || isDisabled || control == null) {
+      return;
+    }
+    return delegatePressToRow(control);
   });
 
   // The description element's id, published through ItemDescriptionContext so a
@@ -971,6 +993,7 @@ export function Item({
           {...focusOwnerProps}
           {...stylex.props(
             styles.invisibleAnchor,
+            align === 'center' && !isInline && styles.centeredAction,
             isInline && styles.inlineContent,
             isDisabled && styles.disabledContent,
           )}>
@@ -989,6 +1012,7 @@ export function Item({
           {...focusOwnerProps}
           {...stylex.props(
             styles.invisibleButton,
+            align === 'center' && !isInline && styles.centeredAction,
             isInline && styles.inlineContent,
             isDisabled && styles.disabledContent,
           )}>
@@ -1027,7 +1051,9 @@ export function Item({
   const primaryOnClick = isDelegate
     ? containerOnClick
     : hasParentRole
-      ? onClick
+      ? isDisabled
+        ? undefined
+        : onClick
       : isInteractive
         ? handleContainerClick
         : undefined;
@@ -1048,17 +1074,19 @@ export function Item({
       {...restProps}
       {...swipeHandlers}
       {...linkRootProps}
+      // The row's press rule runs in the capture phase. So it still sees a
+      // press that a nested control stops, such as a List Reorder handle's.
       {...(isDelegate
         ? {
-            onPointerDown: chainEventHandlers(
-              restProps.onPointerDown,
+            onPointerDownCapture: chainEventHandlers(
+              restProps.onPointerDownCapture,
               delegatedOnPointerDown,
             ),
           }
         : hasOwnAction && !isDisabled
           ? {
-              onPointerDown: chainEventHandlers(
-                restProps.onPointerDown,
+              onPointerDownCapture: chainEventHandlers(
+                restProps.onPointerDownCapture,
                 pressOnRow,
               ),
             }
@@ -1120,7 +1148,9 @@ export function Item({
         className,
         style,
       )}
-      role={role}
+      // An anchor with no href has no role, so a disabled link root names
+      // itself a link. A caller's role wins.
+      role={role ?? (isLinkRoot && isDisabled ? 'link' : undefined)}
       onClick={primaryOnClick}>
       <ItemTrailingContext value={null}>
         <ItemDescriptionContext
@@ -1149,18 +1179,18 @@ export function Item({
         </ItemDescriptionContext>
       </ItemTrailingContext>
       {/* The panels: out-of-flow children of this root, so the row gains no
-          element. Suspense and lazy add none either, and the fallback is
+          element. The lazy boundary adds none either, and its fallback is
           nothing; at rest a panel shows nothing. */}
       {swipeAttachment?.layer}
       {hasDeprecatedSwipe && (
-        <Suspense fallback={null}>
+        <LazySurfaceBoundary>
           <DeprecatedSwipeLayer
             onBridge={setSwipeBridge}
             leading={deprecatedLeading}
             trailing={deprecatedTrailing}
             behavior={swipeBehavior ?? 'reveal'}
           />
-        </Suspense>
+        </LazySurfaceBoundary>
       )}
     </Component>
   );

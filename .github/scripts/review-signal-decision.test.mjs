@@ -10,15 +10,19 @@ const {
   classifyReviewSignalPaths,
   composeReviewGate,
   hasWritePermission,
+  isReactNativeLabPath,
   normalizeReviewApp,
   readCodeGate,
   readHeadPushedAt,
   readSpecGate,
   resolveReviewApprovals,
+  touchesReactNativeLab,
   TRAINER_WAITING_TEXT,
   needsTrainerPass,
+  ownerRemovedLabelAtHead,
   trainerPassed,
   OWNER_CLEARED_TEXT,
+  reviewAppRequestsToDismiss,
 } = require('./review-signal-decision.cjs');
 
 const head1 = '1111111111111111111111111111111111111111';
@@ -427,6 +431,20 @@ describe('review-app approval for write-access authors', () => {
     });
   });
 
+  it("clears with an engineering owner's exact-head approval over the app's request for changes", () => {
+    for (const reviews of [
+      [appReview(head2, 'CHANGES_REQUESTED'), approval('engineer', head2)],
+      [approval('engineer', head2), appReview(head2, 'CHANGES_REQUESTED')],
+    ]) {
+      expect(resolveWithApp(reviews)).toEqual({
+        codeApproved: true,
+        codeApprovedBy: 'owner',
+        codeWithdrawn: false,
+        designApproved: false,
+      });
+    }
+  });
+
   it('ignores the app when REVIEW_APP is unset or malformed', () => {
     for (const reviewApp of ['', undefined, 'not-a-bot', '  ']) {
       expect(resolveWithApp([appReview(head2)], {reviewApp}).codeApproved).toBe(
@@ -462,6 +480,76 @@ describe('review-app approval for write-access authors', () => {
     expect(normalizeReviewApp(' Review-App[bot] ')).toBe('review-app[bot]');
     expect(normalizeReviewApp('review-app')).toBe('');
     expect(normalizeReviewApp(undefined)).toBe('');
+  });
+});
+
+describe('React Native lab: only an engineering owner clears a change', () => {
+  it("names React Native lab's two folders and nothing else", () => {
+    for (const filePath of [
+      'packages/react-native/package.json',
+      'packages/react-native/src/Button/Button.tsx',
+      'packages/react-native-expo/app.plugin.js',
+    ]) {
+      expect(isReactNativeLabPath(filePath)).toBe(true);
+    }
+    for (const filePath of [
+      'packages/react-native-maps/package.json',
+      'packages/native/package.json',
+      'packages/lab/src/Button/Button.tsx',
+      'apps/react-native/App.tsx',
+      'docs/specs/AST-112-react-native-foundation/spec.md',
+    ]) {
+      expect(isReactNativeLabPath(filePath)).toBe(false);
+    }
+  });
+
+  it('reads a mixed-path pull request as a change in React Native lab', () => {
+    expect(
+      touchesReactNativeLab([
+        'packages/core/src/Button/Button.tsx',
+        'packages/react-native/src/Button/Button.tsx',
+      ]),
+    ).toBe(true);
+    expect(touchesReactNativeLab(['README.md', undefined])).toBe(false);
+    expect(touchesReactNativeLab([])).toBe(false);
+  });
+
+  it('reads both sides of a rename out of React Native lab', () => {
+    const {paths} = classifyReviewSignalPaths([
+      {
+        filename: 'packages/core/src/Toast/Toast.tsx',
+        previous_filename: 'packages/react-native/src/Toast/Toast.tsx',
+        status: 'renamed',
+      },
+    ]);
+    expect(touchesReactNativeLab(paths)).toBe(true);
+  });
+
+  it("gives the review app's approval no effect", () => {
+    expect(
+      resolveWithApp([appReview(head2)], {engineeringOwnerOnly: true}),
+    ).toEqual({
+      codeApproved: false,
+      codeApprovedBy: null,
+      codeWithdrawn: false,
+      designApproved: false,
+    });
+  });
+
+  it("gives the review app's request for changes no effect either", () => {
+    expect(
+      resolveWithApp([appReview(head2, 'CHANGES_REQUESTED')], {
+        engineeringOwnerOnly: true,
+      }).codeWithdrawn,
+    ).toBe(false);
+  });
+
+  it("clears with an engineering owner's exact-head approval", () => {
+    expect(
+      resolveWithApp([appReview(head2), approval('engineer', head2)], {
+        engineeringOwnerOnly: true,
+      }),
+    ).toMatchObject({codeApproved: true, codeApprovedBy: 'owner'});
   });
 });
 
@@ -611,5 +699,240 @@ describe("a trainer pass for the review app's own pull requests", () => {
       true,
     );
     expect(TRAINER_WAITING_TEXT.length).toBeLessThanOrEqual(140);
+  });
+});
+
+describe("reviewAppRequestsToDismiss: an engineering owner's exact-head approval outranks the review app", () => {
+  const withId = (id, review) => ({id, ...review});
+  const dismiss = (reviews, options = {}) =>
+    reviewAppRequestsToDismiss({
+      reviews,
+      headSha: head2,
+      headPushedAt: PUSHED,
+      engOwners: ['engineer', 'engineer-b'],
+      author: 'author',
+      reviewApp: APP,
+      ...options,
+    });
+  const LATER = '2026-11-20T12:00:00Z';
+
+  it("names the app's requests for changes once an engineering owner approves the exact head", () => {
+    expect(
+      dismiss([
+        withId(1, appReview(head1, 'CHANGES_REQUESTED', BEFORE)),
+        withId(2, appReview(head2, 'CHANGES_REQUESTED')),
+        withId(3, approval('engineer', head2, 'APPROVED', LATER)),
+      ]),
+    ).toEqual([1, 2]);
+  });
+
+  it("does not act on the author's own approval", () => {
+    expect(
+      dismiss(
+        [
+          withId(1, appReview(head2, 'CHANGES_REQUESTED')),
+          withId(2, approval('engineer', head2, 'APPROVED', LATER)),
+        ],
+        {author: 'engineer'},
+      ),
+    ).toEqual([]);
+  });
+
+  it('does not act on an approval of an older head, or one re-bound to this head', () => {
+    expect(
+      dismiss([
+        withId(1, appReview(head2, 'CHANGES_REQUESTED')),
+        withId(2, approval('engineer', head1, 'APPROVED', LATER)),
+      ]),
+    ).toEqual([]);
+    expect(
+      dismiss([
+        withId(1, appReview(head1, 'CHANGES_REQUESTED', BEFORE)),
+        withId(2, approval('engineer', head2, 'APPROVED', BEFORE)),
+      ]),
+    ).toEqual([]);
+  });
+
+  it("holds while an engineering owner's request for changes is newer than the approval", () => {
+    for (const login of ['engineer', 'engineer-b']) {
+      expect(
+        dismiss([
+          withId(1, appReview(head2, 'CHANGES_REQUESTED')),
+          withId(2, approval('engineer', head2, 'APPROVED', AFTER)),
+          withId(3, approval(login, head2, 'CHANGES_REQUESTED', LATER)),
+        ]),
+      ).toEqual([]);
+    }
+  });
+
+  it("never names a person's request for changes, or the app's request made after the approval", () => {
+    expect(
+      dismiss([
+        withId(1, approval('someone', head2, 'CHANGES_REQUESTED')),
+        withId(2, approval('engineer', head2, 'APPROVED', LATER)),
+        withId(
+          3,
+          appReview(head2, 'CHANGES_REQUESTED', '2026-11-20T13:00:00Z'),
+        ),
+      ]),
+    ).toEqual([]);
+  });
+
+  it('names nothing without a configured review app or a readable push time', () => {
+    const reviews = [
+      withId(1, appReview(head2, 'CHANGES_REQUESTED')),
+      withId(2, approval('engineer', head2, 'APPROVED', LATER)),
+    ];
+    expect(dismiss(reviews, {reviewApp: ''})).toEqual([]);
+    expect(dismiss(reviews, {headPushedAt: null})).toEqual([]);
+  });
+});
+
+describe('ownerRemovedLabelAtHead', () => {
+  const LABEL = 'needs:design-review';
+  const owners = ['engineer', 'designer'];
+  const at = minute => `2026-11-14T17:${String(minute).padStart(2, '0')}:00Z`;
+  // The head reached the pull request when review-signal first gated it.
+  const arrived = minute => ({
+    context: 'review-required',
+    creator: {login: 'github-actions[bot]'},
+    created_at: at(minute),
+  });
+  const removed = (login, minute, name = LABEL) => ({
+    event: 'unlabeled',
+    actor: {login},
+    label: {name},
+    created_at: at(minute),
+  });
+  // A pushed commit is listed by its committer date, which can be earlier
+  // than both its push and an owner's removal.
+  const added = (login, minute, name = LABEL) => ({
+    event: 'labeled',
+    actor: {login},
+    label: {name},
+    created_at: at(minute),
+  });
+  const forcePushed = (minute, sha = head2) => ({
+    event: 'head_ref_force_pushed',
+    commit_id: sha,
+    created_at: at(minute),
+  });
+  const committed = (minute, sha) => ({
+    event: 'committed',
+    sha,
+    committer: {date: at(minute)},
+  });
+  // The head commit is passed too, as a rule that reads the head from the
+  // timeline's commits would need it; this rule dates the head by its status.
+  const decide = (events, headStatuses) =>
+    ownerRemovedLabelAtHead({
+      events,
+      headStatuses,
+      label: LABEL,
+      owners,
+      headSha: head2,
+    });
+
+  it('sees an owner removal after the head arrived', () => {
+    expect(decide([removed('designer', 30)], [arrived(20)])).toEqual({
+      removedAtHead: true,
+      by: 'designer',
+    });
+    // An engineering owner counts too, and logins compare case-insensitively.
+    expect(decide([removed('Engineer', 30)], [arrived(20)]).removedAtHead).toBe(
+      true,
+    );
+  });
+
+  it('does not count a removal from before the head arrived, whatever the commit date', () => {
+    // A case modelled on #11740's commit ordering: a commit dated 17:05,
+    // pushed at 17:19, after an owner removed the label at 17:14 on the head
+    // before it.
+    expect(
+      decide([committed(5, head2), removed('designer', 14)], [arrived(19)]),
+    ).toEqual({removedAtHead: false, by: null});
+  });
+
+  it('does not count a removal by someone who is not an owner', () => {
+    expect(
+      decide([removed('contributor', 30)], [arrived(20)]).removedAtHead,
+    ).toBe(false);
+  });
+
+  it('counts only the label itself, and only trusted gate statuses for the arrival', () => {
+    expect(
+      decide([removed('designer', 30, 'needs:code-review')], [arrived(20)])
+        .removedAtHead,
+    ).toBe(false);
+    // No review-required status on the head: its arrival is unknown.
+    expect(decide([removed('designer', 30)], []).removedAtHead).toBe(false);
+    // A status another account wrote does not date the head.
+    expect(
+      decide(
+        [removed('designer', 30)],
+        [{...arrived(20), creator: {login: 'someone'}}],
+      ).removedAtHead,
+    ).toBe(false);
+    // The earliest gate status dates the head, not a later rewrite.
+    expect(
+      decide([removed('designer', 30)], [arrived(40), arrived(20)])
+        .removedAtHead,
+    ).toBe(true);
+  });
+
+  it('keeps an owner removal at the same head: a later event there does not add it back', () => {
+    // Removed at 17:30 at the head that arrived 17:20; ready-for-review at
+    // 17:45 is another event at that same head.
+    expect(decide([removed('designer', 30)], [arrived(20)]).removedAtHead).toBe(
+      true,
+    );
+  });
+
+  it('judges a new head again, as before: a removal at the old head does not carry', () => {
+    // Removed at 17:30; a new head arrived at 17:40 and has its own status.
+    expect(decide([removed('designer', 30)], [arrived(40)]).removedAtHead).toBe(
+      false,
+    );
+  });
+
+  it('dates a head a force push brought back from that push (A, then B, then A)', () => {
+    // A arrived at 17:10; B was the head when the owner removed the label at
+    // 17:20; a force push brought A back at 17:30. A's first status is still
+    // the 17:10 one, but the removal was made at B.
+    expect(
+      decide([removed('designer', 20), forcePushed(30)], [arrived(10)]),
+    ).toEqual({removedAtHead: false, by: null});
+    // A removal after that force push counts at A.
+    expect(
+      decide(
+        [removed('designer', 20), forcePushed(30), removed('designer', 35)],
+        [arrived(10)],
+      ).removedAtHead,
+    ).toBe(true);
+  });
+
+  it('does not count a removal made at the parent when the head came back by a plain push', () => {
+    // The head arrived at 17:10; a force push to its parent at 17:15; an owner
+    // removed the label at 17:20 while the parent was the head; the head came
+    // back by a fast-forward, which leaves no event.
+    expect(
+      decide(
+        [forcePushed(15, 'p'.repeat(40)), removed('designer', 20)],
+        [arrived(10)],
+      ),
+    ).toEqual({removedAtHead: false, by: null});
+  });
+
+  it("honours an owner's re-add: a later removal by someone else adds it again", () => {
+    expect(
+      decide(
+        [
+          removed('designer', 30),
+          added('designer', 35),
+          removed('contributor', 40),
+        ],
+        [arrived(20)],
+      ),
+    ).toEqual({removedAtHead: false, by: null});
   });
 });

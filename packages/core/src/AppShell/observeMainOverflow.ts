@@ -11,8 +11,7 @@
  *   overflows it on either axis, once the browser first lays it out and on
  *   every change, and returns the function that stops observing
  * @position Internal and never exported. AppShell makes main a
- *   keyboard stop only while it overflows (`spec:AST-025` FR12,
- *   `component:AppShell` FR4 and PR1). useScrollRegionProps names a
+ *   keyboard stop only while it overflows. useScrollRegionProps names a
  *   scrolling region only while it overflows. Main has no inner content
  *   box, so its content grows inside it without resizing it: its direct
  *   children's sizes are watched instead.
@@ -28,7 +27,10 @@ import {
   measureLogicalScrollAxis,
 } from '../hooks/scrollGeometry';
 import {observeMutations} from '../utils/sharedMutationObserver';
-import {observeResizeAfterLayout} from '../utils/sharedResizeObserver';
+import {
+  observeResizeAfterLayout,
+  splitFirstResizeDelivery,
+} from '../utils/sharedResizeObserver';
 
 /**
  * Main's content: layout attributes, text and children, all the way down.
@@ -95,14 +97,10 @@ export function observeMainOverflow(
 
   // The first notification measures at once: the browser has just laid out,
   // so the read forces no pass.
-  const onResize = () => {
-    if (isLaidOut) {
-      scheduleMeasure();
-      return;
-    }
+  const onResize = splitFirstResizeDelivery(() => {
     isLaidOut = true;
     measure();
-  };
+  }, scheduleMeasure);
 
   // Main keeps its size while its content grows; its children do not. Each
   // direct child's size is watched, following the children as they change.

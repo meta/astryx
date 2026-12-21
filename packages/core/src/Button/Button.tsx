@@ -30,6 +30,7 @@ import {
 import type {BaseProps} from '../BaseProps';
 import type {Elevation, SizeValue} from '../utils/types';
 import * as stylex from '@stylexjs/stylex';
+import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
 import {useTooltip} from '../Tooltip/useTooltip';
 import {TooltipDescribesContext} from '../Tooltip/tooltipPresentInterest';
 import {useCutTextOnKeyboardFocus} from '../Text/cutTextOnKeyboardFocus';
@@ -76,6 +77,11 @@ import {createSharedContext} from '../utils/sharedContext';
 import {touchHitAreaStyles} from '../internal/touchHitArea.stylex';
 import {useLinkComponent} from '../Link/useLinkComponent';
 import type {LinkComponentType} from '../Link/types';
+import {withholdCallerHandlers} from '../utils/disabledInteraction';
+import {
+  focusTargetWithin,
+  useFocusAcrossSwap,
+} from '../utils/useFocusAcrossSwap';
 import {themeProps} from '../utils/themeProps';
 import {focusOutlineProps} from '../utils/focusOutline.stylex';
 import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
@@ -92,6 +98,7 @@ import {
 } from '../i18n/useComponentTranslator';
 import english from '../i18n/generated-english/Button/Button.generated';
 import {isRenderable} from '../utils/isRenderable';
+import {isApplePlatform} from '../utils/isApplePlatform';
 import {cutTextDirection, truncatedTextStyles} from '../utils/textDirection';
 
 registerEnglishFallback(english);
@@ -178,7 +185,7 @@ const styles = stylex.create({
       // paints on the touch and outlives a scroll), so the touch press model
       // writes `data-astryx-press` instead; see interactionOverlay.stylex.ts.
       [`:active:where(:not(:disabled,[aria-disabled="true"],${POPUP_OPEN}))`]: {
-        default: 'scale(var(--_astryx-press-scale, 0.98))',
+        default: reducedMotionTransform.pressScale,
         '@media (pointer: coarse)': 'scale(1)',
         // Under reduced motion a press never scales the button. The overlay
         // alone shows the press.
@@ -188,7 +195,7 @@ const styles = stylex.create({
           'scale(1)',
       },
       [`${PRESSED_ON}:not(${POPUP_OPEN})`]: {
-        default: 'scale(var(--_astryx-press-scale, 0.98))',
+        default: reducedMotionTransform.pressScale,
         '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
           'scale(1)',
         '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
@@ -207,7 +214,7 @@ const styles = stylex.create({
     transform: {
       default: 'scale(1)',
       [`${PRESSED_ON}:not(${POPUP_OPEN})`]: {
-        default: 'scale(var(--_astryx-press-scale, 0.98))',
+        default: reducedMotionTransform.pressScale,
         '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
           'scale(1)',
         '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
@@ -257,6 +264,10 @@ const styles = stylex.create({
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
+    // A press on the glyph targets the content box. A theme can map each
+    // icon to its own component. A state change then replaces the `<svg>`,
+    // and a reader of the event target would hold a node outside the page.
+    pointerEvents: 'none',
   },
   // A real box, not `display: contents`: WebKit before macOS 15 drops an
   // accessible name computed through a `display: contents` element, so
@@ -351,8 +362,8 @@ const variants = stylex.create({
     '--_button-fill': colorVars['--color-error'],
     '--_button-on-fill': colorVars['--color-on-error'],
     // Forced colors replace the fill with ButtonFace; the solid-variant edge
-    // (`forcedColorsEdge`) keeps the destructive fill's shape visible
-    // (architecture:theme-tokens INV11), in this color. A border, not an
+    // (`forcedColorsEdge`) keeps the destructive fill's shape visible,
+    // in this color. A border, not an
     // outline, leaves the shared focus ring intact.
     borderColor: {
       default: null,
@@ -463,7 +474,9 @@ export interface ButtonProps extends BaseProps<HTMLButtonElement> {
     e: React.MouseEvent<HTMLButtonElement>,
   ) => void | Promise<void>;
   /**
-   * Icon element rendered before the label text.
+   * Icon element rendered before the label text. The icon box takes no
+   * pointer events, so a press on the icon targets the Button, unless the
+   * content sets `pointer-events: auto` on itself.
    */
   icon?: ReactNode;
   /**
@@ -492,7 +505,9 @@ export interface ButtonProps extends BaseProps<HTMLButtonElement> {
    */
   endContent?: ReactNode;
   /**
-   * Tooltip text shown on hover.
+   * Tooltip text shown on hover, above the button. For another side, rich
+   * content, or control over when it shows, wrap the button in `Tooltip`
+   * instead, without this prop.
    */
   tooltip?: string;
   /**
@@ -536,7 +551,7 @@ const SPINNER_DELAY = durationVars['--duration-medium-min'];
 const loadingStyles = stylex.create({
   // Hide the button's own content while the spinner overlay is shown. Applied
   // to the content wrapper (not the button) so the button keeps its variant
-  // foreground color, which the spinner inherits via shade="inherit" (#2717).
+  // foreground color, which the spinner inherits via shade="inherit".
   hiddenContent: {
     color: 'transparent',
   },
@@ -713,6 +728,8 @@ function addsNoName(node: ReactNode): boolean {
   return typeof label !== 'string' || label.trim() === '';
 }
 
+const getButtonFocusTarget = focusTargetWithin('.astryx-button');
+
 /**
  * A versatile button component with multiple variants.
  *
@@ -792,8 +809,8 @@ export function Button({
   const isLoadingState = isLoading || isPending;
   // The loading live region must exist empty before it receives "Loading":
   // many screen readers skip a live region that mounts already holding its
-  // text, which is what a Button first rendered loading did (spec:AST-086
-  // FR3). Only that case holds the text back, until the frame after the
+  // text, which is what a Button first rendered loading did. Only that
+  // case holds the text back, until the frame after the
   // region mounts; a Button mounted idle never re-renders for this.
   const [isLiveRegionReady, setIsLiveRegionReady] = useState(
     () => !isLoadingState,
@@ -843,13 +860,15 @@ export function Button({
   // When false (default), label is always rendered as visible text.
 
   const LinkComponent = useLinkComponent(as);
+  const contentRef = useFocusAcrossSwap<HTMLSpanElement>(undefined, {
+    getFocusTarget: getButtonFocusTarget,
+  });
 
   // Render as link when href is provided and the button is not TRULY
   // disabled. Disabled links are an accessibility anti-pattern, so a
   // genuinely isDisabled/group-disabled button falls back to <button>.
   // Busy-only does NOT fall back: swapping <a> for a disabled <button>
-  // mid-action would drop focus the same way the native attribute does
-  // (credit @AKnassa, #4879), which is exactly the bug this PR fixes.
+  // mid-action would drop focus the same way the native attribute does.
   const renderAsLink = href != null && !isTrueDisabled;
 
   // Attach tooltip behavior via the hook rather than wrapping the button in a
@@ -878,6 +897,13 @@ export function Button({
     // The ref guard dedupes fire-once actions. Interruptible callers skip it so
     // a re-click while pending starts a fresh action that interrupts the prior.
     if (buttonDisabled || (actionInFlightRef.current && !isInterruptible)) {
+      // A busy link blocks only activation. The platform's new-tab click keeps
+      // its browser default. The caller and the ancestors do not get the click.
+      const opensNewTab = isApplePlatform() ? e.metaKey : e.ctrlKey;
+      if (renderAsLink && opensNewTab) {
+        e.stopPropagation();
+        return;
+      }
       e.preventDefault();
       // An aria-disabled button still receives clicks. preventDefault cancels
       // only its own default action, such as a form submit. Stop propagation
@@ -900,15 +926,18 @@ export function Button({
 
   // A disabled button cancels Enter and Space, its activation keys. Other
   // keys, such as Escape and the arrows, still reach the caller's handler.
-  const handleKeyDown = buttonDisabled
-    ? (e: React.KeyboardEvent<HTMLButtonElement>) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-        } else {
-          props.onKeyDown?.(e);
-        }
-      }
-    : undefined;
+  // A native button clicks on each auto-repeated Enter keydown. Cancel each
+  // repeat after the caller's handler, so a held Enter is one press.
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (buttonDisabled && (e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault();
+      return;
+    }
+    props.onKeyDown?.(e);
+    if (e.key === 'Enter' && e.repeat) {
+      e.preventDefault();
+    }
+  };
 
   // Ghost buttons are edge-compensatable — containers detect this attribute
   // via :has() and pull their own slot margins to align flush at edges.
@@ -1014,6 +1043,7 @@ export function Button({
         </span>
       )}
       <span
+        ref={contentRef}
         {...stylex.props(
           styles.contentWrapper,
           // The content wrapper's `::after` carries the touch band, so the
@@ -1137,11 +1167,12 @@ export function Button({
         onFocus={composeEventHandlers(props.onFocus, cutLabel.onFocus)}
         onBlur={composeEventHandlers(props.onBlur, cutLabel.onBlur)}
         onClick={handleClick}
-        {...(handleKeyDown ? {onKeyDown: handleKeyDown} : null)}>
+        onKeyDown={handleKeyDown}>
         {buttonContent}
       </LinkComponent>
     );
   } else {
+    const callerProps = withholdCallerHandlers(props, isTrueDisabled);
     element = (
       <button
         ref={mergedButtonRef}
@@ -1152,7 +1183,7 @@ export function Button({
         {...sharedMergedProps}
         {...pressFeedback}
         {...groupItemProps}
-        {...props}
+        {...callerProps}
         {...(isTrueDisabled ? {name: undefined} : null)}
         {...ariaLabelProp}
         {...describedByProp}
@@ -1162,13 +1193,13 @@ export function Button({
         aria-busy={isLoadingState || props['aria-busy'] || undefined}
         aria-disabled={buttonDisabled || props['aria-disabled'] || undefined}
         onPointerDown={composeEventHandlers(
-          props.onPointerDown,
+          callerProps.onPointerDown,
           cutLabel.onPointerDown,
         )}
         onFocus={composeEventHandlers(props.onFocus, cutLabel.onFocus)}
         onBlur={composeEventHandlers(props.onBlur, cutLabel.onBlur)}
         onClick={handleClick}
-        {...(handleKeyDown ? {onKeyDown: handleKeyDown} : null)}>
+        onKeyDown={handleKeyDown}>
         {buttonContent}
       </button>
     );

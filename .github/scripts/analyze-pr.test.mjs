@@ -14,8 +14,9 @@
  * feature branch off the branch point that touches exactly one component.
  * A shallow single-branch clone of the feature (depth 5) has no merge base
  * with origin/main, reproducing the CI failure; running analyze-pr.js against
- * it must exit 0 and report the Core, Rich Text, and Vega components the branch
- * touched.
+ * it must exit 0, name its recovery on stderr, and report the Core, Rich Text,
+ * and Vega components the branch touched. Each run keeps its stderr, so an
+ * expected failure's output stays out of the test run.
  *
  * The base and head size tests keep their fixtures under the checkout's
  * `node_modules/.cache`, not the system temporary directory: esbuild reads the listing of every
@@ -23,7 +24,7 @@
  * directory can hold hundreds of thousands of entries.
  */
 
-import {execFileSync} from 'node:child_process';
+import {execFileSync, spawnSync} from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -43,7 +44,12 @@ function git(dir, args) {
 /** Run a git command that is allowed to fail; return {status, stdout, stderr}. */
 function gitTry(dir, args) {
   try {
-    const stdout = execFileSync('git', args, {cwd: dir, encoding: 'utf8'});
+    // An explicit stdio keeps an expected failure's stderr out of the run.
+    const stdout = execFileSync('git', args, {
+      cwd: dir,
+      encoding: 'utf8',
+      stdio: 'pipe',
+    });
     return {status: 0, stdout, stderr: ''};
   } catch (e) {
     return {status: e.status, stdout: e.stdout || '', stderr: e.stderr || ''};
@@ -216,16 +222,21 @@ describe('analyze-pr shallow-clone recovery', () => {
       const mb = gitTry(clone, ['merge-base', 'HEAD', 'origin/main']);
       expect(mb.status).not.toBe(0);
 
-      const stdout = execFileSync(
+      const run = spawnSync(
         process.execPath,
         [SCRIPT, '--base', 'origin/main', '--head', 'HEAD', '--output', 'analysis.json'],
         {cwd: clone, encoding: 'utf8'},
+      );
+      expect(run.status, run.stderr).toBe(0);
+      const {stdout} = run;
+      // The recovery names itself on stderr, where CI shows it as a warning.
+      expect(run.stderr).toContain(
+        '::warning::three-dot diff origin/main...HEAD failed - attempting to deepen the clone and retry',
       );
       const analysis = JSON.parse(
         fs.readFileSync(path.join(clone, 'analysis.json'), 'utf8'),
       );
 
-      // Reaching the assertions proves exit 0 (execFileSync throws otherwise).
       expect(stdout).toContain('diff mode: three-dot');
       expect(analysis.diffMode).toBe('three-dot');
       expect(analysis.modifiedComponents).toEqual([
@@ -257,6 +268,72 @@ describe('analyze-pr shallow-clone recovery', () => {
         '@astryxdesign/vega',
       ]);
       expect(analysis.changedStableThemes).toEqual(['neutral']);
+    } finally {
+      fs.rmSync(base, {recursive: true, force: true});
+    }
+  }, 60_000);
+});
+
+describe('analyze-pr with the exact merge base', () => {
+  it('diffs from a merge base fetched alone, without fetching more history', () => {
+    const {base, branchPoint} = buildFixture();
+    try {
+      // As build-storybook does when the merge base is beyond the head's
+      // history: fetch that one commit, then lose the remote, so any further
+      // fetch fails.
+      // The head's history stops at its tip, so it does not hold the merge
+      // base: the case where three-dot fails.
+      const head = path.join(base, 'head-only');
+      git(null, [
+        'clone',
+        '-q',
+        '--depth=1',
+        '--single-branch',
+        '--branch=feature',
+        `file://${path.join(base, 'upstream')}`,
+        head,
+      ]);
+      git(head, [
+        '-c',
+        'protocol.version=2',
+        'fetch',
+        '-q',
+        '--depth=1',
+        'origin',
+        branchPoint,
+      ]);
+      git(head, ['remote', 'set-url', 'origin', 'file:///nonexistent']);
+      expect(gitTry(head, ['merge-base', 'HEAD', branchPoint]).status).not.toBe(
+        0,
+      );
+
+      const run = spawnSync(
+        process.execPath,
+        [
+          SCRIPT,
+          '--base',
+          branchPoint,
+          '--head',
+          'HEAD',
+          '--exact-base',
+          '--output',
+          'analysis.json',
+        ],
+        {cwd: head, encoding: 'utf8'},
+      );
+      expect(run.status, run.stderr).toBe(0);
+      expect(run.stderr).not.toContain('::warning::');
+      const analysis = JSON.parse(
+        fs.readFileSync(path.join(head, 'analysis.json'), 'utf8'),
+      );
+      expect(analysis.diffMode).toBe('three-dot');
+      expect(analysis.modifiedComponentOwners).toEqual([
+        'core/Card',
+        'richtext/RichTextEditor',
+        'richtext/RichTextEditorAutoLinkPlugin',
+        'richtext/RichTextView',
+        'vega/VegaChart',
+      ]);
     } finally {
       fs.rmSync(base, {recursive: true, force: true});
     }
@@ -337,6 +414,148 @@ describe('analyze-pr component ownership', () => {
     } finally {
       fs.rmSync(repo, {recursive: true, force: true});
     }
+  });
+});
+
+describe('analyze-pr Storybook pages', () => {
+  const {storybookLink} = createRequire(import.meta.url)('./lib/pr-status.js');
+
+  /**
+   * Run analyze-pr on a fixture where Chart, ChartTooltip, Core Button and a
+   * Lab ChartBar change, and return each one's stories flag and docs link.
+   * `extraStories` adds story entries: a path maps to a title, or to
+   * `{symlinkTo}` for a story that cannot be read.
+   */
+  function storyPages(extraStories = {}) {
+    const repo = fs.mkdtempSync(
+      path.join(os.tmpdir(), 'astryx-analyze-stories-'),
+    );
+    const write = (file, content) => {
+      fs.mkdirSync(path.dirname(path.join(repo, file)), {recursive: true});
+      fs.writeFileSync(path.join(repo, file), content);
+    };
+    const story = title => `export default {\n  title: '${title}',\n};\n`;
+    const stories = {
+      // The Charts pages live in a nested folder. A top-level Lab page has
+      // the same file name as the Charts Chart page.
+      'Chart.stories.tsx': 'Lab/Chart',
+      'charts/Chart.stories.tsx': 'Charts/Chart',
+      'charts/Tooltip.stories.tsx': 'Charts/Chrome/Tooltip',
+      'Button.stories.tsx': 'Core/Button',
+      'ButtonA11y.stories.tsx': 'A11y/Button',
+      // A Lab file name without the Chart prefix documents no Lab ChartBar.
+      'Bar.stories.tsx': 'Lab/Bar',
+      ...extraStories,
+    };
+    const changed = [
+      'packages/charts/src/Chart.tsx',
+      'packages/charts/src/ChartTooltip.tsx',
+      'packages/core/src/Button/Button.tsx',
+      'packages/lab/src/ChartBar/ChartBar.tsx',
+    ];
+    try {
+      write('package.json', '{}');
+      write(
+        'packages/charts/src/index.ts',
+        "export {Chart} from './Chart';\nexport {ChartTooltip} from './ChartTooltip';\n",
+      );
+      for (const [pkg, name] of [
+        ['core', 'Button'],
+        ['lab', 'ChartBar'],
+      ]) {
+        const dir = `packages/${pkg}/src`;
+        write(`${dir}/index.ts`, `export {${name}} from './${name}';\n`);
+        write(
+          `${dir}/${name}/index.ts`,
+          `export {${name}} from './${name}';\n`,
+        );
+        write(
+          `${dir}/${name}/${name}.doc.mjs`,
+          `export const docs = {\n  name: '${name}',\n};\n`,
+        );
+      }
+      for (const file of changed) {
+        write(file, `export function ${path.basename(file, '.tsx')}() {}\n`);
+      }
+      for (const [file, entry] of Object.entries(stories)) {
+        const target = path.join(repo, 'apps/storybook/stories', file);
+        if (typeof entry === 'string') {
+          write(path.relative(repo, target), story(entry));
+        } else {
+          fs.mkdirSync(path.dirname(target), {recursive: true});
+          fs.symlinkSync(entry.symlinkTo, target);
+        }
+      }
+      git(repo, ['init', '-q', '-b', 'main']);
+      git(repo, ['config', 'user.email', 'test@test.co']);
+      git(repo, ['config', 'user.name', 'Test']);
+      git(repo, ['add', '-A']);
+      git(repo, ['commit', '-qm', 'base']);
+      git(repo, ['checkout', '-q', '-b', 'feature']);
+      for (const file of changed) {
+        fs.appendFileSync(
+          path.join(repo, file),
+          'export const changed = true;\n',
+        );
+      }
+      git(repo, ['commit', '-qam', 'touch the components']);
+
+      const run = spawnSync(
+        process.execPath,
+        [
+          SCRIPT,
+          '--base',
+          'main',
+          '--head',
+          'HEAD',
+          '--output',
+          'analysis.json',
+        ],
+        {cwd: repo, encoding: 'utf8'},
+      );
+      expect(run.status, run.stderr).toBe(0);
+      const {componentStats} = JSON.parse(
+        fs.readFileSync(path.join(repo, 'analysis.json'), 'utf8'),
+      );
+      const pages = Object.fromEntries(
+        ['Chart', 'ChartTooltip', 'Button', 'ChartBar'].map(name => [
+          name,
+          {
+            hasStories: componentStats[name].hasStories,
+            link: storybookLink(
+              'https://preview.test',
+              componentStats[name].storyTitle,
+            ),
+          },
+        ]),
+      );
+      return {pages, stderr: run.stderr};
+    } finally {
+      fs.rmSync(repo, {recursive: true, force: true});
+    }
+  }
+
+  const docs = id => ({
+    hasStories: true,
+    link: `https://preview.test/storybook/?path=/docs/${id}--docs`,
+  });
+  const expectedPages = {
+    Chart: docs('charts-chart'),
+    ChartTooltip: docs('charts-chrome-tooltip'),
+    Button: docs('core-button'),
+    ChartBar: {hasStories: false, link: null},
+  };
+
+  it('links each changed component to the page in its own package, nested story folders included', () => {
+    expect(storyPages().pages).toEqual(expectedPages);
+  });
+
+  it('keeps every other link when one story cannot be read', () => {
+    const {pages, stderr} = storyPages({
+      'Unreadable.stories.tsx': {symlinkTo: 'missing-target.tsx'},
+    });
+    expect(pages).toEqual(expectedPages);
+    expect(stderr).toContain('cannot read story Unreadable.stories.tsx');
   });
 });
 
@@ -718,10 +937,14 @@ describe('analyze-pr base and head sizes', () => {
       expect(analysis.baseComponentSizes['core/Chat'].importGzipBytes).toBeGreaterThan(0);
 
       // Without a readable record, Before stays empty rather than failing.
-      execFileSync(
+      const withoutRecordRun = spawnSync(
         process.execPath,
         [SCRIPT, '--base', 'main', '--head', 'HEAD', '--base-record', 'missing.json.out', '--output', 'analysis.json'],
         {cwd: repo, encoding: 'utf8', env},
+      );
+      expect(withoutRecordRun.status, withoutRecordRun.stderr).toBe(0);
+      expect(withoutRecordRun.stderr).toContain(
+        "::warning::could not read the merge base's size record: ENOENT",
       );
       const withoutRecord = JSON.parse(fs.readFileSync(path.join(repo, 'analysis.json'), 'utf8'));
       expect(withoutRecord.baseComponentSizes).toBeUndefined();
@@ -835,4 +1058,49 @@ describe('analyze-pr folder membership oracle', () => {
       if (canonical.has(name)) expect(owners).toContain(name);
     }
   });
+});
+
+describe('analyze-pr shallow-clone recovery output', () => {
+  it("names git's failed three-dot diff once, in the warning's detail", () => {
+    const {base, clone} = buildFixture();
+    try {
+      const run = spawnSync(
+        process.execPath,
+        [SCRIPT, '--base', 'origin/main', '--head', 'HEAD', '--output', 'analysis.json'],
+        {cwd: clone, encoding: 'utf8'},
+      );
+      expect(run.status, run.stderr).toBe(0);
+      const warning = run.stderr.indexOf(
+        '::warning::three-dot diff origin/main...HEAD failed - attempting to deepen the clone and retry',
+      );
+      const fatal = "fatal: ambiguous argument 'origin/main...HEAD'";
+      expect(warning, run.stderr).toBeGreaterThanOrEqual(0);
+      expect(run.stderr.split(fatal).length - 1, run.stderr).toBe(1);
+      expect(run.stderr.indexOf(fatal)).toBeGreaterThan(warning);
+    } finally {
+      fs.rmSync(base, {recursive: true, force: true});
+    }
+  }, 60_000);
+
+  it("names git's failed two-dot diff once, in the error, when no step finds the base", () => {
+    const {base, clone} = buildFixture();
+    try {
+      // No such branch upstream, so the deepen and the two-dot diff fail too.
+      const run = spawnSync(
+        process.execPath,
+        [SCRIPT, '--base', 'origin/no-such-branch', '--head', 'HEAD', '--output', 'analysis.json'],
+        {cwd: clone, encoding: 'utf8'},
+      );
+      expect(run.status, run.stderr).toBe(1);
+      const error = run.stderr.indexOf(
+        '::error::git diff origin/no-such-branch..HEAD failed',
+      );
+      const fatal = "fatal: ambiguous argument 'origin/no-such-branch..HEAD'";
+      expect(error, run.stderr).toBeGreaterThanOrEqual(0);
+      expect(run.stderr.split(fatal).length - 1, run.stderr).toBe(1);
+      expect(run.stderr.indexOf(fatal)).toBeGreaterThan(error);
+    } finally {
+      fs.rmSync(base, {recursive: true, force: true});
+    }
+  }, 60_000);
 });

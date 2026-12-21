@@ -710,6 +710,102 @@ describe('Item', () => {
     expect(screen.getByRole('link', {name: 'Billing'})).toHaveFocus();
   });
 
+  describe('a disabled row whose root is the link', () => {
+    function RootLink({ref, ...props}: React.ComponentPropsWithRef<'a'>) {
+      return <a ref={ref} data-root-link {...props} />;
+    }
+
+    it('stays a tab stop with the link role and no destination (spec:AST-085 FR1, FR2, FR5)', async () => {
+      const user = userEvent.setup();
+      render(
+        <div>
+          <button type="button">Before</button>
+          <Item
+            as={RootLink}
+            label="Billing"
+            description="Ask an admin for access"
+            href="/billing"
+            target="_blank"
+            rel="noopener"
+            isDisabled
+            data-testid="row"
+          />
+          <button type="button">After</button>
+        </div>,
+      );
+      const row = screen.getByTestId('row');
+      expect(row).toHaveAttribute('data-root-link');
+      expect(row).toHaveAttribute('role', 'link');
+      expect(row).toHaveAttribute('aria-disabled', 'true');
+      expect(row).toHaveAttribute('tabindex', '0');
+      for (const attribute of ['href', 'target', 'rel']) {
+        expect(row).not.toHaveAttribute(attribute);
+      }
+      expect(screen.getByRole('link', {name: /Billing/})).toBe(row);
+
+      await user.tab();
+      await user.tab();
+      expect(row).toHaveFocus();
+      await user.keyboard('{Enter}');
+      expect(row).not.toHaveAttribute('href');
+      expect(row).toHaveFocus();
+      await user.tab();
+      expect(screen.getByRole('button', {name: 'After'})).toHaveFocus();
+    });
+
+    it("keeps a caller's tabIndex, so a row out of the tab order stays out (spec:AST-085 FR1)", () => {
+      render(
+        <Item
+          as={RootLink}
+          label="Billing"
+          href="/billing"
+          tabIndex={-1}
+          isDisabled
+          data-testid="row"
+        />,
+      );
+      expect(screen.getByTestId('row')).toHaveAttribute('tabindex', '-1');
+    });
+
+    it('keeps focus when the focused row becomes disabled (spec:AST-085 FR4)', () => {
+      const {rerender} = render(
+        <Item
+          as={RootLink}
+          label="Billing"
+          href="/billing"
+          data-testid="row"
+        />,
+      );
+      screen.getByTestId('row').focus();
+      rerender(
+        <Item
+          as={RootLink}
+          label="Billing"
+          href="/billing"
+          isDisabled
+          data-testid="row"
+        />,
+      );
+      expect(screen.getByTestId('row')).toHaveFocus();
+    });
+
+    it('leaves an enabled link root as the link, with no role or tabIndex of its own', () => {
+      render(
+        <Item
+          as={RootLink}
+          label="Billing"
+          href="/billing"
+          data-testid="row"
+        />,
+      );
+      const row = screen.getByTestId('row');
+      expect(row).toHaveAttribute('href', '/billing');
+      expect(row).not.toHaveAttribute('role');
+      expect(row).not.toHaveAttribute('tabindex');
+      expect(row).not.toHaveAttribute('aria-disabled');
+    });
+  });
+
   it('does not pull focus back to a row that changes while focus is elsewhere', () => {
     const {rerender} = render(
       <>
@@ -773,6 +869,32 @@ describe('Item', () => {
     const item = screen.getByTestId('item');
     item.dispatchEvent(new MouseEvent('click', {bubbles: true}));
     expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it('does not fire onClick when a disabled row with a parent role is clicked', () => {
+    const onClick = vi.fn();
+    const {rerender} = render(
+      <Item
+        label="Disabled option"
+        role="option"
+        onClick={onClick}
+        isDisabled
+        data-testid="item"
+      />,
+    );
+    fireEvent.click(screen.getByTestId('item'));
+    expect(onClick).not.toHaveBeenCalled();
+
+    rerender(
+      <Item
+        label="Enabled option"
+        role="option"
+        onClick={onClick}
+        data-testid="item"
+      />,
+    );
+    fireEvent.click(screen.getByTestId('item'));
+    expect(onClick).toHaveBeenCalledTimes(1);
   });
 
   it('does not set aria-disabled when not disabled', () => {
@@ -4155,5 +4277,64 @@ describe('Item row onClick: clicks that belong to something else', () => {
     );
     await user.click(screen.getByRole('button', {name: 'Action'}));
     expect(onClick).not.toHaveBeenCalled();
+  });
+});
+
+describe("Item — a form control's label inside a row", () => {
+  it('toggles the control and does not run the row', async () => {
+    const user = userEvent.setup();
+    const onClick = vi.fn();
+    render(
+      <Item
+        label="Notifications"
+        onClick={onClick}
+        endContent={
+          <label>
+            <input type="checkbox" /> Mute
+          </label>
+        }
+      />,
+    );
+    await user.click(screen.getByText('Mute'));
+    expect(screen.getByRole('checkbox', {name: 'Mute'})).toBeChecked();
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it('leaves a label click to its control in a row rendered in another window', () => {
+    const frame = document.createElement('iframe');
+    document.body.appendChild(frame);
+    const frameDocument = frame.contentDocument as Document;
+    const host = frameDocument.createElement('div');
+    frameDocument.body.appendChild(host);
+    const onClick = vi.fn();
+    try {
+      const {unmount} = render(
+        <Item
+          label="Notifications"
+          description="Daily summary"
+          onClick={onClick}
+          endContent={
+            <span>
+              <input type="checkbox" id="frame-mute" />
+              <label htmlFor="frame-mute">Mute</label>
+            </span>
+          }
+        />,
+        {container: host},
+      );
+      const label = frameDocument.querySelector('label') as HTMLLabelElement;
+      // Its window's HTMLLabelElement, not this one.
+      expect(label instanceof HTMLLabelElement).toBe(false);
+      fireEvent.click(label);
+      expect(onClick).not.toHaveBeenCalled();
+      const description = Array.from(
+        frameDocument.querySelectorAll('span'),
+      ).find(element => element.textContent === 'Daily summary') as HTMLElement;
+      fireEvent.click(description);
+      expect(onClick).toHaveBeenCalledTimes(1);
+      unmount();
+    } finally {
+      frame.remove();
+    }
   });
 });

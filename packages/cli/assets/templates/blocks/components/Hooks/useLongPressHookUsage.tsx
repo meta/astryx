@@ -13,11 +13,12 @@ import * as stylex from '@stylexjs/stylex';
 import {Badge} from '@astryxdesign/core/Badge';
 import {Button} from '@astryxdesign/core/Button';
 import {Card} from '@astryxdesign/core/Card';
+import {DropdownMenu} from '@astryxdesign/core/DropdownMenu';
 import {useLongPress} from '@astryxdesign/core/hooks';
 import {HStack, VStack} from '@astryxdesign/core/Layout';
 import {Heading, Text} from '@astryxdesign/core/Text';
 
-type TriggerSource = 'long press' | 'right-click' | 'button';
+type TriggerSource = 'long press' | 'right-click';
 
 interface MenuPosition {
   x: number;
@@ -27,7 +28,6 @@ interface MenuPosition {
   source: TriggerSource;
 }
 
-const MENU_GAP = 8;
 const MENU_WIDTH = 180;
 // Room for the panel's note and its three actions in every theme (the tallest
 // theme's panel is about 202px), so the panel stays inside the surface.
@@ -64,6 +64,7 @@ export default function UseLongPressHookUsage() {
   const actionsButtonRef = useRef<HTMLButtonElement>(null);
   const hasLongPressFiredRef = useRef(false);
   const [menu, setMenu] = useState<MenuPosition | null>(null);
+  const [isActionsOpen, setIsActionsOpen] = useState(false);
   const [isPinned, setIsPinned] = useState(false);
   const [lastAction, setLastAction] = useState(
     'Hold on touch, right-click, or use Actions.',
@@ -74,10 +75,17 @@ export default function UseLongPressHookUsage() {
     if (!surface) {
       return;
     }
+    // One action list at a time: the panel replaces an open Actions menu.
+    setIsActionsOpen(false);
     const rect = surface.getBoundingClientRect();
     const x = Math.max(0, Math.round(point.x - rect.left));
     const y = Math.max(0, Math.round(point.y - rect.top));
-    setMenu({x, y, surfaceHeight: Math.round(rect.height), source});
+    setMenu({
+      x,
+      y,
+      surfaceHeight: Math.round(rect.height),
+      source,
+    });
   };
 
   // Only the four touch handlers belong on the DOM element; start, moveTo, and
@@ -119,40 +127,27 @@ export default function UseLongPressHookUsage() {
     openMenuAt({x: e.clientX, y: e.clientY}, 'right-click');
   };
 
-  // The panel opens beside the Actions button, never over it: before the
-  // button when there is room, after it otherwise (the button can wrap to the
-  // start of its own row on a narrow card).
-  const handleOpenFromButton = (e: MouseEvent<HTMLButtonElement>) => {
-    const buttonRect = e.currentTarget.getBoundingClientRect();
-    const surfaceLeft = surfaceRef.current?.getBoundingClientRect().left ?? 0;
-    const hasRoomBefore =
-      buttonRect.left - surfaceLeft >= MENU_WIDTH + MENU_GAP;
-    const x = hasRoomBefore
-      ? buttonRect.left - MENU_WIDTH - MENU_GAP
-      : buttonRect.right + MENU_GAP;
-    openMenuAt({x, y: buttonRect.top}, 'button');
-  };
-
   const handleKeyDown = (e: KeyboardEvent<HTMLElement>) => {
     if (e.key === 'Escape' && menu) {
       closeMenu();
     }
   };
 
-  const runAction = (action: 'copy' | 'pin') => {
-    if (!menu) {
-      return;
-    }
+  const runAction = (action: 'copy' | 'pin', via: string) => {
     if (action === 'pin') {
       const nextPinned = !isPinned;
       setIsPinned(nextPinned);
-      setLastAction(
-        `${nextPinned ? 'Pinned' : 'Unpinned'} via ${menu.source} (${menu.x}, ${menu.y}).`,
-      );
+      setLastAction(`${nextPinned ? 'Pinned' : 'Unpinned'} via ${via}.`);
     } else {
-      setLastAction(`Copied link via ${menu.source} (${menu.x}, ${menu.y}).`);
+      setLastAction(`Copied link via ${via}.`);
     }
-    closeMenu();
+  };
+
+  const runPanelAction = (action: 'copy' | 'pin') => {
+    if (menu) {
+      runAction(action, `${menu.source} (${menu.x}, ${menu.y})`);
+      closeMenu();
+    }
   };
 
   return (
@@ -174,17 +169,36 @@ export default function UseLongPressHookUsage() {
                 <Heading level={3}>Q3 launch brief.pdf</Heading>
                 {isPinned && <Badge variant="success" label="Pinned" />}
               </HStack>
-              <Button
-                ref={actionsButtonRef}
-                label="Actions"
-                variant="secondary"
-                aria-expanded={menu !== null}
-                onClick={handleOpenFromButton}
+              {/* Every action without a hold. Core places the menu below the
+                  button when there is room, above it when only that fits. */}
+              <DropdownMenu
+                isMenuOpen={isActionsOpen}
+                onOpenChange={isOpen => {
+                  setIsActionsOpen(isOpen);
+                  if (isOpen) {
+                    setMenu(null);
+                  }
+                }}
+                button={{
+                  ref: actionsButtonRef,
+                  label: 'Actions',
+                  variant: 'secondary',
+                }}
+                items={[
+                  {
+                    label: 'Copy link',
+                    onClick: () => runAction('copy', 'the Actions menu'),
+                  },
+                  {
+                    label: isPinned ? 'Unpin' : 'Pin draft',
+                    onClick: () => runAction('pin', 'the Actions menu'),
+                  },
+                ]}
               />
             </HStack>
             <Text type="body" color="secondary">
-              Touch press-and-hold or right-click anywhere on this card to open
-              actions under your finger or cursor.
+              Touch press-and-hold or right-click anywhere else on this card to
+              open actions under your finger or cursor.
             </Text>
           </VStack>
         </Card>
@@ -203,12 +217,12 @@ export default function UseLongPressHookUsage() {
               <Button
                 label="Copy link"
                 variant="ghost"
-                onClick={() => runAction('copy')}
+                onClick={() => runPanelAction('copy')}
               />
               <Button
                 label={isPinned ? 'Unpin' : 'Pin draft'}
                 variant="ghost"
-                onClick={() => runAction('pin')}
+                onClick={() => runPanelAction('pin')}
               />
               <Button label="Dismiss" variant="ghost" onClick={closeMenu} />
             </VStack>

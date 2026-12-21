@@ -7,10 +7,10 @@
  * @input Uses untransformed DOM layout geometry from the Selector's outer
  *   anchor, listbox, and selected option, the open listbox's resize reports,
  *   and the layer runtime's keyboard inset
- * @output Hooks for Selector. useSelectedItemOffset and useCombobox are
- *   public, exported from the Selector entry point. CommandPalette also uses
- *   useCombobox, and so do products with a combobox over their own text field
- *   (spec:AST-075). useSelectedItemOverlayMargin is Selector's own.
+ * @output Hooks for Selector. useSelectedItemOffset and useCombobox are public,
+ *   exported from the Selector entry point. CommandPalette also uses
+ *   useCombobox, and so do products with a combobox over their own text field.
+ *   useSelectedItemOverlayMargin is Selector's own.
  * @position Selector hooks; used by Selector.tsx and CommandPalette
  *
  * SYNC: When useCombobox's options or return change, update:
@@ -398,12 +398,22 @@ interface UseComboboxInternalOptions<
 > extends UseComboboxOptions<T> {
   /**
    * Whether the open list is in the document. False while an open waits for
-   * its surface to load: the open is held, so a second press or Enter repeats
-   * it instead of closing the list or picking an option no one can see.
+   * its surface to load. A second press, Enter, Space and the highlight keys
+   * then leave that open as it is.
    * Defaults to `isOpen`.
    */
   isListShown?: boolean;
 }
+
+/** The keys that move the highlight across the options of an open list. */
+const HIGHLIGHT_KEYS: ReadonlySet<string> = new Set([
+  'ArrowDown',
+  'ArrowUp',
+  'Home',
+  'End',
+  'PageUp',
+  'PageDown',
+]);
 
 /** Spread onto the caller's field. */
 interface ComboboxFieldProps {
@@ -467,16 +477,27 @@ function hasModifier(e: React.KeyboardEvent): boolean {
  * keeps matching consistent with the other collections and leaves consumers
  * whose own input already filters the items (CommandPalette) untouched.
  *
- * For a single-line text field the caller renders (spec:AST-075), `getFieldProps`,
+ * For a single-line text field the caller renders, `getFieldProps`,
  * `getListboxProps` and `getOptionProps` carry the combobox semantics, the
  * field's keys and the pointer model, while the caller keeps the field, the
  * rows and where the list renders. The caller announces each new result count
- * through useAnnounce (spec:AST-075 DEC-2), with the words the field shows.
+ * through useAnnounce, with the words the field shows.
  */
 export function useCombobox<T extends ComboboxOption = SelectorOptionData>({
   ...options
 }: UseComboboxOptions<T>): UseComboboxResult<T> {
   return useComboboxInternal(options);
+}
+
+/**
+ * The mouse entry returns whether it takes the highlight. A disabled option
+ * does not.
+ */
+interface UseComboboxInternalResult<T extends ComboboxOption> extends Omit<
+  UseComboboxResult<T>,
+  'onItemMouseEnter'
+> {
+  onItemMouseEnter(item: T, index: number): boolean;
 }
 
 /**
@@ -498,7 +519,7 @@ export function useComboboxInternal<
   onClear,
   onSearchSeed,
   listboxId,
-}: UseComboboxInternalOptions<T>): UseComboboxResult<T> {
+}: UseComboboxInternalOptions<T>): UseComboboxInternalResult<T> {
   const [highlightedIndex, setHighlightedIndex] = useState<number>(-1);
 
   const getItemId = useCallback(
@@ -571,9 +592,11 @@ export function useComboboxInternal<
   ]);
 
   // The scroll effect lives here, the highlight owner, so every consumer
-  // (Selector, CommandPalette) shares one hover/keyboard split (#6077).
+  // (Selector, CommandPalette) shares one hover/keyboard split. It follows the
+  // shown list. A held open's options mount later, so the opening option
+  // scrolls into view then.
   const highlightOnHover = useHighlightedOptionScroll({
-    isOpen,
+    isOpen: isListShown,
     highlightedIndex,
     setHighlightedIndex,
     getOptionId: getItemId,
@@ -581,9 +604,11 @@ export function useComboboxInternal<
 
   const onItemMouseEnter = useCallback(
     (item: T, index: number) => {
-      if (!item.disabled) {
-        highlightOnHover(index);
+      if (item.disabled) {
+        return false;
       }
+      highlightOnHover(index);
+      return true;
     },
     [highlightOnHover],
   );
@@ -591,6 +616,13 @@ export function useComboboxInternal<
   const onKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
       if (isDisabled) {
+        return;
+      }
+
+      // While an open waits for its list, no option shows. The open keeps its
+      // opening option.
+      if (isOpen && !isListShown && HIGHLIGHT_KEYS.has(e.key)) {
+        e.preventDefault();
         return;
       }
 
@@ -745,9 +777,9 @@ export function useComboboxInternal<
   );
 
   // ---------------------------------------------------------------------------
-  // A field the caller renders (spec:AST-075). Focus never leaves it: the
-  // active option is named through aria-activedescendant, and the field keeps
-  // every key the list does not need.
+  // A field the caller renders. Focus never leaves it: the active option is
+  // named through aria-activedescendant, and the field keeps every key the list
+  // does not need.
   // ---------------------------------------------------------------------------
 
   // The listbox renders only while it has options; an open list with none
@@ -827,8 +859,8 @@ export function useComboboxInternal<
           closeAndReset();
           break;
         default:
-          // Every other key reaches the field unchanged. Home and End stay
-          // with the caret until their behavior is decided (AST-075 OQ2).
+          // Every other key reaches the field unchanged. Home and End stay with
+          // the caret until their behavior is decided.
           break;
       }
     },

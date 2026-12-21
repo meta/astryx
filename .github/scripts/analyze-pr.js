@@ -3,9 +3,11 @@
 
 /**
  * @description Analyzes PR changes to detect new/modified components and gather stats
- * @input --base <branch> --head <ref> --output <file> [--base-record <file>] [--force-full]
- *   | --main-record --output <file>
+ * @input --base <branch|merge base> --head <ref> --output <file> [--exact-base]
+ *   [--base-record <file>] [--force-full] | --main-record --output <file>
  * @output JSON file with component analysis; exits non-zero if the base...head diff fails (e.g. shallow clone without a merge base).
+ *   With --exact-base, --base is the exact merge base, so the diff reads base
+ *   to head directly and fetches nothing.
  *   With --base-record (the merge base's record, which Main keeps for each
  *   commit), the analysis also carries baseComponentStats, baseBundlePackages
  *   and baseComponentSizes read from it.
@@ -48,6 +50,7 @@ const outputFile = getArg('output') || 'analysis.json';
 const baseRecordFile = getArg('base-record');
 const mainRecordMode = args.includes('--main-record');
 const forceFull = args.includes('--force-full');
+const exactBase = args.includes('--exact-base');
 
 const STORYBOOK_STORIES = 'apps/storybook/stories';
 
@@ -197,10 +200,33 @@ function componentIndexRef(pkg, componentName) {
 // in the analysis output so consumers know when the file list is approximate.
 // Returns { files, diffMode: 'three-dot' | 'two-dot' }.
 function getChangedFiles() {
+  // An exact merge base gives the three-dot file list as a plain diff from it.
+  // A merge base fetched alone is not joined to the shallow head history, so
+  // the three-dot form would fail and deepen the clone for nothing.
+  if (exactBase) {
+    try {
+      const output = execSync(`git diff --name-only ${baseBranch} ${headRef}`, {
+        encoding: 'utf8',
+        stdio: 'pipe',
+      });
+      return {
+        files: output.trim().split('\n').filter(Boolean),
+        diffMode: 'three-dot',
+      };
+    } catch (e) {
+      console.error(
+        `::error::git diff ${baseBranch} ${headRef} failed: ${diffErrorDetail(e)}`,
+      );
+      process.exit(1);
+    }
+  }
   const threeDot = `${baseBranch}...${headRef}`;
   const tryThreeDot = () => {
+    // An explicit stdio keeps git's stderr in the error, so the warning
+    // below prints it once.
     const output = execSync(`git diff --name-only ${threeDot}`, {
       encoding: 'utf8',
+      stdio: 'pipe',
     });
     return output.trim().split('\n').filter(Boolean);
   };
@@ -241,6 +267,7 @@ function getChangedFiles() {
   try {
     const output = execSync(`git diff --name-only ${twoDot}`, {
       encoding: 'utf8',
+      stdio: 'pipe',
     });
     return {
       files: output.trim().split('\n').filter(Boolean),
@@ -463,74 +490,105 @@ function hasTests(pkg, componentName) {
   );
 }
 
+// Every readable story file in the stories tree, nested folders included
+// (Charts keeps its stories in `charts/`), with its lowercased file name and
+// its title. A story that cannot be read is left out with a warning, so the
+// other stories keep their links.
+let storyFileList = null;
+function storyFiles() {
+  if (storyFileList) return storyFileList;
+  const storiesDir = path.join(process.cwd(), STORYBOOK_STORIES);
+  let names = [];
+  try {
+    names = fs.readdirSync(storiesDir, {recursive: true});
+  } catch {
+    names = [];
+  }
+  storyFileList = names
+    .filter(file => file.endsWith('.stories.tsx'))
+    .sort()
+    .flatMap(file => {
+      let content;
+      try {
+        content = fs.readFileSync(path.join(storiesDir, file), 'utf8');
+      } catch (error) {
+        console.warn(
+          `::warning::cannot read story ${file}; no Storybook link uses it: ${error.message}`,
+        );
+        return [];
+      }
+      const titleMatch = content.match(/title:\s*['"]([^'"]+)['"]/);
+      return [
+        {
+          name: path.basename(file).toLowerCase(),
+          title: titleMatch ? titleMatch[1] : null,
+        },
+      ];
+    });
+  return storyFileList;
+}
+
+// Charts component names start with "Chart", and only Charts story file names
+// can omit it.
+const UNPREFIXED_STORY_PACKAGES = {charts: 'chart'};
+
+// The story files of a component, best match first. A file matches when its
+// name contains the component's name or the name of one of its XDS exports.
+// When a match has a title in the package's Storybook namespace, only those
+// matches count, so a Charts component gets its Charts page and not a Lab
+// page with the same file name. A Charts story file in the Charts namespace
+// can also omit the Chart prefix (Tooltip.stories.tsx documents
+// ChartTooltip).
+function componentStoryFiles(pkg, componentName) {
+  const searchNames = [
+    componentName,
+    ...getExports(pkg, componentName)
+      .filter(e => e.startsWith('XDS'))
+      .map(e => e.replace(/^XDS/, '')),
+  ].map(name => name.toLowerCase());
+  const fileNames = names => names.map(name => `${name}.stories.tsx`);
+  const exactNames = fileNames(searchNames);
+  const prefix = UNPREFIXED_STORY_PACKAGES[pkg.packageName];
+  const unprefixedNames = prefix
+    ? fileNames(
+        searchNames
+          .filter(
+            name => name.startsWith(prefix) && name.length > prefix.length,
+          )
+          .map(name => name.slice(prefix.length)),
+      )
+    : [];
+  const files = storyFiles();
+  const inNamespace = file =>
+    pkg.storyNamespaces.includes(file.title?.split('/')[0]);
+  const named = files.filter(file =>
+    searchNames.some(name => file.name.includes(name)),
+  );
+  const namedInNamespace = named.filter(inNamespace);
+  const unprefixed = files.filter(
+    file =>
+      inNamespace(file) &&
+      unprefixedNames.includes(file.name) &&
+      !named.includes(file),
+  );
+  const own = [...namedInNamespace, ...unprefixed];
+  const candidates = own.length > 0 ? own : named;
+  const rank = file =>
+    exactNames.includes(file.name) ? 0 : unprefixed.includes(file) ? 1 : 2;
+  return candidates.sort((a, b) => rank(a) - rank(b));
+}
+
 // Check if component has stories (checks both directory name and exported component names)
 function hasStories(pkg, componentName) {
-  const storiesDir = path.join(process.cwd(), STORYBOOK_STORIES);
-  try {
-    const files = fs.readdirSync(storiesDir);
-    if (
-      files.some(
-        f =>
-          f.toLowerCase().includes(componentName.toLowerCase()) &&
-          f.endsWith('.stories.tsx'),
-      )
-    )
-      return true;
-    const exports = getExports(pkg, componentName);
-    const xdsComponents = exports.filter(e => e.startsWith('XDS'));
-    return xdsComponents.some(comp => {
-      const name = comp.replace(/^XDS/, '');
-      return files.some(
-        f =>
-          f.toLowerCase().includes(name.toLowerCase()) &&
-          f.endsWith('.stories.tsx'),
-      );
-    });
-  } catch {
-    return false;
-  }
+  return componentStoryFiles(pkg, componentName).length > 0;
 }
 
 // Get the Storybook story title for a component (e.g., "Core/Button").
 function getStoryTitle(pkg, componentName) {
-  const storiesDir = path.join(process.cwd(), STORYBOOK_STORIES);
-  try {
-    const files = fs.readdirSync(storiesDir);
-    const exports = getExports(pkg, componentName);
-    const searchNames = [
-      componentName,
-      ...exports
-        .filter(e => e.startsWith('XDS'))
-        .map(e => e.replace(/^XDS/, '')),
-    ];
-    const storyFiles = files.filter(
-      f =>
-        f.endsWith('.stories.tsx') &&
-        searchNames.some(name => f.toLowerCase().includes(name.toLowerCase())),
-    );
-    if (storyFiles.length === 0) return null;
-    const exactMatch = storyFiles.find(f =>
-      searchNames.some(
-        name => f.toLowerCase() === `${name.toLowerCase()}.stories.tsx`,
-      ),
-    );
-    const orderedFiles = exactMatch
-      ? [exactMatch, ...storyFiles.filter(f => f !== exactMatch)]
-      : storyFiles;
-    const titles = orderedFiles
-      .map(storyFile => {
-        const content = fs.readFileSync(
-          path.join(storiesDir, storyFile),
-          'utf8',
-        );
-        const titleMatch = content.match(/title:\s*['"]([^'"]+)['"]/);
-        return titleMatch ? titleMatch[1] : null;
-      })
-      .filter(Boolean);
-    return titles.length > 0 ? titles[0] : null;
-  } catch {
-    return null;
-  }
+  return (
+    componentStoryFiles(pkg, componentName).find(file => file.title)?.title ??
+    null
+  );
 }
 
 // Count lines of code in a file (excluding blank lines and comments)
@@ -1200,7 +1258,10 @@ function writeMainRecord() {
   }
   const record = {
     schema: 1,
-    sha: execSync('git rev-parse HEAD', {encoding: 'utf8'}).trim(),
+    sha: execSync('git rev-parse HEAD', {
+      encoding: 'utf8',
+      stdio: 'pipe',
+    }).trim(),
     modules,
     components,
     componentStats,

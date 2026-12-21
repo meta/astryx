@@ -43,6 +43,7 @@ import {__resetDevWarnings} from '../utils/devWarning';
 import type {ComponentIconMap} from '../Icon/index';
 import {defineTheme} from '../theme/defineTheme';
 import {Theme} from '../theme/Theme';
+import {LinkProvider} from '../Link/LinkProvider';
 
 let slotThemeCount = 0;
 
@@ -1224,6 +1225,234 @@ describe('Timestamp', () => {
       expect(label.startsWith(`${time.textContent ?? ''}, `)).toBe(true);
       expect(label).toMatch(/\d{4}/);
     });
+
+    describe('as a link (href)', () => {
+      const hourAgo = () => Date.now() / 1000 - 3600;
+
+      function RouterLink({
+        to,
+        ref,
+        ...props
+      }: React.AnchorHTMLAttributes<HTMLAnchorElement> & {
+        to?: unknown;
+        ref?: React.Ref<HTMLAnchorElement>;
+      }) {
+        return <a ref={ref} data-router-to={String(to)} {...props} />;
+      }
+
+      it('wraps the time in a link, which holds the only tab stop', async () => {
+        const user = userEvent.setup();
+        render(
+          <Timestamp
+            value={hourAgo()}
+            format="relative"
+            href="/comments/1"
+            target="_blank"
+            rel="external"
+            data-testid="ts"
+          />,
+        );
+        const time = screen.getByTestId('ts');
+        const link = screen.getByRole('link');
+        expect(link).toHaveAttribute('href', '/comments/1');
+        expect(link).toHaveAttribute('target', '_blank');
+        // A new-tab link gets the safety tokens after the caller's own.
+        expect(link).toHaveAttribute('rel', 'external noopener noreferrer');
+        expect(link).toContainElement(time);
+        expect(time).toHaveAttribute('datetime');
+        expect(time).not.toHaveAttribute('tabindex');
+        expect(document.querySelectorAll('[tabindex]')).toHaveLength(0);
+        await user.tab();
+        expect(link).toHaveFocus();
+      });
+
+      it('names the link with the words it shows, then the full date', () => {
+        render(<Timestamp value={hourAgo()} format="relative" href="/c/1" />);
+        expect(
+          screen.getByRole('link', {name: /^1 hour ago, .*\d{4}/}),
+        ).toBeInTheDocument();
+      });
+
+      it('opens the card from the link, which names the card while it is open', async () => {
+        const user = userEvent.setup();
+        render(
+          <Timestamp
+            value={hourAgo()}
+            format="relative"
+            href="/c/1"
+            data-testid="ts"
+          />,
+        );
+        const link = screen.getByRole('link');
+        const time = screen.getByTestId('ts');
+        expect(link).toHaveAttribute('aria-haspopup', 'dialog');
+        expect(link).toHaveAttribute('aria-expanded', 'false');
+        expect(link).not.toHaveAttribute('aria-controls');
+        await user.tab();
+        expect(link).toHaveFocus();
+        const card = await screen.findByRole('dialog', {hidden: true});
+        await waitFor(() => {
+          expect(link).toHaveAttribute('aria-controls', card.id);
+        });
+        expect(link).toHaveAttribute('aria-expanded', 'true');
+        expect(time).not.toHaveAttribute('aria-controls');
+        expect(time).not.toHaveAttribute('aria-haspopup');
+        expect(time).not.toHaveAttribute('aria-expanded');
+        await user.keyboard('{Escape}');
+        await waitFor(() => {
+          expect(link).toHaveAttribute('aria-expanded', 'false');
+        });
+        expect(link).not.toHaveAttribute('aria-controls');
+        expect(link).toHaveFocus();
+      });
+
+      it('opens the card when a pointer rests on the link', async () => {
+        render(<Timestamp value={hourAgo()} format="relative" href="/c/1" />);
+        await userEvent.hover(screen.getByRole('link'));
+        await waitFor(() => {
+          expect(HTMLElement.prototype.showPopover).toHaveBeenCalled();
+        });
+      });
+
+      it('renders through the LinkProvider component, then `as`, and the card follows the new link', async () => {
+        function OtherLink(props: React.ComponentProps<typeof RouterLink>) {
+          return <RouterLink {...props} data-other="" />;
+        }
+        const value = hourAgo();
+        const {rerender} = render(
+          <LinkProvider component={RouterLink}>
+            <Timestamp value={value} format="relative" href="/c/1" />
+          </LinkProvider>,
+        );
+        const routerLink = screen.getByRole('link');
+        expect(routerLink).toHaveAttribute('data-router-to', '/c/1');
+        act(() => routerLink.focus());
+        const firstCard = await screen.findByRole('dialog', {hidden: true});
+        await waitFor(() => {
+          expect(routerLink).toHaveAttribute('aria-controls', firstCard.id);
+        });
+        // Swap the link component while the card is open.
+        rerender(
+          <LinkProvider component={RouterLink}>
+            <Timestamp
+              value={value}
+              format="relative"
+              href="/c/1"
+              as={OtherLink}
+            />
+          </LinkProvider>,
+        );
+        const otherLink = screen.getByRole('link');
+        expect(otherLink).not.toBe(routerLink);
+        expect(otherLink).toHaveAttribute('data-other');
+        // The removed card is not named, and the new link is not expanded.
+        expect(otherLink).toHaveAttribute('aria-expanded', 'false');
+        expect(otherLink).not.toHaveAttribute('aria-controls');
+        act(() => otherLink.focus());
+        await waitFor(() => {
+          expect(otherLink).toHaveAttribute('aria-expanded', 'true');
+        });
+        const card = screen.getByRole('dialog', {hidden: true});
+        expect(otherLink).toHaveAttribute('aria-controls', card.id);
+      });
+
+      it('renders no link for a rejected destination, and the time keeps its tab stop', () => {
+        const Custom = vi.fn(RouterLink);
+        render(
+          <Timestamp
+            value={hourAgo()}
+            format="relative"
+            // eslint-disable-next-line @eslint-react/dom-no-script-url -- the test proves this URL renders no link
+            href="javascript:alert(1)"
+            as={Custom}
+            data-testid="ts"
+          />,
+        );
+        expect(document.querySelector('a')).toBeNull();
+        expect(Custom).not.toHaveBeenCalled();
+        expect(screen.getByTestId('ts')).toHaveAttribute('tabindex', '0');
+      });
+
+      it('keeps event props, onClick included, on the time inside a link', () => {
+        const targets: (EventTarget | null)[] = [];
+        const onClick = vi.fn((event: React.MouseEvent<HTMLTimeElement>) => {
+          targets.push(event.currentTarget);
+          event.preventDefault();
+        });
+        render(
+          <Timestamp
+            value={hourAgo()}
+            format="date"
+            href="/c/1"
+            onClick={onClick}
+            data-testid="ts"
+          />,
+        );
+        const time = screen.getByTestId('ts');
+        fireEvent.click(time);
+        expect(onClick).toHaveBeenCalledTimes(1);
+        expect(targets).toEqual([time]);
+      });
+
+      it('does not run onClick when a keyboard activates the link', async () => {
+        const user = userEvent.setup();
+        const onClick = vi.fn();
+        render(
+          <Timestamp
+            value={hourAgo()}
+            format="date"
+            href="#comment-1"
+            onClick={onClick}
+          />,
+        );
+        const link = screen.getByRole('link');
+        const onLinkClick = vi.fn();
+        link.addEventListener('click', onLinkClick);
+        act(() => link.focus());
+        await user.keyboard('{Enter}');
+        expect(onLinkClick).toHaveBeenCalledTimes(1);
+        expect(onClick).not.toHaveBeenCalled();
+      });
+
+      it('keeps an open card when a LinkProvider component changes without a link', async () => {
+        const value = hourAgo();
+        const {rerender} = render(
+          <LinkProvider component={RouterLink}>
+            <Timestamp value={value} format="relative" data-testid="ts" />
+          </LinkProvider>,
+        );
+        const time = screen.getByTestId('ts');
+        act(() => time.focus());
+        const card = await screen.findByRole('dialog', {hidden: true});
+        await waitFor(() => {
+          expect(time).toHaveAttribute('aria-controls', card.id);
+        });
+        function OtherLink(props: React.ComponentProps<typeof RouterLink>) {
+          return <RouterLink {...props} />;
+        }
+        rerender(
+          <LinkProvider component={OtherLink}>
+            <Timestamp value={value} format="relative" data-testid="ts" />
+          </LinkProvider>,
+        );
+        expect(time).toHaveAttribute('aria-controls', card.id);
+      });
+
+      it('links an absolute timestamp with no card and no popup state', () => {
+        render(
+          <Timestamp
+            value={hourAgo()}
+            format="date"
+            href="/c/1"
+            data-testid="ts"
+          />,
+        );
+        const link = screen.getByRole('link');
+        expect(link).not.toHaveAttribute('aria-haspopup');
+        expect(link).not.toHaveAttribute('aria-expanded');
+        expect(screen.getByTestId('ts')).not.toHaveAttribute('tabindex');
+      });
+    });
   });
 
   // --- Default hover card (no tooltipEntries) ---
@@ -1549,6 +1778,28 @@ describe('Timestamp', () => {
       ).toHaveLength(0);
       const card = await openTimestampHoverCard();
       expect(card).toHaveAttribute('aria-label', 'Timestamp details');
+    });
+
+    it('gives each card value the direction of its format', async () => {
+      render(
+        <div dir="ltr">
+          <InternationalizationProvider locale="ar" dir="ltr">
+            <Timestamp
+              value={VALUE}
+              format="relative"
+              tooltipEntries={[
+                {timezoneID: 'UTC', format: 'date_time'},
+                {timezoneID: 'UTC', format: 'system_date_time'},
+              ]}
+            />
+          </InternationalizationProvider>
+        </div>,
+      );
+      const card = await openTimestampHoverCard();
+      const directions = [...card.querySelectorAll('dd span[dir]')].map(value =>
+        value.getAttribute('dir'),
+      );
+      expect(directions).toEqual(['rtl', 'ltr']);
     });
 
     it('renders one row per configured entry, read-only by default', async () => {
@@ -2895,5 +3146,61 @@ describe('Timestamp formatter builds', () => {
         });
       }
     }
+  });
+});
+
+describe('Timestamp text direction', () => {
+  function timeIn(
+    locale: string,
+    pageDir: 'ltr' | 'rtl',
+    props: Partial<Parameters<typeof Timestamp>[0]> = {},
+  ) {
+    const {container} = render(
+      <div dir={pageDir}>
+        <InternationalizationProvider locale={locale} dir={pageDir}>
+          <Timestamp
+            value="2026-03-21T14:51:00Z"
+            format="date"
+            timezoneID="UTC"
+            {...props}
+          />
+        </InternationalizationProvider>
+      </div>,
+    );
+    return container.querySelector('time')!;
+  }
+
+  it('gives a left-to-right locale its direction on a right-to-left page', () => {
+    expect(timeIn('de-DE', 'rtl')).toHaveAttribute('dir', 'ltr');
+    expect(timeIn('en-US', 'rtl', {format: 'time'})).toHaveAttribute(
+      'dir',
+      'ltr',
+    );
+  });
+
+  it('gives a right-to-left locale its direction on a left-to-right page', () => {
+    expect(timeIn('ar', 'ltr')).toHaveAttribute('dir', 'rtl');
+    expect(timeIn('he', 'ltr', {format: 'date_time'})).toHaveAttribute(
+      'dir',
+      'rtl',
+    );
+    expect(timeIn('fa', 'ltr', {format: 'relative'})).toHaveAttribute(
+      'dir',
+      'rtl',
+    );
+  });
+
+  it("keeps a caller's dir", () => {
+    expect(timeIn('ar', 'ltr', {dir: 'auto'})).toHaveAttribute('dir', 'auto');
+  });
+
+  it('reads the system and unix shapes left to right on any page', () => {
+    expect(
+      timeIn('de-DE', 'rtl', {format: 'system_date_time'}),
+    ).toHaveAttribute('dir', 'ltr');
+    expect(timeIn('ar', 'rtl', {format: 'unix_seconds'})).toHaveAttribute(
+      'dir',
+      'ltr',
+    );
   });
 });

@@ -40,6 +40,7 @@ import {
   spacingVars,
   typeScaleVars,
 } from '../theme/tokens.stylex';
+import {isModifiedClick} from '../DropdownMenu/menuItemRoles';
 import {Layout} from '../Layout/Layout';
 import {LayoutHeader} from '../Layout/LayoutHeader';
 import {LayoutPanel} from '../Layout/LayoutPanel';
@@ -58,8 +59,8 @@ import {
 } from '../MobileNav/MobileNavToggle';
 import {SideNavRenderContext} from '../SideNav/SideNavRenderContext';
 import {SideNavShellContext, type SideNavShell} from '../SideNav/railMotion';
-import {useAnimatedLayout} from '../hooks/useAnimatedLayout';
 import {
+  createAnimatedLayout,
   holdLayoutSwap,
   landLayoutGlide,
   layoutMotionFor,
@@ -136,7 +137,7 @@ const ActivityWrapper = HasActivity
  * synchronously in the same commit as the mode flip, and re-runs the
  * cleanup of every effect inside it — which would otherwise clear
  * MobileNav's own scheduled `dialog.close()` before it fires, or cut off
- * its slide-out CSS transition before it plays (#5701). Waiting strictly
+ * its slide-out CSS transition before it plays. Waiting strictly
  * longer than MobileNav's own cap, rather than the same duration, means
  * this never turns into a race decided by browser timer-firing order.
  */
@@ -243,7 +244,8 @@ export interface AppShellProps extends BaseProps<HTMLDivElement> {
   banner?: ReactNode;
 
   /**
-   * Main content area (rendered as `<main>`).
+   * Main content area, rendered in the main landmark: a div with
+   * `role="main"`, not a `<main>` element.
    */
   children: ReactNode;
 
@@ -484,7 +486,7 @@ const styles = stylex.create({
   },
   // Sticky header for auto height mode. The header stays at its local
   // stacking level — Field-owned input surfaces contain their own local
-  // z-index layers (AST-027), so no escalated page-level value is needed
+  // z-index layers, so no escalated page-level value is needed
   // for the header to paint above scrolled content.
   headerSticky: {
     position: 'sticky',
@@ -667,7 +669,7 @@ export function AppShell({
   // Holds the mobile nav's `Activity` boundary visible for a beat after a
   // close, so MobileNav's own close effect gets a real chance to run its
   // slide-out transition and schedule its delayed `dialog.close()` before
-  // Activity hides the subtree (#5701). Only the CLOSE is deferred: opening
+  // Activity hides the subtree. Only the CLOSE is deferred: opening
   // reads `isMobileNavOpen` directly below, so a controlled open is visible in
   // the commit that carries it instead of one effect later.
   const [isMobileNavCloseHeld, setIsMobileNavCloseHeld] =
@@ -712,12 +714,19 @@ export function AppShell({
   );
 
   const mainContentId = useAppShellMainId();
-  // Move focus to the main content container when the skip link is activated.
-  // Hash navigation alone doesn't reliably move focus in every browser, so
-  // focus the target explicitly (it's focusable via tabIndex={-1}).
-  const handleSkipLinkClick = useCallback(() => {
-    document.getElementById(mainContentId)?.focus();
-  }, [mainContentId]);
+  // Hash navigation alone does not move focus in every browser, so the skip
+  // link focuses main itself (main has tabIndex={-1}). A plain activation
+  // does not follow the href: a hash router reads the new hash as a route
+  // and leaves the page. The href stays for a page without script.
+  const handleSkipLinkClick = useCallback(
+    (event: React.MouseEvent<HTMLAnchorElement>) => {
+      if (!isModifiedClick(event)) {
+        event.preventDefault();
+      }
+      document.getElementById(mainContentId)?.focus();
+    },
+    [mainContentId],
+  );
 
   // Main draws its focus ring only for focus a Tab press moved onto it, and
   // keeps it for as long as that focus stays, even once the content fits.
@@ -1010,7 +1019,11 @@ export function AppShell({
   // that, under `fill`, makes main a keyboard stop.
   const mainRefs = useMergedRefs(mainRef, setMainNode);
   const backdropRef = useRef<HTMLDivElement>(null);
-  const contentLayout = useAnimatedLayout({containerRef: shellRef});
+  // The shell's own handle carries no List calls. No List receives it.
+  const contentLayout = useMemo(
+    () => createAnimatedLayout(() => shellRef.current),
+    [],
+  );
   const pendingContentRef = useRef<{
     /** The column's glide, reported only for a spring motion. */
     change: LayoutChange | null;
@@ -1049,7 +1062,7 @@ export function AppShell({
         }
         const motion = layoutMotionFor(main);
         // Only a glide moves the column; under Reduce Motion the two wraps
-        // cross-fade over a steady surface (`design:reduced-motion` DR2).
+        // cross-fade over a steady surface.
         let change: LayoutChange | null = null;
         if (motion.kind === 'glide') {
           change = reportLayoutChange(contentLayout, railRef);
@@ -1122,7 +1135,7 @@ export function AppShell({
         }
         // Under Reduce Motion nothing glides: the old wrap's copy paints the
         // surface it sat on, so that surface fades out with it where it was
-        // (`design:reduced-motion` DR2) instead of leaving a bare strip.
+        // instead of leaving a bare strip.
         if (!glides && isPainted) {
           pending.swap.copy.style.backgroundColor = color;
         }

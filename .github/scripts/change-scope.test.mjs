@@ -92,7 +92,13 @@ describe('spec-only change scope', () => {
         'scripts/vitest-node-durations.json',
         'scripts/vitest-node-durations.min-node.json',
       ],
-      // The recorded interaction test times: planning data the same way.
+      // The recorded UI and interaction test times: planning data the same
+      // way, alone and beside the Node record.
+      ['scripts/vitest-ui-durations.json'],
+      [
+        'scripts/vitest-node-durations.json',
+        'scripts/vitest-ui-durations.json',
+      ],
       ['.github/playwright-leg-durations.json'],
       [
         '.github/playwright-leg-durations.json',
@@ -112,24 +118,26 @@ describe('spec-only change scope', () => {
     }
   });
 
-  it.each([
-    'packages/core/src/Button/Button.tsx',
-    'docs/specs/AST-030/spec.md',
-    'scripts/vitest-node-legs.mjs',
-    '.github/workflows/ci.yml',
-  ])(
-    'runs the recorded Node test times beside %s as today: the full suite',
-    other => {
-      const result = classifyChanges([
-        {filename: 'scripts/vitest-node-durations.json', status: 'M'},
-        {filename: other, status: 'M'},
-      ]);
-      expect(result.specOnly).toBe(false);
-      expect(result.timesOnly).toBe(false);
-      expect(result.fullSuite).toBe(true);
-      expect(result.vitestFullSuite).toBe(true);
-    },
-  );
+  it.each(
+    [
+      'packages/core/src/Button/Button.tsx',
+      'docs/specs/AST-030/spec.md',
+      'scripts/vitest-node-legs.mjs',
+      '.github/workflows/ci.yml',
+    ].flatMap(other => [
+      ['scripts/vitest-node-durations.json', other],
+      ['scripts/vitest-ui-durations.json', other],
+    ]),
+  )('runs %s beside %s as today: the full suite', (record, other) => {
+    const result = classifyChanges([
+      {filename: record, status: 'M'},
+      {filename: other, status: 'M'},
+    ]);
+    expect(result.specOnly).toBe(false);
+    expect(result.timesOnly).toBe(false);
+    expect(result.fullSuite).toBe(true);
+    expect(result.vitestFullSuite).toBe(true);
+  });
 
   it.each([
     'packages/core/src/Button/Button.tsx',
@@ -148,12 +156,14 @@ describe('spec-only change scope', () => {
     },
   );
 
-  it('owner-gates architecture records without granting the spec-only fast path', () => {
+  it('owner-gates architecture records, which take the docs-only lane, not the spec-only fast path', () => {
     const result = classifyChanges([
       {filename: 'docs/architecture/knowledge-contracts.md'},
     ]);
     expect(result.touchesKnowledgeRecords).toBe(true);
     expect(result.specOnly).toBe(false);
+    expect(result.docsOnly).toBe(true);
+    expect(result.specLane).toBe(true);
   });
 
   it('owner-gates normative design assets without granting the spec-only fast path', () => {
@@ -260,19 +270,33 @@ describe('spec-only change scope', () => {
     'packages/core/src/Table/__fixtures__/fake.spec.md',
     'packages/core/src/Table/generated/fake.spec.md',
     'packages/core/src/Table/plugins/fake.generated.spec.md',
-    'docs/architecture/layers.md',
     'docs/templates/knowledge/component-spec.md',
     'docs/templates/knowledge/theme-spec.md',
     'docs/schemas/knowledge/v2.json',
-    'docs/themes/neutral.md',
     'packages/themes/neutral/Theme.spec.md',
+    'docs/architecture/component-import-boundaries.md',
+    '.github/workflows/ci.yml',
+  ])('keeps %s out of the spec-only lane', filename => {
+    const result = classifyChanges([{filename}]);
+    expect(result.specOnly).toBe(false);
+    expect(result.specLane).toBe(false);
+  });
+
+  it.each([
+    'docs/architecture/layers.md',
+    'docs/themes/neutral.md',
     'docs/themes/README.md',
     'docs/README.md',
     'docs/specs/README.md',
-    '.github/workflows/ci.yml',
-  ])('rejects %s', filename => {
-    expect(classifyChanges([{filename}]).specOnly).toBe(false);
-  });
+  ])(
+    'sends %s to the docs-only lane, not the spec-only fast path',
+    filename => {
+      const result = classifyChanges([{filename}]);
+      expect(result.specOnly).toBe(false);
+      expect(result.docsOnly).toBe(true);
+      expect(result.specLane).toBe(true);
+    },
+  );
 
   it.each([
     'docs/themes/neutral.md',
@@ -373,6 +397,116 @@ describe('spec-only change scope', () => {
         status: 'R100',
       },
     ]);
+  });
+});
+
+describe('docs-only changes: no package or docsite code', () => {
+  it('gives a root README change the docs-only lane, not the broad check set', () => {
+    // #13732's file set.
+    const result = classifyChanges([{filename: 'README.md', status: 'M'}]);
+    expect(result.docsOnly).toBe(true);
+    expect(result.specOnly).toBe(false);
+    // One field names CI's spec-only lane for every reader.
+    expect(result.specLane).toBe(true);
+    expect(result.fullSuite).toBe(false);
+    expect(result.vitestFullSuite).toBe(false);
+    expect(result.surfaces).toEqual([SURFACES.DOCS]);
+    expect(result.reason).toBe('no package or docsite code changed');
+  });
+
+  it.each([
+    ['root Markdown', ['CONTRIBUTING.md', 'AGENTS.md', 'SECURITY.md']],
+    ['the license', ['LICENSE']],
+    ['guidance under docs/', ['docs/contributing/pull-requests.md']],
+    ['an architecture record', ['docs/architecture/knowledge-contracts.md']],
+    ['a design asset', ['docs/design/assets/selector/alignment.png']],
+    ['a Changeset alone', ['.changeset/quiet-owls.md']],
+    ['docs beside a spec record', ['README.md', 'docs/specs/AST-030/spec.md']],
+  ])('admits %s', (_, files) => {
+    const result = classifyChanges(files.map(filename => ({filename})));
+    expect(result.docsOnly).toBe(true);
+    expect(result.fullSuite).toBe(false);
+  });
+
+  it.each([
+    [
+      'a knowledge schema',
+      ['README.md', 'docs/schemas/knowledge/record.schema.json'],
+    ],
+    ['a knowledge template', ['docs/templates/knowledge/spec.md']],
+    // Lint's boundary check reads it against the build.
+    [
+      'the component import-boundaries record',
+      ['docs/architecture/component-import-boundaries.md'],
+    ],
+    ['Core source', ['README.md', 'packages/core/src/Button/Button.tsx']],
+    ['docsite source', ['README.md', 'apps/docsite/src/app/page.tsx']],
+    ['a root config file', ['README.md', 'package.json']],
+    // Recorded times beside anything but themselves keep the broad set.
+    [
+      'recorded test times',
+      ['README.md', 'scripts/vitest-node-durations.json'],
+    ],
+    ['a package README', ['packages/cli/README.md']],
+    ['Markdown in a nested folder', ['internal/vibe-tests/README.md']],
+  ])('keeps %s out of the docs-only lane', (_, files) => {
+    expect(classifyChanges(files.map(filename => ({filename}))).docsOnly).toBe(
+      false,
+    );
+  });
+
+  it('keeps spec records alone in the spec-only lane', () => {
+    const result = classifyChanges([{filename: 'docs/specs/AST-030/spec.md'}]);
+    expect(result.specOnly).toBe(true);
+    expect(result.docsOnly).toBe(false);
+    expect(result.specLane).toBe(true);
+  });
+
+  it('narrows a docs change beside package code rather than widening it', () => {
+    const result = classifyChanges([
+      {filename: 'README.md'},
+      {filename: 'packages/cli/clients/cli/commands/help.mjs'},
+    ]);
+    expect(result.docsOnly).toBe(false);
+    expect(result.specLane).toBe(false);
+    expect(result.fullSuite).toBe(false);
+    expect(result.surfaces).toEqual([SURFACES.DOCS, 'runtime:cli']);
+  });
+
+  it('takes a docsite-only change with a document out of the docsite lane, into scoped broad CI', () => {
+    const result = classifyChanges([
+      {filename: 'README.md'},
+      {filename: 'apps/docsite/src/app/page.tsx'},
+    ]);
+    expect(result.docsiteOnly).toBe(false);
+    expect(result.specLane).toBe(false);
+    expect(result.fullSuite).toBe(false);
+  });
+
+  it('puts a docs-only change in the CI spec lane through --github-output, and names it', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'change-scope-'));
+    const out = path.join(dir, 'output');
+    fs.writeFileSync(out, '');
+    const run = spawnSync(
+      process.execPath,
+      [path.join(import.meta.dirname, 'change-scope.cjs'), '--github-output'],
+      {
+        input: 'M\tREADME.md\n',
+        encoding: 'utf8',
+        env: {...process.env, GITHUB_OUTPUT: out},
+      },
+    );
+    expect(run.status, run.stderr).toBe(0);
+    const outputs = Object.fromEntries(
+      fs
+        .readFileSync(out, 'utf8')
+        .split('\n')
+        .filter(Boolean)
+        .map(line => line.split('=')),
+    );
+    expect(outputs.spec_only).toBe('true');
+    expect(outputs.docs_only).toBe('true');
+    expect(outputs.full_suite).toBe('false');
   });
 });
 
@@ -593,7 +727,7 @@ describe('shared infrastructure only the Vitest module graph reaches (spec:AST-0
     for (const file of [
       'internal/a11y-spec/src/index.ts',
       'internal/test-utils/src/setup.ts',
-      'eslint.config.js',
+      'eslint.config.mjs',
       'package.json',
       'vitest.config.ts',
       '.github/workflows/ci.yml',
@@ -967,5 +1101,99 @@ describe('Lab component folders (spec:AST-030 FR26)', () => {
       {patches: {[ROUTES_LOCK]: routePatch}},
     );
     expect(result.labOnly).toBe(false);
+  });
+});
+
+describe('React Native-only change scope', () => {
+  const rn = [
+    'packages/react-native/src/Button/Button.tsx',
+    'packages/react-native/platform/ios/controls/AstryxButtonView.mm',
+    'packages/react-native/package.json',
+    'packages/react-native/react-native.config.js',
+    'packages/react-native-expo/plugin/index.js',
+  ];
+
+  it('is React Native-only when every changed path is in the React Native packages', () => {
+    const result = classifyChanges(rn.map(filename => ({filename})));
+    expect(result).toMatchObject({
+      rnOnly: true,
+      labOnly: false,
+      specOnly: false,
+      docsiteOnly: false,
+      toolingOnly: false,
+      fullSuite: false,
+      vitestFullSuite: false,
+    });
+    expect(result.surfaces).toEqual([
+      'runtime:react-native',
+      'runtime:react-native-expo',
+    ]);
+    expect(result.reason).toBe('only the React Native packages changed');
+  });
+
+  it('stays React Native-only beside its release notes, but a Changeset alone is not', () => {
+    expect(
+      classifyChanges(
+        [...rn, '.changeset/rn-button.md'].map(filename => ({filename})),
+      ).rnOnly,
+    ).toBe(true);
+    expect(
+      classifyChanges([{filename: '.changeset/rn-button.md'}]).rnOnly,
+    ).toBe(false);
+  });
+
+  it('runs full CI for a React Native change beside Core', () => {
+    const result = classifyChanges(
+      [...rn, 'packages/core/src/Button/Button.tsx'].map(filename => ({
+        filename,
+      })),
+    );
+    expect(result.rnOnly).toBe(false);
+    expect(result.fullSuite).toBe(true);
+  });
+
+  it('is neither Lab-only nor React Native-only for a Lab and React Native change', () => {
+    const result = classifyChanges(
+      [...rn, 'packages/lab/src/Tour/Tour.tsx'].map(filename => ({filename})),
+    );
+    expect(result.rnOnly).toBe(false);
+    expect(result.labOnly).toBe(false);
+  });
+
+  it('is not React Native-only beside any other path', () => {
+    for (const other of [
+      '.github/scripts/react-native.sh',
+      '.github/workflows/ci.yml',
+      'pnpm-lock.yaml',
+      'package.json',
+      'eslint.config.mjs',
+      'packages/native/src/index.ts',
+      'packages/react-nativeish/index.ts',
+      'docs/specs/AST-112/spec.md',
+    ]) {
+      expect(
+        classifyChanges([...rn, other].map(filename => ({filename}))).rnOnly,
+        other,
+      ).toBe(false);
+    }
+  });
+
+  it('checks both sides of a rename and is never React Native-only for an incomplete or empty list', () => {
+    expect(
+      classifyChanges([
+        {
+          filename: 'packages/react-native/src/Tour/Tour.tsx',
+          previous_filename: 'packages/core/src/Tour/Tour.tsx',
+          status: 'R100',
+        },
+      ]).rnOnly,
+    ).toBe(false);
+    expect(
+      classifyChanges(
+        rn.map(filename => ({filename})),
+        {expectedCount: rn.length + 1},
+      ).rnOnly,
+    ).toBe(false);
+    expect(classifyChanges([]).rnOnly).toBe(false);
   });
 });

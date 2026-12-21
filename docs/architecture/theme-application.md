@@ -11,6 +11,7 @@ approved_at: 2026-08-30
 owners: [cixzhang, imdreamrunner]
 applies_to:
   [
+    packages/core/src/Popover/Popover.tsx,
     packages/core/src/theme/Theme.tsx,
     packages/core/src/theme/MediaTheme.tsx,
     packages/core/src/theme/useTheme.ts,
@@ -133,8 +134,8 @@ standard width map.
   document observers exist for no-provider consumers (the root's mode and theme
   name) and for consumers that resolve `system` under no forced Theme (the
   root's scheme, INV7), the root `system` Theme among them, which names the
-  page's scheme on `<html>` when the page draws in one. Each is created for
-  its first consumer and disconnected after its last. A consumer under a Theme that forces `light` or
+  page's scheme on `<html>` when the page draws in one. Each exists only
+  while at least one consumer uses it. A consumer under a Theme that forces `light` or
   `dark` creates none.
 - **INV7 — System follows the scheme the page resolves, and so does any
   unknown mode.** `Theme`'s mode values and default are owned by
