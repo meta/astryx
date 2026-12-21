@@ -35,6 +35,7 @@ import type {
   NativeSyntheticEvent,
 } from 'react-native';
 import {USE_NATIVE_DRIVER, keepAlive} from '../internal/nativeDriver';
+import {flushNativeAnimatedOps} from './internal/nativeAnimatedFlush';
 import {
   CHROME_SCROLL_HOLD_MAX_MS,
   CHROME_SCROLL_REST_MS,
@@ -611,6 +612,8 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
       }
       scheduleRest();
     });
+    // On Android React Native queues the read and the value listener above until an animation starts: send them now.
+    flushNativeAnimatedOps();
     return () => {
       restListeners.delete(listener);
       if (restListeners.size === 0) {

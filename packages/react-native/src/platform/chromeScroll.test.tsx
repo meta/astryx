@@ -725,6 +725,24 @@ describe('the rest detector (subscribeChromeScrollRest)', () => {
   beforeEach(() => jest.useFakeTimers());
   afterEach(() => jest.useRealTimers());
 
+  it("subscribing reads the native offset and then sends React Native's queued native operations (one zero-length native animation)", () => {
+    const source = createChromeScroll();
+    const read = jest.spyOn(source.scrollY, 'stopAnimation');
+    const timing = jest.spyOn(Animated, 'timing');
+    const stop = subscribeChromeScrollRest(source, jest.fn());
+    expect(read).toHaveBeenCalledTimes(1);
+    const kicks = timing.mock.calls.filter(
+      ([, config]) => config.duration === 0 && config.useNativeDriver === true,
+    );
+    expect(kicks).toHaveLength(1);
+    expect(timing.mock.invocationCallOrder[0]!).toBeGreaterThan(
+      read.mock.invocationCallOrder[0]!,
+    );
+    stop();
+    timing.mockRestore();
+    read.mockRestore();
+  });
+
   it('fires once the offset stays still for the rest time, never while a finger drags or momentum carries the scroll', () => {
     const source = createChromeScroll();
     const rested = jest.fn();
