@@ -1806,8 +1806,26 @@ held a run.
 The review gate (FR15) passes a design owner's pull request whose every
 change is design-only (`architecture:knowledge-contracts` DEC-30) without
 another review. CI still runs every suite the change reaches (FR20), and a
-failing check still blocks. [MECHANISM: how the gate tells a design-only
-change apart, filled in from the CI and release review's proposal before review.]
+failing check still blocks. The gate resolves the author from
+`.github/DESIGNOWNERS` on the base branch. For a design owner it waives code
+review only when every changed path is design-only:
+
+- `packages/themes/**`;
+- design or theme records, docs, stories, and examples;
+- Core style code where `.github/scripts/lib/classify-visual.js` proves every
+  changed style value is a reference to an existing token, with no raw colour,
+  length, or radius;
+- a change to `packages/core/src/theme/tokens.stylex.ts` or
+  `packages/core/src/theme/dataTokens.stylex.ts` that alters only the values of
+  existing keys in their `*Defaults` objects, with the same key set and no
+  changed `defineVars`, `defineConsts`, or `createTheme` call; this case also
+  needs the review app's approval at the exact head, as the check that each
+  token keeps its meaning.
+
+Any other path, an added, removed, or renamed token key, or any line that is
+not style puts the pull request back on engineering review. For records, docs,
+and examples, the review app's approval at the exact head also satisfies the
+spec approval.
 
 ## Open questions
 
