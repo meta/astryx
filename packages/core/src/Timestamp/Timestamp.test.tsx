@@ -1796,8 +1796,8 @@ describe('Timestamp', () => {
         </div>,
       );
       const card = await openTimestampHoverCard();
-      const directions = [...card.querySelectorAll('dd > span[dir]')].map(
-        value => value.getAttribute('dir'),
+      const directions = [...card.querySelectorAll('dd span[dir]')].map(value =>
+        value.getAttribute('dir'),
       );
       expect(directions).toEqual(['rtl', 'ltr']);
     });

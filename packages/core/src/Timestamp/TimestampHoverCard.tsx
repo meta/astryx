@@ -225,7 +225,14 @@ function EntryRow({
         <VisuallyHidden as="dt">{line.zoneName}</VisuallyHidden>
       )}
       <dd {...stylex.props(styles.value, hasActionColumn && styles.valueCells)}>
-        <span dir={line.dir}>{line.value}</span>
+        {hasActionColumn ? (
+          // The outer span is the grid cell and keeps the page's alignment.
+          <span>
+            <span dir={line.dir}>{line.value}</span>
+          </span>
+        ) : (
+          <span dir={line.dir}>{line.value}</span>
+        )}
         {hasActionColumn && (
           <span {...stylex.props(styles.action)}>
             {line.isCopyable && <CopyButton value={line.value} />}
