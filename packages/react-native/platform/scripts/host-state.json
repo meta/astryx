@@ -274,6 +274,12 @@
       "reason": "The window roots whose focus changes it follows (weakly held), so a window gets its one listener once. The listener reads only the views of the window the focus moved in. No runtime data."
     },
     {
+      "file": "android/src/main/java/org/astryx/platform/focus/ContextMenuKey.kt",
+      "symbol": "openMenus",
+      "scope": "process",
+      "reason": "The open key-opened menu of each window (window roots weakly held as keys), from the menu's first row until it closes, when its entry goes. Keyed per window, not per host: a window shows one host's views at a time, and the key handler reads only the entry of the window the key reached. The entry holds that window's menu views only while the menu is open. No runtime data."
+    },
+    {
       "file": "android/src/main/java/org/astryx/platform/focus/ForwardFocusOrder.kt",
       "symbol": "installed",
       "scope": "process",
