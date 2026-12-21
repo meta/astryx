@@ -1812,9 +1812,9 @@ The review gate (FR15) also waives code review for a design owner's pull request
 whose every change is design-only (`architecture:knowledge-contracts` DEC-30);
 the existing design-owner routes in `architecture:knowledge-contracts` DEC-10
 and INV21 stand. CI still runs every suite the change reaches (FR20), and a
-failing check still blocks. The author is a design owner when
-`.github/DESIGNOWNERS` on the base branch lists them. A change is design-only
-when every changed path is one of these:
+failing check still blocks. The author is a design owner when the checked-in
+`.github/DESIGNOWNERS` file on the base branch lists them, not a repository
+variable. A change is design-only when every changed path is one of these:
 
 - a theme's value or override files under `packages/themes/`, not its package
   manifest or build configuration;

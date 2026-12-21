@@ -1220,9 +1220,10 @@ A team DESIGNOWNER may include the local decision, implementation, and evidence
 in one atomic appearance-only pull request. DD-only current-record changes route
 to design approval; mixing a DD edit with another component/module contract edit
 requires both design and engineering. A DESIGNOWNER approves with
-`/approve-spec <sha>` like every other owner. The Core code gate is bypassed only when trusted-base
+`/approve-spec <sha>` like every other owner. The Core code gate is bypassed when trusted-base
 classification proves an existing-file declaration-only appearance diff and no
-other code reason applies. Any uncertainty, contributor-authored change, behavior,
+other code reason applies, or when a design owner's change is design-only under
+DEC-30 and `spec:AST-030` DEC-35. Any uncertainty, contributor-authored change, behavior,
 JSX, API, package, barrel, new component, or unknown runtime path fails closed to
 engineering review.
 
