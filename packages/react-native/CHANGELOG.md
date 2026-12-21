@@ -4,15 +4,26 @@
 
 - **`check:motion-render`**: motion values stay out of render. `check:source` now refuses, in library and platform
   components: an animated value read (`__getValue()`, `_value`) or any `addListener(` in render: a component or hook
-  body, or a callback that runs during render (a `useMemo` / `useState` initializer, an array `.map`, an immediately
-  invoked function) (on the native driver a value's JavaScript reading is stale until a listener is attached, and a
-  subscription made in render leaks); a `new Animated.Value|ValueXY|Color` in render outside a lazy initializer (a ref
-  guard, `??=` on a ref, a `useMemo` / `useState` initializer; or React Native's `useAnimatedValue`); and an animated
-  value in a style key that React Native's native driver does not animate (width, height, margin, padding, position,
-  flex, border widths, font metrics; the key list is React Native 0.88's, with a test that fails when it drifts). Each
-  rule has its own allowlist (`scripts/motion-render-read|motion-render-create|motion-layout-slot-allowlist.json`, a
-  reason per entry, stale entries fail); all three start empty. The 28 library sites that built a new `Animated.Value`
-  on every render (`useRef(new Animated.Value(x)).current`) now use `useAnimatedValue`, with no change in behaviour.
+  body (a Capitalized function, a `use…` hook, a class's `render()`, an unnamed default export), or a callback that
+  runs during render (a `useMemo` / `useState` initializer, an array `.map`, an immediately invoked function) (on the
+  native driver a value's JavaScript reading is stale until a listener is attached, and a subscription made in render
+  leaks); a `new Animated.Value|ValueXY|Color` in render outside a lazy initializer (a ref guard, `??=` on a ref, a
+  `useMemo` / `useState` initializer; or React Native's `useAnimatedValue`); and an animated value the same file makes
+  (`new Animated.*`, `useAnimatedValue`, Animated math or `interpolate`, bound by `const` directly, through a
+  `useMemo` / `useState` initializer or a lazily set ref) in a style key that React Native's native driver does not
+  animate (width, height, margin, padding, position, flex, border widths, font metrics), in an inline style or a
+  `const` style of the same file; a value from props or from another module's hook is not seen. The key list is React
+  Native 0.88's, with a test that fails when it drifts. Each rule has its own allowlist
+  (`scripts/motion-render-read|motion-render-create|motion-layout-slot-allowlist.json`, a reason per entry, stale
+  entries fail); all three start empty. The 28 library sites that built a new `Animated.Value` on every render
+  (`useRef(new Animated.Value(x)).current`) now use `useAnimatedValue`, with no change in behaviour.
+- **Android: Shift+Tab entering a stack screen's scroll view takes its last mounted view again.** Shift+Tab from a
+  control after the scroll view (a tab bar, a floating button, or the wrap from the window's first control) took the
+  last view on screen, so the views below the screen were left out of the Shift+Tab walk (a watch page's "Up next"
+  list). It now takes the scroll view's last mounted view (the last on screen in a list that clips its rows, such as a
+  FlatList on Android), which the focus reveal scrolls into sight (a scroll view with `scrollsChildToFocus={false}` does
+  not scroll for focus, so there the view can stay off screen). Tab entering a scroll view still takes the first view on
+  screen. No app change is needed.
 - **ChatMessageList: a keyboard-focus walk back down the thread follows new messages again.** A walk up the thread with
   Tab or Shift+Tab stops the list following its newest row, as a drag away does. Walking back down, the focus scroll
   that brings the newest row into view can stop short of the list's end, so the list kept not following and a message
@@ -34,10 +45,9 @@
   drag does: a walk up the thread stops following, and focus back on the newest row follows again. The list's own
   scrolls to the end (following a new message, animated or not) still never change that state. With the focus outside
   the list (the composer focused), the list's own scrolls and the keyboard keep their rules. Android, in a stack
-  screen's scroll views (where the library orders Tab by reading order): Tab or Shift+Tab entering such a scroll view
-  from outside it takes its first or last view in sight (on screen and clear of a header or bar drawn over it), not a
-  mounted row out of sight; with none in sight, the nearest one. Other scroll views keep Android's own order. No app
-  change is needed.
+  screen's scroll views (where the library orders Tab by reading order): Tab entering such a scroll view from outside it
+  takes its first view in sight (on screen and clear of a header or bar drawn over it), not a mounted row out of sight;
+  with none in sight, the nearest one. Other scroll views keep Android's own order. No app change is needed.
 - **Android: the Menu key and Shift+F10 open a `ContextMenu` from a hardware keyboard.** A keyboard-only user (no
   screen reader) could not open a context menu: it opened from a touch hold, from the screen reader's "Show menu"
   action and from the More button a screen reader adds, and no key opened it. Now, on the focused trigger, the Menu
