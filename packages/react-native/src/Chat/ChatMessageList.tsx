@@ -67,6 +67,7 @@ import {
   type ListRenderItemInfo,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
+  useAnimatedValue,
 } from 'react-native';
 import type {RNBaseProps} from '../contract/base';
 import {useStrings} from '../i18n/strings';
@@ -228,7 +229,7 @@ export function ChatMessageList({
   const shown = React.useRef(false);
   const revealCap = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const revealFrame = React.useRef<number | null>(null);
-  const opacity = React.useRef(new Animated.Value(0)).current;
+  const opacity = useAnimatedValue(0);
   const settled = React.useRef(false);
   const [windowed, setWindowed] = React.useState(false);
   // ---- The visible height ------------------------------------------------------------------------------------------------

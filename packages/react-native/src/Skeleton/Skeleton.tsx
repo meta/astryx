@@ -10,7 +10,7 @@
  * Composition: none. Decorative: hidden from screen readers, because the region that owns it says it is loading.
  */
 import React from 'react';
-import {Animated, Easing} from 'react-native';
+import {Animated, Easing, useAnimatedValue} from 'react-native';
 import type {RNBaseProps} from '../contract/base';
 import {baseTargetProps} from '../internal/base';
 import {useMotion} from '../platform/useMotion';
@@ -33,7 +33,7 @@ export function Skeleton({
   const {reduced} = useMotion();
   // Timing from the theme's motion tokens (Skeleton.styles.ts header): first pulse after medium + fast × index.
   const {medium, fast, slow} = useAstryx().tokens.motion;
-  const level = React.useRef(new Animated.Value(SKELETON_OPACITY.rest)).current;
+  const level = useAnimatedValue(SKELETON_OPACITY.rest);
   const delay = medium + fast * Math.max(0, index);
   React.useEffect(() => {
     level.setValue(reduced ? SKELETON_OPACITY.still : SKELETON_OPACITY.rest);

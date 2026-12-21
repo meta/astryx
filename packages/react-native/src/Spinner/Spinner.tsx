@@ -14,7 +14,13 @@
  * Composition: reads SurroundingTextContext for shade="inherit".
  */
 import React from 'react';
-import {Animated, Easing, Text as RNText, View} from 'react-native';
+import {
+  Animated,
+  Easing,
+  Text as RNText,
+  View,
+  useAnimatedValue,
+} from 'react-native';
 import type {RNBaseProps} from '../contract/base';
 import {composeLabel} from '../internal/a11y';
 import {baseTargetProps} from '../internal/base';
@@ -47,7 +53,7 @@ export function Spinner({
   const {reduced} = useMotion();
   const surrounding = useSurroundingText();
   const turn = spinnerTurnMs(a);
-  const rotation = React.useRef(new Animated.Value(0)).current;
+  const rotation = useAnimatedValue(0);
   React.useEffect(() => {
     rotation.setValue(0);
     if (reduced) {
