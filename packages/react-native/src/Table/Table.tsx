@@ -801,7 +801,10 @@ function EmptyRows({children}: {children: React.ReactNode}): React.JSX.Element {
     return <View style={s.state}>{children}</View>;
   }
   return (
-    <View style={s.state} accessible accessibilityLabel={strings.noRows}>
+    <View
+      style={s.state}
+      {...screenReaderElementProps()}
+      accessibilityLabel={strings.noRows}>
       <RNText style={s.stateWords} {...textRamp('body')}>
         {strings.noRows}
       </RNText>

@@ -54,7 +54,6 @@ interface PressProps {
   children: React.ReactNode;
 }
 
-/** One press target of the heading: the whole block, a word line or the chevron. */
 /**
  * A heading line that is no control: one screen-reader element, and not keyboard-focusable (a Pressable is focusable
  * unless it says `focusable={false}`).
@@ -64,6 +63,7 @@ function readOnlyPressProps() {
   return element.accessible ? element : {...element, focusable: false};
 }
 
+/** One press target of the heading: the whole block, a word line or the chevron. */
 function HeadingPress({
   part,
   label,

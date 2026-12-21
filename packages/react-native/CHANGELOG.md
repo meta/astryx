@@ -10,13 +10,13 @@
   that are no control, a chat message's delivery status and a tool-call row, the CommandPalette's empty words and key
   hints, a Token that is no press target, a Toast's message, a Lightbox's picture, a static Item or List row, an
   inset-grouped List's header, a TreeList row that does not expand, a Step that is not pressable, a Table's named cells,
-  rows with no press and loading rows, a Calendar's week numbers, a FileInput's file name, a TopNav heading line with no
-  link and a featured card's picture, a PowerSearch sheet row with no press, a Markdown task checkbox and image, and
-  placeholder art and previews with a name. On Android 9 (API 28) and later these views set `screenReaderFocusable` and
-  `collapsable: false` instead of `accessible`, as a plain Avatar or a Badge does: each stays one screen-reader element
-  with its name, and is not keyboard-focusable. Android 8.1 and older keep `accessible`, so there they stay keyboard
-  stops. The CommandPalette's empty words keep their polite live region. A Thumbnail that is a press target stays a
-  button. iOS is unchanged. No app change is needed.
+  rows with no press (stacked too), loading rows and empty line, a TextArea's character counter, a Calendar's week
+  numbers, a FileInput's file name, a TopNav heading line with no link and a featured card's picture, a PowerSearch
+  sheet row with no press, a Markdown task checkbox and image, and placeholder art and previews with a name. On Android
+  9 (API 28) and later these views set `screenReaderFocusable` and `collapsable: false` instead of `accessible`, and
+  keep their label, as a plain Avatar or a Badge does: they are not keyboard-focusable. Android 8.1 and older keep
+  `accessible`, so there they stay keyboard stops. The CommandPalette's empty words keep their polite live region. A
+  Thumbnail that is a press target stays a button. iOS is unchanged. No app change is needed.
 
 - **Android: a List row parked off screen is no keyboard stop.** The List recycler parks the slots it does not need
   far above the content, hidden from assistive technology, and a parked slot keeps the row it last showed. Android's

@@ -6,12 +6,12 @@
  * @output `screenReaderElementProps()`: the view props of a read-only element (no control)
  * @position Focus props for every read-only element of the library (an image, a status, a words value: an Avatar or a
  *   Badge that is no press target, a labelled Icon, an Image, VisuallyHidden's words, a surface's hidden name, with
- *   `false` while one is no element of its own; screenReaderElement.test.tsx lists them and guards the source). React
- *   Native on Android makes an `accessible` view keyboard-focusable, so it is a Tab, arrow key and D-pad stop. An image
- *   or a label is not in the web's Tab order. From Android 9 (API 28) the view sets `screenReaderFocusable` and not
- *   `accessible`, so it is not keyboard-focusable. It also sets `collapsable: false`: without `accessible`, React Native
- *   would mount the view's text beside it, outside the element. Android 8.1 and older have no `screenReaderFocusable`,
- *   so there the view stays `accessible`. iOS: `accessible`.
+ *   `false` while one is no element of its own; screenReaderElement.test.tsx renders each of them and guards the
+ *   source). React Native on Android makes an `accessible` view keyboard-focusable, so it is a Tab, arrow key and D-pad
+ *   stop. An image or a label is not in the web's Tab order. From Android 9 (API 28) the view sets
+ *   `screenReaderFocusable` and not `accessible`, so it is not keyboard-focusable. It also sets `collapsable: false`:
+ *   without `accessible`, React Native would mount the view's text beside it, outside the element. Android 8.1 and older
+ *   have no `screenReaderFocusable`, so there the view stays `accessible`. iOS: `accessible`.
  */
 import {Platform} from 'react-native';
 import {isAndroid} from '../platform/constants';
