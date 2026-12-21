@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- **Android: the drawn tab bar settles shown or away when a scroll comes to rest part-way.** With `minimize`, the bar
+  (and a bottom accessory above it, such as a mini player) slides with the content's scroll. A scroll that is not a
+  drag (the keyboard focus revealing a control, a programmatic scroll) moved it too and could stop with the bar half
+  away, the accessory partly under the system navigation bar. Now, when the scroll comes to rest with the bar part-way
+  (a scroll that is not a drag, or a drag let go mid-travel, after any momentum), and when the bar starts following a
+  list that already rests part-way, the bar settles shown or away on the native driver: it follows the last movement,
+  down hides and up shows, or the nearer end for a movement within the slop. A chrome scroll source's `scrollProps`
+  and `boundsProps` now also carry the scroll view's touch, drag and momentum handlers (`onTouchStart`, `onTouchEnd`,
+  `onTouchCancel`, `onScrollBeginDrag`, `onScrollEndDrag`, `onMomentumScrollBegin`, `onMomentumScrollEnd`), which tell
+  when a finger holds the list: Android's scroll view can scroll a drag without a drag report, so a finger on the
+  content counts too. While a finger drags a scroll view that passes them on, the bar follows it as before, but a
+  finger held still for longer than a second settles the bar once (it follows the finger again as soon as the finger
+  moves). A scroll view fed through `scrollViewRef` that does not spread them comes to rest on a 120 ms pause, so a
+  finger held still that long mid-drag settles the bar under it. An app that passes its own handler of one of these
+  names beside the spread props calls the source's handler from its own; a missing end report only delays each settle
+  (to a second of stillness). iOS minimizes in steps and never stopped part-way. Apps that spread the source's props
+  and pass no touch, drag or momentum handler of their own need no change.
 - **Android: Shift+Tab entering a stack screen's scroll view takes its last mounted view again.** Shift+Tab from a
   control after the scroll view (a tab bar, a floating button, or the wrap from the window's first control) took the
   last view on screen, so the views below the screen were left out of the Shift+Tab walk (a watch page's "Up next"

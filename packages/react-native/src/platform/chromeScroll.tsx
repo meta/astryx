@@ -29,11 +29,18 @@
 import React from 'react';
 import {Animated, findNodeHandle} from 'react-native';
 import type {
+  GestureResponderEvent,
   LayoutChangeEvent,
   NativeScrollEvent,
   NativeSyntheticEvent,
 } from 'react-native';
 import {USE_NATIVE_DRIVER, keepAlive} from '../internal/nativeDriver';
+import {flushNativeAnimatedOps} from './internal/nativeAnimatedFlush';
+import {
+  CHROME_SCROLL_HOLD_MAX_MS,
+  CHROME_SCROLL_REST_MS,
+  setChromeScrollRest,
+} from './internal/chromeScrollRest';
 
 export type ChromeScrollDirection = 'up' | 'down';
 
@@ -44,10 +51,21 @@ export interface ChromeScrollState {
   readonly isAtTop: boolean;
 }
 
-/** The scroll view's size reports, for the direction's bottom bound (they fire on layout and content changes only). */
+/**
+ * The scroll view's size reports, for the direction's bottom bound (they fire on layout and content changes only), and
+ * its touch, drag and momentum reports, for when the scroll comes to rest (the drawn tab bar's hide-on-scroll settles
+ * then). The touch reports cover a drag that Android's scroll view starts without a drag report.
+ */
 export interface ChromeScrollBoundsProps {
   readonly onLayout: (event: LayoutChangeEvent) => void;
   readonly onContentSizeChange: (width: number, height: number) => void;
+  readonly onTouchStart?: () => void;
+  readonly onTouchEnd?: (event: GestureResponderEvent) => void;
+  readonly onTouchCancel?: () => void;
+  readonly onScrollBeginDrag?: () => void;
+  readonly onScrollEndDrag?: () => void;
+  readonly onMomentumScrollBegin?: () => void;
+  readonly onMomentumScrollEnd?: () => void;
 }
 
 /** Props for an Animated scroll view (`onScroll` is an Animated native event: not for a plain ScrollView). */
@@ -260,11 +278,40 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
   let content = 0;
   // The viewport as JavaScript last saw it (the offset exact while a viewport listener reads the value each frame).
   let offset = 0;
-  // Whether `offset` came from a measure (measureOffsetFrom) since the scroll view attached: then it beats the value's
-  // JavaScript reading for a reader that has not subscribed.
+  // Whether `offset` came from a measure (measureOffsetFrom) or the native read on a rest subscription since the scroll
+  // view attached: then it beats the value's JavaScript reading for a reader that has not subscribed.
   let seeded = false;
   const viewportListeners = new Set<(viewport: ChromeScrollViewport) => void>();
   const fedListeners = new Set<(isFed: boolean) => void>();
+  // Rest: a finger on the scroll view or momentum holds it off; the offset still for CHROME_SCROLL_REST_MS ends it.
+  const restListeners = new Set<() => void>();
+  let restValueListener: string | null = null;
+  let restTimer: ReturnType<typeof setTimeout> | null = null;
+  let touching = false;
+  let dragging = false;
+  let coasting = false;
+  const cancelRest = () => {
+    if (restTimer !== null) {
+      clearTimeout(restTimer);
+      restTimer = null;
+    }
+  };
+  const scheduleRest = () => {
+    cancelRest();
+    if (restListeners.size === 0) {
+      return;
+    }
+    // A finger on the content, a drag or momentum holds rest off for up to CHROME_SCROLL_HOLD_MAX_MS of stillness. So an
+    // end report that never comes only delays rest. The flags stay: only the end reports or a new begin change them.
+    const held = touching || dragging || coasting;
+    restTimer = setTimeout(
+      () => {
+        restTimer = null;
+        restListeners.forEach(listener => listener());
+      },
+      held ? CHROME_SCROLL_HOLD_MAX_MS : CHROME_SCROLL_REST_MS,
+    );
+  };
   let viewportValueListener: string | null = null;
   // The value's JavaScript reading (the last offset JavaScript saw), for a reader that has not subscribed yet.
   const readOffset = (): number => {
@@ -422,10 +469,13 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
   };
   // Maps the host scroll view's native scroll event onto the value (or records the node without a mapping).
   const attach = (node: unknown) => {
-    // A new scroll view starts at its top.
+    // A new scroll view starts at its top, with no finger on it.
     scrollY.setValue(0);
     offset = 0;
     seeded = false;
+    touching = false;
+    dragging = false;
+    coasting = false;
     if (!USE_NATIVE_DRIVER) {
       attached = {node, host: null, detach: () => undefined};
       return;
@@ -510,8 +560,72 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
       content = height;
       notifyViewport();
     },
+    // A finger on the content holds rest off. Android's scroll view can scroll a drag with no drag report: when the
+    // scroll starts, the JavaScript touch is cancelled, and no report says when the finger lifts. So a cancelled touch
+    // still holds rest off (up to CHROME_SCROLL_HOLD_MAX_MS of stillness), until a touch ends or a drag report comes.
+    onTouchStart: () => {
+      touching = true;
+      scheduleRest();
+    },
+    onTouchEnd: event => {
+      touching = (event.nativeEvent.touches?.length ?? 0) > 0;
+      scheduleRest();
+    },
+    onTouchCancel: () => {
+      scheduleRest();
+    },
+    onScrollBeginDrag: () => {
+      dragging = true;
+      scheduleRest();
+    },
+    onScrollEndDrag: () => {
+      touching = false;
+      dragging = false;
+      scheduleRest();
+    },
+    onMomentumScrollBegin: () => {
+      coasting = true;
+      scheduleRest();
+    },
+    onMomentumScrollEnd: () => {
+      coasting = false;
+      scheduleRest();
+    },
   };
-  return {
+  const subscribeRest = (listener: () => void): (() => void) => {
+    restListeners.add(listener);
+    if (restValueListener === null) {
+      restValueListener = scrollY.addListener(() => scheduleRest());
+    }
+    // A reading that starts while the scroll rests (part-way) gets its rest too. On the native driver, the value's
+    // JavaScript reading moves only while a listener is attached. After a scroll that no listener saw, that reading is
+    // stale. So read the native value once and give it to the viewport listeners first.
+    scheduleRest();
+    scrollY.stopAnimation(value => {
+      if (!Number.isFinite(value) || restListeners.size === 0) {
+        return;
+      }
+      if (value !== offset) {
+        offset = value;
+        seeded = true;
+        notifyViewport();
+      }
+      scheduleRest();
+    });
+    // On Android React Native queues the read and the value listener above until an animation starts: send them now.
+    flushNativeAnimatedOps();
+    return () => {
+      restListeners.delete(listener);
+      if (restListeners.size === 0) {
+        cancelRest();
+        if (restValueListener !== null) {
+          scrollY.removeListener(restValueListener);
+          restValueListener = null;
+        }
+      }
+    };
+  };
+  const source: ChromeScroll = {
     key,
     scrollY,
     onScroll,
@@ -533,6 +647,10 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
     subscribeViewport: listener => {
       viewportListeners.add(listener);
       if (viewportValueListener === null) {
+        // From here the listener keeps `offset`; start it from the value's reading (a scroll before anyone listened).
+        if (!seeded) {
+          offset = readOffset();
+        }
         viewportValueListener = scrollY.addListener(({value}) => {
           if (value === offset) {
             return;
@@ -571,6 +689,9 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
       };
     },
   };
+  // The rest detector stays library-internal (the drawn tab bar's hide-on-scroll settles at rest).
+  setChromeScrollRest(source, subscribeRest);
+  return source;
 }
 
 /**
@@ -789,10 +910,11 @@ export function resetChromeScrollWarnings(): void {
 
 /**
  * A value for hide-on-scroll chrome, on the native driver: 0 shown → 1 hidden over `distance` pt of downward travel,
- * back to 0 over the same upward travel from anywhere in the list (Animated.diffClamp of the offset).
+ * back to 0 over the same upward travel from anywhere in the list (Animated.diffClamp of the offset). The input is the
+ * offset, or a value built from it: the drawn tab bar adds a settle shift to end a travel that rests part-way.
  */
 export function hideOnScroll(
-  scrollY: Animated.Value,
+  scrollY: Parameters<typeof Animated.diffClamp>[0],
   distance: number,
 ): Animated.AnimatedInterpolation<number> {
   const d = Math.max(1, distance);

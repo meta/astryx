@@ -289,6 +289,12 @@ shared icon names under FR17.
       `./contract`. Both are internal entries.
     - A component's own internal and styles modules are reachable through no
       other entry.
+    - `packages/react-native/src/platform/internal/chromeScrollRest.ts`
+      (`subscribeChromeScrollRest`) is an internal module that the drawn tab
+      bar imports from the platform folder: rest detection from the scroll
+      view's touch, drag, and momentum reports stays inside the package,
+      because only the chrome scroll source sees those reports.
+      **Decider:** Approved by the RN owner (imdreamrunner), 2026-12-21
   - `./commands` is the Node-only entry of the React Native commands
     (`spec:AST-142`).
   - `./declarations` lists the core and every capability that has host
