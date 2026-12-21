@@ -5,10 +5,12 @@
 /**
  * @file useClickableContainer.ts
  * @input Container ref, interactive element ref, click/href handlers
- * @output onClick, onMouseUp and onPointerDown handlers for the container;
+ * @output onClick, onMouseUp and onPointerDown handlers for the container
+ *   (and, from the internal proxy, onPointerDownCapture);
  *   INTERACTIVE_SELECTORS list; hasInteractiveAncestor, pressBelongsToControl
  *   and the shared innermostInteractive walk; the internal useClickableContainerProxy, the
- *   handlers without the marker
+ *   handlers without the marker, and delegatePressToRow, which gives a press
+ *   on a delegated control to its row
  * @position Core hook for clickable containers with nested interactive
  *   elements. A click on a nested button or link does not run the card's
  *   action. A mouse or pen press there shows no press on the card, and so
@@ -30,6 +32,7 @@
 import {
   useCallback,
   useEffect,
+  useRef,
   type RefObject,
   type MouseEvent,
   type PointerEvent,
@@ -38,7 +41,11 @@ import {isLayerSurface} from '../Layer/layerSurfacePress';
 import {isSafeUrl} from '../utils/safeUrl';
 import {cancelPress} from '../utils/pressFeedback';
 import {subscribeInput} from '../utils/inputStream';
-import {isElement} from '../utils/nodeType';
+import {
+  pressDelegateRow,
+  setPressDelegate,
+} from '../privateAttributes/pressDelegate.stylex';
+import {isElement, isHTMLElement} from '../utils/nodeType';
 
 /**
  * The attribute this hook sets on the container it makes clickable. A click
@@ -64,6 +71,8 @@ export const INTERACTIVE_SELECTORS = [
   'input',
   'select',
   'textarea',
+  'summary',
+  '[contenteditable]:not([contenteditable="false"])',
   '[role="button"]',
   '[role="link"]',
   '[role="checkbox"]',
@@ -71,6 +80,8 @@ export const INTERACTIVE_SELECTORS = [
   '[role="switch"]',
   '[role="tab"]',
   '[role="menuitem"]',
+  '[role="menuitemcheckbox"]',
+  '[role="menuitemradio"]',
   '[role="option"]',
   '[role="combobox"]',
   '[role="listbox"]',
@@ -213,6 +224,21 @@ function markNestedPress(container: HTMLElement): void {
 }
 
 /**
+ * Makes a press on `control`, the control a row delegates to, the row's
+ * press: it activates the row, so the row paints it and the control does not.
+ * The press controller paints the row for a finger. For any pointer,
+ * {@link cancelNestedPress} turns off the control's `:active` paint for that
+ * press only, so a key press on the control keeps its own paint. Returns the
+ * cleanup. Not part of the package's public API.
+ */
+export function delegatePressToRow(control: HTMLElement): () => void {
+  setPressDelegate(control, true);
+  return () => {
+    setPressDelegate(control, false);
+  };
+}
+
+/**
  * The press half of a container's press rule. A press that starts on a nested
  * interactive element, other than the container's own action, does not
  * activate the container. So the container shows no press for it: a mouse or a
@@ -242,12 +268,22 @@ export function cancelNestedPress(
     container == null ||
     !isElement(target) ||
     target === event.currentTarget ||
-    !belongsToControl(target, container) ||
-    // The container's own action, such as the control it delegates to: a
-    // press on it, or on a label that names it, activates the container.
-    ownAction?.contains(target) === true ||
-    isLabelOfOwnAction(target, container, ownAction)
+    !belongsToControl(target, container)
   ) {
+    return;
+  }
+  // The container's own action, such as the control it delegates to: a press
+  // on it, or on a label that names it, activates the container.
+  if (ownAction?.contains(target) === true) {
+    // A pointer's press on a delegated control is the row's press, so the
+    // control's own `:active` paint gives way to its rest paint. This covers a
+    // finger where the primary pointer is fine, which matches `:active`.
+    if (isHTMLElement(ownAction) && pressDelegateRow(ownAction) != null) {
+      markNestedPress(ownAction);
+    }
+    return;
+  }
+  if (isLabelOfOwnAction(target, container, ownAction)) {
     return;
   }
   if (event.pointerType !== 'touch') {
@@ -364,7 +400,52 @@ export function useClickableContainer(
       el.setAttribute(PRESSABLE_CONTAINER_ATTRIBUTE, 'true');
     }
   }, [containerRef]);
-  return useClickableContainerProxy(options);
+  const {onClick, onMouseUp, onPointerDown} =
+    useClickableContainerProxy(options);
+  return {onClick, onMouseUp, onPointerDown};
+}
+
+interface ClickableContainerProxyOptions extends UseClickableContainerOptions {
+  /**
+   * A click in the container's padding, on the container itself, activates
+   * it only when the press was a touch. The padding grows a finger's target
+   * and not a mouse's or a pen's.
+   */
+  isPaddingTouchOnly?: boolean;
+  /**
+   * A press that starts inside an element that matches this selector is not
+   * the container's press, so the click that ends it does not activate the
+   * container. Such an element can stop its press from bubbling, so the
+   * container hears the press in the capture phase.
+   */
+  ignoresPressFrom?: string;
+  /**
+   * Whether a press on `target` belongs to a control inside `container`, so
+   * it does not activate or paint the container. Defaults to
+   * `hasInteractiveAncestor`; a container whose record counts more elements
+   * as nested controls passes a wider test.
+   */
+  belongsToControl?: (target: Element, container: Element) => boolean;
+}
+
+interface ClickableContainerProxyResult extends ClickableContainerResult {
+  /** Spread on the container with `onClick`; it reads where a press starts. */
+  onPointerDownCapture: (event: PointerEvent<HTMLElement>) => void;
+}
+
+/** Whether a point in `element` lies in its padding, outside its content box. */
+function inPadding(element: HTMLElement, x: number, y: number): boolean {
+  const box = element.getBoundingClientRect();
+  const style = getComputedStyle(element);
+  const edge = (side: 'Top' | 'Right' | 'Bottom' | 'Left') =>
+    (parseFloat(style[`padding${side}`]) || 0) +
+    (parseFloat(style[`border${side}Width`]) || 0);
+  return (
+    x < box.left + edge('Left') ||
+    x > box.right - edge('Right') ||
+    y < box.top + edge('Top') ||
+    y > box.bottom - edge('Bottom')
+  );
 }
 
 /**
@@ -379,15 +460,50 @@ export function useClickableContainerProxy({
   href,
   target,
   disabled = false,
-}: UseClickableContainerOptions): ClickableContainerResult {
+  isPaddingTouchOnly = false,
+  ignoresPressFrom,
+  belongsToControl = hasInteractiveAncestor,
+}: ClickableContainerProxyOptions): ClickableContainerProxyResult {
+  // Where the press that ends in the next click started, and with which
+  // pointer.
+  const pressRef = useRef({pointerType: '', isIgnored: false});
+  const onPointerDownCapture = useCallback(
+    (event: PointerEvent<HTMLElement>) => {
+      const pressTarget = event.target;
+      pressRef.current = {
+        pointerType: event.pointerType,
+        isIgnored:
+          ignoresPressFrom != null &&
+          isElement(pressTarget) &&
+          pressTarget.closest(ignoresPressFrom) != null,
+      };
+    },
+    [ignoresPressFrom],
+  );
+
   const onClick = useCallback(
     (event: MouseEvent<HTMLElement>) => {
+      const press = pressRef.current;
+      pressRef.current = {pointerType: '', isIgnored: false};
       if (disabled) {
         return;
       }
 
       const containerEl = containerRef.current;
       if (!containerEl) {
+        return;
+      }
+
+      if (press.isIgnored) {
+        return;
+      }
+
+      if (
+        isPaddingTouchOnly &&
+        press.pointerType !== 'touch' &&
+        event.target === containerEl &&
+        inPadding(containerEl, event.clientX, event.clientY)
+      ) {
         return;
       }
 
@@ -402,7 +518,7 @@ export function useClickableContainerProxy({
 
       if (
         eventTarget !== event.currentTarget &&
-        hasInteractiveAncestor(eventTarget, containerEl)
+        belongsToControl(eventTarget, containerEl)
       ) {
         return;
       }
@@ -431,7 +547,6 @@ export function useClickableContainerProxy({
         }
       }
 
-      // Proxy click to the interactive ref if no explicit handler
       if (href == null && onClickProp == null && interactiveRef?.current) {
         const clickEvent = new MouseEvent('click', {
           bubbles: event.bubbles,
@@ -446,7 +561,16 @@ export function useClickableContainerProxy({
         event.stopPropagation();
       }
     },
-    [containerRef, interactiveRef, onClickProp, href, target, disabled],
+    [
+      containerRef,
+      interactiveRef,
+      onClickProp,
+      href,
+      target,
+      disabled,
+      isPaddingTouchOnly,
+      belongsToControl,
+    ],
   );
 
   const onMouseUp = useCallback(
@@ -473,12 +597,12 @@ export function useClickableContainerProxy({
         href != null &&
         isSafeUrl(href) &&
         (eventTarget === event.currentTarget ||
-          !hasInteractiveAncestor(eventTarget, containerEl))
+          !belongsToControl(eventTarget, containerEl))
       ) {
         window.open(href, '_blank', 'noopener');
       }
     },
-    [containerRef, href, disabled],
+    [containerRef, href, disabled, belongsToControl],
   );
 
   // The press-state counterpart of onClick's rule: a press that would not
@@ -492,10 +616,11 @@ export function useClickableContainerProxy({
         event,
         containerRef.current,
         interactiveRef?.current ?? null,
+        belongsToControl,
       );
     },
-    [containerRef, interactiveRef, disabled],
+    [containerRef, interactiveRef, disabled, belongsToControl],
   );
 
-  return {onClick, onMouseUp, onPointerDown};
+  return {onClick, onMouseUp, onPointerDown, onPointerDownCapture};
 }

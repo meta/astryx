@@ -1,5 +1,141 @@
 # @astryxdesign/richtext
 
+# 0.7.31
+
+#### Other Changes
+
+- Source comments in @astryxdesign/richtext move header claim citations beside the code they govern, and drop the citations a record now links and one pull request reference. Published source and declarations change only in comment text; no behavior change.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @cixzhang
+
+---
+
+# 0.7.30
+
+---
+
+# 0.7.29
+
+---
+
+# 0.7.28
+
+---
+
+# 0.7.27
+
+---
+
+# 0.7.26
+
+---
+
+# 0.7.25
+
+---
+
+# 0.7.24
+
+---
+
+# 0.7.23
+
+#### Fixes
+
+- CodeBlock: a screen reader no longer reads the line numbers between the lines of code; they stay visible. A wrapped line now breaks at its ordinary break points (a space, after a hyphen, between CJK characters), and inside a word only when that word alone is wider than the line, instead of splitting words midway. RichText's editor wraps its code blocks the same way, so a code block is as tall while editing as while reading.
+
+#### Documentation
+
+- The RichTextEditor transformers prop names its real default, the Astryx set, and says that it drives shortcut typing and getMarkdown(); sanitizeUrl and validateUrl are documented. (#14653)
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @cixzhang
+- @imdreamrunner
+
+---
+
+# 0.7.22
+
+---
+
+# 0.7.21
+
+#### Fixes
+
+- RichTextEditorAutoLinkPlugin links a caller's matcher only to a relative URL or one with the http, https, mailto or tel scheme, the same schemes a link entered by hand may use. Text whose URL uses another scheme, `sms:` included, stays text.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @cixzhang
+
+---
+
+# 0.7.20
+
+#### New Features
+
+- `RichTextMarkdownExtension` is a plain `{name, plugin}` object. `createRichTextExtension` still makes one and still refuses a plugin that declares a transform; an extension written by hand works too, and the editor, the view or `markdownToEditorStateJSON` refuses its plugin when it first uses it. A `RichTextEditor` or `RichTextView` swizzled from this release on accepts an extension the package made, and the reverse; swizzle a copy made from an earlier release again. Every extension that compiles today still compiles.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @cixzhang
+
+---
+
+# 0.7.19
+
+#### Documentation
+
+- RichTextEditorAutoLinkPlugin: the `matchers` docs now say that an array you pass replaces the URL and email defaults, that spreading `DEFAULT_LINK_MATCHERS` into it keeps them, and that a custom matcher's links open in the same tab unless the matcher returns its own target, for example `NEW_TAB_LINK_ATTRIBUTES`. They said "additional patterns", so a caller who passed one matcher lost URL and email links.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @cixzhang
+
+---
+
+# 0.7.18
+
+#### New Features
+
+- RichTextView takes a `ref`, which reaches the view's root element, including while it shows `errorFallback`.
+
+#### Fixes
+
+- RichTextEditorToolbar: the divider before `endContent` now spans the toolbar's controls, as its siblings do. It had no height, so extra controls such as insert buttons ran straight on from the Link button with no visible separator.
+
+#### Documentation
+
+- The RichTextEditor docs say the Markdown helpers parse no HTML and create no DOM, and tell apps that parse untrusted HTML with `withDOM` from `@lexical/headless/dom`, which creates a `happy-dom` window outside the browser when there is no global `window`, to override `happy-dom` to 21.0.4 or later, since earlier versions have security advisories for untrusted HTML.
+- `astryx component RichTextEditor` names the toolbar's whole icon lookup: the theme icons, else the `registerIcons()` registry, falling back to a bundled SVG (was "the core icon registry").
+- RichTextView: the docs now say to use RichTextEditor with isReadOnly when people need a labelled, read-only field, because the view is document content and takes no label. The `xstyle` entry says it takes a stylex.create() value, and the component's JSDoc names the wide-table scroll container as the group named "Table" that it is.
+
+#### Other Changes
+
+- RichTextView renames an internal ref to end in `Ref`. Behavior is unchanged.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @cixzhang
+- @josephfarina
+
+---
+
 # 0.7.17
 
 #### New Features

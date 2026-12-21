@@ -18,13 +18,13 @@
  * Initial focus is applied after showModal; an explicit descendant request
  * takes priority over a header's default title request.
  *
- * Under reduced motion the entrance never travels or scales
- * (docs/design/reduced-motion.md): on a touch screen the dialog fades in
- * where it lands, in 200 ms or less; with a mouse it appears at once.
+ * Under reduced motion the entrance never travels or scales: on a touch screen
+ * the dialog fades in where it lands, in 200 ms or less; with a mouse it
+ * appears at once.
  *
- * Initial focus and the focus returned on close follow the last input
- * (docs/architecture/interaction-modality.md INV1): the shared focus indicator
- * is hidden after a pointer press and shown after a key press.
+ * Initial focus and the focus returned on close follow the last input. The
+ * shared focus indicator hides after a pointer press and shows after a key
+ * press.
  *
  * SYNC: When modified, update these files to stay in sync:
  * - /packages/core/src/Dialog/Dialog.doc.mjs (props table, features, implementation notes)
@@ -237,16 +237,6 @@ const styles = stylex.create({
     // that sets no color of its own (a selected nav row) needs this.
     color: colorVars['--color-text-primary'],
     '--_dialog-radius': radiusVars['--radius-container'],
-    // Theme corner variables inherit. Reset them, so a nested surface that the
-    // theme does not style hands out its own radius.
-    '--_dialog-radius-top-left': 'initial',
-    '--_dialog-radius-top-right': 'initial',
-    '--_dialog-radius-bottom-right': 'initial',
-    '--_dialog-radius-bottom-left': 'initial',
-    '--_dialog-radius-start-start': 'initial',
-    '--_dialog-radius-start-end': 'initial',
-    '--_dialog-radius-end-start': 'initial',
-    '--_dialog-radius-end-end': 'initial',
     borderRadius: 'var(--_dialog-radius)',
     boxShadow: shadowVars['--shadow-high'],
     display: 'none',
@@ -256,8 +246,7 @@ const styles = stylex.create({
     opacity: 0,
     // Under reduced motion on a touch screen the entrance is the shared
     // reduced-motion cross-fade, 200 ms on easeInOut whatever the theme's
-    // duration (design:reduced-motion DR2, DR4). Moves to
-    // reducedMotionFadeConsts once that is on main.
+    // duration.
     // A theme that reduces motion for everyone shows the dialog at once.
     animationDuration: {
       default: `calc(${durationVars['--duration-medium-max']} * ${reducedMotionTransform.factor})`,
@@ -277,8 +266,8 @@ const styles = stylex.create({
     display: 'flex',
     opacity: 1,
     // Under `prefers-reduced-motion: reduce` the dialog never travels or
-    // scales in (design:reduced-motion DR1): on a touch screen it fades in
-    // where it lands (DR2), and with a mouse it appears at once (DR3).
+    // scales in: on a touch screen it fades in
+    // where it lands, and with a mouse it appears at once.
     animationName: {
       default: enterDirectional,
       '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
@@ -287,7 +276,7 @@ const styles = stylex.create({
         'none',
     },
   },
-  // A dialog present on page load opens where it rests (spec:AST-013 FR13).
+  // A dialog present on page load opens where it rests.
   openSettled: {
     animationName: 'none',
   },
@@ -340,32 +329,13 @@ const styles = stylex.create({
   },
   // A full-bleed child takes the dialog's radius, each corner as drawn.
   innerCorners: {
-    '--_container-host-radius': 'var(--_dialog-radius)',
-    '--_container-host-radius-top-left': 'var(--_dialog-radius-top-left)',
-    '--_container-host-radius-top-right': 'var(--_dialog-radius-top-right)',
-    '--_container-host-radius-bottom-right':
-      'var(--_dialog-radius-bottom-right)',
-    '--_container-host-radius-bottom-left': 'var(--_dialog-radius-bottom-left)',
-    '--_container-host-radius-start-start': 'var(--_dialog-radius-start-start)',
-    '--_container-host-radius-start-end': 'var(--_dialog-radius-start-end)',
-    '--_container-host-radius-end-start': 'var(--_dialog-radius-end-start)',
-    '--_container-host-radius-end-end': 'var(--_dialog-radius-end-end)',
+    '--_container-radius': 'var(--_dialog-radius)',
   },
   // Inline wrapper mirrors the dialog's visual styles without <dialog> behavior
   inlineWrapper: {
     padding: 0,
     backgroundColor: colorVars['--color-background-surface'],
     '--_dialog-radius': radiusVars['--radius-container'],
-    // Theme corner variables inherit. Reset them, so a nested surface that the
-    // theme does not style hands out its own radius.
-    '--_dialog-radius-top-left': 'initial',
-    '--_dialog-radius-top-right': 'initial',
-    '--_dialog-radius-bottom-right': 'initial',
-    '--_dialog-radius-bottom-left': 'initial',
-    '--_dialog-radius-start-start': 'initial',
-    '--_dialog-radius-start-end': 'initial',
-    '--_dialog-radius-end-start': 'initial',
-    '--_dialog-radius-end-end': 'initial',
     borderRadius: 'var(--_dialog-radius)',
     boxShadow: shadowVars['--shadow-high'],
     // Forced colors removes box-shadow, which is this surface's only edge.
@@ -588,7 +558,7 @@ export function Dialog({
   const isHydrating = useIsHydrating();
   const isOpen = isOpenProp && (isInline || !isHydrating);
   // A dialog open on the server was present on page load, so it opens settled,
-  // with no entry motion; its later opens animate as usual (spec:AST-013 FR13).
+  // with no entry motion; its later opens animate as usual.
   const [settledOpen] = useSettledOpen(isOpenProp && !isInline, isOpen, false);
   const opensSettled = settledOpen && isOpen;
   // When no explicit padding prop, use theme default (--astryx-dialog-padding)
@@ -1046,6 +1016,7 @@ export function Dialog({
             layerTextReset.reset,
             layerStructureReset.reset,
             styles.inlineWrapper,
+            containerCornerStyles.ownRadius,
             overlayPaddingReset.reset,
             standardSizing &&
               dynamicStyles.sizing(
@@ -1096,6 +1067,7 @@ export function Dialog({
           layerTextReset.reset,
           layerStructureReset.reset,
           styles.dialog,
+          containerCornerStyles.ownRadius,
           overlayPaddingReset.reset,
           isOpen && styles.open,
           styles.backdrop,

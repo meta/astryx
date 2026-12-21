@@ -329,7 +329,7 @@ export interface DefineThemeInput<
    */
   typography?: TypographyConfig;
   /**
-   * Motion configuration: two knobs (spec:AST-108), a motion scale, or both.
+   * Motion configuration: two knobs, a motion scale, or both.
    *
    * - `tempo` (default 1, clamped to 0.75–1.5) scales every motion duration:
    *   the duration tokens and touch motion's springs.

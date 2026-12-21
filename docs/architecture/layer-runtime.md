@@ -11,6 +11,7 @@ approved_at: 2026-08-30
 owners: [cixzhang, imdreamrunner]
 applies_to:
   [
+    packages/core/src/DateTimeInput/DateTimeInput.tsx,
     packages/core/src/Layer/,
     packages/core/src/Popover/,
     packages/core/src/Dialog/,
@@ -162,7 +163,9 @@ owns Theme provider behavior; this record owns where a layer's DOM is hosted.
   Core's anchored hint (`hooks/anchoredHint.tsx`, reorder mode's hint and the
   keyboard hint) uses this mode with no fallbacks: it shifts back inside the
   viewport at the inline end, and near the viewport's bottom it does not flip
-  above its anchor and can sit partly off screen; and
+  above its anchor and can sit partly off screen. In Firefox, the anchored hint
+  (the keyboard hint and reorder mode's hint) in a right-to-left layout lands
+  far from its anchor (INV5 gap); and
 - **fixed:** the caller supplies viewport `x` and `y` coordinates and receives no
   CSS-anchor geometry.
 
@@ -180,10 +183,30 @@ axis; a flip mirrors the insets, margins and self alignment together.
 Clearance is applied to both edges of the placement axis so a flip retains the
 gap.
 
-Known limitation: a trigger inside SVG `<foreignObject>` cannot be a CSS
-anchor in Chromium, so an anchored surface for it opens at the viewport corner.
-Place the trigger in an HTML layer over the SVG, positioned at the node's
-coordinates, and keep the SVG for shapes, edges, and labels.
+INV5 gap: in Firefox, a side-placed or centred anchored layer whose direction
+differs from the document root's can land away from its anchor on the inline
+axis, because both of its inline insets are set, and an anchored hint (the
+keyboard hint or reorder mode's hint) in a right-to-left layout lands far from
+its anchor. A start- or end-aligned layer above or below its trigger lands
+beside it. Firefox is in the full-support tier (`spec:AST-013` FR1, FR5), so
+this is a gap in that tier, not a reduced-support case.
+
+INV21 gap: in Firefox, after a scroll of the page or of a container around the
+trigger, a layer that its own option places from its anchor at its block-start
+edge, with a block-end inset that is not `auto`, lands one scroll distance
+from its trigger. A layer below its trigger is placed that way: its block-end
+inset meets the viewport edge, so that content taller than either side stays
+inside the viewport (`spec:AST-059` FR4). For example, a DropdownMenu or a
+MoreMenu in a scrolled list can open far above its trigger or off screen, and
+a submenu flyout aligned to its row's top takes the same pair of insets.
+Separately, after such a scroll, a tall Tooltip fitted to the room above its
+trigger on a phone takes the wrong size and position. A layer above its
+trigger at its own size, and a menu flipped to its other side, land beside
+their trigger. Chromium and WebKit resolve every inset against the scrolled
+anchor. As with the INV5 gap, Firefox is in the full-support tier.
+
+INV21 gap: in Chromium, a trigger inside SVG `<foreignObject>` cannot be a
+CSS anchor, so an anchored surface for it opens at the viewport corner.
 
 #### Viewport inset
 
@@ -334,6 +357,14 @@ anchored geometry, or collision fallbacks.
 
 Public docs do not yet state this reduced behavior as a support boundary. The
 accepted support contract and documentation change are owned by `spec:AST-003`.
+
+In the full-support tier, Firefox has two placement gaps that this record names
+under INV5 and INV21: a side-placed or centred layer, or the anchored hint,
+whose direction differs from the root's can land away from its anchor; and a
+layer that its own option places from its anchor at its block-start edge, with a
+block-end inset that is not `auto`, ignores a scroll of the page or of a
+container around its trigger, and, after such a scroll, a tall Tooltip fitted to
+the room above its trigger on a phone takes the wrong size and position.
 
 ### Current Popover lifecycle and light dismissal
 
@@ -488,7 +519,8 @@ text inheritance and visual appearance.
 
 LayerProvider supplies Toast configuration and an outlet for ToastViewport.
 LayerProvider alone renders no empty viewport; Toast registers its viewport when
-imported. The outlet then renders the viewport after the app, on the client
+the viewport loads, with the first toast or once the page is idle
+(`component:Toast` FR16). The outlet then renders the viewport after the app, on the client
 only, and a toast shown before that waits in the outlet. It is not a general
 portal host for all layers. Without a provider, `useToast` creates a separate
 React root under `document.body` and mirrors root theme attributes onto it.
@@ -608,7 +640,8 @@ layers use Layer rendering without joining Escape/platform dismissal.
 - **INV10 — LayerProvider is configuration, not a universal layer host.** It
   carries Toast configuration and the app-declared viewport inset.
   LayerProvider alone renders no empty viewport; Toast registers its viewport
-  when imported. Trigger-
+  when the viewport loads, with the first toast or once the page is idle
+  (`component:Toast` FR16). Trigger-
   associated layers resolve near their JSX position independently of the
   provider; the inset reaches them as a context value each layer carries on
   itself, never by resolving placement through the provider, and a layer with
@@ -697,7 +730,23 @@ layers use Layer rendering without joining Escape/platform dismissal.
   shared input hold, `holdInput` (`Layer/inputHold.ts`), that keeps input away
   from a layer while its presentation runs under a finger. Layers that enter
   through CSS (Dialog, Drawer, MobileNav, DropdownMenu) take it through `holdEntranceInput`
-  (`Layer/holdEntranceInput.ts`). While a layer presents (`spec:AST-094`
+  (`Layer/holdEntranceInput.ts`). A presenting hold ends where its entrance
+  ends on screen. Only the entrance's own animations that end on their own on
+  the document's timeline give that end: a paused, idle or zero-rate
+  animation, one that never ends, a scroll-driven one, and the animations of
+  the layer's content do not. The motion animator publishes each run's curve
+  end in a shared map registered as `motion/curve-ends/curve-ends`, and the
+  hold reads that map by name and judges a press against it
+  (`spec:AST-094` FR35). A hold names its entrance through the internal
+  `entrance` option when the entrance is not the layer's own animations. The
+  option takes an element whose own animations are the entrance, such as a
+  menu's surface in its layer, or the entrance's animations themselves.
+  `holdEntranceInput` hands over its animations, so a finished CSS entrance
+  still gives its end after it leaves the element's animation list. The hold
+  keeps each presenting hold's entrance in a second shared map, registered as
+  `layer/input-hold/presentation-entrances`, so a press that another copy of
+  Core judges finds it. A hold from a copy of Core without it has none here:
+  its layer stands in. While a layer presents (`spec:AST-094`
   FR35), the hold takes pointer input only: a shield catches taps and presses,
   a pinch still zooms the page, and keys and assistive technology stay live.
   While a layer dismisses, the hold also makes the layer's content inert. A
@@ -714,7 +763,28 @@ layers use Layer rendering without joining Escape/platform dismissal.
   are for their dismissal. A blur hold leaves a nested layer, its path, and a
   child live region live, such as a toast viewport that a leaving alert
   hosts. The component
-  still decides where focus returns. A component that holds input uses this hold rather
+  still decides where focus returns. The anchored menus that open in a
+  popover take the hold's `'outside'` scope while they are open, through the
+  popover's internal `touchOutsideHold` option and `holdMenuTouchOutside`
+  (`Layer/inputHold.ts`) (`spec:AST-094` FR32): DropdownMenu
+  and the menus built on it (MoreMenu) under the touch presentation, and
+  TabMenu, TopNavMenu, and the TopNav and SideNav heading menus. Once the
+  menu has entered, a
+  finger's or a pen's press that starts outside the menu, its trigger, any
+  live shield and any closed shadow root that holds the menu is held to its
+  end. None of its events reaches the rest of the menu's document, so no
+  control there that acts on a click gets the press. The window
+  sees a press inside a closed shadow root as a press on its host, the
+  outermost one when roots nest, so a press there is the menu's own. Its
+  moves are never canceled, so a pan still scrolls the
+  page and a pinch still zooms it. The hold cancels no `touchstart` either, so
+  a native control whose default action runs on the touch itself rather than
+  on a click, such as a range input, a select, or a date or color picker, can
+  still act on the press. The menu closes as the press begins to pan
+  or at its lift, and the newest menu's scope decides. While a DropdownMenu
+  enters under a coarse pointer, a tap or a drag closes nothing, and no control that
+  acts on a click gets it
+  (`component:DropdownMenu` FR22). A component that holds input uses this hold rather
   than building its own. It is separate from INV14's presentation hold, which
   keeps a layer's chosen presentation.
 - **INV17 — A click inside a layer stops at the layer root.** A pointer,
@@ -1005,7 +1075,7 @@ this current architecture record.
 | INV9         | Representative Dialog, ContextMenu, Tooltip/HoverCard, and BottomSheet source/tests; `useBackdropPress.test.tsx`; `outsidePress.test.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | A current local channel silently changes ownership or policy                                                                                                                                                                                                                                                                                                                                                                 |
 | INV10        | `LayerProvider.tsx`, `toastHost.tsx`, `LayerProvider.test.tsx`, `toastHost.test.tsx`, `toastHost.lateRegistration.test.tsx`, `useToast.tsx`, `ToastViewport.test.tsx`, `ToastViewport.modalHost.test.tsx`, and `scripts/layer-toast-bundle.test.mjs`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Provider begins relocating ordinary layers, Toast fallback loses its current lifecycle, a default provider renders differently from no provider, a Layer import loads a Toast module, or a toast added before Toast loads is lost                                                                                                                                                                                            |
 | INV14, INV15 | Source boundary check over Core for top-layer hosts, exit copies, backdrop elements, lift, and rectangle-morph code outside the runtime and the lift module                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | A component building its own copy of a mechanism INV14 lists (top-layer mounting, close-request delivery, hold, exit copy, or backdrop element), or re-implementing the lift or the grow                                                                                                                                                                                                                                     |
-| INV16        | `inputHold.test.tsx` (including its `'kept-inside'` dismissal cases), `holdEntranceInput.test.ts`, `inputHold.interaction.browser.spec.ts`, and `BottomSheetCloseFocus.test.tsx`; the Dialog and Drawer touch-entrance proofs in Chromium and WebKit                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | A component that holds input on its own, a held key or assistive-technology action during a presentation, a pinch that no longer zooms, or a dismissal that lets its content be activated, inert content that still holds focus, or content made inert or blurred while focus stays inside a layer whose record keeps it live fails                                                                                          |
+| INV16        | `inputHold.test.tsx` (including its `'kept-inside'` dismissal cases), `holdEntranceInput.test.ts`, `inputHold.interaction.browser.spec.ts`, and `BottomSheetCloseFocus.test.tsx`; the Dialog and Drawer touch-entrance proofs in Chromium and WebKit; its `'outside'` cases, `DropdownMenuOutsideTap.test.tsx` and `__tests__/menuTouchOutside.test.tsx`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | A component that holds input on its own, a held key or assistive-technology action during a presentation, a pinch that no longer zooms, or a dismissal that lets its content be activated, inert content that still holds focus, or content made inert or blurred while focus stays inside a layer whose record keeps it live, or an outside tap that clicks a control beneath, or a press that cancels a move, fails        |
 | INV17        | One runtime suite over every kind of layer root: a `useLayer` layer, inline and portaled, and the Dialog, Drawer, Lightbox, MobileNav, BottomSheetPanel, and ToastViewport content roots, each inside a plain `onClick` wrapper and a Core clickable container; nested layers                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | A click inside a layer root that reaches an ancestor bubble-phase handler, a caller's wrapper included; an outer layer's handler that receives an inner layer's press; or a document listener or light dismiss that no longer receives it                                                                                                                                                                                    |
 | INV18        | `useLayer.test.tsx` (a closed trigger has no anchor-name, and the trigger of a shown or fading layer does) and `TooltipClosedTriggerAnchor.interaction.browser.spec.ts` in Chromium and WebKit                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | A closed trigger with an anchor-name, a shown or fading layer placed away from its anchor, or a surface around a closed trigger that stops while the main thread is busy                                                                                                                                                                                                                                                     |
 | INV18        | `useLayer.test.tsx`: a closed state that declares a discrete `display` transition or a keyframe animation keeps the trigger's anchor name until those animations end, read from the closed state's style; a layer whose closed state declares neither is not read for animations at the close                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | A layer with such a closed-state exit placed away from its anchor while it fades, or an animation read on the close of a layer whose closed state declares no exit                                                                                                                                                                                                                                                           |

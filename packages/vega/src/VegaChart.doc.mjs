@@ -24,7 +24,7 @@ export const docs = {
       name: 'compileOptions',
       type: 'CompileOptions',
       description:
-        'Options passed to Vega-Lite compilation. Ignored for native Vega specs.',
+        "Options passed to Vega-Lite compilation. Its config is merged over the Astryx theme config applied by default; a named style entry does not outrank the theme's axis, legend and title text. Ignored for native Vega specs.",
     },
     {
       name: 'parseConfig',
@@ -66,7 +66,7 @@ export const docs = {
       {
         guidance: true,
         description:
-          'Keep spec and option objects stable to avoid recreating the Vega View unnecessarily.',
+          'Spec and option objects compare by value, so an inline object that has the same value on each render keeps the Vega View. Functions and class instances inside them, such as a tooltip handler, loader, logger or expr, compare by reference: keep them stable, or the View is rebuilt. Parts nested deeper than 100 levels, and reference cycles, also compare by reference.',
       },
     ],
   },

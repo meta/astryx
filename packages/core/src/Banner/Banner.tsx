@@ -4,7 +4,7 @@
 
 /**
  * @file Banner.tsx
- * @input Uses React useState/useRef/useId, useCollapsible, Button, Icon (with registry string names), StyleX
+ * @input Uses React useState/useRef, useCollapsible, Button, Icon (with registry string names), StyleX
  * @output Exports Banner component, BannerProps, BannerStatus, BannerContainer types
  * @position Core implementation; consumed by index.ts, tested by Banner.test.tsx
  *
@@ -52,7 +52,7 @@
  * - /packages/cli/assets/templates/blocks/components/Banner/ (showcase blocks)
  */
 
-import {useId, useRef, useState, type ReactNode} from 'react';
+import {useRef, useState, type ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import type {BaseProps} from '../BaseProps';
 import {Button} from '../Button';
@@ -379,7 +379,7 @@ const statusStyles = stylex.create({
     backgroundColor: colorVars['--color-info-muted'],
     color: colorVars['--color-on-info-muted'],
     // Forced colors replace status fills with Canvas; this boundary keeps the
-    // fill's shape visible (architecture:theme-tokens INV11).
+    // fill's shape visible.
     outlineWidth: {default: null, '@media (forced-colors: active)': '1px'},
     outlineStyle: {default: null, '@media (forced-colors: active)': 'solid'},
     outlineColor: {
@@ -392,7 +392,7 @@ const statusStyles = stylex.create({
     backgroundColor: colorVars['--color-warning-muted'],
     color: colorVars['--color-on-warning-muted'],
     // Forced colors replace status fills with Canvas; this boundary keeps the
-    // fill's shape visible (architecture:theme-tokens INV11).
+    // fill's shape visible.
     outlineWidth: {default: null, '@media (forced-colors: active)': '1px'},
     outlineStyle: {default: null, '@media (forced-colors: active)': 'solid'},
     outlineColor: {
@@ -405,7 +405,7 @@ const statusStyles = stylex.create({
     backgroundColor: colorVars['--color-error-muted'],
     color: colorVars['--color-on-error-muted'],
     // Forced colors replace status fills with Canvas; this boundary keeps the
-    // fill's shape visible (architecture:theme-tokens INV11).
+    // fill's shape visible.
     outlineWidth: {default: null, '@media (forced-colors: active)': '1px'},
     outlineStyle: {default: null, '@media (forced-colors: active)': 'solid'},
     outlineColor: {
@@ -418,7 +418,7 @@ const statusStyles = stylex.create({
     backgroundColor: colorVars['--color-success-muted'],
     color: colorVars['--color-on-success-muted'],
     // Forced colors replace status fills with Canvas; this boundary keeps the
-    // fill's shape visible (architecture:theme-tokens INV11).
+    // fill's shape visible.
     outlineWidth: {default: null, '@media (forced-colors: active)': '1px'},
     outlineStyle: {default: null, '@media (forced-colors: active)': 'solid'},
     outlineColor: {
@@ -566,6 +566,7 @@ export function Banner({
     isEnabled: isCollapsible,
     isOpen: isExpanded,
     toggle: handleToggleExpand,
+    regionProps: expandRegionProps,
   } = useCollapsible({
     isCollapsible: collapsible !== false && {
       ...collapsibleConfig,
@@ -582,7 +583,7 @@ export function Banner({
   // (disclosure pattern). The region is conditionally rendered, so aria-controls
   // below is set only while it's mounted to avoid a dangling reference. A
   // non-collapsible banner has no toggle, so neither end of the link is used.
-  const contentId = useId();
+  const contentId = expandRegionProps.id;
   const defaultIconName = defaultIconNames[status];
   const iconColor = statusIconColor[status];
   const hasChildren = isRenderable(children);

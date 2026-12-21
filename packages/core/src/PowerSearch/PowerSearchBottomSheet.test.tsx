@@ -59,6 +59,7 @@ import type {Overrides} from '../i18n/types';
 import {useInternalConfig} from './useInternalConfig';
 import {usePowerSearchSource} from './usePowerSearchSource';
 import {loadValueOnlyMatches} from './valueOnlyMatchLoader';
+import {VALUE_ONLY_SOURCE_DELAY_MS} from './valueOnlyMatches';
 import {
   createSheetSuggestionSource,
   filterSignature,
@@ -360,12 +361,17 @@ const valueTypesConfig: PowerSearchConfig = {
           label: 'is',
           value: {
             type: 'custom',
-            Editor: ({value, onChange, placeholder}) => (
+            Editor: ({value, onChange, onSave, placeholder}) => (
               <input
                 aria-label="Color editor"
                 placeholder={placeholder}
                 value={value ?? ''}
                 onChange={e => onChange(e.target.value)}
+                onKeyDown={e => {
+                  if (e.key === 'Enter') {
+                    onSave?.(e.currentTarget.value.toUpperCase());
+                  }
+                }}
               />
             ),
             getString: v => v.toUpperCase(),
@@ -4845,6 +4851,12 @@ describe('PowerSearch value-only matches in the sheet (FR18, FR30)', () => {
     ownerSearch.mockClear();
     reviewerSearch.mockClear();
   });
+  // A test that ends early, by a failure or its time limit, leaves no fake
+  // timers for the next one. The timers a test still holds at its end are
+  // dropped here, after its last assertion.
+  afterEach(() => {
+    vi.useRealTimers();
+  });
 
   const search = () => within(sheet()).getByRole('searchbox', {name: 'Search'});
   const resultNames = () =>
@@ -4855,18 +4867,40 @@ describe('PowerSearch value-only matches in the sheet (FR18, FR30)', () => {
     openSheet();
     fireEvent.change(search(), {target: {value: text}});
   }
-  const settledNames = async (lastRow: string) => {
-    await waitFor(() => expect(resultNames()).toContain(lastRow));
-    return resultNames();
+  // PowerSearch asks the sources after a hold. The tests that read source
+  // rows run the hold on fake timers and pass it inside act, so they read the
+  // list after the sources were asked, however slow the machine. A source
+  // that answers at once has its rows listed by then.
+  const passSourceHold = async () => {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(VALUE_ONLY_SOURCE_DELAY_MS);
+    });
+  };
+  const runPendingTimers = async () => {
+    await act(async () => {
+      await vi.runOnlyPendingTimersAsync();
+    });
+  };
+  // For the steps after the source rows that wait on real time. Every timer
+  // on the fake clock runs first, in time order, also the timers that those
+  // timers set, so the switch drops none. An announcement made by then also
+  // runs its 2 s clear, as it does in real time.
+  const continueOnRealTimers = async () => {
+    await act(async () => {
+      await vi.runAllTimersAsync();
+    });
+    vi.useRealTimers();
   };
 
   it('lists the rows that need no source at once and the source rows below them once the sources answer, three per field and a More row only past three', async () => {
+    vi.useFakeTimers();
     setup({config: valueOnlyConfig});
     typeQuery('ad');
     const first = resultNames();
     expect(first).toEqual(['"ad"', 'Topic mentions "ad"']);
     expect(search()).toHaveAttribute('aria-busy', 'true');
-    const settled = await settledNames("More Reviewer matching 'ad'");
+    await passSourceHold();
+    const settled = resultNames();
     expect(settled).toEqual([
       ...first,
       'Owner is any of Ada Lovelace',
@@ -4886,11 +4920,11 @@ describe('PowerSearch value-only matches in the sheet (FR18, FR30)', () => {
   });
 
   it('lists no row for a search-source field with no match, and no More row for a field with three rows or fewer', async () => {
+    vi.useFakeTimers();
     setup({config: valueOnlyConfig});
     typeQuery('fic');
-    expect(
-      await settledNames('Reviewer noted "fic"').then(names => names),
-    ).toEqual([
+    await passSourceHold();
+    expect(resultNames()).toEqual([
       '"fic"',
       'Genre is Fiction',
       'Genre is Fictional Worlds',
@@ -4902,13 +4936,14 @@ describe('PowerSearch value-only matches in the sheet (FR18, FR30)', () => {
       "More Topic matching 'fic'",
       'Reviewer noted "fic"',
     ]);
-    await waitFor(() => expect(search()).not.toHaveAttribute('aria-busy'));
+    expect(search()).not.toHaveAttribute('aria-busy');
     expect(resultNames()).not.toContain("More Owner matching 'fic'");
     expect(resultNames()).not.toContain("More Reviewer matching 'fic'");
   });
 
   it('shows no empty state while a source is pending, and announces the count once, when the query settles', async () => {
     const deferred = deferredSource();
+    vi.useFakeTimers();
     setup({
       config: {
         name: 'Deferred',
@@ -4922,7 +4957,8 @@ describe('PowerSearch value-only matches in the sheet (FR18, FR30)', () => {
     const announcements = observeAnnouncements(addFilterDialog);
     try {
       fireEvent.change(search(), {target: {value: 'ad'}});
-      await waitFor(() => expect(deferred.pending).toHaveLength(1));
+      await passSourceHold();
+      expect(deferred.pending).toHaveLength(1);
       expect(resultNames()).toEqual(['"ad"']);
       expect(search()).toHaveAttribute('aria-busy', 'true');
       expect(within(sheet()).queryByText('No results found')).toBeNull();
@@ -4938,9 +4974,11 @@ describe('PowerSearch value-only matches in the sheet (FR18, FR30)', () => {
         "More Owner matching 'ad'",
       ]);
       expect(search()).not.toHaveAttribute('aria-busy');
-      await waitFor(() =>
-        expect(modalLiveRegion(addFilterDialog)).toHaveTextContent('5 results'),
-      );
+      // The count's frame is pending now. The settle frame and the 2 s clear
+      // that it sets stay on the fake clock, so the region still holds the
+      // count when it is read.
+      await runPendingTimers();
+      expect(modalLiveRegion(addFilterDialog)).toHaveTextContent('5 results');
       expect(
         announcements.texts.filter(text => /results?$/.test(text)),
       ).toEqual(['5 results']);
@@ -4952,6 +4990,7 @@ describe('PowerSearch value-only matches in the sheet (FR18, FR30)', () => {
 
   it('drops an answer for a query that is no longer current', async () => {
     const deferred = deferredSource();
+    vi.useFakeTimers();
     setup({
       config: {
         name: 'Deferred',
@@ -4960,9 +4999,11 @@ describe('PowerSearch value-only matches in the sheet (FR18, FR30)', () => {
       },
     });
     typeQuery('ad');
-    await waitFor(() => expect(deferred.pending).toHaveLength(1));
+    await passSourceHold();
+    expect(deferred.pending).toHaveLength(1);
     fireEvent.change(search(), {target: {value: 'gr'}});
-    await waitFor(() => expect(deferred.pending).toHaveLength(2));
+    await passSourceHold();
+    expect(deferred.pending).toHaveLength(2);
     await deferred.answer('ad');
     expect(resultNames()).toEqual(['"gr"']);
     expect(search()).toHaveAttribute('aria-busy', 'true');
@@ -4979,9 +5020,11 @@ describe('PowerSearch value-only matches in the sheet (FR18, FR30)', () => {
         presentation="bottom-sheet"
       />
     );
+    vi.useFakeTimers();
     const {rerender} = render(element(valueOnlyConfig));
     typeQuery('ad');
-    await settledNames("More Owner matching 'ad'");
+    await passSourceHold();
+    expect(resultNames()).toContain("More Owner matching 'ad'");
     rerender(
       element({
         ...valueOnlyConfig,
@@ -5011,9 +5054,11 @@ describe('PowerSearch value-only matches in the sheet (FR18, FR30)', () => {
         isDisabled={isDisabled}
       />
     );
+    vi.useFakeTimers();
     const {rerender} = render(element(false));
     typeQuery('ad');
-    await waitFor(() => expect(deferred.pending).toHaveLength(1));
+    await passSourceHold();
+    expect(deferred.pending).toHaveLength(1);
     expect(cancel).not.toHaveBeenCalled();
     rerender(element(true));
     expect(isSheetOpen()).toBe(false);
@@ -5039,12 +5084,15 @@ describe('PowerSearch value-only matches in the sheet (FR18, FR30)', () => {
         presentation="bottom-sheet"
       />
     );
+    vi.useFakeTimers();
     const {rerender} = render(element(firstConfig));
     typeQuery('ad');
-    await waitFor(() => expect(first.pending).toHaveLength(1));
+    await passSourceHold();
+    expect(first.pending).toHaveLength(1);
     rerender(element(secondConfig));
     expect(firstCancel).toHaveBeenCalledTimes(1);
-    await waitFor(() => expect(second.pending).toHaveLength(1));
+    await passSourceHold();
+    expect(second.pending).toHaveLength(1);
     expect(second.pending[0].query).toBe('ad');
 
     await first.answer('ad');
@@ -5052,7 +5100,7 @@ describe('PowerSearch value-only matches in the sheet (FR18, FR30)', () => {
     expect(search()).toHaveAttribute('aria-busy', 'true');
 
     await second.answer('ad');
-    await settledNames('Owner is any of Ada Lovelace');
+    expect(resultNames()).toContain('Owner is any of Ada Lovelace');
     expect(search()).not.toHaveAttribute('aria-busy', 'true');
   });
 
@@ -5111,17 +5159,20 @@ describe('PowerSearch value-only matches in the sheet (FR18, FR30)', () => {
         presentation="bottom-sheet"
       />
     );
+    vi.useFakeTimers();
     const {rerender} = render(element());
     typeQuery('ad');
-    await waitFor(() => expect(deferred.pending).toHaveLength(1));
+    await passSourceHold();
+    expect(deferred.pending).toHaveLength(1);
     rerender(element());
     rerender(element());
     await deferred.answer('ad');
-    const settled = await settledNames('Owner is any of Ada Lovelace');
+    const settled = resultNames();
+    expect(settled).toContain('Owner is any of Ada Lovelace');
     rerender(element());
     rerender(element());
     await act(async () => {
-      await new Promise(resolve => setTimeout(resolve, 200));
+      await vi.advanceTimersByTimeAsync(200);
     });
     expect(resultNames()).toEqual(settled);
     expect(search()).not.toHaveAttribute('aria-busy', 'true');
@@ -5202,9 +5253,12 @@ describe('PowerSearch value-only matches in the sheet (FR18, FR30)', () => {
   });
 
   it('opens a search-source field More row on the operator of its first row not listed, whose Tokenizer sheet opens on the text', async () => {
+    vi.useFakeTimers();
     setup({config: valueOnlyConfig});
     typeQuery('ad');
-    await settledNames("More Reviewer matching 'ad'");
+    await passSourceHold();
+    expect(resultNames()).toContain("More Reviewer matching 'ad'");
+    await continueOnRealTimers();
     tapRow("More Reviewer matching 'ad'");
     expect(sheet()).toHaveAttribute('aria-label', 'Reviewer');
     expect(
@@ -5221,9 +5275,12 @@ describe('PowerSearch value-only matches in the sheet (FR18, FR30)', () => {
   it("opens a people field's Tokenizer sheet directly on the text, and its Save adds one filter and shows Filters", async () => {
     const spy = mockModalDialogs();
     try {
+      vi.useFakeTimers();
       const {onChange} = setup({config: valueOnlyConfig});
       typeQuery('ad');
-      await settledNames("More Owner matching 'ad'");
+      await passSourceHold();
+      expect(resultNames()).toContain("More Owner matching 'ad'");
+      await continueOnRealTimers();
       const addFilterDialog = sheet();
       tapRow("More Owner matching 'ad'");
       const peopleSheet = await screen.findByRole('dialog', {name: 'Owner'});
@@ -5287,9 +5344,12 @@ describe('PowerSearch value-only matches in the sheet (FR18, FR30)', () => {
   });
 
   it('returns to Add filter with the text kept and focus on the search after the people sheet closes without a filter', async () => {
+    vi.useFakeTimers();
     setup({config: valueOnlyConfig});
     typeQuery('ad');
-    await settledNames("More Owner matching 'ad'");
+    await passSourceHold();
+    expect(resultNames()).toContain("More Owner matching 'ad'");
+    await continueOnRealTimers();
     tapRow("More Owner matching 'ad'");
     let peopleSheet = await screen.findByRole('dialog', {name: 'Owner'});
     // A clean dismissal.
@@ -5321,9 +5381,12 @@ describe('PowerSearch value-only matches in the sheet (FR18, FR30)', () => {
   });
 
   it('returns to Add filter with the text kept after a Save that leaves the people draft empty', async () => {
+    vi.useFakeTimers();
     const {onChange} = setup({config: valueOnlyConfig});
     typeQuery('ad');
-    await settledNames("More Owner matching 'ad'");
+    await passSourceHold();
+    expect(resultNames()).toContain("More Owner matching 'ad'");
+    await continueOnRealTimers();
     tapRow("More Owner matching 'ad'");
     const peopleSheet = await screen.findByRole('dialog', {name: 'Owner'});
     fireEvent.click(
@@ -5470,9 +5533,11 @@ describe('PowerSearch value-only matches in the sheet (FR18, FR30)', () => {
         },
       ],
     };
+    vi.useFakeTimers();
     setup({config});
     typeQuery('fic');
-    expect(await settledNames("More Shelves matching 'fic'")).toEqual([
+    await passSourceHold();
+    expect(resultNames()).toEqual([
       '"fic"',
       'Mood is any of Fiction',
       'Mood is any of Fictional Worlds',
@@ -5500,30 +5565,26 @@ describe('PowerSearch value-only matches in the sheet (FR18, FR30)', () => {
 
     // A string search source's typeahead holds the text and searches it.
     fireEvent.change(search(), {target: {value: 'fic'}});
-    await settledNames("More Series matching 'fic'");
+    await passSourceHold();
     tapRow("More Series matching 'fic'");
     expect(sheet()).toHaveAttribute('aria-label', 'Series is');
     const typeahead = within(sheet()).getByRole('combobox');
     expect(typeahead).toHaveValue('fic');
     seriesSearch.mockClear();
     typeahead.focus();
-    await waitFor(() =>
-      expect(seriesSearch).toHaveBeenCalledWith('fic', expect.anything()),
-    );
+    await runPendingTimers();
+    expect(seriesSearch).toHaveBeenCalledWith('fic', expect.anything());
     fireEvent.click(within(sheet()).getByRole('button', {name: 'Cancel'}));
     settleSheets();
 
     // A string_list value's Tokenizer sheet opens on the text.
     fireEvent.change(search(), {target: {value: 'fic'}});
-    await settledNames("More Shelves matching 'fic'");
+    await passSourceHold();
     tapRow("More Shelves matching 'fic'");
     expect(sheet()).toHaveAttribute('aria-label', 'Shelves has any of');
     fireEvent.click(within(sheet()).getByRole('button', {name: /^Shelves/}));
-    await waitFor(() =>
-      expect(within(sheet()).getByLabelText('Search Shelves')).toHaveValue(
-        'fic',
-      ),
-    );
+    await act(async () => {});
+    expect(within(sheet()).getByLabelText('Search Shelves')).toHaveValue('fic');
   });
 
   it('lists no value row without a content-search field', () => {
@@ -5976,6 +6037,29 @@ describe('PowerSearch sheet value types (FR17)', () => {
           field: 'color',
           operator: 'is',
           value: {type: 'custom', value: 'teal'},
+        },
+      ],
+      'add',
+      0,
+    );
+  });
+
+  it("custom: the editor's onSave stages the value, and Done applies it", () => {
+    const {onChange} = setupValues();
+    openAddFlow();
+    tapRow('Color');
+    const editor = within(sheet()).getByLabelText('Color editor');
+    fireEvent.change(editor, {target: {value: 'teal'}});
+    fireEvent.keyDown(editor, {key: 'Enter'});
+    expect(onChange).not.toHaveBeenCalled();
+    addFilter();
+    done();
+    expect(onChange).toHaveBeenCalledWith(
+      [
+        {
+          field: 'color',
+          operator: 'is',
+          value: {type: 'custom', value: 'TEAL'},
         },
       ],
       'add',

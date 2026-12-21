@@ -333,6 +333,8 @@ const GESTURE_USERS = new Set([
   'CommandPalette',
   'ContextMenu',
   'DateInput',
+  // DateRangeInput: its touch sheet is a BottomSheet, which holds the page.
+  'DateRangeInput',
   'Dialog',
   'Drawer',
   'DropdownMenu',
@@ -556,6 +558,19 @@ export const Holder = holdInput;
     for (const bytes of outputsOf([holder])) {
       expect(bytesOf(bytes)).toEqual([]);
     }
+  });
+
+  it('leaves the selection lock out of what DropdownMenu loads at once: the keyboard height reads only the caret query', () => {
+    const menu = entryWith(
+      'Menu.ts',
+      `export {DropdownMenu} from ${JSON.stringify(
+        path.join(CORE_SRC, 'DropdownMenu/DropdownMenu.tsx'),
+      )};
+`,
+    );
+    expect(bytesOf(eagerBytesOf(menu), /utils\/selectionLock\.ts$/)).toEqual(
+      [],
+    );
   });
 
   it('is one copy that two components importing it share', () => {
