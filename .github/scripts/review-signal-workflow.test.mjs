@@ -80,6 +80,9 @@ async function runSignal({
   // Errors the comment read and the comment create throw.
   listCommentsError = null,
   createCommentError = null,
+  // The compare diff text, and each file's bytes at the base and the head.
+  diff = '',
+  sources = {},
   // The spec-owner job's decision for a PR that changes no spec record.
   specStatuses = [
     {
@@ -93,8 +96,8 @@ async function runSignal({
   const pr = {
     number: 42,
     user: author,
-    base: {sha: baseSha, ref: 'main'},
-    head: {sha: HEAD, ref: 'feature'},
+    base: {sha: baseSha, ref: 'main', repo: {full_name: 'meta/astryx'}},
+    head: {sha: HEAD, ref: 'feature', repo: {full_name: 'meta/astryx'}},
     changed_files: changedFiles,
     draft,
     labels: [{name: 'needs:code-review'}, {name: 'community'}],
@@ -123,6 +126,11 @@ async function runSignal({
       if (ref !== WORKFLOW_SHA || helperMissing) {
         throw Object.assign(new Error('Not Found'), {status: 404});
       }
+    } else if (sources[filePath] && (ref === baseSha || ref === HEAD)) {
+      const text = sources[filePath][ref === baseSha ? 'base' : 'head'];
+      return {
+        data: {type: 'file', content: Buffer.from(text).toString('base64')},
+      };
     } else if (
       filePath !== '.github/scripts/lib/classify-visual.js' ||
       ref !== baseSha
@@ -140,7 +148,7 @@ async function runSignal({
   });
   const github = {
     paginate: async (method, options) => (await method(options)).data,
-    request: vi.fn(async () => ({data: ''})),
+    request: vi.fn(async () => ({data: diff})),
     graphql: mutations.graphql,
     rest: {
       pulls: {
@@ -851,9 +859,38 @@ describe('review-signal appearance-only contract', () => {
       "codeReasons.length === 1 && codeReasons[0] === 'core visual change'",
     );
     expect(workflow).toContain(
-      'authorIsDesign && appearanceOnly && onlyCoreVisualChange',
+      'authorIsDesign && appearanceOnly && tokenOnly && onlyCoreVisualChange',
     );
     expect(workflow).toContain('!designOwnerAppearanceSelfServe');
+  });
+
+  it("limits a design owner's self-serve to token picks, failing closed on an older classifier", () => {
+    expect(workflow).toContain(
+      'const tokenOnly = visualClassification?.tokenOnly === true',
+    );
+  });
+
+  it('never self-serves a semantic token definition', () => {
+    expect(workflow).toContain(
+      "codeReasons.unshift('semantic token definition')",
+    );
+    expect(workflow).toContain("'packages/core/src/theme/tokens.stylex.ts'");
+    expect(workflow).toContain(
+      "'packages/core/src/theme/dataTokens.stylex.ts'",
+    );
+    expect(workflow).toContain(
+      'visualClassification?.semanticTokenDefinition === true',
+    );
+    // A second code reason ends the self-serve: only "core visual change"
+    // alone may self-serve.
+    const reason = workflow.indexOf(
+      "codeReasons.unshift('semantic token definition')",
+    );
+    const narrow = workflow.indexOf(
+      "codeReasons.length === 1 && codeReasons[0] === 'core visual change'",
+    );
+    expect(reason).toBeGreaterThan(-1);
+    expect(narrow).toBeGreaterThan(reason);
   });
 
   it('keeps contributors and classifier failures on the engineering gate', () => {
@@ -868,6 +905,164 @@ describe('review-signal appearance-only contract', () => {
     expect(workflow).toContain('let visualClassification = null');
     expect(workflow).toContain(
       'Content-based visual classification failed closed',
+    );
+  });
+});
+
+describe("a design owner's Core token picks and token defaults (Cindy, 2026-12-21)", () => {
+  const APP = 'review-app[bot]';
+  const designer = {login: 'designer', type: 'User'};
+  const appApproval = {
+    user: {login: APP, type: 'Bot'},
+    state: 'APPROVED',
+    commit_id: HEAD,
+    submitted_at: REVIEWED_AT,
+  };
+  const engineerApproval = {
+    user: {login: 'engineer', type: 'User'},
+    state: 'APPROVED',
+    commit_id: HEAD,
+    submitted_at: REVIEWED_AT,
+  };
+  // One modified file whose base lines [from, from + count) become `lines`.
+  function changeFile(file, baseLines, from, count, lines) {
+    const headLines = [
+      ...baseLines.slice(0, from),
+      ...lines,
+      ...baseLines.slice(from + count),
+    ];
+    return {
+      files: [{filename: file, status: 'modified'}],
+      sources: {
+        [file]: {base: baseLines.join('\n'), head: headLines.join('\n')},
+      },
+      diff: [
+        `diff --git a/${file} b/${file}`,
+        'index 1111111..2222222 100644',
+        `--- a/${file}`,
+        `+++ b/${file}`,
+        `@@ -1,${baseLines.length} +1,${headLines.length} @@`,
+        ...baseLines.slice(0, from).map(line => ` ${line}`),
+        ...baseLines.slice(from, from + count).map(line => `-${line}`),
+        ...lines.map(line => `+${line}`),
+        ...baseLines.slice(from + count).map(line => ` ${line}`),
+      ].join('\n'),
+    };
+  }
+  const stylexFile = 'packages/core/src/Text/Text.stylex.ts';
+  const stylexLines = [
+    "import * as stylex from '@stylexjs/stylex';",
+    "import {colorVars} from '../theme/tokens.stylex';",
+    'export const styles = stylex.create({',
+    '  secondary: {',
+    '    color: colorVars.textSecondary,',
+    '  },',
+    '});',
+  ];
+  const tokenFile = 'packages/core/src/theme/tokens.stylex.ts';
+  const tokenLines = [
+    "import * as stylex from '@stylexjs/stylex';",
+    'export const colorDefaults = {',
+    "  '--color-accent': 'light-dark(#0064E0, #0171E3)',",
+    "  '--color-on-accent': 'light-dark(#FFFFFF, #FFFFFF)',",
+    '} as const;',
+    'export const colorVars = stylex.defineVars(colorDefaults);',
+  ];
+  const lastGate = mutations =>
+    mutations.createCommitStatus.mock.calls
+      .map(([input]) => input)
+      .filter(input => input.context === 'review-required')
+      .at(-1);
+  const run = (change, extra = {}) =>
+    runSignal({
+      eventName: 'pull_request_target',
+      action: 'synchronize',
+      author: designer,
+      reviewApp: APP,
+      ...change,
+      ...extra,
+    });
+
+  it('(a) self-serves a swap of one safe token for another', async () => {
+    const {mutations} = await run(
+      changeFile(stylexFile, stylexLines, 4, 1, [
+        '    color: colorVars.textTertiary,',
+      ]),
+    );
+    expect(lastGate(mutations).state).toBe('success');
+  });
+
+  it.each([["'#666'"], ['12px']])(
+    '(b) does not self-serve the same swap to the raw value %s',
+    async value => {
+      const {mutations} = await run(
+        changeFile(stylexFile, stylexLines, 4, 1, [`    color: ${value},`]),
+      );
+      expect(lastGate(mutations).state).toBe('pending');
+      expect(lastGate(mutations).description).toContain('core visual change');
+    },
+  );
+
+  it("self-serves a raw value's move to a token, and not the move back", async () => {
+    const rawLines = [...stylexLines];
+    rawLines[4] = "    color: '#666',";
+    const toToken = await run(
+      changeFile(stylexFile, rawLines, 4, 1, [
+        '    color: colorVars.textSecondary,',
+      ]),
+    );
+    expect(lastGate(toToken.mutations).state).toBe('success');
+    const toRaw = await run(
+      changeFile(stylexFile, stylexLines, 4, 1, ["    color: '#666',"]),
+    );
+    expect(lastGate(toRaw.mutations).state).toBe('pending');
+  });
+
+  it('(c) keeps a new token key for an engineering owner, even after the app approves', async () => {
+    const change = changeFile(tokenFile, tokenLines, 4, 0, [
+      "  '--color-accent-strong': 'light-dark(#004BB5, #3D8BFF)',",
+    ]);
+    const withApp = await run(change, {reviews: [appApproval]});
+    expect(lastGate(withApp.mutations).state).toBe('pending');
+    expect(lastGate(withApp.mutations).description).toContain(
+      'Waiting on code review: semantic token definition',
+    );
+    const withEngineer = await run(change, {
+      reviews: [appApproval, engineerApproval],
+    });
+    expect(lastGate(withEngineer.mutations).state).toBe('success');
+  });
+
+  it("clears a default value change of an existing key with the app's exact-head approval", async () => {
+    const change = changeFile(tokenFile, tokenLines, 2, 1, [
+      "  '--color-accent': 'light-dark(#0055CC, #0171E3)',",
+    ]);
+    const withApp = await run(change, {reviews: [appApproval]});
+    expect(lastGate(withApp.mutations).state).toBe('success');
+    const without = await run(change);
+    expect(lastGate(without.mutations).state).toBe('pending');
+    expect(lastGate(without.mutations).description).not.toContain(
+      'semantic token definition',
+    );
+  });
+
+  it('(e) leaves an engineering owner and a contributor where they were', async () => {
+    const newKey = changeFile(tokenFile, tokenLines, 4, 0, [
+      "  '--color-accent-strong': 'light-dark(#004BB5, #3D8BFF)',",
+    ]);
+    const engineer = await run(newKey, {
+      author: {login: 'engineer', type: 'User'},
+    });
+    expect(lastGate(engineer.mutations).state).toBe('success');
+    const swap = changeFile(stylexFile, stylexLines, 4, 1, [
+      '    color: colorVars.textTertiary,',
+    ]);
+    const contributor = await run(swap, {
+      author: {login: 'contributor', type: 'User'},
+    });
+    expect(lastGate(contributor.mutations).state).toBe('pending');
+    expect(lastGate(contributor.mutations).description).toContain(
+      'community contribution',
     );
   });
 });

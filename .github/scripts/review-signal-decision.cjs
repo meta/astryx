@@ -119,6 +119,38 @@ async function readHeadPushedAt({github, owner, repo, sha}) {
  * change in React Native lab, touchesReactNativeLab): the review app's verdict
  * then has no effect.
  */
+/**
+ * The review app's latest verdict on a head: APPROVED, CHANGES_REQUESTED or
+ * DISMISSED from a review by the app's Bot account that names the head and
+ * was submitted at or after `headPushedAt` (readHeadPushedAt), or null. A
+ * later request for changes or a dismissal replaces an approval, and a new
+ * head drops it.
+ * @returns {string | null}
+ */
+function latestReviewAppState({reviews, headSha, headPushedAt, reviewApp}) {
+  const app = normalizeReviewApp(reviewApp);
+  const pushedAt = Date.parse(headPushedAt ?? '');
+  if (!app || !Number.isFinite(pushedAt)) return null;
+  let state = null;
+  for (const review of reviews) {
+    if (
+      review.user?.login?.toLowerCase() !== app ||
+      // Only the app itself can author a review under its `[bot]` login, but
+      // also require GitHub's Bot account type so a lookalike never counts.
+      review.user?.type !== 'Bot' ||
+      review.commit_id !== headSha ||
+      // A review submitted before the head was pushed is a re-bound review
+      // of an older head.
+      !(Date.parse(review.submitted_at ?? '') >= pushedAt) ||
+      !['APPROVED', 'CHANGES_REQUESTED', 'DISMISSED'].includes(review.state)
+    ) {
+      continue;
+    }
+    state = review.state;
+  }
+  return state;
+}
+
 function resolveReviewApprovals({
   reviews,
   headSha,
@@ -147,14 +179,10 @@ function resolveReviewApprovals({
     ) {
       continue;
     }
-    if (app && login === app) {
-      // Only the app itself can author a review under its `[bot]` login, but
-      // also require GitHub's Bot account type so a lookalike never counts.
-      if (review.user?.type === 'Bot') appState = review.state;
-      continue;
-    }
+    if (app && login === app) continue;
     latestByUser.set(login, review.state);
   }
+  appState = latestReviewAppState({reviews, headSha, headPushedAt, reviewApp});
 
   let ownerApproved = false;
   let designApproved = false;
@@ -534,6 +562,23 @@ function readCodeGate(statuses, {latest = true} = {}) {
   };
 }
 
+/** The code reason only an engineering owner's approval clears. */
+const SEMANTIC_TOKEN_REASON = 'semantic token definition';
+
+/**
+ * Whether review-signal's newest code gate on a head waits for a semantic token
+ * definition, which only an engineering owner clears: review-clear reads it to
+ * keep the review app's approval from clearing that gate.
+ */
+function gateWaitsForEngineering(statuses) {
+  const code = readCodeGate(statuses, {latest: false});
+  return Boolean(
+    code?.gated &&
+    (code.description ?? '').startsWith(CODE_WAITING_PREFIX) &&
+    code.description.includes(SEMANTIC_TOKEN_REASON),
+  );
+}
+
 /** The one review gate: code review leads; success needs both; never red. */
 function composeReviewGate({codeGated, codeDescription, spec}) {
   if (codeGated) {
@@ -573,14 +618,17 @@ module.exports = {
   SPEC_TOO_LARGE_TEXT,
   SPEC_WAITING_TEXT,
   OWNER_CLEARED_TEXT,
+  SEMANTIC_TOKEN_REASON,
   TRAINER_WAITING_TEXT,
   classifyReviewSignalPaths,
   composeReviewGate,
+  gateWaitsForEngineering,
   readCodeGate,
   readSpecGate,
   hasWritePermission,
   isReactNativeLabPath,
   isSafeSpace,
+  latestReviewAppState,
   needsTrainerPass,
   normalizeReviewApp,
   ownerRemovedLabelAtHead,

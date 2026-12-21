@@ -7,16 +7,30 @@ neutral yellow "waiting" signal, not a red failure).
 
 ## TL;DR
 
-| Author                            | High-risk code                                  | Design-affecting change                    | Everything else   |
-| --------------------------------- | ----------------------------------------------- | ------------------------------------------ | ----------------- |
-| **Eng owner** (`ENGOWNERS`)       | self-serve                                      | advisory label only                        | self-serve        |
-| **Design owner** (`DESIGNOWNERS`) | needs code review                               | self-serve                                 | self-serve        |
-| **Contributor** (anyone else)     | needs code review                               | needs code review + design label           | needs code review |
-| **Bot** (Dependabot, etc.)        | exempt (in React Native lab: needs code review) | exempt (in React Native lab: design label) | exempt            |
-| **The review app** (`REVIEW_APP`) | trainer pass                                    | trainer pass                               | trainer pass      |
+| Author                            | High-risk code                                          | Design-affecting change                    | Everything else   |
+| --------------------------------- | ------------------------------------------------------- | ------------------------------------------ | ----------------- |
+| **Eng owner** (`ENGOWNERS`)       | self-serve                                              | advisory label only                        | self-serve        |
+| **Design owner** (`DESIGNOWNERS`) | needs code review, except Core token picks (self-serve) | self-serve                                 | self-serve        |
+| **Contributor** (anyone else)     | needs code review                                       | needs code review + design label           | needs code review |
+| **Bot** (Dependabot, etc.)        | exempt (in React Native lab: needs code review)         | exempt (in React Native lab: design label) | exempt            |
+| **The review app** (`REVIEW_APP`) | trainer pass                                            | trainer pass                               | trainer pass      |
 
 - **The review app's own pull requests** need a trainer pass: an engineering
   owner's approval of the exact head. The app cannot approve its own work.
+- **A design owner's Core token picks self-serve.** When a design owner's only
+  code change is in existing Core style objects, and every changed style value
+  is a token from the safe token groups or a CSS keyword (`none`, `inherit`,
+  `initial`, `unset`, `transparent`, `currentColor`), the code half passes
+  without a review. A raw length, color or radius (`12px`, `'#fff'`,
+  `rgb(…)`, `0.5rem`) needs code review. A change to the semantic token
+  definitions (`packages/core/src/theme/tokens.stylex.ts`,
+  `theme/dataTokens.stylex.ts`, or a `defineVars`, `defineConsts` or
+  `createTheme` call under `packages/core/src`) needs an engineering owner's
+  approval; the review app's does not clear it. One exception keeps each
+  token's meaning: new values for existing keys of a `*Defaults` object, with
+  the same keys and no such call touched, clear with the review app's
+  approval of the exact head, like any other Core change by a write-access
+  author (`spec:AST-030` DEC-35).
 - **Code review is the only hard gate.** It shows up as the `review-required`
   status: `pending` (🟡, blocks the merge) or `success` (🟢).
 - **Design review is advisory** — it labels the PR and requests design owners,
@@ -54,7 +68,12 @@ family, design, or system spec needs a spec owner's approval of its content
 (`architecture:knowledge-contracts` DEC-14), which `review-required` carries
 after code review: `pending`, never red, with `⏳ Waiting for human spec
 approval: …` naming who can approve. ENGOWNERS approve every record kind;
-design and theme records also accept DESIGNOWNERS. Approve with
+design and theme records also accept DESIGNOWNERS. A design owner approves
+their own pull request's design and theme records with their own
+`/approve-spec <full-sha>` comment; it never approves another record kind
+(`architecture:knowledge-contracts` DEC-14, DEC-30). The review app's approval
+never approves a record. An author's own approving review never counts.
+Approve with
 `/approve-spec <full-sha>` at the start of a comment (the trigger matches the
 raw body) or a non-author review; `/revoke-spec` withdraws. The gate's details
 give the command to copy and why an approval no longer counts; it posts no

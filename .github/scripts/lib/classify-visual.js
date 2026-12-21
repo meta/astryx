@@ -10,7 +10,8 @@
  *   classify-visual-pr.js for calibration.
  * @input Unified diff text (git diff <base>...<head>)
  * @output classifyVisualDiff: { score, bucket, signals, styleSurfacePaths, evidence,
- *   appearanceOnly, appearanceReasons }; styleContextPaths: the file
+ *   appearanceOnly, appearanceReasons, tokenOnly, tokenReasons,
+ *   semanticTokenDefinition, tokenDefaultsOnly }; styleContextPaths: the file
  *   revisions the style-context test needs; styleContextLines
  *
  * SYNC: review-signal.yml loads this file with new Function(module, exports,
@@ -428,6 +429,68 @@ function isSafeStyleValue(value) {
     /^([A-Za-z_$][\w$]*Vars)(?:(?:\.[A-Za-z_$][\w$]*)|(?:\[['"][^'"\r\n]+['"]\]))+$/,
   );
   return token !== null && SAFE_STYLE_TOKEN_ROOTS.has(token[1]);
+}
+
+// CSS-wide keywords a design owner may pick in place of a token.
+const STYLE_KEYWORDS = new Set([
+  'none',
+  'inherit',
+  'initial',
+  'unset',
+  'transparent',
+  'currentColor',
+]);
+
+// A token pick: a reference whose root is in SAFE_STYLE_TOKEN_ROOTS, or a CSS
+// keyword. A raw length, color or radius is a design value of its own, not a
+// pick, so it is not one even where isSafeStyleValue accepts it.
+function isTokenStyleValue(value) {
+  const trimmed = value.replace(/,\s*$/, '').trim();
+  const keyword = trimmed.match(/^(['"])([A-Za-z]+)\1$/)?.[2] ?? trimmed;
+  if (STYLE_KEYWORDS.has(keyword)) return true;
+  const token = trimmed.match(
+    /^([A-Za-z_$][\w$]*Vars)(?:(?:\.[A-Za-z_$][\w$]*)|(?:\[['"][^'"\r\n]+['"]\]))+$/,
+  );
+  return token !== null && SAFE_STYLE_TOKEN_ROOTS.has(token[1]);
+}
+
+function isTokenStyleDeclarationLine(content) {
+  const match = content.match(/^[a-zA-Z][a-zA-Z0-9]*\s*:\s*(.+)$/);
+  return match !== null && isTokenStyleValue(match[1]);
+}
+
+// A call that defines the semantic tokens or a theme of them. A Core file that
+// makes one is never a design owner's self-serve change.
+const TOKEN_DEFINITION_CALL =
+  /\b(?:stylex\.)?(?:defineVars|defineConsts|createTheme)\s*\(/;
+
+// In a file that defines tokens, the lines a default value may change on: a
+// `key: value` line, a `key:` line whose value follows, or a value line alone.
+const DEFAULT_KEY_LINE = /^(['"]?)([A-Za-z_$-][\w$-]*)\1\s*:\s*(.*?)\s*$/;
+const DEFAULT_VALUE_LINE = /^(['"])(?:\\.|(?!\1).)*\1,?$/;
+
+// The 1-based numbers of the lines inside each `const <name>Defaults = {`
+// object of a source, its opening and closing lines left out.
+function defaultsObjectLines(source) {
+  const lines = source.split(/\r?\n/);
+  const inside = new Set();
+  const opener =
+    /^\s*(?:export\s+)?const\s+[A-Za-z_$][\w$]*Defaults\s*(?::[^=]+)?=\s*\{\s*$/;
+  for (let start = 0; start < lines.length; start += 1) {
+    if (!opener.test(lines[start])) continue;
+    const state = {blockComment: false, escaped: false, quote: null};
+    let depth = 0;
+    for (let index = start; index < lines.length; index += 1) {
+      const {code} = scanStylexStructureLine(lines[index], state);
+      for (const character of code) {
+        if (character === '{') depth += 1;
+        if (character === '}') depth -= 1;
+      }
+      if (index > start && depth > 0) inside.add(index + 1);
+      if (depth <= 0) break;
+    }
+  }
+  return inside;
 }
 
 function isSafeStyleDeclarationLine(content, file) {
@@ -1331,6 +1394,10 @@ function advanceBlockComment(content, inside) {
  *   evidence: {cssProperties: Array<{file: string, line: string}>, tokenReferences: Array<{file: string, line: string}>, jsxStructuralChanges: Array<{file: string, line: string}>},
  *   appearanceOnly: boolean,
  *   appearanceReasons: string[],
+ *   tokenOnly: boolean,
+ *   tokenReasons: string[],
+ *   semanticTokenDefinition: boolean,
+ *   tokenDefaultsOnly: boolean,
  * }}
  */
 function classifyVisualDiff(diffText, opts = {}) {
@@ -1358,6 +1425,13 @@ function classifyVisualDiff(diffText, opts = {}) {
   const styleSurfacePaths = [];
   const touchedStyleSurfaces = new Set();
   const appearanceReasons = new Set();
+  const tokenReasons = new Set();
+  let semanticTokenDefinition = false;
+  let sawTokenDefinition = false;
+  // The default keys each side of a token-defining file names on its changed
+  // lines: equal sets mean only values changed.
+  const defaultKeys = {added: [], removed: []};
+  const defaultsCache = new Map();
   const appearancePunctuation = {added: new Map(), removed: new Map()};
   let sawCoreRuntime = false;
   let sawAppearanceDeclaration = false;
@@ -1510,6 +1584,7 @@ function classifyVisualDiff(diffText, opts = {}) {
 
     if (isCoreRuntimeFile(currentFile)) {
       sawCoreRuntime = true;
+      const sideSource = sources[sourcePath]?.[sourceSide];
       const cacheKey = `${sourcePath}\0${sourceSide}`;
       if (!sourceProofCache.has(cacheKey)) {
         sourceProofCache.set(
@@ -1523,6 +1598,41 @@ function classifyVisualDiff(diffText, opts = {}) {
         Number.isInteger(lineNumber) &&
         proof.lines[lineNumber - 1] === rawContent;
       const insideStylex = sourceMatches && proof.stylexLines.has(lineNumber);
+      // A token-defining file changes only default values when every changed
+      // line sits in a `*Defaults` object, names a key or is a value, and both
+      // sides name the same keys. Anything else is a semantic token change.
+      if (
+        TOKEN_DEFINITION_CALL.test(content) ||
+        (typeof sideSource === 'string' &&
+          TOKEN_DEFINITION_CALL.test(sideSource))
+      ) {
+        sawTokenDefinition = true;
+        const cacheKey = `${sourcePath}\0${sourceSide}`;
+        if (!defaultsCache.has(cacheKey)) {
+          defaultsCache.set(
+            cacheKey,
+            typeof sideSource === 'string'
+              ? defaultsObjectLines(sideSource)
+              : null,
+          );
+        }
+        const inside = defaultsCache.get(cacheKey);
+        const keyLine = content.match(DEFAULT_KEY_LINE);
+        if (content === '') {
+          // A blank line moves no value.
+        } else if (
+          !sourceMatches ||
+          inside === null ||
+          !inside.has(lineNumber) ||
+          TOKEN_DEFINITION_CALL.test(content)
+        ) {
+          semanticTokenDefinition = true;
+        } else if (keyLine && !/^[{[]/.test(keyLine[3])) {
+          defaultKeys[side].push(`${currentFile}\0${keyLine[2]}`);
+        } else if (!DEFAULT_VALUE_LINE.test(content)) {
+          semanticTokenDefinition = true;
+        }
+      }
       if (!insideStylex) {
         rejectAppearance(
           'changed line lacks source-backed stylex.create proof',
@@ -1541,6 +1651,11 @@ function classifyVisualDiff(diffText, opts = {}) {
         rejectAppearance('interaction-affecting style property');
       } else if (isSafeStyleDeclarationLine(content, currentFile)) {
         sawAppearanceDeclaration = true;
+        // A removed raw value moves toward a token pick, so only the values
+        // a change adds must be picks.
+        if (side === 'added' && !isTokenStyleDeclarationLine(content)) {
+          tokenReasons.add('raw style value');
+        }
       } else if (isHarmlessStylePunctuation(content)) {
         countPunctuation(side, currentFile, content);
       } else {
@@ -1603,6 +1718,10 @@ function classifyVisualDiff(diffText, opts = {}) {
       }
     }
   }
+  const sortedKeys = side => [...defaultKeys[side]].sort().join('\n');
+  if (sortedKeys('added') !== sortedKeys('removed')) {
+    semanticTokenDefinition = true;
+  }
   if (!sawCoreRuntime) rejectAppearance('no Core runtime change');
   if (!sawAppearanceDeclaration) {
     rejectAppearance('no recognized visual declaration');
@@ -1617,6 +1736,13 @@ function classifyVisualDiff(diffText, opts = {}) {
     evidence,
     appearanceOnly,
     appearanceReasons: [...appearanceReasons],
+    // A token pick is an appearance-only change whose added values are all picks.
+    tokenOnly: appearanceOnly && tokenReasons.size === 0,
+    tokenReasons: [...tokenReasons],
+    semanticTokenDefinition,
+    // Every token-defining change only moves the values of existing default
+    // keys (proven from both sides' source).
+    tokenDefaultsOnly: sawTokenDefinition && !semanticTokenDefinition,
   };
 }
 

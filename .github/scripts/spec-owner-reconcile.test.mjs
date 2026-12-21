@@ -181,6 +181,12 @@ function createHarness({
   const github = {
     paginate: async (method, options) => (await method(options)).data,
     rest: {
+      // The head's first check suite: when it was pushed.
+      checks: {
+        listSuitesForRef: async () => ({
+          data: {check_suites: [{created_at: '2026-08-30T09:30:00Z'}]},
+        }),
+      },
       pulls: {
         get: methods.getPull,
         listFiles: methods.listFiles,
@@ -230,6 +236,10 @@ function createHarness({
           data: {files: filesAt[basehead.split('...')[1]] ?? files},
         }),
         listCommitStatusesForRef: methods.listStatuses,
+        // The head was committed, then pushed (its first check suite).
+        getCommit: async () => ({
+          data: {commit: {committer: {date: '2026-08-30T09:00:00Z'}}},
+        }),
         createCommitStatus: async input => {
           onCreateStatus?.(input, state);
           state.reads.push(`status:${input.context}:${input.state}`);
@@ -2310,5 +2320,88 @@ describe('the spec change summary', () => {
     expect(
       summarizeSpecTextChange([{path: 'a/spec.md', before: 'x', after: 'x'}]),
     ).toBeNull();
+  });
+});
+
+describe("an author's own /approve-spec (DEC-14, DEC-30)", () => {
+  const APP = 'astracat-bot[bot]';
+  const ownCommand = login => ({
+    user: {login},
+    body: `/approve-spec ${head}`,
+    created_at: '2026-08-30T10:05:00Z',
+  });
+  async function reconcile(harness, author) {
+    await reconcileSpecOwnerGate({
+      github: harness.github,
+      context: context({runId: 100n, author}),
+      core: harness.core,
+      workspace,
+      env: {...env, REVIEW_APP: APP},
+    });
+  }
+
+  it("(a) a design owner's own command approves their design record", async () => {
+    const harness = createDesignHarness({comments: [ownCommand('ernestt')]});
+    await reconcile(harness, 'ernestt');
+
+    expect(latestGateStatus(harness.state).state).toBe('success');
+  });
+
+  it("a design owner's own command does not approve their architecture record (the spec group)", async () => {
+    const harness = createHarness({
+      author: 'ernestt',
+      comments: [ownCommand('ernestt')],
+    });
+    await reconcile(harness, 'ernestt');
+
+    expect(latestGateStatus(harness.state)).toMatchObject({
+      state: 'pending',
+      description: 'Mirrors review-required · spec waiting (eng)',
+    });
+  });
+
+  it("(b) an engineering owner's own command approves their architecture record, as DEC-14 says today", async () => {
+    const harness = createHarness({
+      author: 'imdreamrunner',
+      comments: [ownCommand('imdreamrunner')],
+    });
+    await reconcile(harness, 'imdreamrunner');
+
+    expect(latestGateStatus(harness.state).state).toBe('success');
+  });
+
+  it("an author's own approving review never counts", async () => {
+    const harness = createDesignHarness({
+      reviews: [
+        {
+          user: {login: 'ernestt'},
+          state: 'APPROVED',
+          commit_id: head,
+          submitted_at: '2026-08-30T10:00:00Z',
+        },
+      ],
+    });
+    await reconcile(harness, 'ernestt');
+
+    expect(latestGateStatus(harness.state).state).toBe('pending');
+  });
+
+  it("the review app's approval never approves a record, a design owner's design record included", async () => {
+    const harness = createDesignHarness({
+      reviews: [
+        {
+          user: {login: APP, type: 'Bot'},
+          state: 'APPROVED',
+          commit_id: head,
+          submitted_at: '2026-08-30T10:00:00Z',
+        },
+      ],
+    });
+    await reconcile(harness, 'ernestt');
+
+    expect(latestGateStatus(harness.state)).toMatchObject({
+      state: 'pending',
+      description: 'Mirrors review-required · spec waiting (design)',
+    });
   });
 });

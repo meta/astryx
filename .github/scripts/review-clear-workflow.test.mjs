@@ -867,6 +867,59 @@ describe('review-clear: only an engineering owner clears a change in React Nativ
   });
 });
 
+describe('review-clear: only an engineering owner clears a semantic token definition', () => {
+  const tokenGate = gateStatus(
+    'pending',
+    'Waiting on code review: semantic token definition, core change',
+  );
+
+  it("does not clear the gate on the review app's approval", async () => {
+    const h = harness([appReview('APPROVED')], {
+      reviewApp: APP,
+      statuses: [tokenGate],
+    });
+
+    await run(h);
+
+    expect(mutations(h.calls)).toEqual([]);
+  });
+
+  it("clears it on an engineering owner's exact-head approval", async () => {
+    const h = harness([appReview('APPROVED'), review('APPROVED')], {
+      reviewApp: APP,
+      statuses: [tokenGate],
+    });
+
+    await run(h);
+
+    expect(h.calls).toContainEqual(
+      expect.objectContaining({
+        type: 'status',
+        input: expect.objectContaining({
+          state: 'success',
+          description: 'Cleared by code-owner approval.',
+        }),
+      }),
+    );
+  });
+
+  it("still clears an ordinary Core change on the app's approval", async () => {
+    const h = harness([appReview('APPROVED')], {reviewApp: APP});
+
+    await run(h);
+
+    expect(h.calls).toContainEqual(
+      expect.objectContaining({
+        type: 'status',
+        input: expect.objectContaining({
+          state: 'success',
+          description: APP_CLEARED,
+        }),
+      }),
+    );
+  });
+});
+
 describe("review-clear re-gates a trainer pass on the review app's own pull request (spec:AST-030 FR15)", () => {
   it.each([
     ['a request for changes', 'CHANGES_REQUESTED'],
