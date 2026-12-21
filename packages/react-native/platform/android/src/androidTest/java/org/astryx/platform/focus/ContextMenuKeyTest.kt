@@ -5,7 +5,7 @@
 // installs it (it takes the keys no view handled, ContextMenuKey among them). The control's accessibility delegate stands in for React Native's: it lists the named
 // action under a custom id and, when the action runs, mounts a menu with two rows in a layer above the screen (as the
 // drawn ContextMenu does, inside a layer host that is always mounted, as a LayerProvider's is). The key's down runs the action, the menu's first row takes the keyboard focus, and when
-// the menu closes the control has the focus again. Runs on an emulator: `:astryxdesign_react-native:connectedDebugAndroidTest`,
+// the menu closes the control has the focus again. While it is open, Up, Down, Tab and Shift+Tab at its ends wrap inside it. Runs on an emulator: `:astryxdesign_react-native:connectedDebugAndroidTest`,
 // or the test APK through `am instrument`.
 package org.astryx.platform.focus
 
@@ -337,6 +337,39 @@ internal class ContextMenuKeyTest {
     closeMenu()
     SystemClock.sleep(200)
     assertSame("the focus stays on the control the person moved to", before, focused())
+  }
+
+  @Test
+  fun upAndDownAtTheMenusEndsWrapInsideTheOpenMenu() {
+    focusBubble()
+    press(KeyEvent.KEYCODE_MENU)
+    val first = firstMenuRow()
+    waitForFocus(first, "the menu's first row has the focus")
+    val last = menuRows.last()
+    // Up on the first row: the screen's last control is above the menu, and the window would move the focus there.
+    press(KeyEvent.KEYCODE_DPAD_UP)
+    assertSame("Up on the first row goes to the last row, in the open menu", last, focused())
+    press(KeyEvent.KEYCODE_DPAD_DOWN)
+    assertSame("Down on the last row goes to the first row", first, focused())
+    press(KeyEvent.KEYCODE_DPAD_DOWN)
+    assertSame("Down inside the menu is the window's own move", last, focused())
+    closeMenu()
+    waitForFocus(bubble, "the bubble has the focus back after the menu closed")
+  }
+
+  @Test
+  fun tabAndShiftTabAtTheMenusEndsWrapInsideTheOpenMenu() {
+    focusBubble()
+    press(KeyEvent.KEYCODE_MENU)
+    val first = firstMenuRow()
+    waitForFocus(first, "the menu's first row has the focus")
+    val last = menuRows.last()
+    press(KeyEvent.KEYCODE_TAB, KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON)
+    assertSame("Shift+Tab on the first row goes to the last row", last, focused())
+    press(KeyEvent.KEYCODE_TAB)
+    assertSame("Tab on the last row goes to the first row", first, focused())
+    closeMenu()
+    waitForFocus(bubble, "the bubble has the focus back after the menu closed")
   }
 
   @Test

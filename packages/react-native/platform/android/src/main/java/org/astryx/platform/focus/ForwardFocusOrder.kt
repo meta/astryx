@@ -78,7 +78,9 @@ internal object ForwardFocusOrder {
           val hold = TabHold()
           val listener =
               ViewCompat.OnUnhandledKeyEventListenerCompat { view, event ->
-                ((view as? ViewGroup)?.let { onUnhandledKey(it, event, inScope, hold) } ?: false) || menuKeys.handle(view, event)
+                menuKeys.keepInMenu(view, event) ||
+                    ((view as? ViewGroup)?.let { onUnhandledKey(it, event, inScope, hold) } ?: false) ||
+                    menuKeys.handle(view, event)
               }
           ViewCompat.addOnUnhandledKeyEventListener(root, listener)
           Installed(listener)

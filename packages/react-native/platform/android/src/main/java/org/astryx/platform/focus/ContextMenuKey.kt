@@ -22,6 +22,12 @@
 // back path the menu already listens to, and so does Escape where Escape reaches that path: in the generated shell's
 // activity (AstryxDialogBack.MainWindowEscape) and in a Modal's window (AstryxDialogBack).
 //
+// Keys inside the open menu: Up on its first row and Down on its last move the focus to the other end, as the web menu's
+// arrow keys wrap; Tab on its last row and Shift+Tab on its first wrap the same way, so the focus stays in the open menu
+// (the web menu without a header or footer closes on Tab instead; here Back and Escape close it). Without this the
+// window's focus search left the menu for the screen under it while the menu stayed open. A move that stays in the menu
+// is the window's own; Left and Right are left to the menu (a sub-menu).
+//
 // Installed with ForwardFocusOrder's listener: one per window that holds a stack screen, for the keys no view in the
 // window handled, so a Menu key or Shift+F10 that a control (a text field) handles stays with that control. Emulator
 // evidence only.
@@ -89,6 +95,33 @@ internal object ContextMenuKey {
     /** The down time of the press that opened a menu here (its release is consumed); NONE when there is none. */
     private var openedAt = NONE
 
+    /** The down time of an arrow or Tab press this kept in the open menu (its later events are consumed); NONE if none. */
+    private var keptAt = NONE
+
+    /**
+     * An arrow or Tab press with the focus in the open menu whose next focus lies outside it: the focus moves to the
+     * menu's other end instead (see the file comment). True when it is consumed. Runs before the window's other key
+     * handling (ForwardFocusOrder's Tab order), which would otherwise move the focus out first.
+     */
+    fun keepInMenu(root: View, event: KeyEvent): Boolean {
+      val direction = menuDirection(event)
+      if (direction == 0) return false
+      if (keptAt != NONE && event.downTime == keptAt && event.action == KeyEvent.ACTION_UP) {
+        keptAt = NONE
+        return true
+      }
+      if (event.action != KeyEvent.ACTION_DOWN) return false
+      val open = openMenus[root]?.takeIf { it.isOpen() } ?: return false
+      val focused = root.findFocus() ?: return false
+      if (!open.holds(focused)) return false
+      val next = focused.focusSearch(direction)
+      if (next != null && open.holds(next)) return false
+      val end = open.otherEnd(focused, direction) ?: return false
+      keptAt = event.downTime
+      if (end !== focused) end.requestFocus(direction)
+      return true
+    }
+
     /** A key that reached [root]'s window with no view handling it; true when it is consumed. */
     fun handle(root: View, event: KeyEvent): Boolean {
       if (event.action == KeyEvent.ACTION_UP && openedAt != NONE && event.downTime == openedAt && isContextKeyCode(event.keyCode)) {
@@ -107,7 +140,23 @@ internal object ContextMenuKey {
 
   private const val NONE = Long.MIN_VALUE
 
+  /** The focus direction of an Up, Down, Tab or Shift+Tab press with no other modifier; 0 for any other key. */
+  private fun menuDirection(event: KeyEvent): Int =
+      when {
+        event.keyCode == KeyEvent.KEYCODE_DPAD_UP && event.hasNoModifiers() -> View.FOCUS_UP
+        event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN && event.hasNoModifiers() -> View.FOCUS_DOWN
+        event.keyCode == KeyEvent.KEYCODE_TAB && event.hasNoModifiers() -> View.FOCUS_FORWARD
+        event.keyCode == KeyEvent.KEYCODE_TAB && event.hasModifiers(KeyEvent.META_SHIFT_ON) -> View.FOCUS_BACKWARD
+        else -> 0
+      }
+
   private fun isContextKeyCode(keyCode: Int): Boolean = keyCode == KeyEvent.KEYCODE_MENU || keyCode == KeyEvent.KEYCODE_F10
+
+  /**
+   * The open key-opened menu of each window, by its root view: from the menu's first row until it closes (the hand-off
+   * stops). The window key state holds no view; this map holds its keys weakly.
+   */
+  private val openMenus = java.util.WeakHashMap<View, FocusHandOff>()
 
   /** Runs [target]'s `showMenu` action through its accessibility delegate, then hands the focus to the menu. */
   fun open(target: View) {
@@ -179,6 +228,7 @@ internal object ContextMenuKey {
       if (!first.requestFocus()) return
       lastInMenu = WeakReference(first)
       root.viewTreeObserver.addOnGlobalFocusChangeListener(this)
+      openMenus[root] = this
     }
 
     /**
@@ -217,6 +267,22 @@ internal object ContextMenuKey {
     }
 
     private fun shown(view: View) = view.isAttachedToWindow && view.isShown
+
+    /** Whether the menu has drawn and a layer of it is on screen. */
+    fun isOpen(): Boolean = layers.any { shown(it) }
+
+    /** Whether [view] is in a layer of the open menu. */
+    fun holds(view: View): Boolean = layers.any { isInside(view, it) }
+
+    /**
+     * The row at the other end of [focused]'s layer for a move in [direction]: its first row for Down and Tab, its last
+     * for Up and Shift+Tab (rows on screen, in the window's focus order; a scroll container is not a row).
+     */
+    fun otherEnd(focused: View, direction: Int): View? {
+      val layer = layers.firstOrNull { isInside(focused, it) } ?: return null
+      val rows = layer.getFocusables(View.FOCUS_FORWARD).filter { it.isShown && it !is ScrollView && it !is HorizontalScrollView }
+      return if (direction == View.FOCUS_DOWN || direction == View.FOCUS_FORWARD) rows.firstOrNull() else rows.lastOrNull()
+    }
 
     override fun onGlobalFocusChanged(oldFocus: View?, newFocus: View?) {
       if (layers.isEmpty()) return
@@ -281,6 +347,7 @@ internal object ContextMenuKey {
 
     private fun stop(root: View?) {
       root?.viewTreeObserver?.takeIf { it.isAlive }?.removeOnGlobalFocusChangeListener(this)
+      (root ?: window.get())?.let { if (openMenus[it] === this) openMenus.remove(it) }
       layers.clear()
       openedFrom.clear()
       host = null
