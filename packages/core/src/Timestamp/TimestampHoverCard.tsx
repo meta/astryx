@@ -4,9 +4,9 @@
 
 /**
  * @file TimestampHoverCard.tsx
- * @input Uses React, useHoverCard, a stable trigger ref and whether a touch
- *   press focused it, IconButton, the theme's `timestamp-copy` icon slot,
- *   formatted lines
+ * @input Uses React, useHoverCard, a stable trigger ref and whether a tap
+ *   focused it, IconButton, the theme's `timestamp-copy` icon slot, formatted
+ *   lines
  * @output Default-exports the lazily-loaded copyable hover card for Timestamp
  * @position Split out of Timestamp so the overlay (HoverCard) and the copy
  *   affordance's Icon/IconButton load only when a card is actually shown — the
@@ -263,9 +263,8 @@ export interface TimestampHoverCardProps {
    */
   onCardOpenChange: (cardId: string | null) => void;
   /**
-   * True when the last press on the link was a touch or pen press. A tap on a
-   * link follows it and opens no card, also when the card loads after the
-   * tap.
+   * True while the link has the focus of a tap. A tap on a link follows it
+   * and opens no card, also when the card loads after the tap.
    */
   isLinkTapRef: RefObject<boolean>;
 }
