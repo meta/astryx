@@ -144,9 +144,8 @@ it('labels missing weeks “No data”, distinct from zero, in the chart and bot
       'Jun 22 61',
       'Jun 29 No data',
     ]) {
-      expect(
-        within(table).getByRole('row', {name, exact: true}),
-      ).toBeInTheDocument();
+      // A string name matches the row's whole accessible name.
+      expect(within(table).getByRole('row', {name})).toBeInTheDocument();
     }
   }
 });
