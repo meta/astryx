@@ -576,6 +576,35 @@ describe('importThemeArtifact', () => {
     );
 
     it.skipIf(hasModuleHooks)(
+      'reads a folder named like a stylesheet as a folder on a Node without module hooks',
+      async () => {
+        const folder = path.join(tmpDir, 'x.css#1');
+        write('x.css#1/package.json', JSON.stringify({type: 'module'}));
+        write(
+          'x.css#1/script.mjs',
+          "import './nothere.js';\nexport const dep = 1;\n",
+        );
+        write(
+          'x.css#1/styled.mjs',
+          "import './p.css';\nexport const dep = 1;\n",
+        );
+        const script = withEmptyStylesheets(async () =>
+          importUrl(pathToFileURL(path.join(folder, 'script.mjs')).href),
+        );
+        await expect(script).rejects.toMatchObject({
+          code: 'ERR_MODULE_NOT_FOUND',
+        });
+        await expect(script).rejects.not.toThrow(/needs Node 22\.15/);
+        const styled = withEmptyStylesheets(async () =>
+          importUrl(pathToFileURL(path.join(folder, 'styled.mjs')).href),
+        );
+        await expect(styled).rejects.toThrow(
+          /x\.css#1\/p\.css, and loading a theme that imports a stylesheet or asset needs Node 22\.15 or later/,
+        );
+      },
+    );
+
+    it.skipIf(hasModuleHooks)(
       "leaves a missing package's stylesheet to its own message on a Node without module hooks",
       async () => {
         write('pkg/package.json', JSON.stringify({type: 'module'}));

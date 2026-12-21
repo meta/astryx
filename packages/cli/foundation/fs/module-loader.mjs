@@ -283,6 +283,15 @@ function isFile(file) {
   }
 }
 
+/** @param {string} folder */
+function isDirectory(folder) {
+  try {
+    return fs.statSync(folder).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
 function removeStylesheetHooks() {
   try {
     stylesheetHooks?.deregister();
@@ -330,19 +339,29 @@ function missingBundlerFile(error) {
   const isRelative = /^\.\.?\//.test(specifier);
   const isFileUrl = specifier.startsWith('file:');
   if (!isRelative && !isFileUrl && !path.isAbsolute(specifier)) return null;
-  // A file URL keeps a `#` or `?` in a folder name percent-encoded, and
-  // reading it as a path drops its query and hash.
-  const file = bundlerFilePart(
-    isFileUrl ? fileURLToPath(specifier) : specifier,
-  );
-  if (!file) return null;
-  if (!isRelative) return file;
   const from =
     /\nRequire stack:\n- (.+)/.exec(message)?.[1] ??
     / imported from (.+)$/m.exec(message)?.[1];
-  if (!from) return null;
-  const parent = from.startsWith('file:') ? fileURLToPath(from) : from;
-  return path.resolve(path.dirname(parent), file);
+  const parent =
+    from == null ? null : from.startsWith('file:') ? fileURLToPath(from) : from;
+  if (isRelative && parent == null) return null;
+  /** @param {string} text */
+  const toPath = text =>
+    isRelative && parent != null
+      ? path.resolve(path.dirname(parent), text)
+      : text;
+  // A file URL keeps a `#` or `?` in a folder name percent-encoded, and
+  // reading it as a path drops its query and hash.
+  const text = isFileUrl ? fileURLToPath(specifier) : specifier;
+  // A `#` or `?` before the last separator belongs to a folder when that
+  // folder exists. Only then is the last segment read alone.
+  const separator = Math.max(text.lastIndexOf('/'), text.lastIndexOf('\\'));
+  if (separator > 0 && isDirectory(toPath(text.slice(0, separator)))) {
+    const name = bundlerFilePart(text.slice(separator + 1));
+    return name == null ? null : toPath(text.slice(0, separator + 1) + name);
+  }
+  const file = bundlerFilePart(text);
+  return file == null ? null : toPath(file);
 }
 
 /**
