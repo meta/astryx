@@ -1029,7 +1029,7 @@ this flow passes the historical review benchmark and is enforced on pull request
   against the fetched base/head source bytes as a conservative declaration inside
   a real `stylex.create` call, and no other code reason applies. DEC-30 adds a
   second route for a design owner's design-only change; the review gate does not
-  apply it yet (`spec:AST-030` FR15 gap). The classifier
+  apply it (`spec:AST-030` FR15 gap). The classifier
   also rejects direct interaction, operability, and scroll-control
   declarations—including hit testing, touch behavior, selection, resize,
   cursor, visibility, overflow, snapping, and scrollbar affordance—on either
