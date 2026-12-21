@@ -33,8 +33,8 @@ export type {
   TabsHostNativeProps,
   TabsHostViews,
 } from '../../platform/src/navigation';
-// The router state host seam (docs/navigation/router-state-api.html; README "Router state host seam"): Preview chrome
-// and the doc app publish the router state bridge at `globalThis[Symbol.for('astryx.routerState')]` with this call
+// The router state host seam (docs/navigation/router-state-api.html; README "Router state host seam"): host chrome
+// and the example app publish the router state bridge at `globalThis[Symbol.for('astryx.routerState')]` with this call
 // (or a host's install marker); an app's mount never publishes it.
 export {
   ROUTER_STATE_BRIDGE_KEY,

@@ -11,6 +11,7 @@ import {
   Link,
   NavigationRoot,
   createNavigationRef,
+  createStack,
   createTabs,
   getActionFromState,
   getPathFromState,
@@ -20,7 +21,6 @@ import {
   useNavigationInspector,
   usePreventRemove,
 } from '../index';
-import {createStack} from '../stack/createStack';
 import type {
   LinkingConfig,
   LinkingOptions,
@@ -36,6 +36,7 @@ import {
   reportLinkError,
 } from './linking';
 import type {NavigatorState} from '../router/types';
+import {setHostPreludeForTesting} from '../../../platform/src/hostPrelude';
 
 type Tabs = {Feed: undefined; Activity: {filter?: string} | undefined};
 type Root = {
@@ -1196,18 +1197,13 @@ describe('inspector', () => {
   });
 });
 
-describe("the project host's link prefixes (prelude revision 2)", () => {
-  const scope = globalThis as {__astryxPreviewPrelude?: unknown};
+describe("the embedder's link prefixes (prelude revision 2)", () => {
   function hosted<T>(prefixes: readonly string[], run: () => T): T {
-    Object.defineProperty(scope, '__astryxPreviewPrelude', {
-      value: {version: 2, linkPrefixes: prefixes},
-      configurable: true,
-      writable: true,
-    });
+    setHostPreludeForTesting({version: 2, linkPrefixes: prefixes});
     try {
       return run();
     } finally {
-      delete scope.__astryxPreviewPrelude;
+      setHostPreludeForTesting(undefined);
     }
   }
   const own = (getInitialURL: () => string): LinkingOptions<Root> => ({
@@ -1217,7 +1213,7 @@ describe("the project host's link prefixes (prelude revision 2)", () => {
     subscribe: () => undefined,
   });
 
-  it('inside a Preview project, an astryx:// route opens that screen though the app names only its own scheme', () => {
+  it('inside a namespaced runtime, an astryx:// route opens that screen though the app names only its own scheme', () => {
     const warn = jest
       .spyOn(console, 'warn')
       .mockImplementation(() => undefined);
@@ -1267,7 +1263,7 @@ describe("the project host's link prefixes (prelude revision 2)", () => {
     }
   });
 
-  it("the host app's project host supplies no prefixes: an app-level astryx:// URL reaching the project's Linking routes nothing", () => {
+  it("the app's embedder supplies no prefixes: an app-level astryx:// URL reaching the project's Linking routes nothing", () => {
     hosted([], () => {
       let emit: ((url: string) => void) | undefined;
       const ref = createNavigationRef<Root>();
@@ -1284,7 +1280,7 @@ describe("the project host's link prefixes (prelude revision 2)", () => {
       };
       mount(<App ref={ref} linking={linking} />);
       act(() => emit!('astryx://activity/new'));
-      act(() => emit!('astryx://preview?url=https%3A%2F%2Fexample.com'));
+      act(() => emit!('astryx://open?url=https%3A%2F%2Fexample.com'));
       expect(names(ref)).toEqual(['Main', 'Feed']);
       // Its own scheme still routes.
       act(() => emit!('trufflecafe://activity/new'));
@@ -1308,10 +1304,10 @@ describe("the project host's link prefixes (prelude revision 2)", () => {
   });
 });
 
-describe("development messages never print a link's fragment (a sealed Preview link carries its key there)", () => {
+describe("development messages never print a link's fragment (a sealed project link carries its key there)", () => {
   it('redactFragments shows every fragment as #…', () => {
-    expect(redactFragments('astryx://preview?bundle=abc#secretKey')).toBe(
-      'astryx://preview?bundle=abc#…',
+    expect(redactFragments('astryx://open?bundle=abc#secretKey')).toBe(
+      'astryx://open?bundle=abc#…',
     );
     expect(redactFragments('"astryx://a#one" and "b://c#two"')).toBe(
       '"astryx://a#…" and "b://c#…"',
@@ -1330,7 +1326,7 @@ describe("development messages never print a link's fragment (a sealed Preview l
       .mockImplementation(() => undefined);
     try {
       reportLinkError(
-        'astryx://preview?bundle=abc#secretKey',
+        'astryx://open?bundle=abc#secretKey',
         new URIError('URI malformed at #secretKey'),
         undefined,
       );
@@ -1341,7 +1337,7 @@ describe("development messages never print a link's fragment (a sealed Preview l
           linking={{
             prefixes: ['trufflecafe://'],
             config: CONFIG,
-            getInitialURL: () => 'astryx://preview#secretKey',
+            getInitialURL: () => 'astryx://open#secretKey',
             subscribe: () => undefined,
           }}
         />,
@@ -1359,7 +1355,7 @@ describe("development messages never print a link's fragment (a sealed Preview l
 });
 
 describe('a link to another tab keeps every other tab as it is', () => {
-  // The shape of a tabbed app (the doc app's): a root stack whose first route holds the tabs, each tab a stack, with
+  // The shape of a tabbed app (the example app's): a root stack whose first route holds the tabs, each tab a stack, with
   // `initialRouteName` at every level so a link builds the routes under the linked one. UITabBarController keeps each
   // tab's navigation controller (and its pushed view controllers) when another tab is selected; a link must too.
   type ListParams = {List: undefined; Item: {id: string}};

@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // View-controller boundaries : a controller that marks the edge of a nested React Native
-// runtime's controller tree — the Preview pod's AstryxPreviewContainerController around a project's surface. Every upward
+// runtime's controller tree — the embedder's container controller around a project's surface. Every upward
 // walk the platform makes from a view or a controller (a stack or tabs host looking for its parent, the gesture owner
 // collecting enclosing back swipes, the content-pop check, the status bar and home indicator forwarding, a presenter
 // looking for the top of the presentation stack) stops at a boundary, so nothing inside one reaches the app's own
@@ -17,7 +17,7 @@
 // - an unmarked presented controller counts as the app's (nothing inside a boundary presents over it).
 //
 // The core replaces no UIKit method: nothing here observes a presentation it was not handed. A host that runs another
-// runtime's surface (the Preview pod) keeps that surface's presentations to itself by where it puts the surface (the
+// runtime's surface (the embedder's pod) keeps that surface's presentations to itself by where it puts the surface (the
 // root of the surface's own window) and tears them down from there.
 #import <UIKit/UIKit.h>
 
@@ -72,7 +72,7 @@ FOUNDATION_EXPORT void AstryxMarkPresentedForBoundary(UIViewController *presente
 FOUNDATION_EXPORT NSArray<UIViewController *> *AstryxPresentedControllersForBoundary(UIViewController *boundary);
 
 /**
- * Records once per presentation where UIKit put a presentation made for a Preview project: the presenting controller,
+ * Records once per presentation where UIKit put a presentation made for a namespaced runtime: the presenting controller,
  * the presentation container view's superview chain, and what was presented already. Diagnostics only.
  */
 FOUNDATION_EXPORT void AstryxLogPresentationPlacement(UIViewController *presented, NSString *who);

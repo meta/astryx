@@ -32,14 +32,12 @@ import type {StackOptions} from './options';
 import {resolveRender} from '../core/render';
 import type {NavigatorRender} from '../core/render';
 
-/** @experimental In `./unstable/navigation` until the web's `NavigationStack` leaves Lab; may change in any release. */
 export type StackNavigatorProps<ParamList extends ParamListBase> =
   NavigatorCommonProps<ParamList, StackOptions> & {
     /** `system`: the platform's navigation bar; `drawn`: no native bar, screens draw theirs (`header`). Default from the theme. */
     render?: NavigatorRender;
   };
 
-/** @experimental In `./unstable/navigation` until the web's `NavigationStack` leaves Lab; may change in any release. */
 export type StackNavigatorSet<ParamList extends ParamListBase> = {
   Navigator: (props: StackNavigatorProps<ParamList>) => React.JSX.Element;
   Screen: <Name extends keyof ParamList & string>(
@@ -51,8 +49,8 @@ export type StackNavigatorSet<ParamList extends ParamListBase> = {
 function StackNavigator(
   props: StackNavigatorProps<ParamListBase>,
 ): React.JSX.Element {
-  // Capability rule: the stack needs the platform's native stack host in both render modes. In a Preview project whose
-  // host serves none (Android Preview today) the project shows a message naming it; elsewhere it is the app's config.
+  // Capability rule: the stack needs the platform's native stack host in both render modes. In a namespaced runtime whose
+  // host serves none (an embedder may) the project shows a message naming it; elsewhere it is the app's config.
   const views = stackHostViews();
   if (!views) {
     if (showsUnavailableHost()) {
@@ -142,7 +140,6 @@ function StackNavigatorWithHost({
   );
 }
 
-/** @experimental In `./unstable/navigation` until the web's `NavigationStack` leaves Lab; may change in any release. */
 export function createStack<
   ParamList extends ParamListBase = ParamListBase,
 >(): StackNavigatorSet<ParamList> {

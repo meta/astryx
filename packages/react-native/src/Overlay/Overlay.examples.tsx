@@ -99,7 +99,7 @@ export const examples = defineExamples<OverlayProps>({
         '<Overlay',
         '  position="bottom"',
         '  align="start"',
-        '  content={<Text dynamicTypeRamp="body">Sunrise over the bay</Text>}',
+        '  content={<Text id="overlay-caption">Sunrise over the bay</Text>}',
         '>',
         '  <PhotoSample label="A dusk sky, purple to orange" />',
         '</Overlay>',

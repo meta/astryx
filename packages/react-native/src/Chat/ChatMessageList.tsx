@@ -33,8 +33,9 @@
  *     shrinks or grows under the list (the composer growing, the keyboard, a drawer) keeps the newest row visible by
  *     scrolling by the same delta, without animation, in the layout pass that reported it.
  *   - Only the reader moves the "at the latest" state: it changes on user drags and their momentum (and a status-bar
- *     tap, which scrolls to the top), never on the list's own scrolls (an append, a stream step, an inset delta), so
- *     following never switches itself off.
+ *     tap, which scrolls to the top), and on the scrolls keyboard focus makes while it is on a view in the list (a Tab
+ *     walk up the thread stops following; back on the newest row it follows). It never changes on the list's own
+ *     scrolls (an append, a stream step, an inset delta), so following never switches itself off.
  *   - The reader's scroll is never interrupted: while a finger is on the list or the fling it let go with is moving, no
  *     follow scrolls (a size report, a frame or dock change, its settle); a follow passed over is made once the scroll
  *     rests, if the reader is still at the latest. Scrolling commits nothing in React per frame: the short thread's
@@ -80,6 +81,7 @@ import {
   CHAT_LIST_DENSITY_GAP,
   CHAT_LIST_FITS_REVEAL_CAP_MS,
   CHAT_LIST_FRAME_SETTLE_MS,
+  CHAT_LIST_OWN_SCROLL_MS,
   CHAT_LIST_INITIAL_TAIL,
   CHAT_LIST_REST_QUIET_MS,
   CHAT_LIST_OPEN_WINDOW,
@@ -340,7 +342,7 @@ export function ChatMessageList({
   }, []);
   // A page of older messages loading (`scrollToTopAction`, which a fitting thread with a longer history can start —
   // its top is on screen): the compensation is on before the page lands, whatever the rows' fit, so the row the reader
-  // sees keeps its place when the page is put above it (26bed212's review).
+  // sees keeps its place when the page is put above it.
   const [isLoadingOlder, setLoadingOlder] = React.useState(false);
   // … and on past the load: the page lands in the app's own commit, often the same one that would turn the spinner
   // off (the action resolves right after the app scheduled its data), and Fabric reads the prop in effect when the
@@ -424,9 +426,22 @@ export function ChatMessageList({
   const data = rows;
 
   // ---- The reader's position --------------------------------------------------------------------------------------------
-  // At the latest until the reader drags away; only user-driven scroll events (a drag, its momentum) change it.
+  // At the latest until the reader drags away; only user-driven scroll events (a drag, its momentum, a keyboard focus
+  // move between the rows) change it.
   const isAtLatest = React.useRef(true);
   const userScrolling = React.useRef(false);
+  // Keyboard focus is on a view in the list. Focus events bubble from every row. The scroll view scrolls a focused row
+  // into view with no drag. That scroll is the reader's, so it judges "at the latest" as a drag does. The list's own
+  // follow scrolls judge nothing (`ownScrollAt`). With the focus outside the list, no scroll without a drag judges.
+  const focusInside = React.useRef(false);
+  // When the list last started its own scroll to the end, or null when none is in flight.
+  const ownScrollAt = React.useRef<number | null>(null);
+  const onFocusInside = React.useCallback(() => {
+    focusInside.current = true;
+  }, []);
+  const onBlurInside = React.useCallback(() => {
+    focusInside.current = false;
+  }, []);
   const reportScroll = layout?.reportScroll;
   const setAtLatest = React.useCallback(
     (next: boolean) => {
@@ -453,6 +468,19 @@ export function ChatMessageList({
     setWindowed(true);
   }, []);
   const lastOffset = React.useRef<number | null>(null);
+  // Whether a scroll event belongs to the list's own scroll to the end. An animated follow sends an event per frame
+  // short of the end. The scroll is done when an event reaches the end or the time is over.
+  const ownScrollInFlight = React.useCallback((event: NativeScrollEvent) => {
+    const at = ownScrollAt.current;
+    if (at === null) {
+      return false;
+    }
+    if (isAtEnd(event, 1) || Date.now() - at > CHAT_LIST_OWN_SCROLL_MS) {
+      ownScrollAt.current = null;
+      return isAtEnd(event, 1);
+    }
+    return true;
+  }, []);
   const lastInsetBottom = React.useRef(0);
   const onScroll = React.useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -497,11 +525,22 @@ export function ChatMessageList({
         }
       }
       if (!userScrolling.current) {
+        // Read first: an event at the end closes the list's own scroll whatever the focus does.
+        const own = ownScrollInFlight(event.nativeEvent);
+        if (focusInside.current && shown.current && !own) {
+          setAtLatest(isAtEnd(event.nativeEvent));
+        }
         return;
       }
       setAtLatest(isAtEnd(event.nativeEvent));
     },
-    [layout?.overlay, reveal, setAtLatest, updateVisibleHeight],
+    [
+      layout?.overlay,
+      ownScrollInFlight,
+      reveal,
+      setAtLatest,
+      updateVisibleHeight,
+    ],
   );
   const onScrollEnd = React.useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -592,7 +631,7 @@ export function ChatMessageList({
       }
       const withMotion = withAnimation && animated;
       // Before the first size report nothing is known: the report does the pin (a blind scrollToEnd lands at 0 for a
-      // short thread, which the fits rule below would then never correct; 26bed212's review).
+      // short thread, which the fits rule below would then never correct).
       if (contentHeight.current === null) {
         pinAwaitingSize.current = true;
         return;
@@ -606,7 +645,7 @@ export function ChatMessageList({
         // frame change and its settle, the layout's button) — the scroll view rests where its own adjustment puts it
         // (below a system bar that is −adjustedTop, which a scroll to 0, FlatList's or the native scrollToEnd's answer
         // for short content, would undo and which no scroll command can reach back: the content under the bar and a
-        // gap above the composer; 26bed212's review). Content no taller than the frame but taller than the visible
+        // gap above the composer). Content no taller than the frame but taller than the visible
         // height has its true end at a negative offset React Native's scroll commands clamp away (the set inset, not
         // the adjusted one): left where it is too. Shown once the rest is known (the scroll event UIKit's adjustment
         // sends), or after a short cap where no adjustment applies.
@@ -614,6 +653,16 @@ export function ChatMessageList({
           armFitsRevealCap();
         }
         return;
+      }
+      // A pin that moves the list opens the own-scroll window; a re-pin already at the end sends no scroll event, so
+      // it opens none (a focus step right after it is the reader's).
+      const target =
+        contentHeight.current - frameHeight.current + lastInsetBottom.current;
+      if (
+        lastOffset.current === null ||
+        Math.abs(lastOffset.current - target) > 1
+      ) {
+        ownScrollAt.current = Date.now();
       }
       if (layout?.overlay) {
         // Under the overlaid dock the end includes the dock's native bottom inset, which only the scroll view knows:
@@ -744,7 +793,7 @@ export function ChatMessageList({
       if (!laidOut.current) {
         // The tail is laid out: to the end (the list's own initial-index scroll lands at the tail's first row; this one
         // lands at the newest); the reveal follows when a scroll event shows the end. Settled at once: a short thread's
-        // first append and its load-older never wait for a size change that may not come (26bed212's review).
+        // first append and its load-older never wait for a size change that may not come.
         laidOut.current = true;
         settled.current = true;
         pinToEnd(false);
@@ -863,7 +912,7 @@ export function ChatMessageList({
     // Rows that fit (judged at their last size report against the container's minimum then, whatever the frame is doing
     // right now): the container's minimum follows the visible height on its own and the scroll view keeps the rest —
     // nothing to scroll (a pin in this transient left a short thread's rows below the shrunken frame, L1a's keyboard-up
-    // row; a scroll to 0 would undo the rest below a system bar, 26bed212's review). Taller content: the end, now and
+    // row; a scroll to 0 would undo the rest below a system bar). Taller content: the end, now and
     // again once the keyboard curve is done (the frame or the dock animates natively after the report, and a pin past
     // the current bounds is clamped; the curve's duration where the keyboard event carried one).
     if (rowsFit.current) {
@@ -1135,6 +1184,8 @@ export function ChatMessageList({
                   onLayout={onLayout}
                   onContentSizeChange={onContentSizeChange}
                   onScroll={onScroll}
+                  onFocus={onFocusInside}
+                  onBlur={onBlurInside}
                   onScrollBeginDrag={onScrollBeginDrag}
                   onScrollEndDrag={onScrollEndDrag}
                   onMomentumScrollBegin={onMomentumScrollBegin}

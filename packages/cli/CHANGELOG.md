@@ -1,5 +1,128 @@
 # @astryxdesign/cli
 
+# 0.7.31
+
+#### Fixes
+
+- `doctor integration components` compares an integration linked into node_modules from a workspace or `npm link` folder outside node_modules from that real folder. Before, it read the package through the link, so a relative `extends` in its `tsconfig.json` could fail (every component listed as not compared because the config "has an error") or pick up another config, such as the app's own, and read the package's types with the wrong options.
+- When `theme use` or `theme add` leaves out an added theme whose folder or package is gone, the receipt now reports `changed: true`, so `theme use` no longer prints "nothing changed" after rewriting the app theme module without that theme. The `theme use` line for a change now reads "<slug> is the app's default theme" instead of "is now", since the default may not have moved.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @dante01yoon
+
+---
+
+# 0.7.30
+
+#### New Components
+
+- Core adds `CodeDiff`, imported from `@astryxdesign/core/CodeDiff` or the package root together with `splitUnifiedDiff` and the `CodeDiffSource`, `CodeDiffLineRef` and value types. CodeDiff shows a read-only, syntax-highlighted diff of one file in unified or split view, from one `source`: two versions of the file (`{before, after}`, `null` for an added or deleted side) or one file's unified diff (`{patch}`, the text `git diff` prints, read as written). CodeDiff diffs again only when a source field changes. `splitUnifiedDiff(text)` splits a whole `git diff` into one entry per file, with its kind of change and added and removed line counts, and each entry is a source as it stands: `<CodeDiff source={file} />`. CodeDiff has review annotation rows under any line, optional line-number buttons, and folds for a change too large to show line by line. Every changed line reads as added or removed without colour, also under forced colours. Every code and diff-marking colour in the hunk area comes from CodeBlock's syntax-theme slots, so each syntax theme styles CodeDiff and a CodeBlock diff alike. When the file has a path, a file header above the hunks shows the path, a status token for an added, deleted, or renamed file, and the line counts when lines changed, and is a disclosure that starts open; `collapsible` takes the same `CollapsibleConfig` as Banner and Collapsible. `astryx template` lists its "Unified and split view" showcase and its "CodeDiff — Viewed files" example.
+  Upgrade: Lab's `DiffViewer`, `parseUnifiedDiff` and `createDiffFile` were removed. Use Core's `CodeDiff` in place of `DiffViewer`: pass `createDiffFile`'s two texts to CodeDiff as `source={{before, after}}`, and in place of `parseUnifiedDiff`, pass one file's diff as `source={{patch}}`, or split a whole diff with `splitUnifiedDiff` and pass each entry as `source`. A line ref now carries `kind` and `text` in place of `line` and `hunkIndex`.
+
+#### Fixes
+
+- Refuse paths in `assertWithin()` when symlink canonicalization fails (such as a symlink loop), returning `ERR_PATH_TRAVERSAL` instead of falling back to the uncanonicalized path.
+- When a theme command drops an added package theme whose package is gone, the "Restore it, then run `theme add <slug>`" note now adds `--package <package>` if another theme, such as a local one, has the same slug, so the command re-adds the theme that was removed.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @dante01yoon
+- @ernestt
+- @SajanGhimire1
+
+---
+
+# 0.7.29
+
+#### New Features
+
+- `astryx doctor` has a heuristic warning, `page-color-scheme`, for an app that loads Core's `reset.css` while its own `.css` paints fixed light colors or switches colors on a dark class, and nothing sets the page's `color-scheme`. In OS dark mode such an app can show light text on light surfaces. The warning names the lines to add. It is a heuristic: some setups get no warning or a false one, such as colors set in Tailwind classes or Sass, or Core's CSS compiled into a build folder like `public/`.
+- Neutral uses softer control outlines and selection fills. The shared control border changes from `#848484` to `#D4D4D4` in light mode and from `#777777` to `#525252` in dark mode. The muted accent changes from `#D4D4D4` to translucent black (`#0000000E`) in light mode and from `#474747` to translucent white (`#FFFFFF0C`) in dark mode. The tint blends with the background: it looks like `#F1F1F1` on white and `#262626` on the dark page background (`#1B1B1B`). To keep the earlier look in a custom theme, extend `neutralTheme` and set `--color-border-control` to `#848484` in light mode and `#777777` in dark mode, and `--color-accent-muted` to `#D4D4D4` in light mode and `#474747` in dark mode.
+
+#### Fixes
+
+- `astryx upgrade` now checks which component a JSX tag refers to before migrating Banner's `defaultIsExpanded` prop. It follows Core aliases and namespace imports and preserves the prop on unrelated components named `Banner`.
+- `astryx doctor`'s `theme-fonts` check ignores `__localTokenOwners` metadata so custom `--font-family-*` tokens in `localTokens` no longer report the owning theme ID as an unloaded font family.
+- When `astryx discover <search>` finds nothing, it no longer suggests installed components as similar names if `--type` names another kind or `--available` is set. When the search does match, but `--type`, `--installed` or `--available` rules out every match, the error names the filter whose removal brings a match back, or both when only removing both does (`"Chart" is ruled out by --available`), and suggests the search without it, keeping any other filter. Before, `discover Chart --available` answered `"Chart" not found` with the installed Chart as a similar name, and a query with no installed near name said it was not found in any package.
+- `astryx hook` opens a `create…` factory whose doc names its own `use…` hook (`createAnimator`, `createDragToSnapPoints`, `createPanGesture`), though `hook --list` leaves it out. When `astryx template` or `astryx docs` misses such a name, the suggestions now include `astryx hook <name>`, as they already do for other hooks and factories, and an unknown command with that name (`astryx createAnimator`) points to `astryx hook <name>` instead of only `astryx help`.
+
+#### Documentation
+
+- The theme template's comment and Core's color-scale generator comment no longer list a 3:1 control edge among their contrast guarantees. Both say the generator tone-bumps `--color-border-control` toward 3:1 today, and that whether a rendered control needs a 3:1 edge is decided per control.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @cixzhang
+- @dante01yoon
+- @jonxsong
+- @m3tinbekar
+- @nynexman4464
+- @rubyycheung
+
+---
+
+# 0.7.28
+
+#### Fixes
+
+- The doc type check, the prop-drift check (including its note for a TypeScript older than 4.8) and the `experimental icon new-set` receipt now name the TypeScript install with the project's package manager, as doctor's core-props check already does, and name no command when lockfiles of several package managers sit together and nothing in the project picks one. The icon set docs write that step as a package-manager step, so they show it with the reader's package manager like other docs.
+
+#### Documentation
+
+- The Tailwind recipe for an existing app shows the two `color-scheme` lines it needs, because `reset.css` makes the page follow the OS light or dark setting. The `AGENTS.md` block and the Core README point to them.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @dante01yoon
+- @nynexman4464
+
+---
+
+# 0.7.27
+
+#### New Features
+
+- Neutral uses its own palette for chart colors, inverted backgrounds, and tracks instead of inheriting Core's values. The existing token names stay the same. `neutralPalettes` includes brown and indigo, and palette generation uses Neutral's seeds for both. To keep Core's earlier colors in a Neutral-based theme, extend `neutralTheme` and set the affected tokens to Core's values.
+
+#### Fixes
+
+- Butter's field targets no longer override the border, so its fields show the same focus and status edges as Core. Before, a Butter text field kept the plain control edge when it had keyboard focus and when it had an error, warning or success status, so only a faint inner ring marked most focused fields. Fields with no status look the same at rest.
+- `astryx experimental export` names a native esbuild once when pnpm links the same copy into your project and into its hidden hoist: the `build:` reason and the missing-esbuild error no longer repeat it.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @cixzhang
+- @rubyycheung
+- @vjeux
+
+---
+
+# 0.7.26
+
+#### Fixes
+
+- `astryx init --features` now skips empty items from a stray comma (such as `agents,`) instead of failing with an unknown feature that has an empty name. A list of only commas and spaces (such as `,`) is refused with ERR_INVALID_ARGUMENT instead of ERR_UNKNOWN_FEATURE.
+- When `theme add`, `theme remove` or `theme use` refuses an added theme whose package is not installed, or doctor's theme-owners check reports one, and a local theme or another package has the same name, the `theme add` command in that hint now includes `--package <package>`, so following it adds the package theme instead of the shadowing local theme (or, when two packages share the name, being refused as ambiguous).
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @dante01yoon
+
+---
+
 # 0.7.25
 
 #### Fixes

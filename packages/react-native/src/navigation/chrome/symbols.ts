@@ -5,7 +5,7 @@
  * - iOS: an Astryx glyph name with an SF Symbol goes as `{sf, glyph}` — the glyph stays as the fallback — unless the
  *   symbol needs a newer iOS than this device (`minIOS`), then `{glyph}` alone.
  * - Android: `{glyph}`, plus — when an icon set is given (`resolveIcon(icon, a.icons)`) — what the theme draws for that
- *   glyph: an app-registered image as `image` (the hosts load it as a tinted mask through core's icon cache, Preview
+ *   glyph: an app-registered image as `image` (the hosts load it as a tinted mask through core's icon cache, project
  *   boundary kept), or a built-in glyph's drawing as `scene` (its `VectorScene`, wire version 1, as JSON: the hosts draw
  *   it themselves through core's vector drawer at the bar's size — vector icons, no PNG masks; stack screen revision 8,
  *   tab screen revision 3; an older binary ignores it). The hosts fall back to the glyph name as an app drawable.
@@ -137,7 +137,7 @@ export function resolveIcon(
   if (!isIOS()) {
     // Off iOS (Android; react-native-web tolerates it too): `sf` is iOS's, so an icon given as `{sf, glyph}` (or `{sf}`
     // alone, one of the built-in glyphs' symbols) draws the glyph: what the theme draws for it, when an icon set is given.
-    // Before, an `sf` returned the icon untouched and Android drew nothing (Preview's address sheet: an invisible Cancel,
+    // Before, an `sf` returned the icon untouched and Android drew nothing (the app's address sheet: an invisible Cancel,
     // an "OPEN" text fallback).
     const glyph =
       icon.glyph ??

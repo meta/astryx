@@ -2,7 +2,7 @@
   "$schema": "./schema.json",
   "schemaVersion": 1,
   "capability": "core",
-  "summary": "Always on: storage, files, permissions, haptics, clipboard, symbols, material and glass, the gesture views, the safe area, appearance, accessibility settings, platform info.",
+  "summary": "Always on: storage, files, permissions, haptics, clipboard, symbols, material and glass, the gesture views, the safe area, appearance, accessibility settings, platform info, and the native half of the library's components: the native controls and gesture surfaces (`controls`) and the navigators' stack and tab hosts (`navigation`).",
   "testing": [
     {
       "interface": {
@@ -98,7 +98,10 @@
       "androidx.activity:activity",
       "androidx.core:core",
       "androidx.customview:customview",
-      "androidx.webkit:webkit"
+      "androidx.fragment:fragment-ktx",
+      "androidx.transition:transition",
+      "androidx.webkit:webkit",
+      "com.google.android.material:material"
     ],
     "permissions": [],
     "components": [
@@ -133,7 +136,7 @@
         "value": "on",
         "option": "android.imagePipeline",
         "owner": "plugin",
-        "note": "Absent means on: the app's image pipeline with the project guard is set up from core (the generated shell's AstryxReactApplication.onCreate, or the Preview capability's initializer before it). `disabled` leaves Fresco to the app (AstryxImagePipeline.config in hand). Written only through the option: `false` writes `disabled`, `true` writes `on`; without it the app's own entry stays."
+        "note": "Absent means on: the app's image pipeline with the project guard is set up from core (the generated shell's AstryxReactApplication.onCreate, or the embedder capability's initializer before it). `disabled` leaves Fresco to the app (AstryxImagePipeline.config in hand). Written only through the option: `false` writes `disabled`, `true` writes `on`; without it the app's own entry stays."
       },
       {
         "kind": "meta-data",

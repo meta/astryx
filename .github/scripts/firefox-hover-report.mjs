@@ -3,7 +3,7 @@
 /**
  * @file The Firefox hover specs' report.
  * @input Playwright's JSON report of `playwright.config.ts`'s `firefox` project
- *   (FIREFOX_HOVER_SPECS), and the known failures in
+ *   (FIREFOX_A11Y_SPECS), and the known failures in
  *   .github/firefox-known-failures.json.
  * @output A Markdown report on stdout (the step summary) and in
  *   `<out>/report.md`, with `<out>/report.json`. Its first line counts the
@@ -17,7 +17,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import {pathToFileURL} from 'node:url';
+import {fileURLToPath} from 'node:url';
 
 import {noResultsReason, runErrorsOf, testsOf} from './webkit-a11y-report.mjs';
 
@@ -132,7 +132,8 @@ export function buildReport(report, known, {sha = ''} = {}) {
 
 if (
   process.argv[1] &&
-  import.meta.url === pathToFileURL(process.argv[1]).href
+  fs.existsSync(process.argv[1]) &&
+  fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
   const [input, outDir] = process.argv.slice(2);
   let report = null;

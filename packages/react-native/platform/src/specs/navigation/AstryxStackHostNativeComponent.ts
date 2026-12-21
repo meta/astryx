@@ -3,7 +3,7 @@
 /**
  * Codegen spec for the iOS stack host (ios/navigation/AstryxStackHostView.mm), the navigation design §3.2 and the host
  * contract §3.6. The host owns a UINavigationController, a child view controller of the nearest view controller above
- * it (the walk stops at a Preview boundary); each `AstryxStackScreen` child is one controller in its stack. The router
+ * it (the walk stops at a project boundary); each `AstryxStackScreen` child is one controller in its stack. The router
  * owns the screen list: after every mount transaction the host diffs its active screens against the navigation
  * controller's actual stack and applies it (push, pop to a prefix, otherwise one setViewControllers); while a transition
  * runs it waits, then re-diffs against the actual stack.

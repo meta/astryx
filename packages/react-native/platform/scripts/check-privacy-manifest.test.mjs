@@ -44,7 +44,7 @@ function fakePackage({sources = {}, manifests = {}, privacy = {}, podspec, packa
     fs.mkdirSync(path.dirname(path.join(pkg, relative)), {recursive: true});
     fs.writeFileSync(path.join(pkg, relative), text);
   };
-  for (const name of ['core', 'camera', 'preview']) {
+  for (const name of ['core', 'camera', 'photos']) {
     put(`platform/declarations/${name}.json`, JSON.stringify({schemaVersion: 1, capability: name, ios: {privacy: privacy[name] ?? {accessedApiTypes: []}}, android: {}}, null, 2));
   }
   put('platform/declarations/schema.json', '{}');
@@ -53,7 +53,7 @@ function fakePackage({sources = {}, manifests = {}, privacy = {}, podspec, packa
   put('platform/ios/AstryxCore.mm', sources.core ?? '@implementation AstryxCore\n@end\n');
   put('platform/common/cpp/AstryxShared/Shared.cpp', sources.common ?? 'int shared() { return 1; }\n');
   put('platform/ios/camera/AstryxCamera.mm', sources.camera ?? '@implementation AstryxCamera\n@end\n');
-  put('platform/ios/preview/AstryxPreview.mm', sources.preview ?? '@implementation AstryxPreview\n@end\n');
+  put('platform/ios/photos/AstryxPhotos.mm', sources.photos ?? '@implementation AstryxPhotos\n@end\n');
   put('platform/ios/Tests/CoreTests.mm', sources.tests ?? '// NSUserDefaults in a test is not a call of the pod\n[NSUserDefaults standardUserDefaults];\n');
   for (const [name, text] of Object.entries(manifests)) put(name === 'core' ? 'platform/ios/PrivacyInfo.xcprivacy' : `platform/ios/${name}/PrivacyInfo.xcprivacy`, text);
   put('platform/shell/templates/ios/HelloWorld/PrivacyInfo.xcprivacy', template ?? manifestXml({[FT]: ['C617.1'], [DEFAULTS]: ['CA92.1'], [BOOT]: ['35F9.1']}));
@@ -149,7 +149,7 @@ test('the manifest reader: families and reasons, the flags, comments skipped; a 
 test('subspecs: core takes ios/ outside the capability folders plus common/; a capability its folder; test folders are excluded', () => {
   const {platform} = fakePackage({sources: {common: 'int shared() { return 1; }\n'}});
   const list = subspecs(platform);
-  assert.deepEqual(list.map(subspec => subspec.name), ['core', 'camera', 'preview']);
+  assert.deepEqual(list.map(subspec => subspec.name), ['core', 'camera', 'photos']);
   const names = subspec => subspec.files.map(file => path.relative(platform, file)).sort();
   assert.deepEqual(names(list[0]), ['common/cpp/AstryxShared/Shared.cpp', 'ios/AstryxCore.mm']);
   assert.deepEqual(names(list[1]), ['ios/camera/AstryxCamera.mm']);
@@ -159,9 +159,9 @@ test('subspecs: core takes ios/ outside the capability folders plus common/; a c
 });
 
 const CLEAN = {
-  sources: {core: 'x = NSFileManager.defaultManager; [x attributesOfItemAtPath:p error:nil];\n', preview: 't = NSProcessInfo.processInfo.systemUptime;\n'},
-  manifests: {core: manifestXml({[FT]: ['C617.1']}), preview: manifestXml({[BOOT]: ['35F9.1']})},
-  privacy: {core: {accessedApiTypes: [{category: FT, reasons: ['C617.1'], note: 'the picked copy'}]}, preview: {accessedApiTypes: [{category: BOOT, reasons: ['35F9.1']}]}},
+  sources: {core: 'x = NSFileManager.defaultManager; [x attributesOfItemAtPath:p error:nil];\n', photos: 't = NSProcessInfo.processInfo.systemUptime;\n'},
+  manifests: {core: manifestXml({[FT]: ['C617.1']}), photos: manifestXml({[BOOT]: ['35F9.1']})},
+  privacy: {core: {accessedApiTypes: [{category: FT, reasons: ['C617.1'], note: 'the picked copy'}]}, photos: {accessedApiTypes: [{category: BOOT, reasons: ['35F9.1']}]}},
 };
 
 test('a clean package passes, and the usage names each call site', () => {
@@ -169,14 +169,14 @@ test('a clean package passes, and the usage names each call site', () => {
   const {problems, usage} = checkPrivacyManifests({platform});
   assert.deepEqual(problems, []);
   assert.deepEqual(usage.core, {[FT]: ['platform/ios/AstryxCore.mm:1']});
-  assert.deepEqual(usage.preview, {[BOOT]: ['platform/ios/preview/AstryxPreview.mm:1']});
+  assert.deepEqual(usage.photos, {[BOOT]: ['platform/ios/photos/AstryxPhotos.mm:1']});
   assert.deepEqual(usage.camera, {});
   fs.rmSync(pkg, {recursive: true, force: true});
 });
 
 test('a call without a manifest fails; a manifest without a call fails; a family used but not declared, or declared but not used, fails', () => {
-  expectProblem(problemsOf({...CLEAN, manifests: {preview: CLEAN.manifests.preview}}), /platform\/ios\/PrivacyInfo\.xcprivacy is missing: core calls NSPrivacyAccessedAPICategoryFileTimestamp \(platform\/ios\/AstryxCore\.mm:1\)/);
-  expectProblem(problemsOf({...CLEAN, sources: {...CLEAN.sources, preview: 'nothing\n'}}), /platform\/ios\/preview\/PrivacyInfo\.xcprivacy exists but no source of preview calls/);
+  expectProblem(problemsOf({...CLEAN, manifests: {photos: CLEAN.manifests.photos}}), /platform\/ios\/PrivacyInfo\.xcprivacy is missing: core calls NSPrivacyAccessedAPICategoryFileTimestamp \(platform\/ios\/AstryxCore\.mm:1\)/);
+  expectProblem(problemsOf({...CLEAN, sources: {...CLEAN.sources, photos: 'nothing\n'}}), /platform\/ios\/photos\/PrivacyInfo\.xcprivacy exists but no source of photos calls/);
   expectProblem(problemsOf({...CLEAN, sources: {...CLEAN.sources, core: `${CLEAN.sources.core}[url getResourceValue:&n forKey:NSURLVolumeAvailableCapacityKey error:nil];\n`}}), /platform\/ios\/PrivacyInfo\.xcprivacy does not declare NSPrivacyAccessedAPICategoryDiskSpace, which platform\/ios\/AstryxCore\.mm:2 call/);
   expectProblem(problemsOf({...CLEAN, manifests: {...CLEAN.manifests, core: manifestXml({[FT]: ['C617.1'], [DISK]: ['E174.1']})}}), /platform\/ios\/PrivacyInfo\.xcprivacy declares NSPrivacyAccessedAPICategoryDiskSpace, which no source of core calls/);
   // The shared C++ counts as core.
@@ -192,7 +192,7 @@ test('a reason code Apple does not list for the family fails, in the manifest an
 
 test('the declaration block and the manifest carry the same families and codes; a missing block fails; a block on a capability without calls fails', () => {
   expectProblem(problemsOf({...CLEAN, privacy: {...CLEAN.privacy, core: {accessedApiTypes: [{category: FT, reasons: ['C617.1', 'DDA9.1']}]}}}), /declarations\/core\.json: ios\.privacy declares .* but platform\/ios\/PrivacyInfo\.xcprivacy declares/);
-  expectProblem(problemsOf({...CLEAN, privacy: {...CLEAN.privacy, preview: {accessedApiTypes: []}}}), /declarations\/preview\.json: ios\.privacy declares .* but platform\/ios\/preview\/PrivacyInfo\.xcprivacy declares/);
+  expectProblem(problemsOf({...CLEAN, privacy: {...CLEAN.privacy, photos: {accessedApiTypes: []}}}), /declarations\/photos\.json: ios\.privacy declares .* but platform\/ios\/photos\/PrivacyInfo\.xcprivacy declares/);
   expectProblem(problemsOf({...CLEAN, privacy: {...CLEAN.privacy, camera: {accessedApiTypes: [{category: DEFAULTS, reasons: ['CA92.1']}]}}}), /declarations\/camera\.json: ios\.privacy declares NSPrivacyAccessedAPICategoryUserDefaults but camera has no manifest and calls no required-reason API/);
   const {platform, pkg} = fakePackage(CLEAN);
   fs.writeFileSync(path.join(platform, 'declarations', 'camera.json'), JSON.stringify({schemaVersion: 1, capability: 'camera', ios: {}, android: {}}));
@@ -221,10 +221,10 @@ test('tracking, collected data types and tracking domains: false, empty and abse
 
 test('shipping: the podspec bundle for each manifest, Package.swift\'s generated list and core resource', () => {
   expectProblem(problemsOf({...CLEAN, podspec: "Pod::Spec.new do |s|\n  s.subspec 'Core' do |core|\n    core.resource_bundles = {'AstryxPlatform_publicSuffix' => ['platform/resources/public-suffix.txt']}\n  end\nend\n"}), /AstryxPlatform\.podspec does not ship platform\/ios\/PrivacyInfo\.xcprivacy as the 'AstryxPlatform_privacy' resource bundle/);
-  expectProblem(problemsOf({...CLEAN, podspec: "Pod::Spec.new do |s|\n  s.subspec 'Core' do |core|\n    core.resource_bundles = {'AstryxPlatform_privacy' => ['platform/ios/PrivacyInfo.xcprivacy']}\n  end\nend\n"}), /does not ship platform\/ios\/preview\/PrivacyInfo\.xcprivacy as the 'AstryxPlatform_preview_privacy' resource bundle/);
-  expectProblem(problemsOf({...CLEAN, packageSwift: 'let capabilityPrivacyManifests: [String] = []\nlet corePrivacyManifest = "ios/PrivacyInfo.xcprivacy"\nresources: [.copy(corePrivacyManifest)],\nresources: privacyManifest.map { .copy($0) },\n'}), /Package\.swift: capabilityPrivacyManifests is \[\] but the capabilities with a manifest are \[preview\]/);
-  expectProblem(problemsOf({...CLEAN, packageSwift: 'let capabilityPrivacyManifests: [String] = ["preview"]\nresources: privacyManifest.map { .copy($0) },\n'}), /Package\.swift: core's target does not ship ios\/PrivacyInfo\.xcprivacy as a resource/);
-  expectProblem(problemsOf({...CLEAN, packageSwift: 'let capabilityPrivacyManifests: [String] = ["preview"]\nlet corePrivacyManifest = "ios/PrivacyInfo.xcprivacy"\nresources: [.copy(corePrivacyManifest)],\n'}), /a capability target does not ship its PrivacyInfo\.xcprivacy/);
+  expectProblem(problemsOf({...CLEAN, podspec: "Pod::Spec.new do |s|\n  s.subspec 'Core' do |core|\n    core.resource_bundles = {'AstryxPlatform_privacy' => ['platform/ios/PrivacyInfo.xcprivacy']}\n  end\nend\n"}), /does not ship platform\/ios\/photos\/PrivacyInfo\.xcprivacy as the 'AstryxPlatform_photos_privacy' resource bundle/);
+  expectProblem(problemsOf({...CLEAN, packageSwift: 'let capabilityPrivacyManifests: [String] = []\nlet corePrivacyManifest = "ios/PrivacyInfo.xcprivacy"\nresources: [.copy(corePrivacyManifest)],\nresources: privacyManifest.map { .copy($0) },\n'}), /Package\.swift: capabilityPrivacyManifests is \[\] but the capabilities with a manifest are \[photos\]/);
+  expectProblem(problemsOf({...CLEAN, packageSwift: 'let capabilityPrivacyManifests: [String] = ["photos"]\nresources: privacyManifest.map { .copy($0) },\n'}), /Package\.swift: core's target does not ship ios\/PrivacyInfo\.xcprivacy as a resource/);
+  expectProblem(problemsOf({...CLEAN, packageSwift: 'let capabilityPrivacyManifests: [String] = ["photos"]\nlet corePrivacyManifest = "ios/PrivacyInfo.xcprivacy"\nresources: [.copy(corePrivacyManifest)],\n'}), /a capability target does not ship its PrivacyInfo\.xcprivacy/);
   expectProblem(problemsOf({...CLEAN, packageSwift: '// nothing generated\n'}), /has no `let capabilityPrivacyManifests: \[String\] =` line/);
 });
 
@@ -243,9 +243,7 @@ test('the real package passes: every required-reason API call is declared in its
   assert.deepEqual(Object.keys(usage.core).sort(), [DISK, FT]);
   const core = JSON.parse(fs.readFileSync(path.join(PLATFORM, 'declarations', 'core.json'), 'utf8'));
   assert.deepEqual(core.ios.privacy.accessedApiTypes.find(entry => entry.category === DISK).appReasons.map(({reason, option}) => ({reason, option})), [{reason: '85F4.1', option: 'displaysAvailableBytes'}]);
-  // The Preview compile cache checks, marks used and evicts its own entry files in Library/Caches by modification date (C617.1).
-  if (usage.preview) assert.deepEqual(Object.keys(usage.preview).sort(), [BOOT, FT].sort());
   // AstryxPdfModule names a page's picture after the document's size and modification date (C617.1).
   assert.deepEqual(Object.keys(usage.pdf), [FT]);
-  for (const [name, use] of Object.entries(usage)) if (!['core', 'preview', 'pdf'].includes(name)) assert.deepEqual(use, {}, `${name} calls a required-reason API`);
+  for (const [name, use] of Object.entries(usage)) if (!['core', 'pdf'].includes(name)) assert.deepEqual(use, {}, `${name} calls a required-reason API`);
 });

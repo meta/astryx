@@ -305,11 +305,13 @@ const CASES: Case[] = [
     theme: 'stone',
     baseline: 'neutral',
     element: () => <ProgressBar label="Upload" value={40} />,
-    expected: () => ({backgroundColor: '#d3e4fcff'}),
+    expected: () => ({backgroundColor: '#516074ff'}),
   },
   {
-    name: 'ProgressBar mark',
-    theme: 'stone',
+    // The published themes' mark rules restate the library's own on-fill colours (onSuccess, onWarning, onError), so
+    // the provider layer carries a distinct one.
+    name: 'ProgressBar mark (provider layer: the published themes restate the default)',
+    theme: 'neutral',
     baseline: 'neutral',
     element: () => (
       <ProgressBar
@@ -318,7 +320,15 @@ const CASES: Case[] = [
         marks={[{value: 30, label: 'Goal'}]}
       />
     ),
-    expected: t => ({backgroundColor: t.color.onLight, width: t.space.s0_5}),
+    expected: t => ({backgroundColor: '#123456ff', width: t.space.s0_5}),
+    components: {
+      ProgressBarMark: [
+        {
+          when: {placement: 'fill', variant: 'accent'},
+          root: {backgroundColor: '#123456ff'},
+        },
+      ],
+    },
   },
   {
     name: 'FieldStatus',
@@ -523,11 +533,11 @@ describe('each overridden component reads its theme override', () => {
     ).toBe(true);
   });
 
-  it("Butter's field border colour shows on a field box at rest", () => {
+  it("Butter's field border colour (borderControl) shows on a field box at rest", () => {
     const t = THEMES.butter.light;
     expect(
       hostProps(example('TextInput')(), 'butter').some(entry =>
-        matches(entry, {borderColor: t.color.border}),
+        matches(entry, {borderColor: t.color.borderControl}),
       ),
     ).toBe(true);
   });

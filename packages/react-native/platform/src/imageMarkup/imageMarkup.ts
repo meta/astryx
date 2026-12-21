@@ -28,7 +28,7 @@
  * Reasons besides the common ones: `invalid-option` (not a `file://` URL), `unreadable` (no image could be read
  * there), `unsupported-format` (the file is not a PNG or JPEG), `no-window` (no surface to present over), `busy` (a
  * markup flow is already up: a second call answers at once, it never queues). A Save whose file cannot be written keeps the flow open with a one-line notice (the
- * person may try again or close it). A Preview project marks up
+ * person may try again or close it). A namespaced runtime marks up
  * only files it may read (its own cache, temporary files and picker results) and gets `not-allowed` otherwise.
  */
 import {Platform} from 'react-native';
@@ -54,7 +54,7 @@ export interface ImageMarkupRequest {
 export interface MarkedUpImage {
   /**
    * The new file's `file://` URL, in the runtime's AstryxFiles cache: the caller's to keep (copy or move it where it
-   * belongs) or to delete; it goes with the cache (`AstryxFiles.clearCache`, a Preview project's data clear).
+   * belongs) or to delete; it goes with the cache (`AstryxFiles.clearCache`, a namespaced runtime's data clear).
    */
   readonly uri: string;
   /** Pixels (the source image's own, orientation applied). */

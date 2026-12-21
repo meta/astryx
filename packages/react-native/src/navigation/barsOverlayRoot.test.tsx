@@ -36,8 +36,12 @@ import {
   useReportChromeInset,
   useScreenInsets,
 } from './core/insets';
-import {NavigationRoot, createNavigationRef, createTabs} from './index';
-import {createStack} from './stack/createStack';
+import {
+  NavigationRoot,
+  createNavigationRef,
+  createStack,
+  createTabs,
+} from './index';
 
 const WINDOW: Insets4 = {top: 47, right: 0, bottom: 34, left: 0};
 const GUTTER = neutralTheme.light.space.s4;
@@ -272,7 +276,7 @@ describe('bars reported to the overlay root (iOS)', () => {
     expect(frame?.chrome?.top).toBe(54);
   });
 
-  it('inside a root offset in the window (a Preview surface): the frame clears the bar from its window bottom, once (no double offset)', () => {
+  it("inside a root offset in the window (a namespaced runtime's surface): the frame clears the bar from its window bottom, once (no double offset)", () => {
     setOS('ios');
     const OFFSET = 120;
     const element = (

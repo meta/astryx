@@ -2,7 +2,7 @@
 
 // Lab code: not a support claim. React Native's AstryxModuleHost: what a module's engine-neutral work asks of its
 // engine, answered from the module's ReactApplicationContext (one per React Native runtime). The namespace is read on
-// every call, as the modules read StorageNamespace.of before their work moved: the project host registers its runtime
+// every call, as the modules read StorageNamespace.of before their work moved: the embedder registers its runtime
 // before any module exists, and an app's runtime only becomes `app` once its ReactHost holds the context.
 package org.astryx.platform
 
@@ -29,14 +29,14 @@ internal class AstryxReactModuleHost(private val reactContext: ReactApplicationC
     get() = reactContext.sourceURL
 
   override val compatChecks: List<Triple<String, Boolean, String>>
-    get() = listOf(Triple("projectNetworkingScope", runCatching { AstryxProjectNetworking.canScope() }.getOrDefault(false), "React Native's private networking and WebSocket fields a Preview project's scoping sets"))
+    get() = listOf(Triple("projectNetworkingScope", runCatching { AstryxProjectNetworking.canScope() }.getOrDefault(false), "React Native's private networking and WebSocket fields a namespaced runtime's scoping sets"))
 
   override val currentActivity: Activity?
     get() = reactContext.currentActivity
 
   override fun surfaceActivity(rootTag: Double?): Activity? = SurfaceActivity.resolve(reactContext, rootTag)
 
-  override fun checkCapability(capability: PreviewCapability, proceed: () -> Unit, deny: (PreviewDenial) -> Unit, request: ConsentRequest, ask: Boolean) {
+  override fun checkCapability(capability: ProjectCapability, proceed: () -> Unit, deny: (ProjectDenial) -> Unit, request: ConsentRequest, ask: Boolean) {
     AstryxCapabilityGate.check(reactContext, capability, proceed, deny, request, ask)
   }
 

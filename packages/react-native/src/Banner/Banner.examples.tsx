@@ -26,7 +26,7 @@ const STATUS_COPY: Readonly<
   },
   warning: {
     title: 'Your trial ends in 3 days',
-    description: 'Add a payment method to keep your projects running.',
+    description: 'Add a payment method to keep your account active.',
   },
   error: {
     title: 'Payment failed',

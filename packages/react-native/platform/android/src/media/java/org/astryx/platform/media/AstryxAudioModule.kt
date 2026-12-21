@@ -17,10 +17,10 @@
 //   (BackgroundPlayback: the component plus the app's FOREGROUND_SERVICE and, on API 34+,
 //   FOREGROUND_SERVICE_MEDIA_PLAYBACK permissions); otherwise `isBackgroundAvailable()` is false and the player plays
 //   inline only — never a startForeground the framework refuses (BackgroundPlayback.kt).
-// - Runtimes: one module instance serves each runtime (the app's, and each project Astryx Preview runs), but the players'
+// - Runtimes: one module instance serves each runtime (the app's, and each project an embedder runs), but the players'
 //   table AstryxVideoView reads is one per process (PlayerTable), keyed by id and owning module: an id another live
 //   runtime holds is refused `busy`, never shadowed, and a runtime's close or invalidation removes only its own players —
-//   so a Preview project can neither re-point the app's video view nor blank it (iOS:
+//   so a namespaced runtime can neither re-point the app's video view nor blank it (iOS:
 //   AstryxAudioRegistry). The media session's player order is NowPlayingCandidates (AstryxAudioService).
 // - Volume, mute and loop (version 3): the asked volume (0–1, held inside) and mute are kept on the entry
 //   and the player hears 0 while muted (MediaControls.kt: ExoPlayer has one volume), so unmuting restores the volume;
@@ -29,12 +29,12 @@
 // - Peak levels (version 4): `levels` reads a local source on this module's executor, never the main
 //   thread (AudioLevels.kt: MediaExtractor + MediaCodec to PCM, each frame at its loudest channel, one peak per `perSamples` frames, no size
 //   cap, memory in proportion to the output); `progress` streams chunks through `onLevels`; `cancelLevels` and the
-//   module's invalidation stop reads. Remote URLs are refused `bad-source`; a Preview project reads only what it may
+//   module's invalidation stop reads. Remote URLs are refused `bad-source`; a namespaced runtime reads only what it may
 //   read (AstryxProjectNetworking.isAllowedLocalUri), as `open` plays it.
 // - Levels of in-memory bytes (version 5): `appendLevelsBytes` decodes each base64 slice into this
 //   module's memory under its request id (never a file); `levels` with `bytes: true` hands those slices to the reader
 //   (MediaExtractor over a MediaDataSource on them) and lets go of them; `cancelLevels` and invalidation free staged
-//   slices too. A Preview project stages only bytes it already holds (each runtime has its own module and staging).
+//   slices too. A namespaced runtime stages only bytes it already holds (each runtime has its own module and staging).
 // - The work is behind the engine-neutral seam (`seam`, the generated AstryxAudioModule interface; platform/seam/README.md):
 //   React Native's methods decode their request maps into the seam's records and encode the records it settles back
 //   into the maps the module always resolved; the seam's events reach React Native's emitters through its sink.

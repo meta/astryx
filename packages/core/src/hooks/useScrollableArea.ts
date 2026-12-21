@@ -655,7 +655,7 @@ export function useScrollableArea({
   // The first measure runs before an overflowing axis can scroll (it is
   // `clip` until then). So when an axis gains overflow, or the axis mapping
   // changes, measure again in the same commit. Then the viewport is a tab
-  // stop from the first frame it scrolls (AST-025). Do this only on a gain:
+  // stop from the first frame it scrolls. Do this only on a gain:
   // content that fits only when a scrollbar takes space would flip in one
   // commit. A loss waits for the next frame.
   const previousOverflowRef = useRef<LogicalOverflowGeometry>(INITIAL_OVERFLOW);

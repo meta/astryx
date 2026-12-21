@@ -29,6 +29,7 @@ import {
 } from './FieldStatus.styles';
 import {FieldStatusAnnouncerContext, statusPriority} from './internal/announce';
 import {useInspectable} from '../platform/inspect/InspectProvider';
+import {screenReaderElementProps} from '../internal/screenReaderElement';
 
 export type FieldStatusProps = FieldStatusCoreProps & RNBaseProps;
 
@@ -54,7 +55,7 @@ export function FieldStatus({
   return (
     <View
       {...baseProps}
-      accessible
+      {...screenReaderElementProps()}
       accessibilityRole="text"
       style={[
         s.root,

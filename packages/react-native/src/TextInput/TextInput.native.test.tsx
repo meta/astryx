@@ -8,6 +8,7 @@
  * Render-model facts: the recorded host stands in for UITextField / TextInputLayout.
  */
 import React from 'react';
+import {Platform} from 'react-native';
 import renderer, {act} from 'react-test-renderer';
 import type {ReactTestInstance, ReactTestRenderer} from 'react-test-renderer';
 import type {InputHandle} from '../contract/base';
@@ -266,6 +267,39 @@ describe('TextInput native presentation', () => {
         ),
       ).colorScheme,
     ).toBe('light');
+  });
+
+  it("iOS: the native field is told the theme's chrome appearance (a dark-page theme in light appearance: dark); Android: the mode", () => {
+    const schemeIn = (theme: 'gothic' | 'neutral', mode: 'light' | 'dark') => {
+      createRecordingControls();
+      let tree!: ReactTestRenderer;
+      act(() => {
+        tree = renderer.create(
+          themedElement(
+            <AstryxCapabilitiesProvider>
+              {field({presentation: 'native'})}
+            </AstryxCapabilitiesProvider>,
+            {theme, mode},
+          ),
+        );
+      });
+      mounted.push(tree);
+      return hostProps(tree).colorScheme;
+    };
+    expect(schemeIn('gothic', 'light')).toBe('dark');
+    expect(schemeIn('gothic', 'dark')).toBe('dark');
+    expect(schemeIn('neutral', 'light')).toBe('light');
+    expect(schemeIn('neutral', 'dark')).toBe('dark');
+    const os = Platform.OS;
+    Object.defineProperty(Platform, 'OS', {
+      value: 'android',
+      configurable: true,
+    });
+    try {
+      expect(schemeIn('gothic', 'light')).toBe('light');
+    } finally {
+      Object.defineProperty(Platform, 'OS', {value: os, configurable: true});
+    }
   });
 
   it('ignores edits when read-only', () => {

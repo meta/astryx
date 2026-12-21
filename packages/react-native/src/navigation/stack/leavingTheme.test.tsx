@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 /**
  * A leaving screen's bar follows the navigator's theme defaults (its `screenOptions`) while it leaves; its own options
- * stay as they were when it left. Android, the doc app's link-mode Back (API 36): the saved mode is restored
+ * stay as they were when it left. Android, the example app's link-mode Back (API 36): the saved mode is restored
  * in the commit that pops, so the leaving page's content re-themes with everything else, and its bar must not keep the
  * previous mode's colours over the new content until it is gone ("mixed" frames). Native host test doubles; the emulator capture
  * is the device-side evidence.
@@ -13,10 +13,8 @@ import type {ReactTestRenderer} from 'react-test-renderer';
 import {mockNavigationHosts} from '../../../platform/src/testing';
 import type {NavigationHostsMock} from '../../../platform/src/testing';
 import {themedElement} from '../../../test/render';
-import {NavigationRoot, createNavigationRef} from '../index';
-import {createStack} from './createStack';
-import type {ScreenProps} from '../index';
-import type {StackOptions} from './options';
+import {NavigationRoot, createNavigationRef, createStack} from '../index';
+import type {ScreenProps, StackOptions} from '../index';
 
 type List = {Home: undefined; Detail: undefined};
 

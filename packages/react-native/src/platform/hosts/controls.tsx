@@ -25,7 +25,7 @@ import type {
   NativeDateRangePickerProps,
   NativePasteControlProps,
 } from '../../../platform/src/index';
-import {isPreviewProject} from './previewProject';
+import {isNamespacedRuntime} from '../../../platform/src/hostPrelude';
 import {platformSymbolName} from '../capabilities/symbolNames';
 import type {
   NativeButtonHostProps,
@@ -86,11 +86,11 @@ function AstryxNativeButton({
 
 /**
  * The system paste control (iOS 16+ UIPasteControl) for PasteButton, or null: the controls package is not installed or
- * has no such view, the system is older than iOS 16 or not iOS, or this runtime is a Preview project (whose paste reads
+ * has no such view, the system is older than iOS 16 or not iOS, or this runtime is a namespaced runtime (whose paste reads
  * the clipboard through the `clipboard-read` consent instead; the native view also refuses to deliver there).
  */
 export function nativePasteControl(): React.ComponentType<NativePasteControlProps> | null {
-  if (isPreviewProject()) {
+  if (isNamespacedRuntime()) {
     return null;
   }
   const controls = controlsPackage();
@@ -150,11 +150,10 @@ function AstryxNativeSegmentedControl({
 }
 
 /** The native TextField with the library's start icon resolved to its SF Symbol. */
-function AstryxNativeTextField({
-  startIcon,
-  ref,
-  ...rest
-}: NativeTextInputProps): React.JSX.Element | null {
+function AstryxNativeTextField(
+  props: NativeTextInputProps,
+): React.JSX.Element | null {
+  const {startIcon, ref, ...rest} = props;
   const NativeTextField = controlsPackage()?.NativeTextField;
   if (!NativeTextField) {
     return null;

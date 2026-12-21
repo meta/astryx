@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // The component's contract: core's documentation (packages/core/src/Table/TableHeaderCell.doc.mjs) with this library's additions (./TableHeaderCell.additions.ts).
-// upstream commit 01b75141fcfb7a0e3c8dfa4dcc8c66b5eba38746 (core 0.7.17)
+// Written against core 0.7.17.
 // web-only, not offered here: none
 // diverges from upstream:
 //   width (Children-mode column widths; core's header cells are sized by the page's styles. The same pixel()/proportional() values as a data column's `width`)

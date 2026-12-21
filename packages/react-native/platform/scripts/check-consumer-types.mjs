@@ -63,16 +63,10 @@ const exported = Object.keys(platformManifest.exports ?? {});
 // own typecheck.
 const PLATFORM_ENTRIES = exported.filter(entry => entry === '.' || (!entry.includes('*') && !/\.(js|json)$/.test(entry) && typeof platformManifest.exports[entry] !== 'string' && JSON.stringify(platformManifest.exports[entry]).includes('./platform/')));
 const capabilityEntries = PLATFORM_ENTRIES.filter(entry => entry !== '.' && !CORE_ENTRIES.includes(entry));
-// The library's public entries an app reaches without optional peers, beyond the root: the Markdown parser and a Preview
-// project's runtime (`./preview`; the host app's project host, `./preview/host`, is a platform entry above).
-// A tree without the Preview code (the open package's export: scripts/preview-paths.json) has no `./preview`.
-const HAS_PREVIEW = exported.includes('./preview');
-const LIBRARY_ENTRIES = ['./markdown', ...(HAS_PREVIEW ? ['./preview'] : []), './shell'];
-// The `./preview` entry's lines of the consumer probe live beside the generator of its host table (scripts/preview-host),
-// which a tree without the Preview code leaves out with the entry.
-const previewConsumerLines = HAS_PREVIEW
-  ? (await import(new URL('../../scripts/preview-host/consumer-types.mjs', import.meta.url).href)).previewConsumerLines(PLATFORM)
-  : [];
+// The library's public entries an app reaches without optional peers, beyond the root: the Markdown parser and the shell.
+const LIBRARY_ENTRIES = ['./markdown', './shell'];
+/** The consumer probe's lines of the entries added below. */
+const addedConsumerLines = [];
 const missing = [...CORE_ENTRIES, ...LIBRARY_ENTRIES].filter(entry => !exported.includes(entry));
 if (missing.length) fail(`package.json exports lacks ${missing.join(', ')}`);
 
@@ -147,15 +141,13 @@ const lines = [
   `import {parseMarkdown as coreName} from '${PLATFORM}/markdown';`,
   '// @ts-expect-error the parser\'s implementation file is not an entry',
   `import * as markdownInternal from '${PLATFORM}/src/Markdown/internal/parse';`,
-  ...previewConsumerLines,
+  ...addedConsumerLines,
   '// The generated shell\'s pre-entry (`./shell`): the font registry derived from the app\'s font files.',
   `import {registerShellFonts, shellFontRegistry, fontRegistryFromShell, type ShellFontManifest, type ShellFontFace} from '${PLATFORM}/shell';`,
   "const shellFace: ShellFontFace = {file: 'Figtree-Regular', family: 'Figtree', style: 'normal', weight: 400, postScriptName: 'Figtree-Regular', variable: false};",
   'const shellManifest: ShellFontManifest = {version: 1, faces: [shellFace]};',
   'registerShellFonts(shellManifest);',
   "export const shellFigtree: string | undefined = (shellFontRegistry() ?? fontRegistryFromShell(shellManifest, 'ios')).Figtree?.[400];",
-  '// @ts-expect-error the host table\'s generator is not shipped',
-  `import * as previewGenerator from '${PLATFORM}/scripts/preview-host/generate.mjs';`,
   '// The platform names at the root, as an app uses them; the internal names are not at the root.',
   `import {AnimatedPressable, Pressable, textPressProps, usePressControl, LONG_PRESS_MS, usePressFeedback, useRowPressFeedback, useMotion, STACK_AT_TEXT_SCALE, useAccessibilityServiceEnabled, useAssistiveTechnologyEnabled, useScreenReaderEnabled, useStackAtLargeText, useHitSlopLayout, shadowStyle, BottomAccessoryProvider, useBottomAccessoryTop, useDragOwner, ownsFrom, useOwnerFrameComponent, DRAG_SNAP_FREE, dragSnapBand, dragSnapRelease, useDragSnapAccessibility, useNativeDragSnap, dismissDragY, doubleTapZoom, pagerDrag, pagerRelease, pagerStripAt, panPageTurn, pinchAnchor, pinchZoom, useNativeZoomPager, verticalRelease, ZOOM_DECELERATION_RATES, zoomBounds, zoomGlideStart, zoomGlideStep, zoomPagerMode, zoomPan, zoomSettle, type PressableProps, type ControlledPressProps, type PressCancelReason, type PressControl, type PressHandlers, type PressRect, type PressFeedback, type PressFeedbackShape, type CornerRadii, type RowPressableProps, type RowPressFeedback, type Motion, type DragOwner, type DragOwnerFrameProps, type DragOwnerOptions, type OwnerViewComponent, type GestureDirection, type DragSnapAccessibilityOptions, type DragSnapAccessibilityProps, type DragSnapRelease, type DragSnapThresholdEvent, type ZoomDismissAxis, type ZoomGlideAxis} from '${PLATFORM}';`,
   "export const pressableProps: PressableProps = {onPressCancel: (reason: PressCancelReason) => void reason, accessibilityRole: 'button'};",
@@ -198,7 +190,6 @@ const lines = [
   `export const entries = [${[
     ...PLATFORM_ENTRIES.flatMap((entry, i) => (entry === './testing/jest-setup' ? [] : [`platform${i}`])),
     'deep',
-    'previewGenerator',
     'markdownInternal',
     'coreName',
     'notPromoted',

@@ -48,6 +48,7 @@ system_specs:
     spec:AST-094,
     spec:AST-103,
     spec:AST-105,
+    spec:AST-061/DEC-6,
   ]
 ---
 

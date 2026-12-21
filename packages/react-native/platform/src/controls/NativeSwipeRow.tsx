@@ -25,6 +25,7 @@ import {NATIVE_SWIPE_ROW_NAME, registerTestingReset} from '../host';
 import {accessibilityOf} from '../accessibilityForward';
 import {controlsHandles} from './handles';
 import {useNativeFrameEvent} from './nativeFrameEvent';
+import {reportUnknownProps} from '../warnings';
 
 export interface NativeSwipeRowCommands {
   snapTo(view: HostInstance, index: number): void;
@@ -155,6 +156,9 @@ export function isSwipeRowViewAvailable(): boolean {
  * drawn swipe instead.
  */
 export function SwipeRowView(props: NativeSwipeRowProps): React.JSX.Element {
+  if (__DEV__) {
+    reportUnknownProps('SwipeRowView', props);
+  }
   if (ready === undefined) {
     const Host = controlsHandles().SwipeRow ?? null;
     const commands = controlsHandles().SwipeRowCommands ?? null;

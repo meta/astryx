@@ -114,8 +114,14 @@ canary staging, so new components there are expected and never gate.
 
 - a new package (`packages/<name>/package.json` added)
 - a new component/module in a published `src/` (not lab)
-- a runtime change under `packages/core/src/**` (incl. styling `.tsx`; excludes
-  tests/docs/stories) — core has high blast radius
+- a runtime change under `packages/core/src/**` (incl. styling `.tsx`) — core
+  has high blast radius. Files that no product code imports are not a runtime
+  change: a file name that contains `.test.` or `.test-`; a file name whose
+  last part before its `.ts` or `.tsx` extension is `-testing`, `.testing`,
+  `.spec`, `.fixture`, `.bench`, `.stories`, `.example` or `.examples`; and
+  files under `__tests__/`, `__fixtures__/`, `__mocks__/`, `__snapshots__/`,
+  `example/` or `examples/`. Other names, such as `Foo.spec.d.ts` or
+  `Item.fixture.data.ts`, still count
 - a public API surface change (a `src/**/index.ts(x)` barrel or a
   `package.json`)
 - any change in React Native lab (below), a bot's included
@@ -149,6 +155,8 @@ internal contributors' PRs. Owners still self-serve their own domain.
      other bot, outside React Native lab? → status success, exempt, stop
      resolve author bucket (DESIGNOWNERS → ENGOWNERS → contributor)
      detect high-risk / design from changed paths (lab filtered out)
+       (over GitHub's 3,000-file list limit, the paths come from a diff of
+        fetched git objects; nothing is checked out)
      read reviews → codeApproved / designApproved
        (code: ENGOWNER approval, or REVIEW_APP's latest exact-head
         verdict approving when the author has write/admin permission,

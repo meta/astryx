@@ -98,7 +98,7 @@ test('parseCreate: the verb, the name, every option, and what is refused', () =>
   assert.equal(create.parseCreate(['a', '--dir', 'apps'], '/work').dir, path.resolve('/work/apps'), '--dir resolves against the io cwd');
 });
 
-/** The templates generated from the doc app's showcase apps (scripts/generate-create-templates.mjs): their App.tsx renders the showcase. */
+/** The templates generated from the example app's showcase apps (scripts/generate-create-templates.mjs): their App.tsx renders the showcase. */
 const SHOWCASE_TEMPLATES = create.SHOWCASE_TEMPLATES;
 
 test('the templates: starter first, then artifacts-lite, the showcase templates and tabs, each over common', () => {
@@ -154,7 +154,8 @@ for (const template of create.TEMPLATES) {
     assert.equal(pkg.astryx.shell.entry, 'index');
     assert.deepEqual(pkg.astryx.shell.localizations, ['en']);
     assert.equal(pkg.astryx.shell.icon, 'assets/icon.png');
-    assert.ok(pkg.astryx.capabilities.includes('navigation'), 'the router needs the navigation capability');
+    // The router's hosts and the native controls are part of core: a created app lists only what it opts in.
+    assert.ok(!pkg.astryx.capabilities.some(name => ['navigation', 'controls'].includes(name)), 'navigation and controls are part of core');
     assert.match(files.get('index.js'), /registerComponent\('FieldNotes'/);
     assert.match(files.get('index.js'), /AstryxAppRoot/);
     if (SHOWCASE_TEMPLATES.includes(template)) {
@@ -480,7 +481,7 @@ test('create --no-install writes the app, the shell asset folders, and refuses a
   const manifest = readManifest(result.dir);
   assert.equal(manifest.shell.name, 'FieldNotes');
   assert.equal(manifest.shell.launchModule, 'FieldNotes');
-  assert.deepEqual(manifest.plugin.capabilities, ['controls', 'navigation']);
+  assert.deepEqual(manifest.plugin.capabilities, []);
 });
 
 for (const template of create.TEMPLATES) {
@@ -572,7 +573,7 @@ for (const template of SHOWCASE_TEMPLATES) {
   test(`${template}: the showcase template imports only the package's public entries, react and react-native, and its own files`, () => {
     const files = create.generateApp(template, create.values({name: 'field-notes', packageSpec: '0.1.0', parent: tmp()}));
     const sources = [...files.keys()].filter(name => /\.(?:ts|tsx|js)$/.test(name));
-    const PUBLIC = ['', '/navigation', '/unstable/navigation', '/storage', '/camera', '/media', '/web', '/microphone', '/pdf', '/photos', '/controls', '/theme', '/styles', '/i18n', '/markdown', '/testing', '/testing/jest-setup'];
+    const PUBLIC = ['', '/navigation', '/storage', '/camera', '/media', '/web', '/microphone', '/pdf', '/photos', '/controls', '/theme', '/styles', '/i18n', '/markdown', '/testing', '/testing/jest-setup'];
     for (const name of sources) {
       const text = files.get(name);
       // A TypeScript file's module specifiers are read by the package's specifier tokenizer (either quoting, any wrapping:
@@ -593,47 +594,15 @@ for (const template of SHOWCASE_TEMPLATES) {
   });
 }
 
-// The engine package's source folder beside the library; a checkout that carries the library alone has none.
-const HERMES_ENGINE_MANIFEST = path.resolve(PACKAGE_ROOT, '../hermes-engine-ios/package.json');
-
-test('the tuned iOS Hermes engine pin is packages/hermes-engine-ios and React Native\'s Hermes', {skip: !fs.existsSync(HERMES_ENGINE_MANIFEST) && 'the engine package (packages/hermes-engine-ios) is not in this checkout'}, () => {
-  const pin = create.VERSIONS.hermesEngineIos;
-  const engine = require(HERMES_ENGINE_MANIFEST);
-  assert.equal(pin, engine.version, 'versions.json hermesEngineIos is the engine package version');
-  assert.ok(pin.startsWith(`${engine.astryxHermes.hermesVersion}-`));
-  const rnHermes = (() => {
-    try {
-      const rn = require.resolve('react-native/package.json', {paths: [INSTALLED]});
-      return /^HERMES_VERSION_NAME=(.+)$/m.exec(fs.readFileSync(path.join(path.dirname(rn), 'sdks', 'hermes-engine', 'version.properties'), 'utf8'))[1].trim();
-    } catch {
-      return null;
-    }
-  })();
-  if (rnHermes) assert.equal(engine.astryxHermes.hermesVersion, rnHermes, 'the engine package carries the Hermes the template\'s React Native uses');
-});
-
-test('the tuned iOS Hermes engine: an optional dependency in the same form as the package (registry alias scope, tarball beside it), none otherwise', () => {
-  const pin = create.VERSIONS.hermesEngineIos;
-  // A registry alias: the engine's alias in the same scope (that scope is already routed by the app's .npmrc).
-  const own = {name: '@acme/astryx-react-native', version: '0.1.0-beta.1', registry: 'https://npm.acme.example/'};
-  const aliased = create.generateApp('starter', create.values({name: 'x', packageSpec: 'npm:@acme/astryx-react-native@0.1.0-beta.1', parent: tmp(), env: {}, own}));
-  const aliasedPkg = JSON.parse(aliased.get('package.json'));
-  assert.deepEqual(aliasedPkg.optionalDependencies, {[create.HERMES_ENGINE_PACKAGE]: `npm:@acme/astryx-hermes-engine-ios@${pin}`});
-  assert.equal(aliasedPkg.dependencies[create.HERMES_ENGINE_PACKAGE], undefined, 'optional, never a hard dependency');
-  // A release tarball: the engine tarball beside it when there is one, relative to the app; none when there is not.
-  const parent = tmp();
-  fs.writeFileSync(path.join(parent, 'astryxdesign-react-native-0.1.0.tgz'), '');
-  assert.equal(create.values({name: 'a', packageSpec: './astryxdesign-react-native-0.1.0.tgz', parent, cwd: parent}).hermesEngineSpec, null);
-  fs.writeFileSync(path.join(parent, `astryxdesign-hermes-engine-ios-${pin}.tgz`), '');
-  const vars = create.values({name: 'a', packageSpec: './astryxdesign-react-native-0.1.0.tgz', parent, cwd: parent});
-  assert.equal(vars.hermesEngineSpec, `file:../astryxdesign-hermes-engine-ios-${pin}.tgz`);
-  assert.equal(JSON.parse(create.generateApp('starter', vars).get('package.json')).optionalDependencies[create.HERMES_ENGINE_PACKAGE], vars.hermesEngineSpec);
-  // A plain version (the public name: no registry carries the engine yet) and a folder: nothing written.
-  const plain = JSON.parse(create.generateApp('starter', create.values({name: 'x', packageSpec: '0.1.0', parent: tmp()})).get('package.json'));
-  assert.equal(plain.optionalDependencies, undefined);
-  assert.equal(create.hermesEngineSpec('file:../packages/react-native', tmp()), null);
-  assert.equal(create.hermesEngineSpec('npm:@acme/other@1.0.0', tmp()), null);
-  assert.equal(create.hermesEngineSpec('npm:@acme/astryx-react-native@1.0.0', tmp(), {}), null, 'no pin, no dependency');
+test('a created app states its engine and core choices in its own config: no engine package, React Native\'s core from source', () => {
+  for (const spec of ['npm:@acme/astryx-react-native@0.1.0-beta.1', '0.1.0']) {
+    const own = {name: '@acme/astryx-react-native', version: '0.1.0-beta.1', registry: 'https://npm.acme.example/'};
+    const pkg = JSON.parse(create.generateApp('starter', create.values({name: 'x', packageSpec: spec, parent: tmp(), env: {}, own})).get('package.json'));
+    assert.equal(pkg.optionalDependencies, undefined, 'no engine package: the app runs React Native\'s own engine');
+    assert.equal(JSON.stringify(pkg).includes('hermes-engine'), false);
+    assert.deepEqual(pkg.astryx.ios, {prebuiltCore: false});
+  }
+  assert.equal('hermesEngineIos' in create.VERSIONS, false);
 });
 
 test('the template compiles the app\'s own sources with the React Compiler (exact pin), never node_modules or tests', () => {

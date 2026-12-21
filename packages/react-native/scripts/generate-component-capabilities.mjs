@@ -8,17 +8,17 @@
 // writes.
 //
 // How the map is derived (no hand list):
-// - The capabilities are the declarations' (platform/declarations/index.json, minus `core`, which is always linked, and
-//   the internal `preview`); each one's JavaScript is platform/src/<capability>/ and its native views and modules are the
+// - The capabilities are the declarations' (platform/declarations/index.json, minus `core`, which is always linked, and the
+//   ones linked with it in every app — `status: "core"` in their declaration: `controls`, `navigation`); each one's JavaScript is platform/src/<capability>/ and its native views and modules are the
 //   contracts (contracts.json) that name it.
 // - A module NEEDS a capability when it reads it through core's guarded loader (`AstryxPlatform.capability('<name>')`)
 //   or value-imports the codegen spec of one of its native views or modules (each contract's `spec` in contracts.json).
 //   Plain JavaScript of a capability (its names, constants, types) ships in every app and needs nothing. Type-only
 //   imports do not count, and the walk stops at the loader itself (it requires every capability's subpath on demand).
-// - A public name (a value export of the root entry, of the router entry `./navigation` or of an `./unstable/*` entry)
-//   needs what the modules its definition reaches need. The walk follows relative value imports, never crosses into
-//   another component's public files (src/<Other>/ outside its internal/ folder: that component is checked when the app
-//   imports it), and skips tests and examples. Only names that need something are written.
+// - A public name (a value export of the root entry or of the router entry `./navigation`) needs what the modules its
+//   definition reaches need. The walk follows relative value imports, never crosses into another component's public
+//   files (src/<Other>/ outside its internal/ folder: that component is checked when the app imports it), and skips
+//   tests and examples. Only names that need something are written.
 // - A module that reads a capability through `optionalCapability('<name>')` (src/platform/capabilities/optional.ts) uses
 //   it only when the app links it and does without otherwise: the name is written under `enhancedBy`, which the doctor
 //   never asks the app to link.
@@ -37,15 +37,8 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 export const PACKAGE_ROOT = path.resolve(here, '..');
 export const OUTPUT = path.join(PACKAGE_ROOT, 'platform', 'cli', 'component-capabilities.json');
 export const FORMAT = 'astryx-component-capabilities/1';
-/** Capabilities a public app never lists (the doc app's own host). */
-const INTERNAL_CAPABILITIES = new Set(['preview']);
 /** The public entries whose value names are mapped (package.json exports key → its source). */
 const NAME_ENTRIES = ['.', './navigation'];
-
-/** NAME_ENTRIES, then the package's `./unstable/*` entries (the open package's `./unstable/navigation` carries the stack navigator). */
-export function nameEntries(exportsMap) {
-  return [...NAME_ENTRIES, ...Object.keys(exportsMap ?? {}).filter(key => key.startsWith('./unstable/') && !key.includes('*')).sort()];
-}
 const EXTENSIONS = ['', '.tsx', '.ts', '.js', '.ios.tsx', '.android.tsx', '.ios.ts', '.android.ts', '/index.ts', '/index.tsx', '/index.js'];
 
 /** Comments out, string and template contents kept (import specifiers live in strings). */
@@ -215,7 +208,12 @@ export function generate(root = PACKAGE_ROOT) {
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   const declarations = JSON.parse(fs.readFileSync(path.join(root, 'platform', 'declarations', 'index.json'), 'utf8'));
   const contracts = JSON.parse(fs.readFileSync(path.join(root, 'contracts.json'), 'utf8')).contracts;
-  const capabilities = declarations.capabilities.filter(name => !INTERNAL_CAPABILITIES.has(name)).sort();
+  // A capability linked with core in every app (`status: "core"`) is never one an app must list.
+  const inCore = name => {
+    const file = path.join(root, 'platform', 'declarations', `${name}.json`);
+    return fs.existsSync(file) && JSON.parse(fs.readFileSync(file, 'utf8')).status === 'core';
+  };
+  const capabilities = declarations.capabilities.filter(name => !inCore(name)).sort();
   const graph = createGraph(root);
   const entrySource = key => {
     const target = pkg.exports[key];
@@ -235,7 +233,7 @@ export function generate(root = PACKAGE_ROOT) {
     if (pkg.exports[key] && path.relative(path.join(root, 'platform', 'src', capability), entrySource(key)).split(path.sep)[0] !== '..') entries[key] = capability;
   }
   const names = {};
-  for (const key of nameEntries(pkg.exports)) {
+  for (const key of NAME_ENTRIES) {
     const file = entrySource(key);
     for (const name of exportedNames(graph, file)) {
       if (!/^[A-Z][a-z]/.test(name) && !/^create[A-Z]/.test(name)) continue;

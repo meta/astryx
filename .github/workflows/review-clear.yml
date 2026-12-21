@@ -12,7 +12,9 @@
 # Entitled approvals: any ENGOWNER, or — only when the PR author has write or
 # admin permission and the PR changes nothing in React Native lab —
 # the review app named in vars.REVIEW_APP, judged by its latest exact-head
-# verdict. Statuses are written with this workflow's own token.
+# verdict. Statuses are written with this workflow's own token. A non-author
+# ENGOWNER's exact-head approval also dismisses the review app's earlier
+# requests for changes, unless an ENGOWNER requested changes after it.
 #
 # The mutation cannot run on the raw pull_request_review event for fork PRs
 # (read-only token → 403). It therefore runs on workflow_run after Review signal
@@ -37,7 +39,9 @@ concurrency:
 jobs:
   clear:
     if: github.event.workflow_run.event == 'pull_request_review'
-    runs-on: ubuntu-slim
+    # It writes the required review-required status, so it takes a standard
+    # runner: GitHub runs only a few ubuntu-slim jobs at once here.
+    runs-on: ubuntu-latest
     permissions:
       pull-requests: write
       statuses: write
@@ -188,11 +192,30 @@ jobs:
             // the app's verdict counts only once the full file list shows no
             // path there. A list that cannot be read in full leaves the
             // app's reviews without effect (fail closed).
+            // The same dependency-free reader and marker helpers as review-signal,
+            // from the workflow's own trusted commit.
+            const { data: filesHelperFile } = await github.rest.repos.getContent({
+              owner, repo, ref: context.sha,
+              path: '.github/scripts/review-signal-files.cjs',
+            });
+            const filesHelper = { exports: {} };
+            new Function('module', 'exports', 'require', Buffer.from(
+              filesHelperFile.content,
+              'base64',
+            ).toString('utf8'))(
+              filesHelper,
+              filesHelper.exports,
+              () => { throw new Error('review-signal-files.cjs must stay dependency-free'); },
+            );
             let engineeringOwnerOnly = true;
             if (reviewApp && authorHasWrite) {
               try {
-                const files = await github.paginate(github.rest.pulls.listFiles, {
-                  owner, repo, pull_number: prNumber, per_page: 100,
+                // GitHub's list up to its limit, a git read of the head's names
+                // above it, and a throw when neither names every changed file.
+                const files = await filesHelper.exports.readPullRequestFiles({
+                  github, exec, core, owner, repo, pr: full,
+                  serverUrl: context.serverUrl,
+                  gitDir: `${process.env.RUNNER_TEMP}/review-clear-${prNumber}-${Date.now()}.git`,
                 });
                 if (files.length !== full.changed_files) {
                   throw new Error(`GitHub returned ${files.length} of ${full.changed_files} changed files`);
@@ -215,6 +238,7 @@ jobs:
             let gateOwned = false;
             let appClearedStatus = false;
             let shownSatisfied = false;
+            let appRequestsToDismiss = [];
             try {
               const reviews = await github.paginate(github.rest.pulls.listReviews, {
                 owner, repo, pull_number: prNumber, per_page: 100,
@@ -233,6 +257,14 @@ jobs:
                   authorHasWrite,
                   engineeringOwnerOnly,
                 }));
+              appRequestsToDismiss = decision.reviewAppRequestsToDismiss({
+                reviews,
+                headSha,
+                headPushedAt,
+                engOwners: [...codeApprovers],
+                author: full.user.login,
+                reviewApp,
+              });
 
               const statuses = await github.paginate(
                 github.rest.repos.listCommitStatusesForRef,
@@ -257,6 +289,30 @@ jobs:
             } catch (e) {
               core.warning(`Could not resolve exact-head gate state: ${e.message}`);
               return;
+            }
+
+            // An engineering owner's approval of this exact head outranks the
+            // review app, so the app's earlier requests for changes are
+            // dismissed. Re-read the head first: a moved head keeps them.
+            if (appRequestsToDismiss.length > 0) {
+              const { data: live } = await github.rest.pulls.get({
+                owner, repo, pull_number: prNumber,
+              });
+              if (live.head.sha !== headSha) {
+                core.info(`PR #${prNumber}: head moved; the review app's requests for changes stay.`);
+              } else {
+                for (const reviewId of appRequestsToDismiss) {
+                  try {
+                    await github.rest.pulls.dismissReview({
+                      owner, repo, pull_number: prNumber, review_id: reviewId,
+                      message: 'Dismissed: an engineering owner approved this version.',
+                    });
+                    core.info(`Dismissed review-app review ${reviewId} on #${prNumber}.`);
+                  } catch (e) {
+                    core.warning(`Could not dismiss review ${reviewId}: ${e.message}`);
+                  }
+                }
+              }
             }
 
             if (!gateOwned) {
@@ -345,6 +401,11 @@ jobs:
             }
             await publishReviewGate(false, codeApprovedBy === 'review-app' ? APP_CLEARED : OWNER_CLEARED);
             core.info(`review-required status → success on #${prNumber}.`);
+            // A "not classified" marker review-signal posted no longer holds once
+            // the gate is cleared.
+            await filesHelper.exports.removeUnclassifiableMarkers({
+              github, core, owner, repo, issueNumber: prNumber,
+            });
             // Neutralize stale check-run(s) of the same name so the rollup isn't
             // dragged to failure by a pre-status action_required leftover.
             try {

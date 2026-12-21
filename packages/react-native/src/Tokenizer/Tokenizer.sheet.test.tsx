@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Tokenizer's sheet presentation (core main d34fe915, Tokenizer FR16–FR27, DEC-3, DEC-4). These tests check what the
+ * Tokenizer's sheet presentation (core's TokenizerBottomSheet, Tokenizer FR16–FR27, DEC-3, DEC-4). These tests check what the
  * view tree sets (the field, the sheet's props, its header, rows, footer, confirmations, names, focus and announcement
  * calls) and what onChange receives; not what VoiceOver or TalkBack read, what a device draws, or how a real sheet
  * moves. The test window (750 × 1334) is compact, so 'adaptive' answers the sheet.

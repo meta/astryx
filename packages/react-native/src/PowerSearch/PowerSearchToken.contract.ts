@@ -3,12 +3,12 @@
 // HAND-WRITTEN CONTRACT: no core .doc.mjs; reduced from packages/core/src/PowerSearch/PowerSearchToken.tsx by A §1.2
 // Core exports `PowerSearchToken({config, filter, field, operator, maxLength, onClick, onRemove, isDisabled,
 // timezoneID}:
-// PowerSearchTokenProps)` (vendored at main d34fe915). Its
+// PowerSearchTokenProps)` (in the vendored core source). Its
 // core's types file is not vendored, so each member's type is read from how the source uses it: `config`, `filter`, `field`
 // and `operator` are the PowerSearch records (declared in the generated PowerSearch contract and imported here, not
 // redeclared); `maxLength` is used in arithmetic (a required number); `onClick` is checked before use and wrapped in a
 // handler that stops the DOM event, so its portable form is an optional press with no arguments; `onRemove` and
-// `isDisabled` are passed to Token's optional props. `timezoneID` (added at main d34fe915) is the zone a date value is read and written in; the
+// `isDisabled` are passed to Token's optional props. `timezoneID` is the zone a date value is read and written in; the
 // portable value types (string, enum) carry no date, so it is accepted and has nothing to act on. Nothing in the source is
 // web-only.
 // web-only, not offered here: none

@@ -102,7 +102,7 @@ UIViewController *AstryxPresenterForSurfaceInNamespace(RCTViewRegistry *registry
     os_log_debug(AstryxPresentationLog(), "surface %ld: %{public}s", (long)rootTag.integerValue, root == nil ? "no root view" : "root view in no window");
   }
   // A project runtime (any namespace but the app's) never falls back to the window's top-most controller: that walk
-  // would cross the Preview boundary and could present over the app's own prompts.
+  // would cross the project boundary and could present over the app's own prompts.
   if (project) {
     os_log(AstryxPresentationLog(), "a project presentation without its surface's controller is refused");
     return nil;
@@ -118,7 +118,7 @@ UIViewController *AstryxPresentationOwnerForView(UIView *view, BOOL *refuse)
   NSString *ns = view != nil && namespaceForView != nil ? namespaceForView(view) : nil;
   if (ns != nil && !AstryxIsProjectNamespace(ns)) return nil;
   // No answer from the resolver (a view its runtime's registry does not hold): failing closed, a view in a project's
-  // window, under its boundary or inside a project host view is the project's; a lookup miss never makes a project's
+  // window, under its boundary or inside an embedder view is the project's; a lookup miss never makes a project's
   // presentation the app's.
   if (ns == nil && (view == nil || !AstryxViewBelongsToProject(view))) return nil;
   UIViewController *boundary = AstryxBoundaryForView(view);

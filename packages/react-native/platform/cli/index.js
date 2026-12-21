@@ -25,7 +25,7 @@ const extensions = require('./extensions');
 const BIN = 'astryx-react-native';
 const VERBS_DIR = path.join(__dirname, 'verbs');
 /** The order the verb list prints in (a developer's path through them); a verb not named here follows alphabetically. */
-const VERB_ORDER = ['create', 'shell', 'run', 'apply', 'preview', 'doctor'];
+const VERB_ORDER = ['create', 'shell', 'run', 'apply', 'doctor'];
 
 /** The package's version: its package.json `version` (platform/src/packageVersion.ts holds the same constant for the app). */
 function packageVersion() {

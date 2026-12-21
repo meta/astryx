@@ -39,6 +39,7 @@ import type {TokenChipCoreProps} from '../Token';
 import {useChipStyles} from './chip.styles';
 import {useChipGroup} from './chipContext';
 import {pressHandler} from '../../internal/pressProps';
+import {screenReaderElementProps} from '../../internal/screenReaderElement';
 
 /** The chip's props, plus the component name its press-target audit uses. */
 export type ChipViewProps = TokenChipCoreProps &
@@ -207,7 +208,7 @@ export function ChipView({
     </Pressable>
   ) : (
     <View
-      accessible
+      {...screenReaderElementProps()}
       accessibilityRole="text"
       {...a11y}
       {...(disabled ? {accessibilityState: {disabled: true}} : null)}

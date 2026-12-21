@@ -2413,6 +2413,50 @@ describe('app-theme doctor checks', () => {
     });
   });
 
+  it('check 9 ignores __localTokenOwners metadata for custom --font-family-* localTokens', async () => {
+    const {dir} = await fixture([{slug: 'ocean'}]);
+    const projectCore = path.join(dir, 'node_modules/@astryxdesign/core');
+    fs.rmSync(projectCore, {recursive: true, force: true});
+    fs.symlinkSync(
+      path.join(REPO_ROOT, 'packages/core'),
+      projectCore,
+      process.platform === 'win32' ? 'junction' : 'dir',
+    );
+    const localDir = path.join(dir, 'src/themes/xyz');
+    const sourceFile = path.join(localDir, 'xyzTheme.ts');
+    write(
+      path.join(localDir, 'xyzTheme.doc.mjs'),
+      "/** @type {import('@astryxdesign/cli/authoring').ThemeDoc} */\nexport default {type: 'theme', name: 'xyz', displayName: 'xyz', description: 'xyz theme.', maintained: true};\n",
+    );
+    write(
+      sourceFile,
+      "import {defineTheme} from '@astryxdesign/core';\nexport const xyzTheme = defineTheme({\n  name: 'xyz',\n  localTokens: {\n    '--font-family-editorial': '\"Instrument Serif\", Georgia, serif',\n  },\n});\nexport default xyzTheme;\n",
+    );
+    const fontFile = path.join(localDir, 'xyz.fonts.css');
+    write(
+      fontFile,
+      '@font-face { font-family: "Instrument Serif"; src: url("./instrument-serif.woff2"); }\n',
+    );
+    write(path.join(localDir, 'instrument-serif.woff2'), 'font');
+    await themeBuild(sourceFile, {}, {cwd: dir});
+    expect(fs.readFileSync(path.join(localDir, 'xyz.js'), 'utf-8')).toContain(
+      '__localTokenOwners',
+    );
+    await themeAdd('xyz', {cwd: dir, import: true});
+
+    expect(check(await checkAppThemes(dir), 'theme-fonts')).toMatchObject({
+      status: 'pass',
+    });
+
+    // The custom local token's actual font family still requires a loader.
+    write(fontFile, '/* No loader */\n');
+    expect(check(await checkAppThemes(dir), 'theme-fonts')).toMatchObject({
+      status: 'fail',
+      message:
+        'Named font families have no proven loader (xyz: Instrument Serif).',
+    });
+  });
+
   it('check 10 fails on conflicting unscoped rules across added themes', async () => {
     const {dir} = await fixture([
       {slug: 'ocean', css: 'body { color: blue; }\n'},

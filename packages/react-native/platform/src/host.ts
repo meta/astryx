@@ -88,15 +88,12 @@ export {
   NATIVE_ZOOM_PAGER_NAME,
   NATIVE_PAN_ZOOM_VIEW_NAME,
   NATIVE_PINCH_SCALE_VIEW_NAME,
-  OVERLAY_WINDOW_HOST_COMPONENT_NAME,
-  PREVIEW_HOST_COMPONENT_NAME,
 } from './controls/names';
 export {NATIVE_VIDEO_VIEW_NAME} from './media/types';
 export {NATIVE_WEB_VIEW_NAME} from './web/types';
 // ---- The library's seam names for the web view's props and handle (the same types as NativeWebViewProps/Handle) -----------
 export type {WebEngineViewHandle, WebEngineViewProps} from './web/types';
 export {canReadPermissions} from './permissions/permissions';
-export {clearProjectDataInStorage} from './storage/storage';
 // ---- Plumbing the library's system-menu host composes (moved here from `/testing`, which is mocks only) -----------------
 export {toNativeMenu} from './menu/toNative';
 export type {NativeMenuJSON, NativeMenuJSONElement} from './menu/toNative';

@@ -20,15 +20,14 @@ import type {Astryx} from '../../theme/useAstryx';
 import {
   NavigationRoot,
   createNavigationRef,
+  createStack,
   createTabs,
+  stackOptions,
   tabOptions,
   themed,
   useNavigationOptions,
 } from '../index';
-import {createStack} from '../stack/createStack';
-import {stackOptions} from '../chrome/options';
-import type {TabBarProps, TabsOptions} from '../index';
-import type {StackOptions} from '../stack/options';
+import type {StackOptions, TabBarProps, TabsOptions} from '../index';
 import {resetScreenAppearanceWarningsForTesting} from '../stack/screenAppearance';
 import {resetDrawnDefaultWarningsForTesting} from '../chrome/drawnDefaults';
 

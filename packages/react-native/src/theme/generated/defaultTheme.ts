@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // The library's theme data (scripts/theme/themes.config.mjs names the themes).
-// Source: @astryxdesign/core 0.7.7, @astryxdesign/theme-neutral 0.7.7, @astryxdesign/theme-stone 0.7.7, @astryxdesign/theme-matcha 0.7.7, @astryxdesign/theme-gothic 0.7.7, @astryxdesign/theme-chocolate 0.7.7, @astryxdesign/theme-butter 0.7.7, @astryxdesign/theme-y2k 0.7.7 (build-time devDependencies of the repository's doc app).
+// Source: @astryxdesign/core 0.7.25, @astryxdesign/theme-neutral 0.7.25, @astryxdesign/theme-stone 0.7.25, @astryxdesign/theme-matcha 0.7.25, @astryxdesign/theme-gothic 0.7.25, @astryxdesign/theme-chocolate 0.7.25, @astryxdesign/theme-butter 0.7.25, @astryxdesign/theme-y2k 0.7.25 (build-time devDependencies).
 // Theme: default from @astryxdesign/core (token defaults).
 import type {ThemeDefinition} from './Tokens';
 
@@ -16,7 +16,7 @@ export const defaultTheme: ThemeDefinition = {
   components: {},
   dark: {
     color: {
-      accent: '#2694feff',
+      accent: '#0171e3ff',
       accentMuted: '#0082fb3f',
       backgroundBlue: '#0171e333',
       backgroundBody: '#111112ff',
@@ -37,6 +37,7 @@ export const defaultTheme: ThemeDefinition = {
       backgroundYellow: '#e2a40033',
       border: '#f2f4f619',
       borderBlue: '#2694feff',
+      borderControl: '#666a70ff',
       borderCyan: '#0171a4ff',
       borderEmphasized: '#494d53ff',
       borderError: '#ffb2b8ff',
@@ -152,7 +153,7 @@ export const defaultTheme: ThemeDefinition = {
       syntaxAddedMarker: '#a5f690ff',
       syntaxAttribute: '#40dccdff',
       syntaxBackground: '#1111127f',
-      syntaxComment: '#aaafb5ff',
+      syntaxComment: '#b0b5bbff',
       syntaxConstant: '#fdb876ff',
       syntaxDiffHeader: '#1111127f',
       syntaxFunction: '#afd7ffff',
@@ -160,7 +161,7 @@ export const defaultTheme: ThemeDefinition = {
       syntaxNumber: '#fdb876ff',
       syntaxOperator: '#a1eef9ff',
       syntaxProperty: '#a1eef9ff',
-      syntaxPunctuation: '#aaafb5ff',
+      syntaxPunctuation: '#b0b5bbff',
       syntaxRemoved: '#f5394f10',
       syntaxRemovedMarker: '#ffb2b8ff',
       syntaxString: '#a5f690ff',
@@ -180,7 +181,7 @@ export const defaultTheme: ThemeDefinition = {
       textPrimary: '#dfe2e5ff',
       textPurple: '#b3b0feff',
       textRed: '#ffb2b8ff',
-      textSecondary: '#aaafb5ff',
+      textSecondary: '#b0b5bbff',
       textSuccess: '#a5f690ff',
       textTeal: '#40dccdff',
       textWarning: '#fbce03ff',
@@ -191,7 +192,7 @@ export const defaultTheme: ThemeDefinition = {
       warningMuted: '#e2a4003f',
     },
     focus: {
-      outlineColor: '#2694feff',
+      outlineColor: '#0171e3ff',
       outlineOffset: 3,
       outlineWidth: 2,
     },
@@ -310,6 +311,7 @@ export const defaultTheme: ThemeDefinition = {
     },
     motion: {
       easeStandard: [0.24, 1, 0.4, 1],
+      exit: 175,
       fast: 175,
       fastMax: 230,
       fastMin: 130,
@@ -321,7 +323,7 @@ export const defaultTheme: ThemeDefinition = {
       slowMin: 730,
     },
     radius: {
-      chat: 28,
+      chat: 12,
       container: 12,
       element: 8,
       full: 9999,
@@ -476,6 +478,7 @@ export const defaultTheme: ThemeDefinition = {
       backgroundYellow: '#e2a40033',
       border: '#05365919',
       borderBlue: '#0064e0ff',
+      borderControl: '#878d95ff',
       borderCyan: '#089dd0ff',
       borderEmphasized: '#ccd3dbff',
       borderError: '#7b0210ff',
@@ -591,7 +594,7 @@ export const defaultTheme: ThemeDefinition = {
       syntaxAddedMarker: '#09441fff',
       syntaxAttribute: '#083943ff',
       syntaxBackground: '#0536590c',
-      syntaxComment: '#4e606fff',
+      syntaxComment: '#445564ff',
       syntaxConstant: '#6b2203ff',
       syntaxDiffHeader: '#0536590c',
       syntaxFunction: '#042f97ff',
@@ -599,7 +602,7 @@ export const defaultTheme: ThemeDefinition = {
       syntaxNumber: '#6b2203ff',
       syntaxOperator: '#014975ff',
       syntaxProperty: '#014975ff',
-      syntaxPunctuation: '#4e606fff',
+      syntaxPunctuation: '#445564ff',
       syntaxRemoved: '#e3193b0d',
       syntaxRemovedMarker: '#7b0210ff',
       syntaxString: '#09441fff',
@@ -619,7 +622,7 @@ export const defaultTheme: ThemeDefinition = {
       textPrimary: '#0a1317ff',
       textPurple: '#3e0697ff',
       textRed: '#7b0210ff',
-      textSecondary: '#4e606fff',
+      textSecondary: '#445564ff',
       textSuccess: '#09441fff',
       textTeal: '#083943ff',
       textWarning: '#753f07ff',
@@ -749,6 +752,7 @@ export const defaultTheme: ThemeDefinition = {
     },
     motion: {
       easeStandard: [0.24, 1, 0.4, 1],
+      exit: 175,
       fast: 175,
       fastMax: 230,
       fastMin: 130,
@@ -760,7 +764,7 @@ export const defaultTheme: ThemeDefinition = {
       slowMin: 730,
     },
     radius: {
-      chat: 28,
+      chat: 12,
       container: 12,
       element: 8,
       full: 9999,

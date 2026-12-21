@@ -1,11 +1,47 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // The library's theme data (scripts/theme/themes.config.mjs names the themes).
-// Source: @astryxdesign/core 0.7.7, @astryxdesign/theme-neutral 0.7.7, @astryxdesign/theme-stone 0.7.7, @astryxdesign/theme-matcha 0.7.7, @astryxdesign/theme-gothic 0.7.7, @astryxdesign/theme-chocolate 0.7.7, @astryxdesign/theme-butter 0.7.7, @astryxdesign/theme-y2k 0.7.7 (build-time devDependencies of the repository's doc app).
+// Source: @astryxdesign/core 0.7.25, @astryxdesign/theme-neutral 0.7.25, @astryxdesign/theme-stone 0.7.25, @astryxdesign/theme-matcha 0.7.25, @astryxdesign/theme-gothic 0.7.25, @astryxdesign/theme-chocolate 0.7.25, @astryxdesign/theme-butter 0.7.25, @astryxdesign/theme-y2k 0.7.25 (build-time devDependencies).
 // Theme: matcha from @astryxdesign/theme-matcha.
-// Accessibility correction (scripts/theme/text-contrast.mjs): light textSecondary #707e46ff → #65723fff (4.5:1 on every background: body, surface, card, popover, muted, grouped page).
-// Accessibility correction (scripts/theme/text-contrast.mjs): dark textSecondary #94a468ff → #a9b685ff (4.5:1 on every background: body, surface, card, popover, muted, grouped page).
 import type {ThemeDefinition} from './Tokens';
+
+// Strings the theme's component report repeats, each written once (repeatedStrings in the generator).
+const S0 = 'fontFamily';
+const S1 = 'level:1';
+const S2 = 'heading';
+const S3 = 'var(--font-family-heading)';
+const S4 = 'fontSize';
+const S5 = 'fontWeight';
+const S6 = 'lineHeight';
+const S7 = 'level:2';
+const S8 = 'level:3';
+const S9 = 'level:4';
+const S10 = 'level:5';
+const S11 = 'level:6';
+const S12 = 'type:display-1';
+const S13 = 'var(--text-display-1-size)';
+const S14 = 'var(--text-display-1-leading)';
+const S15 = 'type:display-2';
+const S16 = 'var(--text-display-2-size)';
+const S17 = 'var(--text-display-2-leading)';
+const S18 = 'type:display-3';
+const S19 = 'var(--text-display-3-size)';
+const S20 = 'var(--text-display-3-leading)';
+const S21 = 'type:body';
+const S22 = 'text';
+const S23 = 'var(--font-family-body)';
+const S24 = 'type:large';
+const S25 = 'type:label';
+const S26 = 'type:code';
+const S27 = 'type:supporting';
+const S28 = '--color-text-secondary';
+const S29 = 'card';
+const S30 = '#a8bf6aff';
+const S31 = '#3e481dff';
+const S32 = '#4c5924ff';
+const S33 = '#c0cba9ff';
+const S34 = 'variant:muted';
+const S35 = '#cdd8b9ff';
 
 export const matchaTheme: ThemeDefinition = {
   adaptations: [],
@@ -13,349 +49,458 @@ export const matchaTheme: ThemeDefinition = {
     approximations: [],
     equivalent: [
       {
-        property: 'fontFamily',
-        rule: 'level:1',
-        target: 'heading',
-        value: 'var(--font-family-heading)',
+        property: S0,
+        rule: S1,
+        target: S2,
+        value: S3,
       },
       {
-        property: 'fontSize',
-        rule: 'level:1',
-        target: 'heading',
+        property: S4,
+        rule: S1,
+        target: S2,
         value: 'var(--text-heading-1-size)',
       },
       {
-        property: 'fontWeight',
-        rule: 'level:1',
-        target: 'heading',
+        property: S5,
+        rule: S1,
+        target: S2,
         value: 'var(--text-heading-1-weight)',
       },
       {
-        property: 'lineHeight',
-        rule: 'level:1',
-        target: 'heading',
+        property: S6,
+        rule: S1,
+        target: S2,
         value: 'var(--text-heading-1-leading)',
       },
       {
-        property: 'fontFamily',
-        rule: 'level:2',
-        target: 'heading',
-        value: 'var(--font-family-heading)',
+        property: S0,
+        rule: S7,
+        target: S2,
+        value: S3,
       },
       {
-        property: 'fontSize',
-        rule: 'level:2',
-        target: 'heading',
+        property: S4,
+        rule: S7,
+        target: S2,
         value: 'var(--text-heading-2-size)',
       },
       {
-        property: 'fontWeight',
-        rule: 'level:2',
-        target: 'heading',
+        property: S5,
+        rule: S7,
+        target: S2,
         value: 'var(--text-heading-2-weight)',
       },
       {
-        property: 'lineHeight',
-        rule: 'level:2',
-        target: 'heading',
+        property: S6,
+        rule: S7,
+        target: S2,
         value: 'var(--text-heading-2-leading)',
       },
       {
-        property: 'fontFamily',
-        rule: 'level:3',
-        target: 'heading',
-        value: 'var(--font-family-heading)',
+        property: S0,
+        rule: S8,
+        target: S2,
+        value: S3,
       },
       {
-        property: 'fontSize',
-        rule: 'level:3',
-        target: 'heading',
+        property: S4,
+        rule: S8,
+        target: S2,
         value: 'var(--text-heading-3-size)',
       },
       {
-        property: 'fontWeight',
-        rule: 'level:3',
-        target: 'heading',
+        property: S5,
+        rule: S8,
+        target: S2,
         value: 'var(--text-heading-3-weight)',
       },
       {
-        property: 'lineHeight',
-        rule: 'level:3',
-        target: 'heading',
+        property: S6,
+        rule: S8,
+        target: S2,
         value: 'var(--text-heading-3-leading)',
       },
       {
-        property: 'fontFamily',
-        rule: 'level:4',
-        target: 'heading',
-        value: 'var(--font-family-heading)',
+        property: S0,
+        rule: S9,
+        target: S2,
+        value: S3,
       },
       {
-        property: 'fontSize',
-        rule: 'level:4',
-        target: 'heading',
+        property: S4,
+        rule: S9,
+        target: S2,
         value: 'var(--text-heading-4-size)',
       },
       {
-        property: 'fontWeight',
-        rule: 'level:4',
-        target: 'heading',
+        property: S5,
+        rule: S9,
+        target: S2,
         value: 'var(--text-heading-4-weight)',
       },
       {
-        property: 'lineHeight',
-        rule: 'level:4',
-        target: 'heading',
+        property: S6,
+        rule: S9,
+        target: S2,
         value: 'var(--text-heading-4-leading)',
       },
       {
-        property: 'fontFamily',
-        rule: 'level:5',
-        target: 'heading',
-        value: 'var(--font-family-heading)',
+        property: S0,
+        rule: S10,
+        target: S2,
+        value: S3,
       },
       {
-        property: 'fontSize',
-        rule: 'level:5',
-        target: 'heading',
+        property: S4,
+        rule: S10,
+        target: S2,
         value: 'var(--text-heading-5-size)',
       },
       {
-        property: 'fontWeight',
-        rule: 'level:5',
-        target: 'heading',
+        property: S5,
+        rule: S10,
+        target: S2,
         value: 'var(--text-heading-5-weight)',
       },
       {
-        property: 'lineHeight',
-        rule: 'level:5',
-        target: 'heading',
+        property: S6,
+        rule: S10,
+        target: S2,
         value: 'var(--text-heading-5-leading)',
       },
       {
-        property: 'fontFamily',
-        rule: 'level:6',
-        target: 'heading',
-        value: 'var(--font-family-heading)',
+        property: S0,
+        rule: S11,
+        target: S2,
+        value: S3,
       },
       {
-        property: 'fontSize',
-        rule: 'level:6',
-        target: 'heading',
+        property: S4,
+        rule: S11,
+        target: S2,
         value: 'var(--text-heading-6-size)',
       },
       {
-        property: 'fontWeight',
-        rule: 'level:6',
-        target: 'heading',
+        property: S5,
+        rule: S11,
+        target: S2,
         value: 'var(--text-heading-6-weight)',
       },
       {
-        property: 'lineHeight',
-        rule: 'level:6',
-        target: 'heading',
+        property: S6,
+        rule: S11,
+        target: S2,
         value: 'var(--text-heading-6-leading)',
       },
       {
-        property: 'fontFamily',
-        rule: 'type:display-1',
-        target: 'heading',
-        value: 'var(--font-family-heading)',
+        property: S0,
+        rule: S12,
+        target: S2,
+        value: S3,
       },
       {
-        property: 'fontSize',
-        rule: 'type:display-1',
-        target: 'heading',
-        value: 'var(--text-display-1-size)',
+        property: S4,
+        rule: S12,
+        target: S2,
+        value: S13,
       },
       {
-        property: 'lineHeight',
-        rule: 'type:display-1',
-        target: 'heading',
-        value: 'var(--text-display-1-leading)',
+        property: S6,
+        rule: S12,
+        target: S2,
+        value: S14,
       },
       {
-        property: 'fontFamily',
-        rule: 'type:display-2',
-        target: 'heading',
-        value: 'var(--font-family-heading)',
+        property: S0,
+        rule: S15,
+        target: S2,
+        value: S3,
       },
       {
-        property: 'fontSize',
-        rule: 'type:display-2',
-        target: 'heading',
-        value: 'var(--text-display-2-size)',
+        property: S4,
+        rule: S15,
+        target: S2,
+        value: S16,
       },
       {
-        property: 'lineHeight',
-        rule: 'type:display-2',
-        target: 'heading',
-        value: 'var(--text-display-2-leading)',
+        property: S6,
+        rule: S15,
+        target: S2,
+        value: S17,
       },
       {
-        property: 'fontFamily',
-        rule: 'type:display-3',
-        target: 'heading',
-        value: 'var(--font-family-heading)',
+        property: S0,
+        rule: S18,
+        target: S2,
+        value: S3,
       },
       {
-        property: 'fontSize',
-        rule: 'type:display-3',
-        target: 'heading',
-        value: 'var(--text-display-3-size)',
+        property: S4,
+        rule: S18,
+        target: S2,
+        value: S19,
       },
       {
-        property: 'lineHeight',
-        rule: 'type:display-3',
-        target: 'heading',
-        value: 'var(--text-display-3-leading)',
+        property: S6,
+        rule: S18,
+        target: S2,
+        value: S20,
       },
       {
-        property: 'fontFamily',
-        rule: 'type:body',
-        target: 'text',
-        value: 'var(--font-family-body)',
+        property: S0,
+        rule: S21,
+        target: S22,
+        value: S23,
       },
       {
-        property: 'fontSize',
-        rule: 'type:body',
-        target: 'text',
+        property: S4,
+        rule: S21,
+        target: S22,
         value: 'var(--text-body-size)',
       },
       {
-        property: 'lineHeight',
-        rule: 'type:body',
-        target: 'text',
+        property: S6,
+        rule: S21,
+        target: S22,
         value: 'var(--text-body-leading)',
       },
       {
-        property: 'fontFamily',
-        rule: 'type:large',
-        target: 'text',
-        value: 'var(--font-family-body)',
+        property: S0,
+        rule: S24,
+        target: S22,
+        value: S23,
       },
       {
-        property: 'fontSize',
-        rule: 'type:large',
-        target: 'text',
+        property: S4,
+        rule: S24,
+        target: S22,
         value: 'var(--text-large-size)',
       },
       {
-        property: 'lineHeight',
-        rule: 'type:large',
-        target: 'text',
+        property: S6,
+        rule: S24,
+        target: S22,
         value: 'var(--text-large-leading)',
       },
       {
-        property: 'fontFamily',
-        rule: 'type:label',
-        target: 'text',
-        value: 'var(--font-family-body)',
+        property: S0,
+        rule: S25,
+        target: S22,
+        value: S23,
       },
       {
-        property: 'fontSize',
-        rule: 'type:label',
-        target: 'text',
+        property: S4,
+        rule: S25,
+        target: S22,
         value: 'var(--text-label-size)',
       },
       {
-        property: 'lineHeight',
-        rule: 'type:label',
-        target: 'text',
+        property: S6,
+        rule: S25,
+        target: S22,
         value: 'var(--text-label-leading)',
       },
       {
-        property: 'fontFamily',
-        rule: 'type:code',
-        target: 'text',
+        property: S0,
+        rule: S26,
+        target: S22,
         value: 'var(--font-family-code)',
       },
       {
-        property: 'fontSize',
-        rule: 'type:code',
-        target: 'text',
+        property: S4,
+        rule: S26,
+        target: S22,
         value: 'var(--text-code-size)',
       },
       {
-        property: 'lineHeight',
-        rule: 'type:code',
-        target: 'text',
+        property: S6,
+        rule: S26,
+        target: S22,
         value: 'var(--text-code-leading)',
       },
       {
-        property: 'fontFamily',
-        rule: 'type:supporting',
-        target: 'text',
-        value: 'var(--font-family-body)',
+        property: S0,
+        rule: S27,
+        target: S22,
+        value: S23,
       },
       {
-        property: 'fontSize',
-        rule: 'type:supporting',
-        target: 'text',
+        property: S4,
+        rule: S27,
+        target: S22,
         value: 'var(--text-supporting-size)',
       },
       {
-        property: 'lineHeight',
-        rule: 'type:supporting',
-        target: 'text',
+        property: S6,
+        rule: S27,
+        target: S22,
         value: 'var(--text-supporting-leading)',
       },
       {
-        property: 'fontFamily',
-        rule: 'type:display-1',
-        target: 'text',
-        value: 'var(--font-family-heading)',
+        property: S0,
+        rule: S12,
+        target: S22,
+        value: S3,
       },
       {
-        property: 'fontSize',
-        rule: 'type:display-1',
-        target: 'text',
-        value: 'var(--text-display-1-size)',
+        property: S4,
+        rule: S12,
+        target: S22,
+        value: S13,
       },
       {
-        property: 'lineHeight',
-        rule: 'type:display-1',
-        target: 'text',
-        value: 'var(--text-display-1-leading)',
+        property: S6,
+        rule: S12,
+        target: S22,
+        value: S14,
       },
       {
-        property: 'fontFamily',
-        rule: 'type:display-2',
-        target: 'text',
-        value: 'var(--font-family-heading)',
+        property: S0,
+        rule: S15,
+        target: S22,
+        value: S3,
       },
       {
-        property: 'fontSize',
-        rule: 'type:display-2',
-        target: 'text',
-        value: 'var(--text-display-2-size)',
+        property: S4,
+        rule: S15,
+        target: S22,
+        value: S16,
       },
       {
-        property: 'lineHeight',
-        rule: 'type:display-2',
-        target: 'text',
-        value: 'var(--text-display-2-leading)',
+        property: S6,
+        rule: S15,
+        target: S22,
+        value: S17,
       },
       {
-        property: 'fontFamily',
-        rule: 'type:display-3',
-        target: 'text',
-        value: 'var(--font-family-heading)',
+        property: S0,
+        rule: S18,
+        target: S22,
+        value: S3,
       },
       {
-        property: 'fontSize',
-        rule: 'type:display-3',
-        target: 'text',
-        value: 'var(--text-display-3-size)',
+        property: S4,
+        rule: S18,
+        target: S22,
+        value: S19,
       },
       {
-        property: 'lineHeight',
-        rule: 'type:display-3',
-        target: 'text',
-        value: 'var(--text-display-3-leading)',
+        property: S6,
+        rule: S18,
+        target: S22,
+        value: S20,
       },
     ],
-    literals: [],
+    literals: [
+      {
+        property: S28,
+        rule: 'variant:blue',
+        target: S29,
+        value: {
+          dark: S30,
+          light: S31,
+        },
+      },
+      {
+        property: S28,
+        rule: 'variant:cyan',
+        target: S29,
+        value: {
+          dark: S30,
+          light: S32,
+        },
+      },
+      {
+        property: S28,
+        rule: 'variant:gray',
+        target: S29,
+        value: {
+          dark: S30,
+          light: S32,
+        },
+      },
+      {
+        property: S28,
+        rule: 'variant:green',
+        target: S29,
+        value: {
+          dark: S33,
+          light: S32,
+        },
+      },
+      {
+        property: S28,
+        rule: 'variant:orange',
+        target: S29,
+        value: {
+          dark: S30,
+          light: S32,
+        },
+      },
+      {
+        property: S28,
+        rule: 'variant:pink',
+        target: S29,
+        value: {
+          dark: S30,
+          light: S32,
+        },
+      },
+      {
+        property: S28,
+        rule: 'variant:purple',
+        target: S29,
+        value: {
+          dark: S30,
+          light: S31,
+        },
+      },
+      {
+        property: S28,
+        rule: 'variant:red',
+        target: S29,
+        value: {
+          dark: S30,
+          light: S31,
+        },
+      },
+      {
+        property: S28,
+        rule: 'variant:teal',
+        target: S29,
+        value: {
+          dark: S33,
+          light: S31,
+        },
+      },
+      {
+        property: S28,
+        rule: 'variant:yellow',
+        target: S29,
+        value: {
+          dark: S33,
+          light: S32,
+        },
+      },
+      {
+        property: '--color-text-primary',
+        rule: S34,
+        target: S29,
+        value: {
+          dark: S35,
+          light: S31,
+        },
+      },
+      {
+        property: S28,
+        rule: S34,
+        target: S29,
+        value: {
+          dark: S35,
+          light: '#5a6b2aff',
+        },
+      },
+    ],
     unsupported: [],
   },
   components: {
@@ -374,6 +519,131 @@ export const matchaTheme: ThemeDefinition = {
           padding: '$space.s3',
         },
         when: {},
+      },
+      {
+        scope: {
+          'color.textSecondary': {
+            dark: '#a8bf6aff',
+            light: '#3e481dff',
+          },
+        },
+        when: {
+          variant: 'blue',
+        },
+      },
+      {
+        scope: {
+          'color.textSecondary': {
+            dark: '#a8bf6aff',
+            light: '#4c5924ff',
+          },
+        },
+        when: {
+          variant: 'cyan',
+        },
+      },
+      {
+        scope: {
+          'color.textSecondary': {
+            dark: '#a8bf6aff',
+            light: '#4c5924ff',
+          },
+        },
+        when: {
+          variant: 'gray',
+        },
+      },
+      {
+        scope: {
+          'color.textSecondary': {
+            dark: '#c0cba9ff',
+            light: '#4c5924ff',
+          },
+        },
+        when: {
+          variant: 'green',
+        },
+      },
+      {
+        scope: {
+          'color.textSecondary': {
+            dark: '#a8bf6aff',
+            light: '#4c5924ff',
+          },
+        },
+        when: {
+          variant: 'orange',
+        },
+      },
+      {
+        scope: {
+          'color.textSecondary': {
+            dark: '#a8bf6aff',
+            light: '#4c5924ff',
+          },
+        },
+        when: {
+          variant: 'pink',
+        },
+      },
+      {
+        scope: {
+          'color.textSecondary': {
+            dark: '#a8bf6aff',
+            light: '#3e481dff',
+          },
+        },
+        when: {
+          variant: 'purple',
+        },
+      },
+      {
+        scope: {
+          'color.textSecondary': {
+            dark: '#a8bf6aff',
+            light: '#3e481dff',
+          },
+        },
+        when: {
+          variant: 'red',
+        },
+      },
+      {
+        scope: {
+          'color.textSecondary': {
+            dark: '#c0cba9ff',
+            light: '#3e481dff',
+          },
+        },
+        when: {
+          variant: 'teal',
+        },
+      },
+      {
+        scope: {
+          'color.textSecondary': {
+            dark: '#c0cba9ff',
+            light: '#4c5924ff',
+          },
+        },
+        when: {
+          variant: 'yellow',
+        },
+      },
+      {
+        scope: {
+          'color.textPrimary': {
+            dark: '#cdd8b9ff',
+            light: '#3e481dff',
+          },
+          'color.textSecondary': {
+            dark: '#cdd8b9ff',
+            light: '#5a6b2aff',
+          },
+        },
+        when: {
+          variant: 'muted',
+        },
       },
     ],
     Section: [
@@ -397,10 +667,10 @@ export const matchaTheme: ThemeDefinition = {
       backgroundGray: '#5a644033',
       backgroundGreen: '#6dbf2a33',
       backgroundInverted: '#c0cba9ff',
-      backgroundMuted: '#3e481dff',
+      backgroundMuted: '#12140eff',
       backgroundOrange: '#d4903a33',
       backgroundPink: '#e07a9a33',
-      backgroundPopover: '#3e481dff',
+      backgroundPopover: '#1e2016ff',
       backgroundPurple: '#b08ed433',
       backgroundRed: '#ff5c5c33',
       backgroundSurface: '#1a1c14ff',
@@ -408,6 +678,7 @@ export const matchaTheme: ThemeDefinition = {
       backgroundYellow: '#f6d06633',
       border: '#c0cba91a',
       borderBlue: '#7ba8d4ff',
+      borderControl: '#657144ff',
       borderCyan: '#70c4c4ff',
       borderEmphasized: '#5a6440ff',
       borderError: '#ff7a7aff',
@@ -523,7 +794,7 @@ export const matchaTheme: ThemeDefinition = {
       syntaxAddedMarker: '#92af6aff',
       syntaxAttribute: '#d1a500ff',
       syntaxBackground: '#1a1c14ff',
-      syntaxComment: '#707e46ff',
+      syntaxComment: '#7a894fff',
       syntaxConstant: '#e0b318ff',
       syntaxDiffHeader: '#00000000',
       syntaxFunction: '#7ba8d4ff',
@@ -551,7 +822,7 @@ export const matchaTheme: ThemeDefinition = {
       textPrimary: '#c0cba9ff',
       textPurple: '#c0a0e0ff',
       textRed: '#ff7a7aff',
-      textSecondary: '#a9b685ff',
+      textSecondary: '#a8bf6aff',
       textSuccess: '#80d43aff',
       textTeal: '#6ccaaaff',
       textWarning: '#ffe08bff',
@@ -680,6 +951,7 @@ export const matchaTheme: ThemeDefinition = {
     },
     motion: {
       easeStandard: [0.24, 1, 0.4, 1],
+      exit: 125,
       fast: 125,
       fastMax: 165,
       fastMin: 95,
@@ -846,6 +1118,7 @@ export const matchaTheme: ThemeDefinition = {
       backgroundYellow: '#f2c00033',
       border: '#dce3ceff',
       borderBlue: '#3a5e8cff',
+      borderControl: '#7c8a54ff',
       borderCyan: '#3a7c7cff',
       borderEmphasized: '#b7c29eff',
       borderError: '#cc0000ff',
@@ -942,14 +1215,14 @@ export const matchaTheme: ThemeDefinition = {
       onAccent: '#ffffffff',
       onDark: '#ffffffff',
       onError: '#12140eff',
-      onErrorMuted: '#cc0000ff',
+      onErrorMuted: '#b10000ff',
       onInfo: '#ffffffff',
       onInfoMuted: '#2e4a6eff',
       onLight: '#3e481dff',
       onSuccess: '#12140eff',
-      onSuccessMuted: '#3d7a00ff',
+      onSuccessMuted: '#346a00ff',
       onWarning: '#3e481dff',
-      onWarningMuted: '#836700ff',
+      onWarningMuted: '#755b00ff',
       overlay: '#3e481d80',
       overlayHover: '#3e481d0d',
       overlayPressed: '#3e481d1a',
@@ -961,14 +1234,14 @@ export const matchaTheme: ThemeDefinition = {
       syntaxAddedMarker: '#5a6b2aff',
       syntaxAttribute: '#7c5e3aff',
       syntaxBackground: '#f0f0e0ff',
-      syntaxComment: '#707e46ff',
+      syntaxComment: '#5a6b2aff',
       syntaxConstant: '#836700ff',
       syntaxDiffHeader: '#00000000',
       syntaxFunction: '#3a5e8cff',
       syntaxKeyword: '#5a6b2aff',
       syntaxNumber: '#836700ff',
-      syntaxOperator: '#707e46ff',
-      syntaxProperty: '#3a7c6bff',
+      syntaxOperator: '#5a6b2aff',
+      syntaxProperty: '#2e6b5aff',
       syntaxPunctuation: '#5a6b2aff',
       syntaxRemoved: '#fd000008',
       syntaxRemovedMarker: '#5a6b2aff',
@@ -982,18 +1255,18 @@ export const matchaTheme: ThemeDefinition = {
       textDisabled: '#c0cba9ff',
       textError: '#cc0000ff',
       textGray: '#3e481dff',
-      textGreen: '#3d7a00ff',
+      textGreen: '#346a00ff',
       textInfo: '#2e4a6eff',
-      textOrange: '#a06018ff',
-      textPink: '#a03a5aff',
+      textOrange: '#6a5031ff',
+      textPink: '#8c3a3aff',
       textPrimary: '#3e481dff',
       textPurple: '#553a70ff',
-      textRed: '#cc0000ff',
-      textSecondary: '#65723fff',
+      textRed: '#b10000ff',
+      textSecondary: '#5a6b2aff',
       textSuccess: '#3d7a00ff',
       textTeal: '#245546ff',
       textWarning: '#836700ff',
-      textYellow: '#c19800ff',
+      textYellow: '#755b00ff',
       tintHover: '#000000ff',
       track: '#ccd3dbff',
       warning: '#f2c000ff',
@@ -1118,6 +1391,7 @@ export const matchaTheme: ThemeDefinition = {
     },
     motion: {
       easeStandard: [0.24, 1, 0.4, 1],
+      exit: 125,
       fast: 125,
       fastMax: 165,
       fastMin: 95,

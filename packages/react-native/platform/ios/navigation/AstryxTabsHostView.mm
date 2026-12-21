@@ -10,6 +10,7 @@
 // AstryxTabAccessory child's surface is the accessory, in React's child order (React's index counts both); neither is
 // added as a subview here. A mount transaction brackets the surface's content changes (RCTMountingTransactionObserving).
 #import "AstryxTabsHostView.h"
+#import "AstryxScrollOffsetSync.h"
 #import "AstryxTabsHostSurfaceView.h"
 #import "AstryxTabScreenView.h"
 #import "AstryxTabScreenSurfaceView.h"
@@ -183,6 +184,8 @@ static AstryxTabsHostSeamColorScheme AstryxTabsHostSeamScheme(AstryxTabsHostColo
                withSurfaceTelemetry:(const SurfaceTelemetry &)surfaceTelemetry
 {
   [_surface endContentChanges];
+  // A scroll view whose drawn offset Fabric does not hold (AstryxScrollOffsetSync.h).
+  AstryxReportStaleMountedScrollOffsets(transaction, self);
 }
 
 #pragma mark Lifecycle

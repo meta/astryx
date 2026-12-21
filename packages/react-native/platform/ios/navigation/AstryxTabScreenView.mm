@@ -14,6 +14,7 @@
 #import "AstryxTabScreenView.h"
 #import "AstryxTabScreenSurfaceView.h"
 #import "AstryxStackHostView.h"
+#import "AstryxScrollOffsetSync.h"
 
 #import <React/RCTConversions.h>
 #import <react/renderer/components/AstryxPlatformSpec/RCTComponentViewHelpers.h>
@@ -60,6 +61,8 @@ namespace facebook::react {
   if ((self = [super initWithFrame:frame])) {
     _props = AstryxTabScreenShadowNode::defaultSharedProps();
     _surface = [[AstryxTabScreenSurfaceView alloc] initWithFrame:frame];
+    // A reused scroll view in this screen while no window holds it (AstryxScrollOffsetSync.h).
+    AstryxScrollOffsetSyncTrackScreen(self);
     _fabricEvents = [[AstryxTabScreenFabricEvents alloc] initWithScreen:self];
     _surface.eventSink = _fabricEvents;
     _surface.layoutHandler = self;

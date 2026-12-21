@@ -274,6 +274,72 @@ describe('analyze-pr shallow-clone recovery', () => {
   }, 60_000);
 });
 
+describe('analyze-pr with the exact merge base', () => {
+  it('diffs from a merge base fetched alone, without fetching more history', () => {
+    const {base, branchPoint} = buildFixture();
+    try {
+      // As build-storybook does when the merge base is beyond the head's
+      // history: fetch that one commit, then lose the remote, so any further
+      // fetch fails.
+      // The head's history stops at its tip, so it does not hold the merge
+      // base: the case where three-dot fails.
+      const head = path.join(base, 'head-only');
+      git(null, [
+        'clone',
+        '-q',
+        '--depth=1',
+        '--single-branch',
+        '--branch=feature',
+        `file://${path.join(base, 'upstream')}`,
+        head,
+      ]);
+      git(head, [
+        '-c',
+        'protocol.version=2',
+        'fetch',
+        '-q',
+        '--depth=1',
+        'origin',
+        branchPoint,
+      ]);
+      git(head, ['remote', 'set-url', 'origin', 'file:///nonexistent']);
+      expect(gitTry(head, ['merge-base', 'HEAD', branchPoint]).status).not.toBe(
+        0,
+      );
+
+      const run = spawnSync(
+        process.execPath,
+        [
+          SCRIPT,
+          '--base',
+          branchPoint,
+          '--head',
+          'HEAD',
+          '--exact-base',
+          '--output',
+          'analysis.json',
+        ],
+        {cwd: head, encoding: 'utf8'},
+      );
+      expect(run.status, run.stderr).toBe(0);
+      expect(run.stderr).not.toContain('::warning::');
+      const analysis = JSON.parse(
+        fs.readFileSync(path.join(head, 'analysis.json'), 'utf8'),
+      );
+      expect(analysis.diffMode).toBe('three-dot');
+      expect(analysis.modifiedComponentOwners).toEqual([
+        'core/Card',
+        'richtext/RichTextEditor',
+        'richtext/RichTextEditorAutoLinkPlugin',
+        'richtext/RichTextView',
+        'vega/VegaChart',
+      ]);
+    } finally {
+      fs.rmSync(base, {recursive: true, force: true});
+    }
+  }, 60_000);
+});
+
 describe('analyze-pr component ownership', () => {
   it('resolves a folder whose doc names the components it is built from', () => {
     const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'astryx-analyze-owner-'));

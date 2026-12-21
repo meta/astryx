@@ -1,11 +1,14 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 import React, {useCallback} from 'react';
-import {Platform, StyleSheet, View} from 'react-native';
+import {StyleSheet, View} from 'react-native';
 import type {ColorValue} from 'react-native';
 import {AstryxProvider, useAstryx} from '@astryxdesign/react-native';
-import {createTabs, tabIcon} from '@astryxdesign/react-native/navigation';
-import {createStack} from '@astryxdesign/react-native/unstable/navigation';
+import {
+  createStack,
+  createTabs,
+  tabIcon,
+} from '@astryxdesign/react-native/navigation';
 import {pushedHeader} from '../../headers';
 import {reportingTab} from '../../shared/tabBarChrome';
 import {SocialChrome} from './chrome';
@@ -25,10 +28,7 @@ import {FeedScreen} from './screens/FeedScreen';
 import {GroupScreen, GroupsScreen} from './screens/GroupsScreen';
 import {ListingScreen, MarketplaceScreen} from './screens/MarketplaceScreen';
 import {FriendsScreen, MenuScreen, SavedScreen} from './screens/MenuScreen';
-import {
-  NotificationsMenu,
-  NotificationsScreen,
-} from './screens/NotificationsScreen';
+import {NotificationsScreen} from './screens/NotificationsScreen';
 import {ProfileScreen} from './screens/ProfileScreen';
 import {SearchScreen} from './screens/SearchScreen';
 import {StoryViewer} from './screens/StoryViewer';
@@ -60,8 +60,6 @@ type TabRoot = 'Feed' | 'Groups' | 'Marketplace' | 'Notifications' | 'Menu';
 
 const styles = StyleSheet.create({fill: {flex: 1}});
 
-const renderNotificationsRight = () => <NotificationsMenu />;
-
 const ROOTS: Record<
   TabRoot,
   {component: React.ComponentType; options: StackOptions}
@@ -75,15 +73,10 @@ const ROOTS: Record<
     component: MarketplaceScreen,
     options: {title: STRINGS.marketplaceTitle},
   },
-  // iOS: the More menu in the system bar's slot; Android sets it as a bar item from the screen (useNotificationsHeaderItems).
+  // The More menu is a bar item the screen's AppHeader declares (the system bar's own menu button on iOS).
   Notifications: {
     component: NotificationsScreen,
-    options: {
-      title: STRINGS.notificationsTitle,
-      ...(Platform.OS === 'ios'
-        ? {headerRight: renderNotificationsRight}
-        : null),
-    },
+    options: {title: STRINGS.notificationsTitle},
   },
   Menu: {component: MenuScreen, options: {title: STRINGS.menuTitle}},
 };
@@ -228,6 +221,7 @@ function SocialTabs({
           }}
         />
       </Tabs.Navigator>
+      {bar.element}
     </View>
   );
 }

@@ -7,8 +7,8 @@ export const docs = {
   subComponentOf: 'TopNav',
   displayName: 'Top Nav Mega Menu',
   description: 'Navigation item that displays a wide mega menu panel (up to 960px) on hover. The panel opens below the navigation bar, aligned to the start, center or end of the trigger\'s TopNav slot. Uses a slots API with items and featured props. TopNavMegaMenuItem renders itself in both desktop and mobile drawer modes. Supports inline collapsible drawer via render mode context.',
-  // The panel anchors to the nearest <nav>; wrap the preview in a TopNav so
-  // it opens below the bar instead of pinning to the viewport corner (#4905).
+  // The panel anchors to the nearest <nav>; wrap the preview in a TopNav so it
+  // opens below the bar instead of pinning to the viewport corner.
   playground: {
     wrapper: {component: 'TopNav'},
     defaults: {

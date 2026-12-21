@@ -15,28 +15,28 @@ import javax.net.ssl.X509TrustManager
 
 /**
  * AstryxPlatformRegistry: the one place the platform's packages meet without depending on each other. Core
- * (`@astryxdesign/react-native/native`) owns it; a capability (`web`, `preview`,
+ * (`@astryxdesign/react-native/native`) owns it; a capability (`web`,
  * `media`, …) registers a handler of a [Kind] when its ReactPackage is created, and core or another package
  * reads it through the typed readers below. A capability never imports another capability.
  *
  * Kinds:
  * - [Kind.NAMESPACE_CLEARER] (many): clears one runtime namespace's data in the registering package's stores. Core's
- *   storage registers its own; `AstryxStorage.clearProjectData` / `AstryxPreviewHost.clearProjectData` run every one
+ *   storage registers its own; `AstryxStorage.clearProjectData` / an embedder's clear run every one
  *   ([clearNamespace]).
  * - [Kind.CLIENT_CERTIFICATE_PROVIDER] (one): the key and chain a namespace presents to a host (mutual TLS), and the TLS
  *   sockets that present them. Registered at startup where the build carries one; the web view, networking and file
- *   downloads read it, and a Preview project's data clear (`AstryxPreviewHost.clearProjectData`) removes the project's
+ *   downloads read it, and a namespaced runtime's data clear removes the project's
  *   certificates through it ([ClientCertificateProvider.removeAll]). None registered: no certificate is ever presented
  *   and there is nothing to remove.
- * - [Kind.EXTERNAL_LINK_HANDLER] (one): opens a link a Preview project's page sends outside the app, behind the project's
- *   Linking gate. The Preview package registers it; the web view reads it (none registered: links from a project
+ * - [Kind.EXTERNAL_LINK_HANDLER] (one): opens a link a namespaced runtime's page sends outside the app, behind the project's
+ *   Linking gate. The embedder package registers it; the web view reads it (none registered: links from a project
  *   runtime are dropped, failing closed).
  * - [Kind.COMPONENT_REVISION] (many): a native component and its behaviour revision, registered by the package that owns
  *   it; AstryxPlatformInfo reports them beside core's own (W2).
  * - [Kind.CONTRACT_FEATURE] (many): a named contract feature (platform/contracts/features.json) the registering package
  *   implements; AstryxPlatformInfo's `contractFeatures` constant reports them beside core's own.
- * - [Kind.CAPABILITY_POLICY] (one): the Preview boundary's decision per capability and namespace, and its consent sheet
- *   (W2b). None registered = everything allowed (the app runtime, an app without the Preview package).
+ * - [Kind.CAPABILITY_POLICY] (one): the project boundary's decision per capability and namespace, and its consent sheet
+ *   (W2b). None registered = everything allowed (the app runtime, an app without the embedder's package).
  *
  * A single-valued kind replaced by a different handler logs a warning (with the registering stack): last one wins, but two
  * packages claiming one seam is a setup mistake to see.
@@ -77,7 +77,7 @@ public object AstryxPlatformRegistry {
     synchronized(list) {
       if (!kind.isMultiple) {
         val previous = list.lastOrNull()
-        // A single-valued kind has one owner (the core identity store, the Preview package, the W2b policy): a second,
+        // A single-valued kind has one owner (the core identity store, the embedder's package, the W2b policy): a second,
         // different handler replacing it is almost always two packages claiming the same seam. Last one still wins; the
         // warning (with the registering call's stack) says who replaced whom.
         if (previous != null && previous !== handler) {
@@ -173,17 +173,17 @@ public fun interface ClientCertificateProvider {
 }
 
 /**
- * Opens [url] outside the app for the runtime of [context] (a Preview project's), behind the project's Linking gate.
+ * Opens [url] outside the app for the runtime of [context] (a namespaced runtime's), behind the project's Linking gate.
  * [done] receives null when the link opened, else a reason code (`not-allowed`, `cancelled`, …) and a message.
  */
 public fun interface ExternalLinkHandler {
   public fun openLink(context: ReactContext, url: String, done: (code: String?, message: String?) -> Unit)
 }
 
-/** The Preview boundary's answer for one capability in one namespace (W2b). */
+/** The project boundary's answer for one capability in one namespace (W2b). */
 public enum class CapabilityDecision { ALLOW, ASK, DENY }
 
-/** The Preview boundary (W2b): a decision per capability and namespace, and the consent sheet naming the origin. */
+/** The project boundary (W2b): a decision per capability and namespace, and the consent sheet naming the origin. */
 public interface CapabilityPolicy {
   public fun decide(capability: String, namespace: String): CapabilityDecision
 
@@ -194,8 +194,8 @@ public interface CapabilityPolicy {
    * Before a module does something under [capability] for [namespace]'s runtime ([context]): exactly one of [proceed]
    * or [deny] runs, once, on the main thread (`deny(blocked)`: true for a block, false for a refused or unasked consent).
    * [request] is what the sheet adds (a destination origin, a host set); [ask] false never shows a sheet. The default
-   * asks [decide] and, for ASK, [requestConsent]; the Preview package's policy overrides it (remembered answers,
-   * trusted origins, remembered grants, the host's onPreviewCapabilityDenied). AstryxCapabilityGate calls it.
+   * asks [decide] and, for ASK, [requestConsent]; the embedder's policy overrides it (remembered answers,
+   * trusted origins, remembered grants, the host's capability-denied event). AstryxCapabilityGate calls it.
    */
   public fun check(context: ReactContext, capability: String, namespace: String, request: ConsentRequest, ask: Boolean, proceed: () -> Unit, deny: (blocked: Boolean) -> Unit) {
     val main = Handler(Looper.getMainLooper())

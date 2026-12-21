@@ -4,7 +4,7 @@ import React from 'react';
 import {NavigationRoot} from '@astryxdesign/react-native/navigation';
 import {MusicApp} from './src/showcase/apps/music';
 
-// The Music showcase from the doc app, with its own navigators, under the Astryx router's root. index.js puts the
+// The Music showcase, with its own navigators, under the Astryx router's root. index.js puts the
 // platform's app root around it.
 export default function App(): React.JSX.Element {
   return (

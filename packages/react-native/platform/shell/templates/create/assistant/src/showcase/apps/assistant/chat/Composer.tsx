@@ -11,13 +11,16 @@
  *   (library PlaceholderArt with a remove IconButton) and files (library input Chips, removable);
  * - the send slot: while a reply is being written, the library ChatSendButton's stop square ("Stop generating"); with
  *   something to send, its send arrow; otherwise Voice mode (an IconButton that opens the voice screen). The library
- *   ChatDictationButton sits beside it, shown disabled: React Native has no speech runtime here.
+ *   ChatDictationButton sits beside it, shown disabled: React Native has no speech runtime here;
+ * - at accessibility text sizes, the empty field's prompt drawn as words that wrap and grow the field
+ *   (WrappingPromptInput), never cut to its first word.
  */
 import React from 'react';
 import {View} from 'react-native';
 import {
   ChatComposer,
   ChatComposerDrawer,
+  ChatComposerInput,
   ChatDictationButton,
   ChatSendButton,
   Token,
@@ -50,6 +53,50 @@ export interface ComposerProps {
   onVoice(): void;
   readonly mode: ModeId;
   onMode(mode: ModeId): void;
+}
+
+/**
+ * Whether the empty field draws its prompt as wrapping words (pure; exported for tests): at accessibility text sizes
+ * (stacked) with no draft. The library field is one row tall while empty, so a prompt wider than the field wrapped
+ * onto a hidden second line ("Ask" alone at AX5); drawn as words it wraps between words and the field grows with it.
+ */
+export function isPromptDrawn(isStacked: boolean, value: string): boolean {
+  return isStacked && value === '';
+}
+
+/**
+ * The composer's field at accessibility text sizes: the library ChatComposerInput (its draft, Return and focus are the
+ * composer's), with its prompt drawn as words under it while empty. The words take the field's insets and set its
+ * height; the field lies over their first line, so the caret sits where the first word starts, and a tap on a lower
+ * line reaches the composer body, which focuses the field. Screen readers hear the prompt in the field's name.
+ */
+function WrappingPromptInput({
+  value,
+}: {
+  readonly value: string;
+}): React.JSX.Element {
+  const s = useAssistantStyles();
+  const isDrawn = isPromptDrawn(true, value);
+  return (
+    <View style={s.composerInput} testID="assistant-composer-input">
+      <View style={isDrawn ? s.composerInputOverPrompt : s.composerInputInFlow}>
+        <ChatComposerInput
+          placeholder={isDrawn ? '' : STRINGS.composerPlaceholder}
+          label={STRINGS.composerFieldLabel}
+        />
+      </View>
+      {isDrawn ? (
+        <View
+          style={s.composerPrompt}
+          pointerEvents="none"
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          testID="assistant-composer-prompt">
+          <Text color="secondary">{STRINGS.composerPlaceholder}</Text>
+        </View>
+      ) : null}
+    </View>
+  );
 }
 
 export function Composer({
@@ -223,7 +270,12 @@ export function Composer({
       density="compact"
       drawer={drawer}
       footerActions={footer}
-      {...(isStacked ? {headerActions: modePicker} : null)}
+      {...(isStacked
+        ? {
+            headerActions: modePicker,
+            input: <WrappingPromptInput value={value} />,
+          }
+        : null)}
       sendActions={
         <ChatDictationButton
           id="assistant-dictation"

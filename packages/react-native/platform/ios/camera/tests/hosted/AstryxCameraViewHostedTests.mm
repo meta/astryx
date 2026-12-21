@@ -152,7 +152,7 @@ static AstryxCameraRecordState AstryxCameraTestReadyVideo(void)
   XCTAssertTrue(AstryxCameraTakeMuted(NO, NO));
   XCTAssertFalse(AstryxCameraTakeMuted(YES, NO));
   XCTAssertTrue(AstryxCameraTakeMuted(YES, YES));
-  // The app's own Info.plist decides: the host app of these tests has no AstryxCameraVideoAudio.
+  // The app's own Info.plist decides: the test host of these tests has no AstryxCameraVideoAudio.
   XCTAssertFalse(AstryxCameraVideoAudioOptedIn(NSBundle.mainBundle.infoDictionary));
 }
 

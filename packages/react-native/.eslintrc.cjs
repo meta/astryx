@@ -27,7 +27,7 @@ module.exports = {
       rules: {curly: ['error', 'all']},
     },
     {
-      files: ['src/**/*.{ts,tsx}', 'lab/**/*.{ts,tsx}'],
+      files: ['src/**/*.{ts,tsx}'],
       excludedFiles: ['**/*.test.ts', '**/*.test.tsx', '**/__tests__/**'],
       rules: {'no-restricted-imports': ['error', libraryRestrictedImports]},
     },
@@ -43,14 +43,6 @@ module.exports = {
       parser: 'espree',
       parserOptions: {ecmaVersion: 2022, sourceType: 'script'},
       env: {node: true, es2022: true},
-    },
-    {
-      // The project host prelude: a plain script evaluated in a project's runtime before any module system exists (no
-      // Babel, no imports), so it is linted as the engine reads it: a script, ES2017, browser-free globals.
-      files: ['platform/src/preview/prelude/*.js'],
-      parser: 'espree',
-      parserOptions: {ecmaVersion: 2017, sourceType: 'script'},
-      env: {es2017: true, node: true},
     },
   ],
 };

@@ -15,8 +15,7 @@
  * | `controls` | `…/controls` | `NativeButton`, `NativeTextField`, date pickers, swipe row, drag snap, zoom pager; Android Material 3 |
  *
  * Each module type lists a capability's whole entry (each `src/<capability>/index.ts` ends with `export default {…}
- * satisfies <X>CapabilityModule`, so these types are checked against the code); direct users import the subpath. The
- * Preview capability (`…/preview`) is not loaded through it: the library never renders a project host.
+ * satisfies <X>CapabilityModule`, so these types are checked against the code); direct users import the subpath.
  */
 import type React from 'react';
 import packages from './platform-packages.json';
@@ -166,8 +165,8 @@ export interface ControlsCapabilityModule {
 }
 
 /**
- * `navigation`: the library's navigator host views (declarations/navigation.json): the iOS stack host now, the tab
- * names held for a later lane. Its native code links where the app lists it (`linkState('navigation')`); its entry
+ * `navigation`: the library's navigator host views (declarations/navigation.json): the stack and tab hosts. Its native
+ * code is part of core, linked in every app (`linkState('navigation')` stays the probe); its entry
  * (platform/src/navigation) is internal — the library's navigators reach it through `/host` and the library's router owns
  * the `/navigation` path — so `capability('navigation')` answers null.
  */

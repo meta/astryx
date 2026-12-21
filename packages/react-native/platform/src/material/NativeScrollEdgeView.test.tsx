@@ -3,7 +3,7 @@
 /**
  * NativeScrollEdgeView's JS side: a plain View around the bar where the native view is not registered (Jest, Android, an
  * older build), the native `AstryxScrollEdgeView` with `edge`, `effect` and `scrollViewNativeID` where it is. What the
- * edge effect looks like is simulator evidence (the doc app's Scroll edge lab).
+ * edge effect looks like is simulator evidence (the example app's Scroll edge lab).
  */
 import React from 'react';
 import {Platform, Text, UIManager, View} from 'react-native';

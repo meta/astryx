@@ -1,14 +1,14 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // The custom preview card's runtime gate (AstryxSystemMenu revision 2): only the app's own runtime shows a card of its
-// own drawing; a Preview project's menu lifts its own area (menu/AstryxSystemMenuPreviewGate.h).
+// own drawing; a namespaced runtime's menu lifts its own area (menu/AstryxSystemMenuPreviewGate.h).
 #import <XCTest/XCTest.h>
 
 #import "AstryxPlatformRegistry.h"
 #import "AstryxSceneWindows.h"
 #import "AstryxSystemMenuPreviewGate.h"
 
-static NSString *const kProject = @"preview-project-a";
+static NSString *const kProject = @"ns-project-a";
 
 @interface AstryxSystemMenuPreviewGateTests : XCTestCase
 @end
@@ -51,23 +51,10 @@ static NSString *const kProject = @"preview-project-a";
   XCTAssertFalse(AstryxSystemMenuMayShowCustomPreview(menu, YES), @"a project's menu lifts its own area (revision 1)");
 }
 
-- (void)testAnUnresolvedViewInsideAPreviewHostIsAProject
-{
-  AstryxPlatformRegistry.shared.namespaceForView = ^NSString *_Nullable(UIView *view) { return nil; };
-  Class previewHost = NSClassFromString(@"AstryxPreviewHostView");
-  XCTAssertNotNil(previewHost);
-  UIView *host = [[previewHost alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
-  UIView *inner = [UIView new];
-  UIView *menu = [UIView new];
-  [host addSubview:inner];
-  [inner addSubview:menu];
-  XCTAssertFalse(AstryxSystemMenuMayShowCustomPreview(menu, YES), @"fail closed: a lookup miss is never the app");
-  XCTAssertTrue(AstryxSystemMenuMayShowCustomPreview([UIView new], YES), @"outside every project host: the app's");
-}
 
 - (void)testAnUnresolvedViewInAProjectWindowIsAProject
 {
-  // Projects draw in their own window (its root is the Preview container, not under the host view).
+  // Projects draw in their own window (its root is the embedder's container, not under the host view).
   AstryxPlatformRegistry.shared.namespaceForView = ^NSString *_Nullable(UIView *view) { return nil; };
   AstryxProjectWindow *window = [[AstryxProjectWindow alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
   UIView *root = [UIView new];

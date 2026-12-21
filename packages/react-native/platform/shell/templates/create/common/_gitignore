@@ -8,8 +8,8 @@ vendor/bundle/
 ios/
 android/
 
-# Local Astryx state (Preview and tooling caches), and the working files the CLI writes beside the project while
-# Metro runs (`astryx-react-native preview`, `preview bundle`, `run`); each is removed when its command ends.
+# Local Astryx state (embedder and tooling caches), and the working files the CLI writes beside the project while
+# Metro runs (`run`); they are removed when the command ends.
 .astryx/
 .astryx-run-*
 

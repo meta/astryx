@@ -8,7 +8,7 @@
 import type {ParityEntry} from '../compare';
 
 const ITEM = 'Item/Item.tsx';
-const SWIPE = 'Item/ItemSwipeLayer.tsx';
+const SWIPE = 'Swipe/SwipeActionsLayer.tsx';
 const I = 'Item/Item.styles.ts#useItemStyles';
 const L = 'List/List.styles.ts#useListStyles';
 const LI = 'List/ListItem.styles.ts#useListItemStyles';
@@ -131,11 +131,11 @@ export const LISTS_ENTRIES: readonly ParityEntry[] = [
       `${I}.swipe.entryLabel`,
       `${I}.swipe.disabledInk`,
     ],
+    // Core dims a disabled entry with `filter: opacity(0.5)` (not compared); React Native draws disabled colours.
     only: ['backgroundColor', 'color', 'opacity'],
     deliberate: {
       backgroundColor: 'noOpacityDisabled',
       color: 'noOpacityDisabled',
-      opacity: 'noOpacityDisabled',
     },
   },
   ...SWIPE_VARIANTS.map((variant): ParityEntry => ({
@@ -143,8 +143,7 @@ export const LISTS_ENTRIES: readonly ParityEntry[] = [
     part: 'swipe panel (wears its outermost action)',
     variant: `outermost variant=${variant}`,
     core: [
-      `${SWIPE}#styles.swipePanel`,
-      `${SWIPE}#styles.swipePanelTrailing`,
+      `${SWIPE}#styles.swipeOuterEntry`,
       `${SWIPE}#swipeVariantStyles.${variant}`,
     ],
     rn: [`${I}.swipe.panel`, `${I}.swipe.fill.${variant}`],
@@ -157,7 +156,7 @@ export const LISTS_ENTRIES: readonly ParityEntry[] = [
     component: 'Item (ListItem rows)',
     part: 'swipe actions backdrop',
     variant: 'rest',
-    core: [`${SWIPE}#styles.swipeEntries`],
+    core: [`${SWIPE}#styles.swipeTrack`],
     rn: [`${I}.swipe.entriesRow`],
     only: ['backgroundColor'],
     fixed: {backgroundColor: '—'},

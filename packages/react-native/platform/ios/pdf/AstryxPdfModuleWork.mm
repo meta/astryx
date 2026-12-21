@@ -3,7 +3,7 @@
 // Lab code: not a support claim. AstryxPdfModule on iOS: a PDF page as a picture file
 // (src/specs/pdf/NativeAstryxPdfModule.ts; the Android twin is android/…/pdf/AstryxPdfModule.kt).
 //
-// - `renderPage({requestId, uri, pageIndex, maxPixels})`: the calling runtime's document (`file://`; a Preview project only
+// - `renderPage({requestId, uri, pageIndex, maxPixels})`: the calling runtime's document (`file://`; a namespaced runtime only
 //   what it may read, AstryxNamespaceMayReadFile on the symlink-resolved path the render opens, and nothing under the
 //   app's `block` override for `pdf`, as the PDF view)
 //   drawn by AstryxPdfRenderPage (AstryxPdfPageRenderer.mm: PDFKit, the crop box with the page's rotation, annotations,
@@ -82,9 +82,9 @@ static AstryxPdfModuleSeamPdfRenderPageResult *AstryxPdfRenderResult(NSDictionar
   NSString *ns = _storageNamespace();
   // The path the render opens, symlinks resolved: the project check below reads this one, not the URI as given.
   NSURL *resolved = url.URLByResolvingSymlinksInPath;
-  // A Preview project: the pdf decision first (the app's `block` override), then only its own files, as the PDF view opens them.
+  // A namespaced runtime: the pdf decision first (the app's `block` override), then only its own files, as the PDF view opens them.
   if (![ns isEqualToString:@"app"]) {
-    if (AstryxCapabilityBlocked(@"pdf", ns)) return resolve(AstryxPdfPageAnswer(@"error", @"not-allowed", @"PDF documents are not allowed for this Preview project", 0));
+    if (AstryxCapabilityBlocked(@"pdf", ns)) return resolve(AstryxPdfPageAnswer(@"error", @"not-allowed", @"PDF documents are not allowed for this runtime", 0));
     if (!AstryxNamespaceMayReadFile(ns, resolved)) return resolve(AstryxPdfPageAnswer(@"error", @"not-allowed", @"This project may not read that file", 0));
   }
   AstryxPdfPageJob *job = [_jobs startWithRequestId:requestId answer:^(NSDictionary *answer) {

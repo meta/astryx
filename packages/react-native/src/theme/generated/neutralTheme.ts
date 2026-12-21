@@ -1,9 +1,55 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // The library's theme data (scripts/theme/themes.config.mjs names the themes).
-// Source: @astryxdesign/core 0.7.7, @astryxdesign/theme-neutral 0.7.7, @astryxdesign/theme-stone 0.7.7, @astryxdesign/theme-matcha 0.7.7, @astryxdesign/theme-gothic 0.7.7, @astryxdesign/theme-chocolate 0.7.7, @astryxdesign/theme-butter 0.7.7, @astryxdesign/theme-y2k 0.7.7 (build-time devDependencies of the repository's doc app).
+// Source: @astryxdesign/core 0.7.25, @astryxdesign/theme-neutral 0.7.25, @astryxdesign/theme-stone 0.7.25, @astryxdesign/theme-matcha 0.7.25, @astryxdesign/theme-gothic 0.7.25, @astryxdesign/theme-chocolate 0.7.25, @astryxdesign/theme-butter 0.7.25, @astryxdesign/theme-y2k 0.7.25 (build-time devDependencies).
 // Theme: neutral from @astryxdesign/theme-neutral.
 import type {ThemeDefinition} from './Tokens';
+
+// Strings the theme's component report repeats, each written once (repeatedStrings in the generator).
+const S0 = 'fontFamily';
+const S1 = 'level:1';
+const S2 = 'heading';
+const S3 = 'var(--font-family-heading)';
+const S4 = 'fontSize';
+const S5 = 'fontWeight';
+const S6 = 'lineHeight';
+const S7 = 'level:2';
+const S8 = 'level:3';
+const S9 = 'level:4';
+const S10 = 'level:5';
+const S11 = 'level:6';
+const S12 = 'type:display-1';
+const S13 = 'var(--text-display-1-size)';
+const S14 = 'var(--text-display-1-leading)';
+const S15 = 'type:display-2';
+const S16 = 'var(--text-display-2-size)';
+const S17 = 'var(--text-display-2-leading)';
+const S18 = 'type:display-3';
+const S19 = 'var(--text-display-3-size)';
+const S20 = 'var(--text-display-3-leading)';
+const S21 = 'type:body';
+const S22 = 'text';
+const S23 = 'var(--font-family-body)';
+const S24 = 'type:large';
+const S25 = 'type:label';
+const S26 = 'type:code';
+const S27 = 'type:supporting';
+const S28 = '--color-text-secondary';
+const S29 = 'card';
+const S30 = '#b9b9b9ff';
+const S31 = '#474747ff';
+const S32 = 'unmapped';
+const S33 = 'no React Native component draws this target';
+const S34 = 'selected';
+const S35 = 'light-dark(#474747, #c6c6c6)';
+const S36 = 'segmented-control-item';
+const S37 = 'computed';
+const S38 = 'height';
+const S39 = 'a computed value React Native cannot express';
+const S40 = 'backgroundColor';
+const S41 = 'a computed colour React Native cannot express';
+const S42 = 'progress-bar-fill';
+const S43 = 'light-dark(var(--color-text-secondary), #b9b9b9)';
 
 export const neutralTheme: ThemeDefinition = {
   adaptations: [
@@ -155,11 +201,11 @@ export const neutralTheme: ThemeDefinition = {
       dark: {
         font: {
           body: {
-            leading: 1.2941,
-            size: 17,
+            leading: 1.5,
+            size: 16,
           },
           code: {
-            leading: 1.3125,
+            leading: 1.5,
             size: 16,
           },
           display2: {
@@ -171,36 +217,36 @@ export const neutralTheme: ThemeDefinition = {
             size: 30,
           },
           heading1: {
-            leading: 1.2143,
-            size: 28,
+            leading: 1.3846,
+            size: 26,
           },
           heading2: {
-            leading: 1.2727,
+            leading: 1.4545,
             size: 22,
           },
           heading3: {
-            leading: 1.25,
-            size: 20,
+            leading: 1.4737,
+            size: 19,
           },
           heading4: {
-            leading: 1.2941,
-            size: 17,
+            leading: 1.5,
+            size: 16,
           },
           heading5: {
-            leading: 1.3333,
-            size: 15,
+            leading: 1.4286,
+            size: 14,
           },
           heading6: {
-            leading: 1.3846,
-            size: 13,
+            leading: 1.6667,
+            size: 12,
           },
           label: {
-            leading: 1.2941,
-            size: 17,
+            leading: 1.5,
+            size: 16,
           },
           large: {
-            leading: 1.25,
-            size: 20,
+            leading: 1.4737,
+            size: 19,
           },
           size: {
             base: 16,
@@ -216,11 +262,12 @@ export const neutralTheme: ThemeDefinition = {
             xs: 12,
           },
           supporting: {
-            leading: 1.3333,
-            size: 15,
+            leading: 1.4286,
+            size: 14,
           },
         },
         size: {
+          buttonMd: 34.3333,
           elementLg: 44,
           elementMd: 36,
           elementSm: 28,
@@ -229,11 +276,11 @@ export const neutralTheme: ThemeDefinition = {
       light: {
         font: {
           body: {
-            leading: 1.2941,
-            size: 17,
+            leading: 1.5,
+            size: 16,
           },
           code: {
-            leading: 1.3125,
+            leading: 1.5,
             size: 16,
           },
           display2: {
@@ -245,36 +292,36 @@ export const neutralTheme: ThemeDefinition = {
             size: 30,
           },
           heading1: {
-            leading: 1.2143,
-            size: 28,
+            leading: 1.3846,
+            size: 26,
           },
           heading2: {
-            leading: 1.2727,
+            leading: 1.4545,
             size: 22,
           },
           heading3: {
-            leading: 1.25,
-            size: 20,
+            leading: 1.4737,
+            size: 19,
           },
           heading4: {
-            leading: 1.2941,
-            size: 17,
+            leading: 1.5,
+            size: 16,
           },
           heading5: {
-            leading: 1.3333,
-            size: 15,
+            leading: 1.4286,
+            size: 14,
           },
           heading6: {
-            leading: 1.3846,
-            size: 13,
+            leading: 1.6667,
+            size: 12,
           },
           label: {
-            leading: 1.2941,
-            size: 17,
+            leading: 1.5,
+            size: 16,
           },
           large: {
-            leading: 1.25,
-            size: 20,
+            leading: 1.4737,
+            size: 19,
           },
           size: {
             base: 16,
@@ -290,11 +337,12 @@ export const neutralTheme: ThemeDefinition = {
             xs: 12,
           },
           supporting: {
-            leading: 1.3333,
-            size: 15,
+            leading: 1.4286,
+            size: 14,
           },
         },
         size: {
+          buttonMd: 34.3333,
           elementLg: 44,
           elementMd: 36,
           elementSm: 28,
@@ -324,16 +372,16 @@ export const neutralTheme: ThemeDefinition = {
             size: 30,
           },
           heading1: {
-            leading: 1.2857,
-            size: 28,
+            leading: 1.3846,
+            size: 26,
           },
           heading2: {
-            leading: 1.3333,
-            size: 24,
+            leading: 1.4545,
+            size: 22,
           },
           heading3: {
-            leading: 1.2727,
-            size: 22,
+            leading: 1.4737,
+            size: 19,
           },
           heading4: {
             leading: 1.5,
@@ -344,16 +392,16 @@ export const neutralTheme: ThemeDefinition = {
             size: 14,
           },
           heading6: {
-            leading: 1.3333,
+            leading: 1.6667,
             size: 12,
           },
           label: {
-            leading: 1.4286,
-            size: 14,
+            leading: 1.5,
+            size: 16,
           },
           large: {
-            leading: 1.2727,
-            size: 22,
+            leading: 1.4737,
+            size: 19,
           },
           size: {
             base: 16,
@@ -374,9 +422,9 @@ export const neutralTheme: ThemeDefinition = {
           },
         },
         size: {
-          elementLg: 48,
-          elementMd: 40,
-          elementSm: 32,
+          elementLg: 44,
+          elementMd: 36,
+          elementSm: 28,
         },
       },
       light: {
@@ -398,16 +446,16 @@ export const neutralTheme: ThemeDefinition = {
             size: 30,
           },
           heading1: {
-            leading: 1.2857,
-            size: 28,
+            leading: 1.3846,
+            size: 26,
           },
           heading2: {
-            leading: 1.3333,
-            size: 24,
+            leading: 1.4545,
+            size: 22,
           },
           heading3: {
-            leading: 1.2727,
-            size: 22,
+            leading: 1.4737,
+            size: 19,
           },
           heading4: {
             leading: 1.5,
@@ -418,16 +466,16 @@ export const neutralTheme: ThemeDefinition = {
             size: 14,
           },
           heading6: {
-            leading: 1.3333,
+            leading: 1.6667,
             size: 12,
           },
           label: {
-            leading: 1.4286,
-            size: 14,
+            leading: 1.5,
+            size: 16,
           },
           large: {
-            leading: 1.2727,
-            size: 22,
+            leading: 1.4737,
+            size: 19,
           },
           size: {
             base: 16,
@@ -448,9 +496,9 @@ export const neutralTheme: ThemeDefinition = {
           },
         },
         size: {
-          elementLg: 48,
-          elementMd: 40,
-          elementSm: 32,
+          elementLg: 44,
+          elementMd: 36,
+          elementSm: 28,
         },
       },
       when: {
@@ -462,373 +510,512 @@ export const neutralTheme: ThemeDefinition = {
     approximations: [],
     equivalent: [
       {
-        property: 'fontFamily',
-        rule: 'level:1',
-        target: 'heading',
-        value: 'var(--font-family-heading)',
+        property: S0,
+        rule: S1,
+        target: S2,
+        value: S3,
       },
       {
-        property: 'fontSize',
-        rule: 'level:1',
-        target: 'heading',
+        property: S4,
+        rule: S1,
+        target: S2,
         value: 'var(--text-heading-1-size)',
       },
       {
-        property: 'fontWeight',
-        rule: 'level:1',
-        target: 'heading',
+        property: S5,
+        rule: S1,
+        target: S2,
         value: 'var(--text-heading-1-weight)',
       },
       {
-        property: 'lineHeight',
-        rule: 'level:1',
-        target: 'heading',
+        property: S6,
+        rule: S1,
+        target: S2,
         value: 'var(--text-heading-1-leading)',
       },
       {
-        property: 'fontFamily',
-        rule: 'level:2',
-        target: 'heading',
-        value: 'var(--font-family-heading)',
+        property: S0,
+        rule: S7,
+        target: S2,
+        value: S3,
       },
       {
-        property: 'fontSize',
-        rule: 'level:2',
-        target: 'heading',
+        property: S4,
+        rule: S7,
+        target: S2,
         value: 'var(--text-heading-2-size)',
       },
       {
-        property: 'fontWeight',
-        rule: 'level:2',
-        target: 'heading',
+        property: S5,
+        rule: S7,
+        target: S2,
         value: 'var(--text-heading-2-weight)',
       },
       {
-        property: 'lineHeight',
-        rule: 'level:2',
-        target: 'heading',
+        property: S6,
+        rule: S7,
+        target: S2,
         value: 'var(--text-heading-2-leading)',
       },
       {
-        property: 'fontFamily',
-        rule: 'level:3',
-        target: 'heading',
-        value: 'var(--font-family-heading)',
+        property: S0,
+        rule: S8,
+        target: S2,
+        value: S3,
       },
       {
-        property: 'fontSize',
-        rule: 'level:3',
-        target: 'heading',
+        property: S4,
+        rule: S8,
+        target: S2,
         value: 'var(--text-heading-3-size)',
       },
       {
-        property: 'fontWeight',
-        rule: 'level:3',
-        target: 'heading',
+        property: S5,
+        rule: S8,
+        target: S2,
         value: 'var(--text-heading-3-weight)',
       },
       {
-        property: 'lineHeight',
-        rule: 'level:3',
-        target: 'heading',
+        property: S6,
+        rule: S8,
+        target: S2,
         value: 'var(--text-heading-3-leading)',
       },
       {
-        property: 'fontFamily',
-        rule: 'level:4',
-        target: 'heading',
-        value: 'var(--font-family-heading)',
+        property: S0,
+        rule: S9,
+        target: S2,
+        value: S3,
       },
       {
-        property: 'fontSize',
-        rule: 'level:4',
-        target: 'heading',
+        property: S4,
+        rule: S9,
+        target: S2,
         value: 'var(--text-heading-4-size)',
       },
       {
-        property: 'fontWeight',
-        rule: 'level:4',
-        target: 'heading',
+        property: S5,
+        rule: S9,
+        target: S2,
         value: 'var(--text-heading-4-weight)',
       },
       {
-        property: 'lineHeight',
-        rule: 'level:4',
-        target: 'heading',
+        property: S6,
+        rule: S9,
+        target: S2,
         value: 'var(--text-heading-4-leading)',
       },
       {
-        property: 'fontFamily',
-        rule: 'level:5',
-        target: 'heading',
-        value: 'var(--font-family-heading)',
+        property: S0,
+        rule: S10,
+        target: S2,
+        value: S3,
       },
       {
-        property: 'fontSize',
-        rule: 'level:5',
-        target: 'heading',
+        property: S4,
+        rule: S10,
+        target: S2,
         value: 'var(--text-heading-5-size)',
       },
       {
-        property: 'fontWeight',
-        rule: 'level:5',
-        target: 'heading',
+        property: S5,
+        rule: S10,
+        target: S2,
         value: 'var(--text-heading-5-weight)',
       },
       {
-        property: 'lineHeight',
-        rule: 'level:5',
-        target: 'heading',
+        property: S6,
+        rule: S10,
+        target: S2,
         value: 'var(--text-heading-5-leading)',
       },
       {
-        property: 'fontFamily',
-        rule: 'level:6',
-        target: 'heading',
-        value: 'var(--font-family-heading)',
+        property: S0,
+        rule: S11,
+        target: S2,
+        value: S3,
       },
       {
-        property: 'fontSize',
-        rule: 'level:6',
-        target: 'heading',
+        property: S4,
+        rule: S11,
+        target: S2,
         value: 'var(--text-heading-6-size)',
       },
       {
-        property: 'fontWeight',
-        rule: 'level:6',
-        target: 'heading',
+        property: S5,
+        rule: S11,
+        target: S2,
         value: 'var(--text-heading-6-weight)',
       },
       {
-        property: 'lineHeight',
-        rule: 'level:6',
-        target: 'heading',
+        property: S6,
+        rule: S11,
+        target: S2,
         value: 'var(--text-heading-6-leading)',
       },
       {
-        property: 'fontFamily',
-        rule: 'type:display-1',
-        target: 'heading',
-        value: 'var(--font-family-heading)',
+        property: S0,
+        rule: S12,
+        target: S2,
+        value: S3,
       },
       {
-        property: 'fontSize',
-        rule: 'type:display-1',
-        target: 'heading',
-        value: 'var(--text-display-1-size)',
+        property: S4,
+        rule: S12,
+        target: S2,
+        value: S13,
       },
       {
-        property: 'lineHeight',
-        rule: 'type:display-1',
-        target: 'heading',
-        value: 'var(--text-display-1-leading)',
+        property: S6,
+        rule: S12,
+        target: S2,
+        value: S14,
       },
       {
-        property: 'fontFamily',
-        rule: 'type:display-2',
-        target: 'heading',
-        value: 'var(--font-family-heading)',
+        property: S0,
+        rule: S15,
+        target: S2,
+        value: S3,
       },
       {
-        property: 'fontSize',
-        rule: 'type:display-2',
-        target: 'heading',
-        value: 'var(--text-display-2-size)',
+        property: S4,
+        rule: S15,
+        target: S2,
+        value: S16,
       },
       {
-        property: 'lineHeight',
-        rule: 'type:display-2',
-        target: 'heading',
-        value: 'var(--text-display-2-leading)',
+        property: S6,
+        rule: S15,
+        target: S2,
+        value: S17,
       },
       {
-        property: 'fontFamily',
-        rule: 'type:display-3',
-        target: 'heading',
-        value: 'var(--font-family-heading)',
+        property: S0,
+        rule: S18,
+        target: S2,
+        value: S3,
       },
       {
-        property: 'fontSize',
-        rule: 'type:display-3',
-        target: 'heading',
-        value: 'var(--text-display-3-size)',
+        property: S4,
+        rule: S18,
+        target: S2,
+        value: S19,
       },
       {
-        property: 'lineHeight',
-        rule: 'type:display-3',
-        target: 'heading',
-        value: 'var(--text-display-3-leading)',
+        property: S6,
+        rule: S18,
+        target: S2,
+        value: S20,
       },
       {
-        property: 'fontFamily',
-        rule: 'type:body',
-        target: 'text',
-        value: 'var(--font-family-body)',
+        property: S0,
+        rule: S21,
+        target: S22,
+        value: S23,
       },
       {
-        property: 'fontSize',
-        rule: 'type:body',
-        target: 'text',
+        property: S4,
+        rule: S21,
+        target: S22,
         value: 'var(--text-body-size)',
       },
       {
-        property: 'lineHeight',
-        rule: 'type:body',
-        target: 'text',
+        property: S6,
+        rule: S21,
+        target: S22,
         value: 'var(--text-body-leading)',
       },
       {
-        property: 'fontFamily',
-        rule: 'type:large',
-        target: 'text',
-        value: 'var(--font-family-body)',
+        property: S0,
+        rule: S24,
+        target: S22,
+        value: S23,
       },
       {
-        property: 'fontSize',
-        rule: 'type:large',
-        target: 'text',
+        property: S4,
+        rule: S24,
+        target: S22,
         value: 'var(--text-large-size)',
       },
       {
-        property: 'lineHeight',
-        rule: 'type:large',
-        target: 'text',
+        property: S6,
+        rule: S24,
+        target: S22,
         value: 'var(--text-large-leading)',
       },
       {
-        property: 'fontFamily',
-        rule: 'type:label',
-        target: 'text',
-        value: 'var(--font-family-body)',
+        property: S0,
+        rule: S25,
+        target: S22,
+        value: S23,
       },
       {
-        property: 'fontSize',
-        rule: 'type:label',
-        target: 'text',
+        property: S4,
+        rule: S25,
+        target: S22,
         value: 'var(--text-label-size)',
       },
       {
-        property: 'lineHeight',
-        rule: 'type:label',
-        target: 'text',
+        property: S6,
+        rule: S25,
+        target: S22,
         value: 'var(--text-label-leading)',
       },
       {
-        property: 'fontFamily',
-        rule: 'type:code',
-        target: 'text',
+        property: S0,
+        rule: S26,
+        target: S22,
         value: 'var(--font-family-code)',
       },
       {
-        property: 'fontSize',
-        rule: 'type:code',
-        target: 'text',
+        property: S4,
+        rule: S26,
+        target: S22,
         value: 'var(--text-code-size)',
       },
       {
-        property: 'lineHeight',
-        rule: 'type:code',
-        target: 'text',
+        property: S6,
+        rule: S26,
+        target: S22,
         value: 'var(--text-code-leading)',
       },
       {
-        property: 'fontFamily',
-        rule: 'type:supporting',
-        target: 'text',
-        value: 'var(--font-family-body)',
+        property: S0,
+        rule: S27,
+        target: S22,
+        value: S23,
       },
       {
-        property: 'fontSize',
-        rule: 'type:supporting',
-        target: 'text',
+        property: S4,
+        rule: S27,
+        target: S22,
         value: 'var(--text-supporting-size)',
       },
       {
-        property: 'lineHeight',
-        rule: 'type:supporting',
-        target: 'text',
+        property: S6,
+        rule: S27,
+        target: S22,
         value: 'var(--text-supporting-leading)',
       },
       {
-        property: 'fontFamily',
-        rule: 'type:display-1',
-        target: 'text',
-        value: 'var(--font-family-heading)',
+        property: S0,
+        rule: S12,
+        target: S22,
+        value: S3,
       },
       {
-        property: 'fontSize',
-        rule: 'type:display-1',
-        target: 'text',
-        value: 'var(--text-display-1-size)',
+        property: S4,
+        rule: S12,
+        target: S22,
+        value: S13,
       },
       {
-        property: 'lineHeight',
-        rule: 'type:display-1',
-        target: 'text',
-        value: 'var(--text-display-1-leading)',
+        property: S6,
+        rule: S12,
+        target: S22,
+        value: S14,
       },
       {
-        property: 'fontFamily',
-        rule: 'type:display-2',
-        target: 'text',
-        value: 'var(--font-family-heading)',
+        property: S0,
+        rule: S15,
+        target: S22,
+        value: S3,
       },
       {
-        property: 'fontSize',
-        rule: 'type:display-2',
-        target: 'text',
-        value: 'var(--text-display-2-size)',
+        property: S4,
+        rule: S15,
+        target: S22,
+        value: S16,
       },
       {
-        property: 'lineHeight',
-        rule: 'type:display-2',
-        target: 'text',
-        value: 'var(--text-display-2-leading)',
+        property: S6,
+        rule: S15,
+        target: S22,
+        value: S17,
       },
       {
-        property: 'fontFamily',
-        rule: 'type:display-3',
-        target: 'text',
-        value: 'var(--font-family-heading)',
+        property: S0,
+        rule: S18,
+        target: S22,
+        value: S3,
       },
       {
-        property: 'fontSize',
-        rule: 'type:display-3',
-        target: 'text',
-        value: 'var(--text-display-3-size)',
+        property: S4,
+        rule: S18,
+        target: S22,
+        value: S19,
       },
       {
-        property: 'lineHeight',
-        rule: 'type:display-3',
-        target: 'text',
-        value: 'var(--text-display-3-leading)',
+        property: S6,
+        rule: S18,
+        target: S22,
+        value: S20,
       },
     ],
-    literals: [],
+    literals: [
+      {
+        property: S28,
+        rule: 'variant:blue',
+        target: S29,
+        value: {
+          dark: S30,
+          light: S31,
+        },
+      },
+      {
+        property: S28,
+        rule: 'variant:cyan',
+        target: S29,
+        value: {
+          dark: S30,
+          light: S31,
+        },
+      },
+      {
+        property: S28,
+        rule: 'variant:green',
+        target: S29,
+        value: {
+          dark: S30,
+          light: S31,
+        },
+      },
+      {
+        property: S28,
+        rule: 'variant:orange',
+        target: S29,
+        value: {
+          dark: S30,
+          light: S31,
+        },
+      },
+      {
+        property: S28,
+        rule: 'variant:pink',
+        target: S29,
+        value: {
+          dark: S30,
+          light: S31,
+        },
+      },
+      {
+        property: S28,
+        rule: 'variant:purple',
+        target: S29,
+        value: {
+          dark: S30,
+          light: S31,
+        },
+      },
+      {
+        property: S28,
+        rule: 'variant:red',
+        target: S29,
+        value: {
+          dark: S30,
+          light: S31,
+        },
+      },
+      {
+        property: S28,
+        rule: 'variant:teal',
+        target: S29,
+        value: {
+          dark: S30,
+          light: S31,
+        },
+      },
+      {
+        property: S28,
+        rule: 'variant:yellow',
+        target: S29,
+        value: {
+          dark: S30,
+          light: S31,
+        },
+      },
+    ],
     unsupported: [
       {
-        kind: 'computed',
-        property: 'height',
-        reason: 'a computed value React Native cannot express',
+        kind: S32,
+        property: S28,
+        reason: S33,
+        rule: S34,
+        target: 'item',
+        value: S35,
+      },
+      {
+        kind: S32,
+        property: S28,
+        reason: S33,
+        rule: S34,
+        target: 'tree-list-item',
+        value: S35,
+      },
+      {
+        kind: S32,
+        property: S28,
+        reason: S33,
+        rule: 'mode:dropzone',
+        target: 'file-input',
+        value: S35,
+      },
+      {
+        kind: S32,
+        property: S28,
+        reason: S33,
+        rule: 'variant:number',
+        target: 'citation',
+        value: S35,
+      },
+      {
+        kind: S32,
+        property: S28,
+        reason:
+          'no React Native part of this component reads this custom property',
+        rule: 'base',
+        target: S36,
+        value: S35,
+      },
+      {
+        kind: S37,
+        property: S38,
+        reason: S39,
         rule: 'size:sm',
-        target: 'segmented-control-item',
-        value: 'calc(var(--size-element-sm) - 8px)',
+        target: S36,
+        value: 'max(calc(var(--size-element-sm) - 8px), 1lh)',
       },
       {
-        kind: 'computed',
-        property: 'height',
-        reason: 'a computed value React Native cannot express',
+        kind: S37,
+        property: S38,
+        reason: S39,
         rule: 'size:md',
-        target: 'segmented-control-item',
-        value: 'calc(var(--size-element-md) - 8px)',
+        target: S36,
+        value: 'max(calc(var(--size-element-md) - 8px), 1lh)',
       },
       {
-        kind: 'computed',
-        property: 'height',
-        reason: 'a computed value React Native cannot express',
+        kind: S37,
+        property: S38,
+        reason: S39,
         rule: 'size:lg',
-        target: 'segmented-control-item',
-        value: 'calc(var(--size-element-lg) - 8px)',
+        target: S36,
+        value: 'max(calc(var(--size-element-lg) - 8px), 1lh)',
+      },
+      {
+        kind: S37,
+        property: S40,
+        reason: S41,
+        rule: 'variant:neutral',
+        target: S42,
+        value: S43,
+      },
+      {
+        kind: S37,
+        property: S40,
+        reason: S41,
+        rule: 'variant:disabled',
+        target: S42,
+        value: S43,
       },
     ],
   },
@@ -976,6 +1163,105 @@ export const neutralTheme: ThemeDefinition = {
         },
         when: {},
       },
+      {
+        scope: {
+          'color.textSecondary': {
+            dark: '#b9b9b9ff',
+            light: '#474747ff',
+          },
+        },
+        when: {
+          variant: 'blue',
+        },
+      },
+      {
+        scope: {
+          'color.textSecondary': {
+            dark: '#b9b9b9ff',
+            light: '#474747ff',
+          },
+        },
+        when: {
+          variant: 'cyan',
+        },
+      },
+      {
+        scope: {
+          'color.textSecondary': {
+            dark: '#b9b9b9ff',
+            light: '#474747ff',
+          },
+        },
+        when: {
+          variant: 'green',
+        },
+      },
+      {
+        scope: {
+          'color.textSecondary': {
+            dark: '#b9b9b9ff',
+            light: '#474747ff',
+          },
+        },
+        when: {
+          variant: 'orange',
+        },
+      },
+      {
+        scope: {
+          'color.textSecondary': {
+            dark: '#b9b9b9ff',
+            light: '#474747ff',
+          },
+        },
+        when: {
+          variant: 'pink',
+        },
+      },
+      {
+        scope: {
+          'color.textSecondary': {
+            dark: '#b9b9b9ff',
+            light: '#474747ff',
+          },
+        },
+        when: {
+          variant: 'purple',
+        },
+      },
+      {
+        scope: {
+          'color.textSecondary': {
+            dark: '#b9b9b9ff',
+            light: '#474747ff',
+          },
+        },
+        when: {
+          variant: 'red',
+        },
+      },
+      {
+        scope: {
+          'color.textSecondary': {
+            dark: '#b9b9b9ff',
+            light: '#474747ff',
+          },
+        },
+        when: {
+          variant: 'teal',
+        },
+      },
+      {
+        scope: {
+          'color.textSecondary': {
+            dark: '#b9b9b9ff',
+            light: '#474747ff',
+          },
+        },
+        when: {
+          variant: 'yellow',
+        },
+      },
     ],
     ProgressBar: [
       {
@@ -1023,7 +1309,7 @@ export const neutralTheme: ThemeDefinition = {
   dark: {
     color: {
       accent: '#f1f1f1ff',
-      accentMuted: '#262626ff',
+      accentMuted: '#474747ff',
       backgroundBlue: '#253c5aff',
       backgroundBody: '#1b1b1bff',
       backgroundCard: '#1b1b1bff',
@@ -1043,6 +1329,7 @@ export const neutralTheme: ThemeDefinition = {
       backgroundYellow: '#453a1cff',
       border: '#ffffff1a',
       borderBlue: '#5aa0f8ff',
+      borderControl: '#777777ff',
       borderCyan: '#49adc4ff',
       borderEmphasized: '#525252ff',
       borderError: '#ffaea7ff',
@@ -1155,20 +1442,20 @@ export const neutralTheme: ThemeDefinition = {
       success: '#64af4cff',
       successMuted: '#90ca903d',
       syntaxAdded: '#90ca900f',
-      syntaxAddedMarker: '#9e9e9eff',
+      syntaxAddedMarker: '#b9b9b9ff',
       syntaxAttribute: '#eec448ff',
       syntaxBackground: '#111111ff',
-      syntaxComment: '#9e9e9eff',
+      syntaxComment: '#b9b9b9ff',
       syntaxConstant: '#ffb37eff',
       syntaxDiffHeader: '#00000000',
       syntaxFunction: '#a1caffff',
       syntaxKeyword: '#efa8ffff',
       syntaxNumber: '#ffb37eff',
-      syntaxOperator: '#9e9e9eff',
+      syntaxOperator: '#b9b9b9ff',
       syntaxProperty: '#90d7c8ff',
-      syntaxPunctuation: '#9e9e9eff',
+      syntaxPunctuation: '#b9b9b9ff',
       syntaxRemoved: '#ff98900f',
-      syntaxRemovedMarker: '#9e9e9eff',
+      syntaxRemovedMarker: '#b9b9b9ff',
       syntaxString: '#a4d6a3ff',
       syntaxTag: '#ffaea7ff',
       syntaxType: '#efa8ffff',
@@ -1326,6 +1613,7 @@ export const neutralTheme: ThemeDefinition = {
     },
     motion: {
       easeStandard: [0.24, 1, 0.4, 1],
+      exit: 125,
       fast: 125,
       fastMax: 165,
       fastMin: 95,
@@ -1496,7 +1784,7 @@ export const neutralTheme: ThemeDefinition = {
   light: {
     color: {
       accent: '#1b1b1bff',
-      accentMuted: '#f1f1f1ff',
+      accentMuted: '#d4d4d4ff',
       backgroundBlue: '#b9d7ffff',
       backgroundBody: '#f1f1f1ff',
       backgroundCard: '#ffffffff',
@@ -1516,6 +1804,7 @@ export const neutralTheme: ThemeDefinition = {
       backgroundYellow: '#fae19eff',
       border: '#00000014',
       borderBlue: '#a1caffff',
+      borderControl: '#848484ff',
       borderCyan: '#85d5e9ff',
       borderEmphasized: '#d4d4d4ff',
       borderError: '#c0262cff',
@@ -1624,24 +1913,24 @@ export const neutralTheme: ThemeDefinition = {
       overlayHover: '#0000000d',
       overlayPressed: '#0000001a',
       shadow: '#0000001a',
-      skeleton: '#f1f1f1ff',
+      skeleton: '#d4d4d4ff',
       success: '#198100ff',
       successMuted: '#bce0bbff',
       syntaxAdded: '#bce0bb40',
-      syntaxAddedMarker: '#6a6a6aff',
+      syntaxAddedMarker: '#525252ff',
       syntaxAttribute: '#584400ff',
       syntaxBackground: '#ffffffff',
-      syntaxComment: '#6a6a6aff',
+      syntaxComment: '#525252ff',
       syntaxConstant: '#733100ff',
       syntaxDiffHeader: '#00000000',
       syntaxFunction: '#00458cff',
       syntaxKeyword: '#6b187cff',
       syntaxNumber: '#733100ff',
-      syntaxOperator: '#6a6a6aff',
+      syntaxOperator: '#525252ff',
       syntaxProperty: '#005348ff',
-      syntaxPunctuation: '#6a6a6aff',
+      syntaxPunctuation: '#525252ff',
       syntaxRemoved: '#ffc4be40',
-      syntaxRemovedMarker: '#6a6a6aff',
+      syntaxRemovedMarker: '#525252ff',
       syntaxString: '#0b5615ff',
       syntaxTag: '#8a0011ff',
       syntaxType: '#6b187cff',
@@ -1799,6 +2088,7 @@ export const neutralTheme: ThemeDefinition = {
     },
     motion: {
       easeStandard: [0.24, 1, 0.4, 1],
+      exit: 125,
       fast: 125,
       fastMax: 165,
       fastMin: 95,

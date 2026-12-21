@@ -4,10 +4,11 @@
  * @file Routing contract for the React Native lane.
  *
  * `test` requires the three React Native jobs. react-native-runner, a
- * seconds-long job on a free slim runner, decides which legs a change needs;
+ * seconds-long job on ubuntu-latest (4-core-ubuntu on a release merge-back),
+ * decides which legs a change needs;
  * each leg then always reports, the way test-native-swift does: it fails when
  * the runner could not be decided, takes its real runner only when its leg
- * applies, and otherwise passes on a slim runner without work. A path-skipped
+ * applies, and otherwise passes on ubuntu-latest without work. A path-skipped
  * leg therefore counts as passing, and a failing leg fails the join.
  */
 
@@ -64,6 +65,7 @@ describe('React Native routing', () => {
       RELEASE_BUMP: 'false',
       RELEASE_BUMP_RESULT: 'skipped',
       TEST_UI_RESULT: 'success',
+      REPO_CHECKS_RESULT: 'success',
       TEST_NODE_RESULT: 'success',
       NODE_BROWSER_CONTRACTS_RESULT: 'success',
       SWIZZLE_PROOF_SCOPE_RESULT: 'success',
@@ -104,7 +106,9 @@ describe('React Native routing', () => {
   });
 
   it('decides on Linux, with one output per leg', () => {
-    expect(runner['runs-on']).toBe('ubuntu-slim');
+    expect(runner['runs-on']).toBe(
+      "${{ (github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'chore/merge-v') && endsWith(github.head_ref, '-to-main')) && '4-core-ubuntu' || 'ubuntu-latest' }}",
+    );
     for (const [, leg] of LEGS) {
       expect(runner.outputs[leg]).toBe(
         `\${{ steps.${leg}.outputs.applies == 'true' || steps.${leg}.outputs.rn_only == 'true' && steps.${leg}.outputs.touches == 'true' }}`,
@@ -116,13 +120,15 @@ describe('React Native routing', () => {
   });
 
   it('compiles natively when the codegen or autolinking configuration changes, and only for native inputs', () => {
-    const filter = leg => new RegExp(runner.steps.find(s => s.id === leg).with.paths);
+    const filter = leg =>
+      new RegExp(runner.steps.find(s => s.id === leg).with.paths);
     const config = [
       'packages/react-native/package.json',
       'packages/react-native/react-native.config.js',
     ];
     for (const leg of ['ios', 'android']) {
-      for (const file of config) expect(filter(leg).test(file), `${leg} ${file}`).toBe(true);
+      for (const file of config)
+        expect(filter(leg).test(file), `${leg} ${file}`).toBe(true);
       for (const file of [
         'packages/react-native/src/Button/Button.tsx',
         'packages/react-native/package.json.orig',
@@ -132,10 +138,24 @@ describe('React Native routing', () => {
         expect(filter(leg).test(file), `${leg} ${file}`).toBe(false);
       }
     }
-    expect(filter('ios').test('packages/react-native/platform/ios/AstryxPlatform.mm')).toBe(true);
-    expect(filter('ios').test('packages/react-native/AstryxPlatform.podspec')).toBe(true);
-    expect(filter('android').test('packages/react-native/platform/android/build.gradle')).toBe(true);
-    expect(filter('android').test('packages/react-native/platform/ios/AstryxPlatform.mm')).toBe(false);
+    expect(
+      filter('ios').test(
+        'packages/react-native/platform/ios/AstryxPlatform.mm',
+      ),
+    ).toBe(true);
+    expect(
+      filter('ios').test('packages/react-native/AstryxPlatform.podspec'),
+    ).toBe(true);
+    expect(
+      filter('android').test(
+        'packages/react-native/platform/android/build.gradle',
+      ),
+    ).toBe(true);
+    expect(
+      filter('android').test(
+        'packages/react-native/platform/ios/AstryxPlatform.mm',
+      ),
+    ).toBe(false);
   });
 
   for (const [id, leg, runsOn] of LEGS) {
@@ -154,12 +174,14 @@ describe('React Native routing', () => {
       ]);
       expect(job.if).toMatch(/^\$\{\{ \(github\.event_name != 'pull_request'/);
       expect(ungated(job.if)).toBe(
-        "github.event_name != 'workflow_dispatch' && always() && !cancelled()",
+        "!cancelled() && (github.event_name != 'workflow_dispatch' && always() && !cancelled())",
       );
       expect(job['runs-on']).toBe(
-        `\${{ ${applies} && '${runsOn}' || 'ubuntu-slim' }}`,
+        runsOn === 'ubuntu-latest'
+          ? 'ubuntu-latest'
+          : `\${{ ${applies} && '${runsOn}' || 'ubuntu-latest' }}`,
       );
-      // The slim branch stops at fifteen minutes, like every slim job.
+      // The Linux branch stops at fifteen minutes, inside the job budget.
       const limit = job['timeout-minutes'];
       if (typeof limit === 'number') expect(limit).toBeLessThanOrEqual(15);
       else
@@ -246,7 +268,12 @@ describe('React Native routing', () => {
       ),
     );
     for (const name of steps) expect(scripts[name], name).toBeDefined();
-    const required = ['typecheck', 'test', 'platform:typecheck', 'platform:test'];
+    const required = [
+      'typecheck',
+      'test',
+      'platform:typecheck',
+      'platform:test',
+    ];
     for (const name of required) expect(steps).toContain(name);
     expect(scripts['platform:test']).toContain('platform/jest.config.cjs');
   });
@@ -260,7 +287,7 @@ describe('React Native routing', () => {
     expect(android.indexOf('wrapper.jar.sha256')).toBeGreaterThan(-1);
     expect(android.indexOf('distributionSha256Sum')).toBeGreaterThan(-1);
     expect(android.indexOf('wrapper.jar.sha256')).toBeLessThan(
-      android.indexOf('./gradlew'),
+      android.indexOf('sh ./gradlew'),
     );
   });
 });

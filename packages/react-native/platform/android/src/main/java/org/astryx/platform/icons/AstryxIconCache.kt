@@ -7,7 +7,7 @@
 // - Synchronous sources, decoded on the caller's thread (a 24–72 px PNG, well under a millisecond): a drawable
 //   resource name (a release build's bundled assets: resolveAssetSource gives the resource name, no scheme),
 //   `file://`, a bare path, `asset:/…` and `data:` URIs.
-// - http(s) (Metro's `/assets/…` in a development bundle or a Preview project): fetched once over OkHttp; every waiter
+// - http(s) (Metro's `/assets/…` in a development bundle or a namespaced runtime): fetched once over OkHttp; every waiter
 //   for the same key is called from that one fetch, on the main thread. Nothing is ever refetched. The HTTP client is
 //   the engine's ([httpClientFactory]; React Native installs its own OkHttp client), else a plain one. Engine-neutral:
 //   no React Native type here.

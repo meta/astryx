@@ -342,7 +342,7 @@ describe('Symbols', () => {
     }
     expect(
       BUILTIN_ICON_NAMES.filter(name => SYMBOL_NAMES[name].ios === null).sort(),
-    ).toEqual(['checkDouble', 'fileTypeCorner', 'moreVertical']);
+    ).toEqual(['checkDouble', 'drag', 'fileTypeCorner', 'moreVertical']);
     // The library's addition names have rows too (gap wave 2): the media glyphs are the system media controls' filled forms.
     expect(SYMBOL_NAMES.trash).toEqual({
       ios: {name: 'trash', minIOS: 13},
@@ -715,8 +715,6 @@ describe('useFilePicker over AstryxFilePicker', () => {
     isMultiple: false,
     limit: 1,
     media: 'all',
-    mimeTypes: [],
-    extensions: [],
   } as const;
   function FilePickerProbe({onValue}: {onValue: (picker: FilePicker) => void}) {
     onValue(useFilePicker());

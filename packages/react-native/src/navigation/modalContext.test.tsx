@@ -10,8 +10,12 @@ import type {ReactTestRenderer} from 'react-test-renderer';
 import {mockNavigationHosts} from '../../platform/src/testing';
 import type {NavigationHostsMock} from '../../platform/src/testing';
 import {themedElement} from '../../test/render';
-import {NavigationRoot, createNavigationRef, createTabs} from './index';
-import {createStack} from './stack/createStack';
+import {
+  NavigationRoot,
+  createNavigationRef,
+  createStack,
+  createTabs,
+} from './index';
 import {resetDrawnModalRoutesForTesting} from './stack/modals';
 
 let hosts: NavigationHostsMock;

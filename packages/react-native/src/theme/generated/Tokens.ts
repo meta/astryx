@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // The library's theme data (scripts/theme/themes.config.mjs names the themes).
-// Source: @astryxdesign/core 0.7.7, @astryxdesign/theme-neutral 0.7.7, @astryxdesign/theme-stone 0.7.7, @astryxdesign/theme-matcha 0.7.7, @astryxdesign/theme-gothic 0.7.7, @astryxdesign/theme-chocolate 0.7.7, @astryxdesign/theme-butter 0.7.7, @astryxdesign/theme-y2k 0.7.7 (build-time devDependencies of the repository's doc app).
+// Source: @astryxdesign/core 0.7.25, @astryxdesign/theme-neutral 0.7.25, @astryxdesign/theme-stone 0.7.25, @astryxdesign/theme-matcha 0.7.25, @astryxdesign/theme-gothic 0.7.25, @astryxdesign/theme-chocolate 0.7.25, @astryxdesign/theme-butter 0.7.25, @astryxdesign/theme-y2k 0.7.25 (build-time devDependencies).
 import type {BoxShadowValue} from 'react-native';
 import type {
   ComponentOverrideReport,
@@ -44,6 +44,7 @@ export interface ColorTokens {
   readonly backgroundYellow: ColorValue;
   readonly border: ColorValue;
   readonly borderBlue: ColorValue;
+  readonly borderControl: ColorValue;
   readonly borderCyan: ColorValue;
   readonly borderEmphasized: ColorValue;
   readonly borderError: ColorValue;
@@ -234,6 +235,8 @@ export interface SizeTokens {
   readonly elementLg: number;
   readonly elementMd: number;
   readonly elementSm: number;
+  /** Button's own md height (`--size-button-md`), set by a platform rule (Neutral on iOS); unset, Button md is `elementMd` (40 on Android). */
+  readonly buttonMd?: number;
 }
 
 /** Shadows: React Native `boxShadow` layers (New Architecture). */
@@ -251,6 +254,7 @@ export interface ShadowTokens {
 /** Durations in ms; `easeStandard` = Easing.bezier arguments. */
 export interface MotionTokens {
   readonly easeStandard: readonly [number, number, number, number];
+  readonly exit: number;
   readonly fast: number;
   readonly fastMax: number;
   readonly fastMin: number;

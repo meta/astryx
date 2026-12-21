@@ -4,52 +4,39 @@
  * The app's navigation surface on both platforms: the Astryx router (`@astryxdesign/react-native/navigation`) and the
  * library's own safe-area insets (root entry). Screens import navigation hooks, actions, types, screen helpers and
  * insets from here only (`src/nav`), never from a navigation package, so the bundle reaches no React Navigation,
- * react-native-screens or react-native-safe-area-context module (`__tests__/ios-navigation-graph.test.ts`).
+ * react-native-screens or react-native-safe-area-context module. Every option here is a public option of the router:
+ * a screen's large title, subtitle, search field, title menu and bar items come from the composed header (an
+ * `<AppHeader>` in the screen's content, or `largeTitleOptions` / `stackHeaderOptions` below).
+ *
+ * Titles: a stack's first screen (a tab's root page, the app's first page) has a large title, and a screen pushed over it
+ * has an inline title (`useNavigationOptions().stack`), as iOS apps do. A screen that sets its own title style keeps it
+ * (`largeTitleOptions`, `inlineTitleOptions`, an `<AppHeader>`).
  */
-import React from 'react';
+import React, {useMemo} from 'react';
 import {Platform} from 'react-native';
 import {
   StackHeaderLargeTitle,
   StackHeaderTitle,
   stackHeaderOptions,
-} from '@astryxdesign/react-native/unstable/navigation';
+  stackOptions as libraryStackOptions,
+  titleMenuOptions as libraryTitleMenuOptions,
+  useNavigationOptions as useLibraryNavigationOptions,
+} from '@astryxdesign/react-native/navigation';
+import {useAstryx} from '@astryxdesign/react-native';
+import type {Astryx} from '@astryxdesign/react-native';
 import type {
+  NavigationOptionsSet,
   NavigatorRender,
   ParamListBase,
+  StackOptions as LibraryStackOptions,
+  StackScreenProps as RouterStackScreenProps,
   RouteProp as RouterRouteProp,
 } from '@astryxdesign/react-native/navigation';
-import type {
-  StackOptions,
-  StackScreenProps as RouterStackScreenProps,
-} from '@astryxdesign/react-native/unstable/navigation';
 
 export {
   CommonActions,
   DockedBarBand,
   LinkingContext,
-  TabActions,
-  getActionFromState,
-  getPathFromState,
-  getStateFromPath,
-  themed,
-  useDockedBar,
-  useFocusEffect,
-  useHeaderHeight,
-  useIsFocused,
-  useLinkTo,
-  useNavigation,
-  useNavigationOptions,
-  useNavigationState,
-  useOptionalNavigation,
-  useOptionalRoute,
-  usePreventRemove,
-  useReportChromeInset,
-  useRoute,
-  useScreenInsets,
-  useScrollToTop,
-  useTabBarHeight,
-} from '@astryxdesign/react-native/navigation';
-export {
   ScreenScroll,
   ScreenView,
   StackActions,
@@ -58,40 +45,56 @@ export {
   StackHeaderLargeTitle,
   StackHeaderSearch,
   StackHeaderTitle,
+  TabActions,
   chatScreenOptions,
+  getActionFromState,
+  getPathFromState,
+  getStateFromPath,
   searchBarOptions,
   sheetOptions,
   stackHeaderOptions,
   stackOptions,
-  titleMenuOptions,
+  themed,
+  useDockedBar,
+  useFocusEffect,
+  useHeaderHeight,
+  useIsFocused,
+  useLinkTo,
+  useNavigation,
+  useNavigationState,
+  useOptionalNavigation,
+  useOptionalRoute,
+  usePreventRemove,
+  useReportChromeInset,
+  useRoute,
   useScreenContentStyle,
+  useScreenInsets,
   useScreenScrollProps,
-} from '@astryxdesign/react-native/unstable/navigation';
+  useScrollToTop,
+  useTabBarHeight,
+} from '@astryxdesign/react-native/navigation';
 export type {
+  BarItem,
   DockedBarOptions,
   DockedBarPlacement,
   LinkingOptions,
   NavigationAction,
   NavigationIcon,
+  NavigationMenu,
   NavigationProp,
   NavigatorScreenParams,
   NavigatorState,
   ParamListBase,
   PartialNavigatorState,
-  TabsNavigationProp,
-  TabsOptions,
-} from '@astryxdesign/react-native/navigation';
-export type {
-  BarItem,
-  NavigationMenu,
   ScreenRefresh,
   ScreenScrollProps,
   SearchBarOptions,
   StackHeaderButtonProps,
   StackHeaderSearchProps,
   StackNavigationProp,
-  StackOptions,
-} from '@astryxdesign/react-native/unstable/navigation';
+  TabsNavigationProp,
+  TabsOptions,
+} from '@astryxdesign/react-native/navigation';
 export {
   SafeAreaProvider,
   SafeAreaView,
@@ -100,6 +103,9 @@ export {
   useSafeAreaInsets,
 } from '@astryxdesign/react-native';
 export type {EdgeInsets, Metrics} from '@astryxdesign/react-native';
+
+/** A screen's stack options: the router's public `StackOptions`. */
+export type StackOptions = LibraryStackOptions;
 
 /**
  * A route of `ParamList[Name]`: `params` is required when the screen's params are (React Navigation's typing; the
@@ -136,6 +142,79 @@ export function largeTitleOptions(title: string): StackOptions {
   return stackHeaderOptions({
     title: React.createElement(StackHeaderLargeTitle, {title}),
   });
+}
+
+/** `options` without its title: a default title style that leaves the title to the screen. */
+function titleStyle({title: _title, ...style}: StackOptions): StackOptions {
+  return style;
+}
+
+/** The large title's style (the composed header's `StackHeaderLargeTitle`, under the bar), without a title. */
+export const LARGE_TITLE = titleStyle(largeTitleOptions(''));
+/** The inline title's style (the composed header's `StackHeaderTitle`, in the bar), without a title. */
+export const INLINE_TITLE = titleStyle(inlineTitleOptions(''));
+
+/** A screen whose title opens a menu (the package's `titleMenuOptions`): an inline title, so the menu sits in the bar. */
+export function titleMenuOptions(
+  menu: Parameters<typeof libraryTitleMenuOptions>[0],
+): StackOptions {
+  return {...libraryTitleMenuOptions(menu), ...INLINE_TITLE};
+}
+
+/** What the router calls a stack's options input with (its route, the route's navigation, the scope's theme). */
+type StackOptionsArgs = {
+  route: {key: string};
+  navigation: {getState(): {routes: ReadonlyArray<{key: string}>}};
+  theme: Astryx;
+};
+
+/**
+ * A stack's `screenOptions`: the theme's stack options (read in the scope they resolve in, as the package's option sets
+ * are), a large title on the stack's first screen and an inline title on a screen pushed over it, then `changes` on top.
+ * Read as a value (`nav.stack.statusBarStyle`, a spread copy) it is the theme's stack options with `changes`; `.with(…)`
+ * adds changes and keeps the titles.
+ */
+type StackOptionSet = ((args: StackOptionsArgs) => StackOptions) &
+  StackOptions & {
+    readonly with: (changes: StackOptions) => StackOptionSet;
+  };
+
+function stackOptionSet(
+  fromTheme: (theme: Astryx) => StackOptions,
+  theme: Astryx,
+  changes: StackOptions = {},
+): StackOptionSet {
+  const set = ({route, navigation, theme: scope}: StackOptionsArgs) => ({
+    ...fromTheme(scope),
+    ...(navigation.getState().routes[0]?.key === route.key
+      ? LARGE_TITLE
+      : INLINE_TITLE),
+    ...changes,
+  });
+  Object.assign(set, fromTheme(theme), changes);
+  Object.defineProperty(set, 'with', {
+    value: (more: StackOptions) =>
+      stackOptionSet(fromTheme, theme, {...changes, ...more}),
+  });
+  return set as StackOptionSet;
+}
+
+/**
+ * The theme's navigator options (the package's `useNavigationOptions`), with `stack` giving a stack's first screen a
+ * large title and a pushed screen an inline title (`StackOptionSet`); `tabs` and `sheet` are the package's.
+ */
+export function useNavigationOptions(): Omit<NavigationOptionsSet, 'stack'> & {
+  stack: StackOptionSet;
+} {
+  const nav = useLibraryNavigationOptions();
+  const a = useAstryx();
+  return useMemo(
+    () => ({
+      ...nav,
+      stack: stackOptionSet(scope => libraryStackOptions(scope), a),
+    }),
+    [nav, a],
+  );
 }
 
 /** Which navigation implementation this build runs (tests and dev readouts). */

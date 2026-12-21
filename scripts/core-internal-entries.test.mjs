@@ -6,8 +6,8 @@
  * @output Pins who may import Core's internal entries
  *   (`@astryxdesign/core/internal/*`, spec:AST-017 FR21,
  *   architecture:react-component-runtime INV13): Core and Lab, and Charts
- *   only its calendar, shared-context and committed-ref entries, through the
- *   shared
+ *   only its calendar, shared-context, committed-ref and text-direction
+ *   entries, through the shared
  *   `@astryx/no-core-internal-import` rule
  * @position Node test over the lint config, so it needs no build; the rule's
  *   own cases live beside it in internal/eslint-plugin-astryx
@@ -28,6 +28,8 @@ const RULE = '@astryx/no-core-internal-import';
 const CALENDAR = '@astryxdesign/core/internal/calendar-system';
 const SHARED_CONTEXT = '@astryxdesign/core/internal/shared-context';
 const COMMITTED_REF = '@astryxdesign/core/internal/committed-ref';
+const TEXT_DIRECTION = '@astryxdesign/core/internal/text-direction';
+const LINE_CLAMP = '@astryxdesign/core/internal/line-clamp';
 
 /** The rule's setting as the repository's config resolves it for `file`. */
 async function settingAt(file) {
@@ -68,11 +70,19 @@ describe('core internal entries in lint', () => {
     expect(await settingAt('apps/docsite/src/Example.tsx')).toEqual([2]);
   });
 
-  it('are refused in Charts, except its calendar, shared-context and committed-ref entries', async () => {
+  it('are refused in Charts, except its calendar, shared-context, committed-ref, text-direction and line-clamp entries', async () => {
     const file = 'packages/charts/src/Example.tsx';
     expect(await settingAt(file)).toEqual([
       2,
-      {allow: [CALENDAR, SHARED_CONTEXT, COMMITTED_REF]},
+      {
+        allow: [
+          CALENDAR,
+          SHARED_CONTEXT,
+          COMMITTED_REF,
+          TEXT_DIRECTION,
+          LINE_CLAMP,
+        ],
+      },
     ]);
     const reported = await reportedAt(
       file,
@@ -80,6 +90,8 @@ describe('core internal entries in lint', () => {
         `import {useCalendarSystem} from '${CALENDAR}';`,
         `import {createSharedContext} from '${SHARED_CONTEXT}';`,
         `import {useCommittedRef} from '${COMMITTED_REF}';`,
+        `import {cutTextDirection} from '${TEXT_DIRECTION}';`,
+        `import {TruncationTooltip} from '${LINE_CLAMP}';`,
         `import {useReorderSession} from '@astryxdesign/core/internal/reorder';`,
         `import {touch} from '@astryxdesign/core/internal/touch';`,
         `import {spring} from '@astryxdesign/core/motion';`,

@@ -4,7 +4,7 @@
  * uses them:
  * - the default linking builds the first state from the launch URL the platform hands over synchronously (a URL, or
  *   null for none), so the first commit shows the linked (or default) screen, never `fallback`, and never Home before a
- *   deep link; where the platform cannot say (no module: iOS, an older binary; a Preview project) the read stays
+ *   deep link; where the platform cannot say (no module: iOS, an older binary; a namespaced runtime) the read stays
  *   asynchronous; an app's own getInitialURL and persistence keep their paths;
  * - the first focused screen's first content layout reports firstContent once per runtime.
  */
@@ -18,10 +18,10 @@ import {
   resetLaunchHoldForTesting,
   setLaunchModuleForTesting,
 } from '../../../platform/src/performance/launchHold';
-import {NavigationRoot, createNavigationRef} from '../index';
-import {createStack} from '../stack/createStack';
+import {NavigationRoot, createNavigationRef, createStack} from '../index';
 import type {LinkingConfig, LinkingOptions, PersistenceStorage} from '../index';
 import type {NavigatorState} from '../router/types';
+import {setHostPreludeForTesting} from '../../../platform/src/hostPrelude';
 
 type LaunchMock = {
   firstContent: jest.Mock;
@@ -78,7 +78,6 @@ const DEFAULT_LINKING: LinkingOptions<Root> = {
 
 let hosts: NavigationHostsMock;
 const mounted: ReactTestRenderer[] = [];
-const globals = globalThis as {__astryxPreviewPrelude?: unknown};
 beforeEach(() => {
   rendered.length = 0;
   claimAt = -1;
@@ -96,7 +95,7 @@ afterEach(() => {
     act(() => tree.unmount());
   }
   hosts.restore();
-  delete globals.__astryxPreviewPrelude;
+  setHostPreludeForTesting(undefined);
   resetLaunchHoldForTesting();
 });
 
@@ -190,8 +189,8 @@ describe('the launch URL handed over synchronously (default linking)', () => {
     expect(Linking.getInitialURL).toHaveBeenCalledTimes(2);
   });
 
-  it("a Preview project's runtime never reads the app's launch URL", async () => {
-    globals.__astryxPreviewPrelude = {version: 1};
+  it("a namespaced runtime never reads the app's launch URL", async () => {
+    setHostPreludeForTesting({version: 1});
     launch.module!.initialURL!.mockReturnValue('astryx://detail/1');
     (Linking.getInitialURL as jest.Mock).mockResolvedValueOnce(null);
     const ref = createNavigationRef<Root>();

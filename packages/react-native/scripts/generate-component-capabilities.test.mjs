@@ -9,7 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {test} from 'node:test';
 
-import {OUTPUT, PACKAGE_ROOT, generate, nameEntries, parseModule, render} from './generate-component-capabilities.mjs';
+import {OUTPUT, generate, parseModule, render} from './generate-component-capabilities.mjs';
 
 const map = generate();
 
@@ -17,25 +17,19 @@ test('the committed map is what the generator writes', () => {
   assert.equal(fs.readFileSync(OUTPUT, 'utf8'), render(map));
 });
 
-test('the dragging components, swipe rows and native-presentation controls need controls', () => {
-  const names = ['BottomSheet', 'Toast', 'Item', 'Slider', 'SegmentedControl', 'Switch', 'Button', 'TextInput', 'DateInput', 'TimeInput', 'DateTimeInput'];
-  for (const name of names) {
-    assert.deepEqual(map.names[name]?.capabilities, ['controls'], name);
-    assert.equal(map.names[name].entry, '.');
+test('the dragging components, swipe rows, native-presentation controls and the navigators need nothing listed: their native half is part of core', () => {
+  const names = ['BottomSheet', 'Toast', 'Item', 'Slider', 'SegmentedControl', 'Switch', 'Button', 'TextInput', 'DateInput', 'TimeInput', 'DateTimeInput', 'createStack', 'createTabs'];
+  for (const name of names) assert.equal(map.names[name], undefined, name);
+  // `status: "core"` declarations (controls, navigation) are not capabilities an app lists.
+  for (const name of ['controls', 'navigation']) {
+    assert.ok(!map.capabilities.includes(name), name);
+    assert.equal(map.native[name], undefined, name);
+    assert.equal(map.entries[`./${name}`], undefined, name);
   }
-  // The chain ends at the module that reads the capability or imports one of its specs.
-  assert.match(map.names.BottomSheet.via.controls.at(-1), /platform\/gestures\/native\.ts$/);
 });
 
-test('every capability-named entry needs its capability; the router names need navigation', () => {
-  for (const name of ['camera', 'controls', 'media', 'microphone', 'pdf', 'photos', 'web']) assert.equal(map.entries[`./${name}`], name);
-  assert.equal(map.entries['./preview'], undefined, 'the doc app host is not an app capability');
-  // The package that exports ./unstable/navigation (the open package) exports the stack navigator from there.
-  const exportsMap = JSON.parse(fs.readFileSync(path.join(PACKAGE_ROOT, 'package.json'), 'utf8')).exports;
-  const stackEntry = './unstable/navigation' in exportsMap ? './unstable/navigation' : './navigation';
-  assert.deepEqual(map.names.createStack, {...map.names.createStack, entry: stackEntry, capabilities: ['navigation']});
-  assert.equal(map.names.createStack.renderModes, undefined, 'a stack needs its host in every render mode');
-  assert.deepEqual(map.names.createTabs.renderModes, ['system']);
+test('every opt-in capability-named entry needs its capability', () => {
+  for (const name of ['camera', 'media', 'microphone', 'pdf', 'photos', 'web']) assert.equal(map.entries[`./${name}`], name);
   assert.deepEqual(map.names.WebView.capabilities, ['web']);
 });
 
@@ -50,7 +44,7 @@ test('a component that uses a capability only when linked records it under enhan
 test('plain components and constants need nothing', () => {
   for (const name of ['Text', 'Avatar', 'Theme', 'List', 'AppHeader', 'VideoView', 'Pressable', 'AstryxProvider', 'DRAG_SNAP_FREE']) assert.equal(map.names[name], undefined, name);
   for (const capability of map.capabilities) assert.ok(map.native[capability].length > 0, `${capability} has native views or modules in the contracts`);
-  assert.ok(map.native.controls.includes('AstryxDragSnap'));
+  assert.ok(map.native.camera.includes('AstryxCameraView'));
 });
 
 test('parseModule: value imports, re-exports and capability reads; type-only imports do not count', () => {
@@ -78,7 +72,7 @@ test('a small package: reads, spec imports, the loader stop and the component bo
     fs.writeFileSync(path.join(root, file), text);
   };
   write('package.json', JSON.stringify({version: '0.0.0', exports: {'.': './src/index.ts', './navigation': './src/navigation/index.ts', './controls': './platform/src/controls/index.ts', './camera': './platform/src/camera/index.ts'}}));
-  write('platform/declarations/index.json', JSON.stringify({core: 'core', capabilities: ['camera', 'controls', 'navigation', 'preview']}));
+  write('platform/declarations/index.json', JSON.stringify({core: 'core', capabilities: ['camera', 'controls', 'navigation']}));
   write('contracts.json', JSON.stringify({contracts: {
     'view:AstryxDragSnap': {name: 'AstryxDragSnap', capability: 'controls', spec: 'platform/src/specs/controls/AstryxDragSnapNativeComponent.ts'},
     'view:AstryxStackHost': {name: 'AstryxStackHost', capability: 'navigation', spec: 'platform/src/specs/navigation/AstryxStackHostNativeComponent.ts'},
@@ -110,9 +104,4 @@ test('a small package: reads, spec imports, the loader stop and the component bo
   assert.deepEqual(small.names.createStack.capabilities, ['navigation']);
   assert.deepEqual(small.names.createTabs.renderModes, ['system']);
   fs.rmSync(root, {recursive: true, force: true});
-});
-
-test("the mapped entries: the root, ./navigation and each ./unstable/* entry the package exports (the open package's ./unstable/navigation)", () => {
-  assert.deepEqual(nameEntries({'.': './src/index.ts', './navigation': './src/navigation/index.ts', './theme': './src/theme/index.ts'}), ['.', './navigation']);
-  assert.deepEqual(nameEntries({'.': './src/index.ts', './unstable/navigation': './lab/navigation/index.ts', './unstable/*': './lab/*.ts'}), ['.', './navigation', './unstable/navigation']);
 });
