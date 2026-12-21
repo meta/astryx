@@ -16,7 +16,9 @@ neutral yellow "waiting" signal, not a red failure).
 | **The review app** (`REVIEW_APP`) | trainer pass                                    | trainer pass                               | trainer pass      |
 
 - **The review app's own pull requests** need a trainer pass: an engineering
-  owner's approval of the exact head. The app cannot approve its own work.
+  owner's approval of the exact head. The app cannot approve its own work. An
+  approval an agent posted under an owner's login (its body opens with
+  `(Posted by Cindy's agent.)`) is not a trainer pass.
 - **Code review is the only hard gate.** It shows up as the `review-required`
   status: `pending` (🟡, blocks the merge) or `success` (🟢).
 - **Design review is advisory** — it labels the PR and requests design owners,

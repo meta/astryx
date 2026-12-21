@@ -349,10 +349,32 @@ function needsTrainerPass({author, reviewApp}) {
   return app !== '' && String(author ?? '').toLowerCase() === app;
 }
 
-/** Whether an engineering owner's latest exact-head review approves. */
+// An agent that posts a review under an owner's login opens its body with this
+// line; the agents' own rule keeps it there. Such an approval is not a person's
+// review, so it is never a trainer pass (architecture:knowledge-contracts
+// DEC-11). The match holds only while agents keep the prefix.
+const AGENT_POSTED_PREFIX = "(Posted by Cindy's agent.)";
+
+/** The reviews without an approval an agent posted (AGENT_POSTED_PREFIX). */
+function withoutAgentApprovals(reviews) {
+  return reviews.filter(
+    review =>
+      !(
+        review.state === 'APPROVED' &&
+        String(review.body ?? '')
+          .trimStart()
+          .startsWith(AGENT_POSTED_PREFIX)
+      ),
+  );
+}
+
+/**
+ * Whether an engineering owner's latest exact-head review approves, counting
+ * only reviews a person posted.
+ */
 function trainerPassed({reviews, headSha, headPushedAt, engOwners}) {
   return resolveReviewApprovals({
-    reviews,
+    reviews: withoutAgentApprovals(reviews),
     headSha,
     headPushedAt,
     engOwners,
@@ -589,4 +611,5 @@ module.exports = {
   reviewAppRequestsToDismiss,
   touchesReactNativeLab,
   trainerPassed,
+  withoutAgentApprovals,
 };

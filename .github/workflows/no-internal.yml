@@ -1,0 +1,59 @@
+# Copyright (c) Meta Platforms, Inc. and affiliates.
+
+# no-internal: a pull request's diff, title and body (its squash message) carry
+# no internal reference. The patterns come from the NO_INTERNAL_PATTERNS secret
+# and are never printed; a finding names the file and line and the rule, never
+# the match. It runs on pull_request_target so a fork's pull request gets the
+# secret, and so it never checks out or runs pull-request code: it reads the
+# diff and the text through the API, with its helper from this workflow's own
+# trusted commit. An unset secret fails the check. `edited` re-runs it when the
+# title or body changes.
+name: No internal references
+
+on:
+  pull_request_target:
+    branches: ['main']
+    types: [opened, synchronize, reopened, edited, ready_for_review]
+
+permissions: {}
+
+concurrency:
+  group: no-internal-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  no-internal:
+    name: no-internal
+    runs-on: ubuntu-slim
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Scan the diff, title and body
+        uses: actions/github-script@v9
+        env:
+          NO_INTERNAL_PATTERNS: ${{ secrets.NO_INTERNAL_PATTERNS }}
+        with:
+          script: |
+            // The helper from this workflow's own trusted commit, through the
+            // API: never the pull request's copy, and no checkout.
+            const helperPath = '.github/scripts/no-internal-scan.cjs';
+            const {data: helper} = await github.rest.repos.getContent({
+              ...context.repo,
+              ref: context.sha,
+              path: helperPath,
+            });
+            const helperModule = {exports: {}};
+            new Function('module', 'exports', 'require', 'Buffer', Buffer.from(helper.content, 'base64').toString('utf8'))(
+              helperModule,
+              helperModule.exports,
+              () => { throw new Error('no-internal-scan.cjs must stay dependency-free'); },
+              Buffer,
+            );
+            await helperModule.exports.checkPullRequest({
+              github,
+              context,
+              core,
+              patternsText: process.env.NO_INTERNAL_PATTERNS ?? '',
+            });
