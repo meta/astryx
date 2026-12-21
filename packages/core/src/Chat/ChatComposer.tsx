@@ -322,7 +322,8 @@ const EDITABLE_REGION_SELECTOR =
   '[contenteditable]:not([contenteditable="false"])';
 
 // Focus is in the body, and no control other than an editor has keyboard
-// focus. A focused control then shows only its own ring.
+// focus. :has() does not see focus inside a shadow root, so a control there
+// keeps the inset ring beside its own.
 const FOCUS_WITHOUT_CONTROL_RING = `:focus-within:not(:has(:focus-visible:not(${COMPOSER_EDITOR_SELECTOR}, ${EDITABLE_REGION_SELECTOR})))`;
 
 // Resting elevation for the composer body, narrowed to two steps.
@@ -336,8 +337,8 @@ const FOCUS_WITHOUT_CONTROL_RING = `:focus-within:not(:has(:focus-visible:not(${
 //   states mirror TextInput (shared `inputWrapperStyles.base` treatment).
 //   The control edge goes from its rest color to accent on focus-within,
 //   with the same inset shadow rings on hover and pointer focus. Keyboard
-//   focus shows one ring instead of the inset focus ring: the shared ring
-//   for the editor, or the focused control's own ring.
+//   focus in the editor shows the shared ring, and keyboard focus on a
+//   control outside a shadow root shows only that control's ring.
 const elevationStyles = stylex.create({
   low: {
     boxShadow: {
