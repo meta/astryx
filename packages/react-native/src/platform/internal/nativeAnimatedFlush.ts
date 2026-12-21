@@ -6,10 +6,11 @@
  * @output `flushNativeAnimatedOps()`: sends React Native's queued native-animated operations now
  * @position Library-internal. Call it right after a native value read or a value listener added outside an animation.
  *
- * On Android without the C++ native animated backend, React Native 0.88 queues each native operation, a value read
- * included (src/private/animated/NativeAnimatedHelper.js). It sends the queue only when an animation starts or an
- * animated view renders. A zero-length native animation on a kept value starts that boundary. Elsewhere the queue goes
- * on its own, and the extra animation does nothing.
+ * On Android without the C++ native animated backend, React Native 0.88 queues native operations, a value read
+ * included (src/private/animated/NativeAnimatedHelper.js). It sends the queue when an animated view renders, when a
+ * native animation starts or stops, or when code sets a native value. A value read or a listener alone sends nothing.
+ * A zero-length native animation on a kept value starts that boundary. Elsewhere React Native sends the queue itself,
+ * and the extra animation has no visible effect.
  */
 import {Animated} from 'react-native';
 import {USE_NATIVE_DRIVER} from '../../internal/nativeDriver';
