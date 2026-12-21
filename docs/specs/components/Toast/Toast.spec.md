@@ -24,6 +24,7 @@ verified_by:
     packages/core/src/Toast/__tests__/ToastSafeArea.a11y.chromium.spec.ts,
     packages/core/src/Toast/__tests__/ToastSwipeScroll.interaction.browser.spec.ts,
     packages/core/src/Toast/__tests__/ToastEmptyViewport.interaction.browser.spec.ts,
+    packages/core/src/Toast/__tests__/ToastAudit.a11y.chromium.spec.ts,
     packages/core/src/Toast/useToast.test.tsx,
     packages/core/src/Toast/useToast.deferredViewport.test.tsx,
     packages/core/src/Toast/useToast.plainFallback.test.tsx,

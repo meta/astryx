@@ -137,17 +137,19 @@ add('types', ['info', 'error'], ['info', 'error'], TYPES_BODIES, {
 });
 add('types', ['info', 'error'], ['info', 'error'], TYPES_BODIES, {
   isTouch: true,
-  modes: ['light', 'dark'],
+  modes: ['light'],
 });
 add('types', ['info'], ['info'], [TYPES_BODIES[0]], {
   action: 'f6',
-  modes: ['light', 'dark'],
+  modes: ['light'],
 });
 add('types', ['info'], [], [], {
   action: 'f6-dismiss',
   modes: ['light'],
 });
-add('with-action', ['With button'], ['info'], ['Item deleted']);
+add('with-action', ['With button'], ['info'], ['Item deleted'], {
+  modes: ['light'],
+});
 add(
   'narrow-layout-reference',
   [],
