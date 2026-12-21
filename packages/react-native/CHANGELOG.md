@@ -10,6 +10,18 @@
   back. A key that leaves the list from a live row (Shift+Tab or Up from the first, Tab or Down from the last)
   goes on to the control outside it: React Native's scroll view offers a parked row in that search, and a live row
   passes it over. No app change is needed.
+- **iOS: a Pressable target answers its own assistive activation, outside touch-opening wrappers.** On React Native's
+  new architecture, `accessibilityActivate` (VoiceOver's double-tap, Full Keyboard Access's Space) calls only a view's
+  `onAccessibilityTap`; without one, UIKit taps the element's centre. Every press target built on the library's
+  Pressable (Button, IconButton, ToggleButton, a DropdownMenu or MoreMenu trigger and the rest) now answers
+  `accessibilityActivate` with its own press instead of that tap at its centre, except inside a wrapper that opens from
+  its child's touches (a Popover's trigger, a HoverCard or Tooltip with `touchTrigger="tap"`), where UIKit's tap stays
+  so the wrapper still opens. A disabled target runs nothing, and a target that names its own activation keeps it. The
+  activation has no touch position: Carousel's page dots step forward one page (as their increment action does), and
+  MobileNavToggle opens the drawer from its own side. An app's own `onPress` or `onClick` on such a target gets an event
+  with no position then. Not covered: a link inside text (Markdown's inline links), which keeps UIKit's tap. Android is
+  unchanged: TalkBack's double-tap goes through the press. An app's own Pressable whose `onPress` reads the press
+  position sets its own `onAccessibilityTap`, as the page dots and MobileNavToggle do.
 - **Android: in a stack screen's scroll view, Tab and Shift+Tab follow reading order.** React Native mounts the children
   of a view that only draws a background (a list item's root with a fill) beside that view, so the background view spans
   the whole item, and the window's Tab order took the item's controls by their start edge alone. With React Native's
