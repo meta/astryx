@@ -35,10 +35,10 @@
  *   - Only the reader moves the "at the latest" state: it changes on user drags and their momentum (and a status-bar
  *     tap, which scrolls to the top), and on the scrolls keyboard focus makes while it is on a view in the list (a Tab
  *     walk up the thread stops following: with the focus on an older row, only the very end is at the latest, and the
- *     scroll that brought it into view just before the focus entered the list counts). Keyboard focus landing on the newest row turns following on, wherever its
- *     focus scroll stops (a walk back down). While the focus stays there, a scroll with no drag keeps it on only while
- *     any of that row is on screen. It never changes on the list's own scrolls (an append, a stream step, an inset
- *     delta), so following never switches itself off.
+ *     scroll that brought it into view just before the focus entered the list counts). Keyboard focus landing on the
+ *     newest row turns following on, wherever its focus scroll stops (a walk back down). While the focus stays there, a
+ *     scroll with no drag keeps it on only while any of that row is on screen. It never changes on the list's own
+ *     scrolls (an append, a stream step, an inset delta), so following never switches itself off.
  *   - The reader's scroll is never interrupted: while a finger is on the list or the fling it let go with is moving, no
  *     follow scrolls (a size report, a frame or dock change, its settle); a follow passed over is made once the scroll
  *     rests, if the reader is still at the latest. Scrolling commits nothing in React per frame: the short thread's
@@ -518,10 +518,8 @@ export function ChatMessageList({
     }
     return true;
   }, []);
-  // "At the latest" after a scroll keyboard focus made. Focus on the newest row: at the end, or while any of that row is
-  // on screen. Focus on an older row: only at the very end, as a keyboard walk up the thread stops following. A scroll
-  // that brought an older row into sight short of the end stops following, so a later pin does not take that row back
-  // under the bars drawn over the list.
+  // A scroll that brought an older row into sight short of the end stops following, so a later pin does not take that
+  // row back under the bars drawn over the list.
   const focusScrollAtLatest = React.useCallback(
     (event: NativeScrollEvent): boolean =>
       isNewestKey(focusedKey.current)
@@ -529,11 +527,10 @@ export function ChatMessageList({
         : isAtEnd(event, 1),
     [isNewestKey, newestRowInView],
   );
-  // The scroll event last seen, for the focus event below.
   const lastScroll = React.useRef<NativeScrollEvent | null>(null);
-  // Keyboard focus entering the list: the scroll view (and, on Android, the focus reveal clearing the bars drawn over
-  // it) can scroll the focused row into view just before this event comes. That scroll is judged here as a focus
-  // scroll.
+  // The scroll view (and, on Android, the focus reveal clearing the bars drawn over it) can scroll the focused row into
+  // view just before the focus event comes, also on a move between rows (each blur comes first). That scroll is judged
+  // here. While the list's own scroll to the end is in flight, its own events judge nothing and close it.
   const onFocusInside = React.useCallback(() => {
     const entering = !focusInside.current;
     focusInside.current = true;
@@ -543,11 +540,11 @@ export function ChatMessageList({
       last !== null &&
       shown.current &&
       !userScrolling.current &&
-      !ownScrollInFlight(last)
+      ownScrollAt.current === null
     ) {
       setAtLatest(focusScrollAtLatest(last));
     }
-  }, [focusScrollAtLatest, ownScrollInFlight, setAtLatest]);
+  }, [focusScrollAtLatest, setAtLatest]);
   const lastInsetBottom = React.useRef(0);
   const onScroll = React.useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {

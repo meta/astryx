@@ -725,6 +725,39 @@ describe('ChatMessageList', () => {
     expect(scrolls[scrolls.length - 1]).toBe(true);
   });
 
+  it('keyboard focus entering an older row while a new message is being followed (before its first scroll event): following stays on and the follow finishes', () => {
+    const scrolls: boolean[] = [];
+    const layout: ChatLayoutValue = {
+      density: 'balanced',
+      registerList: () => undefined,
+      reportScroll: atLatest => scrolls.push(atLatest),
+      reportAdded: () => undefined,
+    };
+    const view = (texts: string[]) => (
+      <ChatLayoutContext.Provider value={layout}>
+        <ChatMessageList>
+          {texts.map((text, i) => (
+            <Row key={i} id={String(i)} text={text} />
+          ))}
+        </ChatMessageList>
+      </ChatLayoutContext.Provider>
+    );
+    const {tree, list, calls} = mountList(view(['a', 'b', 'c']));
+    reveal(list);
+    ownScroll(list(), 500);
+    // A new message: the animated follow to 600 starts; keyboard focus lands on an older row before its first frame.
+    calls.length = 0;
+    act(() => tree.update(themedElement(view(['a', 'b', 'c', 'd']))));
+    contentSized(list(), 1100);
+    expect(calls).toEqual([{offset: 600, animated: true}]);
+    focusCell(tree, 0);
+    act(() => list().props.onFocus({nativeEvent: {}}));
+    // The follow's frames: short of the end, then at it.
+    ownScroll(list(), 550, 1100);
+    ownScroll(list(), 600, 1100);
+    expect(scrolls).not.toContain(false);
+  });
+
   it('keyboard focus resting on the newest row: a scroll up with no drag that takes the row off screen stops following', () => {
     const view = (texts: string[]) => (
       <ChatMessageList>
