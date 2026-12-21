@@ -225,7 +225,11 @@ describe('a theme that imports the stylesheet its own build writes, from a fresh
           '{"type":"module"}\n',
         );
         fs.mkdirSync(path.join(bare, 'p'));
-        for (const specifier of ['./p.css', './p.css?inline']) {
+        for (const specifier of [
+          './p.css',
+          './p.css?inline',
+          './p.css?v=a/b',
+        ]) {
           fs.writeFileSync(
             path.join(bare, 'p/p.ts'),
             `import '${specifier}';\n${THEME}`,

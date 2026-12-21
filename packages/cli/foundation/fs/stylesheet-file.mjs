@@ -28,17 +28,24 @@ export const ASSET_FILE =
 
 /**
  * The file part of an import that names a file only a bundler loads (a
- * stylesheet or an asset), or null. A query or hash after the last path
- * segment is left out. A `#` or `?` in a folder name stays.
+ * stylesheet or an asset), or null. The file part ends at the first `?` or
+ * `#` whose prefix names such a file. A query can hold a `/`, and a folder
+ * name can hold a `#` or a `?`.
  * @param {string} specifier
  * @returns {string | null}
  */
 export function bundlerFilePart(specifier) {
-  const slash = specifier.lastIndexOf('/');
-  const name = specifier.slice(slash + 1);
-  const cut = name.search(/[?#]/);
-  const file = cut === -1 ? specifier : specifier.slice(0, slash + 1 + cut);
-  return STYLESHEET_FILE.test(file) || ASSET_FILE.test(file) ? file : null;
+  const namesBundlerFile = (/** @type {string} */ file) =>
+    STYLESHEET_FILE.test(file) || ASSET_FILE.test(file);
+  for (let cut = 0; cut < specifier.length; cut += 1) {
+    const char = specifier[cut];
+    if (
+      (char === '?' || char === '#') &&
+      namesBundlerFile(specifier.slice(0, cut))
+    )
+      return specifier.slice(0, cut);
+  }
+  return namesBundlerFile(specifier) ? specifier : null;
 }
 
 /**

@@ -330,8 +330,10 @@ function missingBundlerFile(error) {
   const isRelative = /^\.\.?\//.test(specifier);
   const isFileUrl = specifier.startsWith('file:');
   if (!isRelative && !isFileUrl && !path.isAbsolute(specifier)) return null;
+  // A file URL keeps a `#` or `?` in a folder name percent-encoded, and
+  // reading it as a path drops its query and hash.
   const file = bundlerFilePart(
-    isFileUrl ? fileURLToPath(specifier.replace(/[?#][^/]*$/, '')) : specifier,
+    isFileUrl ? fileURLToPath(specifier) : specifier,
   );
   if (!file) return null;
   if (!isRelative) return file;
