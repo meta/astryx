@@ -1292,13 +1292,17 @@ jobs:
             [ "$BROWSER" = false ] && [ "$BROWSER_RESULT" = skipped ] || exit 1
           fi
 
-  # Decides once, for every test-ui leg, what the legs run (`mode`): `list`,
-  # a scoped pull request's UI test list, which it builds here once: the
-  # tests Vitest's module graph relates to the diff (`--changed`), and the
-  # tests no module graph relates to it (fs-guard-tests.mjs); `lab`, a
-  # Lab-only change's Lab tests and source-reading guards; or `full`, every
-  # UI test. Each leg used to decide and build the list itself, about 1:30 a
-  # leg. It starts with the legs, behind the same admission.
+  # Decides once, for every test-ui leg that runs its UI tests, what those
+  # tests are (`mode`): `list`, a scoped pull request's UI test list, which
+  # it builds here once: the tests Vitest's module graph relates to the diff
+  # (`--changed`), and the tests no module graph relates to it
+  # (fs-guard-tests.mjs); `lab`, a Lab-only change's Lab tests and
+  # source-reading guards; or `full`, every UI test. Whether a leg skips its
+  # UI tests for a docsite-only, spec-only or tooling-only change is still
+  # each leg's own decision, as on main, and so are leg 1's isolated Markdown
+  # benchmark and a spec-only change's record readers. Each leg used to
+  # decide and build the list itself, about 1:30 a leg. It starts with the
+  # legs, behind the same admission.
   ui-test-list:
     needs: [admission, heavy-ci]
     if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (needs.admission.result == 'success' && (github.event_name != 'workflow_dispatch'))) }}
@@ -1318,9 +1322,10 @@ jobs:
         id: scope
         uses: ./.test-scope/.github/actions/test-scope
 
-      # What every leg runs: the list for a scoped pull request, the Lab
-      # tests for a Lab-only change, otherwise every UI test. Every step below
-      # and every leg read this one decision.
+      # What every leg that runs its UI tests runs: the list for a scoped
+      # pull request, the Lab tests for a Lab-only change, otherwise every UI
+      # test. Every step below and those legs read this one decision; each
+      # leg's own scope still decides whether it runs its UI tests at all.
       - name: Decide what the UI legs run
         id: mode
         env:
