@@ -339,7 +339,7 @@ jobs:
         timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 125 || 13 }}
         with:
           phase: room
-          peak: ${{ github.event_name == 'workflow_dispatch' && 48 || 21 }}
+          peak: ${{ github.event_name == 'workflow_dispatch' && 48 || 22 }}
           main: ${{ github.event_name == 'workflow_dispatch' }}
           max-wait-minutes: ${{ github.event_name == 'workflow_dispatch' && 120 || 12 }}
           max-looks: ${{ github.event_name == 'workflow_dispatch' && 30 || 2 }}
@@ -425,7 +425,7 @@ jobs:
           looks: ${{ needs.room.outputs.looks }}
           next: ${{ needs.room.outputs.next }}
           wide: ${{ needs.room.outputs.wide }}
-          peak: ${{ github.event_name == 'workflow_dispatch' && 48 || 21 }}
+          peak: ${{ github.event_name == 'workflow_dispatch' && 48 || 22 }}
           main: ${{ github.event_name == 'workflow_dispatch' }}
           max-wait-minutes: ${{ github.event_name == 'workflow_dispatch' && 120 || 12 }}
           max-looks: ${{ github.event_name == 'workflow_dispatch' && 30 || 2 }}
@@ -1292,6 +1292,89 @@ jobs:
             [ "$BROWSER" = false ] && [ "$BROWSER_RESULT" = skipped ] || exit 1
           fi
 
+  # A scoped pull request's UI test list, built once for every test-ui leg:
+  # the tests Vitest's module graph relates to the diff (`--changed`), and
+  # the tests no module graph relates to it (fs-guard-tests.mjs). Each leg
+  # used to build the same list itself, about 1:30 a leg. It starts with the
+  # legs' own scope and admission; a run that is not scoped lists nothing.
+  ui-test-list:
+    needs: [admission, heavy-ci]
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (needs.admission.result == 'success' && (github.event_name != 'workflow_dispatch'))) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      listed: ${{ steps.listed.outputs.run }}
+    steps:
+      - *check-out-the-scope-action
+      - *clear-the-first-try-s-folder
+      - *check-out-the-scope-action-second-try
+      - *stop-when-the-checkout-failed-twice
+      - name: Decide this job's scope
+        id: scope
+        uses: ./.test-scope/.github/actions/test-scope
+
+      # Whether this run's UI tests follow its diff: the legs' scoped
+      # branch, outside the Lab-only run. Every step below and each leg's
+      # download read this one decision.
+      - name: Decide whether the run lists its UI tests
+        id: listed
+        env:
+          LISTED: ${{ github.event_name == 'pull_request' && steps.scope.outputs.vitest_full_suite == 'false' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' }}
+        run: echo "run=$LISTED" >> "$GITHUB_OUTPUT"
+
+      # Two commits: a pull request's merge commit and its base parent, the
+      # diff the list follows.
+      - name: Check out the repository
+        id: checkout_3
+        if: steps.listed.outputs.run == 'true'
+        uses: actions/checkout@v7
+        timeout-minutes: 5
+        continue-on-error: true
+        with:
+          fetch-depth: 2
+
+      - name: Clear the first try's folder
+        if: steps.checkout_3.outcome == 'failure'
+        run: bash -c "$CLEAR_FIRST_TRY" - . || true
+      - name: Check out the repository (second try)
+        id: checkout_3_again
+        if: (steps.listed.outputs.run == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped'
+        uses: actions/checkout@v7
+        timeout-minutes: 5
+        continue-on-error: true
+        with:
+          fetch-depth: 2
+
+      - name: Stop when the checkout failed twice
+        if: (steps.listed.outputs.run == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped' && steps.checkout_3_again.outcome != 'success'
+        run: |
+          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
+          exit 1
+
+      - uses: ./.github/actions/setup
+        if: steps.listed.outputs.run == 'true'
+
+      # The lists go through files so a failing lister fails the step.
+      # Vitest walks the module graph once, for the list.
+      - name: List the UI tests a scoped change runs
+        if: steps.listed.outputs.run == 'true'
+        run: |
+          .github/scripts/run-named.sh "List the tests the change reaches" -- pnpm exec vitest list --project ui --changed=HEAD^1 --filesOnly --passWithNoTests --json="$RUNNER_TEMP/reached.json"
+          .github/scripts/run-named.sh "List the tests to run" --stdout "$RUNNER_TEMP/ui-tests.txt" -- node .github/scripts/fs-guard-tests.mjs --changed HEAD^1 --reached "$RUNNER_TEMP/reached.json"
+          echo "$(grep -c . "$RUNNER_TEMP/ui-tests.txt" || true) UI test files to run."
+
+      - name: Upload the UI test list
+        if: steps.listed.outputs.run == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: ui-test-list
+          path: ${{ runner.temp }}/ui-tests.txt
+          if-no-files-found: error
+          retention-days: 1
+
   # Tests run as two parallel lanes joined by `test` below.
   #
   # They used to be one `pnpm test` on a 2-core runner, which ran both Vitest
@@ -1315,7 +1398,7 @@ jobs:
   # build-storybook + typecheck below.
   test-ui:
     name: test-ui (${{ matrix.shard }}/${{ strategy.job-total }})
-    needs: [admission, heavy-ci]
+    needs: [admission, heavy-ci, ui-test-list]
     if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (needs.admission.result == 'success' && (github.event_name != 'workflow_dispatch'))) }}
     # One runner ran the whole UI project in ~16 minutes and set the PR's wall
     # time. Each leg runs files chosen by their recorded time
@@ -1493,6 +1576,15 @@ jobs:
         if: matrix.shard == 1 && steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true'
         run: pnpm lab:readiness:check
 
+      # The list ui-test-list built for a scoped pull request, the same for
+      # every leg.
+      - name: Download the UI test list
+        if: needs.ui-test-list.outputs.listed == 'true'
+        uses: actions/download-artifact@v8
+        with:
+          name: ui-test-list
+          path: ${{ runner.temp }}/ui-test-list
+
       # A scoped pull request runs the tests Vitest's module graph relates to
       # its diff against the base (`--changed`): the changed tests, and every
       # test that imports a changed module, however indirectly. That includes
@@ -1527,16 +1619,12 @@ jobs:
             # One run covers the tests the change reaches and the tests no
             # module graph relates to it: guards that read sources, and tests
             # that load a changed package from its build (by name or its
-            # dist/). Vitest walks the module graph once, for the list; a
-            # second `--changed` walk would cost each leg as long again.
-            # The lists go through files so a failing lister fails the step.
-            # Every leg splits the same list, so a leg that cannot list the
-            # tests fails rather than split a different one. Vitest runs
+            # dist/). ui-test-list built that list once, for every leg, so
+            # every leg splits the same list; a leg without it fails rather
+            # than split a different one. Vitest runs
             # directly, each path its own argument: a package script joins
             # them into one shell string, which Linux caps at 128 KiB.
-            .github/scripts/run-named.sh "List the tests the change reaches" -- pnpm exec vitest list --project ui --changed=HEAD^1 --filesOnly --passWithNoTests --json="$RUNNER_TEMP/reached.json"
-            .github/scripts/run-named.sh "List the tests to run" --stdout "$RUNNER_TEMP/ui-tests.txt" -- node .github/scripts/fs-guard-tests.mjs --changed HEAD^1 --reached "$RUNNER_TEMP/reached.json"
-            mapfile -t TESTS < "$RUNNER_TEMP/ui-tests.txt"
+            mapfile -t TESTS < "$RUNNER_TEMP/ui-test-list/ui-tests.txt"
             if [ "${#TESTS[@]}" -gt 0 ]; then
               .github/scripts/run-named.sh "Tests the change reaches and tests that read source files" -- pnpm exec vitest run --project ui --passWithNoTests --shard=${{ matrix.shard }}/${{ strategy.job-total }} "${TESTS[@]}"
             fi

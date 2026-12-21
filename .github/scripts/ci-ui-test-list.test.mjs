@@ -1,0 +1,126 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+/**
+ * @file Contract tests for ui-test-list: a scoped pull request's UI test
+ * list is built once, and every test-ui leg splits that exact list instead of
+ * building it again (spec:AST-030 FR22).
+ */
+
+import fs from 'node:fs';
+import path from 'node:path';
+
+import {describe, expect, it} from 'vitest';
+import yaml from 'yaml';
+
+import {
+  partitionUiByDuration,
+  readUiDurations,
+  uiFirstLegReserve,
+} from '../../scripts/vitest-shard-sequencer.mjs';
+
+const ci = yaml.parse(
+  fs.readFileSync(
+    path.resolve(import.meta.dirname, '../workflows/ci.yml'),
+    'utf8',
+  ),
+);
+const list = ci.jobs['ui-test-list'];
+const testUi = ci.jobs['test-ui'];
+const step = (job, name) => job.steps.find(each => each.name === name);
+
+// The legs' scoped branch: a pull request whose UI tests follow its diff,
+// outside the Lab-only run, in the UI tests' scope.
+const LISTED =
+  "github.event_name == 'pull_request' && steps.scope.outputs.vitest_full_suite == 'false' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true'";
+const REACHED =
+  '.github/scripts/run-named.sh "List the tests the change reaches" -- pnpm exec vitest list --project ui --changed=HEAD^1 --filesOnly --passWithNoTests --json="$RUNNER_TEMP/reached.json"';
+const TO_RUN =
+  '.github/scripts/run-named.sh "List the tests to run" --stdout "$RUNNER_TEMP/ui-tests.txt" -- node .github/scripts/fs-guard-tests.mjs --changed HEAD^1 --reached "$RUNNER_TEMP/reached.json"';
+
+describe('ui-test-list', () => {
+  it('builds the list once, with the commands each leg ran, from the merge commit and its base', () => {
+    // One decision, the legs' scoped branch, for every step and each leg.
+    const decide = step(list, 'Decide whether the run lists its UI tests');
+    expect(decide.env.LISTED).toBe(`\${{ ${LISTED} }}`);
+    expect(list.outputs.listed).toBe('${{ steps.listed.outputs.run }}');
+    const listed = "steps.listed.outputs.run == 'true'";
+    const lister = step(list, 'List the UI tests a scoped change runs');
+    expect(lister.if).toBe(listed);
+    expect(lister.run).toContain(REACHED);
+    expect(lister.run).toContain(TO_RUN);
+    const checkout = step(list, 'Check out the repository');
+    expect(checkout.if).toBe(listed);
+    expect(checkout.with['fetch-depth']).toBe(2);
+    const upload = step(list, 'Upload the UI test list');
+    expect(upload.if).toBe(listed);
+    expect(upload.with).toMatchObject({
+      name: 'ui-test-list',
+      path: '${{ runner.temp }}/ui-tests.txt',
+      'if-no-files-found': 'error',
+    });
+    // It starts with the legs, behind the same admission and scope.
+    expect(list.if).toBe(testUi.if);
+    expect(list.needs).toEqual(['admission', 'heavy-ci']);
+    expect(list.strategy).toBeUndefined();
+  });
+
+  it('feeds every leg that exact list: no leg lists the tests again', () => {
+    expect(testUi.needs).toContain('ui-test-list');
+    const download = step(testUi, 'Download the UI test list');
+    expect(download.if).toBe("needs.ui-test-list.outputs.listed == 'true'");
+    expect(download.with).toEqual({
+      name: 'ui-test-list',
+      path: '${{ runner.temp }}/ui-test-list',
+    });
+    const run = step(testUi, 'Run this shard of the UI tests');
+    expect(testUi.steps.indexOf(download)).toBeLessThan(
+      testUi.steps.indexOf(run),
+    );
+    // The legs' scoped branch reads the list. A leg whose own scope is
+    // scoped but has no list fails at the read, never splits another one.
+    expect(run.env.SCOPED).toBe(
+      "${{ github.event_name == 'pull_request' && steps.scope.outputs.vitest_full_suite == 'false' }}",
+    );
+    expect(run.run).toContain(
+      'mapfile -t TESTS < "$RUNNER_TEMP/ui-test-list/ui-tests.txt"',
+    );
+    expect(run.run).not.toContain('--changed=HEAD^1');
+    expect(run.run).not.toContain('"$RUNNER_TEMP/ui-tests.txt"');
+    // The unscoped run and the Lab-only run are unchanged.
+    expect(run.run).toContain(
+      'pnpm test:ui --shard=${{ matrix.shard }}/${{ strategy.job-total }}',
+    );
+    expect(run.run).toContain('--json="$RUNNER_TEMP/already-run.json"');
+  });
+
+  it('splits a provided list over the legs so each file runs in exactly one leg', () => {
+    const recorded = readUiDurations();
+    // A scoped list: recorded files, every third one, and two the record
+    // lacks.
+    const provided = [
+      ...Object.keys(recorded).filter((_, i) => i % 3 === 0),
+      'packages/core/src/New/New.test.tsx',
+      'packages/lab/src/Other/Other.test.tsx',
+    ];
+    const count = testUi.strategy.matrix.shard.length;
+    const reserve = uiFirstLegReserve({
+      VITEST_UI_FIRST_LEG_RESERVE_SECONDS: String(
+        step(testUi, 'Run this shard of the UI tests').env
+          .VITEST_UI_FIRST_LEG_RESERVE_SECONDS,
+      ),
+    });
+    const legs = partitionUiByDuration(provided, count, recorded, {
+      firstLegReserve: reserve,
+    });
+    const ran = legs.flat();
+    expect(ran.length).toBe(provided.length);
+    expect(new Set(ran)).toEqual(new Set(provided));
+    // Each leg reads the same file, in the same order: the split is the same
+    // in every leg.
+    expect(
+      partitionUiByDuration([...provided].reverse(), count, recorded, {
+        firstLegReserve: reserve,
+      }),
+    ).toEqual(legs);
+  });
+});

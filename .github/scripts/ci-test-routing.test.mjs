@@ -216,16 +216,12 @@ describe.each(Object.entries(WORKFLOWS))(
             '  # One run covers the tests the change reaches and the tests no',
             '  # module graph relates to it: guards that read sources, and tests',
             '  # that load a changed package from its build (by name or its',
-            '  # dist/). Vitest walks the module graph once, for the list; a',
-            '  # second `--changed` walk would cost each leg as long again.',
-            '  # The lists go through files so a failing lister fails the step.',
-            '  # Every leg splits the same list, so a leg that cannot list the',
-            '  # tests fails rather than split a different one. Vitest runs',
+            '  # dist/). ui-test-list built that list once, for every leg, so',
+            '  # every leg splits the same list; a leg without it fails rather',
+            '  # than split a different one. Vitest runs',
             '  # directly, each path its own argument: a package script joins',
             '  # them into one shell string, which Linux caps at 128 KiB.',
-            '  .github/scripts/run-named.sh "List the tests the change reaches" -- pnpm exec vitest list --project ui --changed=HEAD^1 --filesOnly --passWithNoTests --json="$RUNNER_TEMP/reached.json"',
-            '  .github/scripts/run-named.sh "List the tests to run" --stdout "$RUNNER_TEMP/ui-tests.txt" -- node .github/scripts/fs-guard-tests.mjs --changed HEAD^1 --reached "$RUNNER_TEMP/reached.json"',
-            '  mapfile -t TESTS < "$RUNNER_TEMP/ui-tests.txt"',
+            '  mapfile -t TESTS < "$RUNNER_TEMP/ui-test-list/ui-tests.txt"',
             '  if [ "${#TESTS[@]}" -gt 0 ]; then',
             `    .github/scripts/run-named.sh "Tests the change reaches and tests that read source files" -- pnpm exec vitest run --project ui --passWithNoTests ${SHARD_ARG} "\${TESTS[@]}"`,
             '  fi',
@@ -448,7 +444,9 @@ describe('Vitest scoping for shared infrastructure the module graph reaches (spe
 
   it('keeps every other owner on full_suite', () => {
     const text = read('.github/workflows/ci.yml');
-    expect(text.match(/outputs\.vitest_full_suite/g)).toHaveLength(2);
+    // test-ui's and test-node's scoped runs, and ui-test-list's decision
+    // to list test-ui's scoped tests once.
+    expect(text.match(/outputs\.vitest_full_suite/g)).toHaveLength(3);
     expect(text).toContain("steps.scope.outputs.full_suite == 'false'");
   });
 });
