@@ -296,9 +296,20 @@ const styles = stylex.create({
       [`:active:not(${LAYER_OPEN})`]: {
         default: reducedMotionTransform.pressScale,
         '@media (pointer: coarse)': 'scale(1)',
+        // Under reduced motion a press never scales the trigger, as with
+        // Button. The overlay alone shows the press.
+        '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
+          'scale(1)',
+        '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
+          'scale(1)',
       },
-      [`[data-astryx-press="on"]:not(${LAYER_OPEN})`]:
-        reducedMotionTransform.pressScale,
+      [`[data-astryx-press="on"]:not(${LAYER_OPEN})`]: {
+        default: reducedMotionTransform.pressScale,
+        '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
+          'scale(1)',
+        '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
+          'scale(1)',
+      },
     },
   },
   // Keep the input-family width contract while reusing ghost's borderless paint
@@ -326,9 +337,20 @@ const styles = stylex.create({
       [`:active:not(${LAYER_OPEN})`]: {
         default: reducedMotionTransform.pressScale,
         '@media (pointer: coarse)': 'scale(1)',
+        // Under reduced motion a press never scales the trigger, as with
+        // Button. The overlay alone shows the press.
+        '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
+          'scale(1)',
+        '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
+          'scale(1)',
       },
-      [`[data-astryx-press="on"]:not(${LAYER_OPEN})`]:
-        reducedMotionTransform.pressScale,
+      [`[data-astryx-press="on"]:not(${LAYER_OPEN})`]: {
+        default: reducedMotionTransform.pressScale,
+        '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
+          'scale(1)',
+        '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
+          'scale(1)',
+      },
     },
   },
   triggerGhostDisabled: {
