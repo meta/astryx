@@ -18,15 +18,16 @@
 // host); a drilled-in sub-menu's rows replace its rows inside it, and a flyout sub-menu the focus enters counts as part
 // of it. When the menu closes and the focus was still in it (the window then has no focus, or gives it to its first
 // focusable view), the control the key opened it from takes the focus back, if it is still on screen. Focus that a
-// person moved out of the open menu stays where they put it. Touch mode is left alone. Back closes the menu through the
+// person moved out of the open menu stays where they put it, and the menu then closes without taking it back. Touch mode is left alone. Back closes the menu through the
 // back path the menu already listens to, and so does Escape where Escape reaches that path: in the generated shell's
 // activity (AstryxDialogBack.MainWindowEscape) and in a Modal's window (AstryxDialogBack).
 //
-// Keys inside the open menu: Up on its first row and Down on its last move the focus to the other end, as the web menu's
-// arrow keys wrap; Tab on its last row and Shift+Tab on its first wrap the same way, so the focus stays in the open menu
-// (the web menu without a header or footer closes on Tab instead; here Back and Escape close it). Without this the
-// window's focus search left the menu for the screen under it while the menu stayed open. A move that stays in the menu
-// is the window's own; Left and Right are left to the menu (a sub-menu).
+// Keys inside the open menu: the menu is a layer in the screen's window, so the window's focus search from its end rows
+// finds the screen under it. Up on the first row goes to the last row, and Down on the last row goes to the first. The
+// web menu's arrow keys wrap the same way. The rule holds while the menu is open, also after the focus left the menu and
+// came back. A move that stays in the menu is the window's own. A held arrow repeats the same moves. Tab and Shift+Tab on
+// a row close the menu, as on the web, through the Back path, so the focus goes back to the control. Unlike the web, that
+// Tab does not also move on to the next control; the next Tab does. Left and Right are left to the menu (a sub-menu).
 //
 // Installed with ForwardFocusOrder's listener: one per window that holds a stack screen, for the keys no view in the
 // window handled, so a Menu key or Shift+F10 that a control (a text field) handles stays with that control. Emulator
@@ -42,6 +43,7 @@ import android.view.ViewTreeObserver
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.HorizontalScrollView
 import android.widget.ScrollView
+import androidx.activity.findViewTreeOnBackPressedDispatcherOwner
 import com.facebook.react.R
 import com.facebook.react.bridge.ReadableArray
 import java.lang.ref.WeakReference
@@ -106,17 +108,34 @@ internal object ContextMenuKey {
     fun keepInMenu(root: View, event: KeyEvent): Boolean {
       val direction = menuDirection(event)
       if (direction == 0) return false
-      if (keptAt != NONE && event.downTime == keptAt && event.action == KeyEvent.ACTION_UP) {
+      // Once a press is taken here, Android hands its repeats and its release to this listener first and counts them
+      // handled, so each repeat moves the focus here (as the window would, or to the other end).
+      val kept = keptAt != NONE && event.downTime == keptAt
+      if (kept && event.action == KeyEvent.ACTION_UP) {
         keptAt = NONE
         return true
       }
       if (event.action != KeyEvent.ACTION_DOWN) return false
-      val open = openMenus[root]?.takeIf { it.isOpen() } ?: return false
-      val focused = root.findFocus() ?: return false
-      if (!open.holds(focused)) return false
+      val focused = root.findFocus()
+      val open = openMenus[root]?.get()?.takeIf { it.isOpen() }
+      if (focused == null || open == null || !open.holds(focused)) {
+        if (kept) focused?.focusSearch(direction)?.requestFocus(direction)
+        return kept
+      }
+      if (direction == View.FOCUS_FORWARD || direction == View.FOCUS_BACKWARD) {
+        // Tab and Shift+Tab on a row close the menu, as on the web; its focus goes back to the control it opened from.
+        if (!kept) {
+          keptAt = event.downTime
+          root.post { closeThroughBack(focused) }
+        }
+        return true
+      }
       val next = focused.focusSearch(direction)
-      if (next != null && open.holds(next)) return false
-      val end = open.otherEnd(focused, direction) ?: return false
+      if (next != null && open.holds(next)) {
+        if (kept) next.requestFocus(direction)
+        return kept
+      }
+      val end = open.otherEnd(focused, direction) ?: return kept
       keptAt = event.downTime
       if (end !== focused) end.requestFocus(direction)
       return true
@@ -140,6 +159,16 @@ internal object ContextMenuKey {
 
   private const val NONE = Long.MIN_VALUE
 
+  /**
+   * Closes the open menu [row] is in through the Back path it already listens to: the back dispatcher of [row]'s window
+   * (its activity's, or a Modal's dialog's). The open menu's back dismiss is the newest back consumer in JavaScript, so
+   * it takes the press.
+   */
+  private fun closeThroughBack(row: View) {
+    if (!row.isAttachedToWindow) return
+    row.findViewTreeOnBackPressedDispatcherOwner()?.onBackPressedDispatcher?.onBackPressed()
+  }
+
   /** The focus direction of an Up, Down, Tab or Shift+Tab press with no other modifier; 0 for any other key. */
   private fun menuDirection(event: KeyEvent): Int =
       when {
@@ -154,9 +183,10 @@ internal object ContextMenuKey {
 
   /**
    * The open key-opened menu of each window, by its root view: from the menu's first row until it closes (the hand-off
-   * stops). The window key state holds no view; this map holds its keys weakly.
+   * stops). The window key state holds no view; this map holds its keys and its hand-offs weakly (a hand-off holds the
+   * menu's views, which reach the root).
    */
-  private val openMenus = java.util.WeakHashMap<View, FocusHandOff>()
+  private val openMenus = java.util.WeakHashMap<View, WeakReference<FocusHandOff>>()
 
   /** Runs [target]'s `showMenu` action through its accessibility delegate, then hands the focus to the menu. */
   fun open(target: View) {
@@ -205,6 +235,8 @@ internal object ContextMenuKey {
     private var hostBefore: Set<View> = emptySet()
     /** The view in the menu that last had the focus (the window may report the old focus as null). */
     private var lastInMenu: WeakReference<View>? = null
+    /** The person moved the focus out of the open menu (and it has not come back): closing then gives nothing back. */
+    private var movedOut = false
     /** The rows a sub-menu opened from, newest last: one of them takes the focus back when its sub-menu goes. */
     private val openedFrom = ArrayList<WeakReference<View>>()
 
@@ -228,7 +260,7 @@ internal object ContextMenuKey {
       if (!first.requestFocus()) return
       lastInMenu = WeakReference(first)
       root.viewTreeObserver.addOnGlobalFocusChangeListener(this)
-      openMenus[root] = this
+      openMenus[root] = WeakReference(this)
     }
 
     /**
@@ -293,6 +325,7 @@ internal object ContextMenuKey {
           val from = oldFocus ?: lastInMenu?.get()
           if (from != null && layers.firstOrNull { isInside(from, it) }.let { it != null && it !== into }) openedFrom.add(WeakReference(from))
           lastInMenu = WeakReference(newFocus)
+          movedOut = false
           return
         }
       }
@@ -318,13 +351,14 @@ internal object ContextMenuKey {
         return
       }
       if (newFocus != null && open) {
-        // Moved out of the open menu by the person: leave it there.
-        stop(root)
+        // Moved out of the open menu by the person: leave it there. The hand-off stays while the menu is open, so the
+        // keys at the menu's ends still wrap when the focus comes back into it.
+        movedOut = true
         return
       }
       if (open) return
       stop(root)
-      giveBack()
+      if (!movedOut) giveBack()
     }
 
     /** The view focused at the key (else the trigger) takes the focus back, if it is still on screen. */
@@ -347,7 +381,7 @@ internal object ContextMenuKey {
 
     private fun stop(root: View?) {
       root?.viewTreeObserver?.takeIf { it.isAlive }?.removeOnGlobalFocusChangeListener(this)
-      (root ?: window.get())?.let { if (openMenus[it] === this) openMenus.remove(it) }
+      (root ?: window.get())?.let { if (openMenus[it]?.get() === this) openMenus.remove(it) }
       layers.clear()
       openedFrom.clear()
       host = null
