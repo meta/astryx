@@ -18,7 +18,11 @@ import {createPortal} from 'react-dom';
 import {useLayer} from '@astryxdesign/core/Layer';
 import {useTranslator} from '@astryxdesign/core/i18n';
 import {useChart} from './ChartContext';
-import {useChartCells, type ChartCellPair} from './ChartCellContext';
+import {
+  isSamePair,
+  useChartCells,
+  type ChartCellPair,
+} from './ChartCellContext';
 import {xPixel} from './utils';
 import type {DataPoint} from './types';
 
@@ -121,14 +125,16 @@ export function ChartTooltip({
 }: ChartTooltipProps) {
   const {data, xKey, xScale, yScale, width, height, svgRef, pointerToData} =
     useChart();
-  const cellSource = useChartCells()?.source ?? null;
+  const cells = useChartCells();
+  const cellSource = cells?.source ?? null;
+  const hoveredCell = cells?.hoveredCell ?? null;
+  const setHoveredCell = cells?.setHoveredCell;
+  const tooltipCountRef = cells?.tooltipCountRef;
   const t = useTranslator();
 
   const [hoverState, setHoverState] = useState<{
     index: number;
     point: DataPoint;
-    /** The hovered heatmap cell; set only when the chart has a heatmap */
-    cell?: ChartCellPair;
   } | null>(null);
 
   // Screen-space coords for the tooltip popover
@@ -226,17 +232,19 @@ export function ChartTooltip({
     (e: React.PointerEvent<SVGRectElement>) => {
       const dataPoint = pointerToData(e);
 
-      // A heatmap has cells, not points: the card names the cell under the
-      // pointer. It keeps only the pair and reads the cell's data at render,
-      // so a data change cannot leave it naming another row.
-      if (cellSource) {
+      // A heatmap has cells, not points: the tooltip sets the chart's one
+      // hovered pair, which Chart tints and the card describes. The card
+      // reads the cell's data at render, so a data change cannot leave it
+      // naming another row.
+      if (cellSource && setHoveredCell) {
         const cell = cellSource.cellAt(dataPoint.px, dataPoint.py);
+        const pair: ChartCellPair | null = cell && {
+          column: cell.column,
+          row: cell.row,
+        };
+        setHoveredCell(prev => (isSamePair(prev, pair) ? prev : pair));
         if (cell) {
-          setHoverState({
-            index: -1,
-            point: dataPoint,
-            cell: {column: cell.column, row: cell.row},
-          });
+          setHoverState({index: -1, point: dataPoint});
           setTooltipCoords({x: e.clientX + 12, y: e.clientY - 8});
           layer.show();
         } else {
@@ -264,7 +272,15 @@ export function ChartTooltip({
         layerContainerRef.current = svgRef.current.parentElement;
       }
     },
-    [pointerToData, findNearest, snap, layer, svgRef, cellSource],
+    [
+      pointerToData,
+      findNearest,
+      snap,
+      layer,
+      svgRef,
+      cellSource,
+      setHoveredCell,
+    ],
   );
 
   // Touch: tap to show, drag to scrub
@@ -295,16 +311,33 @@ export function ChartTooltip({
     if (active.current) {
       active.current = false;
       setHoverState(null);
+      setHoveredCell?.(() => null);
       layer.hide();
     }
-  }, [layer]);
+  }, [layer, setHoveredCell]);
 
   const handlePointerLeave = useCallback(() => {
     if (!active.current) {
       setHoverState(null);
+      setHoveredCell?.(() => null);
       layer.hide();
     }
-  }, [layer]);
+  }, [layer, setHoveredCell]);
+
+  // While mounted, this tooltip's handlers set the chart's hovered cell, so
+  // the heatmap's own tracking stands down.
+  const attachCapture = useCallback(
+    (rect: SVGRectElement | null) => {
+      if (!rect || !tooltipCountRef) {
+        return;
+      }
+      tooltipCountRef.current += 1;
+      return () => {
+        tooltipCountRef.current -= 1;
+      };
+    },
+    [tooltipCountRef],
+  );
 
   const fmtX =
     xFormat ??
@@ -327,10 +360,14 @@ export function ChartTooltip({
     </div>
   );
 
+  let showCard = false;
   let cardContent: ReactNode = null;
   if (cellSource) {
-    const pair = hoverState?.cell;
-    const cell = pair ? cellSource.cellFor(pair.column, pair.row) : null;
+    const cell =
+      hoverState && hoveredCell
+        ? cellSource.cellFor(hoveredCell.column, hoveredCell.row)
+        : null;
+    showCard = cell != null;
     if (cell?.datum) {
       cardContent = render
         ? render(cell.datum, cell.index)
@@ -342,6 +379,7 @@ export function ChartTooltip({
         : defaultRender({...place, [cell.valueKey]: t('@astryx.chart.noData')});
     }
   } else if (datum && hoverState && hoverState.index >= 0) {
+    showCard = true;
     cardContent = render
       ? render(datum, hoverState.index)
       : defaultRender(datum);
@@ -359,6 +397,7 @@ export function ChartTooltip({
       <g>
         {/* Event capture rect — pointer events only, no capture/selection */}
         <rect
+          ref={attachCapture}
           x={0}
           y={0}
           width={width}
@@ -471,7 +510,7 @@ export function ChartTooltip({
       {portalTarget &&
         createPortal(
           layer.render(
-            cardContent != null ? (
+            showCard ? (
               <div
                 style={{
                   background: 'var(--color-background-popover)',

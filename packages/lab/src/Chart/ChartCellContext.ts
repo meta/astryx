@@ -4,7 +4,8 @@
  * @file ChartCellContext.ts
  * @output Private context that lets a heatmap share its cells with Chart and
  *   ChartTooltip: the cell under a plot position, the current cell for a
- *   column and row, and the hovered pair Chart tints
+ *   column and row, and the one hovered pair that Chart tints and
+ *   ChartTooltip describes
  * @position Provided by Chart; written by ChartHeatmapGL; read by ChartTooltip
  */
 
@@ -49,6 +50,13 @@ export interface ChartCellPair {
 
 export interface ChartCellContextValue {
   source: ChartCellSource | null;
+  /** The one hovered pair; Chart tints it and ChartTooltip describes it */
+  hoveredCell: ChartCellPair | null;
+  /**
+   * The number of mounted ChartTooltips. While one is mounted, its pointer
+   * handlers set the hovered pair, so there is one gesture path.
+   */
+  tooltipCountRef: React.RefObject<number>;
   setSource: (
     update: (prev: ChartCellSource | null) => ChartCellSource | null,
   ) => void;

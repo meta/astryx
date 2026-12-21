@@ -40,7 +40,8 @@ import type {ChartMargin, ChartScale} from './types';
 
 const styles = stylex.create({
   // Positive zIndex keeps the tint above a WebGL canvas that a mark mounts
-  // into the same container, whatever their DOM order.
+  // into the same container, whatever their DOM order. The container
+  // isolates it, so it never paints over the page.
   cellTint: {
     position: 'absolute',
     zIndex: 1,
@@ -160,9 +161,16 @@ export function Chart({
   const svgRef = useRef<SVGSVGElement>(null);
   const [cellSource, setCellSource] = useState<ChartCellSource | null>(null);
   const [hoveredCell, setHoveredCell] = useState<ChartCellPair | null>(null);
+  const tooltipCountRef = useRef(0);
   const cellCtx = useMemo<ChartCellContextValue>(
-    () => ({source: cellSource, setSource: setCellSource, setHoveredCell}),
-    [cellSource],
+    () => ({
+      source: cellSource,
+      hoveredCell,
+      tooltipCountRef,
+      setSource: setCellSource,
+      setHoveredCell,
+    }),
+    [cellSource, hoveredCell],
   );
   const [containerWidth, setContainerWidth] = useState(0);
 
@@ -343,12 +351,14 @@ export function Chart({
 
   const containerStyle: CSSProperties = {
     width: '100%',
-    position: cellSource ? 'relative' : undefined,
+    // WebGL marks position their canvases against the container. A canvas
+    // mark that unmounts must not take the positioning context with it.
+    position: 'relative',
+    isolation: 'isolate',
     touchAction: interactive ? 'none' : undefined,
     userSelect: interactive ? 'none' : undefined,
   };
 
-  // The hovered heatmap cell, resolved against the current data and layout.
   const hoveredBox =
     cellSource && hoveredCell
       ? cellSource.boxFor(hoveredCell.column, hoveredCell.row)

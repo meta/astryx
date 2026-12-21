@@ -8,7 +8,8 @@
  * @output The hovered cell, missing or not, gets one tint in the box the
  *   canvas draws for it; the tooltip names the hovered cell, says "No data"
  *   for a missing value, draws no crosshair or dot, follows a data change,
- *   and opens and closes with the tint for touch and pen
+ *   opens and closes with the tint for touch and pen, starts no touch from
+ *   outside the plot, and keeps the chart container positioned
  * @position Colocated test for ChartHeatmapGL.tsx and ChartTooltip.tsx
  */
 
@@ -394,8 +395,9 @@ describe('ChartTooltip over a heatmap', () => {
     });
     expect(view.container.textContent).toContain('team: Design');
     const [tint] = tints(view.container);
-    const {left} = plotOffset(view.container);
+    const {left, top} = plotOffset(view.container);
     expect(tintBox(tint).x).toBeCloseTo(left + boxes[0].x, 6);
+    expect(tintBox(tint).y).toBeCloseTo(top + boxes[0].y, 6);
 
     act(() => {
       fireEvent.pointerUp(capture(), {pointerType: 'touch'});
@@ -418,6 +420,65 @@ describe('ChartTooltip over a heatmap', () => {
     });
     expect(container.textContent).not.toContain('team: Research');
     expect(tints(container)).toHaveLength(0);
+  });
+
+  it('starts no touch from outside the plot, for the card or the tint', () => {
+    const {container} = renderHeatmap(DATA, {tooltip: true});
+    const {px, py} = centerOf(drawnBoxes()[2]);
+    const svg = container.querySelector('svg') as SVGSVGElement;
+    const capture = container.querySelector('svg > g > g > rect') as Element;
+
+    // The press lands on the left axis area, outside the plot.
+    act(() => {
+      fireEvent.pointerDown(svg, {
+        clientX: -20,
+        clientY: py,
+        pointerType: 'touch',
+      });
+    });
+    act(() => {
+      fireEvent.pointerMove(capture, {
+        clientX: px,
+        clientY: py,
+        pointerType: 'touch',
+      });
+    });
+    expect(container.textContent).not.toContain('team: Research');
+    expect(tints(container)).toHaveLength(0);
+  });
+
+  it('keeps the chart container positioned after the heatmap unmounts', () => {
+    const view = renderHeatmap(DATA);
+    const host = () =>
+      view.container.querySelector('svg')?.parentElement as HTMLElement;
+    expect(host().style.position).toBe('relative');
+
+    view.rerender(
+      <Chart data={DATA} xKey="col" yKeys={['v']}>
+        <g />
+      </Chart>,
+    );
+    expect(host().style.position).toBe('relative');
+  });
+
+  it('keeps an empty card for a render that returns null on a chart without a heatmap', () => {
+    const {container} = render(
+      <Chart
+        data={[
+          {col: 'A', v: 1},
+          {col: 'B', v: 3},
+        ]}
+        xKey="col"
+        yKeys={['v']}>
+        <ChartTooltip render={() => null} />
+      </Chart>,
+    );
+    reportWidth(464);
+    hoverCapture(container, 100, 100);
+
+    expect(
+      container.querySelector('div[style*="--color-background-popover"]'),
+    ).not.toBeNull();
   });
 
   it('keeps the crosshair and dot on a chart without a heatmap', () => {

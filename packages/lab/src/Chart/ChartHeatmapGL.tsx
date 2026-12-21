@@ -117,6 +117,7 @@ export function ChartHeatmapGL({
   const cells = useChartCells();
   const setCellSource = cells?.setSource;
   const setHoveredCell = cells?.setHoveredCell;
+  const tooltipCountRef = cells?.tooltipCountRef;
   // A touch or pen gesture outlives a data or layout change, which attaches
   // the marker again; ChartTooltip keeps its gesture the same way.
   const gestureActiveRef = useRef(false);
@@ -205,27 +206,39 @@ export function ChartHeatmapGL({
     };
   }, [data, xKey, yKey, valueKey, xScale, yBandScale, cellGap]);
 
-  // Shares the cells with the chart and tracks the hovered pair. The pointer
-  // rules match ChartTooltip's: a mouse hovers; touch and pen act while down.
+  // Without a ChartTooltip, the marker tracks the hovered pair with the
+  // tooltip's pointer rules: a mouse hovers; touch and pen act while down,
+  // from a press inside the plot. With one mounted, the tooltip sets it.
   const attachMarker = useCallback(
     (marker: SVGGElement | null) => {
       markerRef.current = marker;
       const svg = marker?.ownerSVGElement;
-      if (!marker || !svg || !setCellSource || !setHoveredCell || !cellSource) {
+      if (
+        !marker ||
+        !svg ||
+        !setCellSource ||
+        !setHoveredCell ||
+        !tooltipCountRef ||
+        !cellSource
+      ) {
         return;
       }
       setCellSource(() => cellSource);
-      const hover = (e: PointerEvent) => {
-        // The chart applies only translate and scale, so e/f/a/d map
-        // client space to plot space.
+      // The chart applies only translate and scale, so e/f/a/d map client
+      // space to plot space.
+      const toPlot = (e: PointerEvent) => {
         const ctm = marker.getScreenCTM();
-        if (!ctm || ctm.a === 0 || ctm.d === 0) {
+        return ctm && ctm.a !== 0 && ctm.d !== 0
+          ? {px: (e.clientX - ctm.e) / ctm.a, py: (e.clientY - ctm.f) / ctm.d}
+          : null;
+      };
+      const tooltipOwnsHover = () => tooltipCountRef.current > 0;
+      const hover = (e: PointerEvent) => {
+        const p = toPlot(e);
+        if (!p) {
           return;
         }
-        const cell = cellSource.cellAt(
-          (e.clientX - ctm.e) / ctm.a,
-          (e.clientY - ctm.f) / ctm.d,
-        );
+        const cell = cellSource.cellAt(p.px, p.py);
         const pair: ChartCellPair | null = cell && {
           column: cell.column,
           row: cell.row,
@@ -234,13 +247,23 @@ export function ChartHeatmapGL({
       };
       const clear = () => setHoveredCell(() => null);
       const onDown = (e: PointerEvent) => {
-        if (e.pointerType !== 'mouse') {
+        const p = toPlot(e);
+        const inPlot =
+          p != null &&
+          p.px >= 0 &&
+          p.px <= width &&
+          p.py >= 0 &&
+          p.py <= height;
+        if (!tooltipOwnsHover() && e.pointerType !== 'mouse' && inPlot) {
           gestureActiveRef.current = true;
           hover(e);
         }
       };
       const onMove = (e: PointerEvent) => {
-        if (e.pointerType === 'mouse' || gestureActiveRef.current) {
+        if (
+          !tooltipOwnsHover() &&
+          (e.pointerType === 'mouse' || gestureActiveRef.current)
+        ) {
           hover(e);
         }
       };
@@ -251,7 +274,7 @@ export function ChartHeatmapGL({
         }
       };
       const onLeave = () => {
-        if (!gestureActiveRef.current) {
+        if (!tooltipOwnsHover() && !gestureActiveRef.current) {
           clear();
         }
       };
@@ -270,7 +293,7 @@ export function ChartHeatmapGL({
         markerRef.current = null;
       };
     },
-    [setCellSource, setHoveredCell, cellSource],
+    [setCellSource, setHoveredCell, tooltipCountRef, cellSource, width, height],
   );
 
   // Mount canvas
