@@ -36,6 +36,7 @@ import type {PageDotsCoreProps} from './pageDotsProps';
 import {dotGrowDuration, dotWidths, usePageDotsStyles} from './pageDots.styles';
 import {withInspectRef} from '../../platform/inspect/registry';
 import {useInspectable} from '../../platform/inspect/InspectProvider';
+import {screenReaderElementProps} from '../../internal/screenReaderElement';
 
 /** The indicator's props, plus the component name its press-target audit uses (PageDots). */
 export type PageDotsViewProps = PageDotsCoreProps &
@@ -220,7 +221,7 @@ export function PageDotsView({
   if (!isInteractive) {
     return (
       <View
-        accessible
+        {...screenReaderElementProps()}
         accessibilityRole="text"
         accessibilityLabel={label ?? strings.pager}
         accessibilityValue={{text: valueText}}

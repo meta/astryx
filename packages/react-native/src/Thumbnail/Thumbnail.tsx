@@ -37,6 +37,7 @@ import {
 import {useInspectable} from '../platform/inspect/InspectProvider';
 import {pressHandler} from '../internal/pressProps';
 import {untrustedImageSource} from '../../platform/src/network/untrusted';
+import {screenReaderElementProps} from '../internal/screenReaderElement';
 
 export type ThumbnailProps = ThumbnailCoreProps & RNBaseProps;
 
@@ -172,7 +173,8 @@ export function Thumbnail({
   // The image is described only when it has alt or label; otherwise it is decorative (core: alt="" + aria-hidden).
   const surfaceA11y = name
     ? {
-        accessible: true,
+        // A press target stays accessible (a keyboard stop); a described picture is a screen-reader element only.
+        ...(hasSurfacePress ? {accessible: true} : screenReaderElementProps()),
         accessibilityLabel: name,
         accessibilityRole: hasSurfacePress
           ? ('button' as const)

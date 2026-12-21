@@ -26,6 +26,7 @@ import type {KbdCoreProps} from './Kbd.contract';
 import {useKbdStyles} from './Kbd.styles';
 import {parseKeys} from './internal/keys';
 import {useInspectable} from '../platform/inspect/InspectProvider';
+import {screenReaderElementProps} from '../internal/screenReaderElement';
 
 export type KbdProps = KbdCoreProps & RNBaseProps;
 
@@ -38,7 +39,7 @@ export function Kbd({keys, ...base}: KbdProps): React.JSX.Element {
   const baseProps = baseTargetProps(base);
   return (
     <View
-      accessible
+      {...screenReaderElementProps()}
       accessibilityRole="text"
       accessibilityLabel={composeLabel(
         strings,
