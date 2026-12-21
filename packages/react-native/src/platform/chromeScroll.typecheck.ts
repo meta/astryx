@@ -20,8 +20,13 @@ export const composed: ScrollViewProps = {
   onScrollEndDrag: e => {
     scroll.onScrollEndDrag?.(e);
   },
-  onMomentumScrollEnd: e => e.nativeEvent,
   onTouchStart: e => bounds.onTouchStart?.(e),
+};
+// The screen's props with handlers of the app's own that take the event.
+export const screenOwn: ScreenScrollProps = {
+  ...scroll,
+  onMomentumScrollEnd: e => e.nativeEvent,
+  onTouchCancel: e => e.nativeEvent.touches.length,
 };
 scroll.onScrollEndDrag?.(event);
 bounds.onMomentumScrollBegin?.(event);
