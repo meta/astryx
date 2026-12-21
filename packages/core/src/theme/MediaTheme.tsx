@@ -43,6 +43,7 @@ import {colorVars} from './tokens.stylex';
 import {dataAttr} from '../naming';
 import {useAutoMediaMode} from '../hooks/useAutoMediaMode';
 import {MediaDarkPage, useMediaDarkPageAttribute} from './MediaDarkPage';
+import {mediaSurfaceMarker} from './mediaSurface.stylex';
 
 const styles = stylex.create({
   root: {
@@ -113,8 +114,8 @@ export function MediaTheme({
       {...(resolved === 'off' ? null : darkPage)}
       {...stylex.props(
         // Inline code inside the surface styles itself for it through
-        // stylex.when.ancestor('[data-astryx-media]').
-        stylex.defaultMarker(),
+        // stylex.when.ancestor('[data-astryx-media]', mediaSurfaceMarker).
+        mediaSurfaceMarker,
         styles.root,
         resolved !== 'off' && styles.active,
       )}>

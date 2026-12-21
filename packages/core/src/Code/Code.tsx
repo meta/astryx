@@ -16,6 +16,7 @@
 
 import type {ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
+import {mediaSurfaceMarker} from '../theme/mediaSurface.stylex';
 import {
   colorVars,
   spacingVars,
@@ -54,7 +55,7 @@ const colorStyles = stylex.create({
   inherit: {
     color: {
       default: 'inherit',
-      [stylex.when.ancestor('[data-astryx-media]')]:
+      [stylex.when.ancestor('[data-astryx-media]', mediaSurfaceMarker)]:
         colorVars['--color-text-primary'],
     },
   },
