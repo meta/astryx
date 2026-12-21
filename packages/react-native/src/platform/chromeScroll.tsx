@@ -36,6 +36,7 @@ import type {
 } from 'react-native';
 import {USE_NATIVE_DRIVER, keepAlive} from '../internal/nativeDriver';
 import {flushNativeAnimatedOps} from './internal/nativeAnimatedFlush';
+import {nativeTagOf, scrollHostOf} from '../../platform/src/nativeEvent';
 import {
   CHROME_SCROLL_HOLD_MAX_MS,
   CHROME_SCROLL_REST_MS,
@@ -198,49 +199,6 @@ function warnNoHost(nativeID: string): void {
   console.warn(
     `Astryx: the scroll view given to the chrome scroll source ${nativeID} has no native scroll view (no getNativeScrollRef), so the offset stays at 0. Spread the source's scrollProps on an Animated scroll view instead.`,
   );
-}
-
-/** A scroll view's host instance (the native view), or null when the node gives none. */
-function scrollHostOf(node: unknown): object | null {
-  const n = node as {
-    getNativeScrollRef?: () => unknown;
-    getScrollResponder?: () =>
-      {getNativeScrollRef?: () => unknown} | null | undefined;
-  };
-  const ref =
-    n.getNativeScrollRef?.() ??
-    n.getScrollResponder?.()?.getNativeScrollRef?.();
-  if (ref === undefined || ref === null) {
-    return isHostInstance(node) ? node : null;
-  }
-  // A native scroll ref without a tag field we know (a renderer change): still the host; attach resolves its tag.
-  return typeof ref === 'object' ? ref : null;
-}
-
-/**
- * A native view's instance, not a component instance: Fabric's public instance (ReactNativeElement /
- * ReactFabricHostComponent: `__nativeTag`) or the legacy renderer's host component (`_nativeTag`).
- */
-function isHostInstance(value: unknown): value is object {
-  return nativeTagOf(value) !== null;
-}
-
-/**
- * The host view's native tag (Fabric's `__nativeTag`, the legacy renderer's `_nativeTag`): React Native's private fields,
- * re-check on every React Native upgrade (without them attach falls back to findNodeHandle, which only adds its
- * StrictMode log). It is what attachNativeEvent
- * maps the event onto: given the number, it never resolves an instance through findNodeHandle (which logs React's
- * StrictMode deprecation, e.g. under the test renderer).
- */
-function nativeTagOf(value: unknown): number | null {
-  if (value === null || typeof value !== 'object') {
-    return null;
-  }
-  const v = value as Record<string, unknown>;
-  if (typeof v.__nativeTag === 'number') {
-    return v.__nativeTag;
-  }
-  return typeof v._nativeTag === 'number' ? v._nativeTag : null;
 }
 
 /**
