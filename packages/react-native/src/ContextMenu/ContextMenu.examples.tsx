@@ -132,7 +132,7 @@ export const examples = defineExamples<ContextMenuProps>({
     },
     {
       kind: 'platform',
-      text: 'Hardware keyboard, Android: in a stack screen, the Menu key or Shift+F10 on the focused trigger opens the menu against the area, as the web’s keyboard-opened menu does; the popover menu’s first row takes the keyboard focus (not checked for the bottom-sheet presentation), Escape or Back closes it, and the trigger takes the focus back. The trigger is the element that carries the Show menu action: the single child, or a library pressable inside; a ContextMenu with several children, and a trigger outside any stack screen (a Modal window without one: a Dialog, Drawer or BottomSheet), get no key. iOS (an iPad’s hardware keyboard): not built; no key opens the menu.',
+      text: 'Hardware keyboard, Android: in a stack screen, the Menu key or Shift+F10 on the focused trigger opens the menu against the area, as the web’s keyboard-opened menu does; the popover menu’s first row takes the keyboard focus (not checked for the bottom-sheet presentation), Escape or Back closes it, and the trigger, if it is still on screen, takes the focus back. The trigger is the element that carries the Show menu action: the single child, or a library pressable inside; a ContextMenu with several children, and a trigger outside any stack screen (a Modal window without one: a Dialog, Drawer or BottomSheet), get no key. iOS (an iPad’s hardware keyboard): not built; no key opens the menu.',
     },
     {
       kind: 'missing',

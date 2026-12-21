@@ -4,7 +4,7 @@
 // accessibility action (a ContextMenu trigger), with ForwardFocusOrder's window listener installed as a stack screen
 // installs it (it takes the keys no view handled, ContextMenuKey among them). The control's accessibility delegate stands in for React Native's: it lists the named
 // action under a custom id and, when the action runs, mounts a menu with two rows in a layer above the screen (as the
-// drawn ContextMenu does). The key's down runs the action, the menu's first row takes the keyboard focus, and when
+// drawn ContextMenu does, inside a layer host that is always mounted, as a LayerProvider's is). The key's down runs the action, the menu's first row takes the keyboard focus, and when
 // the menu closes the control has the focus again. Runs on an emulator: `:astryxdesign_react-native:connectedDebugAndroidTest`,
 // or the test APK through `am instrument`.
 package org.astryx.platform.focus
@@ -40,6 +40,8 @@ internal class ContextMenuKeyTest {
   private lateinit var plain: View
   /** The drawn menu the action mounts over the screen (null while closed). */
   private var menu: ViewGroup? = null
+  /** A layer host that is always mounted, as a LayerProvider's is (an app under AstryxAppRoot): the menu opens inside. */
+  private lateinit var layerHost: FrameLayout
   private var menuRows: List<View> = emptyList()
   private var actionsRun = 0
 
@@ -76,6 +78,8 @@ internal class ContextMenuKeyTest {
           }
       for (view in listOf(before, bubble, plain)) screen.addView(view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ROW_PX))
       activity.root.addView(screen, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+      layerHost = FrameLayout(activity)
+      activity.root.addView(layerHost, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
       ForwardFocusOrder.install(activity.window.decorView, screen) { false }
     }
     instrumentation.waitForIdleSync()
@@ -104,14 +108,14 @@ internal class ContextMenuKeyTest {
           }
         }
     for (row in rows) layer.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ROW_PX))
-    activity.root.addView(layer, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 2 * ROW_PX).apply { topMargin = 3 * ROW_PX })
+    layerHost.addView(layer, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 2 * ROW_PX).apply { topMargin = 3 * ROW_PX })
     menu = layer
     menuRows = rows
   }
 
   private fun closeMenu() {
     instrumentation.runOnMainSync {
-      menu?.let { activity.root.removeView(it) }
+      menu?.let { layerHost.removeView(it) }
       menu = null
     }
     instrumentation.waitForIdleSync()
@@ -226,6 +230,23 @@ internal class ContextMenuKeyTest {
     assertSame("the sub-menu's row keeps the focus while the menu is open", subRow, focused())
     closeMenu()
     waitForFocus(bubble, "the bubble has the focus back after the menu closed from its sub-menu")
+  }
+
+  @Test
+  fun aClosingMenuThatRemovesItsRowsBeforeItsLayerStillGivesTheFocusBack() {
+    focusBubble()
+    press(KeyEvent.KEYCODE_MENU)
+    waitForFocus(firstMenuRow(), "the menu's first row has the focus")
+    // React Native removes a closing menu's rows before its layer; the window gives the focus to its first view. The
+    // layer still holds a view that can take the focus (a scroll view).
+    instrumentation.runOnMainSync {
+      menu!!.isFocusable = true
+      for (row in menuRows) menu!!.removeView(row)
+    }
+    waitForFocus(bubble, "the bubble has the focus back while the closing menu's layer is still there")
+    closeMenu()
+    SystemClock.sleep(200)
+    assertSame("the bubble keeps the focus after the layer went", bubble, focused())
   }
 
   @Test

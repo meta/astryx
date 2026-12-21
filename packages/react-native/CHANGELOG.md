@@ -7,13 +7,13 @@
   action and from the More button a screen reader adds, and no key opened it. Now, on the focused trigger, the Menu
   key or Shift+F10 opens the menu against the trigger, as the web's keyboard-opened menu does: the key runs the
   trigger's "Show menu" action. The popover menu's first row then takes the keyboard focus (a bottom-sheet menu opens
-  in its own window, which this does not reach). Escape or Back closes the menu, and the trigger takes the focus back;
-  focus that the person moved out of the open menu stays where they put it. It works for a trigger in a stack screen
-  whose focused element carries the "Show menu" action (the ContextMenu's single child, or a library pressable inside
-  it), and only when no view handled the key (a text field keeps its own); a ContextMenu with several children, or one
-  outside any stack screen (a Modal window without one: a Dialog, Drawer or BottomSheet), gets no key. Other keys, and
-  a focused control with no context menu, are left alone. iOS is not built (no key opens the menu there). No app
-  change is needed.
+  in its own window, which this does not reach). Escape or Back closes the menu, and the trigger, if it is still on
+  screen, takes the focus back; focus that the person moved out of the open menu stays where they put it. It works for
+  a trigger in a stack screen whose focused element carries the "Show menu" action (the ContextMenu's single child, or
+  a library pressable inside it), and only when no view handled the key (a text field keeps its own); a ContextMenu
+  with several children, or one outside any stack screen (a Modal window without one: a Dialog, Drawer or
+  BottomSheet), gets no key. Other keys, and a focused control with no context menu, are left alone. iOS is not built
+  (no key opens the menu there). No app change is needed.
 - **iOS: a Pressable target answers its own assistive activation, outside touch-opening wrappers.** On React Native's
   new architecture, `accessibilityActivate` (VoiceOver's double-tap, Full Keyboard Access's Space) calls only a view's
   `onAccessibilityTap`; without one, UIKit taps the element's centre. Every press target built on the library's
