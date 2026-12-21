@@ -161,21 +161,98 @@ describe('press feedback on a root with no hydrated element around the surface',
     act(() => otherRoot.unmount());
   });
 
-  it('paints a surface where React sets no keys around it, as before the check', () => {
-    // An installed controller, then a pressable outside any React root.
+  it('paints no surface in a root that has not hydrated yet', async () => {
     const other = document.createElement('div');
     document.body.append(other);
     const otherRoot = createRoot(other);
     act(() => otherRoot.render(<Button label="Menu" onClick={() => {}} />));
-    const plain = document.createElement('div');
-    plain.innerHTML =
-      '<button type="button" data-astryx-pressable="">Plain</button>';
-    document.body.append(plain);
-    const button = plain.querySelector('button')!;
+    const container = document.createElement('div');
+    const early = <Button label="Early" onClick={() => {}} />;
+    container.innerHTML = renderToString(early);
+    document.body.append(container);
+    const button = container.querySelector('button')!;
+    await act(async () => {
+      // React hydrates the root after this callback; the press lands first.
+      root = hydrateRoot(container, early);
+      fingerDown(button);
+      expect(
+        button,
+        'If a React upgrade broke this, update isAwaitingHydration in utils/pressFeedback.ts',
+      ).not.toHaveAttribute(PRESSED_ATTRIBUTE);
+      fingerUp(button);
+    });
     fingerDown(button);
     expect(button).toHaveAttribute(PRESSED_ATTRIBUTE, 'on');
     fingerUp(button);
     act(() => otherRoot.unmount());
+  });
+
+  it('paints markup that is not React-rendered inside a live React tree', () => {
+    const container = document.createElement('div');
+    document.body.append(container);
+    const live = createRoot(container);
+    let host: HTMLDivElement | null = null;
+    act(() =>
+      live.render(
+        <>
+          <Button label="Menu" onClick={() => {}} />
+          <div
+            // eslint-disable-next-line @eslint-react/dom-no-dangerously-set-innerhtml -- the case under test is fixed markup React does not render
+            dangerouslySetInnerHTML={{
+              __html:
+                '<button type="button" data-astryx-pressable="">Inner</button>',
+            }}
+          />
+          <div
+            ref={element => {
+              host = element;
+            }}
+          />
+        </>,
+      ),
+    );
+    const appended = document.createElement('button');
+    appended.type = 'button';
+    appended.setAttribute('data-astryx-pressable', '');
+    host!.append(appended);
+    const inner = [...container.querySelectorAll('button')].find(
+      button => button.textContent === 'Inner',
+    )!;
+    for (const button of [inner, appended]) {
+      fingerDown(button);
+      expect(button).toHaveAttribute(PRESSED_ATTRIBUTE, 'on');
+      fingerUp(button);
+    }
+    act(() => live.unmount());
+  });
+
+  it('paints a surface in an unmounted root nested inside a live React tree', () => {
+    const container = document.createElement('div');
+    document.body.append(container);
+    const outer = createRoot(container);
+    let holder: HTMLDivElement | null = null;
+    act(() =>
+      outer.render(
+        <>
+          <Button label="Menu" onClick={() => {}} />
+          <div
+            ref={element => {
+              holder = element;
+            }}
+          />
+        </>,
+      ),
+    );
+    const inner = createRoot(holder!);
+    act(() => inner.render(<Button label="Gone" onClick={() => {}} />));
+    act(() => inner.unmount());
+    holder!.innerHTML =
+      '<button type="button" data-astryx-pressable="">Later</button>';
+    const button = holder!.querySelector('button')!;
+    fingerDown(button);
+    expect(button).toHaveAttribute(PRESSED_ATTRIBUTE, 'on');
+    fingerUp(button);
+    act(() => outer.unmount());
   });
 
   it('paints a surface placed in a container whose root has unmounted', () => {

@@ -51,7 +51,8 @@ test('a press inside a still-loading boundary paints nothing, and the boundary h
   await fingerDown(save);
   await expect(save).not.toHaveAttribute('data-astryx-press');
 
-  // Its code arrives during the press, and it hydrates.
+  // Its code arrives during the press. The boundary marks the output when its
+  // button hydrates, so the error count below is read after hydration.
   await page.getByRole('button', {name: 'Deliver'}).click();
   await expect(page.locator('output[data-phase="hydrated"]')).toHaveCount(1);
   await fingerUp(save);

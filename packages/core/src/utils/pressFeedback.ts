@@ -442,45 +442,101 @@ const REACT_PROPS_KEY = '__reactProps$';
 const REACT_CONTAINER_KEY = '__reactContainer$';
 
 /**
- * Whether the element is server markup that React has not hydrated yet, such
- * as a Suspense boundary whose code is still loading. An attribute written on
- * such markup does not match the server's markup when the boundary hydrates.
+ * Whether React has not hydrated the element yet. An attribute written on it
+ * then does not match the server's markup when React hydrates it.
  *
- * No public React API tells if an element is hydrated, so this reads React's
- * private keys. React keeps an element's props under an own key that starts
- * with `__reactProps$`. It marks a root's container with an own key that
- * starts with `__reactContainer$`, and sets that key to null when the root
- * unmounts, so only a key that holds a value counts. An element without props
- * inside an element React marks is awaiting hydration. Where React sets
- * neither key, every surface paints. That covers an element outside React, a
- * root that has not started to hydrate or has unmounted, and a React version
- * that renames both keys. If React renames only `__reactProps$`, every
- * surface inside a React root stops painting. The tests in
- * pressFeedback.hydration.test.tsx fail if React stops setting either key.
+ * No public React API tells this, so the check reads React's private keys.
+ * React keeps each element's props under an own key that starts with
+ * `__reactProps$`. It marks a root's container with an own key that starts
+ * with `__reactContainer$`. It sets that key to null when the root unmounts.
+ *
+ * An element without props waits for hydration in two cases. Its nearest
+ * React-rendered ancestor or root container holds it inside open Suspense or
+ * Activity markers. Or its nearest root container belongs to a root that has
+ * not hydrated yet. Other markup paints: `dangerouslySetInnerHTML` content, a
+ * node a ref appends, markup in an unmounted root, and markup outside React.
  */
 function isAwaitingHydration(element: Element): boolean {
-  if (hasOwnKeyStartingWith(element, REACT_PROPS_KEY)) {
+  if (reactValueOf(element, REACT_PROPS_KEY) != null) {
     return false;
   }
+  let child: Element = element;
   for (
     let ancestor = element.parentElement;
     ancestor != null;
     ancestor = ancestor.parentElement
   ) {
-    if (
-      hasOwnKeyStartingWith(ancestor, REACT_PROPS_KEY) ||
-      hasOwnKeyStartingWith(ancestor, REACT_CONTAINER_KEY)
-    ) {
-      return true;
+    if (reactKeyOf(ancestor, REACT_CONTAINER_KEY) != null) {
+      const rootFiber = reactValueOf(ancestor, REACT_CONTAINER_KEY);
+      return (
+        rootFiber != null &&
+        (isInsideBoundaryMarkers(child) || isRootDehydrated(rootFiber))
+      );
+    }
+    if (reactValueOf(ancestor, REACT_PROPS_KEY) != null) {
+      return isInsideBoundaryMarkers(child);
+    }
+    child = ancestor;
+  }
+  return false;
+}
+
+/** The own key on `node` that starts with `prefix`, if React set one. */
+function reactKeyOf(node: Node, prefix: string): string | undefined {
+  return Object.keys(node).find(key => key.startsWith(prefix));
+}
+
+function reactValueOf(node: Node, prefix: string): object | null | undefined {
+  const key = reactKeyOf(node, prefix);
+  return key == null
+    ? undefined
+    : (node as unknown as Record<string, object | null>)[key];
+}
+
+// React's server markup opens a Suspense or Activity boundary with one of
+// these comments and closes it with an end comment.
+const BOUNDARY_START_MARKERS = new Set(['$', '$!', '$?', '$~', '&']);
+const BOUNDARY_END_MARKERS = new Set(['/$', '/&']);
+const COMMENT_NODE = 8;
+
+/**
+ * Whether an open boundary start marker comes before `node` among its
+ * siblings. React reads its own server markup the same way.
+ */
+function isInsideBoundaryMarkers(node: Node): boolean {
+  let depth = 0;
+  for (
+    let sibling = node.previousSibling;
+    sibling != null;
+    sibling = sibling.previousSibling
+  ) {
+    if (sibling.nodeType !== COMMENT_NODE) {
+      continue;
+    }
+    const marker = (sibling as Comment).data;
+    if (BOUNDARY_START_MARKERS.has(marker)) {
+      if (depth === 0) {
+        return true;
+      }
+      depth--;
+    } else if (BOUNDARY_END_MARKERS.has(marker)) {
+      depth++;
     }
   }
   return false;
 }
 
-function hasOwnKeyStartingWith(element: Element, prefix: string): boolean {
-  return Object.entries(element).some(
-    ([key, value]) => key.startsWith(prefix) && value != null,
-  );
+/**
+ * Whether the root whose fiber a container holds has not hydrated yet. React
+ * reads this field itself to replay an event on a root that is hydrating.
+ */
+function isRootDehydrated(rootFiber: object): boolean {
+  const current = (
+    rootFiber as {
+      stateNode?: {current?: {memoizedState?: {isDehydrated?: unknown}}};
+    }
+  ).stateNode?.current;
+  return current?.memoizedState?.isDehydrated === true;
 }
 
 /**

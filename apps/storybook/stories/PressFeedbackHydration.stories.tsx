@@ -47,14 +47,15 @@ const page = (content: ReactNode) => (
 /**
  * "Server render" writes the page's server markup. "Hydrate" hydrates it
  * with the Save button's boundary still loading. "Deliver" hands that
- * boundary its code, so it hydrates. The output counts React's recoverable
- * errors and the console errors that name a hydration mismatch.
+ * boundary its code. The boundary sets the output's phase to `hydrated` when
+ * its Save button hydrates. The output counts React's recoverable errors and
+ * the console errors that name a hydration mismatch.
  */
 function PressHydrationFixture() {
   const hostRef = useRef<HTMLDivElement>(null);
   const deliverRef = useRef<(() => void) | null>(null);
   const [phase, setPhase] = useState<
-    'idle' | 'server' | 'hydrating' | 'hydrated'
+    'idle' | 'server' | 'hydrating' | 'delivered' | 'hydrated'
   >('idle');
   const [errors, setErrors] = useState<string[]>([]);
   return (
@@ -91,7 +92,22 @@ function PressHydrationFixture() {
           const LateCode = lazy(async () => {
             const module = await new Promise<{default: ComponentType}>(
               resolve => {
-                deliverRef.current = () => resolve({default: Late});
+                // The same markup as Late. Its ref attaches only when React
+                // hydrates the button.
+                deliverRef.current = () =>
+                  resolve({
+                    default: () => (
+                      <Button
+                        label="Save"
+                        onClick={() => {}}
+                        ref={button => {
+                          if (button != null) {
+                            setPhase('hydrated');
+                          }
+                        }}
+                      />
+                    ),
+                  });
               },
             );
             return module;
@@ -107,7 +123,7 @@ function PressHydrationFixture() {
         type="button"
         onClick={() => {
           deliverRef.current?.();
-          setPhase('hydrated');
+          setPhase('delivered');
         }}>
         Deliver
       </button>
