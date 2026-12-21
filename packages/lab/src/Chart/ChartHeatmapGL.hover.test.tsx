@@ -362,6 +362,48 @@ describe('ChartTooltip over a heatmap', () => {
     expect(tints(container)).toHaveLength(0);
   });
 
+  it('keeps the card and the tint together through a data change mid-touch', () => {
+    const view = renderHeatmap(DATA, {tooltip: true});
+    const boxes = drawnBoxes();
+    const capture = () =>
+      view.container.querySelector('svg > g > g > rect') as Element;
+    const start = centerOf(boxes[2]);
+    act(() => {
+      fireEvent.pointerDown(capture(), {
+        clientX: start.px,
+        clientY: start.py,
+        pointerType: 'touch',
+      });
+    });
+
+    view.rerender(
+      heatmap(
+        DATA.map(d => ({...d})),
+        true,
+      ),
+    );
+
+    // Drag to Design A while the finger stays down.
+    const next = centerOf(boxes[0]);
+    act(() => {
+      fireEvent.pointerMove(capture(), {
+        clientX: next.px,
+        clientY: next.py,
+        pointerType: 'touch',
+      });
+    });
+    expect(view.container.textContent).toContain('team: Design');
+    const [tint] = tints(view.container);
+    const {left} = plotOffset(view.container);
+    expect(tintBox(tint).x).toBeCloseTo(left + boxes[0].x, 6);
+
+    act(() => {
+      fireEvent.pointerUp(capture(), {pointerType: 'touch'});
+    });
+    expect(view.container.textContent).not.toContain('team: Design');
+    expect(tints(view.container)).toHaveLength(0);
+  });
+
   it('shows neither the card nor the tint for a pen that hovers without contact', () => {
     const {container} = renderHeatmap(DATA, {tooltip: true});
     const {px, py} = centerOf(drawnBoxes()[2]);

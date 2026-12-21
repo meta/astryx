@@ -117,6 +117,9 @@ export function ChartHeatmapGL({
   const cells = useChartCells();
   const setCellSource = cells?.setSource;
   const setHoveredCell = cells?.setHoveredCell;
+  // A touch or pen gesture outlives a data or layout change, which attaches
+  // the marker again; ChartTooltip keeps its gesture the same way.
+  const gestureActiveRef = useRef(false);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const glRef = useRef<WebGLRenderingContext | null>(null);
   const programRef = useRef<WebGLProgram | null>(null);
@@ -212,7 +215,6 @@ export function ChartHeatmapGL({
         return;
       }
       setCellSource(() => cellSource);
-      let active = false;
       const hover = (e: PointerEvent) => {
         // The chart applies only translate and scale, so e/f/a/d map
         // client space to plot space.
@@ -233,23 +235,23 @@ export function ChartHeatmapGL({
       const clear = () => setHoveredCell(() => null);
       const onDown = (e: PointerEvent) => {
         if (e.pointerType !== 'mouse') {
-          active = true;
+          gestureActiveRef.current = true;
           hover(e);
         }
       };
       const onMove = (e: PointerEvent) => {
-        if (e.pointerType === 'mouse' || active) {
+        if (e.pointerType === 'mouse' || gestureActiveRef.current) {
           hover(e);
         }
       };
       const onUp = () => {
-        if (active) {
-          active = false;
+        if (gestureActiveRef.current) {
+          gestureActiveRef.current = false;
           clear();
         }
       };
       const onLeave = () => {
-        if (!active) {
+        if (!gestureActiveRef.current) {
           clear();
         }
       };
