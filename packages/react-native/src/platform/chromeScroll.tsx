@@ -29,6 +29,7 @@
 import React from 'react';
 import {Animated, findNodeHandle} from 'react-native';
 import type {
+  GestureResponderEvent,
   LayoutChangeEvent,
   NativeScrollEvent,
   NativeSyntheticEvent,
@@ -51,11 +52,15 @@ export interface ChromeScrollState {
 
 /**
  * The scroll view's size reports, for the direction's bottom bound (they fire on layout and content changes only), and
- * its drag and momentum reports, for when the scroll comes to rest (the drawn tab bar's hide-on-scroll settles then).
+ * its touch, drag and momentum reports, for when the scroll comes to rest (the drawn tab bar's hide-on-scroll settles
+ * then). The touch reports cover a drag that Android's scroll view starts without a drag report.
  */
 export interface ChromeScrollBoundsProps {
   readonly onLayout: (event: LayoutChangeEvent) => void;
   readonly onContentSizeChange: (width: number, height: number) => void;
+  readonly onTouchStart?: () => void;
+  readonly onTouchEnd?: (event: GestureResponderEvent) => void;
+  readonly onTouchCancel?: () => void;
   readonly onScrollBeginDrag?: () => void;
   readonly onScrollEndDrag?: () => void;
   readonly onMomentumScrollBegin?: () => void;
@@ -281,6 +286,7 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
   const restListeners = new Set<() => void>();
   let restValueListener: string | null = null;
   let restTimer: ReturnType<typeof setTimeout> | null = null;
+  let touching = false;
   let dragging = false;
   let coasting = false;
   const cancelRest = () => {
@@ -294,13 +300,12 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
     if (restListeners.size === 0) {
       return;
     }
-    // A drag or momentum holds rest off; an end report that never comes (a replaced handler) only delays it.
-    const held = dragging || coasting;
+    // A drag or momentum holds rest off for up to CHROME_SCROLL_HOLD_MAX_MS of stillness, so an end report that never
+    // comes (a replaced handler) only delays rest. The flags stay: only the end reports or a new begin change them.
+    const held = touching || dragging || coasting;
     restTimer = setTimeout(
       () => {
         restTimer = null;
-        dragging = false;
-        coasting = false;
         restListeners.forEach(listener => listener());
       },
       held ? CHROME_SCROLL_HOLD_MAX_MS : CHROME_SCROLL_REST_MS,
@@ -467,6 +472,7 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
     scrollY.setValue(0);
     offset = 0;
     seeded = false;
+    touching = false;
     dragging = false;
     coasting = false;
     if (!USE_NATIVE_DRIVER) {
@@ -553,11 +559,26 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
       content = height;
       notifyViewport();
     },
+    // A finger on the content holds rest off. Android's scroll view can scroll a drag with no drag report: when the
+    // scroll starts, the JavaScript touch is cancelled, and no report says when the finger lifts. So a cancelled touch
+    // still holds rest off (up to CHROME_SCROLL_HOLD_MAX_MS of stillness), until a touch ends or a drag report comes.
+    onTouchStart: () => {
+      touching = true;
+      scheduleRest();
+    },
+    onTouchEnd: event => {
+      touching = (event.nativeEvent.touches?.length ?? 0) > 0;
+      scheduleRest();
+    },
+    onTouchCancel: () => {
+      scheduleRest();
+    },
     onScrollBeginDrag: () => {
       dragging = true;
       scheduleRest();
     },
     onScrollEndDrag: () => {
+      touching = false;
       dragging = false;
       scheduleRest();
     },
@@ -575,8 +596,21 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
     if (restValueListener === null) {
       restValueListener = scrollY.addListener(() => scheduleRest());
     }
-    // A reading that starts while the scroll rests (part-way) gets its rest too.
+    // A reading that starts while the scroll rests (part-way) gets its rest too. On the native driver the value's
+    // JavaScript reading moves only while a listener is attached, so after a scroll nobody watched it is stale: read the
+    // native value once and give viewport listeners the real offset first.
     scheduleRest();
+    scrollY.stopAnimation(value => {
+      if (!Number.isFinite(value) || restListeners.size === 0) {
+        return;
+      }
+      if (value !== offset) {
+        offset = value;
+        seeded = true;
+        notifyViewport();
+      }
+      scheduleRest();
+    });
     return () => {
       restListeners.delete(listener);
       if (restListeners.size === 0) {

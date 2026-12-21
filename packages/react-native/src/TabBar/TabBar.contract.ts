@@ -166,9 +166,10 @@ export interface TabBarCoreProps extends AstryxSharedBaseProps {
    * Minimize with the screen's scroll (`useChromeScroll`), `onScrollDown`: iOS shrinks the pill to the selected tab (a press on it
    * expands the bar), the bottom accessory moving inline; Android slides the bar away (back on the way up), and a scroll
    * that comes to rest with the bar part-way (one that is not a drag, such as a focus reveal, or a drag let go mid-travel)
-   * settles it shown or away, following the last movement. Rest is read from the drag and momentum handlers in the scroll
-   * source's `scrollProps` (or `boundsProps`); on a scroll view without them, a finger held still for 120 ms mid-drag
-   * settles the bar too. Never while a screen reader runs. Default `never`.
+   * settles it shown or away, following the last movement. Rest is read from the touch, drag and momentum handlers in
+   * the scroll source's `scrollProps` (or `boundsProps`): a finger held still for more than a second mid-drag settles
+   * the bar once, and on a scroll view without the handlers a finger held still for 120 ms does. Never while a screen
+   * reader runs. Default `never`.
    */
   minimize?: TabBarMinimize;
   /** The scroll source to follow. Default: the screen's (`useChromeScroll()`: the nearest ChromeScrollProvider's). */
