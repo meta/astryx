@@ -24,7 +24,11 @@
  * to the authoring parser (which seals its own zod schema).
  */
 
-import {ASSET_FILE, STYLESHEET_FILE} from './stylesheet-file.mjs';
+import {
+  ASSET_FILE,
+  bundlerFilePart,
+  STYLESHEET_FILE,
+} from './stylesheet-file.mjs';
 import * as path from 'node:path';
 import {AsyncLocalStorage, createHook} from 'node:async_hooks';
 import nodeModule, {createRequire} from 'node:module';
@@ -307,11 +311,10 @@ function unloadableFile(error) {
 }
 
 /**
- * The stylesheet or asset a module-not-found error names, as a path, its
- * query and hash aside: a theme source can import the stylesheet its own
- * build writes, which a fresh checkout does not have yet. Relative to the
- * importing module that the error names, when it names one. Null for any
- * other error.
+ * The stylesheet or asset that a module-not-found error names, as a path. A
+ * theme source can import the stylesheet its own build writes, and a fresh
+ * checkout has none yet. Only a relative, absolute or `file:` import counts:
+ * a package or a path alias keeps its own message. Null for any other error.
  * @param {unknown} error
  * @returns {string | null}
  */
@@ -324,21 +327,27 @@ function missingBundlerFile(error) {
     message,
   )?.[1];
   if (!specifier) return null;
-  const bare = specifier.replace(/[?#].*$/, '');
-  if (!(STYLESHEET_FILE.test(bare) || ASSET_FILE.test(bare))) return null;
+  const isRelative = /^\.\.?\//.test(specifier);
+  const isFileUrl = specifier.startsWith('file:');
+  if (!isRelative && !isFileUrl && !path.isAbsolute(specifier)) return null;
+  const file = bundlerFilePart(
+    isFileUrl ? fileURLToPath(specifier.replace(/[?#][^/]*$/, '')) : specifier,
+  );
+  if (!file) return null;
+  if (!isRelative) return file;
   const from =
     /\nRequire stack:\n- (.+)/.exec(message)?.[1] ??
     / imported from (.+)$/m.exec(message)?.[1];
-  if (bare.startsWith('file:')) return fileURLToPath(bare);
-  if (path.isAbsolute(bare) || !from) return bare;
+  if (!from) return null;
   const parent = from.startsWith('file:') ? fileURLToPath(from) : from;
-  return path.resolve(path.dirname(parent), bare);
+  return path.resolve(path.dirname(parent), file);
 }
 
 /**
- * On a Node without module hooks, the refusal for a stylesheet or an asset a
- * theme module imports, whether it is there or not yet built: it names the
- * file and the Node that loads it. Null for any other error.
+ * On a Node without module hooks, the refusal for a stylesheet or an asset
+ * that a theme module imports. The file can be there or not built yet. The
+ * refusal names the file and the Node that loads it. Null for any other
+ * error.
  * @param {unknown} error
  * @returns {Error | null}
  */

@@ -12,6 +12,7 @@ import {
   importThemeArtifact,
   importUserModule,
   loadModuleWithParser,
+  withEmptyStylesheets,
 } from './module-loader.mjs';
 import {importUrl} from './import-url.mjs';
 import {REPO_ROOT} from '../../test-utils/repo-root.mjs';
@@ -553,6 +554,42 @@ describe('importThemeArtifact', () => {
         await expect(importThemeArtifact('./built.js', tmpDir)).rejects.toThrow(
           /brand\.css, and loading a theme that imports a stylesheet or asset needs Node 22\.15 or later/,
         );
+      },
+    );
+
+    it.skipIf(hasModuleHooks)(
+      'fails on a native import on a Node without module hooks, naming a stylesheet that is not built yet, in a folder with # in its name',
+      async () => {
+        const folder = path.join(tmpDir, 'C# work');
+        write('C# work/package.json', JSON.stringify({type: 'module'}));
+        write(
+          'C# work/dep.mjs',
+          "import './p.css?inline';\nexport const dep = 1;\n",
+        );
+        const load = withEmptyStylesheets(async () =>
+          importUrl(pathToFileURL(path.join(folder, 'dep.mjs')).href),
+        );
+        await expect(load).rejects.toThrow(
+          /C# work\/p\.css, and loading a theme that imports a stylesheet or asset needs Node 22\.15 or later/,
+        );
+      },
+    );
+
+    it.skipIf(hasModuleHooks)(
+      "leaves a missing package's stylesheet to its own message on a Node without module hooks",
+      async () => {
+        write('pkg/package.json', JSON.stringify({type: 'module'}));
+        write(
+          'pkg/dep.mjs',
+          "import 'missing-pkg/brand.css';\nexport const dep = 1;\n",
+        );
+        const load = withEmptyStylesheets(async () =>
+          importUrl(pathToFileURL(path.join(tmpDir, 'pkg/dep.mjs')).href),
+        );
+        await expect(load).rejects.toMatchObject({
+          code: 'ERR_MODULE_NOT_FOUND',
+        });
+        await expect(load).rejects.not.toThrow(/needs Node 22\.15/);
       },
     );
 
