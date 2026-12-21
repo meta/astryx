@@ -63,6 +63,12 @@ export interface ChartCellContextValue {
   setHoveredCell: (
     update: (prev: ChartCellPair | null) => ChartCellPair | null,
   ) => void;
+  /**
+   * Asks Chart to let a sideways touch drag scrub while vertical swipes and
+   * pinch zoom stay with the page. Call from a ref callback; the returned
+   * function releases the claim.
+   */
+  claimSidewaysScrub: () => () => void;
 }
 
 const CellCtx = createContext<ChartCellContextValue | null>(null);

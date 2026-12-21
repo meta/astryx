@@ -10,7 +10,8 @@
  *   for a missing value, draws no crosshair or dot, follows a data change,
  *   opens with the tint for touch and pen and stays after lift until a tap
  *   outside, a second tap, Escape, a scroll or a cancel; starts no touch from
- *   outside the plot, and keeps the chart container positioned
+ *   outside the plot, closes only the topmost layer on Escape, and keeps the
+ *   chart container positioned
  * @position Colocated test for ChartHeatmapGL.tsx and ChartTooltip.tsx
  */
 
@@ -19,6 +20,7 @@ import {render, act, fireEvent} from '@testing-library/react';
 import {Chart} from './Chart';
 import {ChartHeatmapGL} from './ChartHeatmapGL';
 import {ChartTooltip} from './ChartTooltip';
+import {useLayerDismissal} from '@astryxdesign/core/Layer';
 
 let draws: number[][] = [];
 let resizeCallback: ResizeObserverCallback | undefined;
@@ -463,11 +465,63 @@ describe('ChartTooltip over a heatmap', () => {
     expect(tints(container)).toHaveLength(1);
   });
 
-  it('lets a sideways drag scrub while the page keeps vertical pan and pinch', () => {
-    const {container, unmount} = renderHeatmap(DATA, {tooltip: true});
-    const svg = container.querySelector('svg') as SVGSVGElement;
-    expect(svg.style.touchAction).toBe('pan-y pinch-zoom');
-    unmount();
+  it('lets a sideways drag scrub on a tooltip chart, and an interactive chart blocks every gesture', () => {
+    const rows = [
+      {col: 'A', v: 1},
+      {col: 'B', v: 3},
+    ];
+    const chart = (interactive: boolean, tooltip: boolean) => (
+      <Chart data={rows} xKey="col" yKeys={['v']} interactive={interactive}>
+        {tooltip && <ChartTooltip />}
+      </Chart>
+    );
+    const view = render(chart(false, true));
+    reportWidth(464);
+    const svg = () => view.container.querySelector('svg') as SVGSVGElement;
+    expect(svg().style.touchAction).toBe('pan-y pinch-zoom');
+
+    view.rerender(chart(true, true));
+    expect(svg().style.touchAction).toBe('none');
+    view.rerender(chart(false, true));
+    expect(svg().style.touchAction).toBe('pan-y pinch-zoom');
+
+    view.rerender(chart(false, false));
+    expect(svg().style.touchAction).toBe('');
+  });
+
+  it('closes only the kept card on Escape inside another layer', () => {
+    const outerDismiss = vi.fn();
+    function Outer({children}: {children: React.ReactNode}) {
+      useLayerDismissal({isActive: true, onDismiss: outerDismiss});
+      return <>{children}</>;
+    }
+    const view = render(<Outer>{heatmap(DATA, true)}</Outer>);
+    reportWidth(464);
+    const {px, py} = centerOf(drawnBoxes()[2]);
+    const capture = view.container.querySelector(
+      'svg > g > g > rect',
+    ) as Element;
+    tap(capture, px, py);
+    expect(tints(view.container)).toHaveLength(1);
+
+    act(() => {
+      fireEvent.keyDown(document, {key: 'Escape'});
+    });
+    expect(tints(view.container)).toHaveLength(0);
+    expect(outerDismiss).not.toHaveBeenCalled();
+  });
+
+  it('clears a kept tint when only the tooltip is removed', () => {
+    const view = renderHeatmap(DATA, {tooltip: true});
+    const {px, py} = centerOf(drawnBoxes()[2]);
+    const capture = view.container.querySelector(
+      'svg > g > g > rect',
+    ) as Element;
+    tap(capture, px, py);
+    expect(tints(view.container)).toHaveLength(1);
+
+    view.rerender(heatmap(DATA, false));
+    expect(tints(view.container)).toHaveLength(0);
   });
 
   it('clears a kept card on a second tap on the same cell', () => {

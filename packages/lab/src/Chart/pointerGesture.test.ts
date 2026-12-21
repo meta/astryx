@@ -5,15 +5,14 @@
  * @input Fake pointer events with a pointer type and a preventDefault spy
  * @output The shared rules: a mouse hovers and clears on leave; touch and pen
  *   select from a press, scrub while down, keep the selection after lift, and
- *   end it on a press outside the host, a second press on it, Escape, a
- *   scroll or a cancel; one kept selection per page, the one lifted last;
- *   the svg lets sideways drags scrub and keeps page pan and pinch
+ *   end it on a press outside the host (shadow roots and other documents
+ *   included), a second press on it, a scroll or a cancel; one kept
+ *   selection per page, the one lifted last
  * @position Colocated test for pointerGesture.ts
  */
 
 import {afterEach, describe, it, expect, vi} from 'vitest';
 import {
-  claimSidewaysScrub,
   createPointerGestureState,
   pointerGestureHandlers,
 } from './pointerGesture';
@@ -88,30 +87,91 @@ describe('pointerGestureHandlers', () => {
     expect(clear).toHaveBeenCalledTimes(1);
   });
 
-  it('ends a kept selection on a second press on it, Escape, a scroll or a cancel', () => {
+  it('ends a kept selection on a second press on it, a scroll or a cancel', () => {
     let selected = false;
-    const {clear, h} = setup({isSelected: () => selected});
+    const onKeptChange = vi.fn();
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    hosts.push(host);
+    const clear = vi.fn();
+    const h = pointerGestureHandlers(createPointerGestureState(), {
+      select: vi.fn(),
+      clear,
+      host: () => host,
+      isSelected: () => selected,
+      onKeptChange,
+    });
     h.down(event('touch'));
     h.up();
+    expect(onKeptChange).toHaveBeenLastCalledWith(true);
     selected = true;
     h.down(event('touch'));
     h.up();
     expect(clear).toHaveBeenCalledTimes(1);
+    expect(onKeptChange).toHaveBeenLastCalledWith(false);
 
     selected = false;
-    h.down(event('touch'));
-    h.up();
-    document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape'}));
-    expect(clear).toHaveBeenCalledTimes(2);
-
     h.down(event('pen'));
     h.up();
     window.dispatchEvent(new Event('scroll'));
-    expect(clear).toHaveBeenCalledTimes(3);
+    expect(clear).toHaveBeenCalledTimes(2);
 
     h.down(event('touch'));
     h.cancel();
-    expect(clear).toHaveBeenCalledTimes(4);
+    expect(clear).toHaveBeenCalledTimes(3);
+    // Escape belongs to the shared layer stack, not to this helper.
+    h.down(event('touch'));
+    h.up();
+    document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape'}));
+    expect(clear).toHaveBeenCalledTimes(3);
+    h.dismiss();
+  });
+
+  it('treats a press inside a shadow root host as its own', () => {
+    const outer = document.createElement('div');
+    document.body.appendChild(outer);
+    hosts.push(outer);
+    const root = outer.attachShadow({mode: 'open'});
+    const host = document.createElement('div');
+    root.appendChild(host);
+    const clear = vi.fn();
+    const h = pointerGestureHandlers(createPointerGestureState(), {
+      select: vi.fn(),
+      clear,
+      host: () => host,
+    });
+    h.down(event('touch'));
+    h.up();
+    host.dispatchEvent(
+      new Event('pointerdown', {bubbles: true, composed: true}),
+    );
+    expect(clear).not.toHaveBeenCalled();
+    document.body.dispatchEvent(new Event('pointerdown', {bubbles: true}));
+    expect(clear).toHaveBeenCalledTimes(1);
+  });
+
+  it('listens on the host document, such as an iframe', () => {
+    const frame = document.createElement('iframe');
+    document.body.appendChild(frame);
+    const doc = frame.contentDocument as Document;
+    const host = doc.createElement('div');
+    doc.body.appendChild(host);
+    const clear = vi.fn();
+    const h = pointerGestureHandlers(createPointerGestureState(), {
+      select: vi.fn(),
+      clear,
+      host: () => host,
+    });
+    h.down(event('touch'));
+    h.up();
+    doc.body.dispatchEvent(new Event('pointerdown', {bubbles: true}));
+    expect(clear).toHaveBeenCalledTimes(1);
+
+    h.down(event('touch'));
+    h.up();
+    doc.defaultView?.dispatchEvent(new Event('scroll'));
+    expect(clear).toHaveBeenCalledTimes(2);
+    frame.remove();
   });
 
   it('keeps one selection per page', () => {
@@ -162,15 +222,15 @@ describe('pointerGestureHandlers', () => {
     second.h.suspend();
   });
 
-  it('resumes a kept selection after a re-attach, and Escape still ends it', () => {
+  it('resumes a kept selection after a re-attach, and a scroll still ends it', () => {
     const {state, clear, h} = setup();
     h.down(event('touch'));
     h.up();
     h.suspend();
-    document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape'}));
+    window.dispatchEvent(new Event('scroll'));
     expect(clear).not.toHaveBeenCalled();
     h.resume();
-    document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape'}));
+    window.dispatchEvent(new Event('scroll'));
     expect(clear).toHaveBeenCalledTimes(1);
     expect(state.kept).toBe(false);
   });
@@ -199,32 +259,5 @@ describe('pointerGestureHandlers', () => {
     expect(state.active).toBe(false);
     expect(select).not.toHaveBeenCalled();
     expect(press.preventDefault).not.toHaveBeenCalled();
-  });
-});
-
-describe('claimSidewaysScrub', () => {
-  function svg() {
-    return document.createElementNS(
-      'http://www.w3.org/2000/svg',
-      'svg',
-    ) as SVGSVGElement;
-  }
-
-  it('lets the page keep vertical pan and pinch until the last claim ends', () => {
-    const el = svg();
-    const a = claimSidewaysScrub(el);
-    const b = claimSidewaysScrub(el);
-    expect(el.style.touchAction).toBe('pan-y pinch-zoom');
-    a();
-    expect(el.style.touchAction).toBe('pan-y pinch-zoom');
-    b();
-    expect(el.style.touchAction).toBe('');
-  });
-
-  it('leaves an interactive chart blocking every page gesture', () => {
-    const el = svg();
-    el.style.touchAction = 'none';
-    claimSidewaysScrub(el)();
-    expect(el.style.touchAction).toBe('none');
   });
 });

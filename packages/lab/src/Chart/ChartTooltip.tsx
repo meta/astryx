@@ -15,11 +15,10 @@
 
 import {useState, useCallback, useMemo, useRef, type ReactNode} from 'react';
 import {createPortal} from 'react-dom';
-import {useLayer} from '@astryxdesign/core/Layer';
+import {useLayer, useLayerDismissal} from '@astryxdesign/core/Layer';
 import {useTranslator} from '@astryxdesign/core/i18n';
 import {useChart} from './ChartContext';
 import {
-  claimSidewaysScrub,
   createPointerGestureState,
   pointerGestureHandlers,
   suspendPointerGesture,
@@ -137,6 +136,7 @@ export function ChartTooltip({
   const hoveredCell = cells?.hoveredCell ?? null;
   const setHoveredCell = cells?.setHoveredCell;
   const tooltipCountRef = cells?.tooltipCountRef;
+  const claimScrub = cells?.claimSidewaysScrub;
   const t = useTranslator();
 
   const [hoverState, setHoverState] = useState<{
@@ -149,6 +149,7 @@ export function ChartTooltip({
   const layerContainerRef = useRef<HTMLElement | null>(null);
   const gestureRef = useRef<PointerGestureState>(createPointerGestureState());
   const captureRef = useRef<SVGRectElement | null>(null);
+  const [touchKept, setTouchKept] = useState(false);
 
   const layer = useLayer({mode: 'fixed'});
 
@@ -327,10 +328,20 @@ export function ChartTooltip({
           clear: clearTooltip,
           host: () => captureRef.current,
           isSelected,
+          onKeptChange: setTouchKept,
         },
       ),
     [updateTooltip, clearTooltip, isSelected],
   );
+
+  // A kept touch card joins the shared Escape stack, so one Escape closes
+  // only the topmost layer.
+  useLayerDismissal({
+    isActive: touchKept,
+    onDismiss: gesture.dismiss,
+    getContainer: () =>
+      captureRef.current?.ownerSVGElement?.parentElement ?? null,
+  });
 
   // While mounted, this tooltip's handlers set the chart's hovered cell, so
   // the heatmap's own tracking stands down.
@@ -341,17 +352,21 @@ export function ChartTooltip({
         return;
       }
       tooltipCountRef.current += 1;
-      const releaseScrub = rect.ownerSVGElement
-        ? claimSidewaysScrub(rect.ownerSVGElement)
-        : () => {};
+      const releaseScrub = claimScrub?.() ?? (() => {});
       return () => {
         tooltipCountRef.current -= 1;
         releaseScrub();
         suspendPointerGesture(gestureRef.current);
+        // A heatmap that stays mounted does not own this selection.
+        if (gestureRef.current.kept) {
+          gestureRef.current.kept = false;
+          setHoveredCell?.(() => null);
+          setTouchKept(false);
+        }
         captureRef.current = null;
       };
     },
-    [tooltipCountRef],
+    [tooltipCountRef, claimScrub, setHoveredCell],
   );
 
   const fmtX =

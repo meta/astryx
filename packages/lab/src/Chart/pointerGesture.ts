@@ -4,7 +4,8 @@
  * @file pointerGesture.ts
  * @output The pointer rules that ChartTooltip and ChartHeatmapGL share: a
  *   mouse hovers; touch and pen select from a press, scrub while down, and
- *   keep the selection after lift until it is dismissed; a page keeps one
+ *   keep the selection after lift until it is dismissed; a page keeps one;
+ *   Escape reaches it through the caller's shared layer dismissal
  * @position Used by ChartTooltip's capture rect and ChartHeatmapGL's
  *   standalone hover tracking
  */
@@ -41,6 +42,8 @@ export interface PointerGestureHandlers<E extends GesturePointerEvent> {
   resume(): void;
   /** Removes the page listeners, from a ref callback cleanup. */
   suspend(): void;
+  /** Ends the selection, for the shared Escape stack. */
+  dismiss(): void;
 }
 
 // One kept touch selection per page. The latest selection to be kept wins.
@@ -62,7 +65,9 @@ export function suspendPointerGesture(state: PointerGestureState): void {
  * a touch or pen press and move; `clear` ends the selection. `canStart` can
  * refuse a press, such as one outside the plot. `isSelected` says whether a
  * press lands on the current selection. `host` is the element whose presses
- * the chart handles itself; a press anywhere else dismisses a kept selection.
+ * the chart handles itself; a press anywhere else in its document dismisses a
+ * kept selection. `onKeptChange` reports when a selection becomes kept or
+ * ends, so the caller can join the shared Escape stack while one is kept.
  */
 export function pointerGestureHandlers<E extends GesturePointerEvent>(
   state: PointerGestureState,
@@ -72,48 +77,52 @@ export function pointerGestureHandlers<E extends GesturePointerEvent>(
     host,
     canStart = () => true,
     isSelected = () => false,
+    onKeptChange = () => {},
   }: {
     select: (e: E) => void;
     clear: () => void;
     host: () => Element | null;
     canStart?: (e: E) => boolean;
     isSelected?: (e: E) => boolean;
+    onKeptChange?: (kept: boolean) => void;
   },
 ): PointerGestureHandlers<E> {
   const suspend = () => suspendPointerGesture(state);
 
   const dismiss = () => {
     suspend();
+    const wasKept = state.kept;
     state.kept = false;
     state.active = false;
     state.toggleOnUp = false;
     clear();
+    if (wasKept) {
+      onKeptChange(false);
+    }
   };
 
   const attach = () => {
     if (state.detach) {
       return;
     }
+    const own = host();
+    const doc = own?.ownerDocument ?? document;
+    const view = doc.defaultView ?? window;
+    // The composed path reaches into shadow roots, where the target is
+    // retargeted to the shadow host.
     const onPress = (e: PointerEvent) => {
-      const own = host();
-      if (!own || !(e.target instanceof Node) || !own.contains(e.target)) {
-        dismiss();
-      }
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      const current = host();
+      if (!current || !e.composedPath().includes(current)) {
         dismiss();
       }
     };
     // The card has fixed coordinates, so any scroll leaves it misplaced.
     const onScroll = () => dismiss();
-    document.addEventListener('pointerdown', onPress, true);
-    document.addEventListener('keydown', onKey);
-    window.addEventListener('scroll', onScroll, true);
+    doc.addEventListener('pointerdown', onPress, true);
+    view.addEventListener('scroll', onScroll, true);
     state.detach = () => {
-      document.removeEventListener('pointerdown', onPress, true);
-      document.removeEventListener('keydown', onKey);
-      window.removeEventListener('scroll', onScroll, true);
+      doc.removeEventListener('pointerdown', onPress, true);
+      view.removeEventListener('scroll', onScroll, true);
       state.detach = null;
     };
   };
@@ -125,9 +134,13 @@ export function pointerGestureHandlers<E extends GesturePointerEvent>(
   };
   const keep = () => {
     takePage();
+    const wasKept = state.kept;
     state.kept = true;
     kept = {state, dismiss};
     attach();
+    if (!wasKept) {
+      onKeptChange(true);
+    }
   };
 
   return {
@@ -155,6 +168,7 @@ export function pointerGestureHandlers<E extends GesturePointerEvent>(
         if (state.kept) {
           suspend();
           state.kept = false;
+          onKeptChange(false);
         }
         select(e);
         return;
@@ -195,31 +209,6 @@ export function pointerGestureHandlers<E extends GesturePointerEvent>(
       }
     },
     suspend,
-  };
-}
-
-const panClaims = new WeakMap<SVGSVGElement, number>();
-
-/**
- * Lets a touch drag sideways scrub the chart while vertical swipes and pinch
- * zoom stay with the page. Browsers read touch-action from the svg, not from
- * an SVG shape inside it. An interactive chart's 'none' is left alone. Call
- * from a ref callback; the returned function releases the claim.
- */
-export function claimSidewaysScrub(svg: SVGSVGElement): () => void {
-  if (svg.style.touchAction === 'none') {
-    return () => {};
-  }
-  const claims = panClaims.get(svg) ?? 0;
-  if (claims === 0) {
-    svg.style.touchAction = 'pan-y pinch-zoom';
-  }
-  panClaims.set(svg, claims + 1);
-  return () => {
-    const left = (panClaims.get(svg) ?? 1) - 1;
-    panClaims.set(svg, left);
-    if (left === 0 && svg.style.touchAction === 'pan-y pinch-zoom') {
-      svg.style.touchAction = '';
-    }
+    dismiss,
   };
 }

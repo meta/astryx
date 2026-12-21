@@ -164,6 +164,11 @@ export function Chart({
   const [cellSource, setCellSource] = useState<ChartCellSource | null>(null);
   const [hoveredCell, setHoveredCell] = useState<ChartCellPair | null>(null);
   const tooltipCountRef = useRef(0);
+  const [scrubClaims, setScrubClaims] = useState(0);
+  const claimSidewaysScrub = useCallback(() => {
+    setScrubClaims(n => n + 1);
+    return () => setScrubClaims(n => n - 1);
+  }, []);
   const cellCtx = useMemo<ChartCellContextValue>(
     () => ({
       source: cellSource,
@@ -171,8 +176,9 @@ export function Chart({
       tooltipCountRef,
       setSource: setCellSource,
       setHoveredCell,
+      claimSidewaysScrub,
     }),
-    [cellSource, hoveredCell],
+    [cellSource, hoveredCell, claimSidewaysScrub],
   );
   const [containerWidth, setContainerWidth] = useState(0);
 
@@ -380,7 +386,13 @@ export function Chart({
           aria-label={accessibleLabel}
           width={containerWidth}
           height={height}
-          style={interactive ? {touchAction: 'none'} : undefined}>
+          style={
+            interactive
+              ? {touchAction: 'none'}
+              : scrubClaims > 0
+                ? {touchAction: 'pan-y pinch-zoom'}
+                : undefined
+          }>
           <defs>
             <clipPath id="astryx-chart-plot">
               <rect x={0} y={0} width={innerWidth} height={innerHeight} />

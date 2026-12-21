@@ -8,7 +8,8 @@
  * @position Child of Chart; manages its own y band scale for rows
  */
 
-import {useRef, useEffect, useMemo, useCallback} from 'react';
+import {useRef, useEffect, useMemo, useCallback, useState} from 'react';
+import {useLayerDismissal} from '@astryxdesign/core/Layer';
 import {scaleBand, type ScaleBand} from 'd3-scale';
 import {useChart} from './ChartContext';
 import {
@@ -18,7 +19,6 @@ import {
   type ChartCellSource,
 } from './ChartCellContext';
 import {
-  claimSidewaysScrub,
   createPointerGestureState,
   pointerGestureHandlers,
   type PointerGestureState,
@@ -124,10 +124,14 @@ export function ChartHeatmapGL({
   const setCellSource = cells?.setSource;
   const setHoveredCell = cells?.setHoveredCell;
   const tooltipCountRef = cells?.tooltipCountRef;
+  const claimScrub = cells?.claimSidewaysScrub;
   // A touch or pen gesture outlives a data or layout change, which attaches
   // the marker again; ChartTooltip keeps its gesture the same way.
   const gestureRef = useRef<PointerGestureState>(createPointerGestureState());
   const selectedRef = useRef<ChartCellPair | null>(null);
+  const [touchKept, setTouchKept] = useState(false);
+  const dismissRef = useRef<() => void>(() => {});
+  const markerHostRef = useRef<HTMLElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const glRef = useRef<WebGLRenderingContext | null>(null);
   const programRef = useRef<WebGLProgram | null>(null);
@@ -264,6 +268,7 @@ export function ChartHeatmapGL({
         select: hover,
         clear,
         host: () => svg,
+        onKeptChange: setTouchKept,
         isSelected: e => {
           const cell = cellUnder(e);
           return (
@@ -308,7 +313,9 @@ export function ChartHeatmapGL({
       svg.addEventListener('pointercancel', onCancel);
       svg.addEventListener('pointerleave', onLeave);
       gesture.resume();
-      const releaseScrub = claimSidewaysScrub(svg);
+      dismissRef.current = gesture.dismiss;
+      markerHostRef.current = svg.parentElement;
+      const releaseScrub = claimScrub?.() ?? (() => {});
       return () => {
         releaseScrub();
         gesture.suspend();
@@ -321,8 +328,23 @@ export function ChartHeatmapGL({
         markerRef.current = null;
       };
     },
-    [setCellSource, setHoveredCell, tooltipCountRef, cellSource, width, height],
+    [
+      setCellSource,
+      setHoveredCell,
+      tooltipCountRef,
+      claimScrub,
+      cellSource,
+      width,
+      height,
+    ],
   );
+
+  // A kept touch tint without a tooltip joins the shared Escape stack.
+  useLayerDismissal({
+    isActive: touchKept,
+    onDismiss: () => dismissRef.current(),
+    getContainer: () => markerHostRef.current,
+  });
 
   // Mount canvas
   useEffect(() => {
