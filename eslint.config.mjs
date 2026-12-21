@@ -82,19 +82,6 @@ const privateAttributeBaseline = JSON.parse(
   ),
 );
 
-// Record ids, claim ids, pull request and issue references, date stamps, and
-// quote blocks in source comments that predate
-// `@astryx/no-comment-provenance`, by repo-relative file, once per site. The
-// list only shrinks.
-const commentProvenanceBaseline = JSON.parse(
-  readFileSync(
-    path.join(
-      import.meta.dirname,
-      'internal/eslint-plugin-astryx/no-comment-provenance.baseline.json',
-    ),
-    'utf8',
-  ),
-);
 
 // The internal plugin is plain untyped JS (kept out of the lint/type surface),
 // so its inferred shape doesn't satisfy ESLint's strict `Plugin` type. One
@@ -1095,10 +1082,8 @@ export default defineConfig(
   // A source comment explains a reason, a constraint, or a quirk. It does not
   // cite a record, a claim, a pull request, an issue, or a date, and it does
   // not quote requirement text: the record links the code, and
-  // `pnpm specs:for <path>` finds it. The sites that predate this block are
-  // listed in the baseline, once per site, and that many stay allowed until
-  // they are removed; one more is reported (an error in strict mode, so a pull
-  // request that adds one fails lint, while main stays green).
+  // `pnpm specs:for <path>` finds it. Every site is reported (an error in
+  // strict mode).
   {
     files: commentProvenanceScope.files,
     ignores: commentProvenanceScope.ignores,
@@ -1106,10 +1091,7 @@ export default defineConfig(
       '@astryx': astryxEslintPlugin,
     },
     rules: {
-      '@astryx/no-comment-provenance': [
-        reactSeverity,
-        {baseline: commentProvenanceBaseline, root: import.meta.dirname},
-      ],
+      '@astryx/no-comment-provenance': reactSeverity,
     },
   },
   // React Native packages. Their .js and .cjs files (the command line, the
