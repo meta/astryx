@@ -97,6 +97,8 @@ rung, so a caller whose content owns its own edges can ask for a flush surface.
   context menu's `open(at)` (`spec:AST-107` FR8) ships.
 - AR4 gap: a Popover shown as a sheet returns focus through BottomSheet's own
   return (`spec:AST-116` FR16 gap).
+- PR6 gap: a Popover with a render-function trigger mounts the closed sheet at
+  render, so its module loads with no intent.
 
 ## Ownership boundary
 

@@ -606,7 +606,8 @@ function resolveCustomTriggerMenuName(
 /**
  * On a compact touch screen, a first tap opens the sheet, so the sheet loads
  * once the page has loaded and gone idle after mount, and that tap does not
- * wait for it. A failed idle load is silent: the next intent asks again.
+ * wait for it. Popover keeps the same function: one shared helper needs an
+ * owner decision. A failed idle load is silent: the next intent asks again.
  * @returns a function that cancels the idle load
  */
 function startSheetLoadWhenIdle(startSheetLoad: () => void): () => void {
@@ -690,8 +691,9 @@ function DropdownMenuBottomSheet({
     (string | undefined)[]
   >(isOpen, emptyTitles);
   // The sheet and its rows load at the trigger's first intent: a mouse or pen
-  // entering it, any pointer down, focus, or an open. Before that, nothing of
-  // the sheet renders or loads. The rows' preload says whether they loaded;
+  // entering it, any pointer down, focus, or an open. On a compact touch
+  // screen they also load once the page has loaded and gone idle. Before
+  // either, nothing of the sheet renders or loads. The rows' preload says whether they loaded;
   // after a failure the first open loads them.
   const [hasSheetIntent, setHasSheetIntent] = useState(false);
   if (isOpen && !hasSheetIntent) {

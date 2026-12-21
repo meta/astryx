@@ -62,10 +62,11 @@ export type ActionListPreload =
 
 /**
  * Starts loading the action list; DropdownMenu calls it at its trigger's
- * first intent, and ContextMenu at rest. Its result says whether the list loaded: a failure (a dropped
- * connection) is that result, with the loader's error, and never a rejection.
- * The failed load is not kept, so the first open asks the module loader
- * again, and a load that fails there shows no rows.
+ * first intent, and ContextMenu at rest. Its result says whether the list
+ * loaded: a failure (a dropped connection) is that result, with the loader's
+ * error, and never a rejection. The failed load is not kept, so the first
+ * open asks the module loader again, and a load that fails there shows no
+ * rows.
  */
 export async function preloadMenuBottomSheetActionList(): Promise<ActionListPreload> {
   try {
