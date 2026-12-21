@@ -29,6 +29,7 @@ const page = (content: ReactNode) => (
 );
 
 function fingerDown(target: Element): void {
+  pressedTarget = target;
   target.dispatchEvent(
     Object.assign(new MouseEvent('pointerdown', {bubbles: true, button: 0}), {
       pointerType: 'touch',
@@ -39,6 +40,7 @@ function fingerDown(target: Element): void {
 }
 
 function fingerUp(target: Element): void {
+  pressedTarget = null;
   target.dispatchEvent(
     Object.assign(new MouseEvent('pointerup', {bubbles: true, button: 0}), {
       pointerType: 'touch',
@@ -49,9 +51,27 @@ function fingerUp(target: Element): void {
 }
 
 let root: Root | null = null;
+// Roots a case mounts beside `root`, and the finger a case left down. Each
+// case releases them here, also when an assertion fails before its cleanup.
+const helperRoots: Root[] = [];
+let pressedTarget: Element | null = null;
+
+function helperRoot(container: Element): Root {
+  const helper = createRoot(container);
+  helperRoots.push(helper);
+  return helper;
+}
 
 afterEach(() => {
-  act(() => root?.unmount());
+  if (pressedTarget != null) {
+    fingerUp(pressedTarget);
+  }
+  act(() => {
+    root?.unmount();
+    for (const helper of helperRoots.splice(0)) {
+      helper.unmount();
+    }
+  });
   root = null;
   vi.restoreAllMocks();
   document.body.replaceChildren();
@@ -139,7 +159,7 @@ describe('press feedback on a root with no hydrated element around the surface',
     // A hydrated surface elsewhere keeps the controller installed.
     const other = document.createElement('div');
     document.body.append(other);
-    const otherRoot = createRoot(other);
+    const otherRoot = helperRoot(other);
     act(() => otherRoot.render(<Button label="Menu" onClick={() => {}} />));
     const container = document.createElement('div');
     container.innerHTML = renderToString(tree(<Late />));
@@ -158,13 +178,12 @@ describe('press feedback on a root with no hydrated element around the surface',
       'If a React upgrade broke this, update isAwaitingHydration in utils/pressFeedback.ts',
     ).not.toHaveAttribute(PRESSED_ATTRIBUTE);
     fingerUp(save);
-    act(() => otherRoot.unmount());
   });
 
   it('paints no surface in a root that has not hydrated yet', async () => {
     const other = document.createElement('div');
     document.body.append(other);
-    const otherRoot = createRoot(other);
+    const otherRoot = helperRoot(other);
     act(() => otherRoot.render(<Button label="Menu" onClick={() => {}} />));
     const container = document.createElement('div');
     const early = <Button label="Early" onClick={() => {}} />;
@@ -184,13 +203,12 @@ describe('press feedback on a root with no hydrated element around the surface',
     fingerDown(button);
     expect(button).toHaveAttribute(PRESSED_ATTRIBUTE, 'on');
     fingerUp(button);
-    act(() => otherRoot.unmount());
   });
 
   it('paints markup that is not React-rendered inside a live React tree', () => {
     const container = document.createElement('div');
     document.body.append(container);
-    const live = createRoot(container);
+    const live = helperRoot(container);
     let host: HTMLDivElement | null = null;
     act(() =>
       live.render(
@@ -223,13 +241,12 @@ describe('press feedback on a root with no hydrated element around the surface',
       expect(button).toHaveAttribute(PRESSED_ATTRIBUTE, 'on');
       fingerUp(button);
     }
-    act(() => live.unmount());
   });
 
   it('paints a surface in an unmounted root nested inside a live React tree', () => {
     const container = document.createElement('div');
     document.body.append(container);
-    const outer = createRoot(container);
+    const outer = helperRoot(container);
     let holder: HTMLDivElement | null = null;
     act(() =>
       outer.render(
@@ -252,14 +269,45 @@ describe('press feedback on a root with no hydrated element around the surface',
     fingerDown(button);
     expect(button).toHaveAttribute(PRESSED_ATTRIBUTE, 'on');
     fingerUp(button);
-    act(() => outer.unmount());
+  });
+
+  it('paints no surface in a document root before its shell hydrates', async () => {
+    // A root outside the page keeps the controller installed.
+    act(() =>
+      helperRoot(document.createElement('div')).render(
+        <Button label="Menu" onClick={() => {}} />,
+      ),
+    );
+    const early = <Button label="Early" onClick={() => {}} />;
+    document.body.innerHTML = renderToString(early);
+    const button = document.body.querySelector('button')!;
+    await act(async () => {
+      // React hydrates the document after this callback; the press lands
+      // first.
+      root = hydrateRoot(
+        document,
+        <html>
+          <head />
+          <body>{early}</body>
+        </html>,
+      );
+      fingerDown(button);
+      expect(
+        button,
+        'If a React upgrade broke this, update isAwaitingHydration in utils/pressFeedback.ts',
+      ).not.toHaveAttribute(PRESSED_ATTRIBUTE);
+      fingerUp(button);
+    });
+    fingerDown(button);
+    expect(button).toHaveAttribute(PRESSED_ATTRIBUTE, 'on');
+    fingerUp(button);
   });
 
   it('paints a surface placed in a container whose root has unmounted', () => {
     // An installed controller, then a root that renders and unmounts.
     const other = document.createElement('div');
     document.body.append(other);
-    const otherRoot = createRoot(other);
+    const otherRoot = helperRoot(other);
     act(() => otherRoot.render(<Button label="Menu" onClick={() => {}} />));
     const container = document.createElement('div');
     document.body.append(container);
@@ -272,6 +320,5 @@ describe('press feedback on a root with no hydrated element around the surface',
     fingerDown(button);
     expect(button).toHaveAttribute(PRESSED_ATTRIBUTE, 'on');
     fingerUp(button);
-    act(() => otherRoot.unmount());
   });
 });

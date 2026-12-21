@@ -460,11 +460,12 @@ function isAwaitingHydration(element: Element): boolean {
   if (reactValueOf(element, REACT_PROPS_KEY) != null) {
     return false;
   }
-  let child: Element = element;
+  // parentNode, not parentElement: a root can hydrate the document itself.
+  let child: Node = element;
   for (
-    let ancestor = element.parentElement;
+    let ancestor: Node | null = element.parentNode;
     ancestor != null;
-    ancestor = ancestor.parentElement
+    ancestor = ancestor.parentNode
   ) {
     if (reactKeyOf(ancestor, REACT_CONTAINER_KEY) != null) {
       const rootFiber = reactValueOf(ancestor, REACT_CONTAINER_KEY);
