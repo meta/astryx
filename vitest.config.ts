@@ -58,7 +58,7 @@ export default defineConfig({
               dev: true,
               enableDebugDataProp: false,
               // StyleX's runtime injection, plus each rule its dev runtime drops
-              // under a prelude with more than one condition (StyleX 0.19.0).
+              // under an at-rule it keys by the prelude alone (StyleX 0.19.2).
               runtimeInjection: path.join(
                 rootDir,
                 'internal/test-utils/src/stylexInject.ts',

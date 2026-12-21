@@ -37,13 +37,30 @@
 // as React Native reports the window (ReactContext.onExtraWindowCreate, after each dialog's show), so a Modal with no stack
 // inside it (a dialog, a sheet, a palette) answers Escape the same way.
 //
+// The activity's main window has no dialog key handling, so there Escape did nothing on a stack screen while Back went up
+// a level (API 36, a hardware keyboard: a catalog page in the app's main window). `MainWindowEscape`, one per activity,
+// answers Escape from the activity's own onKeyDown / onKeyUp (AstryxReactActivity calls it), so it hears only an Escape
+// no view handled, and an activity subclass whose own onKeyDown handles Escape before calling super keeps it (one that
+// calls super first gets this handling). Its outcome is the
+// dialog's: the DOWN is consumed and the UP goes to the activity's dispatcher once, or first hides the software keyboard.
+// It takes the press only when something in the app answers it: the software keyboard shows, or JavaScript last said it
+// can consume a back press at the root (a navigator that can go back, a back consumer such as an open menu, or any
+// BackHandler listener, which may still decline: then nothing happens, see EscapeDefaultGate). The
+// activity's dispatcher alone cannot say so: below Android 12, and before JavaScript's first word, the root gate's
+// callback stays on so that Back reaches JavaScript, which then moves the app to the background. With neither, Escape
+// stays unhandled, as before. While it dispatches, `isDispatching` is true, so the activity's back callback knows the
+// press is Escape's: `EscapeDefaultGate` then drops React Native's default back (JavaScript took none of the press) for
+// that press only, until the press is finished, and a later BackHandler.exitApp() still leaves.
+//
 // Main thread only. Process-wide state: `adopted`, the dialogs adopted (weak keys) — platform/scripts/host-state.json.
 package org.astryx.platform
 
 import android.app.Dialog
 import android.os.SystemClock
+import android.util.Log
 import android.view.KeyEvent
 import android.view.View
+import androidx.activity.ComponentActivity
 import androidx.activity.ComponentDialog
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.OnBackPressedDispatcher
@@ -90,6 +107,90 @@ internal object AstryxDialogBack {
         imeShown || (imeHiddenAt != null && imeHiddenAt >= downTime) -> KeyOutcome.CONSUMED
         else -> KeyOutcome.DISPATCHER
       }
+
+  /**
+   * An escape key the activity's main window left unhandled (JVM-tested). Its DOWN is consumed when something answers
+   * the press ([imeShown], or [canConsumeBack]: JavaScript last said it can consume a back press at the root), else
+   * passed. Its UP is ours only for the press whose DOWN we consumed ([pressDown], that DOWN's down time), and then has
+   * the dialog's escape outcome: HIDE_IME, DISPATCHER, or CONSUMED for a press the dispatcher already answered.
+   */
+  fun mainWindowOutcome(isUp: Boolean, downTime: Long, pressDown: Long?, imeShown: Boolean, canConsumeBack: Boolean, handledAt: Long?): KeyOutcome =
+      when {
+        !isUp -> if (imeShown || canConsumeBack) KeyOutcome.CONSUMED else KeyOutcome.PASS
+        pressDown != downTime -> KeyOutcome.PASS
+        else -> outcome(isBackKey = true, isUp = true, downTime = downTime, handledAt = handledAt, imeShown = imeShown, isEscape = true)
+      }
+
+  /**
+   * Escape in [activity]'s main window, called from its onKeyDown / onKeyUp (after every view). [canConsumeBack]:
+   * whether JavaScript last said it can consume a back press at the root. One per activity; main thread.
+   */
+  internal class MainWindowEscape(private val activity: ComponentActivity, private val canConsumeBack: () -> Boolean) {
+    /** The down time of the escape press whose DOWN this window consumed, until its UP. */
+    private var pressDown: Long? = null
+
+    /** True only while this window hands one Escape press to the activity's dispatcher. */
+    var isDispatching: Boolean = false
+      private set
+
+    /** Answers [event] when it is an escape key this window takes; false for every other key. */
+    fun onKey(event: KeyEvent): Boolean {
+      if (event.keyCode != KeyEvent.KEYCODE_ESCAPE) return false
+      val isUp = event.action == KeyEvent.ACTION_UP
+      val result = mainWindowOutcome(isUp, event.downTime, pressDown, imeShown(activity.window?.peekDecorView()), canConsumeBack(), AstryxBackOrder.handledAt())
+      if (!isUp && event.repeatCount == 0) pressDown = if (result == KeyOutcome.CONSUMED) event.downTime else null
+      if (isUp && result != KeyOutcome.PASS) pressDown = null
+      if (event.repeatCount == 0) Log.d(TAG, "main window escape ${if (isUp) "up" else "down"}: $result")
+      return when (result) {
+        KeyOutcome.CONSUMED -> true
+        KeyOutcome.DISPATCHER -> {
+          // JavaScript can have withdrawn its word since the DOWN (its stack popped by a touch): then nothing answers.
+          val dispatcher = activity.onBackPressedDispatcher
+          if (canConsumeBack() && dispatcher.hasEnabledCallbacks()) {
+            isDispatching = true
+            try {
+              dispatcher.onBackPressed()
+            } finally {
+              isDispatching = false
+            }
+          }
+          true
+        }
+        KeyOutcome.HIDE_IME -> {
+          AstryxImeBack.hideIfVisible(activity.window)
+          true
+        }
+        KeyOutcome.ACTIVITY,
+        KeyOutcome.PASS -> false
+      }
+    }
+  }
+
+  /**
+   * React Native's default back for the main window's Escape press (JVM-tested). React Native calls the default when
+   * JavaScript took none of a press, and also for BackHandler.exitApp(), with nothing to tell them apart; so the default
+   * is dropped only while an Escape press is unfinished. The activity starts each press it hands on, and finishes it
+   * behind the path a default for that press takes (JavaScript's queue, the native modules queue, then the UI thread).
+   */
+  internal class EscapeDefaultGate {
+    private var lastPress = 0L
+    private var escapePress: Long? = null
+
+    /** A back press handed on; returns its id. */
+    fun pressStarted(isEscape: Boolean): Long {
+      lastPress += 1
+      escapePress = if (isEscape) lastPress else null
+      return lastPress
+    }
+
+    /** Press [id] is finished: a later default is not its own. */
+    fun pressFinished(id: Long) {
+      if (escapePress == id) escapePress = null
+    }
+
+    /** Whether the default arriving now answers an unfinished Escape press (it is then dropped, once). */
+    fun dropDefault(): Boolean = (escapePress != null).also { escapePress = null }
+  }
 
   /** Whether the software keyboard shows in [view]'s window (its root insets: a nested view's own may be consumed). */
   private fun imeShown(view: View?): Boolean =

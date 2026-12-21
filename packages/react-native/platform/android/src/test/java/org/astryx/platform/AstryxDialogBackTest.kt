@@ -5,6 +5,7 @@ package org.astryx.platform
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.OnBackPressedDispatcher
 import org.astryx.platform.AstryxDialogBack.KeyOutcome
+import org.astryx.platform.app.RootBackGate
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -81,6 +82,75 @@ class AstryxDialogBackTest {
     assertEquals(KeyOutcome.DISPATCHER, AstryxDialogBack.outcome(isBackKey = true, isUp = true, downTime = 1000, handledAt = null, imeHiddenAt = 1003, isEscape = true))
     // A press the dispatcher already answered stays consumed.
     assertEquals(KeyOutcome.CONSUMED, AstryxDialogBack.outcome(isBackKey = true, isUp = true, downTime = 1000, handledAt = 1040, imeShown = true, isEscape = true))
+  }
+
+  // The activity's main window: an Escape no view handled is the same press as Back when something answers it, once.
+  private fun main(isUp: Boolean, pressDown: Long? = 1000, imeShown: Boolean = false, canConsumeBack: Boolean = true, handledAt: Long? = null) =
+      AstryxDialogBack.mainWindowOutcome(isUp, downTime = 1000, pressDown = pressDown, imeShown = imeShown, canConsumeBack = canConsumeBack, handledAt = handledAt)
+
+  @Test
+  fun anUnhandledEscapeInTheMainWindowIsOnePressToTheActivitysDispatcher() {
+    // The DOWN is consumed (the press is answered on the UP), and the UP of that press goes to the dispatcher.
+    assertEquals(KeyOutcome.CONSUMED, main(isUp = false, pressDown = null))
+    assertEquals(KeyOutcome.DISPATCHER, main(isUp = true))
+    // With the software keyboard up, the UP hides it and goes no further (the next Escape goes back).
+    assertEquals(KeyOutcome.CONSUMED, main(isUp = false, pressDown = null, imeShown = true, canConsumeBack = false))
+    assertEquals(KeyOutcome.HIDE_IME, main(isUp = true, imeShown = true))
+    // A press the dispatcher already answered stays consumed.
+    assertEquals(KeyOutcome.CONSUMED, main(isUp = true, handledAt = 1040))
+  }
+
+  @Test
+  fun anEscapeNothingAnswersInTheMainWindowStaysUnhandled() {
+    // At the root (JavaScript said nothing takes back, or said nothing yet) and no keyboard, Escape is not taken: it never
+    // leaves the app as Back does, also where the root gate's callback stays on (below Android 12).
+    assertEquals(KeyOutcome.PASS, main(isUp = false, pressDown = null, canConsumeBack = false))
+    // An UP whose DOWN this window did not consume (a field took it, or it went to another window) is not ours.
+    assertEquals(KeyOutcome.PASS, main(isUp = true, pressDown = null))
+    assertEquals(KeyOutcome.PASS, main(isUp = true, pressDown = 900))
+  }
+
+  // The main window's Escape follows JavaScript's word, not the root gate's callback: below Android 12, and before
+  // JavaScript's first word, that callback stays on (Back then reaches JavaScript, which moves the app to the background),
+  // and Escape at the root must not.
+  @Test
+  fun atTheRootEscapeIsLeftAloneBelowAndroid12AndBeforeJavaScriptsFirstWord() {
+    for (sdk in listOf(24, 30)) {
+      for (word in listOf(null, false)) {
+        assertEquals("the gate stays on, API $sdk, word $word", true, RootBackGate.enabled(word, sdk))
+        assertEquals("Escape is not taken, API $sdk, word $word", KeyOutcome.PASS, main(isUp = false, pressDown = null, canConsumeBack = word == true))
+      }
+    }
+    // Before JavaScript's first word on any version: the gate is on, Escape is left alone.
+    assertEquals(true, RootBackGate.enabled(null, sdk = 36))
+    assertEquals(KeyOutcome.PASS, main(isUp = false, pressDown = null, canConsumeBack = false))
+    // Once JavaScript says something takes back (a screen that can go back, an open menu), Escape is that press.
+    assertEquals(KeyOutcome.CONSUMED, main(isUp = false, pressDown = null, canConsumeBack = true))
+    assertEquals(KeyOutcome.DISPATCHER, main(isUp = true, canConsumeBack = true))
+  }
+
+  // React Native's default back is dropped only for an unfinished Escape press: a later BackHandler.exitApp() (the same
+  // default, with no press attached) still leaves.
+  @Test
+  fun theDefaultIsDroppedOnlyForAnUnfinishedEscapePress() {
+    val gate = AstryxDialogBack.EscapeDefaultGate()
+    // JavaScript takes the Escape press (no default), the press finishes, then the app calls exitApp(): it exits.
+    gate.pressFinished(gate.pressStarted(isEscape = true))
+    assertEquals("exitApp after a taken Escape press", false, gate.dropDefault())
+    // JavaScript declines the Escape press: its default arrives before the press finishes and is dropped, once.
+    val declined = gate.pressStarted(isEscape = true)
+    assertEquals("the declined Escape press's default", true, gate.dropDefault())
+    assertEquals("only once", false, gate.dropDefault())
+    gate.pressFinished(declined)
+    // Back (not Escape) keeps its default.
+    val back = gate.pressStarted(isEscape = false)
+    assertEquals("Back's default", false, gate.dropDefault())
+    gate.pressFinished(back)
+    // An earlier press finishing does not clear a later Escape press.
+    val first = gate.pressStarted(isEscape = false)
+    gate.pressStarted(isEscape = true)
+    gate.pressFinished(first)
+    assertEquals("the later Escape press is still unfinished", true, gate.dropDefault())
   }
 
   // When React Native's own dialog callback answers (an app Modal whose stack is at its root, or a namespaced
