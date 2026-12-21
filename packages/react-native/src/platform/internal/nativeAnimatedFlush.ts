@@ -9,7 +9,7 @@
  * On Android without the C++ native animated backend, React Native 0.88 queues native operations, a value read
  * included (src/private/animated/NativeAnimatedHelper.js). It sends the queue when an animated view renders, when a
  * native animation starts or stops, or when code sets a native value. A value read or a listener alone sends nothing.
- * A zero-length native animation on a kept value starts that boundary. Elsewhere React Native sends the queue itself,
+ * So the helper starts a zero-length native animation on a kept value. Elsewhere React Native sends the queue itself,
  * and the extra animation has no visible effect.
  */
 import {Animated} from 'react-native';
