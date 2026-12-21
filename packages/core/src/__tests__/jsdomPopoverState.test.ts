@@ -47,7 +47,7 @@ describe('jsdom popover state', () => {
     expect(element.matches(':popover-open')).toBe(false);
   });
 
-  it('hides a shown popover that moves or leaves the document, as a browser does', () => {
+  it('hides a shown popover that appendChild moves or remove() takes out of the document', () => {
     const first = document.createElement('section');
     const second = document.createElement('section');
     document.body.append(first, second);
@@ -69,7 +69,7 @@ describe('jsdom popover state', () => {
     expect(removed.matches(':popover-open')).toBe(false);
   });
 
-  it('finds only shown popovers by query, closest, and in a compound selector', () => {
+  it('finds only shown popovers by query, closest, in a compound selector, and in a shadow root', () => {
     const layer = popover('layer');
     const nested = popover('nested', layer);
     const closed = popover('closed', layer);
@@ -88,9 +88,11 @@ describe('jsdom popover state', () => {
     expect(item.closest(':popover-open')).toBe(nested);
     expect(closed.matches(':not(:popover-open)')).toBe(true);
 
-    const fragment = document.createDocumentFragment();
-    const detached = popover('detached', fragment);
-    detached.showPopover();
-    expect(fragment.querySelector(':popover-open')).toBe(detached);
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const shadow = host.attachShadow({mode: 'open'});
+    const inShadow = popover('in-shadow', shadow);
+    inShadow.showPopover();
+    expect(shadow.querySelector(':popover-open')).toBe(inShadow);
   });
 });

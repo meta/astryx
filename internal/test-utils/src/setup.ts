@@ -108,9 +108,13 @@ if (typeof window !== 'undefined' && !window.matchMedia) {
 }
 
 // Popover API stand-in. jsdom has no popover state, so `showPopover()` and
-// `hidePopover()` record it in a test-only attribute, and the selector
-// methods read `:popover-open` as that attribute. A shown popover then
-// matches `:popover-open` until it is hidden, as in a browser.
+// `hidePopover()` record it in a test-only attribute, and `matches`,
+// `closest`, `querySelector` and `querySelectorAll` read `:popover-open` as
+// that attribute. A shown popover then matches `:popover-open` until it is
+// hidden. The stand-in does not check what a browser checks before it shows
+// a popover (a `popover` attribute, a connected element), and it does not
+// close other `auto` popovers or a popover whose `popover` attribute is
+// removed.
 const POPOVER_OPEN_ATTRIBUTE = 'data-jsdom-popover-open';
 const POPOVER_OPEN_PSEUDO_CLASS = /:popover-open(?![\w-])/g;
 
@@ -142,8 +146,12 @@ if (typeof HTMLElement.prototype.showPopover === 'undefined') {
   };
 
   // A browser hides a shown popover when it leaves the document, also when
-  // it moves to another parent. The stand-in clears the state the same way
-  // for the DOM methods that React and Core use to move or remove nodes.
+  // it moves to another parent. The stand-in clears the state when
+  // `appendChild`, `insertBefore`, `removeChild`, `replaceChild` or
+  // `Element.remove` moves or removes the popover or its ancestor. Other
+  // methods (`append`, `before`, `replaceWith`, `replaceChildren`,
+  // `textContent`, `innerHTML`) keep the state, and so does a popover in a
+  // moved host's shadow root.
   const hideLeavingPopovers = (node: Node | null) => {
     if (!(node instanceof Element) || !node.isConnected) {
       return;
