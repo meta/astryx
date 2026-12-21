@@ -453,7 +453,6 @@ export function ChatMessageList({
   const ownScrollAt = React.useRef<number | null>(null);
   const onBlurInside = React.useCallback(() => {
     focusInside.current = false;
-    focusEnteredWhileScrolling.current = false;
     focusedKey.current = null;
   }, []);
   const reportScroll = layout?.reportScroll;
@@ -531,17 +530,12 @@ export function ChatMessageList({
     [isNewestKey, newestRowInView],
   );
   const lastScroll = React.useRef<NativeScrollEvent | null>(null);
-  const focusEnteredWhileScrolling = React.useRef(false);
   // The scroll that brings the focused row into view can come just before the focus event. That scroll is judged
   // here, also on a move between rows (each blur comes first). Android's focus reveal makes such a scroll. While the
   // list's own scroll to the end is in flight, its own events close it.
   const onFocusInside = React.useCallback(() => {
     const entering = !focusInside.current;
     focusInside.current = true;
-    // During the reader's drag or fling, the judgment waits for that scroll to rest.
-    if (entering && userScrolling.current) {
-      focusEnteredWhileScrolling.current = true;
-    }
     const last = lastScroll.current;
     if (
       entering &&
@@ -616,15 +610,17 @@ export function ChatMessageList({
       updateVisibleHeight,
     ],
   );
-  // "At the latest" where the reader's drag or fling rests. Keyboard focus that entered an older row during it is
-  // judged here, by the focus scroll's rule.
+  // "At the latest" where the reader's drag or fling rests. With keyboard focus on an older row (it entered before or
+  // during that scroll), only the very end counts, as for a focus scroll.
   const readerScrollAtLatest = React.useCallback(
     (event: NativeScrollEvent): boolean => {
-      const focused = focusEnteredWhileScrolling.current && focusInside.current;
-      focusEnteredWhileScrolling.current = false;
-      return focused ? focusScrollAtLatest(event) : isAtEnd(event);
+      const olderRow =
+        focusInside.current &&
+        focusedKey.current !== null &&
+        !isNewestKey(focusedKey.current);
+      return olderRow ? isAtEnd(event, 1) : isAtEnd(event);
     },
-    [focusScrollAtLatest],
+    [isNewestKey],
   );
   const onScrollEnd = React.useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -819,7 +815,9 @@ export function ChatMessageList({
       pinToEndNextFrame();
     }
   };
+  // The layout's button: the list's own scroll to the end, so its scroll events judge nothing.
   const scrollToLatest = React.useCallback(() => {
+    ownScrollAt.current = Date.now();
     listScrollToEnd({animated});
     setAtLatest(true);
   }, [animated, listScrollToEnd, setAtLatest]);

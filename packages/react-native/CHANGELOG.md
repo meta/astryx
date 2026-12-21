@@ -3,13 +3,14 @@
 ## Unreleased
 
 - **`ChatMessageList`: a focus scroll that leaves an older row short of the end stops following, so a re-measure no
-  longer hides that row.** A focus scroll that brought an older row into view near the end left the list counted at
-  the latest (within its 24-point distance), so the list's next pin took the row back under the header, and the next
-  focus change scrolled it out again: the thread moved when a message menu closed. With the focus on a row that is not
-  the newest, only the very end is at the latest now, as a keyboard walk up the thread stops following, and the focus
-  scroll just before the focus enters the list counts, and focus that enters during a drag or fling is judged when that
-  scroll rests. The scroll-to-latest button shows as soon as the focus enters an older row short of the end. With the
-  list at the very end, it keeps following. Focus on the newest row still turns following on. No app change is needed.
+  longer hides that row.** A focus scroll that brought an older row into view near the end left the list counted at the
+  latest (within its 24-point distance), so the list's next pin took the row back under the header, and the next focus
+  change scrolled it out again: the thread moved when a message menu closed. With the focus on a row that is not the
+  newest, only the very end is at the latest now, as a keyboard walk up the thread stops following, and the focus scroll
+  just before the focus enters the list counts; a drag or fling with the focus on an older row rests at the latest only
+  at the very end too. The scroll-to-latest button shows as soon as the focus enters an older row short of the end. With
+  the list at the very end, it keeps following. Focus on the newest row still turns following on. No app change is
+  needed.
 - **Android: the drawn tab bar settles shown or away when a scroll comes to rest part-way.** With `minimize`, the bar
   (and a bottom accessory above it, such as a mini player) slides with the content's scroll. A scroll that is not a
   drag (the keyboard focus revealing a control, a programmatic scroll) moved it too and could stop with the bar half

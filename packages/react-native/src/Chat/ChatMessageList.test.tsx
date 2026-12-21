@@ -845,6 +845,262 @@ describe('ChatMessageList', () => {
     }
   });
 
+  it("the layout's scroll-to-latest button with keyboard focus on an older row: its own scroll reports nothing on the way", () => {
+    const scrolls: boolean[] = [];
+    let handle: ChatListHandle | null = null;
+    const layout: ChatLayoutValue = {
+      density: 'balanced',
+      registerList: h => {
+        handle = h;
+      },
+      reportScroll: atLatest => scrolls.push(atLatest),
+      reportAdded: () => undefined,
+    };
+    const {tree, list} = mountList(
+      <ChatLayoutContext.Provider value={layout}>
+        <ChatMessageList>
+          {['a', 'b', 'c'].map((text, i) => (
+            <Row key={i} id={String(i)} text={text} />
+          ))}
+        </ChatMessageList>
+      </ChatLayoutContext.Provider>,
+    );
+    reveal(list);
+    ownScroll(list(), 500);
+    drag(list(), 200);
+    focusCell(tree, 0);
+    act(() => list().props.onFocus({nativeEvent: {}}));
+    scrolls.length = 0;
+    act(() => handle!.scrollToLatest());
+    ownScroll(list(), 350);
+    ownScroll(list(), 500);
+    expect(scrolls).toEqual([true]);
+  });
+
+  // The focus × scroll case table (the pull request's description lists the same cells): what starts the scroll, when
+  // keyboard focus lands (before it starts, while it moves, after it rests), on the newest or an older row. Each cell
+  // ends with a 76 pt re-measure: a pin means the list is still following.
+  type FocusRow = 'newest' | 'older';
+  const FOCUS_CELLS: ReadonlyArray<{
+    scroll: string;
+    when: string;
+    following: Record<FocusRow, boolean>;
+    play: (s: FocusMatrix, row: FocusRow) => void;
+  }> = [
+    {
+      scroll: 'own follow (an append)',
+      when: 'before',
+      following: {newest: true, older: true},
+      play: (s, row) => {
+        s.focus(row);
+        s.append();
+        s.frame(550, 1100);
+        s.frame(600, 1100);
+      },
+    },
+    {
+      scroll: 'own follow (an append)',
+      when: 'during',
+      following: {newest: true, older: true},
+      play: (s, row) => {
+        s.append();
+        s.focus(row);
+        s.frame(550, 1100);
+        s.frame(600, 1100);
+      },
+    },
+    {
+      scroll: 'own follow (an append)',
+      when: 'after',
+      following: {newest: true, older: true},
+      play: (s, row) => {
+        s.append();
+        s.frame(550, 1100);
+        s.frame(600, 1100);
+        s.focus(row);
+      },
+    },
+    {
+      scroll: 'reader drag',
+      when: 'before',
+      following: {newest: true, older: false},
+      play: (s, row) => {
+        s.focus(row);
+        s.dragTo(490);
+      },
+    },
+    {
+      scroll: 'reader drag',
+      when: 'during',
+      following: {newest: true, older: false},
+      play: (s, row) => {
+        s.dragTo(490, () => s.focus(row));
+      },
+    },
+    {
+      scroll: 'reader drag',
+      when: 'after',
+      following: {newest: true, older: false},
+      play: (s, row) => {
+        s.dragTo(490);
+        s.focus(row);
+      },
+    },
+    {
+      scroll: 'fling',
+      when: 'before',
+      following: {newest: true, older: false},
+      play: (s, row) => {
+        s.focus(row);
+        s.flingTo(490);
+      },
+    },
+    {
+      scroll: 'fling',
+      when: 'during',
+      following: {newest: true, older: false},
+      play: (s, row) => {
+        s.flingTo(490, () => s.focus(row));
+      },
+    },
+    {
+      scroll: 'fling',
+      when: 'after',
+      following: {newest: true, older: false},
+      play: (s, row) => {
+        s.flingTo(490);
+        s.focus(row);
+      },
+    },
+    {
+      scroll: "the layout's scroll-to-latest button",
+      when: 'before',
+      following: {newest: true, older: true},
+      play: (s, row) => {
+        s.dragTo(200);
+        s.focus(row);
+        s.button();
+        s.frame(350);
+        s.frame(500);
+      },
+    },
+    {
+      scroll: "the layout's scroll-to-latest button",
+      when: 'during',
+      following: {newest: true, older: true},
+      play: (s, row) => {
+        s.dragTo(200);
+        s.button();
+        s.frame(350);
+        s.focus(row);
+        s.frame(500);
+      },
+    },
+    {
+      scroll: "the layout's scroll-to-latest button",
+      when: 'after',
+      following: {newest: true, older: true},
+      play: (s, row) => {
+        s.dragTo(200);
+        s.button();
+        s.frame(350);
+        s.frame(500);
+        s.focus(row);
+      },
+    },
+    {
+      scroll: 'the focus scroll',
+      when: 'after the focus event',
+      following: {newest: true, older: false},
+      play: (s, row) => {
+        s.focus(row);
+        s.frame(489);
+      },
+    },
+    {
+      scroll: 'the focus scroll',
+      when: 'before the focus event',
+      following: {newest: true, older: false},
+      play: (s, row) => {
+        s.frame(489);
+        s.focus(row);
+      },
+    },
+  ];
+  type FocusMatrix = {
+    focus: (row: FocusRow) => void;
+    append: () => void;
+    frame: (y: number, content?: number) => void;
+    dragTo: (y: number, midway?: () => void) => void;
+    flingTo: (y: number, midway?: () => void) => void;
+    button: () => void;
+  };
+  for (const cell of FOCUS_CELLS) {
+    for (const row of ['newest', 'older'] as const) {
+      it(`focus × scroll: ${cell.scroll}, focus ${cell.when}, on the ${row} row: ${cell.following[row] ? 'keeps following' : 'stops following'}`, () => {
+        let handle: ChatListHandle | null = null;
+        const layout: ChatLayoutValue = {
+          density: 'balanced',
+          registerList: h => {
+            handle = h;
+          },
+          reportScroll: () => undefined,
+          reportAdded: () => undefined,
+        };
+        const view = (texts: string[]) => (
+          <ChatLayoutContext.Provider value={layout}>
+            <ChatMessageList>
+              {texts.map((text, i) => (
+                <Row key={i} id={String(i)} text={text} />
+              ))}
+            </ChatMessageList>
+          </ChatLayoutContext.Provider>
+        );
+        const {tree, list, calls} = mountList(view(['a', 'b', 'c']));
+        reveal(list);
+        ownScroll(list(), 500);
+        let content = 1000;
+        const s: FocusMatrix = {
+          focus: r => {
+            focusCell(tree, r === 'newest' ? 'newest' : 0);
+            act(() => list().props.onFocus({nativeEvent: {}}));
+          },
+          append: () => {
+            act(() => tree.update(themedElement(view(['a', 'b', 'c', 'd']))));
+            content = 1100;
+            contentSized(list(), 1100);
+          },
+          frame: (y, c = content) => ownScroll(list(), y, c),
+          dragTo: (y, midway) => {
+            act(() => list().props.onScrollBeginDrag(event(500, content)));
+            act(() => list().props.onScroll(event(470, content)));
+            midway?.();
+            act(() => list().props.onScroll(event(y, content)));
+            act(() => list().props.onScrollEndDrag(event(y, content)));
+            act(() => jest.runOnlyPendingTimers());
+          },
+          flingTo: (y, midway) => {
+            act(() => list().props.onScrollBeginDrag(event(500, content)));
+            act(() => list().props.onScroll(event(470, content)));
+            act(() => list().props.onMomentumScrollBegin(event(470, content)));
+            act(() => list().props.onScrollEndDrag(event(470, content)));
+            midway?.();
+            act(() => list().props.onScroll(event(y, content)));
+            act(() => list().props.onMomentumScrollEnd(event(y, content)));
+            act(() => jest.runOnlyPendingTimers());
+          },
+          button: () => act(() => handle!.scrollToLatest()),
+        };
+        cell.play(s, row);
+        calls.length = 0;
+        contentSized(list(), content + 76);
+        act(() => jest.runOnlyPendingTimers());
+        expect(calls.length > 0).toBe(cell.following[row]);
+        act(() => tree.unmount());
+      });
+    }
+  }
+
   it('keyboard focus resting on the newest row: a scroll up with no drag that takes the row off screen stops following', () => {
     const view = (texts: string[]) => (
       <ChatMessageList>
