@@ -6000,9 +6000,10 @@ npm run platform:check:consumer-types   # every entry type-checks through the ex
 npm run platform:test                   # Jest over the platform layer and its /testing fakes
 npm run platform:test:plugin            # the config plugin: capabilities, extensions, every declaration against the schema
 npm run platform:test:size-report       # the binary-size report's unit tests (scripts/report-capability-size.mjs, repository root)
-npm run platform:test:android           # the Android JVM unit tests (platform/android/src/**/test) through the app's generated shell: Gradle
-                                        # :astryxdesign_react-native:testDebugUnitTest, one "Tests: N passed, N failed" line from the JUnit XML;
-                                        # needs JDK 17 + an Android SDK. The Linux runner gate runs the same task as its android-tests step
+npm run platform:test:android           # the Android JVM unit tests (platform/android/src/**/test) from this source tree, hosted by the example
+                                        # app's shell (or a generated one): Gradle :astryxdesign_react-native:testDebugUnitTest, one
+                                        # "Tests: N passed, N failed" line from the JUnit XML; needs JDK 17 + an Android SDK (skipped without
+                                        # one unless ASTRYX_JVM_REQUIRED=1). platform:verify runs it; so does CI's React Native Android leg
 ```
 
 ### The example app's lock
