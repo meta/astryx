@@ -287,15 +287,12 @@ export function ChartTooltip({
     ],
   );
 
-  // Touch: tap to show, drag to scrub
   const clearTooltip = useCallback(() => {
     setHoverState(null);
     setHoveredCell?.(() => null);
     layer.hide();
   }, [layer, setHoveredCell]);
 
-  // Mouse hovers. Touch and pen select from a press, scrub while down, and
-  // clear on lift.
   const gesture = useMemo(
     () =>
       pointerGestureHandlers<React.PointerEvent<SVGRectElement>>(

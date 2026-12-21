@@ -46,7 +46,7 @@ const styles = stylex.create({
     position: 'absolute',
     zIndex: 1,
     pointerEvents: 'none',
-    // The same tint as the charts package's bar hover band.
+    // Matches the charts bar hover band in Neutral.
     backgroundColor: colorVars['--color-tint-hover'],
     opacity: 0.06,
   },
