@@ -23,7 +23,7 @@ import {
   fireEvent,
   waitFor,
 } from '@testing-library/react';
-import {Chart} from './Chart';
+import {Chart, type ChartProps} from './Chart';
 import {ChartAxis} from './ChartAxis';
 import {observeResize} from '@astryxdesign/core/utils';
 import {useChart} from './ChartContext';
@@ -781,8 +781,9 @@ describe('Chart plot measurement', () => {
   it.each([
     ['bottom', {position: 'bottom'}],
     ['top', {position: 'top'}],
+    ['empty side', {position: 'end', items: []}],
     ['no', undefined],
-  ] as const)(
+  ] satisfies [string, ChartProps['legend']][])(
     '%s legend: one observer watches the root, as before',
     (_, legendConfig) => {
       const {container} = render(

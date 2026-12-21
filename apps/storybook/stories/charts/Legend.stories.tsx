@@ -1,7 +1,9 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 import type {Meta, StoryObj} from '@storybook/react';
-import {ChartLegend} from '@astryxdesign/charts';
+import {expect, waitFor, within} from 'storybook/test';
+import {Chart, ChartLegend, bar, line} from '@astryxdesign/charts';
+import {VStack} from '@astryxdesign/core';
 import {dataVars} from '@astryxdesign/core/theme/dataTokens.stylex';
 
 const sampleItems = [
@@ -57,3 +59,99 @@ export default meta;
  * places the legend on that side.
  */
 export const Default: StoryObj = {};
+
+const positions = ['top', 'bottom', 'start', 'end'] as const;
+const description = 'Actual and forecast sales';
+const chartData = [
+  {month: 'Jan', revenue: 6, costs: 4, trend: 5},
+  {month: 'Feb', revenue: 9, costs: 5, trend: 7},
+];
+
+/** Legend spacing at the base token values, including a wrapped row. */
+export const Spacing: StoryObj = {
+  globals: {astryxTheme: 'none', direction: 'ltr'},
+  parameters: {controls: {disable: true}},
+  render: () => (
+    <VStack gap={8}>
+      {positions.map(position => (
+        <VStack key={position} width={position === 'bottom' ? '8rem' : '20rem'}>
+          <Chart
+            data-testid={`legend-${position}`}
+            data={chartData}
+            xKey="month"
+            title={`Legend at ${position}`}
+            subtitle={position === 'top' ? description : undefined}
+            series={[
+              bar('revenue', {label: 'Revenue', group: 'sales'}),
+              bar('costs', {label: 'Costs', group: 'sales'}),
+              line('trend', {label: 'Trend'}),
+            ]}
+            legend={{position}}
+            height={96}
+            margin={{top: 0, right: 0, bottom: 0, left: 0}}
+          />
+        </VStack>
+      ))}
+    </VStack>
+  ),
+  play: async ({canvasElement}) => {
+    const canvas = within(canvasElement);
+    await document.fonts.ready;
+    const rem = Number.parseFloat(
+      getComputedStyle(document.documentElement).fontSize,
+    );
+    await waitFor(() => {
+      for (const position of positions) {
+        const chart = within(canvas.getByTestId(`legend-${position}`));
+        const frame = chart.getByRole('img').getBoundingClientRect();
+        const list = chart.getByRole('list', {name: 'Chart legend'});
+        const legend = list.getBoundingClientRect();
+        const frameGap = {
+          top: frame.top - legend.bottom,
+          bottom: legend.top - frame.bottom,
+          start: frame.left - legend.right,
+          end: legend.left - frame.right,
+        }[position];
+        expect(frameGap, `${position}: chart frame to legend`).toBeCloseTo(
+          rem * 2,
+          1,
+        );
+        if (position === 'top') {
+          const subtitle = chart.getByText(description, {selector: 'span'});
+          const descriptionBlock = subtitle.parentElement!;
+          expect(
+            legend.top - descriptionBlock.getBoundingClientRect().bottom,
+          ).toBeCloseTo(rem / 2, 1);
+        }
+
+        const items = within(list).getAllByRole('listitem');
+        let previous: DOMRect | undefined;
+        let wrapped = false;
+        for (const item of items) {
+          const swatch = item.querySelector('[aria-hidden="true"]');
+          const label = item.lastElementChild;
+          if (!swatch || !label) {
+            throw new Error('Expected a painted swatch and a visible label');
+          }
+          expect(
+            label.getBoundingClientRect().left -
+              swatch.getBoundingClientRect().right,
+          ).toBeCloseTo(rem / 2, 1);
+          const box = item.getBoundingClientRect();
+          if (previous) {
+            const newRow = box.top > previous.top;
+            wrapped ||= newRow;
+            expect(
+              newRow ? box.top - previous.bottom : box.left - previous.right,
+              `${position}: legend item gap`,
+            ).toBeCloseTo(rem, 1);
+          }
+          previous = box;
+        }
+        if (position === 'bottom') {
+          expect(wrapped, 'the narrow legend wraps').toBe(true);
+        }
+      }
+    });
+  },
+};
