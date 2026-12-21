@@ -15,6 +15,9 @@
 // callback stays on and invokeDefaultOnBackPressed moves the task to the back: RootBackGate). Until JavaScript first says (and after its runtime goes away) the callback is on, as
 // ReactActivity's is: JavaScript that predates the gate still gets every back press. Back only ever arrives through the
 // OnBackPressedDispatcher (no onBackPressed override, no back-key listener). The design: native-stack design note §4.1.2.
+// A hardware keyboard's Escape that no view handled reaches onKeyDown / onKeyUp after React Native's keys and is the same
+// press as Back when something in the app takes it (AstryxDialogBack.MainWindowEscape); React Native's default back for
+// that exact press is dropped, so Escape never leaves the app.
 // The software keyboard's press: while the IME is up, the callback only hides it and keeps the focused field focused,
 // as the IME's own back does (AstryxImeBack). The callback can be asked before the IME's own (it is re-registered as the
 // newest when it turns on after the keyboard showed, e.g. a search's back consumer registering on focus), and
@@ -53,6 +56,7 @@ import com.facebook.react.ReactHost
 import com.facebook.react.modules.core.DefaultHardwareBackBtnHandler
 import com.facebook.react.modules.core.PermissionAwareActivity
 import com.facebook.react.modules.core.PermissionListener
+import org.astryx.platform.AstryxDialogBack
 import org.astryx.platform.AstryxPlatformInitializer
 import org.astryx.platform.AstryxPlatformRegistry
 import org.astryx.platform.ComponentRevision
@@ -91,14 +95,42 @@ public open class AstryxReactActivity : AppCompatActivity(), DefaultHardwareBack
   /** What JavaScript last said about the root (null: it has not, so back goes to it as ReactActivity sends it). */
   private var jsCanConsumeBack: Boolean? = null
 
+  /** Escape in the main window: the same press as Back when something in the app takes it (AstryxDialogBack). */
+  private val mainWindowEscape = AstryxDialogBack.MainWindowEscape(this) { jsCanConsumeBack == true }
+
+  /** Drops React Native's default back for an unfinished Escape press only (JavaScript took none of it). */
+  private val escapeDefault = AstryxDialogBack.EscapeDefaultGate()
+
   /** The one back callback: React Native's back handling (BackHandler → the library's BackRegistry → the navigators). */
   private val jsBackCallback =
       object : OnBackPressedCallback(RootBackGate.enabled(null)) {
         override fun handleOnBackPressed() {
+          val press = escapeDefault.pressStarted(isEscape = mainWindowEscape.isDispatching)
           // The keyboard's press: hide the IME, keep the focus, reach nothing in JavaScript (the IME's own back).
-          if (AstryxImeBack.hideIfVisible(window)) return
-          // False: no React instance yet (still loading): nothing in JavaScript can take it; the system finishes.
-          if (!delegate.onBackPressed()) invokeDefaultOnBackPressed()
+          if (AstryxImeBack.hideIfVisible(window)) {
+            escapeDefault.pressFinished(press)
+          } else if (!delegate.onBackPressed()) {
+            // No React instance yet (still loading): nothing in JavaScript can take it; the system finishes.
+            invokeDefaultOnBackPressed()
+            escapeDefault.pressFinished(press)
+          } else {
+            // JavaScript has the press. A default it sends for it travels JS queue -> native modules queue (the
+            // invokeDefaultBackPressHandler call, flushed at the end of the JS batch that handled the event) -> this
+            // thread. The finish takes the same three hops, so it lands behind that default on each queue:
+            // - the JS queue: runs after the batch that handled the event (its native calls are already enqueued);
+            // - the native modules queue: runs after invokeDefaultBackPressHandler, which posts the default here;
+            // - this thread: runs after that posted default.
+            // If a hop cannot be posted the press finishes now: a miss is the old behaviour (Escape's default leaves).
+            val context = delegate.currentReactContext
+            val jsQueue = context?.jsMessageQueueThread
+            val nativeModulesQueue = context?.nativeModulesMessageQueueThread
+            val finish = Runnable { escapeDefault.pressFinished(press) }
+            val posted =
+                jsQueue != null &&
+                    nativeModulesQueue != null &&
+                    jsQueue.runOnQueue { if (!nativeModulesQueue.runOnQueue { runOnUiThread(finish) }) runOnUiThread(finish) }
+            if (!posted) escapeDefault.pressFinished(press)
+          }
         }
       }
 
@@ -177,9 +209,10 @@ public open class AstryxReactActivity : AppCompatActivity(), DefaultHardwareBack
     delegate.onActivityResult(requestCode, resultCode, data)
   }
 
-  override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean = delegate.onKeyDown(keyCode, event) || super.onKeyDown(keyCode, event)
+  // Escape after React Native's own keys: a subclass whose onKeyDown handles Escape before calling super keeps it.
+  override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean = delegate.onKeyDown(keyCode, event) || mainWindowEscape.onKey(event) || super.onKeyDown(keyCode, event)
 
-  override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean = delegate.onKeyUp(keyCode, event) || super.onKeyUp(keyCode, event)
+  override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean = delegate.onKeyUp(keyCode, event) || mainWindowEscape.onKey(event) || super.onKeyUp(keyCode, event)
 
   override fun onKeyLongPress(keyCode: Int, event: KeyEvent): Boolean = delegate.onKeyLongPress(keyCode, event) || super.onKeyLongPress(keyCode, event)
 
@@ -189,13 +222,16 @@ public open class AstryxReactActivity : AppCompatActivity(), DefaultHardwareBack
    * task back). This callback is off for that one press and then back to the gate's state.
    */
   override fun invokeDefaultOnBackPressed() {
-    jsBackCallback.isEnabled = false
-    // Below Android 12, when no other callback takes the press (a fragment back stack, an app's own callback), the system
-    // would finish the activity: move the task to the back instead, as API 31 does for the root. moveTaskToBack(false)
-    // declines when this activity is not the task's root; then the dispatcher has it.
-    val movedBack = RootBackGate.moveTaskBackAtRoot(otherCallbackEnabled = onBackPressedDispatcher.hasEnabledCallbacks()) && moveTaskToBack(false)
-    if (!movedBack) onBackPressedDispatcher.onBackPressed()
-    jsBackCallback.isEnabled = RootBackGate.enabled(jsCanConsumeBack)
+    // The main window's Escape that JavaScript did not take: nothing happens (Back here would leave the app).
+    if (!escapeDefault.dropDefault()) {
+      jsBackCallback.isEnabled = false
+      // Below Android 12, when no other callback takes the press (a fragment back stack, an app's own callback), the
+      // system would finish the activity: move the task to the back instead, as API 31 does for the root.
+      // moveTaskToBack(false) declines when this activity is not the task's root; then the dispatcher has it.
+      val movedBack = RootBackGate.moveTaskBackAtRoot(otherCallbackEnabled = onBackPressedDispatcher.hasEnabledCallbacks()) && moveTaskToBack(false)
+      if (!movedBack) onBackPressedDispatcher.onBackPressed()
+      jsBackCallback.isEnabled = RootBackGate.enabled(jsCanConsumeBack)
+    }
   }
 
   override fun onNewIntent(intent: Intent) {
