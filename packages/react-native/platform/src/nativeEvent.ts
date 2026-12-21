@@ -25,6 +25,37 @@ export function nativeTagOf(value: unknown): number | null {
 }
 
 /**
+ * A native view's instance, not a component instance: Fabric's public instance (ReactNativeElement /
+ * ReactFabricHostComponent: `__nativeTag`) or the legacy renderer's host component (`_nativeTag`).
+ */
+function isHostInstance(value: unknown): value is object {
+  return nativeTagOf(value) !== null;
+}
+
+/**
+ * A scroll view's host instance (the native view) for a ScrollView / FlatList / SectionList instance, the node itself
+ * when it is a host view, or null when the node gives none.
+ */
+export function scrollHostOf(node: unknown): object | null {
+  if (node === null || typeof node !== 'object') {
+    return null;
+  }
+  const n = node as {
+    getNativeScrollRef?: () => unknown;
+    getScrollResponder?: () =>
+      {getNativeScrollRef?: () => unknown} | null | undefined;
+  };
+  const ref =
+    n.getNativeScrollRef?.() ??
+    n.getScrollResponder?.()?.getNativeScrollRef?.();
+  if (ref === undefined || ref === null) {
+    return isHostInstance(node) ? node : null;
+  }
+  // A native scroll ref without a tag field we know (a renderer change): still the host; attach resolves its tag.
+  return typeof ref === 'object' ? ref : null;
+}
+
+/**
  * A native event's mapping below `nativeEvent`: each field is the value it drives or a nested object of fields (a scroll
  * view's `{contentOffset: {y}}`). A frame mapping is the flat case.
  */

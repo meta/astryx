@@ -50,6 +50,7 @@ import type {
   MotionValue,
 } from './motion';
 import {animatedNodeOf} from './motionValue';
+import * as nativeAnimatedFlush from '../../platform/internal/nativeAnimatedFlush';
 
 type Detach = jest.Mock<void, []>;
 let attachSpy: jest.SpyInstance;
@@ -385,6 +386,45 @@ describe('sources', () => {
     expect(stopped).toHaveBeenCalledWith(6.5);
     expect(motionLiveCountForTesting().animations).toBe(0);
     release(root);
+  });
+});
+
+describe('native read flush', () => {
+  it('stopMotion sends the queued native read at once (a flush after the read)', () => {
+    const order: string[] = [];
+    const flush = jest
+      .spyOn(nativeAnimatedFlush, 'flushNativeAnimatedOps')
+      .mockImplementation(() => {
+        order.push('flush');
+      });
+    const root = createMotionValue(2);
+    const node = animatedNodeOf(root) as Animated.Value;
+    const read = jest.spyOn(node, 'stopAnimation').mockImplementation(() => {
+      order.push('read');
+    });
+    stopMotion(root, () => undefined);
+    expect(order).toEqual(['read', 'flush']);
+    // No callback, no read to send.
+    stopMotion(root);
+    expect(flush).toHaveBeenCalledTimes(1);
+    read.mockRestore();
+    flush.mockRestore();
+    release(root);
+  });
+
+  it('nothing else in the module flushes: animations start and stop at their own boundary', () => {
+    const flush = jest
+      .spyOn(nativeAnimatedFlush, 'flushNativeAnimatedOps')
+      .mockImplementation(() => undefined);
+    const root = createMotionValue();
+    const settled = jest.fn();
+    const running = animate(root, 1, transitions().timing('fast'), settled);
+    running.stop();
+    animate(root, 0, transitions(true).spring('smooth'));
+    act(() => jest.runAllTimers());
+    release(root);
+    expect(flush).not.toHaveBeenCalled();
+    flush.mockRestore();
   });
 });
 

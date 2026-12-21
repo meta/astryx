@@ -10,9 +10,10 @@ import React from 'react';
 import {Animated} from 'react-native';
 import {
   attachNativeEventMapping,
-  nativeTagOf,
+  scrollHostOf,
 } from '../../../platform/src/nativeEvent';
 import type {NativeEventMapping} from '../../../platform/src/nativeEvent';
+import {flushNativeAnimatedOps} from '../../platform/internal/nativeAnimatedFlush';
 import {
   animatedValueOf,
   assertMotionRoot,
@@ -112,25 +113,6 @@ export function useMotionEvent(
 export interface MotionScrollOffset {
   readonly x?: MotionRoot;
   readonly y?: MotionRoot;
-}
-
-/** The host scroll view of a ScrollView / FlatList / SectionList instance, or the node itself when it is a host view. */
-function scrollHostOf(node: unknown): unknown {
-  if (node === null || typeof node !== 'object') {
-    return null;
-  }
-  const n = node as {
-    getNativeScrollRef?: () => unknown;
-    getScrollResponder?: () =>
-      {getNativeScrollRef?: () => unknown} | null | undefined;
-  };
-  const ref =
-    n.getNativeScrollRef?.() ??
-    n.getScrollResponder?.()?.getNativeScrollRef?.();
-  if (ref !== undefined && ref !== null) {
-    return ref;
-  }
-  return nativeTagOf(node) !== null ? node : null;
 }
 
 /** Maps [node]'s (a scroll view instance) native scroll offset onto [offset]'s roots; null when nothing was attached. */
@@ -269,7 +251,8 @@ export function animate(
 
 /**
  * Stops every animation of [value] where it is and reads the value it stopped at from the native side (asynchronously:
- * a motion value has no synchronous read).
+ * a motion value has no synchronous read). The read is a queued native operation on Android without the C++ animated
+ * backend, sent only at a native animation boundary, so the read is followed by one (flushNativeAnimatedOps).
  */
 export function stopMotion(
   value: MotionRoot,
@@ -277,6 +260,9 @@ export function stopMotion(
 ): void {
   stopAnimations(value);
   animatedValueOf(value).stopAnimation(onStopped);
+  if (onStopped !== undefined) {
+    flushNativeAnimatedOps();
+  }
 }
 
 /** A native gesture view's commands (the drag snap view's handle; a swipe row's `snapTo` takes its own index type). */
@@ -299,7 +285,7 @@ export interface MotionGestureDrives {
 export interface MotionGestureSource<H extends MotionGestureCommands> {
   /** Give to the gesture view's `ref`. */
   readonly ref: React.RefObject<H | null>;
-  /** Spread onto the gesture view: the values its frame event writes natively. */
+  /** Spread onto the gesture view: the roots' Animated values, which the view's own frame event writes natively. */
   readonly values: {
     readonly x?: Animated.Value;
     readonly y?: Animated.Value;
@@ -315,9 +301,11 @@ export interface MotionGestureSource<H extends MotionGestureCommands> {
 }
 
 /**
- * A native gesture view (drag snap, swipe row) as the source of [drives]: the view's frame event writes them natively,
- * and its commands are the only JavaScript writes. Registered while mounted; releasing a driven root ends it (the
- * commands then do nothing).
+ * A native gesture view (drag snap, swipe row) as the source of [drives]. The hook maps nothing itself: it hands the
+ * roots' Animated values to the view (`values`), whose own frame event writes them natively, and forwards the view's
+ * commands, the only JavaScript writes. It counts as an attachment of the roots while mounted. After a driven root is
+ * released, the commands do nothing (with a dev warning); the view still writes the values it was given until it is
+ * unmounted or given others.
  */
 export function useMotionGestureView<
   H extends MotionGestureCommands = MotionGestureCommands,
@@ -333,7 +321,8 @@ export function useMotionGestureView<
     if (targets.length === 0) {
       return undefined;
     }
-    // The view maps its own frame event onto the values; this registration is what a release ends.
+    // The view maps its own frame event onto the values; this registration only counts the source and lets a release
+    // turn the commands off.
     const attachment = registerAttachment('mapping', targets, () => undefined);
     live.current = attachment;
     return () => {
