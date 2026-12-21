@@ -98,8 +98,10 @@ class ForwardFocusOrderTest {
 
   @Test
   fun shiftTabTakesTheLastRowWhereverItIs() {
-    assertEquals(1, ForwardFocusOrder.entered(listOf(aboveSight, belowSight), sight, View.FOCUS_BACKWARD))
-    assertEquals(1, ForwardFocusOrder.entered(listOf(firstShown, aboveSight), sight, View.FOCUS_BACKWARD))
+    // A row in sight, then one below it: the one below (the last in sight would be index 0).
+    assertEquals(1, ForwardFocusOrder.entered(listOf(firstShown, belowSight), sight, View.FOCUS_BACKWARD))
+    // Above, in sight, below: the one below (the last in sight would be index 1).
+    assertEquals(2, ForwardFocusOrder.entered(listOf(aboveSight, firstShown, belowSight), sight, View.FOCUS_BACKWARD))
   }
 
   @Test

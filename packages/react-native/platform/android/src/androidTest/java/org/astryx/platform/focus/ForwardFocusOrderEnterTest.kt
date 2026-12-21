@@ -6,7 +6,8 @@
 // installed on the window for the test's screen (as a stack screen installs it), Tab from the header's control takes the
 // first row in sight (on screen and clear of the header): the rows above are ones the reader scrolled past. Shift+Tab
 // from the control below the list takes the list's last row, below the screen: those rows come next going back, and
-// the focus reveal (installed on the window, as the library installs it) scrolls it into sight. Runs on an emulator:
+// it ends in sight (this plain scroll view scrolls a focused child into view; a React Native one has the focus reveal,
+// installed on the window here as the library installs it). Runs on an emulator:
 // `:astryxdesign_react-native:connectedDebugAndroidTest`, or the test APK through `am instrument`.
 package org.astryx.platform.focus
 
@@ -140,13 +141,13 @@ internal class ForwardFocusOrderEnterTest {
   }
 
   @Test
-  fun shiftTabFromTheComposerTakesTheListsLastRowAndTheRevealShowsIt() {
+  fun shiftTabFromTheComposerTakesTheListsLastRowAndItEndsInSight() {
     instrumentation.setInTouchMode(false)
     val thread = mount()
     focus(thread.composer)
     val entered = press(shift = true)
     assertEquals("Shift+Tab takes row 11, the list's last row (below the screen), not row 8", thread.rows[11].id, entered?.id)
-    assertTrue("the focus reveal brought it into sight", inSight(entered!!))
+    assertTrue("the row ends in sight (the scroll view scrolls a focused child into view)", inSight(entered!!))
   }
 
   @Test
