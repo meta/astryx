@@ -164,8 +164,9 @@ export interface TabBarCoreProps extends AstryxSharedBaseProps {
   bottomAccessory?: React.ReactNode;
   /**
    * Minimize with the screen's scroll (`useChromeScroll`), `onScrollDown`: iOS shrinks the pill to the selected tab (a press on it
-   * expands the bar), the bottom accessory moving inline; Android slides the bar away (back on the way up). Never while a
-   * screen reader runs. Default `never`.
+   * expands the bar), the bottom accessory moving inline; Android slides the bar away (back on the way up), and a scroll
+   * that comes to rest with the bar part-way (one that is not a drag, such as a focus reveal, or a drag let go mid-travel)
+   * settles it shown or away, following the last movement. Never while a screen reader runs. Default `never`.
    */
   minimize?: TabBarMinimize;
   /** The scroll source to follow. Default: the screen's (`useChromeScroll()`: the nearest ChromeScrollProvider's). */

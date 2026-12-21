@@ -34,6 +34,10 @@ import type {
   NativeSyntheticEvent,
 } from 'react-native';
 import {USE_NATIVE_DRIVER, keepAlive} from '../internal/nativeDriver';
+import {
+  CHROME_SCROLL_REST_MS,
+  setChromeScrollRest,
+} from './internal/chromeScrollRest';
 
 export type ChromeScrollDirection = 'up' | 'down';
 
@@ -44,10 +48,17 @@ export interface ChromeScrollState {
   readonly isAtTop: boolean;
 }
 
-/** The scroll view's size reports, for the direction's bottom bound (they fire on layout and content changes only). */
+/**
+ * The scroll view's size reports, for the direction's bottom bound (they fire on layout and content changes only), and
+ * its drag and momentum reports, for when the scroll comes to rest (the drawn tab bar's hide-on-scroll settles then).
+ */
 export interface ChromeScrollBoundsProps {
   readonly onLayout: (event: LayoutChangeEvent) => void;
   readonly onContentSizeChange: (width: number, height: number) => void;
+  readonly onScrollBeginDrag?: () => void;
+  readonly onScrollEndDrag?: () => void;
+  readonly onMomentumScrollBegin?: () => void;
+  readonly onMomentumScrollEnd?: () => void;
 }
 
 /** Props for an Animated scroll view (`onScroll` is an Animated native event: not for a plain ScrollView). */
@@ -265,6 +276,30 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
   let seeded = false;
   const viewportListeners = new Set<(viewport: ChromeScrollViewport) => void>();
   const fedListeners = new Set<(isFed: boolean) => void>();
+  // Rest: a finger on the scroll view or momentum holds it off; the offset still for CHROME_SCROLL_REST_MS ends it.
+  const restListeners = new Set<() => void>();
+  let restValueListener: string | null = null;
+  let restTimer: ReturnType<typeof setTimeout> | null = null;
+  let dragging = false;
+  let coasting = false;
+  const cancelRest = () => {
+    if (restTimer !== null) {
+      clearTimeout(restTimer);
+      restTimer = null;
+    }
+  };
+  const scheduleRest = () => {
+    cancelRest();
+    if (restListeners.size === 0 || dragging || coasting) {
+      return;
+    }
+    restTimer = setTimeout(() => {
+      restTimer = null;
+      if (!dragging && !coasting) {
+        restListeners.forEach(listener => listener());
+      }
+    }, CHROME_SCROLL_REST_MS);
+  };
   let viewportValueListener: string | null = null;
   // The value's JavaScript reading (the last offset JavaScript saw), for a reader that has not subscribed yet.
   const readOffset = (): number => {
@@ -422,10 +457,12 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
   };
   // Maps the host scroll view's native scroll event onto the value (or records the node without a mapping).
   const attach = (node: unknown) => {
-    // A new scroll view starts at its top.
+    // A new scroll view starts at its top, with no finger on it.
     scrollY.setValue(0);
     offset = 0;
     seeded = false;
+    dragging = false;
+    coasting = false;
     if (!USE_NATIVE_DRIVER) {
       attached = {node, host: null, detach: () => undefined};
       return;
@@ -510,8 +547,40 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
       content = height;
       notifyViewport();
     },
+    onScrollBeginDrag: () => {
+      dragging = true;
+      cancelRest();
+    },
+    onScrollEndDrag: () => {
+      dragging = false;
+      scheduleRest();
+    },
+    onMomentumScrollBegin: () => {
+      coasting = true;
+      cancelRest();
+    },
+    onMomentumScrollEnd: () => {
+      coasting = false;
+      scheduleRest();
+    },
   };
-  return {
+  const subscribeRest = (listener: () => void): (() => void) => {
+    restListeners.add(listener);
+    if (restValueListener === null) {
+      restValueListener = scrollY.addListener(() => scheduleRest());
+    }
+    return () => {
+      restListeners.delete(listener);
+      if (restListeners.size === 0) {
+        cancelRest();
+        if (restValueListener !== null) {
+          scrollY.removeListener(restValueListener);
+          restValueListener = null;
+        }
+      }
+    };
+  };
+  const source: ChromeScroll = {
     key,
     scrollY,
     onScroll,
@@ -571,6 +640,9 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
       };
     },
   };
+  // The rest detector stays library-internal (the drawn tab bar's hide-on-scroll settles at rest).
+  setChromeScrollRest(source, subscribeRest);
+  return source;
 }
 
 /**

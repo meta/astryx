@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **Android: the drawn tab bar never stops part-way when it hides on scroll.** With `minimize`, the bar (and a bottom
+  accessory above it, such as a mini player) slides with the content's scroll. A scroll that is not a drag (the
+  keyboard focus revealing a control, a programmatic scroll) moved it too and could stop with the bar half away, the
+  accessory partly under the system navigation bar. Now, when the scroll comes to rest with the bar part-way (a scroll
+  that is not a drag, or a drag let go mid-travel, after any momentum), the bar settles shown or away on the native
+  driver: it follows the last movement, down hides and up shows, or the nearer end for a movement within the slop.
+  While a finger drags the list the bar follows it as before. A chrome scroll source's `boundsProps` (and
+  `scrollProps`) now also carry the scroll view's drag and momentum handlers; a scroll view fed through
+  `scrollViewRef` that does not spread them comes to rest on a short pause. iOS minimizes in steps and never stopped
+  part-way. No app change is needed.
 - **Android: the Menu key and Shift+F10 open a `ContextMenu` from a hardware keyboard.** A keyboard-only user (no
   screen reader) could not open a context menu: it opened from a touch hold, from the screen reader's "Show menu"
   action and from the More button a screen reader adds, and no key opened it. Now, on the focused trigger, the Menu

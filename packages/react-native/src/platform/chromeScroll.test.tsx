@@ -27,6 +27,10 @@ import {
   type ChromeScroll,
   type ChromeScrollState,
 } from './chromeScroll';
+import {
+  CHROME_SCROLL_REST_MS,
+  subscribeChromeScrollRest,
+} from './internal/chromeScrollRest';
 
 const read = (value: Animated.AnimatedInterpolation<number>) =>
   (value as unknown as {__getValue(): number}).__getValue();
@@ -714,5 +718,48 @@ describe('router independence', () => {
       imports.test("import {navigationThing} from './navigationThing';"),
     ).toBe(false);
     expect(offenders).toEqual([]);
+  });
+});
+
+describe('the rest detector (subscribeChromeScrollRest)', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  it('fires once the offset stays still for the rest time, never while a finger drags or momentum carries the scroll', () => {
+    const source = createChromeScroll();
+    const rested = jest.fn();
+    const stop = subscribeChromeScrollRest(source, rested);
+    const props = source.boundsProps;
+    source.scrollY.setValue(40);
+    jest.advanceTimersByTime(CHROME_SCROLL_REST_MS - 1);
+    source.scrollY.setValue(50);
+    jest.advanceTimersByTime(CHROME_SCROLL_REST_MS - 1);
+    expect(rested).not.toHaveBeenCalled();
+    jest.advanceTimersByTime(1);
+    expect(rested).toHaveBeenCalledTimes(1);
+    // A finger holding the list still is not rest.
+    props.onScrollBeginDrag?.();
+    source.scrollY.setValue(70);
+    jest.advanceTimersByTime(CHROME_SCROLL_REST_MS * 4);
+    expect(rested).toHaveBeenCalledTimes(1);
+    // Let go into momentum: still not rest until the momentum ends.
+    props.onScrollEndDrag?.();
+    props.onMomentumScrollBegin?.();
+    source.scrollY.setValue(90);
+    jest.advanceTimersByTime(CHROME_SCROLL_REST_MS * 4);
+    expect(rested).toHaveBeenCalledTimes(1);
+    props.onMomentumScrollEnd?.();
+    jest.advanceTimersByTime(CHROME_SCROLL_REST_MS);
+    expect(rested).toHaveBeenCalledTimes(2);
+    // Unsubscribed: nothing more, and no listener left on the value.
+    stop();
+    source.scrollY.setValue(120);
+    jest.advanceTimersByTime(CHROME_SCROLL_REST_MS * 2);
+    expect(rested).toHaveBeenCalledTimes(2);
+    expect(
+      (
+        source.scrollY as unknown as {hasListeners: () => boolean}
+      ).hasListeners(),
+    ).toBe(false);
   });
 });
