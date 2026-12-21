@@ -6,7 +6,8 @@
  * @input Built Storybook, keyboard navigation in Chromium and WebKit, and a
  *   delayed card chunk
  * @output Proof of sequential copy access, focus preservation on cold loads,
- *   and a linked timestamp's single tab stop
+ *   a linked timestamp's single tab stop, and a tap on a link that follows it
+ *   with no card, even before the card loads
  * @position Browser regressions for Timestamp's lazy details attachment
  */
 
@@ -175,4 +176,42 @@ test('a linked timestamp: the link is the tab stop and names its open card', asy
   await expect(link).toHaveAttribute('aria-expanded', 'false');
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/#comment-1$/);
+});
+
+test('a tap on a link before its card loads follows the link and opens no card', async ({
+  browser,
+}) => {
+  const context = await browser.newContext({hasTouch: true, isMobile: true});
+  const page = await context.newPage();
+  let release!: () => void;
+  const heldChunk = new Promise<void>(resolve => {
+    release = resolve;
+  });
+  await page.route(/TimestampHoverCard[^/]*\.js(?:\?.*)?$/, async route => {
+    await heldChunk;
+    await route.continue();
+  });
+  try {
+    await page.goto(
+      `${storybook.origin}/iframe.html?id=core-timestamp--linked&viewMode=story`,
+    );
+    const link = page.locator('#storybook-root a[href]').first();
+    await link.tap();
+    await expect(page).toHaveURL(/#comment-1$/);
+    // Chromium focuses a tapped link. The card then attaches to that link.
+    const chunk = page.waitForResponse(/TimestampHoverCard[^/]*\.js/);
+    release();
+    await chunk;
+    await page.waitForTimeout(500);
+    await expect(link).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    // The card did attach: keyboard focus on the link opens it.
+    await link.blur();
+    await page.keyboard.press('Shift');
+    await link.focus();
+    await expect(link).toHaveAttribute('aria-expanded', 'true');
+  } finally {
+    release();
+    await context.close();
+  }
 });

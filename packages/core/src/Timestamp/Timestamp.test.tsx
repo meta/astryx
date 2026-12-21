@@ -30,6 +30,7 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {Profiler} from 'react';
+import * as stylex from '@stylexjs/stylex';
 import {hydrateRoot, type Root} from 'react-dom/client';
 import {renderToString} from 'react-dom/server';
 import {Timestamp} from './Timestamp';
@@ -1545,6 +1546,30 @@ describe('Timestamp', () => {
           screen.getByRole('button', {name: 'Copied', hidden: true}),
         ).toBeInTheDocument();
       });
+    });
+
+    it('shows the copied state for 1.5 seconds, then returns to rest (FR8)', async () => {
+      render(<Timestamp value={Date.now() / 1000 - 3600} format="relative" />);
+      const card = await openTimestampHoverCard();
+      const button = card.querySelector('button')!;
+      const restName = button.getAttribute('aria-label');
+      vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout']});
+      try {
+        await act(async () => {
+          fireEvent.click(button);
+        });
+        expect(button).toHaveAccessibleName('Copied');
+        act(() => {
+          vi.advanceTimersByTime(1499);
+        });
+        expect(button).toHaveAccessibleName('Copied');
+        act(() => {
+          vi.advanceTimersByTime(1);
+        });
+        expect(button).toHaveAttribute('aria-label', restName ?? '');
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('names and announces a failed copy, then returns to rest', async () => {
@@ -3202,5 +3227,235 @@ describe('Timestamp text direction', () => {
       'dir',
       'ltr',
     );
+  });
+});
+
+const callerStyles = stylex.create({
+  wrapper: {marginBlockStart: 4},
+});
+
+/** The atomic StyleX classes on an element, without debug or target names. */
+function atomicClassesOf(element: Element): Set<string> {
+  return new Set(
+    element.className.split(/\s+/).filter(name => /^x[a-z0-9]+$/.test(name)),
+  );
+}
+
+describe('Timestamp target, wrapper, and instant attributes', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-03-25T12:00:00Z'));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const targetOf = () =>
+    screen.getByTestId('ts').closest('.astryx-timestamp') as HTMLElement;
+
+  it('reflects the resolved format on the timestamp target (FR1)', () => {
+    const {rerender} = render(
+      <Timestamp value="2026-03-25T11:00:00Z" data-testid="ts" />,
+    );
+    expect(targetOf()).toHaveAttribute('data-format', 'relative');
+    expect(targetOf()).toHaveAttribute('data-type', 'supporting');
+    expect(targetOf()).toHaveAttribute('data-color', 'secondary');
+    rerender(<Timestamp value="2025-01-01T00:00:00Z" data-testid="ts" />);
+    expect(targetOf()).toHaveAttribute('data-format', 'date_time');
+    rerender(
+      <Timestamp
+        value="2025-01-01T00:00:00Z"
+        format="unix_seconds"
+        data-testid="ts"
+      />,
+    );
+    expect(targetOf()).toHaveAttribute('data-format', 'unix_seconds');
+  });
+
+  it("puts the caller's xstyle on the Text wrapper, not the time (FR9)", () => {
+    render(
+      <Timestamp
+        value="2026-03-25T10:00:00Z"
+        format="date"
+        xstyle={callerStyles.wrapper}
+        data-testid="ts"
+      />,
+    );
+    const caller = atomicClassesOf({
+      className: stylex.props(callerStyles.wrapper).className ?? '',
+    } as Element);
+    expect(caller.size).toBeGreaterThan(0);
+    const wrapper = atomicClassesOf(targetOf());
+    const time = atomicClassesOf(screen.getByTestId('ts'));
+    for (const name of caller) {
+      expect(wrapper).toContain(name);
+      expect(time).not.toContain(name);
+    }
+  });
+
+  it("names a relative timestamp by the caller's aria-labelledby (FR9)", () => {
+    render(
+      <>
+        <span id="edited-label">Last edited</span>
+        <Timestamp
+          value={Date.now() / 1000 - 3600}
+          format="relative"
+          aria-labelledby="edited-label"
+          data-testid="ts"
+        />
+      </>,
+    );
+    expect(screen.getByTestId('ts')).toHaveAccessibleName('Last edited');
+  });
+
+  it.each([
+    'relative',
+    'relative_short',
+    'auto',
+    'date',
+    'date_long',
+    'date_weekday',
+    'date_time',
+    'time',
+    'system_date',
+    'system_date_time',
+    'system_time',
+    'unix_seconds',
+  ] as const)(
+    'carries the exact ISO instant in datetime for %s (AR1)',
+    format => {
+      render(
+        <Timestamp
+          value="2026-03-25T10:00:00Z"
+          format={format}
+          data-testid="ts"
+        />,
+      );
+      expect(screen.getByTestId('ts')).toHaveAttribute(
+        'datetime',
+        '2026-03-25T10:00:00.000Z',
+      );
+    },
+  );
+
+  it('reads a seconds value and a milliseconds value as the same instant (AR1)', () => {
+    const {rerender} = render(
+      <Timestamp value={1774432800} format="date" data-testid="ts" />,
+    );
+    expect(screen.getByTestId('ts')).toHaveAttribute(
+      'datetime',
+      '2026-03-25T10:00:00.000Z',
+    );
+    rerender(
+      <Timestamp value={1774432800000} format="date" data-testid="ts" />,
+    );
+    expect(screen.getByTestId('ts')).toHaveAttribute(
+      'datetime',
+      '2026-03-25T10:00:00.000Z',
+    );
+  });
+});
+
+describe('Timestamp live refresh cadence (FR4, PR1)', () => {
+  const NOW = new Date('2026-03-25T12:00:00Z');
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  // Each case starts where the next visible change lands sooner than the
+  // tier's interval, so the change shows only when the interval elapses.
+  it.each([
+    {
+      tier: 'under a minute',
+      ageSeconds: 15,
+      intervalMs: 1000,
+      before: '15 seconds ago',
+      after: '16 seconds ago',
+    },
+    {
+      tier: 'under an hour',
+      ageSeconds: 10 * 60 + 45,
+      intervalMs: 30_000,
+      before: '10 minutes ago',
+      after: '11 minutes ago',
+    },
+    {
+      tier: 'under a day',
+      ageSeconds: 3 * 3600 - 15,
+      intervalMs: 60_000,
+      before: '2 hours ago',
+      after: '3 hours ago',
+    },
+    {
+      tier: 'a day or more',
+      ageSeconds: 2 * 86400 - 120,
+      intervalMs: 300_000,
+      before: 'yesterday',
+      after: '2 days ago',
+    },
+  ])(
+    'refreshes $tier every $intervalMs ms',
+    ({ageSeconds, intervalMs, before, after}) => {
+      render(
+        <Timestamp
+          value={NOW.getTime() / 1000 - ageSeconds}
+          format="relative"
+          hasTooltip={false}
+          isLive
+          data-testid="ts"
+        />,
+      );
+      expect(screen.getByTestId('ts')).toHaveTextContent(before);
+      act(() => {
+        vi.advanceTimersByTime(intervalMs - 1);
+      });
+      expect(screen.getByTestId('ts')).toHaveTextContent(before);
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
+      expect(screen.getByTestId('ts')).toHaveTextContent(after);
+    },
+  );
+
+  it('releases its timer on unmount and when it stops being live', () => {
+    const value = NOW.getTime() / 1000 - 15;
+    const {rerender, unmount} = render(
+      <Timestamp value={value} format="relative" hasTooltip={false} isLive />,
+    );
+    expect(vi.getTimerCount()).toBe(1);
+    rerender(
+      <Timestamp
+        value={value}
+        format="relative"
+        hasTooltip={false}
+        isLive={false}
+      />,
+    );
+    expect(vi.getTimerCount()).toBe(0);
+    rerender(
+      <Timestamp value={value} format="relative" hasTooltip={false} isLive />,
+    );
+    expect(vi.getTimerCount()).toBe(1);
+    unmount();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('runs no timer for live absolute output', () => {
+    render(
+      <Timestamp
+        value={NOW.getTime() / 1000 - 15}
+        format="date_time"
+        hasTooltip={false}
+        isLive
+      />,
+    );
+    expect(vi.getTimerCount()).toBe(0);
   });
 });
