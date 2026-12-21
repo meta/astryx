@@ -8,7 +8,8 @@
  * @output The hovered cell, missing or not, gets one tint in the box the
  *   canvas draws for it; the tooltip names the hovered cell, says "No data"
  *   for a missing value, draws no crosshair or dot, follows a data change,
- *   opens and closes with the tint for touch and pen, starts no touch from
+ *   opens with the tint for touch and pen and stays after lift until a tap
+ *   outside, a second tap, Escape, a scroll or a cancel; starts no touch from
  *   outside the plot, and keeps the chart container positioned
  * @position Colocated test for ChartHeatmapGL.tsx and ChartTooltip.tsx
  */
@@ -281,7 +282,38 @@ describe('ChartHeatmapGL hover', () => {
     act(() => {
       fireEvent.pointerUp(svg, {pointerType: 'touch'});
     });
+    expect(tints(container)).toHaveLength(1);
+
+    act(() => {
+      fireEvent.pointerDown(document.body, {pointerType: 'touch'});
+    });
     expect(tints(container)).toHaveLength(0);
+  });
+
+  it('keeps a lifted touch tint through a data change, and a tap outside still clears it', () => {
+    const view = renderHeatmap(DATA);
+    const {px, py} = centerOf(drawnBoxes()[2]);
+    const svg = () => view.container.querySelector('svg') as SVGSVGElement;
+    act(() => {
+      fireEvent.pointerDown(svg(), {
+        clientX: px,
+        clientY: py,
+        pointerType: 'touch',
+      });
+      fireEvent.pointerUp(svg(), {pointerType: 'touch'});
+    });
+    view.rerender(
+      heatmap(
+        DATA.map(d => ({...d})),
+        false,
+      ),
+    );
+    expect(tints(view.container)).toHaveLength(1);
+
+    act(() => {
+      fireEvent.pointerDown(document.body, {pointerType: 'touch'});
+    });
+    expect(tints(view.container)).toHaveLength(0);
   });
 
   it('removes the tint when the pointer leaves the chart', () => {
@@ -363,7 +395,7 @@ describe('ChartTooltip over a heatmap', () => {
     expect(tints(view.container)).toHaveLength(1);
   });
 
-  it('opens the card and the tint together on a touch, and clears both on lift', () => {
+  it('keeps the card and the tint after a tap, until a tap outside the plot', () => {
     const {container} = renderHeatmap(DATA, {tooltip: true});
     const {px, py} = centerOf(drawnBoxes()[2]);
     const capture = container.querySelector('svg > g > g > rect') as Element;
@@ -381,8 +413,91 @@ describe('ChartTooltip over a heatmap', () => {
     act(() => {
       fireEvent.pointerUp(capture, {pointerType: 'touch'});
     });
+    expect(container.textContent).toContain('team: Research');
+    expect(tints(container)).toHaveLength(1);
+
+    act(() => {
+      fireEvent.pointerDown(document.body, {pointerType: 'touch'});
+    });
     expect(container.textContent).not.toContain('team: Research');
     expect(tints(container)).toHaveLength(0);
+  });
+
+  function tap(target: Element, px: number, py: number) {
+    act(() => {
+      fireEvent.pointerDown(target, {
+        clientX: px,
+        clientY: py,
+        pointerType: 'touch',
+      });
+      fireEvent.pointerUp(target, {pointerType: 'touch'});
+    });
+  }
+
+  it('clears a kept card on a second tap on the same cell', () => {
+    const {container} = renderHeatmap(DATA, {tooltip: true});
+    const {px, py} = centerOf(drawnBoxes()[2]);
+    const capture = container.querySelector('svg > g > g > rect') as Element;
+    tap(capture, px, py);
+    expect(tints(container)).toHaveLength(1);
+
+    tap(capture, px, py);
+    expect(container.textContent).not.toContain('team: Research');
+    expect(tints(container)).toHaveLength(0);
+  });
+
+  it('moves a kept card to another tapped cell', () => {
+    const {container} = renderHeatmap(DATA, {tooltip: true});
+    const boxes = drawnBoxes();
+    const capture = container.querySelector('svg > g > g > rect') as Element;
+    const first = centerOf(boxes[2]);
+    const second = centerOf(boxes[0]);
+    tap(capture, first.px, first.py);
+    tap(capture, second.px, second.py);
+    expect(container.textContent).toContain('team: Design');
+    const [tint] = tints(container);
+    const {top} = plotOffset(container);
+    expect(tintBox(tint).y).toBeCloseTo(top + boxes[0].y, 6);
+  });
+
+  it('clears a kept card on Escape, on a page scroll, and on a cancelled touch', () => {
+    const {container} = renderHeatmap(DATA, {tooltip: true});
+    const {px, py} = centerOf(drawnBoxes()[2]);
+    const capture = container.querySelector('svg > g > g > rect') as Element;
+
+    tap(capture, px, py);
+    act(() => {
+      fireEvent.keyDown(document, {key: 'Escape'});
+    });
+    expect(tints(container)).toHaveLength(0);
+
+    tap(capture, px, py);
+    act(() => {
+      fireEvent.scroll(window);
+    });
+    expect(tints(container)).toHaveLength(0);
+
+    act(() => {
+      fireEvent.pointerDown(capture, {
+        clientX: px,
+        clientY: py,
+        pointerType: 'touch',
+      });
+      fireEvent.pointerCancel(capture, {pointerType: 'touch'});
+    });
+    expect(tints(container)).toHaveLength(0);
+  });
+
+  it('keeps one touch card per page', () => {
+    const first = renderHeatmap(DATA, {tooltip: true});
+    const second = renderHeatmap(DATA, {tooltip: true});
+    const {px, py} = centerOf(drawnBoxes()[2]);
+    const captureOf = (c: HTMLElement) =>
+      c.querySelector('svg > g > g > rect') as Element;
+    tap(captureOf(first.container), px, py);
+    tap(captureOf(second.container), px, py);
+    expect(tints(first.container)).toHaveLength(0);
+    expect(tints(second.container)).toHaveLength(1);
   });
 
   it('keeps the card and the tint together through a data change mid-touch', () => {
@@ -424,8 +539,8 @@ describe('ChartTooltip over a heatmap', () => {
     act(() => {
       fireEvent.pointerUp(capture(), {pointerType: 'touch'});
     });
-    expect(view.container.textContent).not.toContain('team: Design');
-    expect(tints(view.container)).toHaveLength(0);
+    expect(view.container.textContent).toContain('team: Design');
+    expect(tints(view.container)).toHaveLength(1);
   });
 
   it('shows neither the card nor the tint for a pen that hovers without contact', () => {

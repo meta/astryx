@@ -18,6 +18,7 @@ import {
   type ChartCellSource,
 } from './ChartCellContext';
 import {
+  createPointerGestureState,
   pointerGestureHandlers,
   type PointerGestureState,
 } from './pointerGesture';
@@ -124,7 +125,8 @@ export function ChartHeatmapGL({
   const tooltipCountRef = cells?.tooltipCountRef;
   // A touch or pen gesture outlives a data or layout change, which attaches
   // the marker again; ChartTooltip keeps its gesture the same way.
-  const gestureRef = useRef<PointerGestureState>({active: false});
+  const gestureRef = useRef<PointerGestureState>(createPointerGestureState());
+  const selectedRef = useRef<ChartCellPair | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const glRef = useRef<WebGLRenderingContext | null>(null);
   const programRef = useRef<WebGLProgram | null>(null);
@@ -211,8 +213,7 @@ export function ChartHeatmapGL({
   }, [data, xKey, yKey, valueKey, xScale, yBandScale, cellGap]);
 
   // Without a ChartTooltip, the marker tracks the hovered pair with the
-  // tooltip's pointer rules: a mouse hovers; touch and pen act while down,
-  // from a press inside the plot. With one mounted, the tooltip sets it.
+  // shared pointer rules. With one mounted, the tooltip sets it.
   const attachMarker = useCallback(
     (marker: SVGGElement | null) => {
       markerRef.current = marker;
@@ -247,12 +248,31 @@ export function ChartHeatmapGL({
           column: cell.column,
           row: cell.row,
         };
+        selectedRef.current = pair;
         setHoveredCell(prev => (isSamePair(prev, pair) ? prev : pair));
       };
-      const clear = () => setHoveredCell(() => null);
+      const clear = () => {
+        selectedRef.current = null;
+        setHoveredCell(() => null);
+      };
+      const cellUnder = (e: PointerEvent) => {
+        const p = toPlot(e);
+        return p ? cellSource.cellAt(p.px, p.py) : null;
+      };
       const gesture = pointerGestureHandlers<PointerEvent>(gestureRef.current, {
         select: hover,
         clear,
+        host: () => svg,
+        isSelected: e => {
+          const cell = cellUnder(e);
+          return (
+            cell != null &&
+            isSamePair(selectedRef.current, {
+              column: cell.column,
+              row: cell.row,
+            })
+          );
+        },
         canStart: e => {
           const p = toPlot(e);
           return (
@@ -275,6 +295,7 @@ export function ChartHeatmapGL({
         }
       };
       const onUp = gesture.up;
+      const onCancel = gesture.cancel;
       const onLeave = () => {
         if (!tooltipOwnsHover()) {
           gesture.leave();
@@ -283,13 +304,15 @@ export function ChartHeatmapGL({
       svg.addEventListener('pointerdown', onDown);
       svg.addEventListener('pointermove', onMove);
       svg.addEventListener('pointerup', onUp);
-      svg.addEventListener('pointercancel', onUp);
+      svg.addEventListener('pointercancel', onCancel);
       svg.addEventListener('pointerleave', onLeave);
+      gesture.resume();
       return () => {
+        gesture.suspend();
         svg.removeEventListener('pointerdown', onDown);
         svg.removeEventListener('pointermove', onMove);
         svg.removeEventListener('pointerup', onUp);
-        svg.removeEventListener('pointercancel', onUp);
+        svg.removeEventListener('pointercancel', onCancel);
         svg.removeEventListener('pointerleave', onLeave);
         setCellSource(prev => (prev === cellSource ? null : prev));
         markerRef.current = null;

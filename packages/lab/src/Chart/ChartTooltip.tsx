@@ -19,6 +19,7 @@ import {useLayer} from '@astryxdesign/core/Layer';
 import {useTranslator} from '@astryxdesign/core/i18n';
 import {useChart} from './ChartContext';
 import {
+  createPointerGestureState,
   pointerGestureHandlers,
   type PointerGestureState,
 } from './pointerGesture';
@@ -144,7 +145,8 @@ export function ChartTooltip({
   // Screen-space coords for the tooltip popover
   const [tooltipCoords, setTooltipCoords] = useState({x: 0, y: 0});
   const layerContainerRef = useRef<HTMLElement | null>(null);
-  const gestureRef = useRef<PointerGestureState>({active: false});
+  const gestureRef = useRef<PointerGestureState>(createPointerGestureState());
+  const captureRef = useRef<SVGRectElement | null>(null);
 
   const layer = useLayer({mode: 'fixed'});
 
@@ -293,25 +295,54 @@ export function ChartTooltip({
     layer.hide();
   }, [layer, setHoveredCell]);
 
+  // A press on the selection that a lift kept toggles it off.
+  const isSelected = useCallback(
+    (e: React.PointerEvent<SVGRectElement>) => {
+      const p = pointerToData(e);
+      if (cellSource) {
+        const cell = cellSource.cellAt(p.px, p.py);
+        return (
+          cell != null &&
+          hoveredCell != null &&
+          cell.column === hoveredCell.column &&
+          cell.row === hoveredCell.row
+        );
+      }
+      if (!snap || !hoverState) {
+        return false;
+      }
+      return findNearest(p.px, p.py)?.index === hoverState.index;
+    },
+    [pointerToData, cellSource, hoveredCell, snap, hoverState, findNearest],
+  );
+
   const gesture = useMemo(
     () =>
       pointerGestureHandlers<React.PointerEvent<SVGRectElement>>(
         gestureRef.current,
-        {select: updateTooltip, clear: clearTooltip},
+        {
+          select: updateTooltip,
+          clear: clearTooltip,
+          host: () => captureRef.current,
+          isSelected,
+        },
       ),
-    [updateTooltip, clearTooltip],
+    [updateTooltip, clearTooltip, isSelected],
   );
 
   // While mounted, this tooltip's handlers set the chart's hovered cell, so
   // the heatmap's own tracking stands down.
   const attachCapture = useCallback(
     (rect: SVGRectElement | null) => {
+      captureRef.current = rect;
       if (!rect || !tooltipCountRef) {
         return;
       }
       tooltipCountRef.current += 1;
       return () => {
         tooltipCountRef.current -= 1;
+        gestureRef.current.detach?.();
+        captureRef.current = null;
       };
     },
     [tooltipCountRef],
@@ -385,7 +416,7 @@ export function ChartTooltip({
           onPointerDown={gesture.down}
           onPointerMove={gesture.move}
           onPointerUp={gesture.up}
-          onPointerCancel={gesture.up}
+          onPointerCancel={gesture.cancel}
           onPointerLeave={gesture.leave}
         />
 
