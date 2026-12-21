@@ -11,7 +11,7 @@
  *   code text there takes the chip's own primary text.
  *
  * SYNC: Fixture lives in /apps/storybook/stories/Code.stories.tsx
- *   (InMediaSurface, InToast).
+ *   (InMediaSurface, InToast, MediaSurfaceHoverScope).
  */
 import {expect, test, type Page} from '@astryxdesign/a11y-spec/playwright';
 import {holdMotionStill} from '@astryxdesign/a11y-spec/chromium';
@@ -177,3 +177,31 @@ for (const story of STORIES) {
     });
   }
 }
+
+test('a hover elsewhere on a media surface leaves the hover styles inside it unchanged', async ({
+  page,
+}) => {
+  await page.goto(
+    `${storybook.origin}/iframe.html?id=core-code--media-surface-hover-scope&viewMode=story&globals=colorMode:light`,
+    {waitUntil: 'load'},
+  );
+  const drawer = page.locator('[data-evidence="drawer"]');
+  await drawer.getByRole('button', {name: /^Collapse/}).waitFor();
+  const paints = async () =>
+    drawer.getByRole('button', {name: /^Collapse/}).evaluate(toggle =>
+      [toggle, ...toggle.querySelectorAll('*')].map(element => {
+        const style = getComputedStyle(element);
+        return `${style.color} ${style.backgroundColor}`;
+      }),
+    );
+  await page.mouse.move(0, 0);
+  const atRest = await paints();
+  await page.locator('[data-evidence="elsewhere"]').hover();
+  // Wait out the handle's color transition before reading it.
+  await page.evaluate(async () =>
+    Promise.all(
+      document.getAnimations().map(async animation => animation.finished),
+    ),
+  );
+  expect(await paints()).toEqual(atRest);
+});
