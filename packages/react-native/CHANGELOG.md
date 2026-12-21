@@ -35,7 +35,10 @@
   finger held still that long mid-drag settles the bar under it. An app that passes its own handler of one of these
   names beside the spread props calls the source's handler from its own; a missing end report only delays each settle
   (to a second of stillness). iOS minimizes in steps and never stopped part-way. Apps that spread the source's props
-  and pass no touch, drag or momentum handler of their own need no change.
+  and pass no touch, drag or momentum handler of their own need no change. The touch, drag and momentum handlers take
+  React Native's event, as ScrollView's do (`NativeSyntheticEvent<NativeScrollEvent>`, or `GestureResponderEvent` for
+  the touch reports), so a scroll view's own handler calls the source's with its event
+  (`scroll.onScrollEndDrag?.(event)`).
 - **Android: Shift+Tab entering a stack screen's scroll view takes its last mounted view again.** Shift+Tab from a
   control after the scroll view (a tab bar, a floating button, or the wrap from the window's first control) took the
   last view on screen, so the views below the screen were left out of the Shift+Tab walk (a watch page's "Up next"
