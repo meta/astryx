@@ -57,7 +57,7 @@ import {mergeProps} from '../utils/mergeProps';
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import type {BaseProps} from '../BaseProps';
 import {themeProps} from '../utils/themeProps';
-import {cutTextDirection, truncatedTextStyles} from '../utils/cutTextDirection';
+import {cutLabelDirection, cutLabelStyles} from '../utils/cutLabelDirection';
 import {
   TextClampContext,
   TextMeasureOnInterestContext,
@@ -306,12 +306,13 @@ export function Text({
   const inlineStyle = maxLines > 1 ? {WebkitLineClamp: maxLines} : undefined;
 
   // One line's ellipsis cuts at the element's end. Plain text in one script
-  // takes its own direction, so the cut keeps its start. A multi-line clamp
+  // takes its own direction, so the cut keeps its start; a label with no
+  // letter takes none. A multi-line clamp
   // keeps the start on any page. End-aligned text keeps the page's direction:
   // its own would move it to the other edge. A caller's own dir wins.
   const cutDirection =
     maxLines === 1 && justify !== 'end' && props.dir == null
-      ? cutTextDirection(children).dir
+      ? cutLabelDirection(children).dir
       : undefined;
 
   return (
@@ -338,7 +339,7 @@ export function Text({
             textWrap && textWrapStyles[textWrap],
             // Justify (text alignment)
             // The page's alignment, unless the text sets its own.
-            cutDirection != null && truncatedTextStyles.pageAlign,
+            cutDirection != null && cutLabelStyles.pageAlign,
             justify !== 'start' && justifyStyles[justify],
             // Capsize
             hasCapsize && capsizeStyles.enabled,

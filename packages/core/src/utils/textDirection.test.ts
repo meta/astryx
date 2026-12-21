@@ -125,6 +125,13 @@ describe('cutTextDirection', () => {
     expect(cutTextDirection('تقرير شهري')).toEqual({dir: 'rtl'});
   });
 
+  it('gives a label of strongly right-to-left digits rtl, so Button and the other cut labels keep its start', () => {
+    expect(cutTextDirection('\u07C1\u07C2\u07C3')).toEqual({dir: 'rtl'});
+    expect(cutTextDirection('\u{1E951}\u{1E952}')).toEqual({dir: 'rtl'});
+    expect(cutTextDirection('\u{1EC71}\u{1EC72}')).toEqual({dir: 'rtl'});
+    expect(cutTextDirection('١٬٢٣٤')).toEqual({dir: 'rtl'});
+  });
+
   it('leaves a label that mixes both scripts to the page, as before', () => {
     expect(cutTextDirection('Invoice for שירה כהן')).toEqual({});
     expect(cutTextDirection('iPhone של דנה')).toEqual({});

@@ -1462,23 +1462,20 @@ describe('Text cut by maxLines keeps the start of a one-script label', () => {
     );
   });
 
-  it.each(['ltr', 'rtl'] as const)(
-    'keeps the start of a label of Arabic-Indic or Persian digits on a %s page',
-    page => {
-      render(
-        <div dir={page}>
-          <Text maxLines={1} hasTruncateTooltip={false}>
-            ١٬٢٣٤٬٥٦٧
-          </Text>
-          <Text maxLines={1} hasTruncateTooltip={false}>
-            ۱۲۳۴۵۶
-          </Text>
-        </div>,
-      );
-      expect(screen.getByText('١٬٢٣٤٬٥٦٧')).toHaveAttribute('dir', 'ltr');
-      expect(screen.getByText('۱۲۳۴۵۶')).toHaveAttribute('dir', 'ltr');
-    },
-  );
+  it('gives a cut label with no letter no direction, so a number follows the page', () => {
+    render(
+      <div dir="rtl">
+        <Text maxLines={1} hasTruncateTooltip={false}>
+          {'\u07C1\u07C2\u07C3'}
+        </Text>
+        <Text maxLines={1} hasTruncateTooltip={false}>
+          ١٬٢٣٤
+        </Text>
+      </div>,
+    );
+    expect(screen.getByText('\u07C1\u07C2\u07C3')).not.toHaveAttribute('dir');
+    expect(screen.getByText('١٬٢٣٤')).not.toHaveAttribute('dir');
+  });
 
   it('keeps the cut direction when a wrapper forwards an unset dir', () => {
     render(
