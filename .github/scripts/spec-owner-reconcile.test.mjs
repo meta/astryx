@@ -181,6 +181,12 @@ function createHarness({
   const github = {
     paginate: async (method, options) => (await method(options)).data,
     rest: {
+      // The head's first check suite: when it was pushed.
+      checks: {
+        listSuitesForRef: async () => ({
+          data: {check_suites: [{created_at: '2026-08-30T09:30:00Z'}]},
+        }),
+      },
       pulls: {
         get: methods.getPull,
         listFiles: methods.listFiles,
@@ -230,6 +236,10 @@ function createHarness({
           data: {files: filesAt[basehead.split('...')[1]] ?? files},
         }),
         listCommitStatusesForRef: methods.listStatuses,
+        // The head was committed, then pushed (its first check suite).
+        getCommit: async () => ({
+          data: {commit: {committer: {date: '2026-08-30T09:00:00Z'}}},
+        }),
         createCommitStatus: async input => {
           onCreateStatus?.(input, state);
           state.reads.push(`status:${input.context}:${input.state}`);
@@ -2311,4 +2321,128 @@ describe('the spec change summary', () => {
       summarizeSpecTextChange([{path: 'a/spec.md', before: 'x', after: 'x'}]),
     ).toBeNull();
   });
+});
+
+describe("the review app's approval of a design owner's design records", () => {
+  const APP = 'astracat-bot[bot]';
+  const appReview = (state, extra = {}) => ({
+    user: {login: APP, type: 'Bot'},
+    state,
+    commit_id: head,
+    submitted_at: '2026-08-30T10:00:00Z',
+    ...extra,
+  });
+  async function reconcile(harness, runContext) {
+    await reconcileSpecOwnerGate({
+      github: harness.github,
+      context: runContext,
+      core: harness.core,
+      workspace,
+      env: {...env, REVIEW_APP: APP},
+    });
+  }
+
+  it("passes the spec half of a design owner's design record at the app's exact-head approval", async () => {
+    const harness = createDesignHarness({reviews: [appReview('APPROVED')]});
+    await reconcile(harness, context({runId: 100n, author: 'ernestt'}));
+
+    expect(latestGateStatus(harness.state).state).toBe('success');
+    expect(latestReviewGate(harness.state).state).toBe('success');
+  });
+
+  it("reconciles on the app's own review event", async () => {
+    const review = appReview('APPROVED');
+    const harness = createDesignHarness({reviews: [review]});
+    await reconcile(
+      harness,
+      context({
+        runId: 100n,
+        eventName: 'pull_request_review',
+        action: 'submitted',
+        actor: APP,
+        author: 'ernestt',
+        review,
+      }),
+    );
+
+    expect(latestGateStatus(harness.state).state).toBe('success');
+  });
+
+  it.each([
+    ['no app review', []],
+    [
+      'a later app request for changes',
+      [
+        appReview('APPROVED'),
+        appReview('CHANGES_REQUESTED', {submitted_at: '2026-08-30T10:05:00Z'}),
+      ],
+    ],
+    ['a dismissed app approval', [appReview('DISMISSED')]],
+    [
+      'an app approval of an older head',
+      [appReview('APPROVED', {commit_id: nextHead})],
+    ],
+    [
+      'an app approval re-bound from before the push',
+      [appReview('APPROVED', {submitted_at: '2026-08-30T09:10:00Z'})],
+    ],
+    [
+      'a lookalike that is not a Bot account',
+      [appReview('APPROVED', {user: {login: APP, type: 'User'}})],
+    ],
+  ])('keeps the design half waiting with %s', async (_, reviews) => {
+    const harness = createDesignHarness({reviews});
+    await reconcile(harness, context({runId: 100n, author: 'ernestt'}));
+
+    expect(latestGateStatus(harness.state)).toMatchObject({
+      state: 'pending',
+      description: 'Mirrors review-required · spec waiting (design)',
+    });
+  });
+
+  it("does not outrank a design owner's request for changes", async () => {
+    const harness = createDesignHarness({
+      reviews: [
+        appReview('APPROVED'),
+        {
+          user: {login: 'kentonquatman'},
+          state: 'CHANGES_REQUESTED',
+          commit_id: head,
+          submitted_at: '2026-08-30T10:02:00Z',
+        },
+      ],
+    });
+    await reconcile(harness, context({runId: 100n, author: 'ernestt'}));
+
+    expect(latestGateStatus(harness.state).state).toBe('pending');
+  });
+
+  it('keeps DEC-11 for an architecture record with the same approval', async () => {
+    const harness = createHarness({
+      author: 'ernestt',
+      reviews: [appReview('APPROVED')],
+    });
+    await reconcile(harness, context({runId: 100n, author: 'ernestt'}));
+
+    expect(latestGateStatus(harness.state)).toMatchObject({
+      state: 'pending',
+      description: 'Mirrors review-required · spec waiting (eng)',
+    });
+  });
+
+  it.each([
+    ['an engineering owner', 'imdreamrunner'],
+    ['a contributor', 'outside-contributor'],
+  ])(
+    'leaves %s author unchanged: the app does not approve their design record',
+    async (_, author) => {
+      const harness = createDesignHarness({
+        author,
+        reviews: [appReview('APPROVED')],
+      });
+      await reconcile(harness, context({runId: 100n, author}));
+
+      expect(latestGateStatus(harness.state).state).toBe('pending');
+    },
+  );
 });

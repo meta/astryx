@@ -936,3 +936,87 @@ describe('ownerRemovedLabelAtHead', () => {
     ).toEqual({removedAtHead: false, by: null});
   });
 });
+
+describe('latestReviewAppState and gateWaitsForEngineering', () => {
+  const {gateWaitsForEngineering, latestReviewAppState, SEMANTIC_TOKEN_REASON} =
+    createRequire(import.meta.url)('./review-signal-decision.cjs');
+  const APP = 'review-app[bot]';
+  const at = minutes => `2026-11-20T10:${String(minutes).padStart(2, '0')}:00Z`;
+  const app = (state, minutes, extra = {}) => ({
+    user: {login: APP, type: 'Bot'},
+    state,
+    commit_id: 'h1',
+    submitted_at: at(minutes),
+    ...extra,
+  });
+  const read = reviews =>
+    latestReviewAppState({
+      reviews,
+      headSha: 'h1',
+      headPushedAt: at(0),
+      reviewApp: APP,
+    });
+
+  it("is the app's latest exact-head verdict after the push", () => {
+    expect(read([app('APPROVED', 5)])).toBe('APPROVED');
+    expect(read([app('APPROVED', 5), app('CHANGES_REQUESTED', 6)])).toBe(
+      'CHANGES_REQUESTED',
+    );
+    expect(read([app('APPROVED', 5), app('DISMISSED', 6)])).toBe('DISMISSED');
+  });
+
+  it('ignores another head, a re-bound review, a lookalike and comments', () => {
+    expect(read([app('APPROVED', 5, {commit_id: 'h0'})])).toBe(null);
+    expect(
+      read([app('APPROVED', 5, {submitted_at: '2026-11-20T09:59:00Z'})]),
+    ).toBe(null);
+    expect(read([app('APPROVED', 5, {user: {login: APP, type: 'User'}})])).toBe(
+      null,
+    );
+    expect(read([app('COMMENTED', 5)])).toBe(null);
+  });
+
+  it('is null without a push time or an app', () => {
+    expect(
+      latestReviewAppState({
+        reviews: [app('APPROVED', 5)],
+        headSha: 'h1',
+        headPushedAt: null,
+        reviewApp: APP,
+      }),
+    ).toBe(null);
+    expect(
+      latestReviewAppState({
+        reviews: [app('APPROVED', 5)],
+        headSha: 'h1',
+        headPushedAt: at(0),
+        reviewApp: '',
+      }),
+    ).toBe(null);
+  });
+
+  const gate = description => ({
+    context: 'review-required',
+    creator: {login: 'github-actions[bot]'},
+    state: 'pending',
+    description,
+  });
+
+  it('names a gate that waits for a semantic token definition', () => {
+    expect(SEMANTIC_TOKEN_REASON).toBe('semantic token definition');
+    expect(
+      gateWaitsForEngineering([
+        gate('Waiting on code review: semantic token definition, core change'),
+      ]),
+    ).toBe(true);
+    expect(
+      gateWaitsForEngineering([gate('Waiting on code review: core change')]),
+    ).toBe(false);
+    expect(
+      gateWaitsForEngineering([
+        {...gate('Cleared by code-owner approval.'), state: 'success'},
+      ]),
+    ).toBe(false);
+    expect(gateWaitsForEngineering([])).toBe(false);
+  });
+});

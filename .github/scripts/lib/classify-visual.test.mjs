@@ -328,6 +328,237 @@ describe('classifyVisualDiff', () => {
     expect(result.signals.tokenReferences).toBe(1);
   });
 
+  describe('tokenOnly: a design owner picks among tokens', () => {
+    const file = 'packages/core/src/Text/Text.stylex.ts';
+    const tokenOnly = (added, removed) => {
+      const change = sourceBackedStyleChange(file, added, removed);
+      return classifyVisualDiff(change.diff, {sources: change.sources});
+    };
+
+    it('is true for a swap of one safe token for another', () => {
+      const result = tokenOnly(
+        ['color: colorVars.textTertiary,'],
+        ['color: colorVars.textSecondary,'],
+      );
+      expect(result.appearanceOnly).toBe(true);
+      expect(result.tokenOnly).toBe(true);
+      expect(result.tokenReasons).toEqual([]);
+    });
+
+    it.each([
+      ["'#666'"],
+      ['12px'],
+      ["'12px'"],
+      ["'0.5rem'"],
+      ["'rgb(0, 0, 0)'"],
+      ['0.9'],
+    ])('is false when a value becomes the raw value %s', value => {
+      const result = tokenOnly(
+        [`color: ${value},`],
+        ['color: colorVars.textSecondary,'],
+      );
+      expect(result.appearanceOnly).toBe(true);
+      expect(result.tokenOnly).toBe(false);
+      expect(result.tokenReasons).toEqual(['raw style value']);
+    });
+
+    it('is false when a raw value is replaced, since the removed value is a change too', () => {
+      expect(
+        tokenOnly(['color: colorVars.textSecondary,'], ["color: '#666',"])
+          .tokenOnly,
+      ).toBe(false);
+    });
+
+    it.each([
+      ["'none'"],
+      ["'inherit'"],
+      ["'initial'"],
+      ["'unset'"],
+      ["'transparent'"],
+      ["'currentColor'"],
+    ])('accepts the CSS keyword %s', keyword => {
+      expect(
+        tokenOnly(
+          [`borderColor: ${keyword},`],
+          ['borderColor: colorVars.border,'],
+        ).tokenOnly,
+      ).toBe(true);
+    });
+
+    it('is false for a token root outside the safe set', () => {
+      expect(
+        tokenOnly(
+          ['color: otherVars.text,'],
+          ['color: colorVars.textSecondary,'],
+        ).tokenOnly,
+      ).toBe(false);
+    });
+  });
+
+  describe('semanticTokenDefinition', () => {
+    const tokenFile = 'packages/core/src/theme/tokens.stylex.ts';
+    function defineVarsChange(file, call) {
+      const base = [
+        "import * as stylex from '@stylexjs/stylex';",
+        `export const colorVars = ${call}({`,
+        "  textSecondary: '#555',",
+        '});',
+      ];
+      const head = [...base];
+      head[2] = "  textSecondary: '#666',";
+      const diff = [
+        `diff --git a/${file} b/${file}`,
+        'index 1111111..2222222 100644',
+        `--- a/${file}`,
+        `+++ b/${file}`,
+        '@@ -1,4 +1,4 @@',
+        ` ${base[0]}`,
+        ` ${base[1]}`,
+        `-${base[2]}`,
+        `+${head[2]}`,
+        ` ${base[3]}`,
+      ].join('\n');
+      return classifyVisualDiff(diff, {
+        sources: {[file]: {base: base.join('\n'), head: head.join('\n')}},
+      });
+    }
+
+    it.each([
+      ['stylex.defineVars'],
+      ['stylex.defineConsts'],
+      ['stylex.createTheme'],
+    ])(
+      'is true for a change inside a %s call under packages/core/src',
+      call => {
+        const result = defineVarsChange(tokenFile, call);
+        expect(result.semanticTokenDefinition).toBe(true);
+        expect(result.appearanceOnly).toBe(false);
+      },
+    );
+
+    it('is false for a change inside stylex.create', () => {
+      const change = sourceBackedStyleChange(
+        'packages/core/src/Text/Text.stylex.ts',
+        ['color: colorVars.textTertiary,'],
+        ['color: colorVars.textSecondary,'],
+      );
+      expect(
+        classifyVisualDiff(change.diff, {sources: change.sources})
+          .semanticTokenDefinition,
+      ).toBe(false);
+    });
+
+    it('is false outside packages/core/src', () => {
+      expect(
+        defineVarsChange(
+          'packages/themes/neutral/src/tokens.stylex.ts',
+          'stylex.defineVars',
+        ).semanticTokenDefinition,
+      ).toBe(false);
+    });
+  });
+
+  describe('tokenDefaultsOnly: a default value change keeps each key', () => {
+    const file = 'packages/core/src/theme/tokens.stylex.ts';
+    const baseLines = [
+      "import * as stylex from '@stylexjs/stylex';",
+      '',
+      'export const colorDefaults = {',
+      '  // Core semantic',
+      "  '--color-accent': 'light-dark(#0064E0, #0171E3)',",
+      "  '--color-neutral':",
+      "    'light-dark(rgba(5, 54, 89, 0.1), rgba(223, 226, 229, 0.2))',",
+      "  '--color-on-accent': 'light-dark(#FFFFFF, #FFFFFF)',",
+      '} as const;',
+      '',
+      'export const colorVars = stylex.defineVars(colorDefaults);',
+    ];
+    // Replaces base lines [from, from + count) with `lines`.
+    function change(from, count, lines) {
+      const headLines = [
+        ...baseLines.slice(0, from),
+        ...lines,
+        ...baseLines.slice(from + count),
+      ];
+      const diff = [
+        `diff --git a/${file} b/${file}`,
+        'index 1111111..2222222 100644',
+        `--- a/${file}`,
+        `+++ b/${file}`,
+        `@@ -1,${baseLines.length} +1,${headLines.length} @@`,
+        ...baseLines.slice(0, from).map(line => ` ${line}`),
+        ...baseLines.slice(from, from + count).map(line => `-${line}`),
+        ...lines.map(line => `+${line}`),
+        ...baseLines.slice(from + count).map(line => ` ${line}`),
+      ].join('\n');
+      return {
+        diff,
+        sources: {
+          [file]: {base: baseLines.join('\n'), head: headLines.join('\n')},
+        },
+      };
+    }
+    const classify = ({diff, sources}) => classifyVisualDiff(diff, {sources});
+
+    it('is true for a new value of an existing key (colorDefaults accent)', () => {
+      const result = classify(
+        change(4, 1, ["  '--color-accent': 'light-dark(#0055CC, #0171E3)',"]),
+      );
+      expect(result.tokenDefaultsOnly).toBe(true);
+      expect(result.semanticTokenDefinition).toBe(false);
+    });
+
+    it('is true for a new value on the line after its key', () => {
+      const result = classify(
+        change(6, 1, [
+          "    'light-dark(rgba(5, 54, 89, 0.2), rgba(223, 226, 229, 0.2))',",
+        ]),
+      );
+      expect(result.tokenDefaultsOnly).toBe(true);
+    });
+
+    it('is a semantic token definition when a key is added', () => {
+      const result = classify(
+        change(8, 0, [
+          "  '--color-accent-strong': 'light-dark(#004BB5, #3D8BFF)',",
+        ]),
+      );
+      expect(result.semanticTokenDefinition).toBe(true);
+      expect(result.tokenDefaultsOnly).toBe(false);
+    });
+
+    it('is a semantic token definition when a key is renamed', () => {
+      expect(
+        classify(
+          change(4, 1, [
+            "  '--color-primary': 'light-dark(#0064E0, #0171E3)',",
+          ]),
+        ).semanticTokenDefinition,
+      ).toBe(true);
+    });
+
+    it('is a semantic token definition when a key is removed', () => {
+      expect(classify(change(7, 1, [])).semanticTokenDefinition).toBe(true);
+    });
+
+    it('is a semantic token definition when the defineVars call changes', () => {
+      expect(
+        classify(
+          change(10, 1, [
+            'export const colorVars = stylex.defineVars({...colorDefaults});',
+          ]),
+        ).semanticTokenDefinition,
+      ).toBe(true);
+    });
+
+    it('is not proven without both source versions', () => {
+      const {diff} = change(4, 1, [
+        "  '--color-accent': 'light-dark(#0055CC, #0171E3)',",
+      ]);
+      expect(classifyVisualDiff(diff).tokenDefaultsOnly).toBe(false);
+    });
+  });
+
   describe('appearanceOnly', () => {
     it('accepts source-proven declaration-only edits in an existing Core runtime file', () => {
       const change = sourceBackedStyleChange(

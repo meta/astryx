@@ -14,8 +14,11 @@
 #                         docsite). Requests review from CODEOWNERS. ENGOWNERS
 #                         self-serve code. A DESIGNOWNER author also self-serves
 #                         an existing-file Core diff only when the trusted-base
-#                         classifier proves every runtime line appearance-only
-#                         and no other code reason applies.
+#                         classifier proves every runtime line appearance-only,
+#                         every changed style value is a token pick (a safe
+#                         token or a CSS keyword, never a raw length, color or
+#                         radius), and no other code reason applies. A change
+#                         to a semantic token definition is never self-serve.
 #
 #   needs:design-review — DESIGN-AFFECTING changes anywhere: StyleX styling,
 #                         theme/token files, or a template's .tsx. Keyed on
@@ -50,7 +53,7 @@
 # needs:design-review and design owners are requested, but it does NOT block
 # the merge. All contributor (non-owner) PRs require code review; engineering
 # owners self-serve code, and design owners self-serve only classifier-proven
-# appearance-only Core runtime changes.
+# appearance-only Core runtime changes that pick among tokens.
 #
 # Uses pull_request_target so it can label / request reviewers / disable
 # auto-merge on fork PRs. An engineering owner's owner command
@@ -797,7 +800,7 @@ jobs:
                   sources,
                   styleSources,
                 });
-                core.info(`visual content score: ${visualClassification.score} (${visualClassification.bucket}); appearanceOnly=${visualClassification.appearanceOnly}`);
+                core.info(`visual content score: ${visualClassification.score} (${visualClassification.bucket}); appearanceOnly=${visualClassification.appearanceOnly}; tokenOnly=${visualClassification.tokenOnly}`);
                 if (
                   designReasons.length === 0 &&
                   (visualClassification.bucket === 'visual' ||
@@ -813,8 +816,31 @@ jobs:
             }
 
             const appearanceOnly = visualClassification?.appearanceOnly === true;
+            // A design owner self-serves only token picks: every changed style
+            // value is a safe token or a CSS keyword. A classifier from a base
+            // older than this check has no tokenOnly, so it fails closed.
+            const tokenOnly = visualClassification?.tokenOnly === true;
             if (coreChange && !codeReasons.includes('new component/module')) {
               codeReasons.push(appearanceOnly ? 'core visual change' : 'core change');
+            }
+            // The semantic tokens and their themes are a design system
+            // contract: a change to them needs an engineering owner. A change
+            // that only gives existing `*Defaults` keys new values keeps each
+            // token's meaning, so it is an ordinary Core change (the review
+            // app's approval can clear it); the classifier proves that from
+            // both sides' source, and anything it cannot prove fails closed.
+            const semanticTokenFiles = [
+              'packages/core/src/theme/tokens.stylex.ts',
+              'packages/core/src/theme/dataTokens.stylex.ts',
+            ];
+            if (
+              visualClassification?.semanticTokenDefinition === true ||
+              (paths.some((p) => semanticTokenFiles.includes(p)) &&
+                visualClassification?.tokenDefaultsOnly !== true)
+            ) {
+              // First, so the gate's text (140 characters) always names it:
+              // review-clear reads it there.
+              codeReasons.unshift('semantic token definition');
             }
 
             // ALL contributor (non-owner) PRs require code review. The narrow
@@ -826,9 +852,9 @@ jobs:
             const onlyCoreVisualChange =
               codeReasons.length === 1 && codeReasons[0] === 'core visual change';
             const designOwnerAppearanceSelfServe =
-              authorIsDesign && appearanceOnly && onlyCoreVisualChange;
+              authorIsDesign && appearanceOnly && tokenOnly && onlyCoreVisualChange;
             // Eng owners self-serve all code. Design owners self-serve only the
-            // classifier-proven appearance-only Core case above.
+            // classifier-proven appearance-only Core token picks above.
             const codeHighRisk =
               codeReasons.length > 0 &&
               !authorIsEng &&
@@ -894,7 +920,11 @@ jobs:
                   designOwners,
                   reviewApp,
                   authorHasWrite,
-                  engineeringOwnerOnly,
+                  // Only an engineering owner clears React Native lab or a
+                  // semantic token definition.
+                  engineeringOwnerOnly:
+                    engineeringOwnerOnly ||
+                    codeReasons.includes('semantic token definition'),
                 }));
             } catch (e) {
               core.warning(`Could not resolve exact-head reviews: ${e.message}`);
@@ -1136,6 +1166,10 @@ jobs:
 
       - name: Reconcile owner gate
         uses: actions/github-script@v9
+        env:
+          # The review app's exact-head approval stands in for a design owner's
+          # own approval of their design and theme records.
+          REVIEW_APP: ${{ vars.REVIEW_APP }}
         with:
           retries: 3
           script: |

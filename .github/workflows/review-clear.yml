@@ -10,9 +10,9 @@
 # gate for a head that review-signal did not mark as code-gated.
 #
 # Entitled approvals: any ENGOWNER, or — only when the PR author has write or
-# admin permission and the PR changes nothing in React Native lab —
-# the review app named in vars.REVIEW_APP, judged by its latest exact-head
-# verdict. Statuses are written with this workflow's own token. A non-author
+# admin permission, the PR changes nothing in React Native lab, and the gate
+# review-signal owns does not wait for a semantic token definition — the review
+# app named in vars.REVIEW_APP, judged by its latest exact-head verdict. Statuses are written with this workflow's own token. A non-author
 # ENGOWNER's exact-head approval also dismisses the review app's earlier
 # requests for changes, unless an ENGOWNER requested changes after it.
 #
@@ -246,6 +246,13 @@ jobs:
               const headPushedAt = await decision.readHeadPushedAt({
                 github, owner, repo, sha: headSha,
               });
+              const statuses = await github.paginate(
+                github.rest.repos.listCommitStatusesForRef,
+                {owner, repo, ref: headSha, per_page: 100},
+              );
+              // review-signal names a semantic token definition in the gate it
+              // owns: only an engineering owner clears that, never the app.
+              if (decision.gateWaitsForEngineering(statuses)) engineeringOwnerOnly = true;
               ({codeApproved, codeApprovedBy, codeWithdrawn} =
                 decision.resolveReviewApprovals({
                   reviews,
@@ -266,10 +273,6 @@ jobs:
                 reviewApp,
               });
 
-              const statuses = await github.paginate(
-                github.rest.repos.listCommitStatusesForRef,
-                {owner, repo, ref: headSha, per_page: 100},
-              );
               // The newest status that names the code review, read past spec
               // waits and spec-approval prefixes.
               const code = decision.readCodeGate(statuses, {latest: false});

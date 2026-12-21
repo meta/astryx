@@ -8,9 +8,13 @@
 # - A DESIGNOWNER approves with a review or `/approve-spec <sha>`, like every
 #   other owner; in a mixed PR every other applicable code or
 #   spec-owner group remains required. A classifier-proven appearance-only Core
-#   runtime change may bypass the engineering review gate only when no other
-#   code reason applies. The gate decides approval only; it never enables
-#   auto-merge.
+#   runtime change may bypass the engineering review gate only when every
+#   changed style value is a token pick (a safe token or a CSS keyword) and no
+#   other code reason applies. A semantic token definition needs an engineering
+#   owner; new values for existing `*Defaults` keys clear with the review app's
+#   exact-head approval. When a DESIGNOWNER's pull request changes only design
+#   and theme records, the review app's exact-head approval stands in for the
+#   author's own. The gate decides approval only; it never enables auto-merge.
 # - Review tooling may use the list to frame design-authored changes.
 #
 # This is not general merge permission. Design approval alone never
