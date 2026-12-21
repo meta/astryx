@@ -262,9 +262,13 @@ export function Timer({
       xstyle={xstyle}
       {...timerProps}>
       <time
-        // A reading the locale formats takes the locale's direction, so its
-        // characters keep their order on a page of either direction.
-        dir={getLocaleDirection(locale)}
+        // An elapsed reading is formatted for the locale, so it takes the
+        // locale's direction and keeps its order on a page of either
+        // direction. A clock reading does not read the locale and follows
+        // the page.
+        dir={
+          resolvedFormat === 'elapsed' ? getLocaleDirection(locale) : undefined
+        }
         {...rest}
         ref={mergedRef}
         dateTime="PT0S"

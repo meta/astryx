@@ -171,6 +171,17 @@ describe('Timer', () => {
     expect(screen.getByTestId('hebrew')).toHaveAttribute('dir', 'rtl');
   });
 
+  it('leaves a clock reading on the page direction', () => {
+    render(
+      <div dir="rtl">
+        <InternationalizationProvider locale="de-DE" dir="rtl">
+          <Timer format="clock" data-testid="clock" />
+        </InternationalizationProvider>
+      </div>,
+    );
+    expect(screen.getByTestId('clock')).not.toHaveAttribute('dir');
+  });
+
   it('lets a caller dir replace the locale direction', () => {
     render(<Timer dir="auto" data-testid="timer" />);
     expect(screen.getByTestId('timer')).toHaveAttribute('dir', 'auto');
