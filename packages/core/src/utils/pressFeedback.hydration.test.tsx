@@ -364,6 +364,36 @@ describe('press feedback on a root with no hydrated element around the surface',
     fingerUp(save);
   });
 
+  it('paints a served pressable before still-loading code in a boundary React has started to hydrate, as before the check', async () => {
+    // Known limit: React gives Ready its props while it hydrates the
+    // boundary, then the later child suspends and the boundary stays
+    // dehydrated. Ready paints, as it does without the check.
+    const content = (late: ReactNode) => (
+      <>
+        <Button label="Ready" onClick={() => {}} />
+        {late}
+      </>
+    );
+    const container = document.createElement('div');
+    container.innerHTML = renderToString(page(content(<Late />)));
+    document.body.append(container);
+    // This code never loads, so the boundary stays dehydrated.
+    const LateCode = lazy(
+      async () => new Promise<{default: () => ReactNode}>(() => {}),
+    );
+    await act(async () => {
+      root = hydrateRoot(container, page(content(<LateCode />)), {
+        onRecoverableError: () => {},
+      });
+    });
+    const ready = [...container.querySelectorAll('button')].find(
+      button => button.textContent === 'Ready',
+    )!;
+    fingerDown(ready);
+    expect(ready).toHaveAttribute(PRESSED_ATTRIBUTE, 'on');
+    fingerUp(ready);
+  });
+
   it('paints a surface placed in a container whose root has unmounted', () => {
     // An installed controller, then a root that renders and unmounts.
     const other = document.createElement('div');
