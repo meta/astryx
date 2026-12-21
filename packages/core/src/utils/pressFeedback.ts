@@ -451,6 +451,9 @@ const REACT_FIBER_KEY = '__reactFiber$';
  * `__reactProps$`. It marks a root's container with an own key that starts
  * with `__reactContainer$`. It sets that key to null when the root unmounts.
  *
+ * An element with props counts as hydrated. React also sets props on an
+ * element it finishes before a later child in the same boundary suspends.
+ *
  * An element without props waits for hydration in two cases. Its nearest
  * React-rendered ancestor or root container holds it inside a Suspense or
  * Activity boundary that React has not hydrated yet. Or its nearest root
@@ -484,7 +487,6 @@ function isAwaitingHydration(element: Element): boolean {
   return false;
 }
 
-/** The own key on `node` that starts with `prefix`, if React set one. */
 function reactKeyOf(node: Node, prefix: string): string | undefined {
   return Object.keys(node).find(key => key.startsWith(prefix));
 }
