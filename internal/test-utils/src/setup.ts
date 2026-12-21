@@ -113,7 +113,8 @@ if (typeof window !== 'undefined' && !window.matchMedia) {
 // `:popover-open` as that attribute. The stand-in models only what this file
 // wraps; nothing else about popovers is modeled.
 const POPOVER_OPEN_ATTRIBUTE = 'data-jsdom-popover-open';
-const POPOVER_OPEN_PSEUDO_CLASS = /:popover-open(?![\w-])/g;
+// An escaped colon (`.a\:popover-open`) is part of a name, not the pseudo-class.
+const POPOVER_OPEN_PSEUDO_CLASS = /(?<!\\):popover-open(?![\w-])/g;
 // A quoted string in a selector, such as an attribute value, is left as is.
 const QUOTED_STRING = /("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')/;
 
@@ -131,12 +132,12 @@ function readPopoverOpen(selector: string): string {
     .join('');
 }
 
-/** Set once any element gets a shadow root, so clearing walks shadow roots. */
+/** Set once any element gets a shadow root, so clearing walks open shadow roots. */
 let hasShadowRoots = false;
 
 /**
- * Clears the open state of `node` and of every popover inside it, shadow
- * roots included.
+ * Clears the open state of `node` and of every popover inside it, open
+ * shadow roots included. A closed shadow root is not reached.
  */
 function clearPopoverOpen(node: Node | null): void {
   if (
@@ -193,7 +194,8 @@ if (typeof HTMLElement.prototype.showPopover === 'undefined') {
   // A browser hides a popover that leaves the document or moves, and never
   // shows one outside the document. So once one of these five calls
   // completes, each node it inserted or removed (for a fragment, the
-  // fragment's children), and every popover inside it, is not shown.
+  // fragment's children), and every popover inside it, is not shown. A
+  // popover in a closed shadow root keeps its state.
   const {attachShadow} = Element.prototype;
   Element.prototype.attachShadow = function (init: ShadowRootInit) {
     hasShadowRoots = true;

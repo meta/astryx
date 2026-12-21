@@ -110,7 +110,7 @@ describe('jsdom popover state', () => {
     expect(document.querySelectorAll(':popover-open')).toHaveLength(2);
   });
 
-  it('clears a popover that arrives through a fragment or sits in a moved shadow root', () => {
+  it('clears a popover that arrives through a fragment or sits in a moved open shadow root', () => {
     const fragment = document.createDocumentFragment();
     const fromFragment = popover('from-fragment', fragment);
     fromFragment.showPopover();
@@ -131,6 +131,14 @@ describe('jsdom popover state', () => {
     inShadow.showPopover();
     host.remove();
     expect(inShadow.matches(':popover-open')).toBe(false);
+  });
+
+  it('keeps an escaped :popover-open in a class name as text', () => {
+    const element = popover('menu');
+    element.className = 'a:popover-open';
+    expect(element.matches('.a\\:popover-open')).toBe(true);
+    element.showPopover();
+    expect(element.matches('.a\\:popover-open:popover-open')).toBe(true);
   });
 
   it('keeps :popover-open inside a quoted attribute value as text', () => {
