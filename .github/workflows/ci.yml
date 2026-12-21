@@ -2473,7 +2473,7 @@ jobs:
         id: android
         uses: ./.test-scope/.github/actions/test-scope
         with:
-          paths: '^packages/react-native/platform/(android|common|include|shell|cli|declarations|resources|test-vectors)/|^packages/react-native/platform/src/(specs/|performance/launchHold\.ts$|vector/conformance\.json$)|^packages/react-native/src/navigation/(stack/StackHostView|tabs/TabsView)\.tsx$|^packages/react-native/platform/scripts/android-jvm-tests\.sh$|^packages/react-native/(package\.json|react-native\.config\.js)$|^\.github/scripts/react-native\.sh$|^\.github/actions/test-scope/'
+          paths: '^packages/react-native/platform/(android|common|include|shell)/|^packages/react-native/(package\.json|react-native\.config\.js)$|^\.github/scripts/react-native\.sh$|^\.github/actions/test-scope/'
 
   # Typecheck and Jest for the library and the platform layer, the
   # generated-file, contracts and source checks, the platform layer's Node
