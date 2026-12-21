@@ -23,10 +23,10 @@
 //
 // Where the primary pointer is fine, the controller ignores the mouse and the
 // keyboard, and CSS `:active` keeps their press. A Space press on a
-// container's own action is the exception: a key's `:active` reaches only the
-// focused element, so the controller paints the container. A surface that owns a
-// control's box (pressBox.stylex.ts), as a checkbox or a radio row does, is
-// the exception. There the controller paints a mouse's or a pen's press at
+// container's own action is one exception: a key's `:active` reaches only the
+// focused element, so the controller paints the container. A surface that
+// owns a control's box (pressBox.stylex.ts), as a checkbox or a radio row
+// does, is a second exception. There the controller paints a mouse's or a pen's press at
 // once and fades it on release, as it does a finger's. The surface's `:active`
 // arm yields while it does. On a row, a press on a nested control is that
 // control's: the row's container rule ends the row's paint
