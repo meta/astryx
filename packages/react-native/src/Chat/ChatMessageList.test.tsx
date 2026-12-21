@@ -688,6 +688,43 @@ describe('ChatMessageList', () => {
     expect(calls).toEqual([{offset: 600, animated: true}]);
   });
 
+  it('keyboard focus entering an older row near the end, its focus scroll landing just before the focus event: following stops (the button shows), a re-measure does not pin that row back, and a walk back to the newest row follows again', () => {
+    const scrolls: boolean[] = [];
+    const layout: ChatLayoutValue = {
+      density: 'balanced',
+      registerList: () => undefined,
+      reportScroll: atLatest => scrolls.push(atLatest),
+      reportAdded: () => undefined,
+    };
+    const view = (texts: string[]) => (
+      <ChatLayoutContext.Provider value={layout}>
+        <ChatMessageList>
+          {texts.map((text, i) => (
+            <Row key={i} id={String(i)} text={text} />
+          ))}
+        </ChatMessageList>
+      </ChatLayoutContext.Provider>
+    );
+    const {tree, list, calls} = mountList(view(['a', 'b', 'c']));
+    reveal(list);
+    ownScroll(list(), 500);
+    // Tab into the list onto an older row: the focus scroll (on Android, the focus reveal clearing the header) moves
+    // the list 11 pt up, within the at-the-latest distance, before the focus event comes.
+    ownScroll(list(), 489);
+    focusCell(tree, 0);
+    act(() => list().props.onFocus({nativeEvent: {}}));
+    expect(scrolls[scrolls.length - 1]).toBe(false);
+    // A row re-measures 76 pt taller: not followed, so the focused row stays where the focus scroll put it.
+    calls.length = 0;
+    contentSized(list(), 1076);
+    act(() => jest.runOnlyPendingTimers());
+    expect(calls).toEqual([]);
+    // Tab back down to the newest row (its focus scroll stops short of the end): following again.
+    ownScroll(list(), 560, 1076);
+    focusCell(tree, 'newest');
+    expect(scrolls[scrolls.length - 1]).toBe(true);
+  });
+
   it('keyboard focus resting on the newest row: a scroll up with no drag that takes the row off screen stops following', () => {
     const view = (texts: string[]) => (
       <ChatMessageList>

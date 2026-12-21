@@ -34,7 +34,8 @@
  *     scrolling by the same delta, without animation, in the layout pass that reported it.
  *   - Only the reader moves the "at the latest" state: it changes on user drags and their momentum (and a status-bar
  *     tap, which scrolls to the top), and on the scrolls keyboard focus makes while it is on a view in the list (a Tab
- *     walk up the thread stops following). Keyboard focus landing on the newest row turns following on, wherever its
+ *     walk up the thread stops following: with the focus on an older row, only the very end is at the latest, and the
+ *     scroll that brought it into view just before the focus entered the list counts). Keyboard focus landing on the newest row turns following on, wherever its
  *     focus scroll stops (a walk back down). While the focus stays there, a scroll with no drag keeps it on only while
  *     any of that row is on screen. It never changes on the list's own scrolls (an append, a stream step, an inset
  *     delta), so following never switches itself off.
@@ -450,9 +451,6 @@ export function ChatMessageList({
   );
   // When the list last started its own scroll to the end, or null when none is in flight.
   const ownScrollAt = React.useRef<number | null>(null);
-  const onFocusInside = React.useCallback(() => {
-    focusInside.current = true;
-  }, []);
   const onBlurInside = React.useCallback(() => {
     focusInside.current = false;
     focusedKey.current = null;
@@ -520,11 +518,42 @@ export function ChatMessageList({
     }
     return true;
   }, []);
+  // "At the latest" after a scroll keyboard focus made. Focus on the newest row: at the end, or while any of that row is
+  // on screen. Focus on an older row: only at the very end, as a keyboard walk up the thread stops following. A scroll
+  // that brought an older row into sight short of the end stops following, so a later pin does not take that row back
+  // under the bars drawn over the list.
+  const focusScrollAtLatest = React.useCallback(
+    (event: NativeScrollEvent): boolean =>
+      isNewestKey(focusedKey.current)
+        ? isAtEnd(event) || newestRowInView(event)
+        : isAtEnd(event, 1),
+    [isNewestKey, newestRowInView],
+  );
+  // The scroll event last seen, for the focus event below.
+  const lastScroll = React.useRef<NativeScrollEvent | null>(null);
+  // Keyboard focus entering the list: the scroll view (and, on Android, the focus reveal clearing the bars drawn over
+  // it) can scroll the focused row into view just before this event comes. That scroll is judged here as a focus
+  // scroll.
+  const onFocusInside = React.useCallback(() => {
+    const entering = !focusInside.current;
+    focusInside.current = true;
+    const last = lastScroll.current;
+    if (
+      entering &&
+      last !== null &&
+      shown.current &&
+      !userScrolling.current &&
+      !ownScrollInFlight(last)
+    ) {
+      setAtLatest(focusScrollAtLatest(last));
+    }
+  }, [focusScrollAtLatest, ownScrollInFlight, setAtLatest]);
   const lastInsetBottom = React.useRef(0);
   const onScroll = React.useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
       const y = event.nativeEvent.contentOffset.y;
       lastOffset.current = y;
+      lastScroll.current = event.nativeEvent;
       lastInsetBottom.current = event.nativeEvent.contentInset?.bottom ?? 0;
       if (
         layout?.overlay &&
@@ -567,20 +596,15 @@ export function ChatMessageList({
         // Read first: an event at the end closes the list's own scroll whatever the focus does.
         const own = ownScrollInFlight(event.nativeEvent);
         if (focusInside.current && shown.current && !own) {
-          setAtLatest(
-            isAtEnd(event.nativeEvent) ||
-              (isNewestKey(focusedKey.current) &&
-                newestRowInView(event.nativeEvent)),
-          );
+          setAtLatest(focusScrollAtLatest(event.nativeEvent));
         }
         return;
       }
       setAtLatest(isAtEnd(event.nativeEvent));
     },
     [
-      isNewestKey,
+      focusScrollAtLatest,
       layout?.overlay,
-      newestRowInView,
       ownScrollInFlight,
       reveal,
       setAtLatest,
