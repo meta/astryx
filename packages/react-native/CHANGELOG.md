@@ -2,6 +2,38 @@
 
 ## Unreleased
 
+- **On iOS, the native presentation of DateInput, TimeInput, DateTimeInput and DateRangeInput opens from the Astryx
+  field.** The field looks like the other inputs (the bordered box with the glyph and the formatted value, one press
+  target, no text input and no keyboard) and opens a real UIDatePicker in the native sheet with Cancel and Done: the
+  inline calendar for a date or a date and time, the wheels for a time (`pickerStyle` still picks `inline` or
+  `wheels`); a range opens the sheet with its Starts and Ends rows as before. The field shows `format`, the clear
+  button, the spinner and the status as the drawn field does. Before, the field row showed UIDatePicker's compact pill
+  (for a value with `pickerStyle="compact"`) or a pill drawn like it. Done commits, Cancel and a dismissal commit
+  nothing, and focus returns to the field when the sheet closes (on Android too, after the Material dialog). Android's
+  field and dialogs are otherwise unchanged; no prop changed.
+- **On touch, DateInput's Astryx field and DateTimeInput's date open the calendar from a tap anywhere on the field,
+  with no virtual keyboard.** The field is one press target (the calendar glyph and the date; role button, named for
+  the field, the spoken date as its value, expanded while open, the same day and month adjust actions) that opens the
+  bottom sheet, or with `presentation="popover"` a popover anchored to the whole field. Enter or Space on a hardware
+  keyboard opens it too, and focus returns to the field when it closes and after Clear (what VoiceOver and TalkBack
+  announce is not measured on a device). Typing a date stays
+  for a mouse or trackpad (the field turns into the typed field at its first press there). Before, a tap on the date
+  text or the blank part of the field focused a text input and raised the keyboard; only the glyph opened the
+  calendar. Value handling, clear, min/max, disabled, loading and the native presentation are unchanged. The
+  field's `InputHandle` (`focus`, `blur`, `isFocused`) acts on the typed field, as with the native picker: on touch
+  there is no text input to focus.
+- **The drawn date popover is compact and opens below its field** (DateInput, DateTimeInput and DateRangeInput with
+  `presentation="popover"`, or a mouse or trackpad on the field). The calendar shows only the weeks of its month (four
+  to six rows) instead of always six, so most months are one row shorter; the bottom sheet keeps six rows. With a
+  mouse or trackpad (the typed field) the popover now anchors to the whole field in a layer too (it opened below the
+  calendar glyph, over the field's text), and every date popover keeps the side it opened on while it is open: a month
+  with one more week that does not fit there scrolls inside the popover instead of jumping to the other side of the
+  field. Every Popover keeps its side the same way. Every drawn calendar's header row is as tall as its month arrows
+  (they keep the touch target by their own hit slop, whose top part the popover keeps inside its scroll body; it was
+  the touch-target height), and its weekday row no longer grows with the text size beyond what its words need (it was an
+  empty band at the largest sizes). Day cells and the month arrows keep their touch targets.
+- **The typed field's calendar glyph is centred on the text in the popover form** (it sat at the top of the field), as
+  in the bottom-sheet form, and the popover DateRangeInput field keeps the row's width.
 - **The drawn Switch's track colour fades between off and on when its value changes** (the theme's fast duration and
   standard easing, as core's track transition), natively; it never follows a finger moving the thumb, a rejected
   drag leaves it as it was, and under Reduce Motion it changes at once. The checked state still changes at once with the
