@@ -2,8 +2,8 @@
 
 /**
  * A library drag as data, compiled onto the native drag-and-snap view (`DragSnapView`), which follows the finger and
- * settles on the UI thread. The view writes the drag's motion values; JavaScript writes them only through `snapTo` /
- * `placeAt`, and after a dismissal, when the view holds and the component runs its exit on them.
+ * settles on the UI thread. The view writes the drag's motion values. JavaScript writes them through `snapTo` /
+ * `placeAt`, and runs the exit on them after a dismissal.
  *
  * Shaped like Compose's `anchoredDraggable`: anchors, a positional rule, a velocity rule, a settle spec. No per-move
  * callback: each would wake JavaScript every frame. Reduce Motion and RTL are the theme's. Accessibility stays with the

@@ -284,3 +284,67 @@ test('at phone width the link popover fits the screen on one row', async ({
     expect(Math.abs(center(button) - center(field))).toBeLessThanOrEqual(4);
   }
 });
+
+test('the link popover marks the words it will link, through a scroll and a reflow', async ({
+  page,
+}) => {
+  await page.setViewportSize({width: 1000, height: 700});
+  await page.goto(
+    `${storybook.origin}/iframe.html?id=${LINK_STORY}&viewMode=story&globals=astryxTheme:neutral;colorMode:light;direction:ltr`,
+    {waitUntil: 'load'},
+  );
+  await holdMotionStill(page);
+  const editor = page.getByRole('textbox', {name: 'Notes'});
+  await editor.click();
+  await page.keyboard.type('Ship the notes today.');
+  await page.keyboard.press('Shift+Home');
+  // The editor records the selection from selectionchange, which the page
+  // delivers after Shift+Home has set it. The shortcut waits for a frame
+  // past that, or it opens the popover for the caret that was there before.
+  await page.waitForFunction(
+    () => document.getSelection()?.toString() === 'Ship the notes today.',
+  );
+  await page.evaluate(
+    () =>
+      new Promise(resolve => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve(null)));
+      }),
+  );
+  await page.keyboard.press('ControlOrMeta+k');
+  await expect(page.getByRole('dialog', {name: 'Insert link'})).toBeVisible();
+
+  const marked = () =>
+    page.evaluate(() => {
+      const highlight = CSS.highlights.get('astryx-richtext-link-selection');
+      return highlight == null
+        ? []
+        : Array.from(highlight).map(range => range.toString());
+    });
+
+  await expect.poll(marked).toEqual(['Ship the notes today.']);
+
+  // The browser paints the range itself, so the mark stays on its words
+  // instead of where the lines were when the popover opened.
+  await page.mouse.wheel(0, 200);
+  expect(await marked()).toEqual(['Ship the notes today.']);
+  await page.setViewportSize({width: 640, height: 700});
+  expect(await marked()).toEqual(['Ship the notes today.']);
+
+  // No element covers the text, so the words keep the contrast the system
+  // pairs with its own selection colors.
+  const overlays = await page.evaluate(() => {
+    const root = document.querySelector('[contenteditable="true"]');
+    const parent = root?.parentElement;
+    if (root == null || parent == null) {
+      return -1;
+    }
+    return Array.from(parent.children).filter(
+      child =>
+        child !== root && getComputedStyle(child).position === 'absolute',
+    ).length;
+  });
+  expect(overlays).toBe(0);
+
+  await page.keyboard.press('Escape');
+  expect(await marked()).toEqual([]);
+});

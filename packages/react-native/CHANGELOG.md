@@ -27,8 +27,18 @@
   the native view now leaves the way it was thrown at that speed (a spring from the release velocity on the theme's
   `quick` spring, instead of a fixed-length slide from rest), and CommandPalette's phone sheet swipe runs on the native
   view too: the handle strip follows the finger and settles back on the UI thread (it jumped back before), and a
-  dismissal carries the panel down at the finger's speed while the palette closes. Without the native view (the platform
-  layer turned off) both keep their drawn swipe unchanged. No app change is needed.
+  dismissal carries the panel down at the finger's speed with the scrim fading alongside. The palette now calls
+  `onOpenChange(false)` once the panel has left, not at the release. Without the native view (the platform layer turned
+  off) both keep their drawn swipe unchanged. No app change is needed.
+- **`ChatMessageList`: a focus scroll that leaves an older row short of the end stops following, so a re-measure no
+  longer hides that row.** A focus scroll that brought an older row into view near the end left the list counted at the
+  latest (within its 24-point distance), so the list's next pin took the row back under the header, and the next focus
+  change scrolled it out again: the thread moved when a message menu closed. With the focus on a row that is not the
+  newest, only the very end is at the latest now, as a keyboard walk up the thread stops following, and the focus scroll
+  just before the focus enters the list counts; a drag or fling with the focus on an older row rests at the latest only
+  at the very end too. The scroll-to-latest button shows as soon as the focus enters an older row short of the end. With
+  the list at the very end, it keeps following. Focus on the newest row still turns following on. No app change is
+  needed.
 - **`check:motion-render`**: motion values stay out of render. `check:source` now refuses, in library and platform
   components: an animated value read (`__getValue()`, `_value`) or any `addListener(` in render: a component or hook
   body (a Capitalized function, a `use…` hook, a class's `render()`, an unnamed default export), or a callback that
@@ -62,7 +72,10 @@
   finger held still that long mid-drag settles the bar under it. An app that passes its own handler of one of these
   names beside the spread props calls the source's handler from its own; a missing end report only delays each settle
   (to a second of stillness). iOS minimizes in steps and never stopped part-way. Apps that spread the source's props
-  and pass no touch, drag or momentum handler of their own need no change.
+  and pass no touch, drag or momentum handler of their own need no change. The touch, drag and momentum handlers take
+  React Native's event, as ScrollView's do (`NativeSyntheticEvent<NativeScrollEvent>`, or `GestureResponderEvent` for
+  the touch reports), so a scroll view's own handler calls the source's with its event
+  (`scroll.onScrollEndDrag?.(event)`).
 - **Android: Shift+Tab entering a stack screen's scroll view takes its last mounted view again.** Shift+Tab from a
   control after the scroll view (a tab bar, a floating button, or the wrap from the window's first control) took the
   last view on screen, so the views below the screen were left out of the Shift+Tab walk (a watch page's "Up next"

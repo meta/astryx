@@ -4,18 +4,13 @@
  * @file src/platform/internal/nativeAnimatedFlush.ts
  * @input none
  * @output `flushNativeAnimatedOps()`: sends React Native's queued native-animated operations now
- * @position Library-internal. A caller that reads a native value (`stopAnimation`'s callback) or attaches a value
- *   listener outside an animation calls it right after, so the read answers and the listener hears frames.
+ * @position Library-internal. Call it right after a native value read or a value listener added outside an animation.
  *
- * React Native 0.88, src/private/animated/NativeAnimatedHelper.js: on Android without the C++ native animated backend
- * (`isSingleOpBatching`: `queueAndExecuteBatchedOperations` present and `cxxNativeAnimatedEnabled()` off), every native
- * operation, `getValue` and `startListeningToAnimatedNodeValue` included, is pushed to `singleOpQueue` and nothing
- * schedules a flush for it (`shouldSignalBatch` is the C++ backend's). The queue is sent only by `flushQueue`: from an
- * animated props hook's mount effect, or from `unsetWaitingForIdentifier` → `disableQueue` → `scheduleQueueFlush` at an
- * animation's start (Libraries/Animated/animations/Animation.js `__startAnimationIfNative`). So a value read or a
- * listener added on its own waits until some unrelated animation starts. A zero-length native animation on a value of
- * our own starts that boundary: its start flushes the queue on the next tick. Elsewhere (iOS, the C++ backend) the
- * operations already run or flush on their own, and the extra animation is harmless.
+ * On Android without the C++ native animated backend, React Native 0.88 queues native operations, a value read
+ * included (src/private/animated/NativeAnimatedHelper.js). It sends the queue when an animated view renders, when a
+ * native animation starts or stops, or when code sets a native value. A value read or a listener alone sends nothing.
+ * So the helper starts a zero-length native animation on a kept value. Elsewhere React Native sends the queue itself,
+ * and the extra animation has no visible effect.
  */
 import {Animated} from 'react-native';
 import {USE_NATIVE_DRIVER} from '../../internal/nativeDriver';
