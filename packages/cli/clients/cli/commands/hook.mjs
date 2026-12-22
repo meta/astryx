@@ -168,7 +168,10 @@ export function registerHook(program) {
               : detail === 'compact'
                 ? formatHookCompact(
                     result.data,
-                    result.data.importPath || '@astryxdesign/core/hooks',
+                    result.data.importPath ||
+                      (result.package === '@astryxdesign/core'
+                        ? '@astryxdesign/core/hooks'
+                        : result.package),
                     {
                       propsCommand: `component ${result.data.name}${language} --props`,
                       fullCommand: `hook ${result.data.name}${language} --detail full`,
