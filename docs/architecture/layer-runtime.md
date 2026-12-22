@@ -224,7 +224,17 @@ portal cannot lose it, and a layer with no provider — nothing written, every
 property reading `0px` — renders exactly as one under a default provider. A
 hand-written property is an unsupported escape hatch. The inline gutter reads
 the larger of the two physical safe-area insets so a flipped layer still clears
-a notch. `Layer/layerViewportInset.stylex.ts` holds the one definition. The
+a notch. `Layer/layerViewportInset.stylex.ts` holds the one definition.
+On an unfolded iPhone Duo, Safari reports a top safe-area inset while its
+compact bar shows, although the page already starts below that bar. Core's
+private flag `--_is-unfolded-duo` is `1` only under the media query that matches
+that state, where the viewport is wider than the reported device (`(min-width:
+700px) and (max-device-width: 700px) and (max-device-height: 700px)`), and `0`
+elsewhere. Each surface that clears the top safe-area inset (the layer's top
+gutter, the toast viewport, the full-screen Dialog, and AppShell's header region
+and sidenav-only top bar) sets the flag on its own element from one shared
+constant, `utils/unfoldedDuo.stylex.ts`, and clears
+`env(safe-area-inset-top) × (1 − flag)`. No theme or app sets the flag. The
 gutter is a margin, so the margin box is what must fit a position option and
 what the browser's overflow shift keeps inside the viewport: a layer that would
 end inside the gutter or under a declared bar does not fit there and the next
@@ -834,6 +844,10 @@ APIs, visual treatment, or theming anatomy.
 
 Current gaps are observable facts, not current target behavior:
 
+- Viewport inset evidence gap: the unfolded-Duo state is checked in the iOS
+  simulator only. Its query rests on Safari reporting the cover screen as the
+  device and uses the deprecated `device-width` and `device-height` media
+  features.
 - A caller of the public `useLayer({lightDismiss: true})` gets no outside-pan
   claim; Popover-based layers do (INV7).
 - A caller's own Popover whose content has `role="menu"` keeps the outside-pan
