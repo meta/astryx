@@ -50,7 +50,6 @@ const meta: Meta<typeof RichTextEditor> = {
     isDisabled: {control: 'boolean'},
     isRequired: {control: 'boolean'},
     isOptional: {control: 'boolean'},
-    hasMarkdownShortcuts: {control: 'boolean'},
     hasAutoFocus: {control: 'boolean'},
     maxLength: {control: 'number'},
     minHeight: {

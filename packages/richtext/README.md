@@ -45,10 +45,12 @@ from Markdown.
 Some plugins are built in. To use your own in place of one, pass `plugins` as
 an object and name the built-in by its key: `history` (undo history), `list`,
 `link`, `markdownShortcuts`, `table` or `tabIndentation` in `RichTextEditor`,
-and `table` in `RichTextView`. An absent, `null` or `false` entry keeps the
-built-in; an empty fragment entry, such as
-`plugins={{markdownShortcuts: <></>}}`, leaves it out. `hasMarkdownShortcuts`
-is deprecated in favor of the `markdownShortcuts` key. `RichTextEditorTablePlugin` is the built-in table plugin, so
+and `table` in `RichTextView`. Only a React element is an entry: an absent,
+`null`, `false` or other value keeps the built-in, and an empty fragment entry,
+such as `plugins={{markdownShortcuts: <></>}}`, leaves it out. A
+`markdownShortcuts` entry replaces the list-item shortcuts too, so bring your
+own if you need them. `hasMarkdownShortcuts` is deprecated in favor of the
+`markdownShortcuts` key. `RichTextEditorTablePlugin` is the built-in table plugin, so
 pass it to change a table setting and keep RichText's table layout:
 
 ```tsx

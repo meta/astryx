@@ -390,8 +390,7 @@ entry and replaces the built-in, so an element that renders nothing, such as an
 empty fragment, turns that plugin off. `hasMarkdownShortcuts` is deprecated:
 shortcuts are on by default, and the `markdownShortcuts` key replaces the
 built-in shortcut plugins. Every other entry renders after the built-in plugins,
-in the object's key order. The editor picks the entries as it renders and keeps
-no state for them. `onChange(editorState, editor)` and the editor ref's
+in the object's key order. The editor picks the entries as it renders and keeps no React state for them; its existing editor bridge remembers the history slot's last entry in a ref, so it can reset Undo and Redo when that entry changes. `onChange(editorState, editor)` and the editor ref's
 `getEditorState()` report Lexical types, so a caller extends the editor with
 Lexical directly.
 The package supports one Lexical minor and declares it in its Lexical peer
@@ -405,6 +404,11 @@ and styling on its root, and other base props on its `role="toolbar"`
 element. Its option for links that open in a new tab is `hasNewTabLinks`. `RichTextEditorAutoLinkPlugin` and
 `RichTextEditorTablePlugin` render no element of their own, so they take no
 `BaseProps`.
+`packages/richtext/src/internal/namedPlugins.tsx` (owner: `spec:AST-061/DEC-8`)
+reads the named-plugin form of `plugins` for RichTextEditor and RichTextView, so
+both read it the same way: whether `plugins` is named plugins, whether a
+built-in key keeps its built-in plugin (only a React element is an entry), the
+entry that replaces it, and the added entries in the object's key order.
 Rejected: Astryx document, node, and plugin types over Lexical's, because they
 would duplicate Lexical's extension model with no gain for a caller.
 

@@ -26,6 +26,7 @@
  */
 
 import {
+  Fragment,
   useEffect,
   useId,
   useImperativeHandle,
@@ -78,7 +79,7 @@ import {HorizontalRuleExtension} from '@lexical/extension';
 import {TextSemanticsExtension} from './textSemantics';
 import {TableColumnFloorPlugin} from './internal/TableColumnFloorPlugin';
 import {
-  keepsBuiltInPlugin,
+  builtInPluginEntry,
   pickBuiltInPlugin,
   renderAddedPlugins,
 } from './internal/namedPlugins';
@@ -347,11 +348,13 @@ export interface RichTextEditorRef {
 /**
  * Named plugins for `RichTextEditor`. An entry whose key names a built-in
  * plugin takes that plugin's place: `history` (undo history), `list`, `link`,
- * `markdownShortcuts` (the Markdown shortcut plugins), `table` (see
- * `RichTextEditorTablePlugin`) and `tabIndentation`. An absent, `null` or
- * `false` entry keeps the built-in plugin; an empty fragment (`<></>`) entry
- * leaves it out. Every other entry is an extra plugin,
- * rendered after the built-in plugins in the object's key order.
+ * `markdownShortcuts` (the Markdown shortcut plugins, including the list-item
+ * shortcuts, so a replacement brings its own), `table` (see
+ * `RichTextEditorTablePlugin`) and `tabIndentation`. Only a React element is
+ * an entry: absent, `null`, `false` and other values keep the built-in plugin,
+ * and an empty fragment (`<></>`) entry leaves it out. Every other entry is an
+ * extra plugin, rendered after the built-in plugins in the object's key
+ * order.
  */
 export type RichTextEditorPlugins = Readonly<Record<string, ReactNode>> & {
   readonly history?: ReactNode;
@@ -502,8 +505,8 @@ export interface RichTextEditorProps extends Omit<
    * to `markdownToEditorStateJSON` and `editorStateJSONToMarkdown` so a
    * document converts the same way everywhere. Pass a custom array to support
    * additional node types (e.g. custom transformers layered in via the `nodes`
-   * extension point). Shortcut typing is only applied when
-   * `hasMarkdownShortcuts` is true.
+   * extension point). Shortcut typing uses it while the built-in Markdown
+   * shortcuts are on.
    */
   transformers?: ReadonlyArray<Transformer>;
   /**
@@ -549,6 +552,21 @@ export interface RichTextEditorProps extends Omit<
   namespace?: string;
 }
 
+// Named entries with these keys replace a built-in plugin instead of adding a
+// plugin. Each key also appears in RichTextEditorPlugins.
+// Stands for the built-in history in the history slot, so an entry of the
+// same component still counts as a different plugin.
+const BUILT_IN_HISTORY = Symbol('built-in history');
+
+const BUILT_IN_PLUGIN_KEYS: ReadonlySet<string> = new Set([
+  'history',
+  'list',
+  'link',
+  'markdownShortcuts',
+  'table',
+  'tabIndentation',
+]);
+
 /**
  * A WYSIWYG rich-text editor built on Lexical, styled with Astryx design
  * tokens. Ships from `@astryxdesign/richtext`. `lexical` and `@lexical/*` are
@@ -573,17 +591,6 @@ export interface RichTextEditorProps extends Omit<
  * />
  * ```
  */
-// Named entries with these keys replace a built-in plugin instead of adding a
-// plugin. Each key also appears in RichTextEditorPlugins.
-const BUILT_IN_PLUGIN_KEYS: ReadonlySet<string> = new Set([
-  'history',
-  'list',
-  'link',
-  'markdownShortcuts',
-  'table',
-  'tabIndentation',
-]);
-
 export const RichTextEditor = function RichTextEditor({
   label,
   isLabelHidden = false,
@@ -620,6 +627,7 @@ export const RichTextEditor = function RichTextEditor({
 }: RichTextEditorProps) {
   const size = useSize(sizeProp, 'md');
   const t = useTranslator();
+  const historyEntry = builtInPluginEntry(plugins, 'history');
   const tabEscapeHint =
     tabEscapeHintFromProps ?? t('@astryx.richTextEditor.tabEscapeHint');
   const inputID = useId();
@@ -790,10 +798,19 @@ export const RichTextEditor = function RichTextEditor({
               <EditorRefBridge
                 editorRef={ref}
                 editable={editable}
-                hasBuiltInHistory={keepsBuiltInPlugin(plugins, 'history')}
+                historyType={historyEntry?.type ?? BUILT_IN_HISTORY}
+                historyKey={historyEntry == null ? null : historyEntry.key}
                 transformers={markdownTransformers}
               />
-              {pickBuiltInPlugin(plugins, 'history', <HistoryPlugin />)}
+              {/* Keyed apart, so an entry never takes over the built-in
+                  history's instance and its undo steps. */}
+              {historyEntry ? (
+                <Fragment key="history-entry">{historyEntry}</Fragment>
+              ) : (
+                <Fragment key="built-in-history">
+                  <HistoryPlugin />
+                </Fragment>
+              )}
               {pickBuiltInPlugin(plugins, 'list', <ListPlugin />)}
               <TaskCheckboxPlugin isReadOnly={isReadOnly || isDisabled} />
               {pickBuiltInPlugin(plugins, 'link', <LinkPlugin />)}
@@ -851,10 +868,10 @@ export const RichTextEditor = function RichTextEditor({
                   ignoreSelectionChange
                 />
               )}
-              {renderAddedPlugins(plugins, BUILT_IN_PLUGIN_KEYS)}
               {maxLength != null && (
                 <CharCountPlugin onCountChange={setCharCount} />
               )}
+              {renderAddedPlugins(plugins, BUILT_IN_PLUGIN_KEYS)}
             </div>
             {statusIcon && (
               <div {...stylex.props(styles.statusIcon)}>{statusIcon}</div>
@@ -1008,14 +1025,17 @@ function AutoFocusOnMount(): null {
 function EditorRefBridge({
   editorRef,
   editable,
-  hasBuiltInHistory,
+  historyType,
+  historyKey,
   transformers,
 }: {
   // Optional, matching the public `ref` prop: with `forwardRef` gone, React
   // no longer supplies `null` when the caller passes nothing.
   editorRef: Ref<RichTextEditorRef> | undefined;
   editable: boolean;
-  hasBuiltInHistory: boolean;
+  // The plugin in the history slot: its component and key.
+  historyType: unknown;
+  historyKey: string | null;
   transformers: Array<Transformer>;
 }): null {
   const [editor] = useLexicalComposerContext();
@@ -1027,27 +1047,28 @@ function EditorRefBridge({
   //   contenteditable at its mount value while the wrapper styling and ARIA
   //   follow the props. Mount is skipped so a plugin that sets editability
   //   during its own mount keeps it.
-  // - The built-in history: a history announces Undo and Redo only when its
-  //   stacks change, never as it goes away. So when a `history` entry replaces
-  //   the built-in history, Undo and Redo stop being offered. React runs every
-  //   removed plugin's cleanup first, then the commit's Effects in render
-  //   order, and this bridge renders before the plugins: the reset lands after
-  //   the built-in history unregisters and before a replacing history's mount
-  //   Effect, which can offer Undo again. A caller history replaced by another
-  //   is that plugin's own job.
+  // - The plugin in the history slot: a history announces Undo and Redo only
+  //   when its stacks change, never as it goes away, and a history that
+  //   mounts starts empty and says nothing. So whenever the slot's plugin
+  //   changes, Undo and Redo stop being offered. React runs every removed
+  //   plugin's cleanup first, then the commit's Effects in render order, and
+  //   this bridge renders before the plugins: the reset lands after the old
+  //   history unregisters and before the new history's mount Effect, which
+  //   can offer Undo again.
   const syncedEditableRef = useRef(editable);
-  const syncedHistoryRef = useRef(hasBuiltInHistory);
+  const syncedHistoryRef = useRef({type: historyType, key: historyKey});
   useEffect(() => {
     if (syncedEditableRef.current !== editable) {
       syncedEditableRef.current = editable;
       editor.setEditable(editable);
     }
-    if (syncedHistoryRef.current && !hasBuiltInHistory) {
+    const synced = syncedHistoryRef.current;
+    if (synced.type !== historyType || synced.key !== historyKey) {
+      syncedHistoryRef.current = {type: historyType, key: historyKey};
       editor.dispatchCommand(CAN_UNDO_COMMAND, false);
       editor.dispatchCommand(CAN_REDO_COMMAND, false);
     }
-    syncedHistoryRef.current = hasBuiltInHistory;
-  }, [editor, editable, hasBuiltInHistory]);
+  }, [editor, editable, historyType, historyKey]);
 
   useImperativeHandle(
     editorRef,

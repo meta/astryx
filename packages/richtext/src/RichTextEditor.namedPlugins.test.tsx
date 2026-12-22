@@ -196,6 +196,60 @@ describe('RichTextEditor undo history', () => {
     await waitFor(() => expect(textOf(editor)).toBe('Hello world'));
   });
 
+  it.each([
+    ['a HistoryPlugin entry replaces the built-in', 'built-in', 'entry'],
+    ["a caller's history is removed", 'entry', 'built-in'],
+  ] as const)(
+    'disables Undo and Redo after edits when %s',
+    async (_case, before, after) => {
+      const ref = createRef<RichTextEditorRef>();
+      const toolbar = <RichTextEditorToolbar />;
+      const pluginsFor = (slot: 'built-in' | 'entry') =>
+        slot === 'entry' ? {history: <HistoryPlugin delay={0} />} : undefined;
+      const view = render(
+        <RichTextEditor
+          label="Notes"
+          ref={ref}
+          defaultValue={START}
+          toolbar={toolbar}
+          plugins={pluginsFor(before)}
+        />,
+      );
+      await waitFor(() => expect(ref.current).not.toBeNull());
+      const editor = ref.current?.getEditor();
+      if (editor == null) {
+        throw new Error('The editor did not mount.');
+      }
+      const undoButton = () => screen.getByRole('button', {name: 'Undo'});
+      const redoButton = () => screen.getByRole('button', {name: 'Redo'});
+
+      appendWorld(editor);
+      appendWorld(editor);
+      expect(undo(editor)).toBe(true);
+      await waitFor(() =>
+        expect(undoButton()).not.toHaveAttribute('aria-disabled'),
+      );
+      expect(redoButton()).not.toHaveAttribute('aria-disabled');
+
+      view.rerender(
+        <RichTextEditor
+          label="Notes"
+          ref={ref}
+          defaultValue={START}
+          toolbar={toolbar}
+          plugins={pluginsFor(after)}
+        />,
+      );
+      // The history in the slot now is a new one with no steps.
+      await waitFor(() =>
+        expect(undoButton()).toHaveAttribute('aria-disabled', 'true'),
+      );
+      expect(redoButton()).toHaveAttribute('aria-disabled', 'true');
+      expect(undo(editor)).toBe(true);
+      expect(textOf(editor)).toBe('Hello world');
+    },
+  );
+
   it('keeps Undo offered when a replacing history announces its own state as it mounts', async () => {
     // A history that brings entries with it, such as a collaboration undo
     // manager, offers Undo from its first commit.
@@ -456,6 +510,7 @@ describe('RichTextEditor named entries that keep the built-in', () => {
     ['false', false],
     ['true', true],
     ['an empty string', ''],
+    ['0', 0],
   ] as const)('keeps the built-in history for a %s entry', async (_, entry) => {
     const editor = await mount({history: entry});
     const undoSteps = countUndoSteps(editor);
