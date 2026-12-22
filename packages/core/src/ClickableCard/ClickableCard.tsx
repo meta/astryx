@@ -57,6 +57,7 @@ import {
   focusOwnerProps,
   focusWithinOwner,
 } from '../privateAttributes/focusOwner.stylex';
+import {pressOwnActionProps} from '../privateAttributes/pressOwnAction.stylex';
 import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
 import {usePressFeedback} from '../hooks/usePressFeedback';
 
@@ -517,7 +518,7 @@ export function ClickableCard({
           {...(isDisabled ? disabledInteractionProps() : null)}
           aria-label={label}
           aria-disabled={isDisabled || undefined}
-          // A disabled card keeps its Tab stop (spec:AST-085 FR1).
+          // A disabled card keeps its Tab stop.
           tabIndex={0}
           {...focusOwnerProps}
           {...stylex.props(styles.srOnly)}
@@ -533,6 +534,7 @@ export function ClickableCard({
           // Focusable while disabled (FR1), but inert (FR2).
           {...(isDisabled ? disabledInteractionProps() : null)}
           {...focusOwnerProps}
+          {...pressOwnActionProps}
           {...stylex.props(styles.srOnly)}
         />
       )}

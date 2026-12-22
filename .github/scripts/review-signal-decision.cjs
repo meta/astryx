@@ -159,6 +159,7 @@ function resolveReviewApprovals({
   let ownerApproved = false;
   let designApproved = false;
   let ownerWithdrawn = false;
+  let ownerRejecter = null;
   for (const [login, state] of latestByUser) {
     if (state === 'APPROVED') {
       if (engOwners.includes(login)) ownerApproved = true;
@@ -170,6 +171,7 @@ function resolveReviewApprovals({
       engOwners.includes(login)
     ) {
       ownerWithdrawn = true;
+      if (state === 'CHANGES_REQUESTED') ownerRejecter ??= login;
     }
   }
 
@@ -186,12 +188,81 @@ function resolveReviewApprovals({
   let codeApprovedBy = null;
   if (ownerApproved) codeApprovedBy = 'owner';
   else if (appApproved) codeApprovedBy = 'review-app';
+  // A request for changes at this head rejects it until an approval that
+  // counts outranks it; a dismissal only withdraws an approval.
+  let codeRejectedBy = null;
+  if (!codeApproved) {
+    if (ownerRejecter) codeRejectedBy = `@${ownerRejecter}`;
+    else if (appCounts && appState === 'CHANGES_REQUESTED')
+      codeRejectedBy = 'the review app';
+  }
   return {
     codeApproved,
     codeApprovedBy,
     codeWithdrawn: !codeApproved && (ownerWithdrawn || appWithdrawn),
+    codeRejectedBy,
     designApproved,
   };
+}
+
+/**
+ * The review app's requests for changes that an engineering owner's approval
+ * of the current head outranks, as review ids to dismiss. An approval counts
+ * when it names the head, was submitted at or after `headPushedAt`
+ * (readHeadPushedAt), and is not the author's. Nothing is named while an
+ * engineering owner's request for changes is newer than that approval, or
+ * without a review app or a push time. Only the app's own requests submitted
+ * up to the approval are named; a person's review is never named.
+ * @returns {number[]}
+ */
+function reviewAppRequestsToDismiss({
+  reviews,
+  headSha,
+  headPushedAt,
+  engOwners,
+  author,
+  reviewApp,
+}) {
+  const app = normalizeReviewApp(reviewApp);
+  const pushedAt = Date.parse(headPushedAt ?? '');
+  if (!app || !Number.isFinite(pushedAt)) return [];
+  const owners = new Set(engOwners.map(login => login.toLowerCase()));
+  const authorLogin = String(author ?? '').toLowerCase();
+  const submittedAt = review => Date.parse(review.submitted_at ?? '');
+  const byOwner = review => {
+    const login = review.user?.login?.toLowerCase();
+    return Boolean(login) && login !== authorLogin && owners.has(login);
+  };
+  const approvals = reviews
+    .filter(
+      review =>
+        byOwner(review) &&
+        review.state === 'APPROVED' &&
+        review.commit_id === headSha &&
+        submittedAt(review) >= pushedAt,
+    )
+    .map(submittedAt);
+  if (approvals.length === 0) return [];
+  const approvedAt = Math.max(...approvals);
+  if (
+    reviews.some(
+      review =>
+        byOwner(review) &&
+        review.state === 'CHANGES_REQUESTED' &&
+        submittedAt(review) > approvedAt,
+    )
+  ) {
+    return [];
+  }
+  return reviews
+    .filter(
+      review =>
+        review.user?.login?.toLowerCase() === app &&
+        review.user?.type === 'Bot' &&
+        review.state === 'CHANGES_REQUESTED' &&
+        submittedAt(review) <= approvedAt,
+    )
+    .map(review => review.id);
 }
 
 /**
@@ -331,6 +402,13 @@ const SPEC_SUFFIX = {
 const SPEC_TOO_LARGE_TEXT =
   '⏳ Too large to reconcile automatically: a maintainer can run the Review signal workflow for this PR';
 const CODE_WAITING_PREFIX = 'Waiting on code review';
+// A request for changes at the head fails the gate (spec:AST-030 FR15).
+const CODE_REJECTED_PREFIX = 'Changes requested by ';
+
+/** The code half's text while a request for changes rejects the head. */
+function rejectedDescription(by) {
+  return `${CODE_REJECTED_PREFIX}${by} at this version.`.slice(0, 140);
+}
 const REVIEW_COMPLETE = 'Review complete.';
 
 // GitHub lists a ref's statuses newest first.
@@ -426,6 +504,12 @@ function readSpecStatus(status) {
 
 function parseCodeGate(status) {
   const description = status.description ?? '';
+  if (
+    status.state === 'failure' &&
+    description.startsWith(CODE_REJECTED_PREFIX)
+  ) {
+    return {gated: true, rejected: true, description};
+  }
   if (status.state === 'success') {
     // Drop a spec approval this gate already carries.
     const code = description.replace(/^✅ Spec approved by [^·]+ · /, '');
@@ -474,8 +558,14 @@ function readCodeGate(statuses, {latest = true} = {}) {
   };
 }
 
-/** The one review gate: code review leads; success needs both; never red. */
-function composeReviewGate({codeGated, codeDescription, spec}) {
+/**
+ * The one review gate: code review leads; success needs both. It is red only
+ * while a request for changes rejects the head.
+ */
+function composeReviewGate({codeGated, codeDescription, spec, codeRejected}) {
+  if (codeGated && codeRejected) {
+    return {state: 'failure', description: codeDescription.slice(0, 140)};
+  }
   if (codeGated) {
     let suffix = '';
     // A spec half not decided yet asks nothing of the owners.
@@ -506,6 +596,8 @@ function composeReviewGate({codeGated, codeDescription, spec}) {
 }
 
 module.exports = {
+  CODE_REJECTED_PREFIX,
+  rejectedDescription,
   REVIEW_GATE_CONTEXT,
   SPEC_GATE_CONTEXT,
   SPEC_MIRROR_PREFIX,
@@ -526,6 +618,7 @@ module.exports = {
   ownerRemovedLabelAtHead,
   readHeadPushedAt,
   resolveReviewApprovals,
+  reviewAppRequestsToDismiss,
   touchesReactNativeLab,
   trainerPassed,
 };

@@ -227,6 +227,12 @@ const FIXTURES: Readonly<Record<string, (probe: Probe) => ReactElement>> = {
       <Core.ContextMenuRadioItem value="a" label="A" {...probe} />
     </Core.ContextMenuRadioGroup>
   ),
+  CodeDiff: probe => (
+    <Core.CodeDiff
+      source={{before: 'a\n', after: 'b\n', path: 'a.ts'}}
+      {...probe}
+    />
+  ),
   DropdownMenuRadioItem: probe => (
     <Core.DropdownMenuRadioGroup label="Pick" value="a" onChange={noop}>
       <Core.DropdownMenuRadioItem value="a" label="A" {...probe} />
@@ -248,6 +254,17 @@ const FIXTURES: Readonly<Record<string, (probe: Probe) => ReactElement>> = {
       isOpen
       onOpenChange={noop}
       media={{type: 'image', src: 'https://example.com/a.png', alt: 'A'}}
+      {...probe}
+    />
+  ),
+  ListInput: probe => (
+    <Core.ListInput<{id: string}>
+      label="Guests"
+      value={[{id: 'ada'}]}
+      onChange={noop}
+      getItemKey={item => item.id}
+      createItem={() => ({id: 'new'})}
+      columns={[]}
       {...probe}
     />
   ),

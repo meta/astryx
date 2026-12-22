@@ -412,6 +412,9 @@ const CROSS_COMPONENT_VARS: Record<string, string[]> = {
   // renders, and a reorderable row that stays put sets the room after its
   // marker; Item owns, documents and reads both.
   List: ['--_item-inset-inline', '--_item-marker-room'],
+  // ListInput zeroes the inline inset that core List's reorder handle reaches
+  // into, because a record has none; Item owns, documents and reads it.
+  ListInput: ['--_item-inset-inline'],
   // A layer content root stops an outer Stepper's connector gap; Stepper owns,
   // documents and reads it.
   Layer: ['--step-connector-gap'],
@@ -447,7 +450,6 @@ const VARS_WITHOUT_DERIVED_MAPPING = new Set([
   // Hit-area outset on a ::after overlay, and whether that overlay is
   // generated at all — `inset` and `content` on a pseudo-element are not
   // properties a theme author sets on the component.
-  '--_thumbnail-hit-inset',
   '--_power-search-sheet-hit-inset',
   '--_power-search-sheet-hit-content',
   // A reorderable list's values for its rows' handle room: whether the

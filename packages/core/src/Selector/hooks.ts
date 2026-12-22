@@ -7,10 +7,10 @@
  * @input Uses untransformed DOM layout geometry from the Selector's outer
  *   anchor, listbox, and selected option, the open listbox's resize reports,
  *   and the layer runtime's keyboard inset
- * @output Hooks for Selector. useSelectedItemOffset and useCombobox are
- *   public, exported from the Selector entry point. CommandPalette also uses
- *   useCombobox, and so do products with a combobox over their own text field
- *   (spec:AST-075). useSelectedItemOverlayMargin is Selector's own.
+ * @output Hooks for Selector. useSelectedItemOffset and useCombobox are public,
+ *   exported from the Selector entry point. CommandPalette also uses
+ *   useCombobox, and so do products with a combobox over their own text field.
+ *   useSelectedItemOverlayMargin is Selector's own.
  * @position Selector hooks; used by Selector.tsx and CommandPalette
  *
  * SYNC: When useCombobox's options or return change, update:
@@ -477,11 +477,11 @@ function hasModifier(e: React.KeyboardEvent): boolean {
  * keeps matching consistent with the other collections and leaves consumers
  * whose own input already filters the items (CommandPalette) untouched.
  *
- * For a single-line text field the caller renders (spec:AST-075), `getFieldProps`,
+ * For a single-line text field the caller renders, `getFieldProps`,
  * `getListboxProps` and `getOptionProps` carry the combobox semantics, the
  * field's keys and the pointer model, while the caller keeps the field, the
  * rows and where the list renders. The caller announces each new result count
- * through useAnnounce (spec:AST-075 DEC-2), with the words the field shows.
+ * through useAnnounce, with the words the field shows.
  */
 export function useCombobox<T extends ComboboxOption = SelectorOptionData>({
   ...options
@@ -592,9 +592,9 @@ export function useComboboxInternal<
   ]);
 
   // The scroll effect lives here, the highlight owner, so every consumer
-  // (Selector, CommandPalette) shares one hover/keyboard split (#6077). It
-  // follows the shown list. A held open's options mount later, so the opening
-  // option scrolls into view then.
+  // (Selector, CommandPalette) shares one hover/keyboard split. It follows the
+  // shown list. A held open's options mount later, so the opening option
+  // scrolls into view then.
   const highlightOnHover = useHighlightedOptionScroll({
     isOpen: isListShown,
     highlightedIndex,
@@ -777,9 +777,9 @@ export function useComboboxInternal<
   );
 
   // ---------------------------------------------------------------------------
-  // A field the caller renders (spec:AST-075). Focus never leaves it: the
-  // active option is named through aria-activedescendant, and the field keeps
-  // every key the list does not need.
+  // A field the caller renders. Focus never leaves it: the active option is
+  // named through aria-activedescendant, and the field keeps every key the list
+  // does not need.
   // ---------------------------------------------------------------------------
 
   // The listbox renders only while it has options; an open list with none
@@ -859,8 +859,8 @@ export function useComboboxInternal<
           closeAndReset();
           break;
         default:
-          // Every other key reaches the field unchanged. Home and End stay
-          // with the caret until their behavior is decided (AST-075 OQ2).
+          // Every other key reaches the field unchanged. Home and End stay with
+          // the caret until their behavior is decided.
           break;
       }
     },

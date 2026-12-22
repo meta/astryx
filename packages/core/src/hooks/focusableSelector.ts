@@ -4,7 +4,7 @@
  * @file focusableSelector.ts
  * @input None (a plain CSS selector string constant)
  * @output Exports FOCUSABLE_SELECTOR, isDisabledWithin, preferTabStops,
- *   isVisiblyFocusable, getFocusableElements, notePopoverSource,
+ *   isVisiblyFocusable, isRendered, getFocusableElements, notePopoverSource,
  *   popoverSourceOptions, readsPopoverSource, inTabOrder and
  *   isTabStop
  * @position Internal utility; the canonical CSS selector for focusable
@@ -76,7 +76,8 @@ export function preferTabStops<T extends Element>(
 
 /**
  * Whether an element is currently perceivable/focusable — excludes ones hidden
- * via `display:none`/`visibility:hidden` or inside an `inert`/`hidden` subtree,
+ * via `display:none` (its own or an ancestor's)/`visibility:hidden`, ones a
+ * disabled fieldset disables, or ones inside an `inert`/`hidden` subtree,
  * which the browser skips for Tab, and ones inside an `aria-hidden="true"`
  * subtree, which sighted-keyboard users could Tab to while AT skips them
  * (WCAG 4.1.2 — focusable content must be exposed to assistive tech).
@@ -103,15 +104,83 @@ export function isVisiblyFocusable(el: HTMLElement): boolean {
   if (el.closest('[aria-hidden="true"]')) {
     return false;
   }
-  // offsetParent is null for display:none (and fixed elements); pair with a
-  // visibility check via getComputedStyle when available.
-  if (typeof window !== 'undefined' && window.getComputedStyle) {
-    const style = window.getComputedStyle(el);
-    if (style.visibility === 'hidden' || style.display === 'none') {
+  // An enclosing `<fieldset disabled>` disables a control without a
+  // `disabled` attribute of its own, so FOCUSABLE_SELECTOR does not see it.
+  if (el.matches(':disabled')) {
+    return false;
+  }
+  return isRendered(el);
+}
+
+/**
+ * Whether the browser renders `element`: neither it nor an ancestor has
+ * `display: none`, and it is not `visibility: hidden` or `collapse`.
+ */
+export function isRendered(element: Element): boolean {
+  const checkVisibility = (
+    element as Element & {
+      checkVisibility?: (options?: {visibilityProperty?: boolean}) => boolean;
+    }
+  ).checkVisibility;
+  const view = element.ownerDocument.defaultView;
+  if (typeof checkVisibility === 'function') {
+    // Chrome and Edge before 121 ignore `visibilityProperty`, so the
+    // element's own visibility is read too.
+    return (
+      checkVisibility.call(element, {visibilityProperty: true}) &&
+      !isInvisible(view?.getComputedStyle(element))
+    );
+  }
+  for (
+    let current: Element | null = element;
+    current != null;
+    current = current.parentElement
+  ) {
+    const style = view?.getComputedStyle(current);
+    if (
+      style?.display === 'none' &&
+      (current === element || !isShownWithoutComputedDisplay(current))
+    ) {
+      return false;
+    }
+    // `visibility` inherits, so the element's own value covers its ancestors.
+    if (current === element && isInvisible(style)) {
       return false;
     }
   }
   return true;
+}
+
+function isInvisible(style: CSSStyleDeclaration | undefined): boolean {
+  return style?.visibility === 'hidden' || style?.visibility === 'collapse';
+}
+
+/**
+ * Whether an ancestor that computes `display: none` still shows its content.
+ * This read applies only without `checkVisibility()`. An engine that lays
+ * out pages computes `display` from a popover's or dialog's open state, so
+ * there `display: none` always hides. jsdom does no layout. It computes
+ * `display: none` for an open popover and for every closed dialog, even one
+ * that a test gives a box. There a popover counts as shown, and a dialog
+ * counts as shown when it is open or has a box.
+ */
+function isShownWithoutComputedDisplay(element: Element): boolean {
+  if (hasLayout(element.ownerDocument)) {
+    return false;
+  }
+  if (element.hasAttribute('popover')) {
+    return true;
+  }
+  if (element.tagName !== 'DIALOG') {
+    return false;
+  }
+  const dialog = element as HTMLDialogElement;
+  return isDialogShown(dialog) || isDisplayedWhileClosed(dialog);
+}
+
+/** Whether the engine lays out `doc`: its root element has a box. */
+function hasLayout(doc: Document): boolean {
+  return doc.documentElement.getClientRects().length > 0;
 }
 
 /**
