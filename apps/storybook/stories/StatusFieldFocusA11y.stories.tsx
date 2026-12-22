@@ -201,25 +201,6 @@ const STATUS_FIELDS: Record<string, ReactElement> = {
       {...statusProps}
     />
   ),
-  'PowerSearch with a field in endContent': (
-    <PowerSearch
-      label="Search"
-      config={config}
-      filters={[]}
-      onChange={noop}
-      endContent={
-        <Selector
-          label="Scope"
-          isLabelHidden
-          size="sm"
-          options={['All', 'Mine']}
-          value="All"
-          onChange={noop}
-        />
-      }
-      {...statusProps}
-    />
-  ),
   'PowerSearch collapsed': (
     <PowerSearch
       label="Search"

@@ -3,15 +3,11 @@
 /**
  * @file privateAttributes/focusOwner.stylex.ts
  * @input focus ring, color and shadow tokens
- * @output focusWithinOwner, the ring a wrapper draws only while its primary
- *   control has keyboard focus; focusVisibleOrWithinOwner, the same ring for a
- *   wrapper that also takes focus itself; and focusOwnerProps, which mark that
- *   control.
- *   focusOwnerGroupProps mark, with the same attribute, a layout cell that
- *   holds the control one level down. fieldBoxProps mark a status field's
- *   painted box and fieldEditorProps its editor, and fieldStatusFocusStyles
- *   draw the field's status focus only
- *   while that editor has focus
+ * @output focusWithinOwner and focusVisibleOrWithinOwner, the ring a wrapper
+ *   draws while its marked control has keyboard focus; focusOwnerProps and
+ *   focusOwnerGroupProps, the marks; fieldBoxProps and fieldEditorProps, which
+ *   mark a status field's box and editor; and fieldStatusFocusStyles, the
+ *   status focus paint a box draws while its own editor has focus
  * @position Owner module of the private focus-owner attribute: the only file
  *   that writes its name or its selector. Core wrappers spread these exports.
  *   No package entry exports it.

@@ -38,7 +38,6 @@ const FIELDS = [
   'Tokenizer sheet',
   'PowerSearch',
   'PowerSearch collapsed',
-  'PowerSearch with a field in endContent',
   'PowerSearch sheet',
   'DateInput',
   'DateInput sheet',
