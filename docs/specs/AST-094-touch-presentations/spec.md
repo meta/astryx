@@ -455,11 +455,12 @@ a measured, sourced difference exists.
   `pointerType`, painting at once on `pointerdown`, even where the primary
   pointer is coarse (`architecture:press-feedback` INV5), so on a tablet with
   a mouse or a pen a click does not wait like a finger. A menu row keeps
-  `module:DropdownMenu/useMenuPress` FR2 and FR6. Where the primary pointer
-  is fine, `component:Button` FR15 and `family:buttons` give a finger's press
-  on a control the control profile, and `module:DropdownMenu/useMenuPress`
-  FR2 and FR6 give a finger's press on a menu row the cell profile. Whether
-  this record keeps or amends those clauses is open (OQ11).
+  `module:DropdownMenu/useMenuPress` FR2 and FR6. A finger's press takes
+  FR11's control profile on a control (`component:Button` FR15,
+  `family:buttons`) and its cell profile on a menu row
+  (`module:DropdownMenu/useMenuPress` FR2, FR6), under every primary pointer:
+  the input that presses decides the profile, not the device's primary
+  pointer.
   A cell (a table or collection cell) highlights 150 ms after touch-down inside
   a scroll view, drops the highlight when the scroll wins (FR20), and activates on a
   lift inside it with no scroll taking the touch (FR20). A control is inside a scroll view when it sits in a scrollable container,
@@ -1778,12 +1779,3 @@ Rejected: restyling a component's static visuals under a coarse pointer.
   open in place, the menu's box growing to it with the parent menu visible
   behind it, as UIKit's menu does? This is look and feel; today the sub-menu's
   rows replace the parent's (FR34). (`owner decision`)
-- **OQ11 — A finger press where the primary pointer is fine.** On a hybrid
-  device whose primary pointer is fine, does a finger press take FR11's
-  control or cell profile, with its touch timing, or the fine-pointer
-  profile? `component:Button` FR15 and `family:buttons` (visual state) give a
-  finger's press on a control the control profile, and
-  `module:DropdownMenu/useMenuPress` FR2 and FR6 give a finger's press on a
-  menu row the cell profile, under every primary pointer. The answer keeps or
-  amends those clauses. `architecture:press-feedback` INV5 settles only a
-  mouse or a pen press. (`owner decision`)
