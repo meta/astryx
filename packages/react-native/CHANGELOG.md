@@ -11,8 +11,9 @@
   the native view now leaves the way it was thrown at that speed (a spring from the release velocity on the theme's
   `quick` spring, instead of a fixed-length slide from rest), and CommandPalette's phone sheet swipe runs on the native
   view too: the handle strip follows the finger and settles back on the UI thread (it jumped back before), and a
-  dismissal carries the panel down at the finger's speed while the palette closes. Without the native view (the platform
-  layer turned off) both keep their drawn swipe unchanged. No app change is needed.
+  dismissal carries the panel down at the finger's speed with the scrim fading alongside. The palette now calls
+  `onOpenChange(false)` once the panel has left, not at the release. Without the native view (the platform layer turned
+  off) both keep their drawn swipe unchanged. No app change is needed.
 - **`ChatMessageList`: a focus scroll that leaves an older row short of the end stops following, so a re-measure no
   longer hides that row.** A focus scroll that brought an older row into view near the end left the list counted at the
   latest (within its 24-point distance), so the list's next pin took the row back under the header, and the next focus
