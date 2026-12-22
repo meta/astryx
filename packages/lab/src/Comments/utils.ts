@@ -10,7 +10,7 @@
  *   exported from the package
  */
 
-import type {ReactNode} from 'react';
+import {Fragment, isValidElement, type ReactNode} from 'react';
 import type {
   CommentData,
   CommentThreadData,
@@ -121,12 +121,21 @@ export function activationSourceOf(event?: {
 
 /**
  * Whether `children` renders anything: not nothing, not a boolean, not an empty
- * string, and not an array of those. `{note && <Row />}` with an empty note is
+ * string, and not an array or fragment of those. `{note && <Row />}` with an empty note is
  * empty, so the part keeps its default content.
  */
 export function hasContent(children: ReactNode): boolean {
   if (children == null || typeof children === 'boolean' || children === '') {
     return false;
   }
-  return !Array.isArray(children) || children.some(hasContent);
+  if (Array.isArray(children)) {
+    return children.some(hasContent);
+  }
+  if (
+    isValidElement<{children?: ReactNode}>(children) &&
+    children.type === Fragment
+  ) {
+    return hasContent(children.props.children);
+  }
+  return true;
 }

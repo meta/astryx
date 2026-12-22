@@ -13,10 +13,12 @@
 
 import {act, fireEvent, render, screen, within} from '@testing-library/react';
 import type {ReactNode} from 'react';
+import type {MarkdownInlinePlugin} from '@astryxdesign/core/Markdown';
 import {beforeAll, describe, expect, it, vi} from 'vitest';
 
 import {Comment} from './Comment';
 import {CommentComposer} from './CommentComposer';
+import {CommentLayout} from './CommentLayout';
 import {CommentList} from './CommentList';
 import {CommentsProvider} from './CommentsProvider';
 import {useCommentsContext} from './CommentsScope';
@@ -38,7 +40,12 @@ const COMMENT: CommentData = {
   createdAt: '2026-12-21T10:00:00Z',
 };
 
-const THREAD: CommentThreadData = {...COMMENT, id: 't-1', replies: []};
+const THREAD: CommentThreadData = {
+  ...COMMENT,
+  id: 't-1',
+  replies: [],
+  anchor: {quote: 'Guardrail alerts page within five minutes.'},
+};
 
 beforeAll(() => {
   // jsdom has no modal top layer: showModal only marks the dialog open.
@@ -95,53 +102,108 @@ const PARTS: ReadonlyArray<readonly [string, PartRender]> = [
   ],
 ];
 
-/** A value the provider passes and a different one the part passes. */
+/**
+ * A value the provider passes and a different one the part passes, and what
+ * the part then renders. A value with no rendered effect on these parts (an
+ * uploader, agent commands, composer triggers) has no row.
+ */
 type ValueRow = readonly [
-  keyof CommentsBehaviorProps,
-  unknown,
-  unknown,
-  (scope: Scope) => unknown,
+  name: string,
+  provider: CommentsBehaviorProps,
+  own: CommentsBehaviorProps,
+  observe: () => Promise<unknown> | unknown,
+  ownResult: unknown,
+  providerResult: unknown,
+  parts?: readonly string[],
 ];
 
-const plugin = (name: string) => ({name}) as never;
+const inline = (name: string): MarkdownInlinePlugin => ({
+  pattern: /guardrail/g,
+  render: (_match, key) => (
+    <mark key={key} data-testid={`${name}-guardrail`}>
+      guardrail
+    </mark>
+  ),
+});
+
+const renderedGuardrail = () =>
+  screen.queryByTestId('own-guardrail') != null
+    ? 'own'
+    : screen.queryByTestId('provider-guardrail') != null
+      ? 'provider'
+      : 'none';
+
+const hasButton = (name: string) =>
+  screen.queryByRole('button', {name}) != null;
+
+async function pickerOffers(): Promise<string> {
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', {name: 'Add reaction'}));
+    await Promise.resolve();
+  });
+  return document.body.textContent?.includes('👌') === true
+    ? 'own'
+    : 'provider';
+}
 
 const VALUE_ROWS: readonly ValueRow[] = [
-  ['currentUser', VIEWER, OTHER, s => s.currentUser],
-  ['mode', 'interactive', 'read-only', s => s.mode],
-  ['composerPlaceholder', 'Provider', 'Own', s => s.composerPlaceholder],
-  ['highlightColor', 'blue', 'green', s => s.highlightColor],
+  [
+    'mode',
+    {mode: 'read-only', onReact: vi.fn()},
+    {mode: 'interactive'},
+    () => hasButton('Add reaction'),
+    true,
+    false,
+  ],
+  [
+    'currentUser',
+    {onDelete: vi.fn()},
+    {currentUser: OTHER},
+    () => hasButton("Actions for Jordan Lee's comment"),
+    true,
+    false,
+  ],
   [
     'reactionOptions',
-    [{key: 'like', emoji: '👍', label: 'Like'}],
-    [{key: 'ok', emoji: '👌', label: 'OK'}],
-    s => s.reactionOptions,
+    {
+      onReact: vi.fn(),
+      reactionOptions: [{key: 'like', emoji: '👍', label: 'Like'}],
+    },
+    {reactionOptions: [{key: 'ok', emoji: '👌', label: 'OK'}]},
+    pickerOffers,
+    'own',
+    'provider',
   ],
   [
-    'agentCommands',
-    [{command: 'ask', agent: {id: 'a', name: 'A', kind: 'agent'}}],
-    [{command: 'fix', agent: {id: 'b', name: 'B', kind: 'agent'}}],
-    s => s.agentCommands,
-  ],
-  [
-    'composerTriggers',
-    [plugin('provider')],
-    [plugin('own')],
-    s => s.composerTriggers,
-  ],
-  [
-    'markdownPlugins',
-    [plugin('provider')],
-    [plugin('own')],
-    s => s.markdownPlugins,
+    'highlightColor',
+    {highlightColor: 'blue'},
+    {highlightColor: 'green'},
+    () =>
+      document
+        .querySelector('[data-quote-rule]')
+        ?.getAttribute('data-highlight-color'),
+    'green',
+    'blue',
+    // A comment on its own draws no quote; its thread does.
+    ['CommentThread', 'CommentList'],
   ],
   [
     'markdownInlinePlugins',
-    [plugin('provider')],
-    [plugin('own')],
-    s => s.markdownInlinePlugins,
+    {markdownInlinePlugins: [inline('provider')]},
+    {markdownInlinePlugins: [inline('own')]},
+    renderedGuardrail,
+    'own',
+    'provider',
   ],
-  ['onUploadImages', vi.fn(), vi.fn(), s => s.onUploadImages],
-  ['isSubmitting', false, true, s => s.isSubmitting],
+  [
+    'isSubmitting',
+    {isSubmitting: false},
+    {isSubmitting: true},
+    () => screen.queryByRole('button', {name: /^Thread by/}) != null,
+    false,
+    true,
+    ['CommentThread', 'CommentList'],
+  ],
 ];
 
 /** A handler the provider passes and the part passes, and how to run it. */
@@ -164,6 +226,19 @@ const HANDLER_ROWS: readonly HandlerRow[] = [
   ['getReplyMention', s => s.startReply(THREAD.id, COMMENT)],
 ];
 
+/** Renders a part with its default content, for what it shows. */
+function renderShown(
+  provider: CommentsBehaviorProps,
+  part: PartRender,
+  own: CommentsBehaviorProps,
+) {
+  render(
+    <CommentsProvider currentUser={VIEWER} {...provider}>
+      {part(own, undefined)}
+    </CommentsProvider>,
+  );
+}
+
 function renderIn(
   provider: CommentsBehaviorProps,
   part: PartRender,
@@ -184,50 +259,50 @@ function renderIn(
 describe('a part’s own behavior props inside a provider (AST-145 FR4)', () => {
   for (const [partName, part] of PARTS) {
     describe(partName, () => {
-      it.each(VALUE_ROWS)(
-        'its own %s wins over the provider’s',
-        (key, providerValue, ownValue, read) => {
-          const scope = renderIn(
-            {[key]: providerValue} as CommentsBehaviorProps,
-            part,
-            {[key]: ownValue} as CommentsBehaviorProps,
-          );
-          expect(read(scope)).toStrictEqual(ownValue);
-        },
-      );
+      for (const [
+        name,
+        provider,
+        own,
+        observe,
+        ownResult,
+        providerResult,
+        only,
+      ] of VALUE_ROWS) {
+        if (only != null && !only.includes(partName)) {
+          continue;
+        }
+        it(`renders with its own ${name} over the provider’s`, async () => {
+          renderShown(provider, part, own);
+          expect(await observe()).toStrictEqual(ownResult);
+        });
+        it(`renders with the provider’s ${name} when it passes none`, async () => {
+          renderShown(provider, part, {});
+          expect(await observe()).toStrictEqual(providerResult);
+        });
+      }
 
-      it.each(VALUE_ROWS)(
-        'without its own %s it uses the provider’s',
-        (key, providerValue, _ownValue, read) => {
-          const scope = renderIn(
-            {[key]: providerValue} as CommentsBehaviorProps,
-            part,
-            {},
-          );
-          expect(read(scope)).toStrictEqual(providerValue);
-        },
-      );
-
-      it.each(HANDLER_ROWS)(
-        'its own %s runs instead of the provider’s',
-        async (key, run) => {
-          // A history loader answers with versions, a mention with text.
-          const answer = () => (key === 'loadVersions' ? [] : '');
-          const fromProvider = vi.fn(answer);
-          const fromPart = vi.fn(answer);
-          const scope = renderIn(
-            {[key]: fromProvider} as CommentsBehaviorProps,
-            part,
-            {[key]: fromPart} as CommentsBehaviorProps,
-          );
-          await act(async () => {
-            run(scope);
-            await Promise.resolve();
-          });
-          expect(fromPart).toHaveBeenCalled();
-          expect(fromProvider).not.toHaveBeenCalled();
-        },
-      );
+      it.each(
+        // Comment's own onReact has its own test in Comment.test.tsx.
+        HANDLER_ROWS.filter(
+          ([key]) => !(partName === 'Comment' && key === 'onReact'),
+        ),
+      )('its own %s runs instead of the provider’s', async (key, run) => {
+        // A history loader answers with versions, a mention with text.
+        const answer = () => (key === 'loadVersions' ? [] : '');
+        const fromProvider = vi.fn(answer);
+        const fromPart = vi.fn(answer);
+        const scope = renderIn(
+          {[key]: fromProvider} as CommentsBehaviorProps,
+          part,
+          {[key]: fromPart} as CommentsBehaviorProps,
+        );
+        await act(async () => {
+          run(scope);
+          await Promise.resolve();
+        });
+        expect(fromPart).toHaveBeenCalled();
+        expect(fromProvider).not.toHaveBeenCalled();
+      });
 
       it('its own onDelete is the one a confirmed delete runs', async () => {
         const fromProvider = vi.fn();
@@ -253,6 +328,52 @@ describe('a part’s own behavior props inside a provider (AST-145 FR4)', () => 
 });
 
 describe('a composer’s own props inside a provider (AST-145 FR4)', () => {
+  it('shows a composer with its own onSubmit, docked over a list that has none', () => {
+    render(
+      <CommentLayout composer={<CommentComposer onSubmit={vi.fn()} />}>
+        <CommentList comments={[THREAD]} currentUser={VIEWER} />
+      </CommentLayout>,
+    );
+    expect(
+      screen.getByRole('textbox', {name: 'Write a comment…'}),
+    ).toBeTruthy();
+  });
+
+  it('shows no composer when neither it nor the list can post', () => {
+    render(
+      <CommentLayout composer={<CommentComposer />}>
+        <CommentList comments={[THREAD]} currentUser={VIEWER} />
+      </CommentLayout>,
+    );
+    expect(screen.queryByRole('textbox')).toBeNull();
+  });
+
+  it('shows a composer with its own onSubmit in a thread that has none, and posts the reply there', async () => {
+    const onSubmit = vi.fn();
+    render(
+      <CommentThread comment={THREAD} currentUser={VIEWER}>
+        <Comment comment={THREAD} />
+        <CommentComposer onSubmit={onSubmit} />
+      </CommentThread>,
+    );
+    expect(screen.queryByRole('textbox')).toBeNull();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', {name: /^Thread by/}));
+      await Promise.resolve();
+    });
+    const input = screen.getByRole('textbox');
+    await act(async () => {
+      input.textContent = 'A reply';
+      fireEvent.input(input);
+      await Promise.resolve();
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', {name: 'Send'}));
+      await Promise.resolve();
+    });
+    expect(onSubmit).toHaveBeenCalledWith('A reply');
+  });
+
   it('runs its own onRetry while its own error shows, though the provider’s post failed', async () => {
     const onRetry = vi.fn();
     const onSubmit = vi.fn(() => Promise.reject(new Error('offline')));

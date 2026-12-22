@@ -805,7 +805,13 @@ export function CommentComposer({
   }
 
   if (thread != null) {
-    const target = scope.replyTarget;
+    // A thread that cannot post shows no Reply, so a composer with its own
+    // onSubmit there replies to the thread while the thread is open.
+    const target =
+      scope.replyTarget ??
+      (providerScope.can.submit
+        ? null
+        : {parentId: thread.thread.id, comment: thread.thread});
     if (
       !thread.isOpen ||
       target == null ||

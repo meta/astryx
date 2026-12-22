@@ -284,8 +284,9 @@ function CommentListView({
     }
   };
 
-  const canCompose =
-    scope.mode !== 'read-only' && composer != null && scope.can.submit;
+  // The composer decides for itself whether it can post: its own onSubmit
+  // counts as well as the list's.
+  const canCompose = scope.mode !== 'read-only' && composer != null;
   const loadingComposer =
     isLoading && scope.mode !== 'read-only' && composer != null ? (
       <CommentComposerLoadingSkeleton
@@ -345,7 +346,7 @@ function CommentListView({
     <EmptyState
       title={t('@astryx.comments.emptyTitle')}
       description={
-        canCompose
+        canCompose && scope.can.submit
           ? t('@astryx.comments.emptyDescription')
           : t('@astryx.comments.emptyReadOnlyDescription')
       }
