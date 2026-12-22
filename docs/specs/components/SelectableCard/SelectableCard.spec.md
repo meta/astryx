@@ -342,9 +342,9 @@ prop on SelectableCardGroup, which reaches into its members' anatomy
 (`architecture:public-component-api` INV18).
 
 Amended: the owner chose the opt-in `SelectableCardIndicatorState` for hover,
-focus and position (2026-12-09), and wrote: "Can we coordinate the type with
-the selection indicator props? I.e. it shoudl be straightforward to use the
-selectbox or radio indicators with this pattern". So `renderIndicator`'s first
+focus and position, and asked that the type match the selection indicator
+props so that the checkbox and radio indicators are straightforward to use
+with this pattern (owner decision, 2026-12-09). So `renderIndicator`'s first
 argument is the selection indicator props, and the card's other values come
 second (FR10).
 
