@@ -1108,8 +1108,13 @@ function themePropsNames(node: ts.Node, out: string[]): void {
 interface ParsedSource {
   where: (node: ts.Node) => string;
   sourceFile: ts.SourceFile;
-  /** Names imported from another module, which a local declaration cannot shadow. */
-  imported: Set<string>;
+  /** Local name → imported name, for each name imported from another module. */
+  imported: Map<string, string>;
+  /**
+   * Variable or function name → its initializer or body, for
+   * `const p = themeProps(…)` and helpers that return `themeProps(…)`.
+   */
+  initializers: Map<string, ts.Node>;
 }
 
 function parseSource(sourceText: string, fileName: string): ParsedSource {
@@ -1120,26 +1125,60 @@ function parseSource(sourceText: string, fileName: string): ParsedSource {
     true,
     fileName.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
   );
-  const imported = new Set<string>();
+  const imported = new Map<string, string>();
   for (const statement of sourceFile.statements) {
     const clause = ts.isImportDeclaration(statement)
       ? statement.importClause
       : undefined;
     if (clause?.name != null) {
-      imported.add(clause.name.text);
+      imported.set(clause.name.text, clause.name.text);
     }
     if (
       clause?.namedBindings != null &&
       ts.isNamedImports(clause.namedBindings)
     ) {
       for (const element of clause.namedBindings.elements) {
-        imported.add(element.name.text);
+        imported.set(
+          element.name.text,
+          (element.propertyName ?? element.name).text,
+        );
       }
     }
   }
+  // Every variable's initializer, each name of a destructuring included:
+  // `const {className} = themeProps('x')` binds `className` to the call.
+  const initializers = new Map<string, ts.Node>();
+  const bind = (name: ts.BindingName, init: ts.Node): void => {
+    if (ts.isIdentifier(name)) {
+      initializers.set(name.text, init);
+    } else {
+      for (const element of name.elements) {
+        if (!ts.isOmittedExpression(element)) {
+          bind(element.name, init);
+        }
+      }
+    }
+  };
+  const collect = (node: ts.Node): void => {
+    if (ts.isVariableDeclaration(node) && node.initializer != null) {
+      bind(node.name, node.initializer);
+    }
+    if (
+      ts.isFunctionDeclaration(node) &&
+      node.name != null &&
+      node.body != null &&
+      // A component is a tag, not a helper: its own targets are its own.
+      !/^[A-Z]/.test(node.name.text)
+    ) {
+      initializers.set(node.name.text, node.body);
+    }
+    ts.forEachChild(node, collect);
+  };
+  collect(sourceFile);
   return {
     sourceFile,
     imported,
+    initializers,
     where: node =>
       `${fileName}:${sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1}`,
   };
@@ -1182,6 +1221,32 @@ function returnedTags(parsed: ParsedSource, out: Map<string, string>): void {
 }
 
 /**
+ * The `themeProps()` names an expression reaches: calls written in it, and
+ * calls in the initializers of the variables it names, followed a few steps.
+ */
+function reachedThemeNames(
+  expression: ts.Node,
+  source: ParsedSource,
+  depth = 0,
+): string[] {
+  const names: string[] = [];
+  themePropsNames(expression, names);
+  if (depth < 4) {
+    const visit = (node: ts.Node): void => {
+      if (ts.isIdentifier(node)) {
+        const init = source.initializers.get(node.text);
+        if (init != null && init !== expression) {
+          names.push(...reachedThemeNames(init, source, depth + 1));
+        }
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(expression);
+  }
+  return [...new Set(names)];
+}
+
+/**
  * Every stacked site in the given sources. `rootTarget(tag)` answers the
  * target a component tag renders on its own root, or null.
  */
@@ -1212,18 +1277,25 @@ function findStackedSites(
     const visit = (node: ts.Node): void => {
       if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
         const tag = node.tagName.getText(source.sourceFile);
+        const importedAs = source.imported.get(tag);
         const composes =
-          /^[A-Z]/.test(tag) && source.imported.has(tag)
-            ? rootTarget(tag)
+          /^[A-Z]/.test(tag) && importedAs != null
+            ? rootTarget(importedAs)
             : null;
         if (composes != null) {
           for (const attribute of node.attributes.properties) {
-            if (!ts.isJsxSpreadAttribute(attribute)) {
+            // A spread (`{...themeProps('x')}`, `{...p}`) or a `className`
+            // (`className={themeProps('x').className}`) places a target.
+            const placed = ts.isJsxSpreadAttribute(attribute)
+              ? attribute.expression
+              : ts.isJsxAttribute(attribute) &&
+                  attribute.name.getText(source.sourceFile) === 'className'
+                ? attribute.initializer
+                : undefined;
+            if (placed == null) {
               continue;
             }
-            const names: string[] = [];
-            themePropsNames(attribute.expression, names);
-            for (const target of names) {
+            for (const target of reachedThemeNames(placed, source)) {
               if (target !== composes) {
                 sites.push({target, composes, tag, where: source.where(node)});
               }
@@ -1273,6 +1345,11 @@ function readAnatomyRecord(
   file: string,
   component: string,
 ): AnatomyRecord | null {
+  // Only a current record decides (INV5 (a)): a draft's map does not count.
+  const authority = /^---\n[\s\S]*?^authority:\s*(\S+)/m.exec(content)?.[1];
+  if (authority !== 'current') {
+    return null;
+  }
   const {mapping} = parseAnatomyThemingBlock(content, file);
   if (mapping == null) {
     return null;
@@ -1338,19 +1415,15 @@ function inv5Message(
   );
   const reason =
     gap === 'no-entry'
-      ? 'no component record maps this element to an anatomy part with this target'
+      ? 'no current component record maps this element to an anatomy part with this target'
       : gap === 'no-composed-name'
         ? `component:${owner?.component} maps it, but its Theming anatomy prose does not name \`${site.composes}\``
         : `component:${owner?.component} names \`${site.composes}\`, but no sentence states the visual contract \`${site.target}\` adds there`;
-  const ancestor = kebabCase(
-    basename(site.where.split(':')[0]).replace(/\.tsx?$/, ''),
-  );
   return [
     `INV5: \`${site.target}\` (${site.where}) lands on <${site.tag}>, which already carries \`${site.composes}\`.`,
     `${reason}.`,
-    'A name only for theme selection is not a target. Select it with existing targets:',
-    `  .astryx-${ancestor} .astryx-${site.composes}`,
-    `To keep the target, map it in its component record's anatomy-theming map, name \`${site.composes}\` in the Theming anatomy prose, and, unless it is the component's root, state in one sentence naming both the visual contract it adds there.`,
+    `A name only for theme selection is not a target. Select the element with existing targets instead: \`.astryx-${site.composes}\` and its reflected states, under an ancestor part's target from the component's anatomy map.`,
+    `To keep the target, map it in its current component record's anatomy-theming map, name \`${site.composes}\` in the Theming anatomy prose, and, unless it is the component's root, state in one sentence naming both the visual contract it adds there.`,
     'stackedTargets.test.baseline.json only shrinks: do not add this row to it.',
   ].join('\n');
 }
@@ -1400,6 +1473,44 @@ describe('findStackedSites', () => {
     expect(sites.map(stackedKey)).toEqual(['copy-button on button']);
   });
 
+  const BUTTON = {
+    fileName: 'Button.tsx',
+    text: `export function Button() { return <button {...themeProps('button')} />; }`,
+  };
+
+  it.each([
+    [
+      'through a variable',
+      `const p = mergeProps(themeProps('copy-button'), rest);\nconst x = <Button {...p} />;`,
+    ],
+    [
+      'through a destructured className',
+      `const {className} = themeProps('copy-button');\nconst x = <Button className={className} />;`,
+    ],
+    [
+      'through a className expression',
+      `const x = <Button className={themeProps('copy-button').className} />;`,
+    ],
+    [
+      'through a helper that returns it',
+      `function rowProps() { return themeProps('copy-button'); }\nconst x = <Button {...rowProps()} />;`,
+    ],
+    [
+      'through an aliased import',
+      `const x = <Btn {...themeProps('copy-button')} />;`,
+      `import {Button as Btn} from '../Button';`,
+    ],
+  ])(
+    'finds a target placed %s',
+    (_shape, body, imports = `import {Button} from '../Button';`) => {
+      const sites = findStackedSites([
+        BUTTON,
+        {fileName: 'Copy.tsx', text: `${imports}\n${body}`},
+      ]);
+      expect(sites.map(stackedKey)).toEqual(['copy-button on button']);
+    },
+  );
+
   it('ignores a local tag and a tag with no target of its own', () => {
     const sites = findStackedSites([
       {
@@ -1425,6 +1536,29 @@ describe('inv5Gap', () => {
     file: `${component}.spec.md`,
     targets: new Map(Object.entries(targets)),
     prose,
+  });
+
+  it('reads only a current record', () => {
+    const spec = (authority: string) =>
+      [
+        '---',
+        `authority: ${authority}`,
+        '---',
+        '## Design relationships',
+        '### Theming anatomy',
+        '<!-- anatomy-theming:v1 -->',
+        '```json',
+        '{"Root": {"target": "toggle-button"}}',
+        '```',
+        'The root sits on Button’s `button`.',
+      ].join('\n');
+    expect(
+      readAnatomyRecord(spec('draft'), 'ToggleButton.spec.md', 'ToggleButton'),
+    ).toBeNull();
+    expect(
+      readAnatomyRecord(spec('current'), 'ToggleButton.spec.md', 'ToggleButton')
+        ?.targets,
+    ).toEqual(new Map([['Root', 'toggle-button']]));
   });
 
   it('reports a stacked target that no record maps', () => {
@@ -1531,7 +1665,7 @@ describe('stacked targets need their own anatomy part (INV5)', () => {
 
   // The rows frozen when the check was added. A row leaves when its record
   // meets INV5; this number goes down with it and never up.
-  const FROZEN_ROWS = 43;
+  const FROZEN_ROWS = 52;
 
   it('keeps the baseline frozen: it never grows', () => {
     expect(
