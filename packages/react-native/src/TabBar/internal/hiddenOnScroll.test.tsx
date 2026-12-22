@@ -4,6 +4,11 @@ import React from 'react';
 import {Animated, Easing} from 'react-native';
 import renderer, {act} from 'react-test-renderer';
 import {createChromeScroll} from '../../platform/chromeScroll';
+import type {
+  GestureResponderEvent,
+  NativeScrollEvent,
+  NativeSyntheticEvent,
+} from 'react-native';
 import {
   CHROME_SCROLL_HOLD_MAX_MS,
   CHROME_SCROLL_REST_MS,
@@ -13,6 +18,10 @@ import {
   settledTravel,
   useHideOnScroll,
 } from './hiddenOnScroll';
+
+// The source's handlers take React Native's event and ignore it.
+const SCROLL = {} as NativeSyntheticEvent<NativeScrollEvent>;
+const TOUCH = {} as GestureResponderEvent;
 
 // The settle runs in JavaScript here (the test renderer has no native driver), so the value reads as it would draw.
 jest.mock('../../internal/nativeDriver', () => ({
@@ -115,7 +124,7 @@ describe('useHideOnScroll', () => {
     const source = createChromeScroll();
     const {tree, last, shown} = mount(source);
     const props = source.boundsProps;
-    act(() => props.onScrollBeginDrag?.());
+    act(() => props.onScrollBeginDrag?.(SCROLL));
     act(() => source.scrollY.setValue(60));
     act(() => {
       jest.advanceTimersByTime(CHROME_SCROLL_REST_MS * 3);
@@ -123,15 +132,15 @@ describe('useHideOnScroll', () => {
     // The finger is still down: the travel stays where the finger left it.
     expect(shown()).toBeCloseTo(0.6, 5);
     act(() => {
-      props.onScrollEndDrag?.();
-      props.onMomentumScrollBegin?.();
+      props.onScrollEndDrag?.(SCROLL);
+      props.onMomentumScrollBegin?.(SCROLL);
     });
     act(() => source.scrollY.setValue(80));
     act(() => {
       jest.advanceTimersByTime(CHROME_SCROLL_REST_MS * 3);
     });
     expect(shown()).toBeCloseTo(0.8, 5);
-    act(() => props.onMomentumScrollEnd?.());
+    act(() => props.onMomentumScrollEnd?.(SCROLL));
     act(() => {
       jest.advanceTimersByTime(CHROME_SCROLL_REST_MS + MOTION.duration + 50);
     });
@@ -144,7 +153,7 @@ describe('useHideOnScroll', () => {
     const source = createChromeScroll();
     const {tree, shown} = mount(source);
     // The app's own onScrollEndDrag replaced the source's: the drag starts, its end never reaches the source.
-    act(() => source.boundsProps.onScrollBeginDrag?.());
+    act(() => source.boundsProps.onScrollBeginDrag?.(SCROLL));
     act(() => source.scrollY.setValue(60));
     act(() => {
       jest.advanceTimersByTime(CHROME_SCROLL_REST_MS * 3);
@@ -202,7 +211,7 @@ describe('useHideOnScroll', () => {
   it('a finger held still more than a second settles once; a later short pause in the same drag leaves the bar with the finger', () => {
     const source = createChromeScroll();
     const {tree, shown} = mount(source);
-    act(() => source.boundsProps.onScrollBeginDrag?.());
+    act(() => source.boundsProps.onScrollBeginDrag?.(SCROLL));
     act(() => source.scrollY.setValue(30));
     act(() => source.scrollY.setValue(60));
     act(() => {
@@ -221,7 +230,7 @@ describe('useHideOnScroll', () => {
     });
     expect(shown()).toBeCloseTo(0.85, 5);
     // Let go: it settles by the last movement (15 pt up since the last rest), shown.
-    act(() => source.boundsProps.onScrollEndDrag?.());
+    act(() => source.boundsProps.onScrollEndDrag?.(SCROLL));
     act(() => {
       jest.advanceTimersByTime(CHROME_SCROLL_REST_MS + MOTION.duration + 50);
     });
@@ -298,7 +307,7 @@ describe('useHideOnScroll', () => {
   it('a drag Android scrolls without a drag report (touch reports only) holds the settle like a drag', () => {
     const source = createChromeScroll();
     const {tree, shown} = mount(source);
-    act(() => source.boundsProps.onTouchStart?.());
+    act(() => source.boundsProps.onTouchStart?.(TOUCH));
     act(() => source.scrollY.setValue(30));
     act(() => source.scrollY.setValue(60));
     act(() => {
@@ -323,7 +332,7 @@ describe('useHideOnScroll', () => {
     const source = createChromeScroll();
     const {tree, shown} = mount(source);
     const tap = () => {
-      act(() => source.boundsProps.onTouchStart?.());
+      act(() => source.boundsProps.onTouchStart?.(TOUCH));
       act(() =>
         source.boundsProps.onTouchEnd?.({
           nativeEvent: {touches: []},
@@ -351,9 +360,9 @@ describe('useHideOnScroll', () => {
   it('a touch Android cancels when its scroll view starts scrolling (no drag report, no lift report) holds the settle up to the cap', () => {
     const source = createChromeScroll();
     const {tree, shown} = mount(source);
-    act(() => source.boundsProps.onTouchStart?.());
+    act(() => source.boundsProps.onTouchStart?.(TOUCH));
     act(() => source.scrollY.setValue(30));
-    act(() => source.boundsProps.onTouchCancel?.());
+    act(() => source.boundsProps.onTouchCancel?.(TOUCH));
     act(() => source.scrollY.setValue(60));
     act(() => {
       jest.advanceTimersByTime(900);
@@ -364,7 +373,7 @@ describe('useHideOnScroll', () => {
     });
     expect(shown()).toBe(1);
     // A new touch that ends (a tap) clears the hold: the next rest comes after the plain pause.
-    act(() => source.boundsProps.onTouchStart?.());
+    act(() => source.boundsProps.onTouchStart?.(TOUCH));
     act(() =>
       source.boundsProps.onTouchEnd?.({
         nativeEvent: {touches: []},
