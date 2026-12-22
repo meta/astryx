@@ -163,9 +163,10 @@ const popover = () => screen.queryByRole('group', {name: 'Link'});
 
 /**
  * The tooltip text an element shows. A tooltip that repeats the element's
- * name is not its description, so the layer's own text is read then.
+ * name is not its description, and its layer mounts at its first show, so a
+ * hover reads it then.
  */
-function tooltipOf(element: HTMLElement): string {
+async function tooltipOf(element: HTMLElement): Promise<string> {
   const described = (element.getAttribute('aria-describedby') ?? '')
     .split(' ')
     .map(id => document.getElementById(id)?.textContent ?? '')
@@ -175,11 +176,17 @@ function tooltipOf(element: HTMLElement): string {
     return described;
   }
   const name = element.getAttribute('aria-label') ?? '';
-  return (
-    screen
-      .queryAllByRole('tooltip', {hidden: true})
-      .find(tooltip => tooltip.textContent === name)?.textContent ?? ''
-  );
+  fireEvent.mouseEnter(element);
+  fireEvent.pointerMove(element);
+  const text = await waitFor(() => {
+    const tooltip = Array.from(
+      document.querySelectorAll<HTMLElement>('[role="tooltip"]'),
+    ).find(layer => layer.textContent === name);
+    expect(tooltip).toBeDefined();
+    return tooltip?.textContent ?? '';
+  });
+  fireEvent.mouseLeave(element);
+  return text;
 }
 
 function linkElement(editor: LexicalEditor): HTMLAnchorElement {
@@ -220,11 +227,11 @@ describe('the link popover plugin', () => {
     expect(address.getAttribute('rel')?.split(' ')).toEqual(
       expect.arrayContaining(['noopener', 'noreferrer']),
     );
-    expect(tooltipOf(address)).toBe(URL);
+    expect(await tooltipOf(address)).toBe(URL);
     for (const name of ['Open in new tab', 'Edit link', 'Remove link']) {
       const button = screen.getByRole('button', {name});
       expect(shown).toContainElement(button);
-      expect(tooltipOf(button)).toBe(name);
+      expect(await tooltipOf(button)).toBe(name);
     }
 
     // Focus leaving the editor takes the popover with it.
@@ -348,7 +355,7 @@ describe('the link popover plugin', () => {
     expect(address).toHaveAttribute('inputmode', 'url');
     expect(address).toHaveAttribute('placeholder', 'example.com');
     for (const name of ['Update link', 'Remove link', 'Cancel']) {
-      expect(tooltipOf(screen.getByRole('button', {name}))).toBe(name);
+      expect(await tooltipOf(screen.getByRole('button', {name}))).toBe(name);
     }
 
     fireEvent.change(address, {target: {value: 'example.org/guide'}});
