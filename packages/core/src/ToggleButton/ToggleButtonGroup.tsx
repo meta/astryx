@@ -66,9 +66,9 @@ const styles = stylex.create({
 // =============================================================================
 
 /**
- * Host props reach the group element (`architecture:public-component-api`
- * INV5): `className`, `style`, `id`, `aria-*`, `data-*` and handlers. The group
- * keeps its own `role`, `aria-label` and theme target.
+ * Host props reach the group element: `className`, `style`, `id`, `aria-*`,
+ * `data-*` and handlers. The group keeps its own `role`, `aria-label` and theme
+ * target.
  */
 interface ToggleButtonGroupBaseProps extends Omit<
   BaseProps<HTMLDivElement>,

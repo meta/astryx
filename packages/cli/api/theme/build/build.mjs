@@ -32,7 +32,7 @@
  * Every output a build writes, explicit or beside the theme file, stays inside
  * `cwd` (`ERR_PATH_TRAVERSAL` otherwise). Check mode writes nothing, so it
  * compares outputs outside `cwd` read-only; only a relative `out` path that
- * escapes `cwd` is refused there too.
+ * escapes `cwd`, or whose location cannot be checked, is refused there too.
  *
  * The installed `@astryxdesign/core` is an independently versioned optional
  * peer, so it can be older than the CLI. A theme that uses only baseline
@@ -86,6 +86,8 @@ import {
   findInstalledPackage,
   findProjectCoreDir,
   findPackageRoot,
+  shownDir,
+  climbsOut,
 } from '../../../foundation/fs/paths.mjs';
 import {isGlobalCopy} from '../../../foundation/release/choose.mjs';
 import {isInReleaseCache} from '../../../foundation/release/cache.mjs';
@@ -1052,8 +1054,10 @@ function confineOutput(dest, root, remedy, shown = dest) {
     });
   } catch (err) {
     if (!(err instanceof PathSafetyError)) throw err;
+    // A path the guard could not read (a symlink loop, a folder it cannot
+    // enter, a name too long) is not outside; its own message says why.
     throw new AstryxError(
-      err.code === ERROR_CODES.ERR_PATH_TRAVERSAL
+      err.code === ERROR_CODES.ERR_PATH_TRAVERSAL && !err.unresolvableSymlink
         ? `Output path "${shown}" is outside the working directory (${root}). ${remedy}`
         : err.message,
       undefined,
@@ -1067,18 +1071,16 @@ function confineOutputs(writes, root, remedy) {
   for (const write of writes) confineOutput(write.dest, root, remedy);
 }
 
-/** @param {string} dest absolute output path @param {string} root @returns {boolean} whether a build at `root` refuses to write `dest` */
+/** @param {string} dest absolute output path @param {string} root @returns {boolean} whether a build at `root` refuses to write `dest` as outside root */
 export function refusedOutput(dest, root) {
   try {
-    confineOutput(dest, root, '');
+    assertWithin(dest, root, {allowAbsolute: true, label: 'output path'});
     return false;
   } catch (err) {
-    if (
-      err instanceof AstryxError &&
-      err.code === ERROR_CODES.ERR_PATH_TRAVERSAL
-    )
-      return true;
-    throw err;
+    if (!(err instanceof PathSafetyError)) throw err;
+    // Unresolvable paths inside root should not trigger "outside" check remedies.
+    if (err.unresolvableSymlink) return false;
+    return true;
   }
 }
 
@@ -4953,13 +4955,19 @@ async function themeBuildInternal(
     // folder, others from the file's own), never with Node's require stack.
     // Only an unresolved relative import is about the link; any other
     // failure (a package not installed) keeps its own remedy.
+    // Paths named from the folder a shell reads them from: on macOS and
+    // Linux the real working folder, as the real file is, so a folder given
+    // through a link still names the file from where it is.
+    const namedFromCwd = shownDir(cwd);
     let link = null;
     try {
       if (
         fs.lstatSync(filePath).isSymbolicLink() &&
         /Cannot find (?:module|package) '\.\.?\//.test(err.message)
       )
-        link = fs.realpathSync(filePath);
+        link =
+          path.relative(namedFromCwd, fs.realpathSync(filePath)) ||
+          fs.realpathSync(filePath);
     } catch {
       link = null;
     }
@@ -4969,7 +4977,7 @@ async function themeBuildInternal(
       .join(shown);
     throw new AstryxError(
       link
-        ? `${shown} is a link to ${path.relative(cwd, link) || link}, and it could not be loaded (a relative import may be read from the link's folder or from the file's own, depending on the loader); build the file itself: ${message}`
+        ? `${shown} is a link to ${link}, and it could not be loaded (a relative import may be read from the link's folder or from the file's own, depending on the loader); build the file itself: ${message}`
         : message,
       link
         ? [
@@ -4977,20 +4985,19 @@ async function themeBuildInternal(
               // The file itself, with its outputs kept inside the working
               // folder (beside the link) when the file is outside it.
               name: buildSuggestion(
-                path.relative(cwd, link) || link,
+                link,
                 {
                   ...options,
                   // The caller's --out, else beside the link when the file
                   // is outside the working folder.
                   out:
                     options.out ??
-                    (path.relative(cwd, link).startsWith('..') ||
-                    path.isAbsolute(path.relative(cwd, link))
+                    (climbsOut(link) || path.isAbsolute(link)
                       ? path
                           .relative(
-                            cwd,
+                            namedFromCwd,
                             path.join(
-                              path.dirname(filePath),
+                              shownDir(path.dirname(filePath)),
                               `${path.basename(filePath).replace(/\.[^.]+$/, '')}.css`,
                             ),
                           )
@@ -5948,7 +5955,7 @@ async function themeBuildInternal(
     }
     // A build keeps the explicit output inside the write root, relative or
     // absolute. Check mode writes nothing, so it refuses only a relative path
-    // that escapes cwd.
+    // that escapes cwd or whose location cannot be checked.
     if (!options.check || !path.isAbsolute(options.out)) {
       confineOutput(outPath, writeRoot, OUT_REMEDY, options.out);
     }

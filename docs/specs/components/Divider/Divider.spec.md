@@ -73,8 +73,7 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 - **Theme-added variant without line paint (FR3).** `DividerVariantMap` admits
   theme-added values, but an unmatched value leaves the inner rule unpainted, so
-  the line can disappear. FR3 and DEC-1 require it to render as `subtle`; the
-  change ships with the code that paints it.
+  the line can disappear. FR3 and DEC-1 require it to render as `subtle`.
 - **Caller `role` and `aria-orientation` replaced (FR6).** Divider sets
   `role="separator"` and `aria-orientation` after caller props, so a caller's
   explicit values never reach the root, where
@@ -110,7 +109,7 @@ Consumer migration instructions belong in consumer docs and release notes.
 | ------------ | --------------------------------------------- | --------------------------------------------------------------------------------------------- | ----------------------------------------- | ------------ | ---------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------ |
 | Orientation  | `horizontal`; `vertical`                      | Selects the separator axis, rule geometry, and `aria-orientation`.                            | Every divider                             | `horizontal` | component                    | stable                                  | Closed union; rejected by types                                                            |
 | Label        | renderable ReactNode; omitted/skipped scalar  | Inserts one label between two rules and names the separator unless explicit ARIA naming wins. | Every orientation and variant             | omitted      | caller/component             | stable                                  | `null`, booleans, and empty strings render no label; numeric zero remains visible          |
-| Variant      | `subtle`; `strong`; theme-added visual values | Selects line paint and reflects the requested value on the target.                            | Every orientation and label state         | `subtle`     | component/theme              | stable built-ins; theme-extensible axis | An unmatched custom value leaves the rule unpainted (FR3)                                  |
+| Variant      | `subtle`; `strong`; theme-added visual values | Selects line paint and reflects the requested value on the target.                            | Every orientation and label state         | `subtle`     | component/theme              | stable built-ins; theme-extensible axis | A custom value the theme does not paint renders as `subtle` (FR3, DEC-1)                   |
 | Full bleed   | false; true                                   | Consumes inherited logical container inset on the divider axis.                               | Every orientation                         | false        | component/container protocol | stable                                  | Missing variables resolve to zero                                                          |
 | Root surface | ref; DOM/data/ARIA; class/style/xstyle/events | Extends the semantic separator root.                                                          | Every divider                             | omitted      | public component API         | stable                                  | Accepted inputs compose; a caller `role` or `aria-orientation` is replaced today (FR6 gap) |
 
@@ -142,7 +141,7 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Labelled horizontal                 | Two rules around one visible, naming label                                              | Any renderable label content               |
 | Numeric zero label                  | One visible `0` inside the label wrapper; separator name `0`                            | Any orientation or variant                 |
 | Vertical labelled/unlabelled        | Block-axis rules and vertical separator semantics                                       | Container height and label content         |
-| Theme-added variant without a match | Requested variant reflected; inner rule has no component-owned paint (FR3 gap)          | Custom variant name                        |
+| Theme-added variant without a match | Requested variant reflected; inner rule painted as `subtle` (FR3, DEC-1)                | Custom variant name                        |
 | Full bleed                          | Logical-axis inset consumed without physical-direction assumptions                      | Uniform, asymmetric, zero, or absent inset |
 | RTL                                 | Horizontal geometry remains logical; full bleed consumes inline start/end independently | Surrounding content and label language     |
 
@@ -154,8 +153,8 @@ Consumer migration instructions belong in consumer docs and release notes.
   `aria-label`, then the rendered label wrapper; an unlabelled separator stays
   unnamed.
 - **ORD3 — Variant paint.** Reflect the requested value on the root target. Built-in
-  values select subtle or strong inner-rule paint; unmatched custom values select no
-  inner-rule paint (FR3).
+  values select subtle or strong inner-rule paint; a custom value the theme does not paint selects
+  `subtle` inner-rule paint (FR3, DEC-1).
 
 ### Performance and resources
 
@@ -175,11 +174,11 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 ## Design relationships
 
-| Anatomy or state | Design requirement                                                                            | Representation authority                                     | Hierarchy role | Component contract |
-| ---------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | -------------- | ------------------ |
-| Divider group    | Arrange rule segments and the optional label on one logical axis.                             | Current source; container geometry from current architecture | supporting     | FR1, FR4           |
-| Rule             | Paint a visible subtle or strong separation line; theme-added values lack a settled fallback. | Current source; custom fallback is the FR3 gap               | supporting     | FR3                |
-| Label            | Present optional content between two rules using supporting text tokens.                      | Current source; no separate target (OQ1)                     | prominent      | FR1–FR2            |
+| Anatomy or state | Design requirement                                                                                           | Representation authority                                     | Hierarchy role | Component contract |
+| ---------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------ | -------------- | ------------------ |
+| Divider group    | Arrange rule segments and the optional label on one logical axis.                                            | Current source; container geometry from current architecture | supporting     | FR1, FR4           |
+| Rule             | Paint a visible subtle or strong separation line; an unpainted theme-added value paints as `subtle` (DEC-1). | Current source; custom fallback is FR3 and DEC-1             | supporting     | FR3                |
+| Label            | Present optional content between two rules using supporting text tokens.                                     | Current source; no separate target (OQ1)                     | prominent      | FR1–FR2            |
 
 No component-local design decision is recorded.
 

@@ -33,6 +33,11 @@ import * as crypto from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {runCli} from '../../../test-utils/run-cli.mjs';
 import {writeIconPackage} from '../../../test-utils/icon-set-fixture.mjs';
+import {
+  BLOG_FEED_URL,
+  BLOG_POST_SLUGS,
+  pinnedBlogFetch,
+} from '../../../test-utils/blog-feed-fixture.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '../../../../..');
@@ -201,6 +206,46 @@ function jsonLeafValues(obj) {
 }
 
 /**
+ * The length of every array in a JSON value, as strings.  A text count such as
+ * "1 added" is data when it is the length of the array it counts.
+ * @param {unknown} obj
+ * @returns {Set<string>}
+ */
+function jsonArrayLengths(obj) {
+  /** @type {Set<string>} */
+  const lengths = new Set();
+  const visit = (/** @type {unknown} */ value) => {
+    if (Array.isArray(value)) {
+      lengths.add(String(value.length));
+      value.forEach(visit);
+    } else if (value && typeof value === 'object') {
+      Object.values(value).forEach(visit);
+    }
+  };
+  visit(obj);
+  return lengths;
+}
+
+/**
+ * True when a text block shares at least one word with the JSON values.
+ * Words shorter than four letters count only when they are numbers, because
+ * numbers are data.  A number also counts when it is the length of a JSON
+ * array, as in "1 added" over one added theme.
+ * @param {string} block
+ * @param {Set<string>} jsonValues
+ * @param {Set<string>} arrayLengths
+ */
+function textBlockOverlaps(block, jsonValues, arrayLengths) {
+  const words = block.split(/\s+/).filter(w => w.length > 3 || /^\d+$/.test(w));
+  if (words.length === 0) return true;
+  return words.some(
+    w =>
+      (/^\d+$/.test(w) && arrayLengths.has(w)) ||
+      [...jsonValues].some(jv => jv.includes(w)),
+  );
+}
+
+/**
  * Collect every PRIMITIVE leaf key from a JSON value.  Returns keys whose
  * values are strings, numbers, booleans, or arrays of primitives.  Does NOT
  * return intermediate container keys (objects, arrays of objects).
@@ -318,6 +363,10 @@ function jsonContainsKey(obj, target) {
  * @property {boolean} [errorExpected] - The command is expected to error.
  * @property {() => Promise<string>} [prepare] - Make the working directory (instead of `cwd`).
  * @property {(cwd: string) => Promise<void>} [beforeEachRun] - Run before the text run and before the JSON run.
+ * @property {typeof fetch} [fetch] - The fetch both runs use in place of the
+ *   network, so both read the same answers.
+ * @property {(data: any) => void} [checkData] - Checks the values of the
+ *   receipt the JSON run returns.
  */
 
 /** @type {ParityCase[]} */
@@ -325,9 +374,16 @@ const CASES = [
   {
     name: 'blog',
     args: ['blog'],
-    // Blog fetches the network feed.  In CI the feed is unreachable, so
-    // the command errors.  The envelope shape is still checked.
-    errorExpected: true,
+    // Both runs read the pinned feed, never the network: the receipt lists
+    // the pinned posts, which a live feed would not.
+    fetch: /** @type {typeof fetch} */ (pinnedBlogFetch),
+    expectData: ['feedUrl', 'posts'],
+    checkData: data => {
+      expect(data.feedUrl).toBe(BLOG_FEED_URL);
+      expect(
+        data.posts.map((/** @type {{slug: string}} */ post) => post.slug),
+      ).toEqual(BLOG_POST_SLUGS);
+    },
     skipFieldChecks: true,
   },
   {
@@ -884,6 +940,31 @@ function providerApp(dir, themeProp, more = {}) {
 
 // ─── Suite ──────────────────────────────────────────────────────────────────
 
+describe('text block overlap', () => {
+  // A count in the text is data when the JSON carries the counted array, even
+  // when no JSON leaf spells the number: "App themes — 1 added" over
+  // data.themes with one entry, at a version with no "1" in it.
+  const data = {themes: [{slug: 'brand', owner: '@acme/ui'}]};
+  const meta = {versions: {cli: '0.7.20', core: '0.7.20'}};
+  const values = () => {
+    const v = jsonLeafValues(data);
+    for (const m of jsonLeafValues(meta)) v.add(m);
+    return v;
+  };
+
+  it('a count matches the length of the array it counts', () => {
+    expect(textBlockOverlaps('1 added', values(), jsonArrayLengths(data))).toBe(
+      true,
+    );
+  });
+
+  it('a number that is no value and no array length does not match', () => {
+    expect(textBlockOverlaps('3 added', values(), jsonArrayLengths(data))).toBe(
+      false,
+    );
+  });
+});
+
 describe('text-json-parity', () => {
   /** @type {string[]} */
   let manifestCommands;
@@ -938,10 +1019,18 @@ describe('text-json-parity', () => {
 
         // Run sequentially: runCli uses process.chdir, which is global
         // state and races under Promise.all.
-        await tc.beforeEachRun?.(cwd);
-        const textResult = await runCli(tc.args, {cwd});
-        await tc.beforeEachRun?.(cwd);
-        const jsonResult = await runCli([...tc.args, '--json'], {cwd});
+        const realFetch = globalThis.fetch;
+        if (tc.fetch) globalThis.fetch = tc.fetch;
+        let textResult;
+        let jsonResult;
+        try {
+          await tc.beforeEachRun?.(cwd);
+          textResult = await runCli(tc.args, {cwd});
+          await tc.beforeEachRun?.(cwd);
+          jsonResult = await runCli([...tc.args, '--json'], {cwd});
+        } finally {
+          globalThis.fetch = realFetch;
+        }
 
         let jsonData;
         try {
@@ -983,6 +1072,7 @@ describe('text-json-parity', () => {
           expect(run.json?.error).toBeUndefined();
           for (const field of tc.expectData ?? [])
             expect(run.json?.data, field).toHaveProperty(field);
+          tc.checkData?.(run.json?.data);
         });
 
       if (!tc.skipFieldChecks && !tc.errorExpected) {
@@ -1048,6 +1138,7 @@ describe('text-json-parity', () => {
           if (run.json.meta) {
             for (const v of jsonLeafValues(run.json.meta)) jsonValues.add(v);
           }
+          const arrayLengths = jsonArrayLengths(run.json.data);
           const items = extractListItems(run.text);
           const textBlocks = extractTextBlocks(run.text);
           const violations = [];
@@ -1065,15 +1156,8 @@ describe('text-json-parity', () => {
           for (const block of textBlocks) {
             // Each text block should contain at least one word that appears in
             // the JSON values.  A block with no JSON overlap is a fact the
-            // envelope does not carry.  Numbers (even short) count because
-            // they are data.
-            const words = block
-              .split(/\s+/)
-              .filter(w => w.length > 3 || /^\d+$/.test(w));
-            const anyOverlap = words.some(w =>
-              [...jsonValues].some(jv => jv.includes(w)),
-            );
-            if (!anyOverlap && words.length > 0) {
+            // envelope does not carry.
+            if (!textBlockOverlaps(block, jsonValues, arrayLengths)) {
               const forgiven = (tc.textBlockAllowlist ?? []).find(
                 a => a.split(' — ')[0] === block,
               );

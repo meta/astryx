@@ -47,7 +47,7 @@ import {iconBoxSizeStyles} from '../../../Icon/IconSize.stylex';
 import {VisuallyHidden} from '../../../VisuallyHidden';
 import {resolveContextActions} from '../../tableContextMenu';
 import {useTableContext} from '../../useTableCellStyles';
-import {rtlStyles} from '../../../utils';
+import {rtlStyles} from '../../../utils/rtlStyles';
 import {
   hasInteractiveAncestor,
   hasTextSelection,
@@ -210,7 +210,10 @@ const expansionStyles = stylex.create({
     // button is the hit target and carries the hover chip, and turning that
     // swings the rounded rectangle and its highlight around with the arrow.
     transitionProperty: 'color',
-    transitionDuration: durationVars['--duration-fast'],
+    transitionDuration: {
+      default: durationVars['--duration-fast'],
+      '@media (prefers-reduced-motion: reduce)': '0s',
+    },
     transitionTimingFunction: easeVars['--ease-standard'],
     padding: 0,
     // Match IconButton ghost hover: subtle overlay background.
@@ -1290,19 +1293,6 @@ export function useTableRowExpansion<T extends Record<string, unknown>>(
                     return;
                   }
                   if (target !== row && hasInteractiveAncestor(target, row)) {
-                    return;
-                  }
-                  // A click inside a contenteditable region is an edit
-                  // action, not a row toggle. The shared guard does not
-                  // include contenteditable (it would change ClickableCard
-                  // and other consumers), so the Table row-click path
-                  // checks it separately.
-                  if (
-                    target !== row &&
-                    target.closest(
-                      '[contenteditable]:not([contenteditable="false"])',
-                    )
-                  ) {
                     return;
                   }
                   if (hasTextSelection(row)) {
