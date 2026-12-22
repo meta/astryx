@@ -13,16 +13,21 @@
  * - `pressRetentionOffset` is PRESS_RETENTION_OFFSET (0): the press rect is the frame + hitSlop, so leaving the element
  *   is an exit, which the controller turns into a cancel.
  * - With `onLongPress`, the long-press delay makes the whole hold LONG_PRESS_MS whatever `unstable_pressDelay` is (R4).
+ * - iOS: VoiceOver double-tap and Full Keyboard Access Space run `onPress`. A caller's `onAccessibilityTap` replaces
+ *   it. A disabled target gets none. Inside a wrapper that opens from its child's touches, UIKit's centre tap stays.
+ *   The event has no position, so an `onPress` that reads the press position sets its own `onAccessibilityTap`.
  * Responder-model facts only; nothing here is device feel.
  */
 import React from 'react';
-import {Animated, Pressable as RNPressable} from 'react-native';
+import {Animated, Platform, Pressable as RNPressable} from 'react-native';
+import type {GestureResponderEvent} from 'react-native';
 import type {PressableStateCallbackType} from 'react-native';
 import {
   longPressDelay,
   usePressControl,
   type PressCancelReason,
 } from './pressController';
+import {CentreTapContext} from '../internal/accessibility/activateTap';
 
 type RNPressableProps = React.ComponentProps<typeof RNPressable>;
 
@@ -73,9 +78,20 @@ export function Pressable({
     typeof style === 'function'
       ? (state: PressableStateCallbackType) => style(settle(state))
       : style;
+  // React Native's new architecture answers `accessibilityActivate` only through `onAccessibilityTap`.
+  const keepsCentreTap = React.useContext(CentreTapContext);
+  const activate =
+    Platform.OS === 'ios' &&
+    !keepsCentreTap &&
+    onPress != null &&
+    rest.onAccessibilityTap === undefined &&
+    rest.disabled !== true
+      ? {onAccessibilityTap: () => onPress(accessibilityTapEvent())}
+      : null;
   return (
     <RNPressable
       {...rest}
+      {...activate}
       {...control.props}
       {...(unstable_pressDelay !== undefined ? {unstable_pressDelay} : null)}
       {...(control.props.onLongPress
@@ -91,6 +107,23 @@ export function Pressable({
       {content}
     </RNPressable>
   );
+}
+
+/**
+ * The press event an assistive activation passes to `onPress`. It has no position and no touches. A handler that reads
+ * a position sets its own `onAccessibilityTap`. A source rule (check:source) checks inline handlers.
+ */
+function accessibilityTapEvent(): GestureResponderEvent {
+  const timestamp = Date.now();
+  return {
+    nativeEvent: {timestamp, touches: [], changedTouches: []},
+    timeStamp: timestamp,
+    persist: () => undefined,
+    preventDefault: () => undefined,
+    stopPropagation: () => undefined,
+    isDefaultPrevented: () => false,
+    isPropagationStopped: () => false,
+  } as unknown as GestureResponderEvent;
 }
 
 /** The library Pressable as an Animated component (the press shrink's transform, platform/usePressScale). */

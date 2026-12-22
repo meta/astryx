@@ -10,7 +10,8 @@
  * second try. The bounds are for the tool alone: they lower no test budget.
  */
 
-import {spawnSync} from 'node:child_process';
+import {spawn, spawnSync} from 'node:child_process';
+import {once} from 'node:events';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -69,6 +70,36 @@ const unwrap = (/** @type {unknown} */ condition) =>
 const retried = (/** @type {string} */ job) =>
   !UNBOUNDED.has(job) && BOUND[job] === undefined && !shortJob(job);
 
+const CLEAR = "Clear the first try's folder";
+
+/** Every two-try checkout in every workflow: its first try, the steps between, and its retry. */
+const twoTries = fs
+  .readdirSync(path.join(root, '.github/workflows'))
+  .filter(file => /\.ya?ml$/.test(file))
+  .flatMap(file => {
+    const workflow = yaml.parse(
+      fs.readFileSync(path.join(root, '.github/workflows', file), 'utf8'),
+    );
+    return Object.entries(workflow.jobs ?? {}).flatMap(([job, spec]) => {
+      const steps = /** @type {any[]} */ (spec.steps ?? []);
+      return steps.flatMap((again, i) => {
+        if (!String(again.uses ?? '').startsWith('actions/checkout@'))
+          return [];
+        const match = /^(.+)[_-]again$/.exec(String(again.id ?? ''));
+        if (!match) return [];
+        const first = steps.findIndex(step => step.id === match[1]);
+        return [
+          {
+            where: `${file} ${job} ${again.id}`,
+            first: steps[first],
+            between: steps.slice(first + 1, i),
+            again,
+          },
+        ];
+      });
+    });
+  });
+
 describe('ci.yml checkout steps', () => {
   it('exist', () => {
     expect(checkouts.length).toBeGreaterThan(0);
@@ -109,11 +140,17 @@ describe('ci.yml checkout steps', () => {
         if (!String(step.uses ?? '').startsWith('actions/checkout@')) return;
         if (String(step.id ?? '').endsWith('_again')) return;
         const where = `${job} step ${i + 1}`;
-        const again = steps[i + 1];
-        const stop = steps[i + 2];
+        const clear = steps[i + 1]?.name === CLEAR ? steps[i + 1] : undefined;
+        const again = steps[i + (clear ? 2 : 1)];
+        const stop = steps[i + (clear ? 3 : 2)];
         const id = step.id;
         const ok =
           typeof id === 'string' &&
+          // A retry into the same folder, the workspace included, starts
+          // from a cleared folder.
+          (clear !== undefined) ===
+            ((again?.with?.path ?? '.') === (step.with?.path ?? '.')) &&
+          (!clear || clear.if === `steps.${id}.outcome == 'failure'`) &&
           step['continue-on-error'] === true &&
           again?.id === `${id}_again` &&
           again.uses === step.uses &&
@@ -200,6 +237,385 @@ describe('ci.yml checkout steps', () => {
           fs.rmSync(cwd, {recursive: true, force: true});
         }
       }
+    }
+  });
+
+  it('never give a second try the folder the first try left behind', () => {
+    // A timed-out first try can leave a half-written repository, or its git
+    // still running; a second try in the same folder then fails on its index
+    // or its HEAD. The workspace (path .) is a folder like any other.
+    expect(twoTries.length).toBeGreaterThan(0);
+    const wrong = twoTries
+      .filter(({first, between, again}) => {
+        const folder = first.with?.path ?? '.';
+        if ((again.with?.path ?? '.') !== folder) return between.length !== 0;
+        const [clear] = between;
+        return !(
+          between.length === 1 &&
+          clear.name === CLEAR &&
+          clear.if === `steps.${first.id}.outcome == 'failure'` &&
+          clear.run === `bash -c "$CLEAR_FIRST_TRY" - ${folder} || true`
+        );
+      })
+      .map(({where}) => where);
+    expect(wrong).toEqual([]);
+  });
+
+  it('keep every workflow file under 500,000 bytes, below the 512 KiB limit', () => {
+    // GitHub starts no job of a workflow file over 512 KiB.
+    const dir = path.join(root, '.github/workflows');
+    const large = fs
+      .readdirSync(dir)
+      .filter(file => /\.ya?ml$/.test(file))
+      .map(file => [file, fs.statSync(path.join(dir, file)).size])
+      .filter(([, size]) => size >= 500_000);
+    expect(large).toEqual([]);
+  });
+
+  it('write one clear script in every workflow that clears a folder', () => {
+    const files = [
+      ...new Set(
+        twoTries
+          .filter(({between}) => between.some(step => step.name === CLEAR))
+          .map(({where}) => where.split(' ')[0]),
+      ),
+    ];
+    expect(files).toEqual(expect.arrayContaining(['ci.yml', 'deploy.yml']));
+    for (const file of files) {
+      const workflow = yaml.parse(
+        fs.readFileSync(path.join(root, '.github/workflows', file), 'utf8'),
+      );
+      expect(workflow.env?.CLEAR_FIRST_TRY, file).toBe(ci.env.CLEAR_FIRST_TRY);
+    }
+  });
+
+  /** The workflow's clear script, and the run line of each clear step. */
+  const clearScript = () => {
+    const runs = new Set(
+      twoTries.flatMap(({between}) =>
+        between.filter(step => step.name === CLEAR).map(step => step.run),
+      ),
+    );
+    expect(runs.size).toBeGreaterThan(0);
+    expect(typeof ci.env.CLEAR_FIRST_TRY).toBe('string');
+    return {script: ci.env.CLEAR_FIRST_TRY, runs: [...runs]};
+  };
+
+  /** Runs one clear step's line as the step would, in `workspace`. */
+  const runClear = (run, workspace, script) =>
+    spawnSync('bash', ['-ec', run], {
+      cwd: workspace,
+      env: {
+        ...process.env,
+        GITHUB_WORKSPACE: workspace,
+        CLEAR_FIRST_TRY: script,
+      },
+      encoding: 'utf8',
+    });
+
+  it('clear only the first try’s folder, its hidden files included', () => {
+    const {script, runs} = clearScript();
+    for (const run of runs) {
+      const folder = run.split(' - ')[1].replace(/ \|\| true$/, '');
+      const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'clear-try-'));
+      try {
+        const target = path.join(workspace, folder);
+        fs.mkdirSync(path.join(target, '.git'), {recursive: true});
+        fs.writeFileSync(path.join(target, '.git/index.lock'), '');
+        fs.writeFileSync(path.join(target, 'file'), '');
+        fs.mkdirSync(path.join(workspace, '.other'));
+        const result = runClear(run, workspace, script);
+        expect(result.status, result.stderr).toBe(0);
+        expect(fs.readdirSync(target), folder).toEqual([]);
+        // The workspace itself stays, empty; a subfolder's siblings stay.
+        expect(fs.readdirSync(workspace).sort(), folder).toEqual(
+          folder === '.' ? [] : ['.other', folder].sort(),
+        );
+      } finally {
+        fs.rmSync(workspace, {recursive: true, force: true});
+      }
+    }
+  });
+
+  it('keep its job going under strict error handling, even when it fails', () => {
+    // A job whose shell is bash -euo pipefail, and a folder that is not there.
+    const {script, runs} = clearScript();
+    const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'clear-strict-'));
+    try {
+      for (const run of runs) {
+        const result = spawnSync(
+          'bash',
+          ['-euo', 'pipefail', '-c', `${run}\necho next step`],
+          {
+            cwd: workspace,
+            env: {
+              ...process.env,
+              GITHUB_WORKSPACE: workspace,
+              CLEAR_FIRST_TRY: script,
+            },
+            encoding: 'utf8',
+          },
+        );
+        expect(result.status, `${run}: ${result.stderr}`).toBe(0);
+        expect(result.stdout).toContain('next step');
+      }
+    } finally {
+      fs.rmSync(workspace, {recursive: true, force: true});
+    }
+  });
+
+  it('clear nothing when a step names no folder', () => {
+    const {script} = clearScript();
+    const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'clear-none-'));
+    try {
+      fs.writeFileSync(path.join(workspace, 'file'), '');
+      const result = spawnSync('bash', ['-c', script, '-', ''], {
+        env: {...process.env, GITHUB_WORKSPACE: workspace},
+        encoding: 'utf8',
+      });
+      expect(result.status).not.toBe(0);
+      expect(fs.readdirSync(workspace)).toEqual(['file']);
+    } finally {
+      fs.rmSync(workspace, {recursive: true, force: true});
+    }
+  });
+
+  const spawnGitStandIn = (cwd, name, bashCopy) => {
+    // A renamed copy of Bash can still report `bash` in /proc. Set the
+    // Linux process name explicitly and signal when it is in place.
+    const args = bashCopy
+      ? ['-c', 'echo ready; while :; do sleep 1; done']
+      : [
+          '-e',
+          'process.title = process.argv[1]; console.log("ready"); setInterval(() => {}, 1000);',
+          name,
+        ];
+    return spawn(bashCopy ?? process.execPath, args, {
+      cwd,
+      stdio: ['ignore', 'pipe', 'inherit'],
+    });
+  };
+
+  const waitForStandIn = async child => {
+    await once(child.stdout, 'readable');
+    expect(child.stdout.read()?.toString(), 'Git stand-in readiness').toBe(
+      'ready\n',
+    );
+  };
+
+  it('stop a git the first try left running in its folder, and only there', async ({
+    skip,
+  }) => {
+    const {script, runs} = clearScript();
+    const run = runs.find(each => each.includes(' - .test-scope '));
+    expect(run).toBeDefined();
+    const workspace = fs.realpathSync(
+      fs.mkdtempSync(path.join(os.tmpdir(), 'clear-git-')),
+    );
+    const target = path.join(workspace, '.test-scope');
+    const sibling = path.join(workspace, '.other');
+    for (const dir of [target, sibling]) fs.mkdirSync(dir);
+    let bashCopy;
+    if (process.platform !== 'linux') {
+      // Without /proc, pgrep looks for the name of the executable.
+      bashCopy = path.join(workspace, 'git');
+      fs.copyFileSync(
+        fs.realpathSync(
+          spawnSync('bash', ['-c', 'command -v bash'], {
+            encoding: 'utf8',
+          }).stdout.trim(),
+        ),
+        bashCopy,
+      );
+      fs.chmodSync(bashCopy, 0o755);
+      if (spawnSync(bashCopy, ['-c', 'exit 0']).status !== 0) {
+        fs.rmSync(workspace, {recursive: true, force: true});
+        skip('this machine does not run a copy of bash');
+      }
+    }
+    const inside = spawnGitStandIn(target, 'git', bashCopy);
+    const outside = spawnGitStandIn(sibling, 'git', bashCopy);
+    const done = child => child.exitCode !== null || child.signalCode !== null;
+    const exited = child =>
+      done(child)
+        ? Promise.resolve(true)
+        : Promise.race([
+            new Promise(resolve => child.once('exit', () => resolve(true))),
+            new Promise(resolve =>
+              setTimeout(() => resolve(done(child)), 5000),
+            ),
+          ]);
+    try {
+      await Promise.all([inside, outside].map(waitForStandIn));
+      expect([done(inside), done(outside)], 'stand-ins alive first').toEqual([
+        false,
+        false,
+      ]);
+      const result = runClear(run, workspace, script);
+      expect(result.status, result.stderr).toBe(0);
+      expect(await exited(inside), result.stderr).toBe(true);
+      expect(done(outside)).toBe(false);
+      expect(fs.existsSync(sibling)).toBe(true);
+      expect(fs.readdirSync(target)).toEqual([]);
+    } finally {
+      inside.kill();
+      outside.kill();
+      fs.rmSync(workspace, {recursive: true, force: true});
+    }
+  });
+
+  it('without /proc, clear the workspace itself and keep its own shell running', async ({
+    skip,
+  }) => {
+    // Forces the pgrep and lsof branch that runs where there is no /proc.
+    // Linux procps pgrep lists the script's own shell, whose folder is the
+    // workspace; macOS pgrep leaves out its ancestors.
+    for (const tool of ['pgrep', 'lsof'])
+      if (spawnSync('bash', ['-c', `command -v ${tool}`]).status !== 0)
+        skip(`this machine has no ${tool}`);
+    const {script, runs} = clearScript();
+    const noProc = script.replace('[ -r /proc/self/cwd ]', 'false');
+    expect(noProc).not.toBe(script);
+    const run = runs.find(each => each.includes(' - . '));
+    expect(run).toBeDefined();
+    const workspace = fs.realpathSync(
+      fs.mkdtempSync(path.join(os.tmpdir(), 'clear-self-')),
+    );
+    fs.writeFileSync(path.join(workspace, 'left-behind'), '');
+    let bashCopy;
+    if (process.platform !== 'linux') {
+      bashCopy = path.join(os.tmpdir(), `git-${process.pid}`, 'git');
+      fs.mkdirSync(path.dirname(bashCopy), {recursive: true});
+      fs.copyFileSync(
+        fs.realpathSync(
+          spawnSync('bash', ['-c', 'command -v bash'], {
+            encoding: 'utf8',
+          }).stdout.trim(),
+        ),
+        bashCopy,
+      );
+      fs.chmodSync(bashCopy, 0o755);
+    }
+    const inside = spawnGitStandIn(workspace, 'git', bashCopy);
+    const done = child => child.exitCode !== null || child.signalCode !== null;
+    const exited = child =>
+      done(child)
+        ? Promise.resolve(true)
+        : Promise.race([
+            new Promise(resolve => child.once('exit', () => resolve(true))),
+            new Promise(resolve =>
+              setTimeout(() => resolve(done(child)), 5000),
+            ),
+          ]);
+    try {
+      await waitForStandIn(inside);
+      expect(done(inside), 'stand-in alive first').toBe(false);
+      const result = spawnSync('bash', ['-ec', run.replace(' || true', '')], {
+        cwd: workspace,
+        env: {
+          ...process.env,
+          GITHUB_WORKSPACE: workspace,
+          CLEAR_FIRST_TRY: noProc,
+        },
+        encoding: 'utf8',
+      });
+      expect(result.status, result.stderr).toBe(0);
+      expect(await exited(inside), result.stderr).toBe(true);
+      expect(fs.readdirSync(workspace)).toEqual([]);
+    } finally {
+      inside.kill();
+      fs.rmSync(workspace, {recursive: true, force: true});
+      if (bashCopy)
+        fs.rmSync(path.dirname(bashCopy), {recursive: true, force: true});
+    }
+  });
+
+  it('stop a left-behind git from /proc, with no pgrep on the path', async ({
+    skip,
+  }) => {
+    // A runner image without procps: the script reads /proc on its own.
+    if (!fs.existsSync('/proc/self/cwd')) skip('this machine has no /proc');
+    const {script, runs} = clearScript();
+    const run = runs.find(each => each.includes(' - .test-scope '));
+    const workspace = fs.realpathSync(
+      fs.mkdtempSync(path.join(os.tmpdir(), 'clear-proc-')),
+    );
+    const tools = path.join(workspace, 'tools');
+    const target = path.join(workspace, '.test-scope');
+    const sibling = path.join(workspace, '.other');
+    for (const dir of [tools, target, sibling]) fs.mkdirSync(dir);
+    const which = name =>
+      spawnSync('bash', ['-c', `command -v ${name}`], {
+        encoding: 'utf8',
+      }).stdout.trim();
+    // Only what the step needs: no pgrep, no lsof.
+    for (const tool of [
+      'bash',
+      'cat',
+      'readlink',
+      'find',
+      'rm',
+      'sed',
+      'sleep',
+    ])
+      fs.symlinkSync(which(tool), path.join(tools, tool));
+    const children = [
+      spawnGitStandIn(target, 'git'),
+      spawnGitStandIn(target, 'git-remote-https'),
+      spawnGitStandIn(sibling, 'git'),
+    ];
+    const [inside, insideHelper, outside] = children;
+    const done = child => child.exitCode !== null || child.signalCode !== null;
+    const exited = child =>
+      done(child)
+        ? Promise.resolve(true)
+        : Promise.race([
+            new Promise(resolve => child.once('exit', () => resolve(true))),
+            new Promise(resolve =>
+              setTimeout(() => resolve(done(child)), 5000),
+            ),
+          ]);
+    const read = file => {
+      try {
+        return fs.readFileSync(file, 'utf8').trim();
+      } catch {
+        return '(gone)';
+      }
+    };
+    const processes = () =>
+      children
+        .map(child => {
+          let cwd = '(gone)';
+          try {
+            cwd = fs.readlinkSync(`/proc/${child.pid}/cwd`);
+          } catch {}
+          return `${child.pid} comm=${read(`/proc/${child.pid}/comm`)} cwd=${cwd} exit=${child.exitCode ?? child.signalCode}`;
+        })
+        .join('; ');
+    try {
+      await Promise.all(children.map(waitForStandIn));
+      expect(
+        children.filter(done),
+        `stand-ins alive first: ${processes()}`,
+      ).toEqual([]);
+      const result = spawnSync('bash', ['-euo', 'pipefail', '-c', run], {
+        cwd: workspace,
+        env: {
+          PATH: tools,
+          GITHUB_WORKSPACE: workspace,
+          CLEAR_FIRST_TRY: script,
+        },
+        encoding: 'utf8',
+      });
+      const why = `${processes()}; step stderr: ${result.stderr}`;
+      expect(result.status, why).toBe(0);
+      expect(await exited(inside), why).toBe(true);
+      expect(await exited(insideHelper), why).toBe(true);
+      expect(done(outside), why).toBe(false);
+      expect(fs.readdirSync(target), why).toEqual([]);
+    } finally {
+      for (const child of children) child.kill();
+      fs.rmSync(workspace, {recursive: true, force: true});
     }
   });
 

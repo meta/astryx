@@ -65,6 +65,7 @@ import {
   StyleSheet,
   View,
   useWindowDimensions,
+  useAnimatedValue,
 } from 'react-native';
 import type {
   GestureResponderEvent,
@@ -595,7 +596,7 @@ function DrawnBottomSheet({
 
   // Drag between stops (internal/detents). `offset` is the sheet's distance below fully open: the settled stop plus the
   // live drag. A dismissal leaves it where the finger let go and the exit slides on from there.
-  const offset = React.useRef(new Animated.Value(0)).current;
+  const offset = useAnimatedValue(0);
   // Native drag (platform/gestures dragSnap): with the engine set's drag-and-snap view the drag, its
   // detents, rubber bands, scroll hand-off and dismissal run on the UI thread and drive `offset` through Animated's
   // native driver; JavaScript hears the stop, the drag state and the dismissal. Without it, the responder drag below runs
@@ -827,9 +828,7 @@ function DrawnBottomSheet({
   const [glassMounted, setGlassMounted] = React.useState(
     sheetPaint !== 'opaque',
   );
-  const opaqueCover = React.useRef(
-    new Animated.Value(sheetPaint === 'opaque' ? 1 : 0),
-  ).current;
+  const opaqueCover = useAnimatedValue(sheetPaint === 'opaque' ? 1 : 0);
   const isGlass = sheetPaint !== 'opaque';
   React.useEffect(
     () => {
@@ -889,8 +888,8 @@ function DrawnBottomSheet({
   // Replace motions: the retained sheet's move down (`align`, on the present spring's curve, so it lands with the
   // replacer) and its fade (`fade`, the theme's medium duration and standard easing; core's sheet transition). Under
   // Reduce Motion it does not move and the fade is immediate.
-  const align = React.useRef(new Animated.Value(0)).current;
-  const fade = React.useRef(new Animated.Value(1)).current;
+  const align = useAnimatedValue(0);
+  const fade = useAnimatedValue(1);
   const visibleHeight = sheetHeight - (offsets[currentStop] ?? 0);
   // Open again (Back to a sheet still retained beneath its replacer): it moves back up and fades back in.
   React.useEffect(
@@ -1472,7 +1471,15 @@ function DrawnBottomSheet({
       },
     };
   }, [offset, settleTo, velocity]);
+  // The drawn drag's content scroll (Jest only). With the native drag view the content has no scroll handler. Each
+  // scroll event keeps the offset in a ref. The flag changes only when a scroll ends: it decides who owns the next touch.
   const onScroll = React.useCallback(
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      scrollY.current = event.nativeEvent.contentOffset.y;
+    },
+    [],
+  );
+  const onScrollSettled = React.useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
       const y = event.nativeEvent.contentOffset.y;
       scrollY.current = y;
@@ -1480,6 +1487,15 @@ function DrawnBottomSheet({
       setContentAtTop(previous => (previous === atTop ? previous : atTop));
     },
     [],
+  );
+  const drawnScroll = React.useMemo(
+    () => ({
+      onScroll,
+      onScrollEndDrag: onScrollSettled,
+      onMomentumScrollEnd: onScrollSettled,
+      scrollEventThrottle: 16,
+    }),
+    [onScroll, onScrollSettled],
   );
   const onScrollLayout = React.useCallback((event: LayoutChangeEvent) => {
     scrollExtent.current.viewport = event.nativeEvent.layout.height;
@@ -1784,10 +1800,9 @@ function DrawnBottomSheet({
               nestedScrollEnabled={isNativeDrag}
               keyboardShouldPersistTaps="handled"
               bounces={!canDragBody}
-              onScroll={onScroll}
+              {...(drawnDrag ? drawnScroll : null)}
               onLayout={onScrollLayout}
               onContentSizeChange={onContentSizeChange}
-              scrollEventThrottle={16}
               contentContainerStyle={[
                 contentPadding,
                 height !== 'hug' && styles.body.grow,
@@ -2301,7 +2316,7 @@ function useRecede(
   const a = useAstryx();
   const recedeSpring = useSpring(SHEET_MOTION.spring);
   const step = Math.min(depth, SHEET_STACK.scale.length - 1);
-  const value = React.useRef(new Animated.Value(step)).current;
+  const value = useAnimatedValue(step);
   React.useEffect(
     () => {
       value.stopAnimation();

@@ -1159,8 +1159,8 @@ export function loadWebText(root) {
 const flavour = {lines: source => source};
 
 /**
- * A component source as a review is keyed to it: without its flavour-only blocks, spacing and trailing commas, so the
- * internal and the open flavour of one source read the same.
+ * Code as a review is keyed to it: without its flavour-only blocks, spacing and trailing commas, so the internal and the
+ * open flavour of one source read the same.
  */
 export function reviewedSource(source) {
   return flavour.lines(source)
@@ -1168,9 +1168,110 @@ export function reviewedSource(source) {
     .replace(/,([)\]}>])/g, '$1');
 }
 
-/** What a review was written against: the sentence and the component's own source (`reviewedSource`). */
-export function webTextDigest(sentence, source) {
+/** What a review was written against: the sentence and what it cites (`citedCode`, read as `reviewedSource`). */
+export function webTextDigest(sentence, cited) {
   let hash = 0x811c9dc5;
-  for (const char of `${sentence}\u0000${reviewedSource(source)}`) hash = Math.imul(hash ^ char.codePointAt(0), 0x01000193) >>> 0;
+  for (const char of `${sentence}\u0000${reviewedSource(cited)}`) hash = Math.imul(hash ^ char.codePointAt(0), 0x01000193) >>> 0;
   return hash.toString(16).padStart(8, '0');
+}
+
+// ---------------------------------------------------------------------------------------------
+// The code a review cites
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * One file read for citing: its lines (a final newline ends the last line; it does not start another), and each
+ * top-level statement with the lines it covers. A statement covers its leading comments, so a file's header comment
+ * belongs to its first statement, and its own same-line trailing comments.
+ */
+export function citeIndex(file, text) {
+  const kind = /\.[jt]sx$/.test(file) ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
+  const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, kind);
+  const lines = text.split('\n');
+  if (lines.length > 1 && lines[lines.length - 1] === '') lines.pop();
+  const trailingEnd = pos => Math.max(pos, ...(ts.getTrailingCommentRanges(text, pos) ?? []).map(range => range.end));
+  const statements = sf.statements.map((statement, i) => {
+    let start = i > 0 ? Math.max(statement.getFullStart(), trailingEnd(sf.statements[i - 1].getEnd())) : statement.getFullStart();
+    while (start < statement.getStart(sf) && /\s/.test(text[start])) start += 1;
+    const end = trailingEnd(statement.getEnd());
+    return {start, end, first: sf.getLineAndCharacterOfPosition(start).line + 1, last: sf.getLineAndCharacterOfPosition(end - 1).line + 1};
+  });
+  return {text, lines, statements};
+}
+
+/**
+ * What a review at lines `first`–`last` (1-based) is keyed to, or null when the lines are not in the file: the text of
+ * those lines, their line offset from the start of the whole top-level declaration (statement) they sit in, and that
+ * declaration's text; or every statement they touch; or the whole file when they touch none. The offset tells apart two
+ * identical lines of one declaration.
+ */
+export function citedCode(index, first, last) {
+  const {text, lines, statements} = index;
+  if (first < 1 || last < first || last > lines.length) return null;
+  const touched = statements.filter(statement => statement.first <= last && statement.last >= first);
+  const scope = touched.length ? text.slice(touched[0].start, touched[touched.length - 1].end) : text;
+  // Counted without flavour-only blocks, as `reviewedSource` reads code, so both flavours of one source agree.
+  const before = text.slice(touched.length ? touched[0].start : 0, lines.slice(0, first - 1).join('\n').length + (first > 1 ? 1 : 0));
+  const offset = flavour.lines(before).split('\n').length - 1;
+  return `${lines.slice(first - 1, last).join('\n')}\u0000at:${offset}\u0000in:${scope}`;
+}
+
+/** The digest of a sentence and what lines `first`–`last` cite (`citedCode`), or null when the lines are not in the file. */
+export function citedDigest(sentence, index, first, last) {
+  const cited = citedCode(index, first, last);
+  return cited == null ? null : webTextDigest(sentence, cited);
+}
+
+/** A review's `where` (`src/…:line` or `src/…:first-last`) as a file and lines, or null. */
+export function parseWhere(where) {
+  const match = /^(src\/[\w/.-]+):(\d+)(?:-(\d+))?$/.exec(where ?? '');
+  return match ? {file: match[1], first: Number(match[2]), last: Number(match[3] ?? match[2])} : null;
+}
+
+function indexFor(file, read, cache) {
+  if (!cache.has(file)) {
+    const text = read(file);
+    cache.set(file, text == null ? null : citeIndex(file, text));
+  }
+  return cache.get(file);
+}
+
+/**
+ * Where a review stands against the code: `current` when its digest is the sentence and what its `where` cites
+ * (`citedDigest`), else `stale` (also when its file is gone): review the sentence again. A review with no `where`
+ * digests the sentence alone. `read` gives a package file's text, or null; `cache` keeps each file's reading.
+ */
+export function reviewStatus(sentence, entry, read = readPackageFile, cache = new Map()) {
+  if (!entry.where) {
+    const digest = webTextDigest(sentence, '');
+    return {state: digest === entry.digest ? 'current' : 'stale', digest};
+  }
+  const at = parseWhere(entry.where);
+  const index = at && indexFor(at.file, read, cache);
+  const digest = index ? citedDigest(sentence, index, at.first, at.last) : null;
+  return {state: digest != null && digest === entry.digest ? 'current' : 'stale', where: entry.where, digest};
+}
+
+/**
+ * For a stale review, the one other place in its file whose lines give its recorded digest (its code moved: the same
+ * text at the same offset in the same declaration), or null when none does, more than one does, or its `where` is past
+ * the end of the file. The update command
+ * proposes it for a person to read; the docs test never accepts it.
+ */
+export function proposedWhere(sentence, entry, read = readPackageFile, cache = new Map()) {
+  const at = parseWhere(entry.where);
+  const index = at && indexFor(at.file, read, cache);
+  // Lines past the end name no code: the update command reports them instead of guessing a move.
+  if (!index || at.last > index.lines.length || citedDigest(sentence, index, at.first, at.last) === entry.digest) return null;
+  const span = at.last - at.first;
+  const found = [];
+  for (let first = 1; first + span <= index.lines.length; first++) {
+    if (citedDigest(sentence, index, first, first + span) === entry.digest) found.push(first);
+  }
+  return found.length === 1 ? `${at.file}:${found[0]}${span ? `-${found[0] + span}` : ''}` : null;
+}
+
+function readPackageFile(file) {
+  const full = path.join(PACKAGE_ROOT, file);
+  return fs.existsSync(full) ? fs.readFileSync(full, 'utf8') : null;
 }

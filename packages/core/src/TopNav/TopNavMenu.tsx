@@ -24,7 +24,9 @@ import React, {
   type ReactNode,
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
+import {InteractiveHostContext} from '../internal/interactiveHost';
 import {usePopoverInternal} from '../Popover/usePopover';
+import {holdMenuTouchOutside} from '../Layer/inputHold';
 import {useMenuHover} from '../hooks/useMenuHover';
 import {useMenuPress} from '../hooks/useMenuPress';
 import {pressOnItemsOnly} from '../hooks/menuPressOnItems';
@@ -405,6 +407,7 @@ export function TopNavMenu({
   const popover = usePopoverInternal({
     // The menu, not the layer, owns what a touch outside that pans does.
     ownsOutsidePan: true,
+    touchOutsideHold: holdMenuTouchOutside,
     // The popup's own role="menu" is the exposed semantics; a modal dialog
     // wrapper would announce an unnamed dialog around the menu and make the
     // trigger claim aria-haspopup="dialog" for menu content (see TabMenu).
@@ -492,8 +495,8 @@ export function TopNavMenu({
   const setMenuRef = useMergedRefs<HTMLDivElement>(menuRef, listRef);
 
   // A press that slides across the items acts on the item it lifts on, the
-  // highlight following the pointer, as every menu does
-  // (`family:action-groups` FR1-FR3); a mouse released outside closes it.
+  // highlight following the pointer, as every menu does; a mouse released
+  // outside closes it.
   const menuPress = useMenuPress({
     menuRef: listRef,
     itemSelector: '[role="menuitem"]',
@@ -571,7 +574,10 @@ export function TopNavMenu({
                   )}>
                   {isRenderable(item.icon) && (
                     <span {...stylex.props(drawerStyles.itemIcon)}>
-                      {item.icon}
+                      <InteractiveHostContext
+                        value={item.href != null || item.onClick != null}>
+                        {item.icon}
+                      </InteractiveHostContext>
                     </span>
                   )}
                   <span {...stylex.props(drawerStyles.itemText)}>
@@ -678,7 +684,11 @@ export function TopNavMenu({
                   }
                 }}
                 {...focusOutlineProps.focusVisible(styles.menuItem)}>
-                <div {...stylex.props(styles.menuItemIcon)}>{item.icon}</div>
+                <div {...stylex.props(styles.menuItemIcon)}>
+                  <InteractiveHostContext value={true}>
+                    {item.icon}
+                  </InteractiveHostContext>
+                </div>
                 <div {...stylex.props(styles.menuItemContent)}>
                   <span {...stylex.props(styles.menuItemTitle)}>
                     {item.title}

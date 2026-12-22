@@ -72,6 +72,7 @@ import {
   axisTitleEntries,
   fitAxisTitles,
 } from './axisTitle';
+import {getChartSideAxes} from './privateAttributes/chartAxisEdge.stylex';
 import {isBandScale} from './utils';
 import {CategoryLabelTargetLayer} from './categoryLabelTargets';
 import {
@@ -160,6 +161,47 @@ export interface ChartProps extends BaseProps<HTMLDivElement> {
 }
 
 const DEFAULT_MARGIN: ChartMargin = {top: 24, right: 24, bottom: 32, left: 48};
+
+type TitleLabelInset = {edge: 'left' | 'right'; value: number};
+
+function insetForTitleLabels(
+  heading: HTMLElement,
+  svg: SVGSVGElement,
+  axes: readonly SVGGElement[],
+  edge: TitleLabelInset['edge'],
+  currentInset: number,
+  plotAreaWidth: number,
+  cap: number,
+): TitleLabelInset | null {
+  const scale = svg.getBoundingClientRect().width / plotAreaWidth;
+  if (!Number.isFinite(scale) || scale <= 0) {
+    return null;
+  }
+  const titleEdge = heading.getBoundingClientRect()[edge];
+  let outmost = edge === 'left' ? Infinity : -Infinity;
+  for (const axis of axes) {
+    for (const label of axis.querySelectorAll('text')) {
+      if (label.parentElement?.style.opacity === '0') {
+        continue;
+      }
+      const box = label.getBoundingClientRect();
+      if (box.width > 0) {
+        outmost =
+          edge === 'left'
+            ? Math.min(outmost, box.left)
+            : Math.max(outmost, box.right);
+      }
+    }
+  }
+  if (!Number.isFinite(outmost)) {
+    return null;
+  }
+  const shift = edge === 'left' ? titleEdge - outmost : outmost - titleEdge;
+  const inset = currentInset + shift / scale;
+  // Snap the measured outcome so subpixel layout cannot keep changing it.
+  const value = Math.min(cap, Math.max(0, Math.round(inset * 64) / 64));
+  return {edge, value};
+}
 
 /**
  * Maximum number of data points (rows × data keys) for which the visually
@@ -304,6 +346,9 @@ export function Chart({
   const containerRef = useRef<HTMLDivElement>(null);
   const mergedContainerRef = useMergedRefs(containerRef, ref);
   const svgRef = useRef<SVGSVGElement>(null);
+  const titleRef = useRef<HTMLDivElement>(null);
+  const [titleLabelInset, setTitleLabelInset] =
+    useState<TitleLabelInset | null>(null);
   const t = useTranslator();
   const locale = useLocale();
   const calendar = useCalendarSystem(undefined, 'Chart');
@@ -385,10 +430,25 @@ export function Chart({
     labelStore.getRooms,
     getNoRooms,
   );
-  const baseMargin = useMemo(
-    () => ({...DEFAULT_MARGIN, ...marginOverride}),
-    [marginOverride],
+  const mayAlignTitle = Boolean(
+    title &&
+    axes &&
+    legendPosition !== 'start' &&
+    // Category axes own their inset so their label fitting stays render-derived.
+    !series.some(mark => mark.layout.yBandKey != null),
   );
+  const baseMargin = useMemo(() => {
+    const base = {...DEFAULT_MARGIN, ...marginOverride};
+    if (
+      mayAlignTitle &&
+      titleLabelInset &&
+      marginOverride?.[titleLabelInset.edge] === undefined &&
+      (titleLabelInset.edge !== 'left' || !leftAxisTitle)
+    ) {
+      base[titleLabelInset.edge] = titleLabelInset.value;
+    }
+    return base;
+  }, [marginOverride, mayAlignTitle, titleLabelInset, leftAxisTitle]);
   const labelCaps = useMemo(
     () => labelRoomCaps(baseMargin, safeHeight, plotAreaWidth),
     [baseMargin, safeHeight, plotAreaWidth],
@@ -609,6 +669,70 @@ export function Chart({
     }),
     [labelStore, labelCaps, sidePlotHeight, baseMargin, plotAnchorName],
   );
+  // The chart heading stays at the content edge. Fit the automatic side
+  // inset to the rendered numeric labels, which can change with theme fonts.
+  const observeTitleInset = useCallback(
+    (svg: SVGSVGElement | null) => {
+      const heading = titleRef.current;
+      if (!svg) {
+        return;
+      }
+      if (!mayAlignTitle || !heading) {
+        if (titleLabelInset !== null) {
+          setTitleLabelInset(null);
+        }
+        return;
+      }
+      const edge =
+        getComputedStyle(heading).direction === 'rtl' ? 'right' : 'left';
+      if (
+        marginOverride?.[edge] !== undefined ||
+        (edge === 'left' && leftAxisTitle)
+      ) {
+        if (titleLabelInset !== null) {
+          setTitleLabelInset(null);
+        }
+        return;
+      }
+      const sideAxes = getChartSideAxes(svg, edge);
+      const observeLabels = () => {
+        const next = insetForTitleLabels(
+          heading,
+          svg,
+          sideAxes,
+          edge,
+          margin[edge],
+          plotAreaWidth,
+          labelCaps[edge],
+        );
+        if (
+          titleLabelInset?.edge !== next?.edge ||
+          titleLabelInset?.value !== next?.value
+        ) {
+          setTitleLabelInset(next);
+        }
+      };
+      if (sideAxes.length === 0) {
+        observeLabels();
+        return;
+      }
+      const stops = sideAxes.map(axis => observeResize(axis, observeLabels));
+      return () => stops.forEach(stop => stop());
+    },
+    [
+      axes,
+      mayAlignTitle,
+      titleLabelInset,
+      marginOverride,
+      leftAxisTitle,
+      margin,
+      plotAreaWidth,
+      labelCaps,
+      layout,
+      rest.dir,
+    ],
+  );
+  const chartSvgRef = useMergedRefs(svgRef, observeTitleInset);
   const axisTitleFit = fitAxisTitles(axisTitles, innerWidth, innerHeight);
   const titleEntries = axisTitleEntries(axisTitles, (edge, axisTitle) =>
     edge === 'bottom'
@@ -653,7 +777,7 @@ export function Chart({
       {...mergeProps(stylex.props(styles.container, xstyle), className, style)}
       {...rest}>
       {(title || subtitle) && (
-        <div {...stylex.props(styles.title)}>
+        <div ref={titleRef} {...stylex.props(styles.title)}>
           {/* Text in one script reads in its own direction, so punctuation
               stays at its end. Mixed text follows the region. The block
               keeps the region's direction and alignment. */}
@@ -742,7 +866,7 @@ export function Chart({
   function renderSvg() {
     const svg = (
       <svg
-        ref={svgRef}
+        ref={mayAlignTitle ? chartSvgRef : svgRef}
         role="img"
         width="100%"
         height={safeHeight}

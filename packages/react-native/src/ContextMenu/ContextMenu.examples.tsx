@@ -131,6 +131,10 @@ export const examples = defineExamples<ContextMenuProps>({
       text: 'Opens on a long press (500 ms) instead of a right-click; a pointer’s secondary button is not read.',
     },
     {
+      kind: 'platform',
+      text: 'Hardware keyboard, Android: in a window that holds a stack screen, the Menu key or Shift+F10 on the focused element that carries the Show menu action (the single child when it passes accessibility props to its native view: a React Native Pressable, View or Text, the library’s Pressable, or an app component that does; an interactive Item or ListItem, a ClickableCard or a SelectableCard inside it; or an element using useContextMenuAccessibilityActions; a library Button, IconButton, Link, Text, CheckboxListItem, RadioListItem, TableRow or SideNavItem carries none) opens the menu against the area, as the web’s keyboard-opened menu does; the popover menu’s first row takes the keyboard focus (not checked for the bottom-sheet presentation), Back closes it, and so does Escape in the generated shell’s activity or a Modal’s window, and the trigger, if it is still on screen, takes the focus back. A trigger in a window without a stack screen (a Dialog, or a Drawer or BottomSheet with its scrim) gets no key, nor does a ContextMenu whose several children carry no element with the action. iOS (an iPad’s hardware keyboard): not built; no key opens the menu.',
+    },
+    {
       kind: 'missing',
       text: 'Drawn menu: the hold that opens the menu cancels the press of a library control inside the area (its highlight goes; the release does nothing); its single child’s own onPress/onClick (an app’s cell, a React Native Pressable) skips that release too; a pressable deeper inside an app’s cell guards its handler with useContextMenuPressScope. The drawn menu has no lifted preview or dimmed backdrop (audit row 3); the iOS system context menu (SystemMenuProvider with the platform package) has both and cancels every touch inside the area, as UIKit does.',
     },

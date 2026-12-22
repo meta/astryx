@@ -318,11 +318,11 @@ export function TreeList({
     Map<string, boolean>
   >(() => new Map());
 
-  // With an `animatedLayout` handle, a row's size change (its children shown
-  // or hidden) animates up to the handle's container: the rows and content after it glide, and
-  // the shown group plays its own entrance on the same timing
-  // (`architecture:react-component-runtime` INV12). Read through a ref
-  // because the tree element comes from the focus hook below.
+  // With an `animatedLayout` handle, a row's size change (its children shown or
+  // hidden) animates up to the handle's container: the rows and content after
+  // it glide, and the shown group plays its own entrance on the same timing.
+  // Read through a ref because the tree element comes from the focus hook
+  // below.
   const treeElementRef = useRef<HTMLUListElement | null>(null);
   const {isTouch} = useTouchPresentation();
   // Under a finger, a tree with no handle animates inside itself. The rows
@@ -358,9 +358,9 @@ export function TreeList({
     return out;
   }, [items, expandedKeysOverride, expandedKeysFromProps]);
   // Rows whose collapse is still playing its exit: their child group stays
-  // rendered (the exit makes it inert and gives up its space) until it ends
-  // (`spec:AST-105` FR4). Derived from the expanded rows as they change,
-  // during render, so the collapsing commit already keeps the group.
+  // rendered (the exit makes it inert and gives up its space) until it ends.
+  // Derived from the expanded rows as they change, during render, so the
+  // collapsing commit already keeps the group.
   const [exitingIds, setExitingIds] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
@@ -394,10 +394,10 @@ export function TreeList({
       return next;
     });
   }, []);
-  // Every expansion change is measured before it lands (`spec:AST-105` FR1):
-  // LayoutChangeSnapshot calls this in the commit, before the DOM changes,
-  // for each row whose expansion changed. The row's own chevron (the Icon in
-  // its toggle, the first one in the row) turns on the glide's motion.
+  // Every expansion change is measured before it lands: LayoutChangeSnapshot
+  // calls this in the commit, before the DOM changes, for each row whose
+  // expansion changed. The row's own chevron (the Icon in its toggle, the first
+  // one in the row) turns on the glide's motion.
   const pendingLayoutRef = useRef<
     {
       change: LayoutChange;
@@ -424,8 +424,7 @@ export function TreeList({
       }
       // A changed row inside another changed row (a child left expanded when
       // its parent collapses) is not a change of its own: its group goes with
-      // the outer one, so the content after them moves once (`spec:AST-105`
-      // FR3).
+      // the outer one, so the content after them moves once.
       const outerOf = (row: HTMLElement): string | undefined =>
         [...rows].find(
           ([, other]) => other !== row && other.contains(row),
@@ -459,10 +458,10 @@ export function TreeList({
   );
   // Focus inside a branch's child group when it collapses would be lost once
   // the group goes (or turns inert for its exit). It moves to the collapsing
-  // row itself (AR2); focus anywhere else is not moved. The shared sequence
-  // notes it in the commit before the DOM changes and moves it once the
-  // collapse has committed.
-  // The tree's own document's last input decides the moved focus's ring.
+  // row itself; focus anywhere else is not moved. The shared sequence notes it
+  // in the commit before the DOM changes and moves it once the collapse has
+  // committed. The tree's own document's last input decides the moved focus's
+  // ring.
   const {ref: modalityRef} = useInteractionModalityTracking();
   const noteCollapsingFocus = useFocusLeavingChange<
     ReadonlySet<string>,
@@ -512,7 +511,7 @@ export function TreeList({
         row?.querySelector(':scope > [role="group"]') ?? null,
       );
       // The row focus moved to holds the tree's one Tab stop, unless it is
-      // disabled (AR1, AR2).
+      // disabled.
       if (moved && row != null) {
         takeTabStop(row);
       }
@@ -527,8 +526,8 @@ export function TreeList({
     },
     [animatedLayout, measureChanges, noteCollapsingFocus],
   );
-  // Without a handle the chevrons keep the theme's own turn: a spring a
-  // handle set stays only while it is passed (`spec:AST-105` FR2).
+  // Without a handle the chevrons keep the theme's own turn: a spring a handle
+  // set stays only while it is passed.
   useLayoutEffect(() => {
     if (animatedLayout != null) {
       return;
@@ -634,8 +633,8 @@ export function TreeList({
       onToggleExpand: handleToggle,
       onActivate: activateItem,
       hasRovingTabIndex: true,
-      // Rows are named by their label (AR1); typeahead matches that label, not
-      // the chevron toggle, start content or description.
+      // Rows are named by their label; typeahead matches that label, not the
+      // chevron toggle, start content or description.
       matchLabelledBy: true,
       // Rows of a group still playing its collapse are gone already.
       itemSelector: '[role="treeitem"]:not([data-tree-exiting] *)',

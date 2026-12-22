@@ -18,6 +18,17 @@ affects_consumer_docs: [Layer, useLayer, Dialog]
 
 # Layer inherited-text and grouping boundary system spec
 
+<!-- path-applicability:v1 -->
+
+```json
+{
+  "paths": [
+    "packages/core/src/Layer/layerScopedContext.tsx",
+    "packages/core/src/Layer/layerTextReset.stylex.ts"
+  ]
+}
+```
+
 ## Intent
 
 People opening a dialog, menu, tooltip, or other floating reading surface must

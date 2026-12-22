@@ -1,5 +1,102 @@
 # @astryxdesign/core
 
+# 0.7.32
+
+#### Fixes
+
+- Collapsible: an item that opens or closes beside a moving neighbour, as in a single-open group, keeps its moving edge on the next item from the first moment. Before, an opening item's content could start to show before the next item moved, running up to 4 px into the space above it, and a closing item's content could start to hide before the next item arrived, for up to one frame (each open on a 120 Hz screen, or after a stall).
+- ChatComposer with `elevation="none"`: keyboard focus on Send, or on a button or other non-text control in a header, footer or send slot whose focus is not inside a shadow root, now shows only that control's focus ring. The composer's inner ring no longer shows beside it. A click on a control looks as before, and a custom editor keeps its ring.
+- ChatComposer with `elevation="none"`: keyboard focus in the editor now shows one focus ring, the shared ring around the composer. The thick inner ring no longer shows beside it. A click in the editor still shows the inner ring and the accent border, as before.
+- DropdownMenu and MoreMenu: the Button trigger sets `aria-controls` only while its menu is open, and removes it when the menu closes. Before, a closed trigger still named the hidden menu, or with a header or footer the hidden popover. A `renderTrigger` control still receives `aria-controls` in its props. A test that finds a closed menu through a Button trigger's `aria-controls` now finds none; find it by its role instead.
+- Focus traps in Dialog, Drawer, Popover and the other layers that hold focus no longer count a control that a disabled `<fieldset>` disables, or one inside an ancestor that does not display, as a place keyboard focus can go, and a DropdownMenu's header and footer no longer count a fieldset-disabled control. Tab at a trapped layer's edge now wraps from the control that really is last or first.
+- Focus traps, a DropdownMenu's header and footer, focus return, and a bottom sheet's first focus and autofocus field now read one check for whether a control is rendered. In every browser, focus traps, menu headers and footers, SideNav and focus return's first stop no longer stop on a `visibility: collapse` control, and a bottom sheet's first focus and its autofocus field skip a `visibility: hidden` or `visibility: collapse` control, which the browser cannot focus. In a browser without `checkVisibility()`, focus traps, a bottom sheet's first focus and autofocus field, and focus return skip a control inside an ancestor that does not display.
+- A disabled Item whose root is a link that renders a plain anchor (`as` a link component, with `href`) stays in the keyboard tab order. It takes `aria-disabled`, and the link role when the caller gives no role of its own; it goes nowhere, and keeps focus when it becomes disabled while focused. A caller's `tabIndex` still decides its place.
+- TabMenu, TopNavMenu, and the TopNav and SideNav heading menus: on a touch screen, a finger's or a pen's tap outside the open menu, its trigger and any closed shadow root that holds it closes the menu at its lift, and a button, link or other control beneath it in the menu's document, outside such a shadow root, that acts on a click no longer gets the tap, as with DropdownMenu's touch presentation. A control that acts on the touch itself, such as a range input or a select, still can. A pan outside still scrolls the page, and a mouse click outside works as before. ContextMenu is not covered yet.
+- Selector, MultiSelector and ComplexSelector: with Reduce Motion on, a ghost or secondary trigger no longer shrinks when pressed, as Button already does. The press still shows through the trigger's fill.
+- `Thumbnail`: keyboard focus on the open or remove button now shows the label tooltip, and while the open button can act, a tap on it, or on the remove button beside it, only performs that action.
+- TimeInput: inside an InputGroup with `statusVariant="tooltip"`, the field's own status message now describes the typed or native field, so a screen reader reads it with the field, not only once when it appears. A focused, empty field that becomes disabled now drops the format hint at once and shows its placeholder, and one that becomes enabled shows the hint at once.
+- `Timer`: an elapsed reading takes its locale's direction, so on a right-to-left page a reading in a left-to-right locale keeps its order (`34 Sek.` no longer reads `.Sek 34`), and on a left-to-right page an Arabic or Hebrew reading keeps its order too.
+- Timestamp: `system_date_time` keeps its date before its time on a right-to-left page, as in `2026-03-21 14:51:00`. The other `system_*` formats and `unix_seconds` already read in order and now carry `dir="ltr"` as well. Each hover card value takes the direction of its own format: text the locale writes takes the locale's direction, and an ISO or Unix-seconds value reads left to right. A caller's `dir` on the timestamp still wins, and alignment follows the page.
+- Timestamp: the timestamp's own text, when the locale writes it, now keeps its character order on a page of the other direction: a German date on a right-to-left page and an Arabic, Hebrew or Persian date on a left-to-right page no longer reorder. For text the locale writes, the time element takes the locale's direction; a caller's `dir` wins, and alignment follows the page. The hover card's rows and the `system_*` and `unix_seconds` formats are unchanged.
+
+#### Other Changes
+
+- Core is compiled with StyleX 0.19.2. Class names and styles are unchanged, and it still works with `@stylexjs/stylex` 0.19.0 and later.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @cixzhang
+
+---
+
+# 0.7.31
+
+#### Fixes
+
+- ChatComposerInput hides its placeholder and reports the value when text arrives without an input event.
+- ChatLayout and useChatStreamScroll keep a reader who scrolls away just after the transcript opens where they are. The opening frame no longer moves them back to the newest message.
+- CodeDiff: a line number underlines on hover only where the device's main pointer can hover, so on a phone or tablet a tap no longer leaves the tapped number underlined. A mouse or trackpad still underlines it on hover where it is the main pointer.
+- DropdownMenu cancels obsolete initial-focus work after close, unmount or reopen.
+- A translated message with no values now reads its apostrophe quoting as ICU MessageFormat does: an app override such as `Don''t save` shows "Don't save", and a quoted brace shows the brace. A message with no apostrophe is still returned as written.
+- In Firefox, a Popover or HoverCard placed above or below its trigger keeps its start or end alignment in a right-to-left region on a left-to-right page.
+- A spring retarget made in a later task, before an on-time frame (within 34 ms) that commits an earlier retarget of the same property, now starts from where the screen shows the element, unless the call sets its own start time. Before, it started from the earlier retarget's curve, which never reached the screen, so a moving element could step backward for one frame, such as a Switch thumb turned back mid-travel on a busy page.
+- `SelectableCardGroup`'s `selectable-card-group` theme target now reflects a disabled group as `data-disabled="disabled"`, so a theme can style a disabled group's layout element. No shipped theme styles it, so nothing changes on screen.
+- Thumbnail: the remove button takes presses across 24 by 24 px for every pointer (it was 20 by 20 with a mouse); a caller `role` no longer replaces the thumbnail's group role; and a disabled thumbnail reflects `data-disabled` on its `thumbnail` target, so a theme can style it.
+- A disabled Tokenizer in its bottom-sheet presentation now shows the field's focus ring when a keyboard user tabs to it, as the inline field does. Under forced colors its border stays GrayText at rest and turns Highlight on keyboard focus.
+- Tooltip: while a tooltip that a hover opened is still open, and keyboard focus has not reached its trigger since, moving the pointer to another tooltip's trigger in the same document opens it at once, instead of waiting the show delay again. The first tooltip closes unless it is controlled or pinned. Once no such tooltip is open, the next one waits the delay as before. Thanks to @SemihSan for the approach.
+
+#### Other Changes
+
+- Source comments in Core components A to L, except Layer and the other folders separate cleanups cover, drop pull request, issue and date citations, and record and claim citations once a record holds the link. A citation no record can hold, or whose bare id could name more than one record, stays in its comment, and so does a held citation that shares that comment; lint-directive reasons and the JSDoc notes that mark a retired API keep theirs. Published files change only in comment text; no behavior change.
+- Source comments in Core components Markdown to VisuallyHidden, except MultiSelector, Tokenizer, Typeahead and the other folders separate cleanups cover, drop pull request, issue and date citations, and record and claim citations once a record holds the link. A citation no record can hold, or whose bare id could name more than one record, stays in its comment, and so does a held citation that shares that comment; JSDoc notes that mark a retired API keep their text. No behavior, type or API change; published declaration maps shift where comment edits move lines.
+- A source comment in Core motion drops one decision date. Published files change only in comment text; no behavior change.
+- Source comments in Core's theme, Layer, utils and hooks folders drop their pull request and issue citations, and most of their whole-record citations. Published files change only in comment text and in the declaration maps that shift with it; no behavior change.
+- Source comments in Core's Tokenizer, Typeahead and MultiSelector drop most of their record, claim, pull request and date citations. No behavior, type or API change.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @cixzhang
+- @korkt-kim
+- @SemihSan
+- @sneamonitakis
+- @sontoriyama
+
+---
+
+# 0.7.30
+
+#### New Components
+
+- Core adds `CodeDiff`, imported from `@astryxdesign/core/CodeDiff` or the package root together with `splitUnifiedDiff` and the `CodeDiffSource`, `CodeDiffLineRef` and value types. CodeDiff shows a read-only, syntax-highlighted diff of one file in unified or split view, from one `source`: two versions of the file (`{before, after}`, `null` for an added or deleted side) or one file's unified diff (`{patch}`, the text `git diff` prints, read as written). CodeDiff diffs again only when a source field changes. `splitUnifiedDiff(text)` splits a whole `git diff` into one entry per file, with its kind of change and added and removed line counts, and each entry is a source as it stands: `<CodeDiff source={file} />`. CodeDiff has review annotation rows under any line, optional line-number buttons, and folds for a change too large to show line by line. Every changed line reads as added or removed without colour, also under forced colours. Every code and diff-marking colour in the hunk area comes from CodeBlock's syntax-theme slots, so each syntax theme styles CodeDiff and a CodeBlock diff alike. When the file has a path, a file header above the hunks shows the path, a status token for an added, deleted, or renamed file, and the line counts when lines changed, and is a disclosure that starts open; `collapsible` takes the same `CollapsibleConfig` as Banner and Collapsible. `astryx template` lists its "Unified and split view" showcase and its "CodeDiff — Viewed files" example.
+  Upgrade: Lab's `DiffViewer`, `parseUnifiedDiff` and `createDiffFile` were removed. Use Core's `CodeDiff` in place of `DiffViewer`: pass `createDiffFile`'s two texts to CodeDiff as `source={{before, after}}`, and in place of `parseUnifiedDiff`, pass one file's diff as `source={{patch}}`, or split a whole diff with `splitUnifiedDiff` and pass each entry as `source`. A line ref now carries `kind` and `text` in place of `line` and `hunkIndex`.
+
+#### New Features
+
+- Selected SideNav and TopNav drawer links use semibold text (600) instead of medium (500). Unselected TopNav bar links, TopNav bar menu triggers, and unselected Segmented Control labels use regular text (400) instead of medium. Selected TopNav bar links and segments keep their semibold weight. Custom navigation items that compose `navItemStyles.selected` also change from medium to semibold. To keep the previous weights, set `xstyle` with the earlier `fontWeight` on each TopNav and Segmented Control item. For SideNav, set the earlier `fontWeight` on the `side-nav-item` target's selected state in your theme.
+
+#### Fixes
+
+- `BaseTypeahead` ignores clicks and taps on held results from an earlier query. Current results remain selectable while more results load.
+
+#### Performance
+
+- useToast: with a bundler that drops the Toast entry's unused `ToastViewport` re-export (Vite and Rolldown, webpack, Turbopack), `useToast`'s first load no longer carries the runtime theme code (`Theme` and its rule generator). useToast no longer imports `Theme` or its rule generator. With those bundlers, the toast viewport brings the theme code when it loads, with the first toast or once the page is idle. With those bundlers, a page that uses toasts but renders no `Theme` loads about 21 KB gzip less JavaScript at first; esbuild keeps that re-export, so with esbuild the theme code still loads with the page. Nothing changes in the API or in how toasts look.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @cixzhang
+- @ernestt
+- @rubyycheung
+- @xiezhenjia-meta
+
+---
+
 # 0.7.29
 
 #### Experimental APIs

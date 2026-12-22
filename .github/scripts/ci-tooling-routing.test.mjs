@@ -491,6 +491,7 @@ describe('Node-tooling CI routing', () => {
       'heavy-ci',
       'release-bump',
       'test-ui',
+      'repo-checks',
       'test-node',
       'node-browser-contracts',
       'swizzle-proof-scope',
@@ -539,6 +540,7 @@ describe('Node-tooling CI routing', () => {
       SPEC_ONLY: '${{ steps.scope.outputs.spec_only }}',
       TOOLING_ONLY: '${{ steps.scope.outputs.tooling_only }}',
       TEST_UI_RESULT: '${{ needs.test-ui.result }}',
+      REPO_CHECKS_RESULT: '${{ needs.repo-checks.result }}',
       TEST_NODE_RESULT: '${{ needs.test-node.result }}',
       NODE_BROWSER_CONTRACTS_RESULT:
         '${{ needs.node-browser-contracts.result }}',

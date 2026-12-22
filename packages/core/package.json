@@ -1,6 +1,6 @@
 {
   "name": "@astryxdesign/core",
-  "version": "0.7.30",
+  "version": "0.7.33",
   "displayName": "Astryx Core",
   "description": "The Astryx component library: accessible, themeable React components with built-in spacing, dark mode, and StyleX styling.",
   "author": "Meta Open Source",
@@ -944,6 +944,11 @@
       "types": "./dist/internal/text-direction.d.ts",
       "default": "./dist/internal/text-direction.js"
     },
+    "./internal/characters": {
+      "source": "./src/internal/characters.ts",
+      "types": "./dist/internal/characters.d.ts",
+      "default": "./dist/internal/characters.js"
+    },
     "./internal/clipboard-copy": {
       "source": "./src/internal/clipboard-copy.ts",
       "types": "./dist/internal/clipboard-copy.d.ts",
@@ -1018,7 +1023,7 @@
     "@testing-library/jest-dom": "catalog:",
     "@testing-library/react": "catalog:",
     "@types/babel__core": "^7.20.5",
-    "next": "16.4.5",
+    "next": "16.5.1",
     "tailwindcss": "^4.3.2",
     "temporal-polyfill": "^1.0.6"
   },

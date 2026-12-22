@@ -35,6 +35,7 @@ import React, {
 import {useCommittedRefInto} from '../hooks/useCommittedRef';
 import * as stylex from '@stylexjs/stylex';
 import {withTextDirection} from '../utils/textDirection';
+import {InteractiveHostContext} from '../internal/interactiveHost';
 import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
 import {useTooltip} from '../Tooltip';
 import {Icon, renderIconSlot, type IconType} from '../Icon';
@@ -46,6 +47,7 @@ import {
   Field,
   inputStatusBorderStyles,
   inputStatusHoverShadowStyles,
+  inputStatusFocusWithinStyles,
   inputWrapperStyles,
 } from '../Field';
 import {
@@ -110,7 +112,8 @@ import type {SizeValue} from '../utils/types';
 import {themeProps} from '../utils/themeProps';
 import {focusOutlineStyles} from '../utils/focusOutline.stylex';
 import {
-  focusOwnerProps,
+  fieldBoxProps,
+  fieldEditorProps,
   focusWithinOwner,
 } from '../privateAttributes/focusOwner.stylex';
 import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
@@ -317,9 +320,20 @@ const styles = stylex.create({
       [`:active:not(${LAYER_OPEN})`]: {
         default: reducedMotionTransform.pressScale,
         '@media (pointer: coarse)': 'scale(1)',
+        // Under reduced motion a press never scales the trigger, as with
+        // Button. The overlay alone shows the press.
+        '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
+          'scale(1)',
+        '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
+          'scale(1)',
       },
-      [`[data-astryx-press="on"]:not(${LAYER_OPEN})`]:
-        reducedMotionTransform.pressScale,
+      [`[data-astryx-press="on"]:not(${LAYER_OPEN})`]: {
+        default: reducedMotionTransform.pressScale,
+        '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
+          'scale(1)',
+        '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
+          'scale(1)',
+      },
     },
   },
   // Secondary is ghost's chrome with the resting fill of a secondary
@@ -352,9 +366,20 @@ const styles = stylex.create({
       [`:active:not(${LAYER_OPEN})`]: {
         default: reducedMotionTransform.pressScale,
         '@media (pointer: coarse)': 'scale(1)',
+        // Under reduced motion a press never scales the trigger, as with
+        // Button. The overlay alone shows the press.
+        '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
+          'scale(1)',
+        '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
+          'scale(1)',
       },
-      [`[data-astryx-press="on"]:not(${LAYER_OPEN})`]:
-        reducedMotionTransform.pressScale,
+      [`[data-astryx-press="on"]:not(${LAYER_OPEN})`]: {
+        default: reducedMotionTransform.pressScale,
+        '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
+          'scale(1)',
+        '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
+          'scale(1)',
+      },
     },
   },
   triggerGhostDisabled: {
@@ -544,7 +569,7 @@ const styles = stylex.create({
   // replacement indicator grow beyond the default 1rem minimum. When the
   // resolved indicator draws nothing, `:empty` removes the wrapper from layout
   // instead of reserving blank space. Selected and unselected labels may
-  // therefore shift or have different available width by design (AST-004).
+  // therefore shift or have different available width by design.
   itemMarkColumn: {
     display: 'inline-flex',
     alignItems: 'center',
@@ -768,7 +793,7 @@ interface SelectorPropsBase<
 
   /**
    * Placeholder text when no value is selected.
-   * @default 'Select...'
+   * @default 'Select…'
    */
   placeholder?: string;
 
@@ -872,7 +897,7 @@ interface SelectorPropsBase<
 
   /**
    * Placeholder text for the search input.
-   * @default 'Search...'
+   * @default 'Search…'
    */
   searchPlaceholder?: string;
 
@@ -1038,9 +1063,12 @@ const SelectorOptionRow = memo(function SelectorOptionRow({
     </span>
   );
 
+  // An option is the control, so a dot in it takes no focus stop of its own.
   const optionContent = (
     <span {...stylex.props(styles.itemContent)}>
-      {renderOption ? renderOption(item) : <DefaultOption option={item} />}
+      <InteractiveHostContext value={true}>
+        {renderOption ? renderOption(item) : <DefaultOption option={item} />}
+      </InteractiveHostContext>
     </span>
   );
 
@@ -1314,8 +1342,7 @@ export function Selector<T extends SelectorOptionType>(
   const [, startTransition] = useTransition();
   const [optimisticValue, setOptimisticValue] = useOptimistic(normalizedValue);
   const isBusy = isLoading || optimisticValue !== normalizedValue;
-  // The busy Spinner is decorative; this control announces its busy start
-  // (spec:AST-086 FR8).
+  // The busy Spinner is decorative; this control announces its busy start.
   useBusyAnnouncement(isBusy, t('@astryx.spinner.loading'), triggerRef);
   const announce = useAnnounce();
 
@@ -1372,10 +1399,9 @@ export function Selector<T extends SelectorOptionType>(
     [selectableEntries],
   );
 
-  // `action` is declared on the shared option type for `MultiSelector`;
-  // this listbox has not adopted it, so it renders the option without the
-  // control and says so (spec:AST-058 FR9) rather than nesting a control in
-  // an option.
+  // `action` is declared on the shared option type for `MultiSelector`; this
+  // listbox has not adopted it, so it renders the option without the control
+  // and says so rather than nesting a control in an option.
   useEffect(() => {
     if (selectableItems.some(item => item.action != null)) {
       warnOnce(
@@ -1535,12 +1561,11 @@ export function Selector<T extends SelectorOptionType>(
     [announceSearchResults],
   );
 
-  // The panel shows its empty message as content, and this region announces
-  // it, so the region has to say what the panel says. Both
-  // `emptyText` and `emptySearchText` take a ReactNode, so the words are read
-  // off the rendered element rather than guessed from the prop: a caller who
-  // puts a link in the dead end is announced their link, not a default
-  // (`spec:AST-056` AR1).
+  // The panel shows its empty message as content, and this region announces it,
+  // so the region has to say what the panel says. Both `emptyText` and
+  // `emptySearchText` take a ReactNode, so the words are read off the rendered
+  // element rather than guessed from the prop: a caller who puts a link in the
+  // dead end is announced their link, not a default.
   //
   // Watching the rendered STATE rather than the keystroke also covers the
   // case the old keystroke-time announcement could not: a fetch that lands
@@ -2275,7 +2300,7 @@ export function Selector<T extends SelectorOptionType>(
 
   // A disabled trigger stays focusable but, like a natively disabled button,
   // runs no caller event handler other than focus and blur, and a press on it
-  // reaches no handler at all (`spec:AST-085` FR2).
+  // reaches no handler at all.
   const callerProps = withholdCallerHandlers(rest, isDisabled);
   const triggerSharedProps: React.HTMLAttributes<HTMLElement> = {
     ...callerProps,
@@ -2326,6 +2351,7 @@ export function Selector<T extends SelectorOptionType>(
   const selectorContent = (
     <>
       <div
+        {...fieldBoxProps}
         ref={el => {
           anchorRef.current = el;
           popover.triggerRef(el);
@@ -2384,6 +2410,9 @@ export function Selector<T extends SelectorOptionType>(
               status &&
               !isDisabled &&
               inputStatusHoverShadowStyles[status.type],
+            variant === 'input' &&
+              status &&
+              inputStatusFocusWithinStyles[status.type],
             // Grouped secondary triggers keep their neutral fill but take the
             // group's row height, connected edge radii, and focus stacking.
             variant !== 'ghost' && inputGroup && groupStyles.inGroup,
@@ -2412,7 +2441,9 @@ export function Selector<T extends SelectorOptionType>(
         <button
           {...triggerSharedProps}
           ref={triggerButtonRef}
-          {...focusOwnerProps}
+          // The trigger holds the value: the status field's editor, and the
+          // wrapper's focus owner through the same attribute.
+          {...fieldEditorProps}
           type="button"
           // The read-only trigger stays a combobox even when hasSearch is set:
           // no search input is rendered in that state, and preserving the role
@@ -2439,12 +2470,14 @@ export function Selector<T extends SelectorOptionType>(
               : undefined
           }
           // A disabled trigger keeps its tab stop and says so through
-          // aria-disabled (`spec:AST-085` FR1); the isDisabled guards in
-          // useCombobox block every way of opening it.
+          // aria-disabled; the isDisabled guards in useCombobox block every way
+          // of opening it.
           aria-disabled={isDisabled ? 'true' : undefined}>
-          {valueContent}
+          <InteractiveHostContext value={true}>
+            {valueContent}
+          </InteractiveHostContext>
         </button>
-        {/* A disabled selector submits no value (`spec:AST-085` FR3). */}
+        {/* A disabled selector submits no value. */}
         {htmlName != null && !isDisabled && (
           <input type="hidden" name={htmlName} value={value ?? ''} />
         )}

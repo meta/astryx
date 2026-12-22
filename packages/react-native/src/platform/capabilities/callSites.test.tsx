@@ -36,7 +36,10 @@ import {Toast} from '../../Toast/Toast';
 import {ToggleButton} from '../../ToggleButton/ToggleButton';
 import {TOOLTIP_LONG_PRESS_MS} from '../../Tooltip/Tooltip.styles';
 // The test renderer has no native animation driver: a natively driven value never re-renders the view it moves.
-jest.mock('../../internal/nativeDriver', () => ({USE_NATIVE_DRIVER: false}));
+jest.mock('../../internal/nativeDriver', () => ({
+  ...jest.requireActual('../../internal/nativeDriver'),
+  USE_NATIVE_DRIVER: false,
+}));
 
 const mounted: ReactTestRenderer[] = [];
 let recording: RecordingPlatform;

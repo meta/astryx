@@ -136,8 +136,12 @@ describe('Lab-only lane (spec:AST-030 FR26)', () => {
     const suite = step('test-ui', 'Run this shard of the UI tests');
     expect(suite.env.LAB_ONLY).toBe('${{ steps.scope.outputs.lab_only }}');
     expect(suite.if).not.toContain('lab_only');
-    const labBranch = suite.run.split('elif')[0];
-    expect(labBranch).toContain('if [ "$LAB_ONLY" = true ]; then');
+    // ui-test-list decides Lab-only once, for every leg (its mode).
+    expect(suite.env.MODE).toBe('${{ needs.ui-test-list.outputs.mode }}');
+    expect(suite.run).toContain('\nelif [ "$MODE" = lab ]; then\n');
+    const labBranch = suite.run
+      .split('\nelif [ "$MODE" = lab ]; then\n')[1]
+      .split('\nelse\n')[0];
     expect(labBranch).toContain(
       'pnpm test:ui --passWithNoTests --shard=${{ matrix.shard }}/${{ strategy.job-total }} packages/lab/\n',
     );
@@ -156,8 +160,8 @@ describe('Lab-only lane (spec:AST-030 FR26)', () => {
     expect(labBranch.indexOf('packages/lab/')).toBeLessThan(
       labBranch.indexOf('fs-guard-tests'),
     );
-    // Checkout, setup and the repository-wide guards still run: a guard break
-    // that landed would turn every later pull request red.
+    // Checkout, setup and the repository-wide guards (in repo-checks) still
+    // run: a guard break that landed would turn every later pull request red.
     for (const name of [
       'Check knowledge schema history',
       'Check copyright headers',
@@ -166,7 +170,7 @@ describe('Lab-only lane (spec:AST-030 FR26)', () => {
       'Check token docs are in sync',
       'Check lab readiness manifest is current',
     ]) {
-      expect(step('test-ui', name).if, name).not.toContain('lab_only');
+      expect(step('repo-checks', name).if, name).not.toContain('lab_only');
     }
     for (const s of steps('test-ui').filter(
       s =>
@@ -230,7 +234,7 @@ describe('Lab-only lane (spec:AST-030 FR26)', () => {
     }
   });
 
-  it('runs no heavy suite, and defers nothing for an agent push', () => {
+  it('runs no heavy suite', () => {
     // Interaction proofs and native Swift read `applies`, which a Lab-only
     // change turns false in the scope action itself.
     expect(read('.github/actions/test-scope/action.yml')).toContain(
@@ -251,14 +255,6 @@ describe('Lab-only lane (spec:AST-030 FR26)', () => {
     }
     expect(read('.github/actions/test-scope/action.yml')).toContain(
       "if (specialized && classified.lab_only !== 'true') {",
-    );
-    const decide = step(
-      'heavy-ci',
-      'Defer the heavy suites unless the change is spec-only, docs-only or Lab-only',
-    );
-    expect(decide.env.LAB_ONLY).toBe('${{ steps.scope.outputs.lab_only }}');
-    expect(decide.run).toContain(
-      'if [ "$SPEC_ONLY" = true ] || [ "$LAB_ONLY" = true ] || [ "$RN_ONLY" = true ] || [ "$RELEASE_CRITICAL" = true ] || [ "$REVIEW_PASSES" = true ]; then',
     );
   });
 

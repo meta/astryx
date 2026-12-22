@@ -450,7 +450,6 @@ const VARS_WITHOUT_DERIVED_MAPPING = new Set([
   // Hit-area outset on a ::after overlay, and whether that overlay is
   // generated at all — `inset` and `content` on a pseudo-element are not
   // properties a theme author sets on the component.
-  '--_thumbnail-hit-inset',
   '--_power-search-sheet-hit-inset',
   '--_power-search-sheet-hit-content',
   // A reorderable list's values for its rows' handle room: whether the

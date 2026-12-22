@@ -114,6 +114,7 @@ Pod::Spec.new do |s|
     platform/ios/seam/AstryxImageMarkupModule.h
     platform/ios/seam/AstryxImageViewHost.h
     platform/ios/seam/AstryxImagesModule.h
+    platform/ios/seam/AstryxInertViewHost.h
     platform/ios/seam/AstryxKeyboardDockHost.h
     platform/ios/seam/AstryxLaunchModule.h
     platform/ios/seam/AstryxMaterialViewHost.h

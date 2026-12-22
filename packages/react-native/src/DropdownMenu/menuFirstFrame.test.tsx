@@ -17,7 +17,10 @@ import {DropdownMenu} from './DropdownMenu';
 import {MENU_HOLD_MAX_MS} from './internal/MenuSurface';
 import {FloatingSurface} from '../Popover/internal/anchored';
 
-jest.mock('../internal/nativeDriver', () => ({USE_NATIVE_DRIVER: false}));
+jest.mock('../internal/nativeDriver', () => ({
+  ...jest.requireActual('../internal/nativeDriver'),
+  USE_NATIVE_DRIVER: false,
+}));
 
 type Measure = (
   callback: (x: number, y: number, width: number, height: number) => void,

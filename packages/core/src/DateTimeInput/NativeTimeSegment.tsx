@@ -30,6 +30,7 @@ import type {
   FieldPartStyleProps,
 } from '../Field/fieldParts';
 import {hasEditableDateSegments} from '../DateInput/nativeDateSegments';
+import {fieldEditorProps} from '../privateAttributes/focusOwner.stylex';
 import type {InputStatusType} from '../Field';
 import {useMediaQuery} from '../hooks/useMediaQuery';
 import {useMergedRefs} from '../hooks/useMergedRefs';
@@ -103,7 +104,7 @@ export type NativeTimeSegmentProps = {
   alertRef?: React.Ref<HTMLElement>;
   /**
    * The caller's base props (data-*, aria-*, DOM handlers, …) for the native
-   * input, the field's semantic control (family:input-fields FR10). Focus and
+   * input, the field's semantic control. Focus and
    * blur handlers run after the segment's own.
    */
   controlProps?: Omit<
@@ -341,6 +342,7 @@ export function NativeTimeSegment({
       </button>
       <span {...stylex.props(styles.slot)}>
         <input
+          {...fieldEditorProps}
           {...inputProps}
           ref={mergedInputRef}
           id={id}

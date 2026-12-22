@@ -141,9 +141,9 @@ const styles = stylex.create({
   viewportEmpty: {
     display: 'none',
   },
-  // The viewport sits at the inset the app declared on LayerProvider for a
-  // bar floating over that edge (spec:AST-059 FR6); unset, each reads 0px.
-  // A toast-only `inset` prop writes the same edges inline and wins.
+  // The viewport sits at the inset the app declared on LayerProvider for a bar
+  // floating over that edge; unset, each reads 0px. A toast-only `inset` prop
+  // writes the same edges inline and wins.
   viewportInlineSpan: {
     insetInlineStart: 'var(--astryx-layer-inset-inline-start, 0px)',
     insetInlineEnd: 'var(--astryx-layer-inset-inline-end, 0px)',
@@ -230,8 +230,8 @@ export interface ToastViewportProps {
   maxVisible?: number;
   inset?: {top?: number; bottom?: number; start?: number; end?: number};
   /**
-   * The app-declared viewport inset from LayerProvider (spec:AST-059 FR6).
-   * The viewport sits at it on each edge unless `inset` overrides that edge.
+   * The app-declared viewport inset from LayerProvider. The viewport sits at it
+   * on each edge unless `inset` overrides that edge.
    */
   layerInset?: LayerInset;
   /**
@@ -507,8 +507,8 @@ export function ToastViewport({
   maxVisibleRef.current = maxVisible;
   // Rendered entries a repeat has replaced in this batch: still found by a
   // dismissal in the same handler, as before the swap. One replaced before it
-  // rendered was never shown and reports no onHide (Toast.spec.md FR3). A
-  // render starts a new batch.
+  // rendered was never shown and reports no onHide. A render starts a new
+  // batch.
   const replacedRef = useRef<Map<string, ToastEntry>>(new Map());
   replacedRef.current.clear();
 
@@ -601,9 +601,8 @@ export function ToastViewport({
   const addToast = useCallback(
     (entry: ToastEntry) => {
       const {uniqueID} = entry.options;
-      // A toast holds its uniqueID until it unmounts, leaving included
-      // (Toast.spec.md FR8): an overwrite replaces it in place, and an ignored
-      // namesake is dropped.
+      // A toast holds its uniqueID until it unmounts, leaving included: an
+      // overwrite replaces it in place, and an ignored namesake is dropped.
       const {namesake: overwritten, isDropped} = findToastNamesake(
         toastsRef.current,
         entry,

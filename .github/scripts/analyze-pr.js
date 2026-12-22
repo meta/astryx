@@ -3,9 +3,11 @@
 
 /**
  * @description Analyzes PR changes to detect new/modified components and gather stats
- * @input --base <branch> --head <ref> --output <file> [--base-record <file>] [--force-full]
- *   | --main-record --output <file>
+ * @input --base <branch|merge base> --head <ref> --output <file> [--exact-base]
+ *   [--base-record <file>] [--force-full] | --main-record --output <file>
  * @output JSON file with component analysis; exits non-zero if the base...head diff fails (e.g. shallow clone without a merge base).
+ *   With --exact-base, --base is the exact merge base, so the diff reads base
+ *   to head directly and fetches nothing.
  *   With --base-record (the merge base's record, which Main keeps for each
  *   commit), the analysis also carries baseComponentStats, baseBundlePackages
  *   and baseComponentSizes read from it.
@@ -35,6 +37,7 @@ const {
   nestedPackageComponentNames,
 } = require('../../scripts/component-packages.cjs');
 const {isComponentSpecRecordPath} = require('./knowledge-paths.cjs');
+const {storyFile} = require('./lib/story-meta.cjs');
 
 const args = process.argv.slice(2);
 const getArg = name => {
@@ -48,6 +51,7 @@ const outputFile = getArg('output') || 'analysis.json';
 const baseRecordFile = getArg('base-record');
 const mainRecordMode = args.includes('--main-record');
 const forceFull = args.includes('--force-full');
+const exactBase = args.includes('--exact-base');
 
 const STORYBOOK_STORIES = 'apps/storybook/stories';
 
@@ -197,6 +201,26 @@ function componentIndexRef(pkg, componentName) {
 // in the analysis output so consumers know when the file list is approximate.
 // Returns { files, diffMode: 'three-dot' | 'two-dot' }.
 function getChangedFiles() {
+  // An exact merge base gives the three-dot file list as a plain diff from it.
+  // A merge base fetched alone is not joined to the shallow head history, so
+  // the three-dot form would fail and deepen the clone for nothing.
+  if (exactBase) {
+    try {
+      const output = execSync(`git diff --name-only ${baseBranch} ${headRef}`, {
+        encoding: 'utf8',
+        stdio: 'pipe',
+      });
+      return {
+        files: output.trim().split('\n').filter(Boolean),
+        diffMode: 'three-dot',
+      };
+    } catch (e) {
+      console.error(
+        `::error::git diff ${baseBranch} ${headRef} failed: ${diffErrorDetail(e)}`,
+      );
+      process.exit(1);
+    }
+  }
   const threeDot = `${baseBranch}...${headRef}`;
   const tryThreeDot = () => {
     // An explicit stdio keeps git's stderr in the error, so the warning
@@ -468,9 +492,11 @@ function hasTests(pkg, componentName) {
 }
 
 // Every readable story file in the stories tree, nested folders included
-// (Charts keeps its stories in `charts/`), with its lowercased file name and
-// its title. A story that cannot be read is left out with a warning, so the
-// other stories keep their links.
+// (Charts keeps its stories in `charts/`), with its lowercased file name, the
+// title of its default-export meta and its Storybook page: the docs page when
+// the meta has the `autodocs` tag, as this repository's story files tag it,
+// else the first story (lib/story-meta.cjs). A story that cannot be read is
+// left out with a warning, so the other stories keep their links.
 let storyFileList = null;
 function storyFiles() {
   if (storyFileList) return storyFileList;
@@ -494,13 +520,7 @@ function storyFiles() {
         );
         return [];
       }
-      const titleMatch = content.match(/title:\s*['"]([^'"]+)['"]/);
-      return [
-        {
-          name: path.basename(file).toLowerCase(),
-          title: titleMatch ? titleMatch[1] : null,
-        },
-      ];
+      return [{name: path.basename(file).toLowerCase(), ...storyFile(content)}];
     });
   return storyFileList;
 }
@@ -515,8 +535,20 @@ const UNPREFIXED_STORY_PACKAGES = {charts: 'chart'};
 // matches count, so a Charts component gets its Charts page and not a Lab
 // page with the same file name. A Charts story file in the Charts namespace
 // can also omit the Chart prefix (Tooltip.stories.tsx documents
-// ChartTooltip).
+// ChartTooltip). Each component's matches are found once: its stats and its
+// report row both read them.
+const componentStoryFileCache = new Map();
 function componentStoryFiles(pkg, componentName) {
+  const cacheKey = `${pkg.name}\0${componentName}`;
+  if (!componentStoryFileCache.has(cacheKey))
+    componentStoryFileCache.set(
+      cacheKey,
+      matchComponentStoryFiles(pkg, componentName),
+    );
+  return componentStoryFileCache.get(cacheKey);
+}
+
+function matchComponentStoryFiles(pkg, componentName) {
   const searchNames = [
     componentName,
     ...getExports(pkg, componentName)
@@ -564,6 +596,16 @@ function hasStories(pkg, componentName) {
 function getStoryTitle(pkg, componentName) {
   return (
     componentStoryFiles(pkg, componentName).find(file => file.title)?.title ??
+    null
+  );
+}
+
+// The Storybook page of a component's best-matching titled story file, as a
+// path under Storybook's `?path=/`: its docs page (`docs/core-button--docs`),
+// or its first story when it has no docs page.
+function getStoryPage(pkg, componentName) {
+  return (
+    componentStoryFiles(pkg, componentName).find(file => file.title)?.page ??
     null
   );
 }
@@ -839,6 +881,7 @@ function getComponentStats(pkg, componentName) {
     hasTests: hasTests(pkg, componentName),
     hasStories: hasStories(pkg, componentName),
     storyTitle: getStoryTitle(pkg, componentName),
+    storyPage: getStoryPage(pkg, componentName),
     linesOfCode: loc.totalLOC,
     fileCount: loc.fileCount,
     complexity: complexity.score,
@@ -1043,6 +1086,22 @@ function analyze() {
   }
   const componentSizes = measureSizes(targets);
 
+  // The Storybook page of each component sized (its folder changed or its
+  // bundle reaches a changed module), and of each new or modified one. A row
+  // the touched-components report adds for an owner outside these has none.
+  const storyPages = {};
+  for (const key of new Set([
+    ...Object.keys(componentSizes),
+    ...newComponentOwners,
+    ...modifiedComponentOwners,
+  ])) {
+    const slash = key.indexOf('/');
+    const pkg = PACKAGES.find(
+      candidate => candidate.packageName === key.slice(0, slash),
+    );
+    if (pkg) storyPages[key] = getStoryPage(pkg, key.slice(slash + 1));
+  }
+
   // Every changed module, inside a component folder or not (a shared hook,
   // the animator, a family folder), adds the components whose head bundle
   // reaches it as reverse dependents: visual and RTL audits run them, PR
@@ -1124,6 +1183,7 @@ function analyze() {
     forceFullComponentAudits: forceFull || unreachedSources.length > 0,
     newExports,
     componentStats,
+    storyPages,
     changedPackages: [...changedPackages],
     changedStableThemes,
     // Records whether the file list is exact (three-dot) or approximate

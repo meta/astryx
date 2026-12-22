@@ -13,9 +13,11 @@
 #   login also held to its five oldest pull requests and forty runs a day.
 # - An engineering owner (.github/ENGOWNERS, read from the base commit), a
 #   re-run someone starts (merge-guard's pre-merge restart) and a bot are
-#   exempt; a lookup that fails runs the suite. The review-pass run, which
-#   ci-review-pass.yml starts with the workflow token, is held like a first
-#   run.
+#   exempt; a lookup that fails runs the suite. So is a head an engineering
+#   or design owner approved: every owner review can run full CI. A pull
+#   request from this repository reads the design owners from the repository
+#   variable, and a fork reads .github/DESIGNOWNERS on its base branch. A
+#   re-run the workflow token starts is held like a first run.
 # - So is a pull request labelled `release-critical` (spec:AST-030 DEC-30),
 #   the label last applied by someone with write access, as the `ci:run-*`
 #   labels count (run-labels.cjs); a lookup that fails does not count it. A
@@ -26,6 +28,13 @@
 
 name: Heavy-suite caps
 description: Holds a run's heavy suites when its pull request's author is over a limit.
+inputs:
+  eng-owners:
+    description: The engineering-owner variable the heavy turn reads (vars.ENGOWNERS).
+    default: ''
+  design-owners:
+    description: The design-owner variable the heavy turn reads (vars.DESIGNOWNERS).
+    default: ''
 outputs:
   held:
     description: "'true' when a limit holds the heavy suites."
@@ -41,6 +50,10 @@ runs:
       uses: actions/github-script@v9
       env:
         RUN_LABELS_MODULE: ${{ github.action_path }}/../../scripts/run-labels.cjs
+        REVIEW_DECISION_MODULE: ${{ github.action_path }}/../../scripts/review-signal-decision.cjs
+        HEAVY_TURN_MODULE: ${{ github.action_path }}/../../scripts/lib/heavy-turn.mjs
+        ENG_OWNERS: ${{ inputs.eng-owners }}
+        DESIGN_OWNERS: ${{ inputs.design-owners }}
       with:
         retries: 3
         script: |
@@ -92,10 +105,10 @@ runs:
               const nodes = await openPullRequests();
               const older = list => list.filter(p => p.number < pr.number).length;
               if (older(nodes.filter(p => mine(p.headRefName))) >= OLDEST) {
-                return `Queued behind your ${OLDEST} oldest PRs: runs at a review-pass run once it is among them, or at the pre-merge re-run.`;
+                return `Queued behind your ${OLDEST} oldest PRs: runs at a push once it is among them, at an engineering or design owner's approval within six hours of this run, or at the pre-merge re-run.`;
               }
               if (shared && older(nodes) >= 5) {
-                return "Queued behind the shared login's 5 oldest PRs: runs at a review-pass run once it is among them, or at the pre-merge re-run.";
+                return "Queued behind the shared login's 5 oldest PRs: runs at a push once it is among them, at an engineering or design owner's approval within six hours of this run, or at the pre-merge re-run.";
               }
             },
             // A heavy run is a run on one of those pull requests whose heavy job
@@ -130,7 +143,7 @@ runs:
                 }
               }
               if (laneHeavy >= DAILY || (shared && loginHeavy >= 40)) {
-                return 'Daily heavy-run cap reached: runs at a review-pass run after the cap resets, or at the pre-merge re-run.';
+                return "Daily heavy-run cap reached: runs at a push after the cap resets, at an engineering or design owner's approval within six hours of this run, or at the pre-merge re-run.";
               }
             },
           ];
@@ -147,6 +160,43 @@ runs:
               .flatMap(line => line.match(/@[\w-]+/g) ?? [])
               .map(handle => handle.slice(1).toLowerCase());
             if (owners.includes(login.toLowerCase())) return;
+
+            // An engineering or design owner's approval of this exact head runs
+            // its heavy suites whatever the caps say: every owner review can
+            // run full CI. The review decision's own reader decides it: each
+            // reviewer's latest verdict, submitted after the head was pushed.
+            // The owners are the heavy turn's own (heavy-turn.mjs): the
+            // repository variables, or the checked-in rosters on the base
+            // branch for a fork's run, so the caps count the approval the
+            // heavy turn counted. A lookup that fails grants nothing, and the
+            // caps apply.
+            try {
+              const {pathToFileURL} = await import('node:url');
+              const decision = await import(pathToFileURL(process.env.REVIEW_DECISION_MODULE).href);
+              const turn = await import(pathToFileURL(process.env.HEAVY_TURN_MODULE).href);
+              const fork = turn.isForkPull(pr, context.repo.owner, context.repo.repo);
+              const roster = path => turn.baseRoster({github, ...context.repo, ref: pr.base.ref, path});
+              const approvers = turn.ownerHandles(fork ? await roster('.github/ENGOWNERS') : process.env.ENG_OWNERS);
+              const designOwners = turn.ownerHandles(fork ? await roster('.github/DESIGNOWNERS') : process.env.DESIGN_OWNERS);
+              const reviews = (
+                await github.paginate(github.rest.pulls.listReviews, {
+                  ...context.repo, pull_number: pr.number, per_page: 100,
+                })
+              ).filter(review => review.user?.login?.toLowerCase() !== login.toLowerCase());
+              const approvals = decision.resolveReviewApprovals({
+                reviews,
+                headSha: pr.head?.sha,
+                headPushedAt: await decision.readHeadPushedAt({github, ...context.repo, sha: pr.head?.sha}),
+                engOwners: approvers,
+                designOwners,
+              });
+              if (approvals.codeApprovedBy === 'owner' || approvals.designApproved) {
+                core.info('An engineering or design owner approved this head: the per-author caps do not hold it.');
+                return;
+              }
+            } catch (error) {
+              core.info(`Could not read the owners' reviews of this head (${error.message}); the per-author caps apply.`);
+            }
 
             for (const limit of limits) {
               const held = await limit();

@@ -36,6 +36,7 @@ import {
 import {plainText, type InlineNode} from './inline';
 import type {BlockNode, ListItem, TableAlign} from './parse';
 import {untrustedImageSource} from '../../../platform/src/network/untrusted';
+import {screenReaderElementProps} from '../../internal/screenReaderElement';
 
 export interface MarkdownRenderOptions {
   readonly density: 'default' | 'compact';
@@ -233,7 +234,7 @@ function MarkdownImage({
         }
       }}
       onError={() => setFailed(true)}
-      accessible={label !== ''}
+      {...screenReaderElementProps(label !== '')}
       {...(label !== ''
         ? {accessibilityRole: 'image' as const, accessibilityLabel: label}
         : null)}
@@ -349,7 +350,7 @@ function ListMarker({
     return (
       <View style={s.marker}>
         <View
-          accessible
+          {...screenReaderElementProps()}
           accessibilityRole="checkbox"
           accessibilityState={{checked, disabled: true}}>
           <CheckboxIndicator

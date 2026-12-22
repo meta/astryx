@@ -135,7 +135,7 @@ const styles = stylex.create({
   },
   // Disabled: dimmed, with pointer events left on so a press can focus the
   // segment that holds the Tab stop and a reason tooltip can open on hover.
-  // Selection is blocked by the isDisabled guards (spec:AST-085 FR1, FR2).
+  // Selection is blocked by the isDisabled guards.
   disabled: {
     opacity: 0.5,
   },

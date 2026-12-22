@@ -14,8 +14,11 @@
  *   (`animatesLayout`), a real morph inside the group. The bottom accessory sits above the bar otherwise. Android:
  *   Material 3's navigation bar (equal tabs, the selected glyph in a neutral active indicator) with the accessory as a
  *   floating action button; `minimize` slides the bar away as the content scrolls down and back on the way up (native
- *   driver). A tab list named by `label`: tabs with the selected state, a badge read as the tab's value; on iOS each tab
- *   and the accessory show the large content viewer (the label keeps its size, as the system bar's does).
+ *   driver), settling shown or away when the scroll rests part-way. Out of sight, a part is inert (InertView: no keyboard focus, touch or accessibility tree): the tabs and the
+ *   bottom accessory while hidden or wholly scrolled away, the floating action button while hidden or faded away
+ *   (Reduce Motion); the slide leaves the button's lane on screen. A tab list named by `label`: tabs with the selected
+ *   state, a badge read as the tab's value; on iOS each tab and the accessory show the large content viewer (the label
+ *   keeps its size, as the system bar's does).
  * @position the foot of a screen (`placement="screen"`: laid over its parent's bottom, clear of the home indicator, the
  *   content scrolling under it; a navigator's `tabBar` render prop returns `TabBar.ForNavigation`), or in flow
  *   (`inline`)
@@ -60,7 +63,6 @@ import {
   useGlassPaint,
 } from '../platform/capabilities/GlassSurface';
 import {
-  hideOnScroll,
   useChromeScroll,
   useChromeScrollState,
   useWarnUnfedChromeScroll,
@@ -95,6 +97,8 @@ import {
   useTabBarStyles,
 } from './TabBar.styles';
 import {floatingTabBarFoot} from './internal/foot';
+import {InertView} from '../../platform/src/focus/InertView';
+import {useHideOnScroll} from './internal/hiddenOnScroll';
 import {pressHandler} from '../internal/pressProps';
 import type {TabBarInternalProps} from './internal/dataProps';
 
@@ -227,11 +231,14 @@ function TabBarView({
       isInteraction: false,
     }).start();
   }, [hidden, isVisible, motion.duration, motion.easing]);
-  // Android: hide on scroll (Material 3), the offset's diffClamp on the native driver.
-  const scrolledAway = React.useMemo(
-    () => (!ios && follows ? hideOnScroll(source.scrollY, height) : null),
-    [ios, follows, source.scrollY, height],
+  // Android: hide on scroll (Material 3), the offset's diffClamp on the native driver. A scroll that rests part-way
+  // settles the bar shown or away. JavaScript reads whether the bar is wholly away: it then leaves keyboard focus.
+  const {value: scrolledAway, isAway: isScrolledAway} = useHideOnScroll(
+    !ios && follows ? source : null,
+    height,
+    motion,
   );
+  const tabsInert = !isVisible || isScrolledAway;
   const latest = React.useRef(onHeightChange);
   latest.current = onHeightChange;
   // Over a screen the bar reports its height (foot included; 0 while hidden) to the drawn tabs view around it, which
@@ -706,6 +713,17 @@ function TabBarView({
       </Pressable>
     ) : null;
 
+  // In the root's whole frame, so the button keeps the place it is laid out at from the root's top.
+  const fab =
+    accessoryButton !== null && !ios ? (
+      <InertView
+        inert={!isShown || (motion.reduced && isScrolledAway)}
+        activePointerEvents="box-none"
+        style={StyleSheet.absoluteFill}>
+        {accessoryButton}
+      </InertView>
+    ) : null;
+
   const tabListProps = {
     accessibilityRole: 'tablist' as const,
     accessibilityLabel: label,
@@ -830,12 +848,17 @@ function TabBarView({
         </GlassGroup>
       ) : (
         // Android (never minimizes): the bottom accessory above Material 3's bar; the floating action button is not a
-        // tab: outside the tab list, above its end.
+        // tab: outside the tab list, above its end. Android's focus search ignores a slide or a fade, so what is out of
+        // sight is inert. The slide leaves the button's lane on screen; a hide or Reduce Motion's fade does not.
         <>
-          {extra}
-          {accessoryEdge === 'start' ? accessoryButton : null}
-          {tabs}
-          {accessoryEdge === 'end' ? accessoryButton : null}
+          <InertView inert={tabsInert} activePointerEvents="box-none">
+            {extra}
+          </InertView>
+          {accessoryEdge === 'start' ? fab : null}
+          <InertView inert={tabsInert} activePointerEvents="box-none">
+            {tabs}
+          </InertView>
+          {accessoryEdge === 'end' ? fab : null}
         </>
       )}
     </Animated.View>

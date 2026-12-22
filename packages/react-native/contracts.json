@@ -940,6 +940,10 @@
         "horizontalBefore",
         "horizontalDismissAfter",
         "horizontalDismissBefore",
+        "moveDuration",
+        "moveEasing",
+        "moveSettles",
+        "nearestTieHigher",
         "projectionFactor",
         "projectionMinTravel",
         "reduceMotion",
@@ -951,6 +955,8 @@
         "springDamping",
         "springMass",
         "springStiffness",
+        "stepFlickMinTravel",
+        "stepFlickVelocity",
         "stepPerFling",
         "verticalAfter",
         "verticalBefore",
@@ -964,8 +970,8 @@
         "ios": 1
       },
       "spec": "platform/src/specs/controls/AstryxDragSnapNativeComponent.ts",
-      "specHash": "sha256:853a8561a20bde3111711d1b6c886dafe6b356c0fa6276065d6e495f131cdeb9",
-      "typesHash": "sha256:02cea5f3dc6966db20837ced66ac1760ab283ac832b04a8afc2cd95675aa7263"
+      "specHash": "sha256:b8851fa5d0a6fab80d9fdee37a17e7940a95b8e46237e8f0aea0409eafafec56",
+      "typesHash": "sha256:595af364388d761c8f2fe04bd7bb7341e0004a9f734bbed384e5245723f1c11f"
     },
     "view:AstryxDropZone": {
       "capability": "core",
@@ -1186,6 +1192,27 @@
       "spec": "platform/src/specs/AstryxImageViewNativeComponent.ts",
       "specHash": "sha256:9c8369e3ee0d072c761eb375640e2f4598a719e42438db8bf92d66827a0f57f4",
       "typesHash": "sha256:03a7ea9ac6eadb2a71d85278dc0a52726e43b029f4d1522575353e9ba2884c88"
+    },
+    "view:AstryxInertView": {
+      "capability": "core",
+      "commands": [],
+      "events": [],
+      "host": false,
+      "kind": "view",
+      "name": "AstryxInertView",
+      "platforms": [
+        "android"
+      ],
+      "props": [
+        "inert"
+      ],
+      "revision": 1,
+      "revisions": {
+        "android": 1
+      },
+      "spec": "platform/src/specs/AstryxInertViewNativeComponent.ts",
+      "specHash": "sha256:d0afd5950aff8d6cb0e9b51d7bbc74359eb73b864ea95cf9c705cfe1417fbbef",
+      "typesHash": "sha256:411ba54039bbd752b5a2f91901e892f4fb2505d29494db953323c0fe400fafd2"
     },
     "view:AstryxKeyboardDock": {
       "capability": "core",

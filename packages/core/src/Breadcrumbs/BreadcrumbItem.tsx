@@ -44,6 +44,7 @@ import {
 } from '../theme/tokens.stylex';
 import {BreadcrumbContext, type BreadcrumbsVariant} from './Breadcrumbs';
 import {useLinkComponent} from '../Link/useLinkComponent';
+import {InteractiveHostContext} from '../internal/interactiveHost';
 import type {LinkComponentType} from '../Link/types';
 import {mergeProps, rtlStyles} from '../utils';
 import type {BaseProps} from '../BaseProps';
@@ -392,13 +393,22 @@ export function BreadcrumbItem({
 
   const mergedItemRef = useMergedRefs(ref, liRef);
 
-  const content = (
+  // A crumb that opens a menu, links or runs onClick is a control, so a dot in
+  // its content takes no focus stop of its own. A current crumb's text is not.
+  const isControl =
+    hasMenu || (!isCurrent && (href != null || onClick != null));
+  const crumbContent = (
     <>
       {isRenderable(startIcon) && (
         <span {...stylex.props(itemStyles.icon)}>{startIcon}</span>
       )}
       {children}
     </>
+  );
+  const content = isControl ? (
+    <InteractiveHostContext value={true}>{crumbContent}</InteractiveHostContext>
+  ) : (
+    crumbContent
   );
 
   if (isCurrent) {
@@ -547,8 +557,8 @@ function BreadcrumbMenuTrigger({
   const triggerId = useId();
   const buttonRef = useRef<HTMLButtonElement>(null);
   const isSupporting = variant === 'supporting';
-  // The menu's rows move focus with the last input
-  // (`architecture:interaction-modality` INV1); this menu has no press model
+  // The menu's rows move focus with the last input;
+  // this menu has no press model
   // to activate the tracking they read, so it activates it itself.
   const {ref: modalityRef} = useInteractionModalityTracking();
 
@@ -585,8 +595,8 @@ function BreadcrumbMenuTrigger({
   });
 
   // A press that slides across the menu's items acts on the item it lifts on,
-  // the highlight following the pointer, as DropdownMenu's does
-  // (`family:action-groups` FR1-FR3, FR5); a mouse released outside closes it.
+  // the highlight following the pointer, as DropdownMenu's does;
+  // a mouse released outside closes it.
   const menuPress = useMenuPress({
     menuRef: listRef,
     itemSelector: MENU_ITEM_SELECTOR,
