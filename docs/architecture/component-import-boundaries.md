@@ -123,7 +123,7 @@ one pending load per module, caches a success, and resets after a failure.
   MultiSelector, which share one selector sheet; and the sheet presentations
   of Popover, Tokenizer, and PowerSearch; and the toast viewport, with its
   cards and its swipe, which loads on the first toast or once the page has
-  loaded and the browser is idle (`component:Toast` FR16). In Lab: MediaPlayer's marker popover. These are the long-standing layer surfaces, and the touch sheet that DEC-6's third amendment adds beside the popover Calendar. Every other Core module loads statically, Tooltip and HoverCard code
+  loaded and the browser is idle (`component:Toast` FR16). In Lab: MediaPlayer's marker popover and the Comments history dialog, which loads when a history opens (`spec:AST-145` FR7). These are the long-standing layer surfaces, and the touch sheet that DEC-6's third amendment adds beside the popover Calendar. Every other Core module loads statically, Tooltip and HoverCard code
   included, and so does Text's truncation tooltip path: the truncation
   tooltip of Text and Heading, the cut-text tooltip of Button and
   TableHeaderCell, and Lab's LineClamp (DEC-6). The one exception is

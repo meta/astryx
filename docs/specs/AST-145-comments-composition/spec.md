@@ -3,12 +3,12 @@ schema_version: 4
 template_version: 2
 kind: system-spec
 id: spec:AST-145
-authority: draft
+authority: current
 archive_reason: null
 superseded_by: null
-approved_by: null
-approved_at: null
-phase: proposed
+approved_by: cixzhang
+approved_at: 2026-12-21
+phase: accepted
 owners: [cixzhang]
 affects_architecture:
   [
@@ -53,8 +53,8 @@ prop only for behavior it owns (`architecture:public-component-api/INV33`).
   exports the optional provider `CommentsProvider` (FR4) and the
   parts a product composes into: `CommentActions` (a comment's actions),
   `CommentQuote` (a quoted passage), `CommentEvent` (an activity row),
-  `CommentHistoryVersion` (one edit-history version), `CommentAvatarColumn`,
-  `CommentComposerFooter` and `CommentComposerEmojiButton`. Each part's props
+  `CommentHistoryVersion` (one edit-history version), `CommentAvatarColumn`
+  and `CommentComposerEmojiButton`. Each part's props
   type is `<Part>Props`, and each hook is `use<Name>`, as in Core's `Chat*`
   family (`ChatMessage`, `ChatMessageList`, `ChatComposer`, `ChatLayout`)
   (`architecture:public-component-api` INV2; DEC-1, DEC-9).
@@ -96,8 +96,9 @@ prop only for behavior it owns (`architecture:public-component-api/INV33`).
 - **FR5 — A product piece is a child, not a prop.** A product adds its own
   piece by placing it as a child of the part it belongs to:
   - an emoji picker inside the composer's emoji button
-    (`CommentComposerEmojiButton`), which inserts what the picker returns
-    through `useCommentComposer`;
+    (`CommentComposerEmojiButton`), which the product places in
+    `CommentComposer`'s `footerActions` and which inserts what the picker
+    returns through `useCommentComposer`;
   - a typing line inside `CommentThread`, which reads the typing people from
     `useCommentThread`;
   - an action inside a comment's actions;
@@ -105,7 +106,9 @@ prop only for behavior it owns (`architecture:public-component-api/INV33`).
 
   A part may also take a product's element through a named element prop, such
   as `CommentLayout`'s `composer` and `emptyState`, or `CommentComposer`'s
-  `controls`; a named element prop is not a pass-through (DEC-8). No part takes
+  `controls` and `footerActions`; a named element prop is not a pass-through
+  (DEC-8). `footerActions` places the product's actions in the composer's
+  footer, beside its send button, as `ChatComposer`'s `footerActions` does. No part takes
   a render function, a render override, or a layout number such as a column
   width (`architecture:public-component-api/INV33`), and no part takes a flag
   that switches a built-in piece on, such as `hasEmojiPicker` (DEC-7).
@@ -155,7 +158,7 @@ or stays as follows:
 | Today                                 | Composed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `Comments`                            | `CommentLayout` holding a `CommentList` (FR1)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `hasEmojiPicker`                      | the product's picker as the child of the composer's emoji button (FR5)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `hasEmojiPicker`                      | the product's picker as the child of `CommentComposerEmojiButton`, placed in `CommentComposer`'s `footerActions` (FR5)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `renderBody`                          | the product's body as the child of `Comment`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `renderVersionBody`                   | the product's body as the child of `CommentHistoryVersion`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `renderAnchor`                        | the product's quote, or `CommentQuote`, placed above the comment                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
@@ -265,12 +268,12 @@ addition, so the product composes the piece instead of turning it on.
 ### DEC-8 — A named element prop is not a pass-through
 
 **Reference:** `spec:AST-145/DEC-8`
-**Decider:** Cindy Zhang, 2026-12-10
+**Decider:** Cindy Zhang, 2026-12-10; amended by `cixzhang`, 2026-12-21: `CommentComposer` takes `footerActions`, as `ChatComposer` does.
 
 FR5 and the migration table. A prop that takes the product's element by name,
 such as `emptyState` or `controls`, places that element where the part says;
 it does not replace or render a piece for the part. So `CommentLayout`'s
-`composer` and `emptyState` and `CommentComposer`'s `controls` stay props. Render
+`composer` and `emptyState` and `CommentComposer`'s `controls` and `footerActions` stay props. Render
 functions, render overrides, layout numbers and flags that switch a built-in
 piece on stay barred.
 
