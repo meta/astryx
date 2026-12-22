@@ -307,11 +307,36 @@
       "aliases": []
     },
     {
+      "name": "component-comment",
+      "path": "components/comment",
+      "aliases": []
+    },
+    {
+      "name": "component-comment-composer",
+      "path": "components/comment-composer",
+      "aliases": []
+    },
+    {
+      "name": "component-comment-layout",
+      "path": "components/comment-layout",
+      "aliases": []
+    },
+    {
+      "name": "component-comment-list",
+      "path": "components/comment-list",
+      "aliases": []
+    },
+    {
       "name": "component-comment-pin",
       "path": "components/comment-pin",
       "aliases": [
         "components/lab/comment-pin"
       ]
+    },
+    {
+      "name": "component-comment-thread",
+      "path": "components/comment-thread",
+      "aliases": []
     },
     {
       "name": "component-complex-selector",
