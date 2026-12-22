@@ -173,7 +173,7 @@ const styles = stylex.create({
     alignItems: 'flex-end',
   },
   // A non-modal sheet is in the top layer as a manual popover, so it has no
-  // page z-index (AST-027). Below the Popover API floor, `show()` leaves it
+  // page z-index. Below the Popover API floor, `show()` leaves it
   // in page stacking order as a reduced fallback.
   dialogNonModal: {
     pointerEvents: 'none',
@@ -207,7 +207,7 @@ const styles = stylex.create({
       },
     },
   },
-  // A sheet present on page load dims at once (AST-013 FR13), with the
+  // A sheet present on page load dims at once, with the
   // reduced-motion collapse, so the transition still ends.
   scrimSettled: {
     '::backdrop': {

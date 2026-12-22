@@ -2,10 +2,12 @@
 
 /**
  * @file Every published component package's own component docs against its
- * TypeScript props, with the same comparison `astryx doctor integration
- * components` runs for an integration. Any difference fails: fix the doc, or the props, so they
- * agree. The Chinese tables (`docsZh`) write their own types, so their types
- * are held to the code too.
+ * TypeScript props, with the comparison `astryx doctor integration
+ * components` runs plus its `callbacks` option, which holds a documented
+ * callback prop the package declares to the code's signature (prop-drift.mjs
+ * lists what it leaves out). Any difference fails: fix the doc, or the
+ * props, so they agree. The Chinese tables (`docsZh`) write their own types,
+ * so their types are held to the code too.
  */
 
 import * as fs from 'node:fs';
@@ -72,6 +74,7 @@ function compare(pkg, loadDoc) {
   return comparePropDocs(pkg.pairs, {
     packageDir,
     resolveFrom: [packageDir],
+    callbacks: true,
     ...(loadDoc ? {loadDoc} : {}),
   });
 }
@@ -112,12 +115,19 @@ describe.each(PACKAGES.map(pkg => [pkg.name, pkg]))(
       ).toEqual(unchecked);
       if (pkg.pairs.length > unchecked.length) {
         expect(report.components).toBeGreaterThan(0);
+        expect(report.callbacksChecked).toBeGreaterThan(0);
       }
       expect(
         report.findings.map(
           f => `${f.doc} ${f.component}.${f.prop} ${f.kind}: ${f.message}`,
         ),
         'Fix these docs (or the props) so they agree.',
+      ).toEqual([]);
+      expect(
+        (report.callbackFindings ?? []).map(
+          f => `${f.doc} ${f.component}.${f.prop}: ${f.message}`,
+        ),
+        'Fix these callback types in the docs (or the props) so they agree.',
       ).toEqual([]);
     }, 120_000);
   },
@@ -146,9 +156,10 @@ describe.each(ZH_PACKAGES.map(pkg => [pkg.name, pkg]))(
       });
       expect(report.status).toBe('checked');
       expect(report.components).toBeGreaterThan(0);
-      const wrong = report.findings
-        .filter(f => f.kind === 'type_mismatch')
-        .map(f => `${f.doc} (zh) ${f.component}.${f.prop}: ${f.message}`);
+      const wrong = [
+        ...report.findings.filter(f => f.kind === 'type_mismatch'),
+        ...(report.callbackFindings ?? []),
+      ].map(f => `${f.doc} (zh) ${f.component}.${f.prop}: ${f.message}`);
       expect(wrong, 'Fix these types in the docsZh tables.').toEqual([]);
     }, 120_000);
   },

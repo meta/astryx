@@ -120,7 +120,7 @@ export const docs = {
       name: 'status',
       type: "{type: 'error' | 'warning' | 'success', message?: string}",
       description:
-        'Validation status with optional message. Typing never shows a rejection: a typed number is complete only at commit. When Enter or blur meets text that is not a number, a fraction in an integer-only field, or any number while min is above max, the text stays in the field and the field shows its own error message in place of status. An error status with a message shows instead of that message, and the rejection is still announced and marks the field invalid. A warning or success status, or an error status without a message, never replaces it. A number outside an ordinary range clamps instead.',
+        'Validation status with optional message. Typing never shows a rejection: a typed number is complete only at commit. When Enter or blur meets text that is not a number, a fraction in an integer-only field, or any number while min is above max, the text stays in the field and the field shows its own error message in place of status. An error status with a message shows instead of that message, and the rejection is still announced and marks the field invalid. A warning or success status, or an error status without a message, never replaces it. A number outside an ordinary range clamps instead. Inside an InputGroup, the field\'s own error message shows below the group, as the status of the group, unless the group has an error status with a message or an earlier field of the group already shows its rejection there.',
     },
     {
       name: 'onEntryErrorChange',
@@ -158,7 +158,8 @@ export const docs = {
     {
       name: 'step',
       type: 'number | null',
-      description: 'Step increment for the input.',
+      description:
+        'Step size. ArrowUp and ArrowDown, the wheel and the steppers move one point along a grid of multiples of step that starts at min (at 0 when min is not set, or when the field is integer-only and min is not an integer), so 5 with step 2 goes to 6, and the result stays within min and max. A step that is not a finite positive number, or a fractional step on an integer-only field, counts as 1. From an empty field, up goes to min and down to max, or to 0 when that bound is not set; an integer-only field rounds up from min and down from max, and a step that would leave a fraction there does nothing.',
       default: '1',
     },
     {
@@ -456,7 +457,7 @@ export const docsZh = {
       name: 'status',
       type: "{type: 'error' | 'warning' | 'success', message?: string}",
       description:
-        '带可选消息的验证状态。输入过程中不会显示拒绝：输入的数字只有在提交时才算完整。按 Enter 或失焦时，若文本不是数字、在仅限整数的字段中带有小数，或 min 大于 max 时输入了任何数字，文本会保留在字段中，字段显示自身的错误消息以替代 status。带消息的 error 状态会替代该消息，拒绝仍会被播报并将字段标记为无效。warning 或 success 状态，以及不带消息的 error 状态，不会替代拒绝消息。超出普通范围的数字会被限制到边界值。',
+        '带可选消息的验证状态。输入过程中不会显示拒绝：输入的数字只有在提交时才算完整。按 Enter 或失焦时，若文本不是数字、在仅限整数的字段中带有小数，或 min 大于 max 时输入了任何数字，文本会保留在字段中，字段显示自身的错误消息以替代 status。带消息的 error 状态会替代该消息，拒绝仍会被播报并将字段标记为无效。warning 或 success 状态，以及不带消息的 error 状态，不会替代拒绝消息。超出普通范围的数字会被限制到边界值。在 InputGroup 内，字段自身的错误消息显示在组的下方，作为该组的状态；若该组已有带消息的 error 状态，或组内更靠前的字段已在此显示其拒绝消息，则不显示。',
     },
     {
       name: 'onEntryErrorChange',
@@ -492,7 +493,8 @@ export const docsZh = {
     {
       name: 'step',
       type: 'number | null',
-      description: '输入框的步进增量。',
+      description:
+        '步长。ArrowUp 和 ArrowDown、滚轮和步进按钮沿 step 的倍数网格移动一格，网格从 min 起算（未设置 min，或输入框只接受整数而 min 不是整数时，从 0 起算），因此 step 为 2 时 5 会变为 6，结果始终保持在 min 和 max 之间。不是有限正数的 step，以及只接受整数的输入框上的小数 step，都按 1 计算。输入框为空时，向上变为 min，向下变为 max，未设置该边界时变为 0；只接受整数的输入框从 min 向上取整、从 max 向下取整，会得到小数的步进不起作用。',
       default: '1',
     },
     {
@@ -789,7 +791,7 @@ export const docsDense = {
     startIcon: 'Icon at input start; built-in meaning OK, e.g. \'search\' (`astryx docs icons`), or icon component/element.',
     labelIcon: 'Icon before label text; built-in meaning OK, e.g. \'search\' (`astryx docs icons`), or icon component/element.',
     status:
-      "Validation status w/ optional message; nothing shows while typing; at Enter/blur, unreadable text, a fraction when isIntegerOnly, or any number while min > max stays w/ the field's own error message in place of status, unless status is an error w/ message (still announced + aria-invalid); warning/success never hide it; out-of-range numbers clamp.",
+      "Validation status w/ optional message; nothing shows while typing; at Enter/blur, unreadable text, a fraction when isIntegerOnly, or any number while min > max stays w/ the field's own error message in place of status, unless status is an error w/ message (still announced + aria-invalid); warning/success never hide it; out-of-range numbers clamp. In InputGroup, the own error shows as the group status, unless the group has an error w/ message or an earlier field shows its rejection there.",
     onEntryErrorChange:
       "(error|null) on each typed-rejection change, starting only at Enter/blur: kind 'unreadable'|'fractional' (isIntegerOnly)|'outOfRange' (min > max), text, value (fractional/outOfRange); also on an edit to valid/empty, new value/min/max/isIntegerOnly, disable; never twice for one rejection; null on unmount mid-rejection; word it via an error status w/ message",
     entryErrorBehavior:
@@ -798,7 +800,7 @@ export const docsDense = {
       'How status message is placed: attached overlaps below input; detached floats below w/ spacing; tooltip hides the box and shows it on the status icon.',
     min: 'Minimum value allowed.',
     max: 'Maximum value allowed.',
-    step: 'Step increment.',
+    step: 'Step size: arrows, wheel and steppers move one point on the step grid from min (else 0; also 0 when integer-only with a fractional min): 5 with step 2 goes to 6; stays within min/max. Non-finite or non-positive step, or fractional when integer-only, = 1. Empty field: up to min, down to max, else 0; integer-only rounds up from min, down from max; an integer-only step that would leave a fraction does nothing.',
     formatValue:
       'Formats committed value at rest; plain number (locale decimal separator) is shown while editing.',
     isWheelEnabled:

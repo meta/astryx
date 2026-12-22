@@ -17,17 +17,27 @@ verified_by:
     scripts/check-knowledge.mjs,
   ]
 modules: []
-families: [family:navigation-destinations]
-design_specs: []
+families:
+  [
+    family:navigation-destinations,
+    family:action-groups/FR1,
+    family:action-groups/FR2,
+    family:action-groups/FR3,
+    family:action-groups/FR5,
+  ]
+design_specs: [design:reduced-motion/DR2, design:reduced-motion/DR3]
 architecture:
   [
     architecture:component-theming-surface,
     architecture:interaction-modality,
     architecture:internationalization,
     architecture:public-component-api,
+    architecture:react-component-runtime/INV12,
+    architecture:react-component-runtime/INV16,
   ]
 contributing: []
-system_specs: [spec:AST-017/FR3]
+system_specs:
+  [spec:AST-017/FR3, spec:AST-085/FR2, spec:AST-085/FR1, spec:AST-085/FR5]
 ---
 
 # SideNav component contract

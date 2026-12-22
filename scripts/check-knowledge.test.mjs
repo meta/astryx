@@ -309,6 +309,7 @@ function writeCurrentArchitecture(root) {
     path.join(root, 'docs/architecture/theme-test.md'),
     template
       .replace('id: architecture:<surface>', 'id: architecture:theme-test')
+      .replace('deciding_specs: [spec:AST-000/DEC-0]', 'deciding_specs: []')
       .replace('authority: draft', 'authority: current')
       .replace('approved_by: null', 'approved_by: cixzhang')
       .replace('approved_at: null', 'approved_at: 2026-08-31'),
@@ -1583,6 +1584,272 @@ describe('component delegation ownership', () => {
   it('accepts every authored delegation in the existing records', async () => {
     expect(await validateKnowledgeRoot(repoRoot)).toEqual([]);
   }, 60_000);
+});
+
+describe('claim-scoped references', () => {
+  /** A current system spec that defines FR1 and DEC-1, and nothing else. */
+  function writeClaimSpec(root) {
+    writeSystemSpec(
+      root,
+      'AST-900',
+      systemSpecRecord()
+        .replace(
+          '## Requirements\n\nBody.',
+          '## Requirements\n\n| ID | Requirement |\n| --- | --- |\n| FR1 | The fixture holds. |',
+        )
+        .replace(
+          '## Decision log\n\nBody.',
+          '## Decision log\n\n### DEC-1 — The fixture decision\n\nBody.',
+        ),
+    );
+  }
+
+  function writeCurrentTheme(root, references) {
+    fs.writeFileSync(
+      path.join(root, 'packages/themes/neutral/neutral.spec.md'),
+      themeRecord({
+        authority: 'current',
+        approved_by: 'rubyycheung',
+        approved_at: '2026-08-31',
+        references,
+      }),
+    );
+  }
+
+  function writeCurrentButton(root, overrides) {
+    const directory = path.join(root, 'packages/core/src/Button');
+    fs.mkdirSync(directory, {recursive: true});
+    writeButtonDoc(directory);
+    fs.writeFileSync(
+      recordPath(path.join(directory, 'Button.spec.md')),
+      componentRecord({
+        authority: 'current',
+        approved_by: 'cixzhang',
+        approved_at: '2026-08-31',
+        families: '[]',
+        design_specs: '[]',
+        architecture: '[]',
+        contributing: '[]',
+        ...overrides,
+      }),
+    );
+  }
+
+  it('rejects a system_specs claim the target record does not define', async () => {
+    const root = fixtureRoot();
+    writeClaimSpec(root);
+    writeCurrentButton(root, {system_specs: '[spec:AST-900/INV999]'});
+
+    expect((await validateKnowledgeRoot(root)).join('\n')).toMatch(
+      /system_specs reference spec:AST-900\/INV999 names claim INV999, which spec:AST-900 does not define/,
+    );
+  });
+
+  it('rejects a claim reference whose record does not exist', async () => {
+    const root = fixtureRoot();
+    writeCurrentButton(root, {system_specs: '[spec:AST-999/FR1]'});
+
+    expect((await validateKnowledgeRoot(root)).join('\n')).toMatch(
+      /system_specs reference spec:AST-999\/FR1 does not resolve/,
+    );
+  });
+
+  it('accepts system_specs claims the target record defines', async () => {
+    const root = fixtureRoot();
+    writeClaimSpec(root);
+    writeCurrentButton(root, {
+      system_specs: '[spec:AST-900/FR1, spec:AST-900/DEC-1, spec:AST-900]',
+    });
+
+    expect((await validateKnowledgeRoot(root)).join('\n')).not.toMatch(
+      /spec:AST-900/,
+    );
+  });
+
+  it('rejects a theme reference to a decision the target does not define', async () => {
+    const root = fixtureRoot();
+    writeCurrentArchitecture(root);
+    writeClaimSpec(root);
+    writeCurrentTheme(root, '[architecture:theme-test, spec:AST-900/DEC-9]');
+
+    expect((await validateKnowledgeRoot(root)).join('\n')).toMatch(
+      /references reference spec:AST-900\/DEC-9 names claim DEC-9, which spec:AST-900 does not define/,
+    );
+  });
+
+  it('accepts a theme reference to any claim the target defines', async () => {
+    const root = fixtureRoot();
+    writeCurrentArchitecture(root);
+    writeClaimSpec(root);
+    writeCurrentTheme(
+      root,
+      '[architecture:theme-test, spec:AST-900/FR1, spec:AST-900/DEC-1]',
+    );
+
+    expect(await validateKnowledgeRoot(root)).toEqual([]);
+  });
+
+  it('accepts a module reference to a claim its component defines in its contract table', async () => {
+    const root = fixtureRoot();
+    writeCurrentButton(root, {
+      modules: '[module:Button/useButtonThing]',
+    });
+    const buttonRecord = recordPath(
+      path.join(root, 'packages/core/src/Button/Button.spec.md'),
+    );
+    fs.writeFileSync(
+      buttonRecord,
+      fs
+        .readFileSync(buttonRecord, 'utf8')
+        .replace(
+          '## Behavioral and layout contract\n\nBody.',
+          '## Behavioral and layout contract\n\n| ID | Invariant |\n| --- | --- |\n| FR1 | The button holds. |',
+        )
+        .replace(
+          '## Verification map\n\nBody.',
+          '## Verification map\n\n| Contract | Verification |\n| --- | --- |\n| FR1 | Button.test.tsx |\n| FR7 | Button.test.tsx |',
+        ),
+    );
+    const modulePath = recordPath(
+      path.join(root, 'packages/core/src/Button/useButtonThing.spec.md'),
+    );
+    const module = references =>
+      moduleRecord({
+        authority: 'current',
+        approved_by: 'cixzhang',
+        approved_at: '2026-08-31',
+        references,
+      });
+    fs.writeFileSync(modulePath, module('[component:Button/FR1]'));
+    expect((await validateKnowledgeRoot(root)).join('\n')).not.toMatch(
+      /component:Button\/FR1/,
+    );
+
+    fs.writeFileSync(modulePath, module('[component:Button/FR7]'));
+    expect((await validateKnowledgeRoot(root)).join('\n')).toMatch(
+      /references reference component:Button\/FR7 names claim FR7, which component:Button does not define/,
+    );
+  });
+
+  it('checks deciding_specs claims in a current architecture record', async () => {
+    const root = fixtureRoot();
+    writeClaimSpec(root);
+    writeCurrentArchitecture(root);
+    const recordPath = path.join(root, 'docs/architecture/theme-test.md');
+    const record = fs.readFileSync(recordPath, 'utf8');
+    fs.writeFileSync(
+      recordPath,
+      record.replace(
+        'deciding_specs: []',
+        'deciding_specs: [spec:AST-900/DEC-9]',
+      ),
+    );
+    expect((await validateKnowledgeRoot(root)).join('\n')).toMatch(
+      /deciding_specs reference spec:AST-900\/DEC-9 names claim DEC-9, which spec:AST-900 does not define/,
+    );
+
+    fs.writeFileSync(
+      recordPath,
+      record.replace(
+        'deciding_specs: []',
+        'deciding_specs: [spec:AST-900/DEC-1]',
+      ),
+    );
+    expect(await validateKnowledgeRoot(root)).toEqual([]);
+  });
+
+  it('checks claim references in a current platform record', async () => {
+    const root = fixtureRoot();
+    writeClaimSpec(root);
+    writeCurrentButton(root, {});
+    writeSwiftTest(root);
+    fs.writeFileSync(
+      path.join(root, 'docs/specs/components/Button/Button.swift.spec.md'),
+      platformRecord({
+        authority: 'current',
+        approved_by: 'cixzhang',
+        approved_at: '2026-08-31',
+        families: '[]',
+        design_specs: '[]',
+        architecture: '[]',
+        contributing: '[]',
+        system_specs: '[spec:AST-900/INV999]',
+      }),
+    );
+
+    expect((await validateKnowledgeRoot(root)).join('\n')).toMatch(
+      /Button\.swift\.spec\.md: system_specs reference spec:AST-900\/INV999 names claim INV999, which spec:AST-900 does not define/,
+    );
+  });
+
+  it('reads an entry that is itself a record id as a whole-record reference', async () => {
+    const root = fixtureRoot();
+    writeCurrentArchitecture(root);
+    const template = fs.readFileSync(
+      path.join(root, 'docs/architecture/theme-test.md'),
+      'utf8',
+    );
+    fs.writeFileSync(
+      path.join(root, 'docs/architecture/theme-test-v2.md'),
+      template.replace(
+        'id: architecture:theme-test',
+        'id: architecture:theme-test/V2',
+      ),
+    );
+    writeCurrentTheme(
+      root,
+      '[architecture:theme-test, architecture:theme-test/V2]',
+    );
+
+    expect((await validateKnowledgeRoot(root)).join('\n')).not.toMatch(
+      /theme-test\/V2/,
+    );
+  });
+
+  it('checks a bare deciding_specs entry as a one-entry list', async () => {
+    const root = fixtureRoot();
+    writeClaimSpec(root);
+    writeCurrentArchitecture(root);
+    const recordPath = path.join(root, 'docs/architecture/theme-test.md');
+    fs.writeFileSync(
+      recordPath,
+      fs
+        .readFileSync(recordPath, 'utf8')
+        .replace('deciding_specs: []', 'deciding_specs: spec:AST-900/DEC-9'),
+    );
+
+    expect((await validateKnowledgeRoot(root)).join('\n')).toMatch(
+      /deciding_specs reference spec:AST-900\/DEC-9 names claim DEC-9, which spec:AST-900 does not define/,
+    );
+  });
+
+  it('checks claims in a system spec affects_architecture list', async () => {
+    const root = fixtureRoot();
+    writeCurrentArchitecture(root);
+    writeSystemSpec(
+      root,
+      'AST-901',
+      systemSpecRecord({
+        id: 'spec:AST-901',
+        affects_architecture: '[architecture:theme-test/INV999]',
+      }),
+    );
+
+    expect((await validateKnowledgeRoot(root)).join('\n')).toMatch(
+      /affects_architecture reference architecture:theme-test\/INV999 names claim INV999, which architecture:theme-test does not define/,
+    );
+  });
+
+  it('does not check claim references in draft records', async () => {
+    const root = fixtureRoot();
+    writeClaimSpec(root);
+    fs.writeFileSync(
+      path.join(root, 'packages/themes/neutral/neutral.spec.md'),
+      themeRecord({references: '[spec:AST-900/INV999]'}),
+    );
+
+    expect(await validateKnowledgeRoot(root)).toEqual([]);
+  });
 });
 
 describe('knowledge validation', () => {

@@ -34,11 +34,12 @@ import {
   checkVersionAlignment,
   checkCoreInstalled,
   checkCoreStylesheets,
+  checkPageColorScheme,
   checkPackageManager,
   checkComputerIntegrationsAvailable,
   checkComputerIntegrations,
 } from './doctor.mjs';
-import {installCommandFor} from './_adapter.mjs';
+import {installCommandFor, isLightColorLiteral} from './_adapter.mjs';
 import {formatCliCommand} from '../../foundation/env/package-manager.mjs';
 import {Project} from '../../foundation/config/project.mjs';
 import {REPO_ROOT} from '../../test-utils/repo-root.mjs';
@@ -489,6 +490,672 @@ describe("the check that the app loads Core's component styles", () => {
 
   it('is left out when Core is not installed', () => {
     expect(checkCoreStylesheets({...ctx(app({})), coreDir: null})).toBeNull();
+  });
+});
+
+describe("the check that the page's color scheme matches the app's colors", () => {
+  const ctx = (/** @type {string} */ cwd) => ({
+    cwd,
+    nodeVersion: '',
+    coreDir: path.join(cwd, 'node_modules', '@astryxdesign', 'core'),
+    configPath: null,
+  });
+  const IMPORTS =
+    "@import 'tailwindcss';\n@import '@astryxdesign/core/reset.css';\n@import '@astryxdesign/core/astryx.css';\n";
+  const app = (/** @type {Record<string, string>} */ files) =>
+    mkProject({
+      'package.json': JSON.stringify({
+        name: 'app',
+        dependencies: {'@astryxdesign/core': '0.7.22'},
+      }),
+      'src/App.tsx':
+        'import {Button} from \'@astryxdesign/core/Button\';\nexport default () => <Button label="Hi" />;\n',
+      ...files,
+    });
+  const check = (/** @type {Record<string, string>} */ files) =>
+    checkPageColorScheme(ctx(app(files)));
+
+  it('passes an app that paints only with Astryx tokens', () => {
+    expect(
+      check({
+        'src/index.css': `${IMPORTS}body { background: var(--color-background-body); }\n`,
+      }),
+    ).toMatchObject({
+      id: 'page-color-scheme',
+      status: 'pass',
+      message: expect.stringContaining('paint no fixed light colors'),
+    });
+  });
+
+  it('warns an app with fixed light colors, naming the place and the light pin', () => {
+    expect(
+      check({
+        'src/index.css': `${IMPORTS}:root {\n  --surface: #ffffff;\n}\n`,
+      }),
+    ).toMatchObject({
+      status: 'warn',
+      message: expect.stringContaining(
+        `fixed light colors (${path.join('src', 'index.css')}:5)`,
+      ),
+      fix: expect.stringContaining(
+        ':where(html:not([data-theme])) { color-scheme: light; }',
+      ),
+    });
+    expect(
+      check({
+        'src/index.css': `${IMPORTS}body { background: rgb(250 250 250); }\n`,
+      })?.status,
+    ).toBe('warn');
+  });
+
+  it('reads a color-mix() whole and named colors in any case', () => {
+    const app = (/** @type {string} */ css) =>
+      check({'src/index.css': `${IMPORTS}${css}`})?.status;
+    expect(
+      app(
+        '.row:hover { background: color-mix(in srgb, white 10%, transparent); }\n',
+      ),
+    ).toBe('pass');
+    expect(app('body { background: White; }\n')).toBe('warn');
+    expect(
+      app(':root { --surface: color-mix(in srgb, white 95%, black); }\n'),
+    ).toBe('warn');
+  });
+
+  it('does not count a variable, a URL or a translucent color as a light surface', () => {
+    expect(
+      check({
+        'src/index.css': `${IMPORTS}body { background: var(--color-white) url(/img/white-bg.png); }\n.card { background: rgba(255, 255, 255, 0.1); }\n:root { --veil: #ffffff1a; }\n`,
+      })?.message,
+    ).toContain('paint no fixed light colors');
+  });
+
+  it('warns an app whose colors switch on a dark class, with the class rule to add', () => {
+    for (const css of [
+      ':root { --surface: #fff; }\n.dark { --surface: #111; }\n',
+      '@custom-variant dark (&:where(.dark, .dark *));\n',
+      "[data-theme='dark'] { --surface: #111; }\n",
+    ]) {
+      expect(check({'src/index.css': `${IMPORTS}${css}`})).toMatchObject({
+        status: 'warn',
+        message: expect.stringContaining('switch on a dark class'),
+        fix: expect.stringContaining(
+          "} .dark { color-scheme: dark; }` after the imports, using the app's own dark class on <html>",
+        ),
+      });
+    }
+    expect(
+      check({
+        'src/index.css': `${IMPORTS}:root { --surface: #fff; }\n.dark { --surface: #111; }\n`,
+      })?.message,
+    ).toContain(`switch on a dark class (${path.join('src', 'index.css')}:5)`);
+  });
+
+  it('warns a dark class even when some colors follow the OS', () => {
+    expect(
+      check({
+        'src/index.css': `${IMPORTS}:root { --accent: light-dark(#06c, #6af); }\n.dark { --surface: #111; }\n`,
+      })?.message,
+    ).toContain('switch on a dark class');
+  });
+
+  it("follows the app's imports into another package's stylesheet, but not Astryx's or Tailwind's", () => {
+    const kit = {
+      'node_modules/ui-kit/package.json': JSON.stringify({
+        name: 'ui-kit',
+        exports: {'./styles': './src/index.css'},
+      }),
+      'node_modules/ui-kit/src/index.css': "@import './tokens.css';\n",
+      'node_modules/ui-kit/src/tokens.css':
+        '@layer base {\n  :root {\n    --background: oklch(1 0 0);\n  }\n}\n',
+    };
+    expect(
+      check({...kit, 'src/index.css': `${IMPORTS}@import 'ui-kit/styles';\n`}),
+    ).toMatchObject({
+      status: 'warn',
+      message: expect.stringContaining('(ui-kit/src/tokens.css:3)'),
+    });
+    expect(
+      check({
+        'node_modules/tailwindcss/package.json': JSON.stringify({
+          name: 'tailwindcss',
+          exports: {'.': {style: './index.css'}, './index.css': './index.css'},
+        }),
+        'node_modules/tailwindcss/index.css':
+          ':root { --color-white: #fff; }\n',
+        'node_modules/@astryxdesign/theme-neutral/theme.css':
+          '@media (prefers-color-scheme: dark) { :root { --x: 1px; } }\n',
+        'src/index.css': `${IMPORTS}@import 'tailwindcss/index.css';\n@import '@astryxdesign/theme-neutral/theme.css';\n`,
+      })?.message,
+    ).toContain('paint no fixed light colors');
+  });
+
+  it.each([
+    [
+      'a color-scheme of its own',
+      ':root { --surface: #fff; color-scheme: light; }\n',
+    ],
+    [
+      'the light pin that leaves a forced Theme mode alone',
+      ':root { --surface: #fff; }\n:where(html:not([data-theme])) { color-scheme: light; }\n',
+    ],
+    [
+      'a root pin outside its dark class',
+      ':root { --surface: #fff; }\n:root:not(.dark) { color-scheme: light; }\n.dark { --surface: #111; }\n',
+    ],
+  ])('passes an app with %s', (_, css) => {
+    expect(check({'src/index.css': `${IMPORTS}${css}`})).toMatchObject({
+      status: 'pass',
+      message: expect.stringContaining("sets the page's color-scheme"),
+    });
+  });
+
+  it.each([
+    [
+      'a prefers-color-scheme rule',
+      ':root { --surface: #fff; }\n@media (prefers-color-scheme: dark) { :root { --surface: #111; } }\n',
+    ],
+    [
+      'light-dark() colors',
+      ':root { --surface: light-dark(#fff, #111); }\nbody { background: #fff; }\n',
+    ],
+  ])('passes an app whose colors follow the OS with %s', (_, css) => {
+    expect(check({'src/index.css': `${IMPORTS}${css}`})?.message).toContain(
+      'follow it too',
+    );
+  });
+
+  it('passes an app whose markup sets the scheme, with an outermost Theme mode or <html data-theme>', () => {
+    const css = {'src/index.css': `${IMPORTS}:root { --surface: #fff; }\n`};
+    for (const mode of ['"light"', "{'dark'}", '{resolvedTheme}']) {
+      expect(
+        check({
+          ...css,
+          'src/Root.tsx': `import {Theme as AstryxTheme} from '@astryxdesign/core/theme';\nexport default ({children, resolvedTheme}) => <html><body><AstryxTheme mode=${mode}>{children}</AstryxTheme></body></html>;\n`,
+        }),
+      ).toMatchObject({
+        status: 'pass',
+        message: expect.stringContaining('Root.tsx sets the page'),
+      });
+    }
+    expect(
+      check({
+        ...css,
+        'src/main.tsx':
+          "import {createRoot} from 'react-dom/client';\nimport {Theme} from '@astryxdesign/core';\ncreateRoot(el).render(<Theme mode=\"system\"><App /></Theme>);\n",
+      })?.status,
+    ).toBe('warn');
+    expect(
+      check({
+        ...css,
+        'src/main.tsx':
+          "import {createRoot} from 'react-dom/client';\nimport {Theme} from '@astryxdesign/core';\ncreateRoot(el).render(<Theme mode=\"light\"><App /></Theme>);\n",
+      })?.status,
+    ).toBe('pass');
+    expect(
+      check({
+        ...css,
+        'app/layout.tsx':
+          'export default ({children}) => <html lang="en" data-theme="light"><body>{children}</body></html>;\n',
+      })?.status,
+    ).toBe('pass');
+    expect(
+      check({
+        ...css,
+        'app/providers.tsx':
+          "'use client';\nimport {Theme} from '@astryxdesign/core';\nexport function Providers({children}) {\n  return <Theme mode=\"light\">{children}</Theme>;\n}\n",
+      })?.status,
+    ).toBe('pass');
+  });
+
+  it("does not count a color-scheme or Theme mode that leaves the page's scheme alone", () => {
+    const css = `${IMPORTS}:root { --surface: #fff; }\n`;
+    const theme = (/** @type {string} */ jsx) =>
+      `import {Theme} from '@astryxdesign/core';\nexport default ({children}) => ${jsx};\n`;
+    for (const files of [
+      {
+        'src/index.css': `${IMPORTS}/* :root { color-scheme: light; } */\n:root { --surface: #fff; }\n`,
+      },
+      {'src/index.css': `${css}.preview { color-scheme: dark; }\n`},
+      {'src/index.css': `${css}body .preview { color-scheme: dark; }\n`},
+      {'src/index.css': `${css}body { color-scheme: light; }\n`},
+      {'src/index.css': `${css}:root { color-scheme: light dark; }\n`},
+      {'src/index.css': `${css}.dark { color-scheme: dark; }\n`},
+      {
+        'src/index.css': css,
+        'src/__fixtures__/pinned.css': ':root { color-scheme: light; }\n',
+      },
+      {
+        'src/index.css': css,
+        'src/__tests__/Root.test.tsx': theme(
+          '<html><body><Theme mode="dark" /></body></html>',
+        ),
+      },
+      {
+        'src/index.css': css,
+        'app/layout.tsx': theme(
+          '<html><body><Theme mode="system"><Theme mode="dark">{children}</Theme></Theme></body></html>',
+        ),
+      },
+      {
+        'src/index.css': css,
+        'app/layout.tsx': theme(
+          '<html><body><Theme mode="auto">{children}</Theme></body></html>',
+        ),
+      },
+      {
+        'src/index.css': css,
+        'app/layout.tsx':
+          'export default ({children}) => <html lang="en" data-theme="system"><body>{children}</body></html>;\n',
+      },
+      {
+        'src/index.css': css,
+        'app/layout.tsx':
+          'export default ({children}) => <html lang="en" data-theme={\'system\'}><body>{children}</body></html>;\n',
+      },
+      {
+        'src/index.css': css,
+        'app/layout.tsx':
+          '// <html data-theme="light">\nexport default ({children}) => <html lang="en"><body>{children}</body></html>;\n',
+      },
+    ]) {
+      expect(check(files)?.status, JSON.stringify(files)).toBe('warn');
+    }
+  });
+
+  it('reads Astro pages for <html data-theme>, and ignores Storybook config', () => {
+    const css = {'src/index.css': `${IMPORTS}:root { --surface: #fff; }\n`};
+    expect(
+      check({
+        ...css,
+        'src/layouts/Layout.astro':
+          '---\n---\n<html lang="en" data-theme="light"><body><slot /></body></html>\n',
+      })?.status,
+    ).toBe('pass');
+    expect(
+      check({
+        ...css,
+        '.storybook/preview.tsx':
+          "import {Theme} from '@astryxdesign/core';\nexport const decorators = [(Story, {globals}) => <Theme mode={globals.theme}><Story /></Theme>];\n",
+      })?.status,
+    ).toBe('warn');
+    expect(
+      check({
+        'src/index.css': `${IMPORTS}body { background: var(--color-background-body); }\n`,
+        '.storybook/preview.css': '.dark { --surface: #111; }\n',
+      })?.status,
+    ).toBe('pass');
+  });
+
+  it("counts a layered pin unless the app orders its layer before Core's reset", () => {
+    const pin =
+      ':root { --surface: #fff; }\n@layer base { :root { color-scheme: light; } }\n';
+    expect(
+      check({
+        'src/index.css': `@layer reset, theme, base, astryx-base, astryx-theme, components, utilities;\n${IMPORTS}${pin}`,
+      })?.status,
+    ).toBe('pass');
+    for (const order of [
+      '@layer base, reset, theme;\n',
+      '',
+      '@layer theme, base;\n',
+    ]) {
+      expect(
+        check({'src/index.css': `${order}${IMPORTS}${pin}`})?.status,
+        order,
+      ).toBe('warn');
+    }
+    expect(
+      check({
+        'src/layers.css': '@layer reset, base;\n',
+        'src/index.css': `${IMPORTS}@import './layers.css';\n${pin}`,
+      })?.status,
+    ).toBe('pass');
+  });
+
+  it('reads a sheet imported with layer() as being in that layer', () => {
+    const files = {
+      'src/index.css': `${IMPORTS}@import './pin.css' layer(base);\n:root { --surface: #fff; }\n`,
+      'src/pin.css': ':root { color-scheme: light; }\n',
+    };
+    expect(check(files)?.status).toBe('warn');
+    expect(
+      check({
+        ...files,
+        'src/index.css': `@layer reset, base;\n${files['src/index.css']}`,
+      })?.status,
+    ).toBe('pass');
+  });
+
+  it('counts next-themes and an inline color-scheme on <html> as setting the scheme', () => {
+    const css = {
+      'src/index.css': `${IMPORTS}:root { --surface: #fff; }\n.dark { --surface: #111; }\n`,
+    };
+    const provider = (/** @type {string} */ props) =>
+      `'use client';\nimport {ThemeProvider} from 'next-themes';\nexport const Providers = ({children}) => <ThemeProvider attribute="class"${props}>{children}</ThemeProvider>;\n`;
+    expect(check({...css, 'app/providers.tsx': provider('')})?.status).toBe(
+      'pass',
+    );
+    expect(
+      check({
+        ...css,
+        'app/providers.tsx': provider(' enableColorScheme={false}'),
+      })?.status,
+    ).toBe('warn');
+    expect(
+      check({
+        ...css,
+        'app/layout.tsx':
+          'export default ({children}) => <html lang="en" style={{colorScheme: \'light\'}}><body>{children}</body></html>;\n',
+      })?.status,
+    ).toBe('pass');
+    expect(
+      check({
+        ...css,
+        'index.html':
+          '<!doctype html>\n<html style="color-scheme: light dark"><body></body></html>\n',
+      })?.status,
+    ).toBe('warn');
+  });
+
+  it('reads an MDX page without its code samples, at any indent', () => {
+    const fenced = (/** @type {string} */ code) =>
+      `# Setup\n\n\`\`\`css\n${code}\n\`\`\`\n`;
+    expect(
+      check({
+        'src/pages/docs.mdx': fenced("import '@astryxdesign/core/reset.css';"),
+        'src/styles/global.css': ':root { --surface: #fff; }\n',
+      }),
+    ).toBeNull();
+    expect(
+      check({
+        'src/pages/docs.mdx':
+          "1. Import the reset:\n\n   ```css\n   import '@astryxdesign/core/reset.css';\n   ```\n",
+        'src/styles/global.css': ':root { --surface: #fff; }\n',
+      }),
+    ).toBeNull();
+    expect(
+      check({
+        'src/pages/docs.mdx':
+          "```npm i @astryxdesign/core``` installs Core.\n\nimport '@astryxdesign/core/reset.css';\n",
+        'src/styles/global.css': ':root { --surface: #fff; }\n',
+      })?.status,
+    ).toBe('warn');
+    for (const page of [
+      "```css\nimport '@astryxdesign/core/reset.css';\n````\n",
+      "```css\nimport '@astryxdesign/core/reset.css';\n",
+      "# Setup\r\n\r\n```css\r\nimport '@astryxdesign/core/reset.css';\r\n```\r\n",
+    ]) {
+      expect(
+        check({
+          'src/pages/docs.mdx': page,
+          'src/styles/global.css': ':root { --surface: #fff; }\n',
+        }),
+        page,
+      ).toBeNull();
+    }
+    expect(
+      check({
+        'src/pages/docs.mdx':
+          "import '@astryxdesign/core/reset.css';\n\n# Docs\n",
+        'src/styles/global.css': ':root { --surface: #fff; }\n',
+      })?.status,
+    ).toBe('warn');
+    expect(
+      check({
+        'src/index.css': `${IMPORTS}:root { --surface: #fff; }\n`,
+        'src/pages/theme.mdx': fenced('<html data-theme="light">'),
+      })?.status,
+    ).toBe('warn');
+  });
+
+  it('checks an Astro app whose layout imports the reset', () => {
+    expect(
+      check({
+        'src/layouts/Layout.astro':
+          "---\nimport '@astryxdesign/core/reset.css';\nimport '../styles/global.css';\n---\n<html lang=\"en\"><body><slot /></body></html>\n",
+        'src/styles/global.css': ':root { --surface: #fff; }\n',
+      }),
+    ).toMatchObject({
+      status: 'warn',
+      message: expect.stringContaining('Layout.astro loads'),
+    });
+  });
+
+  it('does not count a pin under a media query, and turns on only for an app page that loads the reset', () => {
+    expect(
+      check({
+        'src/index.css': `${IMPORTS}:root { --surface: #fff; }\n@media print { :root { color-scheme: light; } }\n`,
+      })?.status,
+    ).toBe('warn');
+    expect(
+      check({
+        '.storybook/preview.tsx':
+          "import '@astryxdesign/core/reset.css';\nexport const parameters = {};\n",
+        'src/index.css': ':root { --surface: #fff; }\n',
+      }),
+    ).toBeNull();
+  });
+
+  it("reads no build output as the app's colors or page", () => {
+    const tokens = {
+      'src/index.css': `${IMPORTS}body { background: var(--color-background-body); }\n`,
+    };
+    for (const built of [
+      'out/_next/static/css/app.css',
+      'storybook-static/assets/iframe.css',
+      '.output/public/_nuxt/app.css',
+      '.vercel/output/static/assets/app.css',
+    ]) {
+      expect(
+        check({...tokens, [built]: '.dark { --surface: #111; }\n'})?.status,
+        built,
+      ).toBe('pass');
+    }
+  });
+
+  it('does not count a root pin that needs a mark the app sets, or read a built theme', () => {
+    expect(
+      check({
+        'src/index.css': `${IMPORTS}:root { --surface: #fff; }\nhtml[data-theme="light"] { color-scheme: light; }\n`,
+      })?.status,
+    ).toBe('warn');
+    const built =
+      '/**\n * @generated by `astryx theme build` — do not edit manually.\n */\n@layer reset, astryx-base, astryx-theme;\nhtml[data-theme="light"] { color-scheme: light; }\nhtml[data-theme="dark"] { color-scheme: dark; }\n';
+    expect(
+      check({
+        'src/theme/brand.css': built,
+        'src/index.css': `${IMPORTS}@import './theme/brand.css';\nbody { background: var(--color-background-body); }\n`,
+      })?.status,
+    ).toBe('pass');
+    expect(
+      check({
+        'src/theme/brand.css': built,
+        'src/index.css': `${IMPORTS}@import './theme/brand.css';\n:root { --surface: #fff; }\n`,
+      })?.status,
+    ).toBe('warn');
+  });
+
+  it('reads root pins with a selector parser, and not in nested rules', () => {
+    const app = (/** @type {string} */ pin) =>
+      check({
+        'src/index.css': `${IMPORTS}:root { --surface: #fff; }\n${pin}\n`,
+      })?.status;
+    for (const pin of [
+      ':root:not(.dark, .dim) { color-scheme: light; }',
+      ':where(html, body) { color-scheme: light; }',
+      ':where(html):not(.dark) { color-scheme: light; }',
+      ':root/* note */:not(.x) { color-scheme: light; }',
+      'html:not([data-x="()"]) { color-scheme: light; }',
+    ]) {
+      expect(app(pin), pin).toBe('pass');
+    }
+    for (const pin of [
+      '.theme { :root { color-scheme: light; } }',
+      'html { &:not(.dark) { color-scheme: light; } }',
+      'html body { color-scheme: light; }',
+    ]) {
+      expect(app(pin), pin).toBe('warn');
+    }
+  });
+
+  it('reads <html> and next-themes from the module tree, so strings never hide them', () => {
+    const css = {
+      'src/index.css': `${IMPORTS}:root { --surface: #fff; }\n.dark { --surface: #111; }\n`,
+    };
+    const layout = (/** @type {string} */ html) =>
+      check({
+        ...css,
+        'app/layout.tsx': `const Upload = () => <input accept="image/*" />;\nexport default ({children}) => ${html};\n{/* the page */}\n`,
+      })?.status;
+    expect(
+      layout(
+        '<html lang="en" data-theme="light"><body>{children}</body></html>',
+      ),
+    ).toBe('pass');
+    expect(
+      layout(
+        '<html lang="en" style={{colorScheme: \'light\'}}><body>{children}</body></html>',
+      ),
+    ).toBe('pass');
+    expect(
+      layout(
+        '<html lang="en" data-theme="system"><body>{children}</body></html>',
+      ),
+    ).toBe('warn');
+    expect(
+      check({
+        ...css,
+        'app/providers.tsx':
+          "'use client';\nimport {ThemeProvider} from 'next-themes';\nconst PUBLIC = ['/docs/*'];\nexport const Providers = ({children}) => <ThemeProvider attribute=\"class\" enableColorScheme={false}>{children}</ThemeProvider>;\n{/* done */}\n",
+      })?.status,
+    ).toBe('warn');
+  });
+
+  it('matches a page data-theme value in lowercase only, as the reset does', () => {
+    const page = (/** @type {string} */ theme) =>
+      check({
+        'src/index.css': `${IMPORTS}:root { --surface: #fff; }\n`,
+        'index.html': `<!doctype html>\n<html lang="en" data-theme="${theme}"><body></body></html>\n`,
+      })?.status;
+    expect(page('light')).toBe('pass');
+    expect(page('Light')).toBe('warn');
+    expect(page('DARK')).toBe('warn');
+  });
+
+  it('reads next-themes and a root Theme in an MDX page that parses as JSX', () => {
+    expect(
+      check({
+        'src/index.css': `${IMPORTS}.dark { --surface: #111; }\n`,
+        'src/pages/providers.mdx':
+          'import {ThemeProvider} from \'next-themes\';\n\n<ThemeProvider attribute="class">Hi</ThemeProvider>\n',
+      })?.status,
+    ).toBe('pass');
+    expect(
+      check({
+        'src/index.css': `${IMPORTS}:root { --surface: #fff; }\n`,
+        'src/pages/page.mdx':
+          'import {Theme} from \'@astryxdesign/core\';\n\n<Theme mode="light">Hi</Theme>\n',
+      })?.status,
+    ).toBe('pass');
+  });
+
+  it("skips Tailwind's and Astryx's stylesheets imported by a path", () => {
+    expect(
+      check({
+        'node_modules/tailwindcss/index.css':
+          ':root { --color-white: #fff; }\n',
+        'src/index.css': `${IMPORTS}@import '../node_modules/tailwindcss/index.css';\nbody { background: var(--color-background-body); }\n`,
+      })?.status,
+    ).toBe('pass');
+  });
+
+  it('does not count a pin in a sheet imported under a media query', () => {
+    const files = {
+      'src/print.css': ':root { color-scheme: light; }\n',
+      'src/index.css': `${IMPORTS}@import './print.css' print;\n:root { --surface: #fff; }\n`,
+    };
+    expect(check(files)?.status).toBe('warn');
+    expect(
+      check({
+        ...files,
+        'src/index.css': `${IMPORTS}@import './print.css' layer(base) supports(display: grid);\n@layer reset, base;\n:root { --surface: #fff; }\n`,
+      })?.status,
+    ).toBe('pass');
+  });
+
+  it("reads no test, story or fixture stylesheet as the app's colors", () => {
+    expect(
+      check({
+        'src/index.css': `${IMPORTS}body { background: var(--color-background-body); }\n`,
+        'src/stories/Card.css': '.dark .card { background: #fff; }\n',
+      })?.status,
+    ).toBe('pass');
+  });
+
+  it('checks a page that links the reset from a package CDN', () => {
+    expect(
+      check({
+        'index.html':
+          '<!doctype html>\n<html><head><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@astryxdesign/core@0.7.22/src/reset.css"></head><body></body></html>\n',
+        'src/index.css': ':root { --surface: #fff; }\n',
+      }),
+    ).toMatchObject({
+      status: 'warn',
+      message: expect.stringContaining('index.html loads'),
+    });
+  });
+
+  it('is left out when the app does not load the reset, or Core is not installed', () => {
+    expect(
+      check({
+        'src/index.css':
+          "@import '@astryxdesign/core/astryx.css';\n:root { --surface: #fff; }\n",
+      }),
+    ).toBeNull();
+    expect(
+      checkPageColorScheme({
+        ...ctx(
+          app({'src/index.css': `${IMPORTS}:root { --surface: #fff; }\n`}),
+        ),
+        coreDir: null,
+      }),
+    ).toBeNull();
+  });
+
+  it('reads light colors in every supported notation', () => {
+    for (const light of [
+      'white',
+      '#fff',
+      '#fafafaff',
+      'rgb(255 255 255)',
+      'rgba(250, 250, 250, 1)',
+      'hsl(0 0% 98%)',
+      'oklch(0.97 0 0)',
+      'oklab(95% 0 0)',
+      'lab(96 0 0)',
+      'lch(98% 0 0)',
+      'whitesmoke',
+      'hwb(0 98% 0%)',
+      'color(srgb 1 1 1)',
+    ]) {
+      expect(isLightColorLiteral(light), light).toBe(true);
+    }
+    for (const other of [
+      '#111',
+      '#c2410c',
+      'rgb(0 0 0)',
+      'hsl(220 90% 40%)',
+      'oklch(0.2 0 0)',
+      'var(--x)',
+      'transparent',
+      'red',
+      'rgba(255, 255, 255, 0.1)',
+      '#ffffff00',
+      'oklch(1 0 0 / 0.5)',
+    ]) {
+      expect(isLightColorLiteral(other), other).toBe(false);
+    }
   });
 });
 

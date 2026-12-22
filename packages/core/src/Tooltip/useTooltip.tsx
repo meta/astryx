@@ -4,10 +4,12 @@
 
 /**
  * @file useTooltip.tsx
- * @input Uses useLayer, useTouchTriggerInternal, React hooks; the ids and
- *   the interaction the trigger part (tooltipTrigger) recorded
+ * @input Uses useLayer, useTouchTriggerInternal, the hover recognizer, React
+ *   hooks; the ids and the interaction the trigger part (tooltipTrigger)
+ *   recorded
  * @output Exports the tooltip option and return types, and `TooltipLayerHost`,
- *   which mounts a tooltip's layer and its hover/focus/tap behavior
+ *   which mounts a tooltip's layer, its hover/focus/tap behavior, and
+ *   imperative show() and hide() for an app-built toggle trigger
  * @position Layer module; builds on useLayer for tooltip behavior. It loads
  *   on demand: `tooltipTrigger`'s `useTooltip` imports it at the tooltip's
  *   first intent or open request
@@ -42,6 +44,7 @@ import {createTriggerFocusGate, isFocusOnTrigger} from '../utils/triggerFocus';
 import {getInteractionModality} from '../utils/interactionModality';
 import {NON_TEXT_INPUT_TYPES} from '../keyboard/keyboardHeight';
 import * as stylex from '@stylexjs/stylex';
+import type {SizeValue} from '../utils/types';
 import {
   noInvoker,
   useLayerInternal,
@@ -54,6 +57,7 @@ import {
   type LayerTouchTrigger,
 } from '../Layer/useTouchTrigger';
 import {useAnnounceRenderedText} from '../hooks/useAnnounceRenderedText';
+import {HoverGestureRecognizer, type HoverIntent} from './hoverIntent';
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import {layerAnimations} from '../Layer/layerAnimations.stylex';
 import {registerLayerSurface} from '../Layer/layerSurfacePress';
@@ -90,6 +94,52 @@ function isTextField(element: HTMLElement): boolean {
  * the tooltip surface without the tooltip disappearing (WCAG 1.4.13 hoverable).
  */
 const HOVER_BRIDGE_DELAY = 100;
+
+/** The hover timing of one tooltip; the tooltips in a document share a group. */
+function tooltipHoverIntent(delay: number, hideDelay: number): HoverIntent {
+  return {
+    enterMs: delay,
+    exitMs: hideDelay > 0 ? hideDelay : HOVER_BRIDGE_DELAY,
+    group: 'tooltip',
+  };
+}
+
+const dynamicStyles = stylex.create({
+  contentMaxWidth: (maxWidth: string) => ({maxWidth}),
+});
+
+/** An unsigned number and letters, such as `24rem`: no sign, exponent or function. */
+const PLAIN_LENGTH = /^(?:\d+\.?\d*|\.\d+)[a-z]+$/i;
+
+/**
+ * Resolves `maxWidth` to a CSS length, or `null` to keep the default cap.
+ * Only a plain positive length is used. A browser drops a `max-width` it
+ * rejects. A percentage, a keyword or a function can resolve to no cap. Then
+ * the surface grows to the page width. Engines without
+ * `CSS.supports`, such as jsdom, skip the unit check. The layer content never
+ * renders on the server.
+ */
+function resolveMaxWidth(maxWidth: SizeValue | undefined): string | null {
+  if (typeof maxWidth === 'number') {
+    return Number.isFinite(maxWidth) && maxWidth > 0 ? `${maxWidth}px` : null;
+  }
+  if (maxWidth == null) {
+    return null;
+  }
+  const value = maxWidth.trim();
+  const leadingNumber = Number.parseFloat(value);
+  if (
+    !PLAIN_LENGTH.test(value) ||
+    !(Number.isFinite(leadingNumber) && leadingNumber > 0)
+  ) {
+    return null;
+  }
+  const canParse =
+    typeof CSS === 'undefined' ||
+    typeof CSS.supports !== 'function' ||
+    CSS.supports('max-width', value);
+  return canParse ? value : null;
+}
 
 const styles = stylex.create({
   // The same inverted surface Toast paints, so the two match in every theme.
@@ -138,7 +188,9 @@ export interface TooltipOptions {
   alignment?: LayerAlignment;
 
   /**
-   * Delay before showing on hover (ms)
+   * Delay before showing on hover (ms). While a tooltip that a hover opened is
+   * still open, and keyboard focus has not reached its trigger since, moving
+   * the pointer to this trigger in the same document shows at once.
    * @default 200
    */
   delay?: number;
@@ -199,6 +251,17 @@ export interface TooltipOptions {
    * The tooltip is still dismissible — this just opens it initially.
    */
   isDefaultOpen?: boolean;
+
+  /**
+   * Maximum width of the tooltip, padding included, before its content wraps.
+   * A number is pixels. A string is a plain positive length: an unsigned
+   * number with no exponent, then a unit, such as `'24rem'` or `'50vw'`. Any other value keeps the default
+   * cap: a number that is not positive and finite, or a string such as a
+   * percentage, a keyword, a function (`calc()`, `var()`), a zero or negative
+   * length, a number without a unit, or a unit the browser rejects.
+   * @default 300
+   */
+  maxWidth?: SizeValue;
 
   /**
    * Callback fired when tooltip is shown. Under `isOpen={false}`, it reports
@@ -384,16 +447,17 @@ function useTooltip(
     isEnabled = true,
     isOpen,
     isDefaultOpen = false,
+    maxWidth,
     onShow,
     onHide,
   } = options;
+  const maxWidthValue = resolveMaxWidth(maxWidth);
 
   // A tooltip stays open while its trigger is hovered, so it must never settle
-  // over the trigger: content taller than the room above and below opens
-  // beside it, or on the roomier side sized to that room, and scrolls what does not
-  // fit inside the surface, which stays hoverable.
-  // The layer mounts at its first show and then stays. A page of closed
-  // tooltips mounts no layers.
+  // over the trigger. Content taller than the room above and below opens beside
+  // the trigger, or on the roomier side sized to that room. What does not fit
+  // scrolls inside the surface, which stays hoverable. The layer mounts at its
+  // first show and then stays. A page of closed tooltips mounts no layers.
   const layer = useLayerInternal({
     mode: 'context',
     onShow,
@@ -425,8 +489,8 @@ function useTooltip(
 
   const popoverXstyle = styles.container;
 
-  const showTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const hideTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Times the hover show and hide, and hands off between open tooltips.
+  const [hover] = useState(() => new HoverGestureRecognizer());
   const triggerRef = useRef<HTMLElement | null>(null);
   // Set only by a Core component that mounts the tooltip on interaction.
   const contextPresentInterest = use(TooltipPresentInterestContext);
@@ -440,16 +504,12 @@ function useTooltip(
   }
 
   // Clear all timeouts
+  // Also leaves the tooltip group: a show or hide outside the hover timers,
+  // such as keyboard focus, a press or Escape, ends this tooltip's hover turn.
   const clearTimeouts = useCallback(() => {
-    if (showTimeoutRef.current) {
-      clearTimeout(showTimeoutRef.current);
-      showTimeoutRef.current = null;
-    }
-    if (hideTimeoutRef.current) {
-      clearTimeout(hideTimeoutRef.current);
-      hideTimeoutRef.current = null;
-    }
-  }, []);
+    hover.cancel();
+    hover.closed();
+  }, [hover]);
 
   // Touch resolves immediately: the hover delays exist to filter out a pointer
   // passing across the trigger, and a tap is never that.
@@ -595,20 +655,39 @@ function useTooltip(
       if (!isEnabled || isOpen === false) {
         return;
       }
-      clearTimeouts();
       const disabledRenders = disabledRendersRef.current;
-      showTimeoutRef.current = setTimeout(
-        () => {
+      // An uncontrolled tooltip that the app's show() does not hold joins the
+      // document's tooltip group: while another member is open, it opens at once.
+      const joinsGroup = () =>
+        latestRef.current.isOpen === undefined && !isHeldRef.current;
+      hover.enter(
+        triggerRef.current?.ownerDocument ?? document,
+        tooltipHoverIntent(Math.max(0, delay - elapsedMs), hideDelay),
+        {
           // A show runs only if the tooltip stayed enabled since it was
           // scheduled: nothing would close a tooltip that opens after a disable.
-          if (disabledRendersRef.current === disabledRenders) {
-            showLayer();
-          }
+          canShow: () => disabledRendersRef.current === disabledRenders,
+          joinsGroup,
+          isOpen: () => latestRef.current.isLayerOpen,
+          show: showLayer,
+          hide: () => {
+            if (joinsGroup()) {
+              hideLayer();
+            }
+          },
         },
-        Math.max(0, delay - elapsedMs),
       );
     },
-    [isEnabled, isOpen, clearTimeouts, showLayer, delay],
+    [
+      isEnabled,
+      isOpen,
+      hover,
+      latestRef,
+      showLayer,
+      hideLayer,
+      delay,
+      hideDelay,
+    ],
   );
 
   // Schedule hide with delay (suppressed when isOpen is true).
@@ -619,20 +698,13 @@ function useTooltip(
     if (isOpen === true || isHeldOpen()) {
       return;
     }
-    clearTimeouts();
-    const effectiveHideDelay = hideDelay > 0 ? hideDelay : HOVER_BRIDGE_DELAY;
-    hideTimeoutRef.current = setTimeout(() => {
-      hideLayer();
-    }, effectiveHideDelay);
-  }, [isOpen, isHeldOpen, clearTimeouts, hideLayer, hideDelay]);
+    hover.leave(tooltipHoverIntent(delay, hideDelay), hideLayer);
+  }, [isOpen, isHeldOpen, hover, hideLayer, delay, hideDelay]);
 
   // Cancel a pending hide (e.g. the pointer entered the tooltip surface).
   const cancelHide = useCallback(() => {
-    if (hideTimeoutRef.current) {
-      clearTimeout(hideTimeoutRef.current);
-      hideTimeoutRef.current = null;
-    }
-  }, []);
+    hover.cancelExit();
+  }, [hover]);
 
   // Event handlers
   const handleHover = useCallback(
@@ -823,10 +895,7 @@ function useTooltip(
       if (handleTouchPointerDown(event)) {
         // A pen in range starts the hover show before it lands. Left pending,
         // that show opens the layer during the press. The tap then closes it.
-        if (showTimeoutRef.current) {
-          clearTimeout(showTimeoutRef.current);
-          showTimeoutRef.current = null;
-        }
+        hover.cancelEnter();
         return;
       }
       if (isOpen !== undefined) {
@@ -839,6 +908,7 @@ function useTooltip(
       handleTouchPointerDown,
       trackTriggerPress,
       isOpen,
+      hover,
       clearTimeouts,
       hideLayer,
     ],
@@ -1238,7 +1308,11 @@ function useTooltip(
               // readable: its text is announced and the pinning button
               // controls it.
               aria-hidden={describes || isHoldShown ? undefined : true}
-              {...stylex.props(styles.content)}>
+              {...stylex.props(
+                styles.content,
+                maxWidthValue != null &&
+                  dynamicStyles.contentMaxWidth(maxWidthValue),
+              )}>
               {children}
             </div>,
             {
@@ -1263,6 +1337,7 @@ function useTooltip(
       renderLayer,
       placement,
       alignment,
+      maxWidthValue,
       popoverXstyle,
       cancelHide,
       scheduleHide,
@@ -1271,7 +1346,9 @@ function useTooltip(
   );
 
   const show = useCallback(() => {
-    clearTimeouts();
+    // A pin keeps a hover-opened tooltip in its group: the hand-off then
+    // opens the next tooltip at once and leaves the pinned one open.
+    hover.cancel();
     if (!isEnabled) {
       return;
     }
@@ -1288,14 +1365,7 @@ function useTooltip(
       return;
     }
     showLayer();
-  }, [
-    clearTimeouts,
-    isEnabled,
-    setHeld,
-    armOutsideDismiss,
-    showLayer,
-    latestRef,
-  ]);
+  }, [hover, isEnabled, setHeld, armOutsideDismiss, showLayer, latestRef]);
 
   const hide = useCallback(() => {
     clearTimeouts();

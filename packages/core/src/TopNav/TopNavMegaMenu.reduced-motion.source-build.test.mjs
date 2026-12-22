@@ -21,13 +21,33 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const CORE_ROOT = path.resolve(__dirname, '../..');
 const SOURCE = path.join(__dirname, 'TopNavMegaMenu.tsx');
 
-async function compiledRules() {
-  const result = await transformAsync(await fs.readFile(SOURCE, 'utf8'), {
+async function compile(file) {
+  const result = await transformAsync(await fs.readFile(file, 'utf8'), {
     babelrc: false,
     configFile: path.join(CORE_ROOT, 'babel.config.json'),
-    filename: SOURCE,
+    filename: file,
   });
-  return (result?.metadata?.stylex ?? []).map(([, rule]) => rule.ltr);
+  return result?.metadata?.stylex ?? [];
+}
+
+/**
+ * The panel's compiled rules, each StyleX constant replaced by its value: a
+ * rule names a constant as `var(--<key>)`, and its value lives in the module
+ * that defines it.
+ */
+async function compiledRules() {
+  const constants = new Map(
+    (await compile(path.join(CORE_ROOT, 'src/motion/reducedMotion.stylex.ts')))
+      .filter(([, rule]) => rule.constKey != null)
+      .map(([, rule]) => [`var(--${rule.constKey})`, rule.constVal]),
+  );
+  return (await compile(SOURCE)).map(([, rule]) => {
+    let css = rule.ltr;
+    for (const [reference, value] of constants) {
+      css = css.split(reference).join(value);
+    }
+    return css;
+  });
 }
 
 const REDUCED = /@media \(prefers-reduced-motion: ?reduce\)\{/;
@@ -79,5 +99,28 @@ describe('the mega-menu panel under reduced motion', () => {
     expect(fine).toContainEqual(
       expect.stringContaining('transition-duration:0s'),
     );
+  });
+});
+
+describe("the mega-menu panel under a theme with reducedMotion: 'always'", () => {
+  // Theme writes `--_astryx-reduced-motion: 1` where it marks its root, so
+  // an offset that multiplies by `1 - var(--_astryx-reduced-motion, 0)` is
+  // zero there.
+  const READS_THEME_FACTOR =
+    /translateY\(calc\(-4px\*\(1-var\(--_astryx-reduced-motion,0\)\)\)\)/;
+
+  it('never rises: the closed and starting offsets read the theme factor (DR1)', async () => {
+    const rules = (await compiledRules()).map(rule => rule.replace(/\s/g, ''));
+    const offsets = rules.filter(rule => /transform:translateY\(/.test(rule));
+    expect(offsets.length).toBeGreaterThan(0);
+    for (const rule of offsets.filter(rule => !/translateY\(0\)/.test(rule))) {
+      expect(rule).toMatch(READS_THEME_FACTOR);
+    }
+    expect(
+      rules.some(
+        rule =>
+          rule.includes('@starting-style') && READS_THEME_FACTOR.test(rule),
+      ),
+    ).toBe(true);
   });
 });
