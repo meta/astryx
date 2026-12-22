@@ -3,7 +3,7 @@
 /**
  * @file ChatReasoningCollapseFade.interaction.browser.spec.ts
  * @input The built Storybook's `Lab/ChatReasoning` In message story at desktop
- *   width (mouse, fine pointer)
+ *   width, in the interaction config's phone profile (touch, coarse pointer)
  * @output Real-browser evidence that a collapse or expand fades the reasoning
  *   and moves the answer after it once
  * @position Testing; the unit cases are ChatReasoning/ChatReasoning.test.tsx

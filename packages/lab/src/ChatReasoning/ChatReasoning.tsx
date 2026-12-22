@@ -156,7 +156,7 @@ const styles = stylex.create({
   // A collapse fades the reasoning out where it is, keeping its space, then
   // hides it, so the message after it moves once, at the end. An expand
   // shows the reasoning at once and fades it in. Only opacity animates, so no
-  // frame lays out the conversation again. Applied after the first change, so
+  // frame lays out the conversation again. Applied after the first toggle, so
   // a block that renders expanded does not fade in.
   contentMotion: {
     opacity: {
@@ -167,11 +167,9 @@ const styles = stylex.create({
     transitionBehavior: 'allow-discrete',
     transitionDuration: {
       default: durationVars['--duration-fast'],
-      // Under reduced motion a fine pointer gets no transition. A touch
-      // screen's fade keeps the exit tokens, within 200 ms.
-      '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-        '0s',
-      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)': `min(${durationVars['--duration-exit']}, 200ms)`,
+      // Under reduced motion the fade stays, at 200 ms or less, for every
+      // pointer. It moves nothing.
+      '@media (prefers-reduced-motion: reduce)': `min(${durationVars['--duration-fast']}, 200ms)`,
     },
     transitionTimingFunction: easeVars['--ease-standard'],
   },
@@ -262,18 +260,12 @@ export function ChatReasoning(props: ChatReasoningProps) {
   const [internalExpanded, setInternalExpanded] = useState(defaultIsExpanded);
   const isControlled = controlledExpanded !== undefined;
   const isExpanded = isControlled ? controlledExpanded : internalExpanded;
-  // Derived during render, so an owner-set `isExpanded` counts as a change
-  // too.
-  const [shownExpanded, setShownExpanded] = useState(isExpanded);
-  const [hasChangedExpanded, setHasChangedExpanded] = useState(false);
-  if (shownExpanded !== isExpanded) {
-    setShownExpanded(isExpanded);
-    setHasChangedExpanded(true);
-  }
+  const [hasToggled, setHasToggled] = useState(false);
   const contentId = useId();
 
   const toggle = useCallback(() => {
     const next = !isExpanded;
+    setHasToggled(true);
     if (!isControlled) {
       setInternalExpanded(next);
     }
@@ -342,7 +334,7 @@ export function ChatReasoning(props: ChatReasoningProps) {
         // it stays rendered for the fade.
         inert={!isExpanded}
         {...stylex.props(
-          hasChangedExpanded && styles.contentMotion,
+          hasToggled && styles.contentMotion,
           !isExpanded && styles.contentCollapsed,
         )}>
         <div {...stylex.props(styles.contentPadding)}>{children}</div>
