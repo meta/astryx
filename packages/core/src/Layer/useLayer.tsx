@@ -31,12 +31,14 @@ import {
 } from '../hooks/focusableSelector';
 import {useCommittedRef, useCommittedRefInto} from '../hooks/useCommittedRef';
 import * as stylex from '@stylexjs/stylex';
+import {unfoldedDuoInset} from './unfoldedDuoInset.stylex';
 import type {StyleXStyles} from '@stylexjs/stylex';
 import {createPortal} from 'react-dom';
 import {LayerContentBoundary} from './layerScopedContext';
 import {layerClickBoundary} from './layerClickBoundary';
 import {addAnchorName, readAnchorNames, removeAnchorName} from './anchorName';
 import {
+  afterPressEnd,
   afterRelease,
   claimContextMenuPress,
   currentGesture,
@@ -48,6 +50,7 @@ import {resolveLayerPortalTarget} from './layerHost';
 import {layerTextReset} from './layerTextReset.stylex';
 import {layerStructureReset} from './layerStructureReset.stylex';
 import {layerViewportInset} from './layerViewportInset.stylex';
+import {viewportFitSuffix} from './layerViewportFallbacks.stylex';
 import {keyboardLiftStyle, useLayerKeyboardClearance} from './LayerTouch';
 import {
   layerEntranceSide,
@@ -134,10 +137,20 @@ const styles = stylex.create({
     overflow: 'visible',
     // Override browser default [popover] background (canvas color)
     backgroundColor: 'transparent',
+    // The top gutter reads it (layerViewportInset.stylex.ts).
+    '--_is-unfolded-duo': {
+      default: null,
+      [unfoldedDuoInset.query]: '1',
+    },
   },
-  // Fixed positioning mode
+  // The coordinates are physical viewport coordinates. The browser's popover
+  // style sets every inset to 0. Then a right-to-left page ignores `left`. A
+  // vertical writing mode centers the box. Release all four physical insets.
+  // StyleX compiles `insetBlockStart` and `insetBlockEnd` to `top` and
+  // `bottom`, so logical longhands miss `right` in a vertical writing mode.
   fixed: {
     position: 'fixed',
+    inset: 'auto',
   },
   // Margins on the placement axis: the anchor clearance on the edge facing
   // the anchor, the viewport gutter on the far edge (spec:AST-059 FR1, FR6).
@@ -145,9 +158,9 @@ const styles = stylex.create({
   // overflow shift keeps inside the viewport, so a layer that would end
   // inside the gutter — or under a declared bar — does not fit there and the
   // next option is tried. A flip tactic swaps the two values with the insets,
-  // so the clearance stays on the anchor side and the gutter on the far side
-  // (#4803); for the same reason the gutter is one value for both edges, the
-  // larger of the two block gutters.
+  // so the clearance stays on the anchor side and the gutter on the far side.
+  // For the same reason the gutter is one value for both edges, the larger of
+  // the two block gutters.
   placementBelow: (offset: string) => ({
     marginBlockStart: offset,
     marginBlockEnd: layerViewportInset.gutterBlock,
@@ -219,19 +232,24 @@ const styles = stylex.create({
   // edge, held off the viewport edge by the gutter, and the far inset meets
   // the viewport edge with the gutter as its margin. A margin on the aligned
   // edge would push the layer off its anchor.
+  // Firefox aligns from the wrong edge when both inline insets are set and
+  // the layer and viewport directions differ. The auto inset makes the
+  // anchor edge the only reference. Keep the far margin for overflow checks.
+  // Remove both auto insets and their fallbacks once supported Firefox
+  // versions pass the RTL-on-LTR placement tests with both insets set.
   alignInlineStart: {
     insetInlineStart: stylex.firstThatWorks(
       `max(${layerViewportInset.gutterInline}, anchor(inside))`,
       `max(${layerViewportInset.gutterInlineFallback}, anchor(inside))`,
     ),
-    insetInlineEnd: 0,
+    insetInlineEnd: {default: 0, '@supports (-moz-appearance: none)': 'auto'},
     marginInlineEnd: stylex.firstThatWorks(
       `calc(${layerViewportInset.gutterInline})`,
       `calc(${layerViewportInset.gutterInlineFallback})`,
     ),
   },
   alignInlineEnd: {
-    insetInlineStart: 0,
+    insetInlineStart: {default: 0, '@supports (-moz-appearance: none)': 'auto'},
     insetInlineEnd: stylex.firstThatWorks(
       `max(${layerViewportInset.gutterInline}, anchor(inside))`,
       `max(${layerViewportInset.gutterInlineFallback}, anchor(inside))`,
@@ -303,6 +321,23 @@ const styles = stylex.create({
       `calc(${layerViewportInset.gutterBlock})`,
       `calc(${layerViewportInset.gutterBlockFallback})`,
     ),
+  },
+  // Keep the position marker out of its row. An app rule can style every
+  // child of the row, such as `.row > * { display: inline-flex }`. The app
+  // then wins `display`. The marker stays fixed at its containing block's
+  // start, hidden and transparent to presses. So it takes no space, paints
+  // nothing and adds no overflow. A rule that also sets `position`, an inset,
+  // `visibility` or `pointer-events` wins that property.
+  marker: {
+    display: 'none',
+    position: 'fixed',
+    insetInlineStart: 0,
+    insetBlockStart: 0,
+    width: 0,
+    height: 0,
+    overflow: 'hidden',
+    visibility: 'hidden',
+    pointerEvents: 'none',
   },
 });
 
@@ -1214,7 +1249,9 @@ function ContextLayerSlot({
   // Keep the marker mounted after resolving the layer. Apart from giving
   // us the real JSX parent on first show, this lets its ref report when a
   // persistent hook's render call moves to a different host.
-  const sentinel = <template ref={sentinelRef} />;
+  const sentinel = (
+    <template ref={sentinelRef} {...stylex.props(styles.marker)} />
+  );
   // The stand-in and the layer share this render, so the commit that mounts
   // the layer also removes the stand-in, and the reverse. Each child keeps
   // its own position, so the marker never remounts.
@@ -1289,9 +1326,7 @@ function portalDir(
  * A slide option fits wherever the layer fits the viewport; its
  * `anchor-center` alignment keeps the layer's margin box, and so the gutter
  * on both edges, inside the viewport. Content taller than either side fits
- * no option, so the browser keeps the base option and its overflow alignment
- * shifts the box into the viewport, which the software keyboard's cap and
- * lift build on.
+ * none of these options.
  */
 export function getPositionTryFallbacks(
   placement: LayerPlacement = 'above',
@@ -2353,14 +2388,30 @@ function useLayerImplementation(
     if (currentGestureHasClicked()) {
       return;
     }
-    dismissedByGestureRef.current = currentGesture();
+    const gesture = currentGesture();
+    dismissedByGestureRef.current = gesture;
     dismissedTriggerRef.current = triggerRef.current;
     const view = doc.defaultView;
     let forgetTimer: number | null = null;
+    // A dismissing press that composes no click (a cancelled touch, a touch
+    // that travels too far for a tap) never reaches scheduleForget. So its
+    // end forgets the dismissal. Any other release keeps it until its click,
+    // which can come later than the next task.
+    const forgetWithoutClick = () => {
+      if (
+        forgetDismissalRef.current === forget &&
+        currentGesture() === gesture &&
+        !currentGestureHasClicked()
+      ) {
+        forget();
+      }
+    };
+    let stopPressEnd = () => {};
     const forget = () => {
       dismissedByGestureRef.current = null;
       dismissedTriggerRef.current = null;
       doc.removeEventListener('click', scheduleForget, true);
+      stopPressEnd();
       if (forgetTimer !== null) {
         view?.clearTimeout(forgetTimer);
         forgetTimer = null;
@@ -2385,6 +2436,14 @@ function useLayerImplementation(
     };
     doc.addEventListener('click', scheduleForget, true);
     forgetDismissalRef.current = forget;
+    // A dismissal after the press ended, with its click not yet come (the
+    // engines that close before the click), stays until that click, unless
+    // the release brings none.
+    stopPressEnd = afterPressEnd(bringsNoClick => {
+      if (bringsNoClick) {
+        forgetWithoutClick();
+      }
+    });
   }, []);
   // A press outside is absorbed as the browser's own light dismiss is: the
   // click of that press must not reopen the layer it closed.
@@ -2750,6 +2809,16 @@ function useLayerImplementation(
         keepsAnchorClear && positioning === 'anchor'
           ? getAnchorClearFallbacks(placement)
           : '';
+      // With an auto inline inset, Firefox needs extra options when a layer
+      // fits neither above nor below the anchor. Other engines use overflow
+      // alignment to shift the base box into the viewport.
+      const fitFallbacks =
+        !keepsAnchorClear &&
+        isAnchorInView &&
+        alignment !== 'center' &&
+        (placement === 'above' || placement === 'below')
+          ? ` ${viewportFitSuffix[placement]} ${alignment === 'end' ? viewportFitSuffix.flipInline : ''}`
+          : '';
       const anchorStyle: React.CSSProperties =
         positioning === 'custom'
           ? // Consumer authors its own position styles via `style` — keep
@@ -2757,7 +2826,8 @@ function useLayerImplementation(
             {positionAnchor: anchorId}
           : {
               positionAnchor: anchorId,
-              positionTryFallbacks: clearFallbacks || standardFallbacks,
+              positionTryFallbacks:
+                clearFallbacks || `${standardFallbacks}${fitFallbacks}`,
               ...getSelfAlignment(placement, alignment, isAnchorInView),
               ...(clearFallbacks
                 ? {alignSelf: anchorClearAlignment(placement)}

@@ -215,6 +215,8 @@ describe('ChangelogNotes', () => {
     return renderToStaticMarkup(
       createElement(ChangelogNotes, {
         markdown: '# 0.0.9\n\nNotes',
+        componentNames: [],
+        bareNameCutoff: null,
         page,
         pageCount,
         slug: 'cli',

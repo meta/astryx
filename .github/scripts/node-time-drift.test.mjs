@@ -139,7 +139,7 @@ describe('the recorded-time check for the test files a change touches', () => {
   });
 
   describe('a changed test file with no recorded time', () => {
-    const NEW = 'packages/cli/api/theme-edit/theme-how.test.mjs';
+    const NEW = 'packages/cli/api/build/build-match.test.mjs';
 
     it('fails when it ran more than NEW_FILE_S in an unslowed leg, naming the one entry to add', () => {
       const {recorded, measured} = leg(8, 40, 1);
@@ -170,7 +170,7 @@ describe('the recorded-time check for the test files a change touches', () => {
 
     it('reports a renamed file by its new path, and names the old entry to move', () => {
       const {recorded, measured} = leg(8, 40, 1);
-      const OLD = 'packages/cli/api/theme-edit/theme-how-old.test.mjs';
+      const OLD = 'packages/cli/api/build/build-match-old.test.mjs';
       recorded[OLD] = 100;
       measured[NEW] = 120;
       // The leg split looks the record up by NEW's path, so NEW is unrecorded.
@@ -201,7 +201,7 @@ describe('the recorded-time check for the test files a change touches', () => {
 
     it('passes a short renamed file whatever its old record', () => {
       const {recorded, measured} = leg(8, 40, 1);
-      const OLD = 'packages/cli/api/theme-edit/theme-how-old.test.mjs';
+      const OLD = 'packages/cli/api/build/build-match-old.test.mjs';
       recorded[OLD] = 30;
       measured[NEW] = 30;
       expect(unrecorded(measured, recorded, [NEW], [[OLD, NEW]])).toEqual([]);

@@ -129,10 +129,20 @@ const APPROVED_IMPLEMENTATION_FILES = [
   // Joins several catalog messages into one locale-correct list (INV8).
   'packages/core/src/i18n/listFormat.ts',
   'packages/charts/src/formatters.ts',
+  // Word boundaries for wrapping category axis labels in scripts written
+  // without spaces, for the provider locale (architecture:internationalization
+  // INV8).
+  'packages/charts/src/internal/wordSegments.ts',
 ];
 
 const APPROVED_TEST_ORACLE_FILES = [
   'packages/charts/src/formatters.test.ts',
+  // ChartAxis's tick text with each built-in, checked against platform Intl
+  // rather than against the built-in it renders.
+  'packages/charts/src/ChartAxis.test.tsx',
+  // Chart value formats in the tooltip and the hidden data table, checked
+  // against platform Intl rather than against the built-in that formats them.
+  'packages/charts/src/valueFormat.test.tsx',
   'packages/core/src/Calendar/Calendar.test.tsx',
   'packages/core/src/NumberInput/NumberInput.test.tsx',
   'packages/core/src/NumberInput/numberParser.test.ts',

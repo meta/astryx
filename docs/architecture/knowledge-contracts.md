@@ -127,7 +127,10 @@ changed code or theme source
 
 A lookup can also start from any repository path. `pnpm specs:for <path>`
 lists every current record linked to that path, the system specs that decided
-those records, and the global claims the path's component triggers route; with
+those records, and the global claims the path's component triggers route, and
+for a JavaScript or TypeScript `*.test.*` or `*.spec.*` file those of the
+`testing` trigger too
+(DEC-23); with
 `--diff`, the claims the change's concerns route come first (INV20). It
 follows only links that records and files declare:
 
@@ -188,9 +191,11 @@ Every record is either:
   kinds. Adding or removing a required field or section from an existing kind
   creates a later schema definition for that kind and migrates every active record
   of that kind in the same pull request.
-- **INV7 — Only pure spec changes use lightweight CI.** Every changed file must
-  be a component, module, family, design, theme, or system spec. A change to code,
-  architecture, guidance, templates, schemas, audits, or any unknown path runs
+- **INV7 — Only spec and document changes use lightweight CI.** Every changed
+  file must be a component, module, family, design, theme, or system spec, or a
+  document: root Markdown, `LICENSE`, a Changeset, or a file under `docs/` other
+  than the knowledge schemas and templates and the component import-boundaries
+  record. A change to code, templates, schemas, audits, or any unknown path runs
   normal CI.
 - **INV8 — Private operations stay private.** Public records never name or link
   private release or automation systems.
@@ -240,6 +245,43 @@ Every record is either:
   remedy for unrelated scope discovered during review. An added or changed public
   API row that no current record decides is the exception: it goes to human
   review for an owner's decision instead (change coupling step 6).
+  Each review finding names its cause, read against the base: **introduced**,
+  when the pull request's own lines create the defect or make one on the base
+  worse; **pre-existing**, when the base already has it and the head leaves it
+  as the base had it; or **depends on an open decision**, when an open owner
+  ruling decides it. Only an introduced finding blocks. A pre-existing finding
+  becomes a follow-up with an owner, not the author's work, and a finding that
+  depends on an open decision waits for that decision instead of being posted
+  as a fix. When an open ruling decides the pull request, the review states
+  that one ruling first, names the owner group DEC-14 requires for what the
+  ruling decides, and routes it to one owner decision with a date; the fixes it
+  lists for either outcome are defects in the pull request's own lines. The
+  opening intent is the scope ceiling, and the first submitted implementation
+  is the baseline: a re-review reports what grew since that baseline, and
+  growth beyond the intent becomes a request to split it. After three review
+  generations at changed heads that each still find a blocking item, the review
+  adds no new findings and escalates the open items to the owner, each with its
+  landing-ready remedy (DEC-29).
+  On a failing contrast check, a theme's contrast test, Core's text-contrast
+  checks, the command line's media-surface check, or a `design:non-text-contrast`
+  review finding, the automated reviewer posts one image card for each rendered
+  use of the failing token or pair. A card shows the use at the head, and at
+  the base when the use exists there, in each colour mode the theme draws, with
+  the measured pair marked and its ratio and threshold. Each use carries its
+  finding's cause, and **another cue carries it** where, with the measured
+  treatment suppressed, another independent cue meets its own threshold
+  (`design:non-text-contrast` DR3).
+
+  INV15 gap: in the automated reviews of open pull requests, each review
+  generation checks again each place that states a claim the pull request
+  touches, whether or not that place changed, attaches no cause to a finding,
+  and lists fixes for both outcomes of an open owner ruling, so a pull request
+  that waits on a ruling collects new findings on unchanged text at each
+  generation.
+  INV15 gap: a failing contrast check reports a token, a pair and a ratio, with
+  no image of where the pair renders at the base or the head, so an author and
+  an owner judge a number instead of what a person sees.
+
 - **INV16 — Specs govern; generated review context only informs.** Committed current
   component, module, family, design, theme, architecture, and system records own
   intended product behavior. Reviewer-generated summaries, sections, checklists,
@@ -313,6 +355,10 @@ Every record is either:
   individual run inventories. Accepted visual baselines, reusable stories and
   test fixtures, shipped documentation media, and repository-owned receipts
   explicitly permitted by their current owner remain versioned with the code.
+  A device or emulator clip that a verification row needs is kept by the
+  maintainers who checked it; the pull request states it in text (device or
+  emulator, browser, head, animation scale or slow-device profile, result) and
+  does not attach or link it.
 - **INV23 — Cleanup preserves historical evidence.** Removing disposable assets
   from the current tree MUST NOT rewrite history or break existing commit-pinned
   evidence links. Before deletion, every removed file has a verified public
@@ -325,7 +371,9 @@ Every record is either:
   the remote anchor, exact bytes, and existing links before removing source files.
 - **INV24 — Storage does not change proof or authority.** The pull request's text
   states the claim, tested build, relevant state, observed result, and evidence
-  links; an image or expiring artifact is not the only record of the conclusion.
+  links (none for a device or emulator clip that INV22 keeps with the
+  maintainers); an image or expiring artifact is not the only record of the
+  conclusion.
   Attachments remain evidence under INV16, not authority. Owner-specific receipt
   requirements, operational audit stores, and CI artifact lifetimes remain with
   their current owners. [AST-009](../specs/AST-009/spec.md) owns real-AT receipts;
@@ -408,11 +456,8 @@ Every record is either:
   cited claim, such as `AST-108 FR4`. A claim-scoped reference in the file's
   own component, module, or theme record keeps it, in the reference field for
   the cited record's kind, such as `system_specs: [spec:AST-108/FR4]` in the
-  `Spinner` record for `Spinner.tsx`. `pnpm check:knowledge` resolves only a
-  `/DEC-N` claim in a theme or module record's `references`, so a claim
-  citation in a theme or module file, such as `AST-079 FR2` in
-  `butterTheme.ts`, stays until that check resolves any claim suffix. Until a
-  record holds one of these links, the citation stays. Comments follow the
+  `Spinner` record for `Spinner.tsx`. Until a record holds one of these
+  links, the citation stays. Comments follow the
   ASD-STE100 Simplified Technical English style: at most 20 words in an
   instruction and 25 in a description,
   one topic per sentence, active voice, present tense, simple words with one
@@ -1002,17 +1047,20 @@ this flow passes the historical review benchmark and is enforced on pull request
   creation of its first check suite. GitHub can re-bind an older review to a
   new head. An unreadable push time counts no review. The direct reconciler clears only a current-head
   gate already owned by `review-signal`; an effective ENGOWNER
-  `CHANGES_REQUESTED` or `DISMISSED` state first restores the hard status gate to
-  pending, then restores its advisory label. A failed status write performs no
+  `CHANGES_REQUESTED` state first fails the hard status gate, and a `DISMISSED`
+  state first restores it to pending (`spec:AST-030` FR15); then it restores its
+  advisory label. A failed status write performs no
   preceding label mutation.
   Approval, withdrawal, and dismissal all recheck the head immediately before
   mutation, and an ungated head never acquires a gate from review state alone.
   For an author whose live repository permission is write or admin, the
   review app named in the `REVIEW_APP` repository variable also satisfies the
-  engineering gate under DEC-11. Only that app's latest `APPROVED`,
+  engineering gate under DEC-11 outside React Native lab (DEC-25). Only that app's latest `APPROVED`,
   `CHANGES_REQUESTED`, or `DISMISSED` review that counts for the current head
   under the same rule counts. Both workflows read the author's permission at every evaluation
-  and publish the status with their own Actions token.
+  and publish the status with their own Actions token. The direct reconciler
+  also reads the pull request's changed files, and a list it cannot read in full
+  leaves the app's reviews without effect.
 
 ## Deciding specs
 
@@ -1208,6 +1256,11 @@ commit makes it pending again. An effective ENGOWNER request for changes on the
 exact head keeps the gate pending over an app approval, and an ENGOWNER approval
 still clears the gate for every author.
 
+Amended by `spec:AST-030` DEC-35: a request for changes at the exact head, from
+an engineering owner or from the review app where its verdict counts, fails the
+gate instead of keeping it pending; a dismissal or a new commit still makes it
+pending.
+
 Authors without write permission, including read-only members and fork
 contributors, keep ENGOWNER approval as the only way to clear the gate. The
 permission comes from the repository's collaborator permission at evaluation
@@ -1215,6 +1268,8 @@ time, not from owner lists, organization membership, or author association. An
 unset `REVIEW_APP`, an unreadable permission, or any lower permission leaves the
 app's reviews without effect. The status is published by the workflow's own
 identity, never by a person's account.
+
+In React Native lab (DEC-25), only an ENGOWNER approval clears the gate.
 
 Rejected: counting any app approval on the pull request, because an approval of
 an earlier head or one followed by a request for changes would keep the gate
@@ -1305,7 +1360,8 @@ supplies it.
 - **One review gate.** `review-required` carries both the code review and the
   spec approval. Code review leads while it is missing; once it is satisfied, a
   missing spec approval shows on the same status; success needs both. A missing
-  approval is `pending`, never a failure. The status names who can approve:
+  approval is `pending`, never a failure; a request for changes on the code
+  review fails it (`spec:AST-030` FR15). The status names who can approve:
 
   | Spec groups still missing                | `review-required` text                                                                    |
   | ---------------------------------------- | ----------------------------------------------------------------------------------------- |
@@ -1441,17 +1497,105 @@ are not enough.
 
 Rejected: treating every internal module or hook as a private helper.
 
+### DEC-23 — A lookup on a test file surfaces test sufficiency
+
+**Reference:** `architecture:knowledge-contracts/DEC-23`
+**Decider:** `cixzhang`, `2026-12-04`
+
+The owner said: "spec search on test files should surface it", about
+`architecture:component-test-sufficiency`. A test file is reviewed for test
+sufficiency whatever its component's other triggers are, so `pnpm specs:for` on
+a JavaScript or TypeScript `*.test.*` or `*.spec.*` file routes the `testing`
+trigger's global claims too.
+
+Rejected: a test file that lists only its component's triggers.
+
+### DEC-24 — A requirement states what Astryx delivers
+
+**Decider:** `cixzhang`, `2026-12-04 10:23 PT`
+
+The owner said: "We dont' spec anything that can't be implemented by the
+system". A requirement states what Astryx itself delivers; a record never places
+a rule on callers to work around a limit. Where Astryx can't deliver an outcome,
+the record states a present-tense gap (`<FR or INV id> gap: <observable
+mismatch>`) or limit (`<FR or INV id> limit: <what Astryx can't deliver>`). A
+record a pull request creates or changes states no caller rule; an existing
+caller rule is restated when its record next changes.
+
+Rejected: a caller rule that works around a limit Astryx has.
+
+### DEC-25 — React Native lab: an engineering owner's lab-only pull request needs no owner decision
+
+**Reference:** `architecture:knowledge-contracts/DEC-25`
+**Decider:** `imdreamrunner`, `2026-12-09`
+
+React Native lab is `packages/react-native/` and `packages/react-native-expo/`
+while their `package.json` carries `"astryx": {"canaryOnly": true}`
+(`spec:AST-033/FR4`): a lab space beside `packages/lab/`. The review gate reads
+it from the two folders.
+
+A pull request whose author is listed in `.github/ENGOWNERS`, and whose every
+changed path is in React Native lab, beside any Changesets and draft records,
+needs no owner decision (INV4) for the lab's behavior or API.
+
+Every other author's pull request that changes a path in React Native lab, a
+bot's included, follows the normal owner rules and is code-gated whatever it
+changes. Only an engineering owner's approval of the exact head clears its code
+gate; the review app's approval does not, since DEC-11 applies outside React
+Native lab. For a write-access author, the review app's approval does not start
+its heavy suites either, since they follow the review gate (`spec:AST-030`
+FR20); a maintainer-admitted fork keeps FR20's route, which starts the suites
+only and clears no gate. A React Native-only pull request (`spec:AST-030`
+FR33) defers nothing, so its React Native jobs run on every push that may run
+CI, whoever the author is; only its merge waits for the review gate.
+
+Amended by `spec:AST-030` DEC-34: every push runs the heavy suites whatever
+the review state, so no approval, the review app's included, starts them,
+except the owner route `spec:AST-030` FR20 states (an engineering or design
+owner's approval of a head lifts the per-author limits and starts a held run
+again in full, within FR20's limits); the review gate decides only whether the pull request may merge.
+
+A current record that any of these pull requests changes still takes an
+engineering owner's `/approve-spec` at the head (DEC-14). The pull request that
+removes a package's canary-only metadata takes it out of React Native lab,
+removes its folder from the review gate's list, and follows the normal owner
+rules.
+
+### DEC-29 — A review converges on the pull request's own change
+
+**Reference:** `architecture:knowledge-contracts/DEC-29`
+**Decider:** `<owner>`, `<date>`
+
+A pull request that waits on an owner ruling no one routes collects findings at
+each review generation, and its author builds workarounds for a decision that is
+not theirs. Tagging each finding's cause against the base keeps the author's job
+to what their change does; stating the one open ruling first, with its owner
+group, gets it decided; and the opening intent's scope, with an escalation after
+three generations at changed heads that keeps each open item's remedy, ends a
+loop that does not converge (INV15).
+
+Rejected: checking every place that states a touched claim at every
+generation, because each generation then re-audits the whole pull request and
+finds text the author never changed. Rejected: listing fixes for both outcomes
+of an open ruling, because the author then builds both and the ruling still
+waits. Rejected: blocking on a pre-existing defect, because it makes the author
+repair the base. Rejected: a contrast finding as a ratio alone, because the
+author and the owner then cannot see which use fails or whether the pull
+request made it worse.
+
 ## Verification
 
 | Invariant                         | Evidence                                                                                                                                                                                                                 | Failure signal                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | INV1, INV6                        | `scripts/check-knowledge.test.mjs`                                                                                                                                                                                       | An unapproved current record or unmigrated active record passes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| INV5, INV7                        | `.github/scripts/change-scope.test.mjs`                                                                                                                                                                                  | A template, schema, guidance, architecture, code change, unsafe rename, or truncated list qualifies as spec-only                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| INV5, INV7                        | `.github/scripts/change-scope.test.mjs`                                                                                                                                                                                  | A template, schema, code change, unsafe rename, or truncated list takes the spec-only lane                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | Approval follows the spec content | `.github/scripts/spec-owner-decision.test.mjs`                                                                                                                                                                           | An approval of other spec content clears the gate, a self-declared owner becomes an approver, or the wrong owner group approves a current record                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | INV3, INV4, INV11                 | Blinded historical review benchmark                                                                                                                                                                                      | Reviewer re-asks a settled decision, invents a new one, approves an unsettled public delta, or treats a contradiction as preserves                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | INV10                             | Record-content and review-disposition fixtures                                                                                                                                                                           | A spec assigns a PR verdict, or a reviewer treats a PR link as authority                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | INV13                             | Blinded spec-authorship fixture plus overlap-search receipt                                                                                                                                                              | An author creates parallel authority, searches only landed records or filenames, misses open work on the canonical owner, or treats an open PR as authority                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | INV14, INV15                      | Narrow-decision and mixed-intent review fixtures                                                                                                                                                                         | A current visual slice is forced to contract its whole module, a separable tagalong blocks a repair, or review reports a gap without a landing-ready remedy                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| INV15 causes, DEC-29              | Review-disposition fixtures: an introduced, a worsened, a pre-existing and a decision-dependent finding, a re-review with growth, and a fourth generation                                                                | A pre-existing or decision-dependent finding blocks, a worsened base defect is not introduced, an open ruling names no owner group, growth since the baseline is not reported, or a fourth non-converging generation at a changed head adds findings or drops an open item's remedy                                                                                                                                                                                                                                                                                                                                                 |
+| INV15 contrast cards              | A failing contrast check on a two-mode theme, a dark-only theme and a Core text pair, and a new use: one card per rendered use, the head and any base, each mode drawn, the pair marked                                  | A failing use with no card, a card missing the head, an existing use's base or a mode the theme draws, an unmarked pair, or a use with no cause                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | INV16, INV17                      | Spec-first review and missing-context fixtures                                                                                                                                                                           | Generated checklist completeness overrides authority, review invents product direction, restates supplied context, or fails to identify an unrelated tagalong or affected caller state                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | INV18                             | Spec-review mechanism analysis plus owner migration receipt                                                                                                                                                              | A new/amended product spec requires a private mechanism without proving it is public, silently invalidates an existing current record, or leaves touched architecture wording in the product contract                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | INV19                             | Spec-review ownership-collision receipt and human decision                                                                                                                                                               | Automated review approves a product contract, omits current/open owner overlap, misses a collision or architecture leak, or returns only a human hold without actionable written analysis                                                                                                                                                                                                                                                                                                                                                                                                                                           |
@@ -1460,11 +1604,13 @@ Rejected: treating every internal module or hook as a private helper.
 | DEC-14                            | `.github/scripts/spec-owner-reconcile.test.mjs`, `.github/scripts/spec-owner-decision.test.mjs`, `.github/scripts/spec-owner-workflow.test.mjs`, and `.github/scripts/knowledge-paths.test.mjs`                          | A non-spec commit, base merge, rebase, or status flip resets approval; changed spec text or a new spec path keeps it; a command naming other spec content, a reaction, a non-owner act, or an author review approves; `review-required` succeeds while spec approval is missing or before the spec decision is published; a revoke or request for changes naming other spec content is ignored; a missing approval reports failure; an evaluation leaves its head without a terminal state; or a current record `check:knowledge` discovers, or an owner-gated Markdown file with no authority of its own, changes without an owner |
 | DEC-14 (design owner's own PR)    | `.github/scripts/spec-owner-reconcile.test.mjs` "accepts a DESIGNOWNER author's own /approve-spec on a design record"; the accessibility-requirement and deprecation limit has no gate check (the Current gap in DEC-14) | A DESIGNOWNER author's own `/approve-spec` does not approve a current design record on their own pull request; the accessibility-requirement and deprecation limit has no failure signal because the gate does not check it (Current gap)                                                                                                                                                                                                                                                                                                                                                                                           |
 | DEC-11                            | `.github/scripts/review-signal-decision.test.mjs`, `.github/scripts/review-clear-workflow.test.mjs`, and `.github/scripts/review-signal-workflow.test.mjs`                                                               | An app approval clears a read-only or fork author or an earlier head; a later app request for changes or dismissal leaves the gate clear; an app approval overrides an ENGOWNER request for changes; or an unset app or unreadable permission clears the gate                                                                                                                                                                                                                                                                                                                                                                       |
+| DEC-25                            | `.github/scripts/review-signal-decision.test.mjs`, `review-signal-workflow.test.mjs`, `review-clear-workflow.test.mjs` and `ci-review-pass.test.mjs`; review of owner, mixed-path and non-owner cases                    | The review app clears a non-owner's pull request in React Native lab (a write-access author's, a mixed-path one, or one whose file list cannot be read) or starts a write-access non-owner's heavy suites there, a non-owner's change in React Native lab (a design owner's low-risk one or a bot's included) is not code-gated, an engineering owner's approval does not clear it, or a reviewer asks for an owner decision on an engineering owner's lab-only pull request there or skips it on a mixed one                                                                                                                       |
 
 | Invariant            | Evidence                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Failure signal                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | INV22–INV24          | Contributor/reviewer evidence inventory; public-link and byte verification; retained remote refs; unchanged fixture/baseline/media paths                                                                                                                                                                                                                                                                                                                         | Disposable captures enter the source tree, cleanup loses a referenced image, a temporary branch is called durable, or storage changes overwrite an owner's proof or retention contract                                                                                                                                                                                                                                                                          |
 | INV25, INV26, DEC-12 | `scripts/specs-for-file.test.mjs`, `scripts/check-knowledge.test.mjs`, and `pnpm check:knowledge`                                                                                                                                                                                                                                                                                                                                                                | A current record is reached by no tracked non-record path, a lookup infers a link from a name, a pattern matches nothing or the whole repository, or a pattern match widens a claim or outranks a narrower owner                                                                                                                                                                                                                                                |
+| DEC-23               | `scripts/specs-for-file.test.mjs`                                                                                                                                                                                                                                                                                                                                                                                                                                | A test file lists only its component's triggers, or a non-test file gains the `testing` trigger                                                                                                                                                                                                                                                                                                                                                                 |
 | INV27, DEC-13        | `scripts/check-knowledge.test.mjs`, `.github/scripts/change-scope.test.mjs`, and `pnpm check:knowledge`                                                                                                                                                                                                                                                                                                                                                          | A `*.spec.md` file or a Markdown file under a `specs` directory without valid record frontmatter, outside its kind's location, or following a package-local template passes                                                                                                                                                                                                                                                                                     |
 | INV28, DEC-16        | `apps/docsite/src/lib/exampleCoverage.mjs` over the built surface's hook rows and `apps/docsite/src/__tests__/example-coverage.test.ts` (advisory: the report prints and never gates), plus review of each hook example against INV28's criteria                                                                                                                                                                                                                 | The report omits a public hook that has no hook doc or no conforming example block, or a missing or non-conforming hook example fails a merge or release                                                                                                                                                                                                                                                                                                        |
 | INV29                | Baselined lint over comments in package source (`@astryx/no-comment-provenance`): record ids, pull request and issue numbers, date stamps, and long quote blocks fail in new comments, and existing sites are baselined. Review reports narration and file headers past about 12 lines as non-blocking findings. Cleanup lands in per-area pull requests with no behavior change, each with a `pnpm specs:for` comparison of every touched file before and after | A new comment cites a record, pull request, issue, or date, quotes a record, or narrates the code; a header grows past about 12 lines, with no lint failure or review finding; removing a comment drops a record or cited claim from a file's `pnpm specs:for` result because that comment was the file's only link to it; or cleanup removes or rewrites a directive a tool reads, such as a `@pr-a11y` line                                                   |
@@ -1528,3 +1674,14 @@ outside the scope that adds no API row.
 Current enforcement gap: `pnpm check:knowledge` warns on each build-status
 or sequencing phrase in a spec or architecture record (INV32) and does not
 fail (DEC-20). Review against rubric item R7 decides each line.
+
+## Open questions
+
+- **OQ2 — Does a new finding on unchanged code block a re-review?**
+  (`human-policy`) A re-review can find a defect in lines that were already
+  there at the last reviewed head, which an earlier generation missed. INV15
+  changes by one line with the answer:
+  - **a miss blocks only at P0 or P1:** the re-review tags it as a miss; a P0
+    or P1 miss blocks, and any other miss becomes a follow-up with an owner;
+  - **a miss blocks like any introduced finding:** the pull request's own lines
+    cause it, so it blocks whatever generation finds it.

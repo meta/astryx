@@ -32,6 +32,12 @@ import React, {
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {isolatedText, withTextDirection} from '../utils/textDirection';
+import {
+  fieldBoxProps,
+  fieldEditorProps,
+} from '../privateAttributes/focusOwner.stylex';
+import {InteractiveHostContext} from '../internal/interactiveHost';
+import {isElement} from '../utils/nodeType';
 import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
 import {useTooltip} from '../Tooltip';
 import {Icon, renderIconSlot, type IconType} from '../Icon';
@@ -40,6 +46,7 @@ import {
   Field,
   inputStatusBorderStyles,
   inputStatusHoverShadowStyles,
+  inputStatusFocusWithinStyles,
   inputWrapperStyles,
 } from '../Field';
 import {
@@ -80,8 +87,9 @@ import {
   getSelectableOptions,
 } from '../Selector/utils';
 import {useMultiComboboxInternal} from './hooks';
-import {getInputARIA, isImeKeyEvent, mergeProps} from '../utils';
-import {joinAriaIDs} from '../utils/inputAria';
+import {getInputARIA, joinAriaIDs} from '../utils/inputAria';
+import {isImeKeyEvent} from '../utils/ime';
+import {mergeProps} from '../utils/mergeProps';
 import {
   disabledInteractionProps,
   withholdCallerHandlers,
@@ -292,11 +300,22 @@ const styles = stylex.create({
       // A mouse press; under a coarse pointer the touch press model writes
       // `data-astryx-press` instead (see interactionOverlay.stylex.ts).
       [`:active:not(${LAYER_OPEN})`]: {
-        default: 'scale(var(--_astryx-press-scale, 0.98))',
+        default: reducedMotionTransform.pressScale,
         '@media (pointer: coarse)': 'scale(1)',
+        // Under reduced motion a press never scales the trigger, as with
+        // Button. The overlay alone shows the press.
+        '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
+          'scale(1)',
+        '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
+          'scale(1)',
       },
-      [`[data-astryx-press="on"]:not(${LAYER_OPEN})`]:
-        'scale(var(--_astryx-press-scale, 0.98))',
+      [`[data-astryx-press="on"]:not(${LAYER_OPEN})`]: {
+        default: reducedMotionTransform.pressScale,
+        '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
+          'scale(1)',
+        '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
+          'scale(1)',
+      },
     },
   },
   // Keep the input-family width contract while reusing ghost's borderless paint
@@ -322,11 +341,22 @@ const styles = stylex.create({
     transform: {
       default: 'scale(1)',
       [`:active:not(${LAYER_OPEN})`]: {
-        default: 'scale(var(--_astryx-press-scale, 0.98))',
+        default: reducedMotionTransform.pressScale,
         '@media (pointer: coarse)': 'scale(1)',
+        // Under reduced motion a press never scales the trigger, as with
+        // Button. The overlay alone shows the press.
+        '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
+          'scale(1)',
+        '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
+          'scale(1)',
       },
-      [`[data-astryx-press="on"]:not(${LAYER_OPEN})`]:
-        'scale(var(--_astryx-press-scale, 0.98))',
+      [`[data-astryx-press="on"]:not(${LAYER_OPEN})`]: {
+        default: reducedMotionTransform.pressScale,
+        '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
+          'scale(1)',
+        '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
+          'scale(1)',
+      },
     },
   },
   triggerGhostDisabled: {
@@ -464,10 +494,19 @@ const styles = stylex.create({
     backgroundColor: 'transparent',
     borderWidth: 0,
     borderStyle: 'none',
-    outline: 'none',
+    outlineStyle: 'none',
   },
   itemHighlighted: {
     backgroundColor: colorVars['--color-overlay-hover'],
+  },
+  // The fill alone does not reach 3:1 against the listbox. After keyboard
+  // input, the active option also draws the standard focus ring, inside the
+  // row by its own width, as Selector's active option does.
+  itemKeyboardHighlighted: {
+    outlineWidth: focusVars['--focus-outline-width'],
+    outlineStyle: focusVars['--focus-outline-style'],
+    outlineColor: focusVars['--focus-outline-color'],
+    outlineOffset: `calc(-1 * ${focusVars['--focus-outline-width']})`,
   },
   itemDisabled: {
     opacity: 0.5,
@@ -500,11 +539,11 @@ const styles = stylex.create({
     whiteSpace: 'nowrap',
   },
 
-  // Grid rows (spec:AST-058): the row carries today's option chrome (padding,
-  // radius, highlight); its two cells split it into the option's click
-  // target and the action's slot. The action cell is a real cell for the
-  // active-descendant ring, drawn with the shared focus-outline parts because
-  // no element inside the popup has DOM focus.
+  // Grid rows: the row carries today's option chrome (padding, radius,
+  // highlight); its two cells split it into the option's click target and the
+  // action's slot. The action cell is a real cell for the active-descendant
+  // ring. The shared focus-outline parts draw it, because no element inside the
+  // popup has DOM focus.
   gridRow: {
     display: 'flex',
     alignItems: 'center',
@@ -647,7 +686,7 @@ export interface MultiSelectorRenderTriggerProps extends Omit<
   /**
    * Disclosure state. A read-only selector has no surface to disclose, so
    * `aria-haspopup` and `aria-controls` are absent and `aria-expanded` is
-   * `false` (`spec:AST-011` FR4).
+   * `false`.
    */
   'aria-haspopup'?: 'listbox' | 'grid' | 'dialog';
   'aria-expanded': boolean;
@@ -936,7 +975,7 @@ export interface MultiSelectorProps<
    * trimmed query equals no option's label under the search's own matching
    * (case-insensitive). Picking it, or Enter with nothing highlighted, calls
    * `onChange` with the query appended to `value` and a `{type: 'create',
-   * query}` descriptor, then clears the search. The caller MUST add an option
+   * query}` descriptor, then clears the search. The caller must add an option
    * for the new value in that same update; the component does not mint
    * options. Nothing is offered while `isLoading`. Setting this without
    * `hasSearch` warns in development and offers nothing.
@@ -1058,8 +1097,7 @@ export interface MultiSelectorProps<
 }
 
 // Whether any declared option — at any depth of sections, before any query
-// filters it — carries an action. Presence only: the node is never read
-// (spec:AST-058 FR2, DEC-5).
+// filters it — carries an action. Presence only: the node is never read.
 function hasDeclaredAction(options: MultiSelectorOptionType[]): boolean {
   for (const option of options) {
     if (isSection(option)) {
@@ -1264,9 +1302,9 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
   const triggerRef = useRef<HTMLElement>(null);
 
   // A hover moves the highlight too, but the focus ring follows the shared
-  // interaction modality (architecture:interaction-modality INV1): it is read
-  // whenever a key or the pointer moves the highlight, so an action cell
-  // highlighted after pointer input keeps the hover treatment and no ring.
+  // interaction modality. The modality is read whenever a key or the pointer
+  // moves the highlight. So an action cell highlighted after pointer input
+  // keeps the hover treatment and shows no ring.
   const triggerModality = useInteractionModalityTracking();
   const readModality = triggerModality.readModality;
   const triggerButtonRef = useMergedRefs<HTMLElement>(
@@ -1292,8 +1330,7 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
   const [, startTransition] = useTransition();
   const [optimisticValue, setOptimisticValue] = useOptimistic(value);
   const isBusy = isLoading || optimisticValue !== value;
-  // The busy Spinner is decorative; this control announces its busy start
-  // (spec:AST-086 FR8).
+  // The busy Spinner is decorative; this control announces its busy start.
   useBusyAnnouncement(isBusy, t('@astryx.spinner.loading'), triggerRef);
 
   // Disabled-reason tooltip listeners attach to the existing trigger container.
@@ -1340,10 +1377,10 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
     [options],
   );
 
-  // Grid mode (spec:AST-058 FR2, DEC-5): decided from the declared options,
-  // and latched — once a grid, a grid for the life of the instance, so a
-  // query that filters the actioned option out, or options that arrive after
-  // a loading state, never flip the role under a screen reader.
+  // Grid mode is decided from the declared options and latched: once a grid, a
+  // grid for the life of the instance. So a query that filters the actioned
+  // option out never flips the role under a screen reader. Options that arrive
+  // after a loading state do not flip it either.
   const hasActions = useMemo(() => hasDeclaredAction(options), [options]);
   const [isGrid, setIsGrid] = useState(hasActions);
   if (hasActions && !isGrid) {
@@ -1632,15 +1669,14 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
     [canOpen, surface],
   );
 
-  // Announce the filtered result count from the query-change handler (matching
-  // BaseTypeahead) rather than a reactive effect: computing the count for the
-  // next query here fires the announcement exactly once per keystroke and does
-  // not re-speak on unrelated re-renders. The count, the create row and the
-  // empty panel's message state one thing, how the search ended, so they go
-  // through the search's own `hasReplace` announcer: one the next keystroke
-  // replaces before it is exposed is withdrawn rather than joined
-  // (`spec:AST-086` FR9, FR13), and keystrokes arriving within one frame,
-  // from a scanner, dictation or automation, say only the last query's.
+  // Announce the filtered result count from the query-change handler, as
+  // BaseTypeahead does, not from a reactive effect. Computed here for the next
+  // query, the count is announced once per keystroke and never again on an
+  // unrelated re-render. The count, the create row and the empty panel's
+  // message all state how the search ended. So they go through the search's own
+  // `hasReplace` announcer. A message that the next keystroke replaces before
+  // it is exposed is withdrawn, not joined. Keystrokes within one frame, from a
+  // scanner, dictation or automation, say only the last query's message.
   // Selection changes keep the plain announcer above, so they still join.
   const announceSearch = useAnnounce({hasReplace: true});
   const handleSearchChange = useCallback(
@@ -1681,30 +1717,27 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
     [announceSearch, isLoading, selectableItems, getCreateQuery, t],
   );
 
-  // The panel shows its empty message as content, and this region announces
-  // it, so the region has to say what the panel says. Both
-  // `emptyText` and `emptySearchText` take a ReactNode, so the words are read
-  // off the rendered element rather than guessed from the prop: a caller who
-  // puts a link in the dead end is announced their link, not a default
-  // (`spec:AST-056` AR1).
+  // The panel shows its empty message as content, and this region announces it,
+  // so the region has to say what the panel says. Both `emptyText` and
+  // `emptySearchText` take a ReactNode, so the words are read off the rendered
+  // element, not guessed from the prop. A caller who puts a link in the dead
+  // end hears their link, not a default.
   //
-  // Watching the rendered STATE rather than the keystroke also covers the
-  // case the old keystroke-time announcement could not: a fetch that lands
-  // with nothing matching an active query left the message on screen and the
-  // region silent.
+  // Watching the rendered state, not the keystroke, also covers a fetch that
+  // lands with nothing matching an active query. A keystroke-time announcement
+  // left that message on screen and the region silent.
   //
-  // `realItemCount` mirrors renderOptions exactly: the select-all sentinel
-  // and the create row ride in `sortedItems`, in that order from the top,
-  // but neither is an option anybody can match. A create row is a result of
-  // its own, so a panel showing one is not empty.
+  // `realItemCount` mirrors renderOptions exactly. The select-all sentinel and
+  // the create row ride at the top of `sortedItems`, in that order, but neither
+  // is an option anybody can match. A create row is a result of its own, so a
+  // panel showing one is not empty.
   const hasCreateRow = createQuery != null;
   const leadingCount = (hasCreateRow ? 1 : 0) + (hasSelectAll ? 1 : 0);
   const realItemCount = sortedItems.length - leadingCount;
   const isListEmpty = !isLoading && realItemCount === 0 && !hasCreateRow;
   const isPanelEmpty = surface.isOpen && isListEmpty;
   // Through the search's announcer: the empty panel is how the search ended,
-  // so it and the count replace each other while not yet exposed
-  // (`spec:AST-086` FR13).
+  // so it and the count replace each other while not yet exposed.
   useAnnounceRenderedText(emptyStateRef, isPanelEmpty, searchQuery, {
     announce: announceSearch,
   });
@@ -1906,7 +1939,7 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
     getItemId,
     getActionCellId,
     activeDescendantId,
-    onTriggerClick,
+    onTriggerClick: comboboxTriggerClick,
     onKeyDown: onComboboxKeyDown,
     onItemMouseEnter: onComboboxItemMouseEnter,
     setHighlightedIndex,
@@ -1951,12 +1984,39 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
     setHighlightedIndex(-1);
   }
 
-  const {isKeyboardHighlight, onKeyDown, onItemMouseEnter} =
-    useKeyboardHighlight(
-      readModality,
-      onComboboxKeyDown,
-      onComboboxItemMouseEnter,
-    );
+  // Entering another option is pointer input, and so is moving from the
+  // active row's action cell back onto its option cell. Any other entry into
+  // the active row, such as a key scrolling a cell under a still pointer,
+  // keeps the ring.
+  const hoveredOptionOf = useCallback(
+    (...args: Parameters<typeof onComboboxItemMouseEnter>) => {
+      const [, index, cell = 'option'] = args;
+      return index !== highlightedIndex ||
+        (cell === 'option' && highlightedCell === 'action')
+        ? index
+        : null;
+    },
+    [highlightedIndex, highlightedCell],
+  );
+  const {
+    isKeyboardHighlight,
+    hoveredIndex,
+    setHoveredIndex,
+    noteHighlightMove,
+    onKeyDown,
+    onItemMouseEnter,
+  } = useKeyboardHighlight(
+    readModality,
+    onComboboxKeyDown,
+    onComboboxItemMouseEnter,
+    hoveredOptionOf,
+  );
+  // A press that opens the list is pointer input, so its opening highlight
+  // draws no ring.
+  const onTriggerClick = useCallback(() => {
+    comboboxTriggerClick();
+    noteHighlightMove();
+  }, [comboboxTriggerClick, noteHighlightMove]);
 
   // The trigger button owns its click so a consumer `onClick`, which lands on
   // the button, composes after the built-in toggle. A press elsewhere in the
@@ -2230,8 +2290,9 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
         </div>
       );
 
+      // An option is the control, so a dot in it takes no focus stop.
       const content = (
-        <>
+        <InteractiveHostContext value={true}>
           {indicatorPosition === 'start' && checkbox}
           {renderOption && !isSelectAll && !isCreate ? (
             renderOption(item)
@@ -2241,13 +2302,19 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
             </span>
           )}
           {indicatorPosition === 'end' && checkbox}
-        </>
+        </InteractiveHostContext>
       );
       const toggle = () => {
         if (!item.disabled) {
           handleNavigableToggle(item.value);
         }
       };
+      // A press is pointer input, so the pressed option draws no ring, even
+      // when a key moved the highlight there. A disabled option takes no
+      // highlight, so a press on it leaves the hovered option as it is.
+      const notePress = item.disabled
+        ? undefined
+        : () => setHoveredIndex(flatIndex);
 
       return (
         <div
@@ -2263,8 +2330,7 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
               : undefined
           }
           // In a grid the row is named by its option cell alone, so the
-          // caller's control is never folded into the row's name
-          // (spec:AST-058 AR2).
+          // caller's control is never folded into the row's name.
           aria-labelledby={
             isGrid && !isPartiallySelected
               ? `${getItemId(flatIndex)}-option`
@@ -2272,8 +2338,9 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
           }
           aria-disabled={item.disabled}
           // In a grid the option cell is the click target, so a press on the
-          // action cell never toggles (spec:AST-058 FR4).
+          // action cell never toggles.
           onClick={isGrid ? undefined : toggle}
+          onPointerDown={isGrid ? undefined : notePress}
           onMouseEnter={
             isGrid ? undefined : () => onItemMouseEnter(item, flatIndex)
           }
@@ -2294,6 +2361,13 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
               isSelectAll ? selectAllSizeStyles[size] : itemSizeStyles[size],
               isSelectAll && styles.selectAllWrapper,
               isHighlighted && styles.itemHighlighted,
+              // In a grid the action cell draws its own ring when it is the
+              // active cell.
+              isHighlighted &&
+                isKeyboardHighlight &&
+                flatIndex !== hoveredIndex &&
+                !(isGrid && highlightedCell === 'action') &&
+                styles.itemKeyboardHighlighted,
               item.disabled && styles.itemDisabled,
               isGrid && styles.gridRow,
             ),
@@ -2304,6 +2378,7 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
                 role="gridcell"
                 id={`${getItemId(flatIndex)}-option`}
                 onClick={toggle}
+                onPointerDown={notePress}
                 onMouseEnter={() => onItemMouseEnter(item, flatIndex, 'option')}
                 {...stylex.props(styles.optionCell)}>
                 {content}
@@ -2337,6 +2412,8 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
       isGrid,
       highlightedCell,
       isKeyboardHighlight,
+      hoveredIndex,
+      setHoveredIndex,
       getActionCellId,
       renderOption,
       indicatorPosition,
@@ -2507,11 +2584,15 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
   const showStatusTooltip =
     status != null && effectiveStatusVariant === 'tooltip' && !!status.message;
 
-  // With the caller's own trigger, `label` names the listbox directly: the
-  // anchor may carry no text of its own (a glyph in a link row).
-  const listboxLabelProps = hasExternalTrigger
-    ? {'aria-label': label}
-    : {'aria-labelledby': triggerId};
+  // `label` names the popup while it shows, in every presentation. A
+  // reference to the trigger gives the popup the trigger's value text
+  // ("Select...") in Chromium and no name in WebKit. A caller's anchor may
+  // carry no text of its own. A closing bottom sheet still shows its list,
+  // with focus on it, until its exit ends, so the name stays until then.
+  // The hidden popup at rest carries no name, so a label query for the field
+  // finds only the field's control.
+  const listboxLabelProps =
+    isSurfaceOpen || surface.isSheetPresented ? {'aria-label': label} : {};
   // With no options, the popup is a group, named as the listbox is. An empty
   // listbox or grid is invalid. With options it keeps its one role.
   const listboxRoleProps = isListEmpty
@@ -2524,12 +2605,22 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
   // the listbox itself owns the keyboard.
   const listboxOwnsKeyboard =
     surface.activePresentation === 'bottom-sheet' || hasExternalTrigger;
-  // A bottom sheet is a modal layer, so Chromium cannot reliably compute the
-  // listbox's name from the trigger outside that layer.
-  const panelListboxLabelProps =
-    surface.activePresentation === 'bottom-sheet'
-      ? {'aria-label': label}
-      : listboxLabelProps;
+  // A press on a row keeps focus in the field: the search input whenever
+  // there is one, otherwise the trigger. The keyboard drives the list from
+  // there through aria-activedescendant. Without search, a listbox that owns
+  // the keyboard takes the press's focus itself. A grid's action cell takes
+  // its own focus.
+  const keepFieldFocus =
+    !hasSearch && listboxOwnsKeyboard
+      ? undefined
+      : (event: React.MouseEvent) => {
+          if (
+            !isElement(event.target) ||
+            event.target.closest('[data-multi-selector-action-cell]') == null
+          ) {
+            event.preventDefault();
+          }
+        };
 
   const panelContent = hasSearch ? (
     <div {...stylex.props(styles.searchPanel)}>
@@ -2540,7 +2631,8 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
           ref={surface.attachListbox}
           id={listboxId}
           {...listboxRoleProps}
-          {...panelListboxLabelProps}
+          {...listboxLabelProps}
+          onMouseDown={keepFieldFocus}
           {...stylex.props(styles.listbox)}>
           {renderOptions()}
         </div>
@@ -2552,10 +2644,11 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
         ref={surface.attachListbox}
         id={listboxId}
         {...listboxRoleProps}
-        {...panelListboxLabelProps}
+        {...listboxLabelProps}
         aria-activedescendant={activeDescendantId}
         tabIndex={listboxOwnsKeyboard ? 0 : undefined}
         onKeyDown={listboxOwnsKeyboard ? onKeyDown : undefined}
+        onMouseDown={keepFieldFocus}
         {...stylex.props(styles.listbox)}>
         {renderOptions()}
       </div>
@@ -2585,9 +2678,9 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
     });
   }
 
-  // A disabled trigger stays focusable but, like a natively disabled button,
+  // A disabled trigger stays focusable. Like a natively disabled button, it
   // runs no caller event handler other than focus and blur, and a press on it
-  // reaches no handler at all (`spec:AST-085` FR2).
+  // reaches no handler.
   const callerProps = withholdCallerHandlers(rest, isDisabled);
   const {ariaRequired, hasRequiredDescription} = resolveSearchTriggerRequired({
     hasSearch,
@@ -2667,7 +2760,18 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
       // Base props reach the caller's control, the primary semantic control
       // in this mode; the selector's own wiring below wins over them.
       ...callerProps,
-      'aria-describedby': ariaDescribedByProp,
+      ...(isEffectivelyReadOnly
+        ? {
+            role: 'combobox',
+            'aria-activedescendant': undefined,
+            'aria-label':
+              rest['aria-label'] ??
+              (ariaLabelledByProp != null ? undefined : label),
+          }
+        : null),
+      'aria-describedby': isEffectivelyReadOnly
+        ? joinAriaIDs(ariaDescribedByProp, readOnlyDescriptionId)
+        : ariaDescribedByProp,
       // Only a caller value is handed back, so a control that names itself
       // with its own aria-labelledby before spreading keeps it.
       ...(ariaLabelledByProp != null
@@ -2707,12 +2811,11 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
           surface.preloadSheet();
         }
       },
-      // A read-only selector has no selection surface to open, so it must
-      // not advertise one: `spec:AST-011` FR4. Telling a screen-reader user
-      // "collapsed, has popup" on a control that cannot open leaves them
-      // pressing Enter with nothing happening and no way to tell the value
-      // is read-only rather than the control broken. The field path below
-      // already respects this; the anchor-only path must not regress it.
+      // A read-only selector has no selection surface to open, so it must not
+      // advertise one. A screen-reader user who hears "collapsed, has popup" on
+      // a control that cannot open presses Enter and nothing happens. They
+      // cannot tell a read-only value from a broken control. The field path
+      // below already respects this; the anchor-only path must not regress it.
       'aria-haspopup': isEffectivelyReadOnly
         ? undefined
         : surface.activePresentation === 'bottom-sheet'
@@ -2724,15 +2827,16 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
       'aria-controls': isListboxReferable ? listboxId : undefined,
       'aria-busy': isBusy || undefined,
       'aria-disabled': isDisabled || callerProps['aria-disabled'],
-      // Withholding the disclosure attributes stops the control lying about
-      // a panel, but leaves it silent about WHY it does not open. The field
-      // path says so through its own chrome; the caller's control has none,
-      // so the state is handed over for it to present.
       'aria-readonly': isEffectivelyReadOnly || undefined,
     };
     return (
       <>
         {renderTrigger(triggerProps)}
+        {isEffectivelyReadOnly && (
+          <VisuallyHidden id={readOnlyDescriptionId}>
+            {t('@astryx.input.readOnly')}
+          </VisuallyHidden>
+        )}
         {htmlName != null &&
           !isDisabled &&
           value.map(v => (
@@ -2746,6 +2850,7 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
   const multiSelectorContent = (
     <>
       <div
+        {...fieldBoxProps}
         ref={el => {
           popover.triggerRef(el);
           // Anchor + hover/focus listeners for the disabled-message tooltip.
@@ -2801,6 +2906,9 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
               status &&
               !isDisabled &&
               inputStatusHoverShadowStyles[status.type],
+            variant === 'input' &&
+              status &&
+              inputStatusFocusWithinStyles[status.type],
             // Grouped secondary triggers keep their neutral fill but take the
             // group's row height, connected edge radii, and focus stacking.
             variant !== 'ghost' && inputGroup && groupStyles.inGroup,
@@ -2829,6 +2937,7 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
         <button
           {...triggerSharedProps}
           ref={triggerButtonRef}
+          {...fieldEditorProps}
           type="button"
           // The read-only trigger stays a combobox even when hasSearch is set:
           // no search input is rendered in that state, and preserving the role
@@ -2853,14 +2962,16 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
               : undefined
           }
           // A disabled trigger keeps its tab stop and says so through
-          // aria-disabled (`spec:AST-085` FR1); the isDisabled guards in
-          // useMultiCombobox block every way of opening it.
+          // aria-disabled; the isDisabled guards in useMultiCombobox block
+          // every way of opening it.
           aria-disabled={isDisabled ? 'true' : undefined}>
           <span {...stylex.props(styles.triggerContent)}>
-            {renderTriggerContent()}
+            <InteractiveHostContext value={true}>
+              {renderTriggerContent()}
+            </InteractiveHostContext>
           </span>
         </button>
-        {/* A disabled selector submits no value (`spec:AST-085` FR3). */}
+        {/* A disabled selector submits no value. */}
         {htmlName != null &&
           !isDisabled &&
           value.map(v => (

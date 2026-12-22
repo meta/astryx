@@ -100,8 +100,12 @@ const TRIGGER_TOLERANCE: LongPressTolerance = {
   moveCancelPx: MENU_PRESS_TRIGGER_DRIFT_PX,
 };
 
-/** What the trigger half reads and drives of the model. */
-interface MenuTriggerContext {
+/**
+ * What the trigger half reads and drives of the model.
+ *
+ * @internal
+ */
+export interface MenuTriggerContext {
   readonly optionsRef: RefObject<{
     isEnabled?: boolean;
     onTriggerPress?: (pointerType: MenuPressPointerType) => boolean;
@@ -332,6 +336,55 @@ function normalizePointerType(type: string): MenuPressPointerType | null {
 }
 
 /**
+ * Starts the model's trigger press for `native`, by the trigger's rules: an
+ * enabled, idle model, the primary button, no Control-click (the context
+ * menu's on macOS), and no pointer the model ignores. A mouse press steps the
+ * model at once, which opens the menu. Returns the press's pointer type, or
+ * null when the model takes no press. For a finger or a pen, the caller then
+ * starts its hold.
+ *
+ * @internal The trigger's pointerdown calls it, and so does a menu that
+ * takes a mouse press already down at its show.
+ */
+export function startTriggerPress(
+  ctx: MenuTriggerContext,
+  native: PointerEvent,
+): MenuPressPointerType | null {
+  const {isEnabled = true} = ctx.optionsRef.current;
+  if (ctx.takeIgnoredPointer(native.pointerId)) {
+    return null;
+  }
+  if (!isEnabled || ctx.gestureRef.current.phase !== 'idle') {
+    return null;
+  }
+  const pointerType = normalizePointerType(native.pointerType);
+  if (pointerType == null || native.button !== 0) {
+    return null;
+  }
+  if (pointerType === 'mouse' && native.ctrlKey) {
+    return null;
+  }
+  ctx.setTriggerPress(pointerType);
+  if (pointerType === 'mouse') {
+    ctx.attach(native.pointerId);
+    ctx.setLastPointerEvent(native);
+    ctx.step(triggerDown(pointerType), native);
+  }
+  return pointerType;
+}
+
+/** The press model's input for a press that begins on the trigger. */
+function triggerDown(pointerType: MenuPressPointerType) {
+  return {
+    type: 'down',
+    target: 'trigger',
+    pointerType,
+    row: null,
+    time: Date.now(),
+  } as const;
+}
+
+/**
  * The touch that a pointer's touchstart started. WebKit gives the touch the
  * pointer's id. Chromium gives it its own id, so a lone changed touch is the
  * pointer's. Several changed touches, none with the pointer's id, name no
@@ -456,6 +509,8 @@ export function useMenuPressInternal(
 ): {
   press: UseMenuPressReturn;
   triggerClickPointerType: () => MenuPressPointerType | null;
+  /** The trigger half's context, for a menu that drives its press model. */
+  triggerContext: MenuTriggerContext;
 } {
   // The touch model and `ownsPress` are the hook's own: an untyped caller's
   // `touchModel` or `ownsPress` does not reach the model.
@@ -1171,33 +1226,13 @@ export function useMenuPressInternal(
 
   const handleTriggerPointerDown = useCallback(
     (event: React.PointerEvent<HTMLElement>) => {
-      const {isEnabled = true} = ctx.optionsRef.current;
-      if (ctx.takeIgnoredPointer(event.pointerId)) {
-        return;
-      }
-      if (!isEnabled || ctx.gestureRef.current.phase !== 'idle') {
-        return;
-      }
-      const pointerType = normalizePointerType(event.pointerType);
-      if (pointerType == null || event.button !== 0) {
-        return;
-      }
-      if (pointerType === 'mouse' && event.ctrlKey) {
-        // Control-click is the context menu's on macOS.
-        return;
-      }
-      ctx.setTriggerPress(pointerType);
       const native = event.nativeEvent;
-      const down = {
-        type: 'down',
-        target: 'trigger',
-        pointerType,
-        row: null,
-        time: Date.now(),
-      } as const;
-      const isUikitFinger =
-        pointerType !== 'mouse' &&
-        ctx.optionsRef.current.touchModel === 'uikit';
+      const pointerType = startTriggerPress(ctx, native);
+      if (pointerType == null || pointerType === 'mouse') {
+        return;
+      }
+      const down = triggerDown(pointerType);
+      const isUikitFinger = ctx.optionsRef.current.touchModel === 'uikit';
       // Only the touch model waits differently inside a scroll view, so only
       // it asks the probe.
       const inScrollView =
@@ -1215,13 +1250,11 @@ export function useMenuPressInternal(
       }
       ctx.attach(native.pointerId);
       ctx.setLastPointerEvent(native);
-      if (pointerType !== 'mouse') {
-        ctx.startHold(
-          inScrollView ? 'scroller' : 'plain',
-          {x: native.clientX, y: native.clientY},
-          TRIGGER_TOLERANCE,
-        );
-      }
+      ctx.startHold(
+        inScrollView ? 'scroller' : 'plain',
+        {x: native.clientX, y: native.clientY},
+        TRIGGER_TOLERANCE,
+      );
       ctx.step(down, native);
     },
     [ctx, fireLongPress],
@@ -1251,7 +1284,7 @@ export function useMenuPressInternal(
     [surface, triggerProps],
   );
   return useMemo(
-    () => ({press, triggerClickPointerType}),
-    [press, triggerClickPointerType],
+    () => ({press, triggerClickPointerType, triggerContext}),
+    [press, triggerClickPointerType, triggerContext],
   );
 }
