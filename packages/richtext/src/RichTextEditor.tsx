@@ -554,10 +554,6 @@ export interface RichTextEditorProps extends Omit<
 
 // Named entries with these keys replace a built-in plugin instead of adding a
 // plugin. Each key also appears in RichTextEditorPlugins.
-// Stands for the built-in history in the history slot, so an entry of the
-// same component still counts as a different plugin.
-const BUILT_IN_HISTORY = Symbol('built-in history');
-
 const BUILT_IN_PLUGIN_KEYS: ReadonlySet<string> = new Set([
   'history',
   'list',
@@ -798,7 +794,7 @@ export const RichTextEditor = function RichTextEditor({
               <EditorRefBridge
                 editorRef={ref}
                 editable={editable}
-                historyType={historyEntry?.type ?? BUILT_IN_HISTORY}
+                historyType={historyEntry?.type ?? null}
                 historyKey={historyEntry == null ? null : historyEntry.key}
                 transformers={markdownTransformers}
               />
@@ -1033,7 +1029,8 @@ function EditorRefBridge({
   // no longer supplies `null` when the caller passes nothing.
   editorRef: Ref<RichTextEditorRef> | undefined;
   editable: boolean;
-  // The plugin in the history slot: its component and key.
+  // The entry in the history slot: its component and key. Both are null for
+  // the built-in history, so an entry of the same component still differs.
   historyType: unknown;
   historyKey: string | null;
   transformers: Array<Transformer>;
