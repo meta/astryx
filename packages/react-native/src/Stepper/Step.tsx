@@ -31,6 +31,7 @@ import type {StepCoreProps} from './Step.contract';
 import {useStepStyles} from './Step.styles';
 import {progressOf, useStepper} from './internal/context';
 import {useInspectable} from '../platform/inspect/InspectProvider';
+import {screenReaderElementProps} from '../internal/screenReaderElement';
 
 export type StepProps = StepCoreProps & RNBaseProps;
 
@@ -269,7 +270,7 @@ function StepElement({
   if (!pressable) {
     return (
       <View
-        accessible
+        {...screenReaderElementProps()}
         accessibilityLabel={name}
         accessibilityState={{disabled: isDisabled}}
         style={style}>

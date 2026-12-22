@@ -1,9 +1,9 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // How many Metro workers this CLI asks for, sized from MEMORY, not cores. Metro's default is about one transform worker
-// per core, and `preview bundle --platform both` runs two Metros at once: on a 174-core runner that is ~350 workers,
+// per core, and two Metros at once double it: on a 174-core runner that is ~350 workers,
 // ~20 GB resident within seconds, and an OOM kill in an 8 GiB container. Every path in this CLI that starts Metro
-// (`preview bundle`, `preview serve`, `preview share`, the `preview` dev server, `run`'s dev server) asks this module for
+// (`run`'s dev server) asks this module for
 // `--max-workers` and, when it starts more than one Metro, whether they may run side by side.
 //
 // Budget: each Metro's main process (the module graph) and each worker are counted at ~1.5 GB. Available memory is the
@@ -12,7 +12,7 @@
 // never os.totalmem() alone. CPUs are the cores this process may use: os.availableParallelism() (the affinity mask)
 // and, on Linux, the cgroup CPU quota (v2 cpu.max, v1 cpu.cfs_quota_us / cpu.cfs_period_us) at this process's cgroup and
 // every parent, rounded up. Memory alone is not a ceiling on a big box: with hundreds of GB free, a worker per core
-// still adds up to tens of GB while a preview bundle stops getting faster after a handful of transform workers, so the
+// still adds up to tens of GB while a bundle stops getting faster after a handful of transform workers, so the
 // default never goes above DEFAULT_MAX_WORKERS across every Metro running at once (measured: the CHANGELOG entry).
 // An explicit `--max-workers <n>` or ASTRYX_MAX_WORKERS sets the per-Metro count and skips that ceiling.
 'use strict';

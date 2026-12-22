@@ -12,7 +12,7 @@
 // (the tables `AstryxPlatformInfo` answers from), a hash of the spec's code and of its exported types (a contract edit
 // shows as a hash change), and the names it is made of: a view's props, events and commands, a
 // module's or protocol's methods, a runtime's feature table. Entries are keyed `<kind>:<name>` (a view and a module may share a registry name).
-// The host views (the navigation hosts, the presentation host, the project host) are marked `host`.
+// The host views (the navigation hosts, the presentation host, the embedder) are marked `host`.
 //
 // Deterministic: sorted keys and names, no timestamps. The hashes use the package's shipped normaliser
 // (platform/contracts/normalize.mjs: comments dropped, formatting ignored), so a reworded doc comment or a reformat
@@ -132,7 +132,7 @@ export function exportedConstant(text, name) {
   return match ? Number(match[1]) : null;
 }
 
-/** Whether the header's `Stability:` is `dev-only` (a test-only native piece: Debug builds, never served to a Preview project). */
+/** Whether the header's `Stability:` is `dev-only` (a test-only native piece: Debug builds, never served to a namespaced runtime). */
 export function isDevOnly(text) {
   return /Stability:\s*dev-only\b/.test(header(text));
 }
@@ -220,7 +220,7 @@ export function contractOf(relative, text) {
     spec: relative,
     revision,
     platforms: platformsOf(text),
-    // `Stability: dev-only` in the header: a test-only native piece (Debug builds; never served to a Preview project).
+    // `Stability: dev-only` in the header: a test-only native piece (Debug builds; never served to a namespaced runtime).
     ...(isDevOnly(text) ? {devOnly: true} : null),
     ...hashesOf(text),
   };

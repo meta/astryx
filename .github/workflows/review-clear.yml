@@ -12,7 +12,9 @@
 # Entitled approvals: any ENGOWNER, or — only when the PR author has write or
 # admin permission and the PR changes nothing in React Native lab —
 # the review app named in vars.REVIEW_APP, judged by its latest exact-head
-# verdict. Statuses are written with this workflow's own token.
+# verdict. Statuses are written with this workflow's own token. A non-author
+# ENGOWNER's exact-head approval also dismisses the review app's earlier
+# requests for changes, unless an ENGOWNER requested changes after it.
 #
 # The mutation cannot run on the raw pull_request_review event for fork PRs
 # (read-only token → 403). It therefore runs on workflow_run after Review signal
@@ -233,9 +235,11 @@ jobs:
             let codeApproved = false;
             let codeApprovedBy = null;
             let codeWithdrawn = false;
+            let codeRejectedBy = null;
             let gateOwned = false;
             let appClearedStatus = false;
             let shownSatisfied = false;
+            let appRequestsToDismiss = [];
             try {
               const reviews = await github.paginate(github.rest.pulls.listReviews, {
                 owner, repo, pull_number: prNumber, per_page: 100,
@@ -243,7 +247,7 @@ jobs:
               const headPushedAt = await decision.readHeadPushedAt({
                 github, owner, repo, sha: headSha,
               });
-              ({codeApproved, codeApprovedBy, codeWithdrawn} =
+              ({codeApproved, codeApprovedBy, codeWithdrawn, codeRejectedBy} =
                 decision.resolveReviewApprovals({
                   reviews,
                   headSha,
@@ -254,6 +258,14 @@ jobs:
                   authorHasWrite,
                   engineeringOwnerOnly,
                 }));
+              appRequestsToDismiss = decision.reviewAppRequestsToDismiss({
+                reviews,
+                headSha,
+                headPushedAt,
+                engOwners: [...codeApprovers],
+                author: full.user.login,
+                reviewApp,
+              });
 
               const statuses = await github.paginate(
                 github.rest.repos.listCommitStatusesForRef,
@@ -271,13 +283,38 @@ jobs:
                 code != null &&
                 ((code.gated &&
                   (description.startsWith('Waiting on code review:') ||
-                    description === 'Waiting on code review after approval withdrawal.')) ||
+                    description === 'Waiting on code review after approval withdrawal.' ||
+                    description.startsWith(decision.CODE_REJECTED_PREFIX))) ||
                   (!code.gated && (description === OWNER_CLEARED || appClearedStatus)));
               gateOwned =
                 full.labels.some((label) => label.name === CODE) || statusOwnsGate;
             } catch (e) {
               core.warning(`Could not resolve exact-head gate state: ${e.message}`);
               return;
+            }
+
+            // An engineering owner's approval of this exact head outranks the
+            // review app, so the app's earlier requests for changes are
+            // dismissed. Re-read the head first: a moved head keeps them.
+            if (appRequestsToDismiss.length > 0) {
+              const { data: live } = await github.rest.pulls.get({
+                owner, repo, pull_number: prNumber,
+              });
+              if (live.head.sha !== headSha) {
+                core.info(`PR #${prNumber}: head moved; the review app's requests for changes stay.`);
+              } else {
+                for (const reviewId of appRequestsToDismiss) {
+                  try {
+                    await github.rest.pulls.dismissReview({
+                      owner, repo, pull_number: prNumber, review_id: reviewId,
+                      message: 'Dismissed: an engineering owner approved this version.',
+                    });
+                    core.info(`Dismissed review-app review ${reviewId} on #${prNumber}.`);
+                  } catch (e) {
+                    core.warning(`Could not dismiss review ${reviewId}: ${e.message}`);
+                  }
+                }
+              }
             }
 
             if (!gateOwned) {
@@ -308,7 +345,7 @@ jobs:
             const labels = current.labels.map((l) => l.name);
 
             // One review gate (DEC-14): code review leads; success needs both.
-            async function publishReviewGate(codeGated, codeDescription) {
+            async function publishReviewGate(codeGated, codeDescription, codeRejected = false) {
               // Write, then read the spec half once more: the spec-owner job
               // writes its half before it reads this one, so one of the two
               // always sees the other's latest write.
@@ -325,6 +362,7 @@ jobs:
                 const next = decision.composeReviewGate({
                   codeGated,
                   codeDescription,
+                  codeRejected,
                   spec: decision.readSpecGate(statuses),
                 });
                 if (gate && next.state === gate.state && next.description === gate.description) break;
@@ -343,8 +381,15 @@ jobs:
             if (codeWithdrawn) {
               // The commit status is the hard gate; publish it before the advisory
               // label. If this POST fails, throw without any label-only mutation.
-              await publishReviewGate(true, 'Waiting on code review after approval withdrawal.');
-              core.info(`review-required status → pending on #${prNumber}.`);
+              // A request for changes fails it; a dismissal leaves it waiting
+              // (spec:AST-030 FR15).
+              if (codeRejectedBy) {
+                await publishReviewGate(true, decision.rejectedDescription(codeRejectedBy), true);
+                core.info(`review-required status → failure on #${prNumber}.`);
+              } else {
+                await publishReviewGate(true, 'Waiting on code review after approval withdrawal.');
+                core.info(`review-required status → pending on #${prNumber}.`);
+              }
               if (!labels.includes(CODE)) {
                 await github.rest.issues.addLabels({
                   owner, repo, issue_number: prNumber, labels: [CODE],

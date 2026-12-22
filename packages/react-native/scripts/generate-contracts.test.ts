@@ -296,18 +296,13 @@ test('this package: contracts.json is what a regeneration writes, fits the schem
     .filter(([, contract]) => contract.host)
     .map(([, contract]) => contract.name)
     .sort();
-  // A tree without the Preview code (the open package's export) has no project host.
-  const previewHost = fs.existsSync(
-    path.join(PACKAGE, 'platform/src/specs/preview'),
-  )
-    ? ['AstryxPreviewHost']
-    : [];
+  const projectHosts: string[] = [];
   expect(hosts).toEqual(
     expect.arrayContaining([
       'AstryxPresentationHost',
       'AstryxStackHost',
       'AstryxTabsHost',
-      ...previewHost,
+      ...projectHosts,
     ]),
   );
 });

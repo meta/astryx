@@ -29,6 +29,7 @@ import {useProviderValue} from '../../theme/AstryxProvider';
 import {AstryxContext} from '../../theme/internal/state';
 import {useAstryx} from '../../theme/useAstryx';
 import type {Astryx} from '../../theme/useAstryx';
+import {chromeAppearance} from '../chrome/color';
 import {stackOptions} from '../chrome/options';
 import type {StackOptions} from './options';
 
@@ -75,6 +76,24 @@ export function supportedScreenAppearance(
     "a screen's `appearance` is ignored: the screen and its chrome follow the app's mode",
   );
   return undefined;
+}
+
+/**
+ * The style the native screen is given for a screen's `appearance`, in the theme the screen draws in (`theme`: the
+ * provider's value in that appearance). iOS: the theme's chrome appearance (`chromeAppearance`, from its page fill), as
+ * the host's own `colorScheme` already is — the screen controller's style is what its navigation bar, search field, the
+ * tab bar that follows it, and the native controls in its content draw in, so a dark-page theme in light appearance
+ * (Gothic) gets dark chrome and controls instead of UIKit's light ones over its dark page. Android: the appearance as
+ * given (its bars draw the theme's own colours). Pure.
+ */
+export function nativeScreenAppearance(
+  appearance: ScreenAppearance | undefined,
+  theme: Astryx,
+): ScreenAppearance | undefined {
+  if (appearance === undefined) {
+    return undefined;
+  }
+  return isIOS() ? chromeAppearance(theme) : appearance;
 }
 
 /** The options without `appearance` (a binary without the feature is never sent it). */
@@ -183,7 +202,8 @@ type ScopeProps = {
   /** The outer theme's `stackOptions` (what the development check compares with). */
   outer: StackOptions;
   routeName: string;
-  children: (shown: StackOptions) => React.ReactNode;
+  /** `theme`: the theme the screen draws in (the scope's: the screen's appearance, else the navigator's). */
+  children: (shown: StackOptions, theme: Astryx) => React.ReactNode;
 };
 
 function Scoped({
@@ -197,7 +217,7 @@ function Scoped({
   const theme = useAstryx();
   const scoped = useThemeStackOptions();
   if (appearance === undefined) {
-    return <>{children(withoutAppearance(options))}</>;
+    return <>{children(withoutAppearance(options), theme)}</>;
   }
   const shown = resolve(theme);
   if (__DEV__) {
@@ -206,7 +226,7 @@ function Scoped({
       warnOtherModeColors(routeName, appearance, names);
     }
   }
-  return <>{children(shown)}</>;
+  return <>{children(shown, theme)}</>;
 }
 
 /**

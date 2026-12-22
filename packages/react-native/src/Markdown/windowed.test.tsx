@@ -44,7 +44,7 @@ import {parseMarkdown} from './internal/parse';
 
 jest.setTimeout(60000);
 
-/** A deterministic long document: headings, list items and styled paragraphs (the doc app's Labs generator). */
+/** A deterministic long document: headings, list items and styled paragraphs (the example app's Labs generator). */
 function largeDocument(count: number): string {
   let seed = 12345;
   const next = () => {

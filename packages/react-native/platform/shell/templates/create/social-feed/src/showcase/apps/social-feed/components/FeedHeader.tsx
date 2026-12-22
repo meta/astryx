@@ -4,7 +4,8 @@
  * The top of Home: the composer prompt and the stories row.
  *
  * - Composer prompt: your avatar (opens your profile), a capsule "What's on your mind?" that opens the Create post
- *   sheet, and a photo button that opens it with a photo attached.
+ *   sheet, and a photo button that opens it with a photo attached. At accessibility text sizes the avatar and photo
+ *   button share the top row and the prompt, a rounded box, wraps whole words across the full width under them.
  * - Stories: the library's Carousel (no previous/next buttons on a phone rail; it offers them to screen readers) of
  *   library ClickableCards. "Create story" first, exactly as tall as a story card (Facebook's layout): your photo
  *   edge to edge over the top two thirds, a large blue circle with a white plus centred on the photo's bottom edge, and
@@ -68,9 +69,22 @@ export function composerPromptLines(textScale: number): number | undefined {
 }
 
 /**
+ * Whether the composer row stacks (pure; exported for tests): at accessibility text sizes the avatar and the photo
+ * button take a row of their own and the prompt gets the full width under them, so its words wrap whole ("What's on" /
+ * "your mind?"). Beside them the pill was a few characters wide and broke inside words ("What'" / "s on").
+ */
+export function isComposerStacked(textScale: number): boolean {
+  return textScale >= STACK_AT_TEXT_SCALE;
+}
+
+/** The smallest share of its requested size a label may shrink to (at accessibility sizes: 75%, never smaller). */
+export const SHRINK_FLOOR = 0.75;
+
+/**
  * A one-word label that must stay whole (a story's first name) at accessibility text sizes: one line that shrinks to
- * fit, never below the default type size, instead of cutting to "Mi…" (pure; exported for tests). Unset at the regular
- * sizes, where the plain one-line label fits.
+ * fit, never below 75% of the requested size (SHRINK_FLOOR), and only then cuts (pure; exported for tests). One word
+ * has no place to wrap, so a second line would break it mid-word. Unset at the regular sizes, where the plain one-line
+ * label fits.
  */
 export function wholeWordFit(
   textScale: number,
@@ -78,19 +92,17 @@ export function wholeWordFit(
   if (textScale < STACK_AT_TEXT_SCALE) {
     return null;
   }
-  return {
-    hasShrinkToFit: true,
-    minimumScale: Math.min(1, Math.max(0.1, 1 / textScale)),
-  };
+  return {hasShrinkToFit: true, minimumScale: SHRINK_FLOOR};
 }
 
 const useHeaderStyles = createStyles(a => {
   const {space, color, size, radius} = a.tokens;
   const card = STORY_AVATAR + space.s2 * 2;
   return {
-    // The photo button's glyph sits 16 pt from the edge (an 8 pt end padding plus its 36 pt square's own).
+    // The avatar starts on the 16 pt/dp page gutter (the titles' edge); the photo button's glyph ink ends 16 from the
+    // trailing edge (an 8 pt end padding plus its 36 pt square's own), optically on the same gutter.
     composer: {
-      paddingStart: space.s3,
+      paddingStart: space.s4,
       paddingEnd: space.s2,
       paddingVertical: space.s2,
       backgroundColor: color.backgroundSurface,
@@ -101,6 +113,20 @@ const useHeaderStyles = createStyles(a => {
       justifyContent: 'center',
       paddingHorizontal: space.s4,
       borderRadius: radius.full,
+      borderWidth: size.borderWidth,
+      borderColor: color.borderEmphasized,
+    },
+    // Stacked (accessibility sizes): the avatar and the photo button on one row, the prompt the full width under them; a
+    // rounded box, not a capsule, so a wrapped prompt's first and last lines stay clear of the round ends.
+    stackedGap: {flex: 1},
+    stackedPrompt: {
+      alignSelf: 'stretch',
+      minHeight: size.elementLg,
+      justifyContent: 'center',
+      marginTop: space.s2,
+      paddingHorizontal: space.s4,
+      paddingVertical: space.s2,
+      borderRadius: radius.element,
       borderWidth: size.borderWidth,
       borderColor: color.borderEmphasized,
     },
@@ -156,18 +182,55 @@ export function ComposerPrompt(): React.JSX.Element {
   const a = useAstryx();
   const s = useHeaderStyles();
   const nav = useSocialNav();
+  // The press region is the one stop and names you; the face inside is decorative (`alt=""`), else Android takes the
+  // named image as a second Tab and TalkBack stop.
+  const avatar = (
+    <PressRegion
+      onPress={() => nav.openProfile(ME.id)}
+      accessibilityLabel={ME.name}
+      radius={a.tokens.radius.full}
+      hitSlop={COMPOSER_AVATAR_SLOP}
+      testID="social-composer-avatar">
+      <Avatar name={ME.name} alt="" size={40} tooltip={false} />
+    </PressRegion>
+  );
+  const photo = (
+    <IconButton
+      label={STRINGS.composerPhoto}
+      icon="photo"
+      variant="ghost"
+      size="lg"
+      onClick={() => nav.openComposer(true)}
+      id="social-composer-photo"
+    />
+  );
+  if (isComposerStacked(a.textScale)) {
+    return (
+      <View style={s.composer} testID="social-composer-row">
+        {/* The same library stack as the one-row layout, so the photo button still centres on the avatar. */}
+        <HStack vAlign="center" gap={2}>
+          {avatar}
+          <View style={s.stackedGap} />
+          {photo}
+        </HStack>
+        <PressRegion
+          style={s.stackedPrompt}
+          onPress={() => nav.openComposer()}
+          accessibilityLabel={STRINGS.composerPrompt}
+          radius={a.tokens.radius.element}
+          testID="social-composer-prompt">
+          <Text color="secondary" maxLines={composerPromptLines(a.textScale)}>
+            {STRINGS.composerPrompt}
+          </Text>
+        </PressRegion>
+      </View>
+    );
+  }
   return (
     <View style={s.composer} testID="social-composer-row">
       {/* A library stack centres the photo button on the avatar: outside one, a content-width button sits at the top. */}
       <HStack vAlign="center" gap={2}>
-        <PressRegion
-          onPress={() => nav.openProfile(ME.id)}
-          accessibilityLabel={ME.name}
-          radius={a.tokens.radius.full}
-          hitSlop={COMPOSER_AVATAR_SLOP}
-          testID="social-composer-avatar">
-          <Avatar name={ME.name} size={40} tooltip={false} />
-        </PressRegion>
+        {avatar}
         <PressRegion
           style={s.prompt}
           onPress={() => nav.openComposer()}
@@ -177,14 +240,7 @@ export function ComposerPrompt(): React.JSX.Element {
             {STRINGS.composerPrompt}
           </Text>
         </PressRegion>
-        <IconButton
-          label={STRINGS.composerPhoto}
-          icon="photo"
-          variant="ghost"
-          size="lg"
-          onClick={() => nav.openComposer(true)}
-          id="social-composer-photo"
-        />
+        {photo}
       </HStack>
     </View>
   );
@@ -211,7 +267,7 @@ export function StoriesRow(): React.JSX.Element {
   );
   return (
     <View style={s.rail} testID="social-stories">
-      <Carousel hasButtons={false} hasEdgeFade={false} gap={2} padding={3}>
+      <Carousel hasButtons={false} hasEdgeFade={false} gap={2} padding={4}>
         <View key="create" style={s.card}>
           <ClickableCard
             label={STRINGS.createStoryCard}
@@ -245,13 +301,14 @@ export function StoriesRow(): React.JSX.Element {
                 </Text>
               </View>
               <View style={s.createLabel} pointerEvents="none">
-                {/* A word wider than the card at accessibility sizes shrinks to fit (never below the default type size), not cut to "Cre…". */}
+                {/* Two words, two lines at most; a word still wider than the card shrinks, never below 75% (SHRINK_FLOOR), not cut to "Cre…". */}
                 <Text
                   type="supporting"
                   weight="semibold"
                   color="primary"
                   maxLines={2}
                   hasShrinkToFit
+                  minimumScale={SHRINK_FLOOR}
                   justify="center">
                   {STRINGS.createStoryCard}
                 </Text>
@@ -282,7 +339,12 @@ export function StoriesRow(): React.JSX.Element {
                     style={s.ring}
                     testID={`social-story-ring-${index}-${seen ? 'seen' : 'unseen'}`}>
                     <AvatarRing variant={seen ? 'seen' : 'unseen'}>
-                      <Avatar name={who.name} size={32} tooltip={false} />
+                      <Avatar
+                        name={who.name}
+                        alt=""
+                        size={32}
+                        tooltip={false}
+                      />
                     </AvatarRing>
                   </View>
                 </View>

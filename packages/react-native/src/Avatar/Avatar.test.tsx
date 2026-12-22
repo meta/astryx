@@ -5,7 +5,7 @@
  * what VoiceOver or TalkBack read or what a device draws.
  */
 import React from 'react';
-import {Dimensions} from 'react-native';
+import {Dimensions, Platform} from 'react-native';
 import renderer, {act} from 'react-test-renderer';
 import type {ReactTestInstance} from 'react-test-renderer';
 import {expectAccessible, expectSingleFocusable} from '../../test/a11y';
@@ -227,6 +227,53 @@ describe('Avatar', () => {
         ).tree.root,
       )[0]!.props.accessible,
     ).toBe(false);
+  });
+
+  it('Android 9+: a named plain avatar is screenReaderFocusable, not keyboard-focusable, and kept whole (collapsable false); in an Item row only the row is keyboard-focusable', () => {
+    const os = jest.replaceProperty(Platform, 'OS', 'android');
+    const version = jest.spyOn(Platform, 'Version', 'get').mockReturnValue(28);
+    try {
+      const plain = renderAvatar(
+        <Avatar id="av" name="Jane Doe" tooltip={false} />,
+      ).root;
+      expect(plain.props.accessible).toBe(false);
+      expect(plain.props.screenReaderFocusable).toBe(true);
+      expect(plain.props.collapsable).toBe(false);
+      expectAccessible(plain, {role: 'image', label: 'Jane Doe'});
+      const row = renderWithTheme(
+        <Item
+          id="row"
+          label="Jane Doe"
+          startContent={<Avatar id="av" name="Jane Doe" size={40} />}
+          onClick={() => {}}
+        />,
+      );
+      const avatar = findByTestID(row.root, 'av');
+      expect(avatar.props.accessible).toBe(false);
+      expect(avatar.props.focusable).not.toBe(true);
+      expect(avatar.props.screenReaderFocusable).toBe(true);
+      expect(avatar.props.collapsable).toBe(false);
+    } finally {
+      version.mockRestore();
+      os.restore();
+    }
+  });
+
+  it('preservation, Android 8.1 and older: a named plain avatar stays accessible (no screenReaderFocusable there)', () => {
+    const os = jest.replaceProperty(Platform, 'OS', 'android');
+    const version = jest.spyOn(Platform, 'Version', 'get').mockReturnValue(27);
+    try {
+      const plain = renderAvatar(
+        <Avatar id="av" name="Jane Doe" tooltip={false} />,
+      ).root;
+      expect(plain.props.accessible).toBe(true);
+      expect(plain.props.screenReaderFocusable).toBeUndefined();
+      expect(plain.props.collapsable).toBeUndefined();
+      expectAccessible(plain, {role: 'image', label: 'Jane Doe'});
+    } finally {
+      version.mockRestore();
+      os.restore();
+    }
   });
 
   it('press: onClick makes a button; href a link opened after onClick; both named by the person', () => {

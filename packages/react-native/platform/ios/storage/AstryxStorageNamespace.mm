@@ -1,18 +1,18 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // AstryxStorageNamespace: which data a runtime may reach. The namespace is decided here, natively, from the bundle URL
-// of the runtime that created the module (RCTBundleManager), never from a JavaScript argument, so a Preview project
+// of the runtime that created the module (RCTBundleManager), never from a JavaScript argument, so a namespaced runtime
 // cannot ask for another project's or the app's data.
 //
 // A runtime's namespace is a registration (the consolidated review's F1, W2):
-// - A runtime the project host started (AstryxRegisterPreviewBundleURL before the host loads it): `preview-` and the
+// - A runtime registered as namespaced before its bundle loads: `ns-` and the
 //   first 16 hex digits of SHA-256 over the bundle URL's scheme, host, port and path. The query is left out: the host
 //   rewrites it (dev=false&minify=true in Release, React Native's own dev flags in Debug) and it names no project.
 //   Two projects served from the same address and path are one project to this rule. These values are unchanged.
 // - Every other runtime is the app's: `app`. That includes an over-the-air update loaded from outside the app's package
 //   and a Debug dev-server bundle (before W2 the first was given a throwaway namespace on every update, losing the app's
 //   storage, Keychain items, cache, cookies and identities, and the second relied on the first dev-server URL any module
-//   served). Only the project host makes a runtime anything but the app's, and it registers before the runtime exists.
+//   served). Only the embedder makes a runtime anything but the app's, and it registers before the runtime exists.
 // AstryxStorageNamespaceLookup (clearProjectData's question about a URL no runtime of this call loaded) answers the
 // project namespace for any URL but the app's own package bundle, so it can name a project that is not running.
 #import <objc/runtime.h>
@@ -34,7 +34,7 @@ static NSString *AstryxProjectKey(NSURL *URL)
   return key.lowercaseString;
 }
 
-static NSMutableSet<NSString *> *AstryxPreviewKeys(void)
+static NSMutableSet<NSString *> *AstryxProjectKeys(void)
 {
   static NSMutableSet<NSString *> *keys;
   static dispatch_once_t once;
@@ -57,42 +57,6 @@ static NSMutableSet<NSString *> *AstryxAppKeys(void)
   return keys;
 }
 
-static NSMutableDictionary<NSString *, NSString *> *AstryxTrustOrigins(void)
-{
-  static NSMutableDictionary *origins;
-  static dispatch_once_t once;
-  dispatch_once(&once, ^{
-    origins = [NSMutableDictionary dictionary];
-  });
-  return origins;
-}
-
-BOOL AstryxRegisterPreviewBundleURL(NSURL *bundleURL)
-{
-  NSString *key = AstryxProjectKey(bundleURL);
-  @synchronized(AstryxPreviewKeys()) {
-    // The app's own bundle (in its package, or a URL an app runtime already serves) is never a project: registering it
-    // would turn the app's later modules into a project's namespace. The host refuses to start it (a fatal `url` error).
-    if (AstryxIsEmbeddedBundle(bundleURL) || [AstryxAppKeys() containsObject:key]) return NO;
-    [AstryxPreviewKeys() addObject:key];
-    return YES;
-  }
-}
-
-void AstryxSetPreviewTrustOrigin(NSString *ns, NSString *origin)
-{
-  if (ns.length == 0 || [ns isEqualToString:@"app"] || origin.length == 0) return;
-  @synchronized(AstryxTrustOrigins()) {
-    AstryxTrustOrigins()[ns] = [origin copy];
-  }
-}
-
-NSString *_Nullable AstryxPreviewTrustOriginForNamespace(NSString *ns)
-{
-  @synchronized(AstryxTrustOrigins()) {
-    return AstryxTrustOrigins()[ns];
-  }
-}
 
 BOOL AstryxNamespaceMayPreempt(NSString *_Nullable caller, NSString *_Nullable owner)
 {
@@ -123,17 +87,19 @@ static BOOL AstryxIsEmbeddedBundle(NSURL *bundleURL)
   return [file hasPrefix:prefix];
 }
 
+NSString *const AstryxProjectNamespacePrefix = @"ns-";
+
 static NSString *AstryxIsolatedNamespace(NSString *key)
 {
-  return [@"preview-" stringByAppendingString:[AstryxSHA256Hex(key) substringToIndex:16]];
+  return [AstryxProjectNamespacePrefix stringByAppendingString:[AstryxSHA256Hex(key) substringToIndex:16]];
 }
 
 static NSString *AstryxNamespaceFor(NSURL *_Nullable bundleURL, BOOL lookup)
 {
   if (bundleURL == nil) return lookup ? AstryxIsolatedNamespace(@"") : @"app";
   NSString *key = AstryxProjectKey(bundleURL);
-  @synchronized(AstryxPreviewKeys()) {
-    if ([AstryxPreviewKeys() containsObject:key]) return AstryxIsolatedNamespace(key);
+  @synchronized(AstryxProjectKeys()) {
+    if ([AstryxProjectKeys() containsObject:key]) return AstryxIsolatedNamespace(key);
     if (!lookup) {
       [AstryxAppKeys() addObject:key];
       return @"app";

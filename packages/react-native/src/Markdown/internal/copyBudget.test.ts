@@ -139,7 +139,7 @@ describe('Markdown parser — linear time on any engine', () => {
   });
 
   it('a `[` after an angle autolink or link destination holding a backtick (a bracket the pairing pass read inside a code span)', () => {
-    // 7eec860e re-paired from such a `[` to the end of the text, once per bracket (2.9 s at 56,000 characters; base 0.75 s).
+    // An earlier pairing pass re-paired from such a `[` to the end of the text, once per bracket (2.9 s at 56,000 characters; base 0.75 s).
     expect(
       growthExponent(
         SIZES.map(size => size * 2),

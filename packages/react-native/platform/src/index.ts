@@ -7,7 +7,7 @@
  * gesture owner views, the touch shield), core's objects for direct use (storage, files, permissions, haptics, the
  * clipboard, the file picker) and its views (symbols, materials,
  * glass). The opt-in capabilities' components and objects — the camera and `AstryxBarcode`, the PDF view, media, the web
- * view, the native controls, the project host — live on their subpaths (`…/camera`, `…/pdf`, …): only
+ * view, the native controls, the embedder — live on their subpaths (`…/camera`, `…/pdf`, …): only
  * their types are re-exported here.
  *
  * Test seams, simulation scaffolding and native names are deliberately not here:
@@ -643,7 +643,6 @@ export type {
 export {AstryxStorage} from './storage/storage';
 export type {
   AstryxStorageApi,
-  ClearProjectDataResult,
   StorageDoneResult,
   StorageGetResult,
   StorageInfo,

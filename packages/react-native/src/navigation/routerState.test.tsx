@@ -1,8 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 /**
  * The router state API (routerState.ts): the snapshot's shape (pinned by a fingerprint: a change needs a
- * `RouterStateRevision` bump), publishing on commits only, the host root rules, the host seam's opt-in bridge, Preview
- * project isolation and the deep-link safety of `navigateToPath`. Consumer contracts: routerStateConsumers.test.tsx.
+ * `RouterStateRevision` bump), publishing on commits only, the host root rules, the host seam's opt-in bridge, namespaced
+ * runtime isolation and the deep-link safety of `navigateToPath`. Consumer contracts: routerStateConsumers.test.tsx.
  */
 import React from 'react';
 import {Linking} from 'react-native';
@@ -433,7 +433,7 @@ describe('the host seam (./host)', () => {
     expect(focusedNames(getRouterState())).toEqual(['Viewer']);
   });
 
-  it('a Preview project (its own copy of the library and React, as its own runtime has) mounting a navigator neither publishes nor binds as host root', () => {
+  it('a namespaced runtime (its own copy of the library and React, as its own runtime has) mounting a navigator neither publishes nor binds as host root', () => {
     const {ref} = mountFixture();
     const installed = installRouterStateHost();
     cleanups.push(installed.uninstall);

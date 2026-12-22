@@ -2,8 +2,7 @@
 
 // `astryx-react-native doctor [--app <dir>] [--platform ios|android] [--port <n>] [--json]`: what an app on the platform
 // needs from this machine and this checkout, one line per item with the fix. Exit 0 when every item passes (an item
-// marked skip or warn does not count), 1 when one fails, 2 on a usage error. The host app's reachability for Preview
-// is not checked (network).
+// marked skip or warn does not count), 1 when one fails, 2 on a usage error.
 //
 // Items: Node against the package's engines; npm or yarn; the peer dependencies installed in the app at their declared
 // ranges; the app's astryx.shell manifest (the generator's own validation); the generated ios/ and android/ against the
@@ -29,28 +28,23 @@ const capabilityUse = require('../capabilityUse');
 const PACKAGE = require('../../../package.json');
 const babelConfig = require('../../../babel/config');
 const DEFAULT_METRO_PORT = 8081;
-/** `--scope`: `preview` checks only what Astryx Preview needs; the native build items become informational. */
-const SCOPES = ['preview'];
-/** The items only a native build needs (Preview runs the project's JavaScript in the host app). */
-const NATIVE_BUILD_ITEMS = new Set(['ios-tools', 'jdk', 'android-sdk', 'shells', 'seed-lock', 'apply', 'manifest', 'capability-use']);
-const PREVIEW_NOTE = 'not needed for Astryx Preview (the host app runs your JavaScript; only a native build needs it)';
+/** The --scope flag's usage parts (none in a package without a scope). */
+const SCOPE_FLAG = [];
+const SCOPE_HELP = [];
+const SCOPE_INFO = [];
 const JDK_RANGE = '>=17.0.0';
 
-const USAGE = `Usage: doctor [--app <dir>] [--platform ios|android] [--scope preview] [--port <n>] [--json]
+const USAGE = `Usage: doctor [--app <dir>] [--platform ios|android]${SCOPE_FLAG.join('')} [--port <n>] [--json]
 
   doctor            check this machine and the app for what the platform needs; one line per item with its fix
   --app             the app folder (default: the nearest package.json above the working directory)
   --platform        the one platform you build: the other platform's toolchain items are skipped. Without it both
                     are checked, and a toolchain that is wholly absent is a warning, not a failure (a Mac set up for
                     iOS only); a toolchain partly there (a JDK but no SDK) fails
-  --scope preview   only what Astryx Preview needs (the host app runs your JavaScript; no native build): the native
-                    build items (Xcode and CocoaPods, the JDK and the Android SDK, the generated shells, the Podfile lock,
-                    applied declarations) are informational ("info"), never a failure
-  --port            the Metro port to test (default RCT_METRO_PORT from the environment, else ${DEFAULT_METRO_PORT})
+${SCOPE_HELP.join('')}  --port            the Metro port to test (default RCT_METRO_PORT from the environment, else ${DEFAULT_METRO_PORT})
   --json            print the items as JSON ({version, app, ok, checks: [{id, label, status, detail, fix}]})
 
-  Items print as "ok", "FAIL" (exit 1, the fix follows), "warn" (optional; the fix follows), "info" (under --scope:
-  outside what that scope needs; the fix follows) or "skip" (not on this OS, outside --platform, or not for this app).
+  Items print as "ok", "FAIL" (exit 1, the fix follows), "warn" (optional; the fix follows)${SCOPE_INFO.join('')} or "skip" (not on this OS, outside --platform, or not for this app).
 `;
 
 function parse(argv) {
@@ -71,10 +65,6 @@ function parse(argv) {
       const port = Number(value());
       if (!Number.isInteger(port) || port < 1 || port > 65535) throw new UsageError('--port needs a TCP port number');
       options.port = port;
-    } else if (arg === '--scope') {
-      const scope = value();
-      if (!SCOPES.includes(scope)) throw new UsageError(`--scope ${scope}: ${SCOPES.join(' or ')}`);
-      options.scope = scope;
     } else if (arg === '--json') options.json = true;
     else throw new UsageError(`unknown argument ${arg}`);
   }
@@ -386,57 +376,6 @@ function checkAndroidSdk(io) {
   return ok('android-sdk', label, `${home} (${parts.join(', ')})`);
 }
 
-/**
- * Android Preview gives every project its own WebView profile (androidx.webkit `ProfileStore`: the project's cookies and
- * storage stay apart from the app's), so the host refuses to start a project when the device's Android System WebView
- * lacks `MULTI_PROFILE` support — the stock API 30 emulator image's WebView 83 does, API 33 and later images are known
- * good. With adb and exactly one device or emulator connected, this reads the WebView provider's version
- * (`dumpsys webviewupdate`) and fails on a version known not to support it; without adb or a device it says what the
- * host checks (an info line), never a failure — the device is optional for `doctor`. The host's own check is the truth:
- * a version here is a proxy, so an unknown version passes with the requirement stated.
- */
-const WEBVIEW_KNOWN_BAD_MAX = 83;
-/** The newest WebView Preview was measured to start on (the API 36 image, 11-12): at or above it the item is ok. */
-const WEBVIEW_KNOWN_GOOD_MIN = 133;
-const WEBVIEW_REQUIREMENT = 'Preview refuses to start when the WebView lacks multi-profile support (each project gets its own cookies and storage)';
-function checkAndroidWebView(io) {
-  const label = 'Android: System WebView (Preview)';
-  const home = io.env.ANDROID_HOME ?? io.env.ANDROID_SDK_ROOT;
-  const adb = home && fs.existsSync(path.join(home, 'platform-tools', 'adb')) ? path.join(home, 'platform-tools', 'adb') : 'adb';
-  const run = args => {
-    const result = io.spawnSync(adb, args, {encoding: 'utf8', timeout: 8000, stdio: ['ignore', 'pipe', 'pipe']});
-    return result.error || result.status !== 0 ? null : String(result.stdout || '');
-  };
-  const devices = run(['devices']);
-  const connectFix = 'connect one device or emulator (adb devices) and run doctor again; the stock API 30 emulator image\u2019s WebView 83 lacks multi-profile support, API 33 and later images have it';
-  if (devices === null) return info('android-webview', label, `adb is not available. ${WEBVIEW_REQUIREMENT}`, connectFix);
-  const serials = devices.split('\n').slice(1).map(line => line.trim()).filter(line => /\tdevice$/.test(line)).map(line => line.split('\t')[0]);
-  if (serials.length === 0) return info('android-webview', label, `no device or emulator connected. ${WEBVIEW_REQUIREMENT}`, connectFix);
-  if (serials.length > 1) return info('android-webview', label, `${serials.length} devices connected`, 'run doctor with one device connected to read its WebView');
-  // `dumpsys webviewupdate` names the current provider and its version; the package dump is the fallback.
-  const update = run(['-s', serials[0], 'shell', 'dumpsys', 'webviewupdate']);
-  // "Current WebView package (name, version): (com.google.android.webview, 139.0.7258.158)"
-  let found = update && /Current WebView package[^:\n]*:\s*\(?([\w.]+),\s*(\d+)(\.[\d.]+)?\)?/i.exec(update);
-  let provider = found ? found[1] : null;
-  let version = found ? {major: Number(found[2]), text: `${found[2]}${found[3] ?? ''}`} : null;
-  if (!version) {
-    for (const name of ['com.google.android.webview', 'com.android.webview', 'com.android.chrome']) {
-      const dump = run(['-s', serials[0], 'shell', 'dumpsys', 'package', name]);
-      const match = dump && /versionName=(\d+)(\.[\d.]+)?/.exec(dump);
-      if (match) {
-        version = {major: Number(match[1]), text: `${match[1]}${match[2] ?? ''}`};
-        provider = name;
-        break;
-      }
-    }
-  }
-  if (!version) return info('android-webview', label, `${serials[0]}: no WebView provider reported. ${WEBVIEW_REQUIREMENT}`, 'check the device\u2019s Android System WebView (Settings > Apps) is installed and enabled');
-  if (version.major <= WEBVIEW_KNOWN_BAD_MAX) return fail('android-webview', label, `${serials[0]}: ${provider} ${version.text} lacks multi-profile support, so Preview refuses to start${version.major === WEBVIEW_KNOWN_BAD_MAX ? ' (the stock API 30 image ships this one)' : ''}`, 'update Android System WebView from Play, or use a recent emulator image (API 33 or later; tested: Preview starts on WebView 133)');
-  // Tested: Preview starts on 133 (API 36); 69 and 83 lack the feature. Between them nothing is measured, so the item
-  // says "unverified" rather than ok — the host's own feature check decides on the device.
-  if (version.major >= WEBVIEW_KNOWN_GOOD_MIN) return ok('android-webview', label, `${serials[0]}: ${provider} ${version.text} (Preview tested to start on WebView ${WEBVIEW_KNOWN_GOOD_MIN})`);
-  return info('android-webview', label, `${serials[0]}: ${provider} ${version.text} — unverified for Preview (tested: starts on ${WEBVIEW_KNOWN_GOOD_MIN}; ${WEBVIEW_KNOWN_BAD_MAX} and older lack the feature). ${WEBVIEW_REQUIREMENT}`, 'if the host app refuses to start a project with a WebView message, update Android System WebView from Play (or use a recent emulator image, API 33 or later)');
-}
 
 /** The two Android items under the scope rule: skipped outside --platform android; both absent with no scope → warnings. */
 function androidToolchain(io, scope) {
@@ -478,15 +417,8 @@ async function diagnose(io, options = {}) {
     checkSeedLock(appRoot),
     checkIos(io, options.platform ?? null),
     ...androidToolchain(io, options.platform ?? null),
-    scoped(checkAndroidWebView(io), 'android', options.platform ?? null),
     await checkMetroPort(io, port),
   ].filter(Boolean); // an item that does not apply in this build of the package is left out
-  if (options.scope === 'preview') {
-    for (let i = 0; i < checks.length; i++) {
-      const check = checks[i];
-      if (NATIVE_BUILD_ITEMS.has(check.id) && (check.status === 'fail' || check.status === 'warn')) checks[i] = {...item(check.id, check.label, 'info', `${check.detail} — ${PREVIEW_NOTE}`), ...(check.fix ? {fix: check.fix} : {})};
-    }
-  }
   return {version: PACKAGE.version, app: appRoot, ok: checks.every(check => check.status !== 'fail'), checks};
 }
 
@@ -516,8 +448,5 @@ module.exports = {
   format,
   checkApplied,
   DEFAULT_METRO_PORT,
-  SCOPES,
-  NATIVE_BUILD_ITEMS,
-  checkAndroidWebView,
   checkCapabilityUse,
 };

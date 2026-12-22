@@ -16,7 +16,7 @@ FOUNDATION_EXTERN void AstryxStatusBarRegisterController(UIViewController *contr
 FOUNDATION_EXTERN void AstryxStatusBarUnregisterController(UIViewController *controller);
 /**
  * The registered controller that decides for `window`: the most recently registered one on it, visible, and outside
- * every view-controller boundary (AstryxViewControllerBoundary.h: a Preview project's hosts never decide).
+ * every view-controller boundary (AstryxViewControllerBoundary.h: a namespaced runtime's hosts never decide).
  */
 FOUNDATION_EXTERN UIViewController *_Nullable AstryxStatusBarControllerForWindow(UIWindow *_Nullable window);
 /** Asks `view`'s window's root controller to read the status bar and home indicator again. */
@@ -49,7 +49,7 @@ FOUNDATION_EXTERN UIViewController *AstryxStatusBarStyleDecider(UIViewController
 
 /**
  * The app's root view controller: forwards the status bar visibility, the home indicator and (iOS 27.1) the preferred
- * vertical bar behaviour to AstryxStatusBarControllerForWindow (else UIKit's default answer); never past a Preview
+ * vertical bar behaviour to AstryxStatusBarControllerForWindow (else UIKit's default answer); never past a project
  * boundary. It answers the status bar STYLE itself (no child for it): the registered controller's answer resolved by
  * AstryxStatusBarResolvedStyle, so a screen that leaves the style automatic shows the app's appearance, not the
  * system's; with nothing registered on screen yet, the explicit content colour for the window's style — never UIKit's

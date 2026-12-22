@@ -86,7 +86,7 @@ export function ActionSheetSurface({
     };
   }, []);
   const useSystem = isIOS && host !== null;
-  // The system sheet presents over this surface (the project host's second runtime presents over itself).
+  // The system sheet presents over this surface (another runtime presents over itself).
   const rootTag = useSurfaceRootTag();
   const words = React.useRef({title, description, cancel});
   words.current = {title, description, cancel};

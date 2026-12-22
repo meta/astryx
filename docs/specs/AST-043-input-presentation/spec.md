@@ -18,6 +18,14 @@ affects_consumer_docs: []
 
 # Date and time input presentation system spec
 
+<!-- path-applicability:v1 -->
+
+```json
+{
+  "paths": ["packages/core/src/utils/inputPresentation.ts"]
+}
+```
+
 ## Intent
 
 One prop question — which surface collects the value — currently has two

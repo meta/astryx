@@ -63,7 +63,7 @@ function mount(node: React.ReactElement) {
   return tree;
 }
 
-test('DragSnapView maps the spec events to one object each: onDragStateChange {state, axis}, onSnap {index, isChosen}, onDismiss {axis, direction}, onDismissAttempt {}', () => {
+test('DragSnapView maps the spec events to one object each: onDragStateChange {state, axis}, onSnap {index, isChosen}, onDismiss {axis, direction, velocity}, onDismissAttempt {}', () => {
   setNativeForTesting({
     DragSnap: DRAG_SNAP as never,
     DragSnapCommands: {snapTo: jest.fn(), placeAt: jest.fn()},
@@ -101,8 +101,12 @@ test('DragSnapView maps the spec events to one object each: onDragStateChange {s
   );
   act(() => host.props.onDragSnap({nativeEvent: {index: 1, chosen: true}}));
   act(() =>
-    host.props.onDragDismiss({nativeEvent: {axis: 'y', direction: -1}}),
+    host.props.onDragDismiss({
+      nativeEvent: {axis: 'y', direction: -1, velocity: -1.75},
+    }),
   );
+  // A binary without the dismiss-velocity feature sends no velocity: it reads as 0.
+  act(() => host.props.onDragDismiss({nativeEvent: {axis: 'x', direction: 1}}));
   act(() => host.props.onDragDismissAttempt({nativeEvent: {}}));
   expect(on.onDragStateChange).toHaveBeenNthCalledWith(1, {
     state: 'dragging',
@@ -114,7 +118,16 @@ test('DragSnapView maps the spec events to one object each: onDragStateChange {s
     axis: 'y',
   });
   expect(on.onSnap).toHaveBeenCalledWith({index: 1, isChosen: true});
-  expect(on.onDismiss).toHaveBeenCalledWith({axis: 'y', direction: -1});
+  expect(on.onDismiss).toHaveBeenNthCalledWith(1, {
+    axis: 'y',
+    direction: -1,
+    velocity: -1.75,
+  });
+  expect(on.onDismiss).toHaveBeenNthCalledWith(2, {
+    axis: 'x',
+    direction: 1,
+    velocity: 0,
+  });
   expect(on.onDismissAttempt).toHaveBeenCalledWith({});
   act(() => tree.unmount());
 });

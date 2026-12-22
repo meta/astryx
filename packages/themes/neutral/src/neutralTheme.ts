@@ -183,7 +183,10 @@ export const neutralTheme = defineTheme({
     '--color-background-error-inverted': [red.light[40], red.dark[50]],
 
     '--color-accent': [neutral.light[10], neutral.dark[95]],
-    '--color-accent-muted': [neutral.light[85], neutral.dark[30]],
+    '--color-accent-muted': [
+      withAlpha(neutral.light[0], '0e'),
+      withAlpha(neutral.dark[100], '0c'),
+    ],
     '--color-neutral': [
       withAlpha(neutral.light[0], '0F'),
       withAlpha(neutral.dark[100], '1A'),
@@ -252,7 +255,7 @@ export const neutralTheme = defineTheme({
       withAlpha(neutral.dark[100], '1A'),
     ],
     '--color-border-emphasized': [neutral.light[85], neutral.dark[35]],
-    '--color-border-control': [neutral.light[55], neutral.dark[50]],
+    '--color-border-control': [neutral.light[85], neutral.dark[35]],
 
     // Effects
     '--color-skeleton': [neutral.light[85], neutral.dark[35]],
@@ -531,6 +534,42 @@ export const neutralTheme = defineTheme({
       },
       'variant:yellow': {
         '--color-text-secondary': `light-dark(${neutral.light[30]}, ${neutral.dark[75]})`,
+      },
+    },
+
+    'calendar-day': {
+      base: {
+        ':where(:not(:disabled, [aria-disabled="true"], [data-in-range="in-range"], [data-selected="selected"]))':
+          {color: 'var(--color-text-secondary)'},
+        ':hover:where(:not([data-selected="selected"]))': {
+          color: 'var(--color-text-primary)',
+          fontWeight: 'var(--font-weight-semibold)',
+        },
+      },
+      'in-range': {
+        ':where(:not(:disabled, [aria-disabled="true"]))': {
+          fontWeight: 'var(--font-weight-semibold)',
+        },
+      },
+      selected: {
+        ':where(:not(:disabled, [aria-disabled="true"]))': {
+          fontWeight: 'var(--font-weight-semibold)',
+        },
+      },
+    },
+    'date-range-input-preset': {
+      base: {
+        fontWeight: 'var(--font-weight-normal)',
+        ':hover': {
+          color: 'var(--color-text-primary)',
+          // Paint emphasis without changing the label's advance width.
+          textShadow: '-0.017em 0 currentColor, 0.017em 0 currentColor',
+        },
+      },
+      selected: {
+        ':where(:not(:disabled, [aria-disabled="true"]))': {
+          textShadow: '-0.017em 0 currentColor, 0.017em 0 currentColor',
+        },
       },
     },
 

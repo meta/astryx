@@ -1,7 +1,7 @@
 # {{displayName}}
 
 An Astryx React Native app, created by `astryx-react-native create` (template `music`): the Music showcase
-from the doc app — a music player on native tabs (Listen Now, Browse, Library, Search) with album and playlist pages, a mini player docked above the tab bar, a full-screen Now Playing panel and a queue sheet — on the Astryx router, with the platform's app root around it. Its screens use the
+— a music player on native tabs (Listen Now, Browse, Library, Search) with album and playlist pages, a mini player docked above the tab bar, a full-screen Now Playing panel and a queue sheet — on the Astryx router, with the platform's app root around it. Its screens use the
 package's public API only; read them as a worked example of `List`, `ListItem`, `EmptyState`, `PlaceholderArt`.
 
 ## Run
@@ -27,13 +27,6 @@ Gemfile.lock pins CocoaPods and its gems (Bundler installs them under vendor/bun
 changing that block (the display name, version, build number, bundle identifier) or `assets/icon.png`, run `{{pmRun}} shell` again. The bundle identifier and application id start as `{{appId}}`:
 set yours there before a store or device build. After the first `pod install`, `{{pmExec}} astryx-react-native shell
 --save-lock` keeps `shell/ios/Podfile.lock`, the one lock that is committed.
-
-## Preview in the host app
-
-Start the dev server on your local address (`{{pmRun}} start -- --host <your address>`), then in the host app open
-**Apps → Scan → Enter Address** and type the bundle URL (`http://<your address>:8081/index.bundle?platform=ios`, or just
-`<your address>:8081`) and the module name `{{shellName}}`. Preview runs this project's JavaScript from your dev server
-inside the host app; nothing is uploaded.
 
 ## Files
 

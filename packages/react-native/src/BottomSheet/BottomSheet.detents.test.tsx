@@ -88,6 +88,19 @@ const scroller = (tree: ReactTestRenderer) =>
       typeof node.props.onScroll === 'function',
   )[0]!;
 const settle = () => act(() => jest.runAllTimers());
+/**
+ * The content scrolls to [y] and settles there: the scroll events keep the offset for the drag, and the content-at-top
+ * flag the scroll view's `scrollEnabled` follows is set when the scroll ends (the end of the drag, or of its momentum).
+ */
+const scrollSettles = (
+  tree: ReactTestRenderer,
+  y: number,
+  end: 'onScrollEndDrag' | 'onMomentumScrollEnd' = 'onScrollEndDrag',
+) => {
+  const event = {nativeEvent: {contentOffset: {x: 0, y}}};
+  act(() => scroller(tree).props.onScroll(event));
+  act(() => scroller(tree).props[end](event));
+};
 const handle = (tree: ReactTestRenderer) => findByTestID(tree.root, 's-handle');
 const body = (tree: ReactTestRenderer) => findByText(tree.root, 'Body');
 /**
@@ -177,17 +190,9 @@ describe('BottomSheet snap points', () => {
     expect(offsetOf(tree)).toBe(0);
     // Fully open with the content at its top, the sheet owns body drags (G2): the content's own scroll view is off.
     expect(scroller(tree).props.scrollEnabled).toBe(false);
-    act(() =>
-      scroller(tree).props.onScroll({
-        nativeEvent: {contentOffset: {x: 0, y: 40}},
-      }),
-    );
+    scrollSettles(tree, 40);
     expect(scroller(tree).props.scrollEnabled).toBe(true); // scrolled content scrolls natively
-    act(() =>
-      scroller(tree).props.onScroll({
-        nativeEvent: {contentOffset: {x: 0, y: 0}},
-      }),
-    );
+    scrollSettles(tree, 0);
     const drag = finger(handle(tree), 200, 100);
     expect(drag.responder()?.props.testID).toBe('s-handle'); // the handle takes the touch at its start
     drag.move(200, 110);
@@ -488,9 +493,7 @@ describe('BottomSheet body drag (G2: the content’s scroll view takes the touch
           'function',
     ).instance.scrollTo as jest.Mock;
   const scrolled = (tree: ReactTestRenderer, y: number) =>
-    act(() =>
-      scroller(tree).props.onScroll({nativeEvent: {contentOffset: {x: 0, y}}}),
-    );
+    scrollSettles(tree, y, 'onMomentumScrollEnd');
 
   it.each(['android', 'ios'] as const)(
     '%s order: at the top stop with the content at its top, a downward pull on the body moves the sheet — the content’s scroll view is off before the touch',
@@ -526,7 +529,7 @@ describe('BottomSheet body drag (G2: the content’s scroll view takes the touch
     };
     expect(coast.animated).toBe(true);
     expect(coast.y).toBe(1000); // projected past the end: clamped to the content's end (1500 − 500)
-    // The scroll events report the content away from its top: from now on the content's own scroll view scrolls it.
+    // The scroll settles with the content away from its top: from now on the content's own scroll view scrolls it.
     scrolled(tree, 160);
     expect(scroller(tree).props.scrollEnabled).toBe(true);
     const nativeDown = nativeScrollView(scroller(tree)); // as the touch starts

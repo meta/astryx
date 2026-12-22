@@ -81,10 +81,10 @@ internal class AstryxPlatformInfoWork(private val host: AstryxModuleHost) : Plat
   private fun componentList(): List<Pair<String, Int>> = (COMPONENT_REVISIONS + AstryxPlatformRegistry.componentRevisions().toList()).sortedBy { it.first }
 
   /**
-   * The host app's versionName, versionCode (as a string), package name and (version 4) install time: `PackageInfo.lastUpdateTime`
+   * The app's versionName, versionCode (as a string), package name and (version 4) install time: `PackageInfo.lastUpdateTime`
    * — when this binary was installed or updated (`adb install -r` included; equal to firstInstallTime on a fresh install), not
-   * the first install, which would survive updates — as ISO 8601 (UTC); '' when the package cannot be read, and '' for a Preview
-   * project's runtime (the host's install time is meaningless to a project and a needless fingerprint).
+   * the first install, which would survive updates — as ISO 8601 (UTC); '' when the package cannot be read, and '' for a hosted
+   * namespaced runtime (the host's install time is meaningless to a project and a needless fingerprint).
    */
   private fun appInfo(): AstryxPlatformInfoSeamConstantsApp {
     val info = runCatching { context.packageManager.getPackageInfo(context.packageName, 0) }.getOrNull()
@@ -142,7 +142,7 @@ internal class AstryxPlatformInfoWork(private val host: AstryxModuleHost) : Plat
             bytes = 0.0,
             measure = measure,
             reason = "not-allowed",
-            message = "The app's process is not a Preview project's to measure",
+            message = "The app's process is not a namespaced runtime's to measure",
         )
 
     /** Epoch milliseconds as ISO 8601 in UTC (`2026-11-11T22:14:00Z`), the shape JavaScript's `Date.parse` reads everywhere (minSdk 24: no java.time). */
@@ -158,7 +158,7 @@ internal class AstryxPlatformInfoWork(private val host: AstryxModuleHost) : Plat
     internal val COMPONENT_REVISIONS: List<Pair<String, Int>> =
         listOf(
             "AstryxDragItem" to 1, "AstryxDropZone" to 1, "AstryxGestureOwnerView" to 1, "AstryxGlassView" to 1, "AstryxIconView" to 1, "AstryxImageView" to 1,
-            "AstryxKeyboardDock" to 1,
+            "AstryxInertView" to 1, "AstryxKeyboardDock" to 1,
             "AstryxSafeAreaProvider" to 1, "AstryxSafeAreaView" to 1, "AstryxSelectableText" to 1, "AstryxTouchShieldView" to 1, "AstryxVectorView" to 1,
             "AstryxWindowStatusBar" to 1,
         )

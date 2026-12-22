@@ -8,7 +8,7 @@
  * in the pure-JS core; docs/research/native-overlays-2026-11-05.md §5.3 and §7.1). DropdownMenu, MoreMenu, ContextMenu
  * and the iOS Selector (`menuStyle`) describe their rows as data (`SystemMenuDescription`, built by
  * src/DropdownMenu/internal/describeMenu.ts) and, when a host is provided through `SystemMenuProvider`, render their
- * trigger inside the host's component instead of opening the drawn surface. Without a host — Android, web, Jest, a host app without the native code
+ * trigger inside the host's component instead of opening the drawn surface. Without a host — Android, web, Jest, an app without the native code
  * Go, an app without the platform package — every menu keeps its drawn surface. React content never goes inside a
  * system menu: a menu with `endContent`, a React `header`/`footer` or `menuContent`, a wrapped or unknown row component,
  * or a second submenu level keeps its drawn surface. Any implementation of `SystemMenuHost` may be provided (the

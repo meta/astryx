@@ -49,7 +49,7 @@ test('planMetroWorkers: cores × memory matrix — total workers never exceed co
     assert.ok(plan.total <= Math.max(1, cpus), `${key}: ≤ cores`);
     assert.ok(plan.total <= DEFAULT_MAX_WORKERS, `${key}: ≤ ceiling`);
     if (plan.total > metros) assert.ok(metros * 1.5 * GIB + plan.total * 1.5 * GIB <= gib * GIB, `${key}: within memory`);
-    // One platform (preview serve --platform ios) gets at most the whole ceiling.
+    // One platform's Metro gets at most the whole ceiling.
     assert.ok(planMetroWorkers({available: gib * GIB, cpus, metros: 1}).workers <= Math.min(cpus, DEFAULT_MAX_WORKERS));
   }
 });

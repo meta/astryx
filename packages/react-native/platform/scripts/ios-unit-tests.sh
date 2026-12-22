@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
 # Copyright (c) Meta Platforms, Inc. and affiliates.
 
-# Runs the platform pod's XCTest target (core's ios/Tests: the security-critical pure functions; the Preview
-# capability's ios/preview/tests: the capability policy's module verdicts and decisions) on an iOS simulator.
+# Runs the platform pod's XCTest target (core's ios/Tests: the security-critical pure functions; where the tree has
+# them, the embedder capability's tests: the capability policy's module verdicts and decisions) on an iOS simulator.
 #
 #   scripts/ios-unit-tests.sh <simulator-udid>
 #
-# It installs the pods of the doc app with the test specs (ASTRYX_POD_TESTS=1), runs the `AstryxPlatform-Unit-Tests`
+# It installs the pods of the example app with the test specs (ASTRYX_POD_TESTS=1), runs the `AstryxPlatform-Unit-Tests`
 # scheme and the app-hosted `AstryxPlatform-Unit-HostedTests` (ios/HostedTests: the modal host's hand-down in a real
 # window; CocoaPods' generated host, given a scene by ios-test-host-scene.sh as the iOS 27 SDK requires) in Release (CONFIGURATION=…; React Native's prebuilt core lacks the Debug-only symbols a Debug link needs),
 # and installs the pods again without it, so the app's project is left as it was.
 set -euo pipefail
 udid="${1:?usage: scripts/ios-unit-tests.sh <simulator-udid>}"
 here="$(cd "$(dirname "$0")" && pwd)"
-# The repository's doc app (the folder the root `.doc-app` file names) hosts the tests.
-[ -f "$here/../../../../.doc-app" ] || { echo "ios-unit-tests: no doc app in this checkout (.doc-app)" >&2; exit 2; }
+# The repository's example app (the folder the root `.doc-app` file names) hosts the tests.
+[ -f "$here/../../../../.doc-app" ] || { echo "ios-unit-tests: no example app in this checkout (.doc-app)" >&2; exit 2; }
 app="$here/../../../../$(head -n1 "$here/../../../../.doc-app")"
 ios="$app/ios"
 derived="${DERIVED_DATA:-$HOME/Library/Developer/Astryx-platform-unit-tests}"
@@ -35,7 +35,7 @@ trap restore EXIT
 set +e
 status=0
 : > "$derived.log"
-# Core's security functions and the Preview capability's policy functions (SCHEMES overrides, space-separated).
+# Core's security functions and the embedder capability's policy functions (SCHEMES overrides, space-separated).
 for scheme in ${SCHEMES:-AstryxPlatform-Unit-Tests AstryxPlatform-Unit-HostedTests}; do
   xcodebuild test -workspace "$ios/AstryxNeutralRN.xcworkspace" -scheme "$scheme" -configuration "${CONFIGURATION:-Release}" -destination "id=$udid" -derivedDataPath "$derived" -jobs "${XCODE_JOBS:-4}" >> "$derived.log" 2>&1 || status=$?
 done

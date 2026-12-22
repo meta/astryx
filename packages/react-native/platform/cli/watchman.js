@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// The one Watchman rule every dev Metro follows — shared by the `preview` (bundle) and `run` (dev server) verbs. In a shell where the
+// The one Watchman rule every dev Metro follows — the `run` verb's dev server. In a shell where the
 // Watchman client crashes or hangs (a sandboxed shell cannot write its LaunchAgent: `watchman version` exits 1 with a crash trace), Metro's crawl waits forever instead of falling
 // back — seen in a demo: a bundle at 0% CPU for 3.5 minutes. So every Metro is started only after this probe, with
 // `resolver.useWatchman: false` when it says no, and one line says so.

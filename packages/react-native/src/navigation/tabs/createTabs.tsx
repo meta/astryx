@@ -54,8 +54,8 @@ function TabsNavigator(
   props: TabsNavigatorProps<ParamListBase>,
 ): React.JSX.Element {
   const render = resolveRender(props.render);
-  // Capability rule: system tabs need the platform's tab bar host; drawn tabs need nothing. In a Preview project whose
-  // host serves none (Android Preview today) system tabs show a message naming it; elsewhere it is the app's config.
+  // Capability rule: system tabs need the platform's tab bar host; drawn tabs need nothing. In a namespaced runtime whose
+  // host serves none (an embedder may) system tabs show a message naming it; elsewhere it is the app's config.
   const views = render === 'system' ? tabsHostViews() : null;
   if (render === 'system' && !views) {
     if (showsUnavailableHost()) {

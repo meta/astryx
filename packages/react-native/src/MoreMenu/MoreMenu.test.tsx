@@ -89,7 +89,7 @@ describe('MoreMenu', () => {
     expect(MORE_MENU_CONTRACT.typeOverrides).toEqual(['variant', 'size']);
   });
 
-  it('trigger: an icon-only square button named by label, its tooltip the same words (no hint repeat), collapsed', () => {
+  it('trigger: an icon-only square button named by label, its tooltip the same words (the menu word as its hint), collapsed', () => {
     const tree = mount(element());
     const trigger = findByTestID(tree.root, 'more');
     expectAccessible(trigger, {
@@ -97,7 +97,8 @@ describe('MoreMenu', () => {
       label: 'More options',
       state: {expanded: false},
     });
-    expect(trigger.props.accessibilityHint).toBeUndefined();
+    // The menu word is the hint (the tooltip repeats the label, so it gives none).
+    expect(trigger.props.accessibilityHint).toBe('Menu');
     expect(() => findByText(trigger, 'More options')).toThrow();
     const style = flattenedStyle(trigger);
     expect(style.minWidth).toBe(style.minHeight);

@@ -148,9 +148,6 @@ shared icon names under FR17.
   - The package's manifests declare no permission. The generated native
     project carries every permission the app needs (FR4).
 
-  FR3 gap: the native controls and the navigation hosts link only when an app
-  opts in a `controls` or a `navigation` capability.
-
 - **FR4 — Native code lives in the platform layer.**
   - The library layer contains no native code, and the package has no
     runtime dependency beyond `react`, `react-native`, and the Astryx packages
@@ -292,6 +289,18 @@ shared icon names under FR17.
       `./contract`. Both are internal entries.
     - A component's own internal and styles modules are reachable through no
       other entry.
+    - `packages/react-native/src/platform/internal/chromeScrollRest.ts`
+      (`subscribeChromeScrollRest`) is an internal module that the drawn tab
+      bar imports from the platform folder: rest detection from the scroll
+      view's touch, drag, and momentum reports stays inside the package,
+      because only the chrome scroll source sees those reports.
+      **Decider:** Approved by the RN owner (imdreamrunner), 2026-12-21
+    - `packages/react-native/src/internal/motion/` (`motion.ts` and the
+      files it re-exports) and `packages/react-native/platform/src/nativeEvent.ts`
+      are internal modules that no entry exports: the library's own
+      UI-thread motion values over Animated native nodes, and the native
+      event mapping they share with the gesture controls.
+      **Decider:** Approved by the RN owner (imdreamrunner), 2026-12-21
   - `./commands` is the Node-only entry of the React Native commands
     (`spec:AST-142`).
   - `./declarations` lists the core and every capability that has host

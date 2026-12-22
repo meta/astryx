@@ -89,7 +89,6 @@ export const SHIPPED_BEFORE_STATUS_RULE = {
   NativeAstryxFiles: ['writeCache', 'readCache', 'removeCache', 'exportFile', 'downloadToCache', 'listCache', 'trimCache', 'clearCache'],
   NativeAstryxHaptics: ['isSupported', 'play', 'prepare'],
   NativeAstryxNetwork: ['getState', 'onNetworkChange', 'getCookies', 'clearCookies'],
-  NativeAstryxPreviewChannel: ['send'],
   NativeAstryxSecureStorage: ['getItem', 'setItem', 'removeItem', 'getAllKeys', 'clear'],
   NativeAstryxStorage: ['getItem', 'setItem', 'removeItem', 'getAllKeys', 'clear', 'getInfo', 'clearProjectData'],
   NativeAstryxWebViewInfo: [],

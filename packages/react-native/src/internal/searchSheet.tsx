@@ -6,8 +6,8 @@
  *   the field; a sheet page's title and its leading and trailing actions; the sheet's query; a confirmation's words
  * @output useSearchPresentation (popover or sheet, held while the sheet is open, plus the pointer handlers that notice a
  *   mouse or trackpad), SheetToolbar, SheetSearchField, SheetConfirmation, FocusTarget and useBlurOnListDrag
- * @position Shared by the Tokenizer and PowerSearch touch sheets only; not exported. The layout follows core main's sheets
- *   (d34fe915: a bordered search field fixed above the list, a footer pinned below it, confirmations with a title, a
+ * @position Shared by the Tokenizer and PowerSearch touch sheets only; not exported. The layout follows core's sheets
+ *   (a bordered search field fixed above the list, a footer pinned below it, confirmations with a title, a
  *   description and two stacked full-width actions, destructive first). Kept platform conventions (HIG rules): the
  *   toolbar is Apple's sheet toolbar on iOS (Cancel or Back leading, centred title, the commit action trailing; R18) and
  *   the M3 full-screen dialog bar on Android (close or back icon, start-aligned title, text action); a confirmation is an
@@ -409,7 +409,7 @@ export interface SheetConfirmationProps {
 }
 
 /**
- * Core's SheetConfirmation (main d34fe915): a title, a description, and two full-width large actions stacked in reading
+ * Core's SheetConfirmation: a title, a description, and two full-width large actions stacked in reading
  * order, the destructive one first; every dismissal takes the safe action. Presented as an action sheet over the sheet
  * on both platforms (HIG Sheets: confirm unsaved changes with an action sheet, R16, R21): a hugging BottomSheet whose own
  * swipe or scrim tap cancels. Screen-reader focus starts at the title (R45), not on the safe action as core's dialog does.

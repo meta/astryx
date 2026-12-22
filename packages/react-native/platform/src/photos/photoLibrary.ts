@@ -12,7 +12,7 @@
  *   const saved = await AstryxPhotoLibrary.exportAssets(selectedIds, {format: 'jpeg', onProgress, signal});
  *
  * Every call resolves an `AstryxResult`, never rejects: `no-module` / `not-linked` without the photos capability's native
- * code, `unsupported` on a binary without the method, `not-allowed` in a Preview project, and the reasons of
+ * code, `unsupported` on a binary without the method, `not-allowed` in a namespaced runtime, and the reasons of
  * `PhotoLibraryReason`. Options are checked here before anything crosses (`invalid-option`).
  */
 import {Platform} from 'react-native';

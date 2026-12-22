@@ -144,7 +144,7 @@ export type StackScreenInsetsEvent = Readonly<{
   }>;
   /**
    * Revision 4: the navigation bar's bottom edge in WINDOW coordinates (0 with the bar hidden or off screen). Compared in
-   * window coordinates only; a consumer whose root sits inside a surface (a Preview project) subtracts that root's
+   * window coordinates only; a consumer whose root sits inside a surface (a namespaced runtime) subtracts that root's
    * window offset (measured with measureInWindow). On Android, the expanded bar's bottom while a large title collapses
    * (reported at layout, not per scrolled frame).
    */
@@ -275,6 +275,17 @@ export interface NativeProps extends ViewProps {
     selectedScopeIndex?: CodegenTypes.Int32;
     /** (revision 14) Bump to re-apply `text` even when unchanged. */
     textRevision?: CodegenTypes.Int32;
+    /**
+     * The field's colours (absent = UIKit's own, which follow the field's interface style): `textColor` (the typed
+     * text), `placeholderColor` (the placeholder and the magnifier glyph), `tintColor` (caret, selection and the
+     * cancel control) and `fieldColor` (the field's fill). The router sends the theme's text, secondary text, accent
+     * and muted background, read in the screen's theme, so the field reads on the theme's page in every appearance;
+     * a theme that asks for the system's own field fill sends none. A binary without them ignores them.
+     */
+    textColor?: ColorValue;
+    placeholderColor?: ColorValue;
+    tintColor?: ColorValue;
+    fieldColor?: ColorValue;
   }>;
   onBarItemPress?: CodegenTypes.DirectEventHandler<StackBarItemEvent>;
   onMenuSelect?: CodegenTypes.DirectEventHandler<StackMenuSelectEvent>;

@@ -6,13 +6,10 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const {applyInfoPlist, applyPrivacyManifest, applyPodfile, applyGradleProperties, applyAndroidManifest, androidWarnings, extensionNotices, normalize} = require('./index');
-const {validateExtensionDeclaration, validateContractFields, previewKeys, HARDWARE_CLASS_USAGE_KEYS} = require('./declarations');
+const {applyInfoPlist, applyPrivacyManifest, applyPodfile, applyGradleProperties, applyAndroidManifest, extensionNotices, normalize} = require('./index');
+const {validateExtensionDeclaration, validateContractFields, HARDWARE_CLASS_USAGE_KEYS} = require('./declarations');
 
-/** Whether this tree carries the preview capability (the open package's export leaves it out: scripts/preview-paths.json). */
-const HAS_PREVIEW = require('node:fs').existsSync(require('node:path').join(__dirname, '..', 'declarations', 'preview.json'));
-const NO_PREVIEW = HAS_PREVIEW ? false : 'this tree has no preview capability';
-const ALL = ['camera', 'controls', 'media', 'microphone', 'navigation', 'pdf', 'preview', 'web'].filter(cap => cap !== 'preview' || HAS_PREVIEW);
+const ALL = ['camera', 'controls', 'media', 'microphone', 'navigation', 'pdf', 'web'];
 const PODFILE = `require Pod::Executable.execute_command('node', ['-p', 'x'])
 platform :ios, min_ios_version_supported
 prepare_react_native_project!
@@ -42,7 +39,7 @@ const permissions = root => root.manifest['uses-permission'].map(node => node.$[
 const applicationMeta = (root, name) => (root.manifest.application?.[0]?.['meta-data'] ?? []).find(node => node.$['android:name'] === name)?.$['android:value'];
 
 test('rejects an unknown capability', () => {
-  assert.throws(() => normalize({capabilities: ['camera', 'bluetooth']}), HAS_PREVIEW ? /unknown capabilities bluetooth \(the capabilities are [a-z, ]*preview \(host-only: the host app\)[a-z, ]*\)/ : /unknown capabilities bluetooth \(the capabilities are [a-z, ]*\)/);
+  assert.throws(() => normalize({capabilities: ['camera', 'bluetooth']}), /unknown capabilities bluetooth \(the capabilities are [a-z, ]*\)/);
 });
 
 test('core only: no usage strings, no background modes; Android gets the network-state permission', () => {
@@ -59,10 +56,10 @@ test('camera: the default purpose string, overridable; the app value wins over t
 });
 
 test('writes nothing for capabilities not listed', () => {
-  const plist = applyInfoPlist({}, {capabilities: ['controls']});
+  const plist = applyInfoPlist({}, {capabilities: ['pdf']});
   assert.equal(plist.NSCameraUsageDescription, undefined);
   assert.equal(plist.UIBackgroundModes, undefined);
-  assert.ok(!permissions(applyAndroidManifest(manifest(), {capabilities: ['controls']})).includes('android.permission.CAMERA'));
+  assert.ok(!permissions(applyAndroidManifest(manifest(), {capabilities: ['pdf']})).includes('android.permission.CAMERA'));
 });
 
 test('media: background audio merged into the app’s modes, foreground-service permissions', () => {
@@ -141,7 +138,6 @@ test('web writes no URL type and no extra activity', () => {
   assert.equal(plist.AstryxWebViewPrivateHardening, true);
   const root = applyAndroidManifest(manifest(), {capabilities: ['web']});
   assert.deepEqual(root.manifest.application[0].activity.map(activity => activity.$['android:name']), ['.MainActivity']);
-  assert.deepEqual(androidWarnings(root, {capabilities: ['web']}), []);
 });
 
 test('web takes only the web view options, and its declaration has no URL scheme, extra activity or library', {skip: !WEB_VIEW_ONLY && 'this flavour has more web options'}, () => {
@@ -160,13 +156,6 @@ test('Android: fontScale joins the main activity’s configChanges only with and
   assert.equal(inPlace.manifest.application[0].activity[0].$['android:configChanges'], 'keyboard|orientation|fontScale');
 });
 
-test('preview: the local-network string; Android cleartext config unless the app has its own', {skip: NO_PREVIEW}, () => {
-  assert.match(applyInfoPlist({}, {capabilities: ['preview']}).NSLocalNetworkUsageDescription, /local network/);
-  assert.equal(applyAndroidManifest(manifest(), {capabilities: ['preview']}).manifest.application[0].$['android:networkSecurityConfig'], '@xml/astryx_network_security_config');
-  const own = manifest();
-  own.manifest.application[0].$['android:networkSecurityConfig'] = '@xml/mine';
-  assert.equal(applyAndroidManifest(own, {capabilities: ['preview']}).manifest.application[0].$['android:networkSecurityConfig'], '@xml/mine');
-});
 
 const FT = 'NSPrivacyAccessedAPICategoryFileTimestamp';
 const DISK = 'NSPrivacyAccessedAPICategoryDiskSpace';
@@ -189,16 +178,6 @@ test('the privacy manifest gets core\'s and the listed capabilities\' required-r
   assert.deepEqual(applyPrivacyManifest(core, {capabilities: []}), core);
   // An empty manifest: core's lines and the two flags.
   assert.deepEqual(applyPrivacyManifest({}, {capabilities: []}), {NSPrivacyAccessedAPITypes: [{NSPrivacyAccessedAPIType: FT, NSPrivacyAccessedAPITypeReasons: ['C617.1']}, {NSPrivacyAccessedAPIType: DISK, NSPrivacyAccessedAPITypeReasons: ['E174.1']}], NSPrivacyCollectedDataTypes: [], NSPrivacyTracking: false});
-  if (HAS_PREVIEW) {
-    // The preview capability's system boot time joins an app manifest that lacked it; the app's own reasons are kept and
-    // the capability's added, sorted; a second entry for one family folds into the first.
-    const own = {NSPrivacyAccessedAPITypes: [{NSPrivacyAccessedAPIType: BOOT, NSPrivacyAccessedAPITypeReasons: ['8FFB.1']}, {NSPrivacyAccessedAPIType: FT, NSPrivacyAccessedAPITypeReasons: ['DDA9.1']}, {NSPrivacyAccessedAPIType: FT, NSPrivacyAccessedAPITypeReasons: ['3B52.1']}], NSPrivacyTracking: true, NSPrivacyCollectedDataTypes: [{NSPrivacyCollectedDataType: 'NSPrivacyCollectedDataTypeName'}]};
-    const merged = applyPrivacyManifest(own, {capabilities: ['preview']});
-    assert.deepEqual(typesOf(merged), {[FT]: ['3B52.1', 'C617.1', 'DDA9.1'], [BOOT]: ['35F9.1', '8FFB.1'], [DISK]: ['E174.1']});
-    // The app's own statements stay: tracking and collected data types are the app's, not the platform's.
-    assert.equal(merged.NSPrivacyTracking, true);
-    assert.equal(merged.NSPrivacyCollectedDataTypes.length, 1);
-  }
   // Capabilities calling no required-reason API add nothing beyond core's lines.
   assert.deepEqual(typesOf(applyPrivacyManifest({}, {capabilities: ['camera', 'controls', 'media', 'navigation', 'pdf', 'web']})), {[FT]: ['C617.1'], [DISK]: ['E174.1']});
   // An entry without a family name is refused (an app's manifest the plugin cannot merge into).
@@ -214,38 +193,45 @@ test('the privacy manifest gets core\'s and the listed capabilities\' required-r
 });
 
 test('the Podfile gets the helper after use_native_modules!, once, and follows the list', () => {
-  const once = applyPodfile(PODFILE, {capabilities: ['controls', 'camera']});
-  assert.equal(applyPodfile(once, {capabilities: ['controls', 'camera']}), once);
-  assert.match(once, /use_native_modules!\n  astryx_capabilities\(%w\[camera controls\]\)/);
+  const once = applyPodfile(PODFILE, {capabilities: ['pdf', 'camera']});
+  assert.equal(applyPodfile(once, {capabilities: ['pdf', 'camera']}), once);
+  assert.match(once, /use_native_modules!\n  astryx_capabilities\(%w\[camera pdf\]\)/);
   assert.equal(once.match(/astryx_capabilities\(/g).length, 1);
   assert.match(applyPodfile(once, {capabilities: []}), /astryx_capabilities\(%w\[\]\)/);
 });
 
-test('navigation, listed, links the stack and tabs host natives: the Podfile helper call and the Gradle property carry it, no notice, no host declarations', () => {
-  const options = normalize({capabilities: ['navigation', 'photos']});
-  assert.deepEqual(options.linked, ['navigation', 'photos']);
-  assert.match(applyPodfile(PODFILE, {capabilities: ['navigation', 'photos']}), /astryx_capabilities\(%w\[navigation photos\]\)/);
-  assert.deepEqual(applyGradleProperties([], {capabilities: ['navigation', 'photos']}), [{type: 'property', key: 'astryxCapabilities', value: 'navigation,photos'}]);
-  const plist = applyInfoPlist({}, {capabilities: ['navigation']});
+test('navigation and controls are part of core: listed, the names are accepted, dropped from the list and linked nowhere more', () => {
+  const options = normalize({capabilities: ['navigation', 'pdf', 'Controls']});
+  assert.deepEqual(options.capabilities, ['pdf']);
+  assert.deepEqual(options.linked, ['pdf']);
+  assert.match(applyPodfile(PODFILE, {capabilities: ['navigation', 'pdf']}), /astryx_capabilities\(%w\[pdf\]\)/);
+  assert.deepEqual(applyGradleProperties([], {capabilities: ['navigation', 'controls', 'pdf']}), [{type: 'property', key: 'astryxCapabilities', value: 'pdf'}]);
+  const plist = applyInfoPlist({}, {capabilities: ['navigation', 'controls']});
   assert.deepEqual(Object.keys(plist).filter(key => key !== 'NSPrivacyAccessedAPITypes'), []);
-  assert.equal(permissions(applyAndroidManifest(manifest(), {capabilities: ['navigation']})).length, permissions(applyAndroidManifest(manifest(), {capabilities: []})).length);
+  assert.equal(permissions(applyAndroidManifest(manifest(), {capabilities: ['navigation', 'controls']})).length, permissions(applyAndroidManifest(manifest(), {capabilities: []})).length);
+  assert.deepEqual(require('./index').CORE_CAPABILITIES, ['controls', 'navigation']);
 });
 
-test('navigation links the tabs host too: its subspec folder holds the tabs host natives, registered with the capability, and the declaration holds no names back', () => {
+test('navigation holds the tabs host too: its folder holds the tabs host natives, registered with the capability; the declaration says it is part of core and declares nothing', () => {
   const fs = require('node:fs');
   const path = require('node:path');
   const ios = path.join(__dirname, '..', 'ios', 'navigation');
   for (const file of ['AstryxTabsHostView.mm', 'AstryxTabScreenView.mm', 'AstryxTabAccessoryView.mm']) assert.ok(fs.existsSync(path.join(ios, file)), file);
   const registration = fs.readFileSync(path.join(ios, 'AstryxPlatformNavigationRevisions.mm'), 'utf8');
   for (const view of ['AstryxTabsHostView', 'AstryxTabScreenView', 'AstryxTabAccessoryView']) assert.ok(registration.includes(`@"${view}"`), view);
-  const declaration = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'declarations', 'navigation.json'), 'utf8'));
-  assert.equal(declaration.reserved, undefined);
-  assert.equal(declaration.status, undefined);
+  for (const name of ['navigation', 'controls']) {
+    const declaration = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'declarations', `${name}.json`), 'utf8'));
+    assert.equal(declaration.reserved, undefined);
+    assert.equal(declaration.status, 'core');
+    assert.deepEqual(declaration.android.libraries, [], `${name}: its libraries are core's`);
+  }
+  const core = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'declarations', 'core.json'), 'utf8'));
+  for (const library of ['com.google.android.material:material', 'androidx.fragment:fragment-ktx', 'androidx.transition:transition']) assert.ok(core.android.libraries.includes(library), library);
 });
 
 test('navigation, unlisted, links nothing of it', () => {
-  assert.doesNotMatch(applyPodfile(PODFILE, {capabilities: ['controls']}), /navigation/);
-  assert.deepEqual(applyGradleProperties([], {capabilities: ['controls']}), [{type: 'property', key: 'astryxCapabilities', value: 'controls'}]);
+  assert.doesNotMatch(applyPodfile(PODFILE, {capabilities: ['pdf']}), /navigation/);
+  assert.deepEqual(applyGradleProperties([], {capabilities: ['pdf']}), [{type: 'property', key: 'astryxCapabilities', value: 'pdf'}]);
   assert.deepEqual(normalize({capabilities: []}).linked, []);
 });
 
@@ -264,15 +250,15 @@ test('a reserved capability (fixture declaration) is accepted, declares nothing 
   // The plugin's shipped files (its tests left out), so the copy resolves its own modules and schema.
   for (const file of fs.readdirSync(__dirname).filter(name => !name.includes('.test.') && !name.endsWith('.d.ts'))) fs.copyFileSync(path.join(__dirname, file), path.join(root, 'plugin', file));
   for (const file of ['platform-packages.json', 'capabilityLinkNames.json']) fs.copyFileSync(path.join(__dirname, '..', 'src', file), path.join(root, 'src', file));
-  for (const file of ['schema.json', 'core.json', 'controls.json']) fs.copyFileSync(path.join(__dirname, '..', 'declarations', file), path.join(root, 'declarations', file));
+  for (const file of ['schema.json', 'core.json', 'pdf.json']) fs.copyFileSync(path.join(__dirname, '..', 'declarations', file), path.join(root, 'declarations', file));
   const empty = {ios: {frameworks: [], usageStrings: [], backgroundModes: [], infoPlist: []}, android: {libraries: [], permissions: [], components: [], features: []}};
   fs.writeFileSync(path.join(root, 'declarations', 'later.json'), JSON.stringify({schemaVersion: 1, capability: 'later', status: 'reserved', summary: 'fixture', reserved: {codegenLibrary: 'AstryxPlatformSpec', components: ['AstryxLaterView']}, ...empty}));
   const plugin = require(path.join(root, 'plugin', 'index.js'));
-  const options = plugin.normalize({capabilities: ['later', 'controls']});
-  assert.deepEqual(options.capabilities, ['controls', 'later']);
-  assert.deepEqual(options.linked, ['controls']);
-  assert.match(plugin.applyPodfile(PODFILE, {capabilities: ['later', 'controls']}), /astryx_capabilities\(%w\[controls\]\)/);
-  assert.deepEqual(plugin.applyGradleProperties([], {capabilities: ['later', 'controls']}), [{type: 'property', key: 'astryxCapabilities', value: 'controls'}]);
+  const options = plugin.normalize({capabilities: ['later', 'pdf']});
+  assert.deepEqual(options.capabilities, ['later', 'pdf']);
+  assert.deepEqual(options.linked, ['pdf']);
+  assert.match(plugin.applyPodfile(PODFILE, {capabilities: ['later', 'pdf']}), /astryx_capabilities\(%w\[pdf\]\)/);
+  assert.deepEqual(plugin.applyGradleProperties([], {capabilities: ['later', 'pdf']}), [{type: 'property', key: 'astryxCapabilities', value: 'pdf'}]);
   fs.rmSync(root, {recursive: true, force: true});
 });
 
@@ -280,7 +266,8 @@ test('gradle.properties gets one astryxCapabilities entry', () => {
   const entries = applyGradleProperties([{type: 'property', key: 'hermesEnabled', value: 'true'}], {capabilities: ALL});
   const again = applyGradleProperties(entries, {capabilities: ALL});
   assert.deepEqual(again, entries);
-  assert.deepEqual(entries.filter(entry => entry.key === 'astryxCapabilities'), [{type: 'property', key: 'astryxCapabilities', value: ALL.join(',')}]);
+  // controls and navigation are part of core: the property carries the opt-in rest.
+  assert.deepEqual(entries.filter(entry => entry.key === 'astryxCapabilities'), [{type: 'property', key: 'astryxCapabilities', value: ALL.filter(name => !['controls', 'navigation'].includes(name)).join(',')}]);
 });
 
 test('every capability at once is idempotent', () => {
@@ -311,20 +298,44 @@ end
 
 test("the helper's require comes before the Podfile's ENV defaults (a template) and before platform (bare): the developer's RCT_USE_PREBUILT_RNCORE is recorded before the template's default line", () => {
   const lineOf = (text, pattern) => text.split('\n').findIndex(line => pattern.test(line));
-  const template = applyPodfile(TEMPLATE_PODFILE, {capabilities: ['controls']});
+  const template = applyPodfile(TEMPLATE_PODFILE, {capabilities: ['pdf']});
   assert.ok(lineOf(template, /astryx_platform'\) # /) < lineOf(template, /^ENV\['RCT_USE_RN_DEP'\]/));
   assert.ok(lineOf(template, /astryx_platform'\) # /) > lineOf(template, /scripts\/react_native_pods/));
-  assert.equal(applyPodfile(template, {capabilities: ['controls']}), template);
-  const bare = applyPodfile(PODFILE, {capabilities: ['controls']});
+  assert.equal(applyPodfile(template, {capabilities: ['pdf']}), template);
+  const bare = applyPodfile(PODFILE, {capabilities: ['pdf']});
   assert.equal(lineOf(bare, /astryx_platform'\) # /), lineOf(bare, /^platform :ios/) - 1);
 });
 
-// The helper records the developer's RCT_USE_PREBUILT_RNCORE when the file loads and sets nothing then; the helper call
-// (astryx_react_native_core, what astryx_capabilities runs) sets the source build by default ('0') or the prebuilt core
-// with `prebuilt_core: true` ('1'), unless the developer set the variable. Needs a Ruby (CocoaPods' own); skipped where
-// there is none.
-const ruby = require('child_process').spawnSync('ruby', ['--version']).status === 0;
-test("the Podfile helper builds React Native's core from source by default; `prebuilt_core: true` opts in to the prebuilt core; the developer's RCT_USE_PREBUILT_RNCORE wins; after use_react_native! it refuses", {skip: !ruby && 'no ruby'}, () => {
+// The helper's capability list over a stand-in CocoaPods target (the engine set-up stubbed): the pods it declares and
+// what it prints. Needs a Ruby with json (CocoaPods' own); skipped where there is none.
+const rubyJson = require('child_process').spawnSync('ruby', ['-e', 'require "json"']).status === 0;
+test('the Podfile helper: controls and navigation are part of core — accepted, no pod line; the opt-in names get their subspecs', {skip: !rubyJson && 'no ruby with json'}, () => {
+  const helper = require('path').join(__dirname, '..', 'scripts', 'podfile', 'astryx_platform.rb');
+  const script = `
+$pods = []; $warned = []; $printed = []
+module Pod; module UI; def self.warn(text) $warned << text end; def self.puts(text) $printed << text end; end; end
+Dependency = Struct.new(:root_name, :external_source)
+Target = Struct.new(:dependencies)
+def current_target_definition() Target.new([Dependency.new('AstryxPlatform', {:path => '../node_modules/pkg'})]) end
+def pod(name, options = {}) $pods << name end
+require ${JSON.stringify(helper)}
+def astryx_react_native_core(*) end
+astryx_capabilities(ARGV)
+print JSON.generate({pods: $pods, warned: $warned, printed: $printed})`;
+  const run = names => JSON.parse(require('child_process').spawnSync('ruby', ['-rjson', '-e', script, '--', ...names], {encoding: 'utf8'}).stdout);
+  const listed = run(['controls', 'navigation', 'pdf']);
+  assert.deepEqual(listed.pods, ['AstryxPlatform/Pdf']);
+  assert.deepEqual(listed.printed, ['[astryx] capabilities: pdf']);
+  const none = run([]);
+  assert.deepEqual(none, {pods: [], warned: [], printed: ['[astryx] capabilities: (core only)']});
+});
+
+// The helper records the developer's RCT_USE_PREBUILT_RNCORE when the file loads and sets nothing then;
+// astryx_react_native_core (the app's explicit line) sets the source build ('0') or the prebuilt core ('1'), unless the
+// developer set the variable; astryx_capabilities alone sets nothing. Needs a Ruby (CocoaPods' own) with json; skipped
+// where there is none.
+const ruby = require('child_process').spawnSync('ruby', ['-e', "require 'json'"]).status === 0;
+test("the Podfile helper sets React Native's core build only through astryx_react_native_core; the developer's RCT_USE_PREBUILT_RNCORE wins; after use_react_native! it refuses", {skip: !ruby && 'no ruby'}, () => {
   const helper = require('path').join(__dirname, '..', 'scripts', 'podfile', 'astryx_platform.rb');
   const run = (env, body) => {
     const script = `require ${JSON.stringify(helper)}; ${body}`;
@@ -335,84 +346,31 @@ test("the Podfile helper builds React Native's core from source by default; `pre
   const after = "print ENV['RCT_USE_PREBUILT_RNCORE'].inspect, ' ', ENV['RCT_USE_RN_DEP'].inspect";
   // Loading sets nothing: the choice is made when the helper call runs, before use_react_native! reads it.
   assert.equal(run({}, after).stdout, 'nil nil');
-  // The default (`prebuilt_core: false`): the source build; the opt-in: the prebuilt core.
-  assert.equal(run({}, `astryx_react_native_core(false); ${after}`).stdout, '"0" nil');
-  assert.equal(run({}, `astryx_react_native_core(true); ${after}`).stdout, '"1" nil');
+  // The app's choice: the source build or the prebuilt core.
+  assert.equal(run({}, `astryx_react_native_core(prebuilt: false); ${after}`).stdout, '"0" nil');
+  assert.equal(run({}, `astryx_react_native_core(prebuilt: true); ${after}`).stdout, '"1" nil');
   // An empty value counts as unset (a CI wrapper exporting it empty must not bring the prebuilt asserts back).
-  assert.equal(run({RCT_USE_PREBUILT_RNCORE: ''}, `astryx_react_native_core(false); ${after}`).stdout, '"0" nil');
-  // A value the developer set for this pod install wins over the option, either way.
-  assert.equal(run({RCT_USE_PREBUILT_RNCORE: '1'}, `astryx_react_native_core(false); ${after}`).stdout, '"1" nil');
-  assert.equal(run({RCT_USE_PREBUILT_RNCORE: '0'}, `astryx_react_native_core(true); ${after}`).stdout, '"0" nil');
-  // A template's own default line after the require does not count as the developer's: the default still builds from source.
-  assert.equal(run({}, `ENV['RCT_USE_PREBUILT_RNCORE'] ||= '1'; astryx_react_native_core(false); ${after}`).stdout, '"0" nil');
+  assert.equal(run({RCT_USE_PREBUILT_RNCORE: ''}, `astryx_react_native_core(prebuilt: false); ${after}`).stdout, '"0" nil');
+  // A value the developer set for this pod install wins over the app's choice, either way.
+  assert.equal(run({RCT_USE_PREBUILT_RNCORE: '1'}, `astryx_react_native_core(prebuilt: false); ${after}`).stdout, '"1" nil');
+  assert.equal(run({RCT_USE_PREBUILT_RNCORE: '0'}, `astryx_react_native_core(prebuilt: true); ${after}`).stdout, '"0" nil');
+  // A template's own default line after the require does not count as the developer's: the app's choice still applies.
+  assert.equal(run({}, `ENV['RCT_USE_PREBUILT_RNCORE'] ||= '1'; astryx_react_native_core(prebuilt: false); ${after}`).stdout, '"0" nil');
+  // Linking alone changes no build setting: astryx_capabilities with no core argument leaves the variable as it was.
+  const linking = "module Pod; module UI; def self.puts(m); end; def self.warn(m); $stderr.puts(m); end; end; end; " +
+    "Dep = Struct.new(:root_name, :external_source); TD = Struct.new(:dependencies); " +
+    "def current_target_definition; TD.new([Dep.new('AstryxPlatform', {path: '/pkg'})]); end; def pod(*a); end; ";
+  assert.equal(run({}, `${linking}astryx_capabilities(%w[pdf]); ${after}`).stdout, 'nil nil');
   // Not a boolean: refused. After use_react_native! (React Native's core utils already set up): refused by name.
-  assert.match(run({}, "begin; astryx_react_native_core('yes'); rescue => e; print e.message; end").stdout, /prebuilt_core must be true or false/);
-  const setUp = "class ReactNativeCoreUtils; @@react_native_version = '0.88.0'; end; begin; astryx_react_native_core(false); rescue => e; print e.message; end";
+  assert.match(run({}, "begin; astryx_react_native_core(prebuilt: 'yes'); rescue => e; print e.message; end").stdout, /prebuilt must be true or false/);
+  const setUp = "class ReactNativeCoreUtils; @@react_native_version = '0.88.0'; end; begin; astryx_react_native_core(prebuilt: false); rescue => e; print e.message; end";
   assert.match(run({}, setUp).stdout, /call it before use_react_native!/);
 });
 
-// The tuned engine package: resolved through Node from the app's ios/ folder; used only for React Native's Hermes
-// version and only with a file name, an existing tarball and a sha256 in its astryxHermes record.
-test('the Podfile helper finds the installed tuned Hermes engine package and refuses a mismatched or malformed one', {skip: !ruby && 'no ruby'}, () => {
-  const fsx = require('fs');
-  const pathx = require('path');
-  const os = require('os');
-  const helper = pathx.join(__dirname, '..', 'scripts', 'podfile', 'astryx_platform.rb');
-  const app = fsx.mkdtempSync(pathx.join(os.tmpdir(), 'astryx-hermes-pkg-'));
-  const pkgDir = pathx.join(app, 'node_modules', '@astryxdesign', 'hermes-engine-ios');
-  fsx.mkdirSync(pathx.join(app, 'ios'), {recursive: true});
-  const run = body => require('child_process').spawnSync('ruby', ['-e', `require ${JSON.stringify(helper)}; r = astryx_hermes_package_tarball(ARGV[0], ARGV[1]); print r.map { |x| x.to_s }.join('|')`, body, pathx.join(app, 'ios')], {encoding: 'utf8'});
-  assert.equal(run('1.2.3').stdout, '|', 'not installed: [nil, nil]');
-  fsx.mkdirSync(pkgDir, {recursive: true});
-  const write = record => fsx.writeFileSync(pathx.join(pkgDir, 'package.json'), JSON.stringify({name: '@astryxdesign/hermes-engine-ios', version: '1.2.3-o3-thinlto.1', astryxHermes: record}));
-  write({hermesVersion: '1.2.3', tarball: 'engine.tar.gz', sha256: 'ab'});
-  assert.match(run('1.2.3').stdout, /^\|.*is missing engine\.tar\.gz$/);
-  fsx.writeFileSync(pathx.join(pkgDir, 'engine.tar.gz'), 'x');
-  assert.equal(run('1.2.3').stdout, `${fsx.realpathSync(pkgDir)}/engine.tar.gz|@astryxdesign/hermes-engine-ios@1.2.3-o3-thinlto.1|ab`);
-  assert.match(run('9.9.9').stdout, /carries Hermes 1\.2\.3, React Native uses 9\.9\.9/);
-  write({hermesVersion: '1.2.3', tarball: '../engine.tar.gz', sha256: 'ab'});
-  assert.match(run('1.2.3').stdout, /names a tarball outside its folder/);
-  write({hermesVersion: '1.2.3'});
-  assert.match(run('1.2.3').stdout, /has no astryxHermes record/);
-  fsx.rmSync(app, {recursive: true, force: true});
-});
-
-// A registry's own name for the engine package (`<scope>/astryx-hermes-engine-ios`, as the shermes package): found only
-// when the app's package.json lists it; the open name, installed, still wins; an unlisted scoped package is ignored.
-test('the Podfile helper finds a registry-named tuned Hermes engine package only when the app lists it; the open name wins', {skip: !ruby && 'no ruby'}, () => {
-  const fsx = require('fs');
-  const pathx = require('path');
-  const os = require('os');
-  const helper = pathx.join(__dirname, '..', 'scripts', 'podfile', 'astryx_platform.rb');
-  const app = fsx.mkdtempSync(pathx.join(os.tmpdir(), 'astryx-hermes-scope-'));
-  fsx.mkdirSync(pathx.join(app, 'ios'), {recursive: true});
-  const run = body => require('child_process').spawnSync('ruby', ['-e', `require ${JSON.stringify(helper)}; r = astryx_hermes_package_tarball(ARGV[0], ARGV[1]); print r.map { |x| x.to_s }.join('|')`, body, pathx.join(app, 'ios')], {encoding: 'utf8'});
-  const install = (name, sha256) => {
-    const dir = pathx.join(app, 'node_modules', ...name.split('/'));
-    fsx.mkdirSync(dir, {recursive: true});
-    fsx.writeFileSync(pathx.join(dir, 'engine.tar.gz'), 'x');
-    fsx.writeFileSync(pathx.join(dir, 'package.json'), JSON.stringify({name, version: '1.2.3-o3-thinlto.1', astryxHermes: {hermesVersion: '1.2.3', tarball: 'engine.tar.gz', sha256}}));
-    return fsx.realpathSync(dir);
-  };
-  const list = deps => fsx.writeFileSync(pathx.join(app, 'package.json'), JSON.stringify({name: 'app', ...deps}));
-  list({});
-  const scoped = install('@acme/astryx-hermes-engine-ios', 'cd');
-  assert.equal(run('1.2.3').stdout, '|', 'a scoped package the app does not list is ignored');
-  list({dependencies: {'@acme/other-engine-ios': '1.0.0'}});
-  assert.equal(run('1.2.3').stdout, '|', 'another base name is not the engine package');
-  list({dependencies: {'@acme/astryx-hermes-engine-ios': '1.2.3-o3-thinlto.1'}});
-  assert.equal(run('1.2.3').stdout, `${scoped}/engine.tar.gz|@acme/astryx-hermes-engine-ios@1.2.3-o3-thinlto.1|cd`);
-  list({optionalDependencies: {'@acme/astryx-hermes-engine-ios': '1.2.3-o3-thinlto.1'}});
-  assert.match(run('1.2.3').stdout, /\|@acme\/astryx-hermes-engine-ios@1\.2\.3-o3-thinlto\.1\|cd$/, 'optionalDependencies count too');
-  assert.match(run('9.9.9').stdout, /^\|@acme\/astryx-hermes-engine-ios@1\.2\.3-o3-thinlto\.1 carries Hermes 1\.2\.3, React Native uses 9\.9\.9$/, 'a mismatched registry-named package is refused as the open one');
-  const open = install('@astryxdesign/hermes-engine-ios', 'ab');
-  assert.equal(run('1.2.3').stdout, `${open}/engine.tar.gz|@astryxdesign/hermes-engine-ios@1.2.3-o3-thinlto.1|ab`, 'the open name wins over a listed registry name');
-  fsx.rmSync(app, {recursive: true, force: true});
-});
 
 test("a canary.1 gradle.properties loses astryxPlatformCapabilities: one list, astryxCapabilities", () => {
-  const entries = applyGradleProperties([{type: 'property', key: 'astryxPlatformCapabilities', value: 'camera'}], {capabilities: ['controls']});
-  assert.deepEqual(entries.filter(entry => entry.type === 'property').map(entry => [entry.key, entry.value]), [['astryxCapabilities', 'controls']]);
+  const entries = applyGradleProperties([{type: 'property', key: 'astryxPlatformCapabilities', value: 'camera'}], {capabilities: ['pdf']});
+  assert.deepEqual(entries.filter(entry => entry.type === 'property').map(entry => [entry.key, entry.value]), [['astryxCapabilities', 'pdf']]);
 });
 
 test('normalize refuses what would otherwise do nothing silently', () => {
@@ -432,7 +390,7 @@ test('web.privateHardening writes AstryxWebViewPrivateHardening only with the we
   assert.equal(applyInfoPlist({}, {capabilities: ['web']}).AstryxWebViewPrivateHardening, undefined);
 });
 
-// ---- Platform extensions (declarations format 2): permissions written through the one path, nothing linked, Preview refused ----------
+// ---- Platform extensions (declarations format 2): permissions written through the one path, nothing linked, unknown keys refused ----------
 
 /** A valid extension declaration (the barometer of the design note), with `patch` applied over it. */
 const barometer = (patch = {}) => ({
@@ -485,7 +443,7 @@ function extensionProject(packages = {}) {
 test('extensions: a listed extension’s permissions are written through the one path — the usage string (default, override, app value) and the uses-permission entries; idempotent; nothing without the listing', () => {
   const {context, remove} = extensionProject();
   try {
-    const options = {capabilities: ['controls'], extensions: ['@acme/astryx-ext-barometer', './extensions/thermo']};
+    const options = {capabilities: ['pdf'], extensions: ['@acme/astryx-ext-barometer', './extensions/thermo']};
     const plist = applyInfoPlist({CFBundleName: 'App'}, options, context);
     assert.equal(plist.NSMotionUsageDescription, 'Allow $(PRODUCT_NAME) to read air pressure.');
     assert.deepEqual(applyInfoPlist(plist, options, context), plist);
@@ -503,8 +461,8 @@ test('extensions: a listed extension’s permissions are written through the one
     own.manifest['uses-permission'].push({$: {'android:name': 'android.permission.BODY_SENSORS', 'android:maxSdkVersion': '29'}});
     assert.equal(permissions(applyAndroidManifest(own, options, context)).filter(name => name === 'android.permission.BODY_SENSORS').length, 1);
     // Not listed: nothing of it.
-    assert.equal(applyInfoPlist({}, {capabilities: ['controls']}, context).NSMotionUsageDescription, undefined);
-    assert.ok(!permissions(applyAndroidManifest(manifest(), {capabilities: ['controls']}, context)).includes('android.permission.BODY_SENSORS'));
+    assert.equal(applyInfoPlist({}, {capabilities: ['pdf']}, context).NSMotionUsageDescription, undefined);
+    assert.ok(!permissions(applyAndroidManifest(manifest(), {capabilities: ['pdf']}, context)).includes('android.permission.BODY_SENSORS'));
   } finally {
     remove();
   }
@@ -513,13 +471,13 @@ test('extensions: a listed extension’s permissions are written through the one
 test('extensions: nothing is linked for an extension (autolinking’s job) — the Podfile helper call and the Gradle property stay capability-only; normalize lists it sorted by name', () => {
   const {context, remove} = extensionProject();
   try {
-    const options = {capabilities: ['controls'], extensions: ['./extensions/thermo', '@acme/astryx-ext-barometer', '@acme/astryx-ext-barometer']};
+    const options = {capabilities: ['pdf'], extensions: ['./extensions/thermo', '@acme/astryx-ext-barometer', '@acme/astryx-ext-barometer']};
     const checked = normalize(options, context);
     assert.deepEqual(checked.extensions.map(entry => [entry.name, entry.spec]), [['barometer', '@acme/astryx-ext-barometer'], ['thermo', './extensions/thermo']]);
-    assert.deepEqual(checked.linked, ['controls']);
-    assert.match(applyPodfile(PODFILE, options, context), /astryx_capabilities\(%w\[controls\]\)/);
+    assert.deepEqual(checked.linked, ['pdf']);
+    assert.match(applyPodfile(PODFILE, options, context), /astryx_capabilities\(%w\[pdf\]\)/);
     assert.doesNotMatch(applyPodfile(PODFILE, options, context), /barometer|thermo/);
-    assert.deepEqual(applyGradleProperties([], options, context), [{type: 'property', key: 'astryxCapabilities', value: 'controls'}]);
+    assert.deepEqual(applyGradleProperties([], options, context), [{type: 'property', key: 'astryxCapabilities', value: 'pdf'}]);
     assert.deepEqual(normalize({capabilities: []}, context).extensions, []);
   } finally {
     remove();
@@ -578,37 +536,6 @@ test('extensions: a default purpose string is allowed for hardware-class keys on
   }
 });
 
-test('extensions: the Preview rule — a declaration has no Preview slot; a Preview key anywhere in it is refused, and so is a capability-only key', () => {
-  const where = 'astryx-extension.json';
-  const preview = findings => findings.filter(finding => /names Preview/.test(finding));
-  assert.deepEqual(preview(validateExtensionDeclaration(barometer({preview: {capabilities: {motion: 'allow'}}}), where)), [`${where}: preview names Preview: extensions are never served to Preview projects and a project can never use their permissions, so a declaration has no Preview slot`]);
-  assert.equal(preview(validateExtensionDeclaration(barometer({android: {permissions: [{name: 'android.permission.BODY_SENSORS', preview: 'consent'}]}}), where)).length, 1);
-  assert.equal(preview(validateExtensionDeclaration(barometer({ios: {usageStrings: [{key: 'NSMotionUsageDescription', option: 'motion', previewCapability: 'motion'}]}}), where)).length, 1);
-  assert.deepEqual(previewKeys(barometer()), []);
-  assert.deepEqual(previewKeys({a: {preview: 1, list: [{Preview: 2}]}}), ['a.preview', 'a.list[0].Preview']);
-  // What the plugin writes only for the Astryx capability owning it is refused in an extension's file.
-  for (const [patch, key] of [
-    [{ios: {usageStrings: [], backgroundModes: ['audio']}}, 'ios.backgroundModes'],
-    [{android: {permissions: [], cleartextNetworkConfig: true}}, 'android.cleartextNetworkConfig'],
-    [{android: {permissions: [], redirectActivity: {}}}, 'android.redirectActivity'],
-    [{android: {permissions: [], mainActivityConfigChanges: ['fontScale']}}, 'android.mainActivityConfigChanges'],
-    [{internal: {apps: ['org.astryx']}}, 'internal'],
-    [{status: 'reserved'}, 'status'],
-  ]) {
-    assert.ok(validateExtensionDeclaration(barometer(patch), where).some(finding => finding.startsWith(`${where}: ${key} is capability-only`)), key);
-  }
-  // Only usage-description keys: an extension cannot declare another Info.plist key through its permissions.
-  assert.ok(validateExtensionDeclaration(barometer({ios: {usageStrings: [{key: 'AstryxTrustedPreviewOrigins', option: 'origins', default: 'x'}]}}), where).some(finding => /is not a usage-description key/.test(finding)));
-  // The plugin fails the prebuild with the findings.
-  const {context, remove} = extensionProject({'node_modules/@acme/astryx-ext-barometer': {declaration: barometer({preview: 'allow'})}});
-  try {
-    assert.throws(() => normalize({extensions: ['@acme/astryx-ext-barometer']}, context), /is not a valid extension declaration:\n {2}node_modules\/@acme\/astryx-ext-barometer\/astryx-extension\.json: preview names Preview/);
-    assert.throws(() => applyInfoPlist({}, {extensions: ['@acme/astryx-ext-barometer']}, context), /names Preview/);
-    assert.throws(() => applyAndroidManifest(manifest(), {extensions: ['@acme/astryx-ext-barometer']}, context), /names Preview/);
-  } finally {
-    remove();
-  }
-});
 
 test('extensions: the three contract fields are required — the typed interface, the test double and both permission lists — and the rest of the format holds (fail on a missing one)', () => {
   const where = 'astryx-extension.json';
@@ -752,7 +679,7 @@ test('declarations/schema.json: every capability declaration validates as format
   assert.ok(validate(barometer({testing: {...barometer().testing, contract: {entry: './testing', name: 'describeBarometerContract'}}, ios: {usageStrings: []}, android: {permissions: []}})));
   assert.ok(validate(barometer({ios: {usageStrings: [{key: 'NSLocationWhenInUseUsageDescription', option: 'location'}]}})), JSON.stringify(validate.errors));
   for (const patch of [
-    {preview: {}},
+    {hostOnly: {}},
     {testing: undefined},
     {testing: {interface: {entry: '.', name: 'BarometerExtension'}}},
     {testing: [barometer().testing]},
@@ -760,9 +687,9 @@ test('declarations/schema.json: every capability declaration validates as format
     {android: {libraries: []}},
     {ios: {usageStrings: [], backgroundModes: ['audio']}},
     {android: {permissions: [], cleartextNetworkConfig: true}},
-    {ios: {usageStrings: [{key: 'AstryxTrustedPreviewOrigins', option: 'origins'}]}},
+    {ios: {usageStrings: [{key: 'AstryxTrustedOrigins', option: 'origins'}]}},
     {ios: {usageStrings: [{key: 'NSLocationWhenInUseUsageDescription', option: 'location', default: 'x'}]}},
-    {android: {permissions: [{name: 'android.permission.BODY_SENSORS', preview: 'consent'}]}},
+    {android: {permissions: [{name: 'android.permission.BODY_SENSORS', hostConsent: 'consent'}]}},
     {modules: ['Barometer']},
     {extension: 'Barometer'},
     {extension: 'barometer-'},
@@ -807,26 +734,25 @@ test('the options are checked against options.schema.json: unknown keys name the
 
 test('the Podfile helper follows a multi-line use_native_modules! call, skips a commented-out one, and goes after every live call', () => {
   const multi = PODFILE.replace('config = use_native_modules!', "config = use_native_modules!(\n    ['../node_modules']\n  )");
-  const once = applyPodfile(multi, {capabilities: ['controls']});
-  assert.match(once, /use_native_modules!\(\n {4}\['\.\.\/node_modules'\]\n {2}\)\n {2}astryx_capabilities\(%w\[controls\]\)/);
-  assert.equal(applyPodfile(once, {capabilities: ['controls']}), once);
+  const once = applyPodfile(multi, {capabilities: ['pdf']});
+  assert.match(once, /use_native_modules!\(\n {4}\['\.\.\/node_modules'\]\n {2}\)\n {2}astryx_capabilities\(%w\[pdf\]\)/);
+  assert.equal(applyPodfile(once, {capabilities: ['pdf']}), once);
   const commented = PODFILE.replace('config = use_native_modules!', "# config = use_native_modules! # later\n  config = use_native_modules!");
-  const afterLive = applyPodfile(commented, {capabilities: ['controls']});
+  const afterLive = applyPodfile(commented, {capabilities: ['pdf']});
   assert.equal(afterLive.match(/astryx_capabilities\(/g).length, 1);
-  assert.match(afterLive, /\n {2}config = use_native_modules!\n {2}astryx_capabilities\(%w\[controls\]\)/);
+  assert.match(afterLive, /\n {2}config = use_native_modules!\n {2}astryx_capabilities\(%w\[pdf\]\)/);
   assert.throws(() => applyPodfile(PODFILE.replace('config = use_native_modules!', '# config = use_native_modules!'), {capabilities: []}), /no use_native_modules! call to follow \(a commented-out call does not count\)/);
   assert.throws(() => applyPodfile(PODFILE.replace('config = use_native_modules!', 'config = use_native_modules!('), {capabilities: []}), /use_native_modules! call on line 5 opens a parenthesis that never closes/);
   const two = `${PODFILE}\ntarget 'Extension' do\n    config = use_native_modules!\nend\n`;
-  const both = applyPodfile(two, {capabilities: ['controls']});
-  assert.equal(both.match(/astryx_capabilities\(%w\[controls\]\)/g).length, 2);
+  const both = applyPodfile(two, {capabilities: ['pdf']});
+  assert.equal(both.match(/astryx_capabilities\(%w\[pdf\]\)/g).length, 2);
   assert.match(both, /\n {4}config = use_native_modules!\n {4}astryx_capabilities\(/);
-  assert.equal(applyPodfile(both, {capabilities: ['controls']}), both);
+  assert.equal(applyPodfile(both, {capabilities: ['pdf']}), both);
 });
 
 test('android.cleartextPolicy and android.imagePipeline write the install hooks’ meta-data exactly, and only when given', () => {
   const meta = root => Object.fromEntries((root.manifest.application[0]['meta-data'] ?? []).map(node => [node.$['android:name'], node.$['android:value']]));
-  if (HAS_PREVIEW) assert.deepEqual(meta(applyAndroidManifest(manifest(), {capabilities: ['preview']})), {});
-  // An app without the project host may turn both off (the pipeline off: it configures Fresco itself).
+  // An app without the embedder may turn both off (the pipeline off: it configures Fresco itself).
   const off = applyAndroidManifest(manifest(), {capabilities: ['camera'], android: {cleartextPolicy: false, imagePipeline: false}});
   assert.deepEqual(meta(off), {'org.astryx.platform.cleartextPolicy': 'disabled', 'org.astryx.platform.imagePipeline': 'disabled'});
   // Idempotent, and `true` sets the value back to `on` (what the initializers read as the default).
@@ -834,7 +760,7 @@ test('android.cleartextPolicy and android.imagePipeline write the install hooks�
   const on = applyAndroidManifest(off, {capabilities: ['camera'], android: {cleartextPolicy: true, imagePipeline: true}});
   assert.deepEqual(meta(on), {'org.astryx.platform.cleartextPolicy': 'on', 'org.astryx.platform.imagePipeline': 'on'});
   assert.equal(on.manifest.application[0]['meta-data'].length, 2);
-  // Unset leaves the app's own entry; the Preview one is written only with the capability listed, and warns otherwise.
+  // Unset leaves the app's own entry; the embedder's one is written only with the capability listed, and warns otherwise.
   assert.deepEqual(meta(applyAndroidManifest(off, {capabilities: ['camera']})), meta(off));
   // The core hook's option writes the core key for every app.
   assert.deepEqual(meta(applyAndroidManifest(manifest(), {capabilities: [], android: {imagePipeline: false}})), {'org.astryx.platform.imagePipeline': 'disabled'});
@@ -842,41 +768,26 @@ test('android.cleartextPolicy and android.imagePipeline write the install hooks�
 });
 
 
-test('ios.hermes: "stock" writes `hermes: :stock` on the helper call (the opt-out); "tuned" and unset write nothing (the helper\'s default); another value is refused', () => {
-  assert.match(applyPodfile(PODFILE, {capabilities: ['controls'], ios: {hermes: 'stock'}}), /astryx_capabilities\(%w\[controls\], hermes: :stock\)/);
-  assert.match(applyPodfile(PODFILE, {capabilities: ['controls'], ios: {hermes: 'stock', prebuiltCore: true}}), /astryx_capabilities\(%w\[controls\], prebuilt_core: true, hermes: :stock\)/);
-  assert.match(applyPodfile(PODFILE, {capabilities: ['controls'], ios: {hermes: 'tuned'}}), /astryx_capabilities\(%w\[controls\]\) /);
-  const once = applyPodfile(PODFILE, {capabilities: ['controls'], ios: {hermes: 'stock'}});
-  assert.equal(applyPodfile(once, {capabilities: ['controls'], ios: {hermes: 'stock'}}), once);
-  assert.doesNotMatch(applyPodfile(once, {capabilities: ['controls']}), /hermes:/);
-  assert.throws(() => applyPodfile(PODFILE, {capabilities: ['controls'], ios: {hermes: 'fast'}}), /hermes/);
-});
 
-test('ios.prebuiltCore: true writes `prebuilt_core: true` on the helper call (the prebuilt-core opt-in); the default writes the plain call (source build)', () => {
-  assert.match(applyPodfile(PODFILE, {capabilities: ['controls'], ios: {prebuiltCore: true}}), /astryx_capabilities\(%w\[controls\], prebuilt_core: true\)/);
-  assert.match(applyPodfile(PODFILE, {capabilities: ['controls'], ios: {prebuiltCore: false}}), /astryx_capabilities\(%w\[controls\]\)/);
-  assert.match(applyPodfile(PODFILE, {capabilities: ['controls']}), /astryx_capabilities\(%w\[controls\]\)/);
-  const once = applyPodfile(PODFILE, {capabilities: ['controls'], ios: {prebuiltCore: true}});
-  assert.equal(applyPodfile(once, {capabilities: ['controls'], ios: {prebuiltCore: true}}), once);
-  assert.doesNotMatch(applyPodfile(once, {capabilities: ['controls']}), /prebuilt_core/);
-  assert.equal(normalize({}).ios.prebuiltCore, false);
+test('ios.prebuiltCore writes astryx_react_native_core(prebuilt: …) on its own line, before the capabilities, only when set', () => {
+  const core = /^  astryx_react_native_core\(prebuilt: (true|false)\) # /m;
+  assert.equal(core.exec(applyPodfile(PODFILE, {capabilities: ['pdf'], ios: {prebuiltCore: true}}))[1], 'true');
+  const source = applyPodfile(PODFILE, {capabilities: ['pdf'], ios: {prebuiltCore: false}});
+  assert.equal(core.exec(source)[1], 'false');
+  const lines = source.split('\n');
+  assert.equal(lines.findIndex(line => line.includes('astryx_react_native_core(')) + 1, lines.findIndex(line => line.includes('astryx_capabilities(')));
+  assert.match(source, /astryx_capabilities\(%w\[pdf\]\) /);
+  const unset = applyPodfile(PODFILE, {capabilities: ['pdf']});
+  assert.doesNotMatch(unset, /astryx_react_native_core|prebuilt_core/);
+  assert.equal(applyPodfile(source, {capabilities: ['pdf'], ios: {prebuiltCore: false}}), source);
+  assert.doesNotMatch(applyPodfile(source, {capabilities: ['pdf']}), /astryx_react_native_core/);
+  assert.equal(normalize({}).ios.prebuiltCore, undefined);
+  assert.equal(normalize({ios: {prebuiltCore: false}}).ios.prebuiltCore, false);
   assert.equal(normalize({ios: {prebuiltCore: true}}).ios.prebuiltCore, true);
   assert.throws(() => normalize({ios: {prebuiltCore: 'no'}}), /ios\.prebuiltCore must be true or false/);
   assert.throws(() => normalize({ios: {prebuildCore: true}}), /ios has unknown keys prebuildCore \(the keys are prebuiltCore, hermes\)/);
 });
 
-test('the project host’s per-project image cache cannot be turned off (a hard error naming the key); the plain-http rule off is a warning', {skip: NO_PREVIEW}, () => {
-  // Security review of the image pipeline pin (the project host keeps projects' images apart through the pipeline's cache keys).
-  assert.throws(() => normalize({capabilities: ['preview'], android: {imagePipeline: false}}), /android\.imagePipeline: false cannot be set with the preview capability listed: the project host's per-project image cache is what keeps projects' images apart; remove the key \(or the preview capability\)/);
-  assert.throws(() => applyAndroidManifest(manifest(), {capabilities: ['preview'], android: {imagePipeline: false}}), /cannot be set with the preview capability listed/);
-  // Without the project host the key is the app's call, silently.
-  assert.deepEqual(normalize({capabilities: ['camera'], android: {imagePipeline: false}}).warnings, []);
-  assert.deepEqual(normalize({capabilities: ['preview'], android: {imagePipeline: true}}).warnings, []);
-  // The plain-http rule off: a warning, for any app.
-  const [warning] = normalize({capabilities: ['camera'], android: {cleartextPolicy: false}}).warnings;
-  assert.match(warning, /^android\.cleartextPolicy: false turns the plain-http rule off for every React Native OkHttp client in the app/);
-  assert.deepEqual(normalize({capabilities: ['camera'], android: {cleartextPolicy: true}}).warnings, []);
-});
 
 test('appearance.launchLinkParameter writes Info.plist AstryxAppearanceLaunchLinkParameter and the <application> meta-data exactly, only when given', () => {
   const meta = root => Object.fromEntries((root.manifest.application[0]['meta-data'] ?? []).map(node => [node.$['android:name'], node.$['android:value']]));

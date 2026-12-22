@@ -3,7 +3,7 @@
 // The PDF view's engine-neutral half (AstryxPdfDocumentView) driven as an engine other than React Native drives it:
 // this file is plain Objective-C (no C++), imports only UIKit, XCTest and the view's own header — so it also proves that
 // header builds without React Native's — and goes through AstryxPdfViewHost alone: props set, didUpdateProps (the
-// document loads at its end), events to its own sink, the page commands. Real PDFView in the host app's window.
+// document loads at its end), events to its own sink, the page commands. Real PDFView in the test host's window.
 #import <UIKit/UIKit.h>
 #import <XCTest/XCTest.h>
 

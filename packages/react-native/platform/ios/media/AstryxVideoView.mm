@@ -34,7 +34,7 @@
 #import <react/renderer/components/AstryxPlatformSpec/Props.h>
 #import <react/renderer/components/AstryxPlatformSpec/RCTComponentViewHelpers.h>
 
-/** The Preview project namespace this view belongs to (the Preview package's resolver in core's registry), or nil. */
+/** The runtime namespace this view belongs to (the namespace resolver in core's registry), or nil. */
 static NSString *_Nullable AstryxProjectNamespaceOfView(UIView *view)
 {
   AstryxNamespaceForView resolve = AstryxPlatformRegistry.shared.namespaceForView;
@@ -263,11 +263,11 @@ static os_log_t AstryxVideoLog(void)
 - (void)attach
 {
   if (_backgrounded) return;
-  // Only a player this view's own runtime opened (the registry keys players by runtime namespace): a Preview project's
+  // Only a player this view's own runtime opened (the registry keys players by runtime namespace): a namespaced runtime's
   // view naming the app's player id attaches nothing, and the app's view never shows a project's player.
   NSString *projectNamespace = AstryxProjectNamespaceOfView(self);
   AVPlayer *player = AstryxAudioPlayerForIdInNamespace(_playerId, projectNamespace ?: @"app");
-  // W2b: under the app's `media: 'block'` a Preview project's video view shows nothing (reported once per view).
+  // W2b: under the app's `media: 'block'` a namespaced runtime's video view shows nothing (reported once per view).
   if (projectNamespace != nil && !AstryxCapabilityAllowedWithoutAsking(@"media", projectNamespace)) {
     if (!_reportedBlocked) _reportedBlocked = AstryxCapabilityBlocked(@"media", projectNamespace);
     player = nil;

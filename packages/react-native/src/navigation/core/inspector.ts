@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 /**
  * Development inspector: the root's state tree as JSON and the actions dispatched while the inspector is open
- * (handled or not), for the doc app's dev menu. The action log exists only while some inspector is mounted.
+ * (handled or not), for the example app's dev menu. The action log exists only while some inspector is mounted.
  * `routerState` is the public router state snapshot (routerState.ts) — what host-facing views of the inspector read
  * (consumer declaration: contracts/consumers/inspector.json).
  */

@@ -55,6 +55,7 @@ import {
 } from '../theme/tokens.stylex';
 import {Icon, renderIconSlot, type IconType} from '../Icon';
 import {useLinkComponent} from '../Link/useLinkComponent';
+import {InteractiveHostContext} from '../internal/interactiveHost';
 import type {LinkComponentType} from '../Link/types';
 import {usePopover} from '../Popover/usePopover';
 import {useMenuHover} from '../hooks/useMenuHover';
@@ -378,9 +379,9 @@ interface NavItemElementProps {
 
 /**
  * Renders `<a>` (via LinkComponent) when `href` is set, otherwise `<button>`.
- * Centralizes the link-vs-button decision used across all SideNavItem paths.
- * A disabled item is a `<button>` that keeps its tab stop and exposes
- * `aria-disabled`, but is inert (spec:AST-085 FR1, FR2).
+ * Centralizes the link-vs-button decision used across all SideNavItem paths. A
+ * disabled item is a `<button>` that keeps its tab stop and exposes
+ * `aria-disabled`, but is inert.
  */
 function NavItemElement({
   href,
@@ -399,7 +400,7 @@ function NavItemElement({
         href={href}
         onClick={onClick}
         {...rest}>
-        {children}
+        <InteractiveHostContext value={true}>{children}</InteractiveHostContext>
       </LinkComponent>
     );
   }
@@ -417,7 +418,7 @@ function NavItemElement({
             ...disabledInteractionProps<HTMLButtonElement>(),
           }
         : null)}>
-      {children}
+      <InteractiveHostContext value={true}>{children}</InteractiveHostContext>
     </button>
   );
 }
@@ -634,7 +635,7 @@ export function SideNavItem({
 
   // The row's root registers with its SideNav, so a collapse that removes the
   // focused row can hand focus to the toggle or the nearest row still in the
-  // rail (`component:SideNav` AR3).
+  // rail.
   const focusTargets = use(SideNavFocusTargetsContext);
   // The collapsed rail renders a top-level row with an icon (FR2).
   const isKeptInRail = !!icon && depth === 0;
@@ -717,7 +718,7 @@ export function SideNavItem({
       isEnabled: isCollapsed && hasChildren,
       // Standard popover toggling: the flyout opens beside the rail, not over
       // the icon, so the click after a hover-open is a deliberate dismissal
-      // rather than the #3121 confirmation the nav menus need.
+      // rather than the confirmation click the nav menus need.
       clickGuardMs: 0,
       ownsFocus: false,
     });
@@ -806,7 +807,9 @@ export function SideNavItem({
               rest.onBlur?.(event);
               setIsGroupLabelShown(false);
             }}>
-            {collapsedIcon}
+            <InteractiveHostContext value={true}>
+              {collapsedIcon}
+            </InteractiveHostContext>
           </button>
           {railTooltip.renderTooltip(label)}
           {popover.render(
@@ -828,12 +831,12 @@ export function SideNavItem({
       );
     }
 
-    // Items without children: icon-only link or button, its label in a
-    // tooltip. The control is the trigger, so the element that takes focus is
-    // the one described. A disabled control takes no pointer
+    // Items without children: icon-only link or button, its label in a tooltip.
+    // The control is the trigger, so the element that takes focus is the one
+    // described. A disabled control takes no pointer
     // (`navItemStyles.disabled`), so its row listens for the tooltip instead;
     // the control still takes focus (focusin reaches the row) and stays the
-    // element described (spec:AST-085 FR5).
+    // element described.
     const isRowTrigger = isDisabled;
     const collapsedAriaProps = {
       'aria-current': isSelected ? ('page' as const) : undefined,

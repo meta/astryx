@@ -1,10 +1,10 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // The library's consumer R8 rules (platform/android/consumer-rules.pro) against the members the platform reaches by
-// reflection: the project host's per-project networking (AstryxProjectNetworking: scope, scopeWebSocket, canScope), a
+// reflection: the embedder's per-project networking (AstryxProjectNetworking: scope, scopeWebSocket, canScope), a
 // project's own image pipeline, the app's PackageList and react-native-screens' fragment factory.
 // Each field exists in the React Native this module builds with, and the rules keep it, so an app that minifies does
-// not refuse every Preview project (canScope fails closed). The cache clear's members: AstryxAppCachesTest.
+// not refuse every namespaced runtime (canScope fails closed). The cache clear's members: AstryxAppCachesTest.
 package org.astryx.platform.network
 
 import com.facebook.react.modules.network.ForwardingCookieHandler
@@ -18,7 +18,7 @@ import org.junit.Test
 class AstryxConsumerRulesTest {
   private val rules = File(File(System.getProperty("astryx.moduleDir") ?: "."), "consumer-rules.pro").readText()
 
-  private val previewFields: Map<Class<*>, List<String>> =
+  private val embedderFields: Map<Class<*>, List<String>> =
       mapOf(
           NetworkingModule::class.java to listOf("cookieHandler", "requestBodyHandlers", "uriHandlers"),
           ForwardingCookieHandler::class.java to listOf("cookieManager"),
@@ -26,8 +26,8 @@ class AstryxConsumerRulesTest {
       )
 
   @Test
-  fun eachFieldThePreviewHostScopesExistsAndIsKept() {
-    for ((type, names) in previewFields) {
+  fun eachFieldTheEmbedderScopesExistsAndIsKept() {
+    for ((type, names) in embedderFields) {
       val rule = rules.lines().firstOrNull { it.startsWith("-keepclassmembers class ${type.name} {") && names.all { name -> it.contains("*** $name;") } }
       assertNotNull("consumer-rules.pro keeps ${names.joinToString()} of ${type.name}", rule)
       for (name in names) assertNotNull("${type.name}.$name exists", type.getDeclaredField(name))

@@ -30,6 +30,15 @@
   [AstryxPlatformRegistry.shared setRevision:(NSInteger)1 forComponent:@"AstryxNativeSlider"];
   [AstryxPlatformRegistry.shared setRevision:(NSInteger)1 forComponent:@"AstryxPasteControl"];
   [AstryxPlatformRegistry.shared setRevision:(NSInteger)1 forComponent:@"AstryxSegmentedControl"];
+  // Named contract features (platform/contracts/features.json): the drag-snap dismiss event's release velocity.
+  [AstryxPlatformRegistry.shared addFeature:@"dismiss-velocity" forContract:@"AstryxDragSnap"];
+  // A release fast enough steps to the next detent that way (step-flick); the view's own moves on a timed curve (timed-move).
+  [AstryxPlatformRegistry.shared addFeature:@"step-flick" forContract:@"AstryxDragSnap"];
+  [AstryxPlatformRegistry.shared addFeature:@"timed-move" forContract:@"AstryxDragSnap"];
+  // A release exactly between two detents can settle on the higher one (nearest-tie).
+  [AstryxPlatformRegistry.shared addFeature:@"nearest-tie" forContract:@"AstryxDragSnap"];
+  // After a dismissal the view holds until the next drag or command (dismiss-hold).
+  [AstryxPlatformRegistry.shared addFeature:@"dismiss-hold" forContract:@"AstryxDragSnap"];
 }
 
 @end

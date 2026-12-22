@@ -14,7 +14,7 @@ import {docAppFolder} from '../scripts/docApp.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const PACKAGE = path.resolve(here, '..');
-// The repository's doc app (the folder the root `.doc-app` file names): the plugin resolves the installed package from
+// The repository's example app (the folder the root `.doc-app` file names): the plugin resolves the installed package from
 // a file inside it. A checkout of the package alone has none, and this suite skips.
 const DOC_APP = docAppFolder();
 const APP = path.resolve(PACKAGE, '../..', DOC_APP ?? '.');

@@ -19,6 +19,7 @@ import {baseTargetProps} from '../internal/base';
 import type {VisuallyHiddenCoreProps} from './VisuallyHidden.contract';
 import {useVisuallyHiddenStyles} from './VisuallyHidden.styles';
 import {useInspectable} from '../platform/inspect/InspectProvider';
+import {screenReaderElementProps} from '../internal/screenReaderElement';
 
 export type VisuallyHiddenProps = VisuallyHiddenCoreProps & RNBaseProps;
 
@@ -35,12 +36,13 @@ export function VisuallyHidden({
   useInspectable('VisuallyHidden', inspectBase);
   const styles = useVisuallyHiddenStyles();
   const base = baseTargetProps(inspectBase);
-  // `accessible` is explicit: on Android a Text is only a focus stop of its own when focusable, and a group
-  // name must be one. No accessibilityLabel: the words are the element's text, so they are read as written.
+  // An element of its own (a group name must be one): `accessible`, or on Android 9 and later `screenReaderFocusable`,
+  // which is not keyboard-focusable. No accessibilityLabel: the words are the element's text, so they are read as
+  // written.
   return (
     <Text
       {...base}
-      accessible={!isHidden}
+      {...screenReaderElementProps(!isHidden)}
       {...(isHeading ? {accessibilityRole: 'header' as const} : null)}
       style={[styles.root.clip, base.style]}>
       {children}

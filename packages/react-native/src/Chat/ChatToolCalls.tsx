@@ -42,6 +42,7 @@ import {Disclosure} from './internal/Disclosure';
 import {isRenderable} from './internal/context';
 import {toolCallWord} from './internal/status';
 import {useInspectable} from '../platform/inspect/InspectProvider';
+import {screenReaderElementProps} from '../internal/screenReaderElement';
 
 export type ChatToolCallsProps = ChatToolCallsCoreProps & RNBaseProps;
 
@@ -85,7 +86,7 @@ function CallRow({call}: {call: ChatToolCallItem}): React.JSX.Element {
   return (
     <View style={s.call}>
       <View
-        accessible
+        {...screenReaderElementProps()}
         accessibilityRole="text"
         accessibilityLabel={label}
         style={s.row}>

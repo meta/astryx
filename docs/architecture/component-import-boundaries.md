@@ -163,10 +163,12 @@ one pending load per module, caches a success, and resets after a failure.
   (INV1). A listed surface's own record may
   start the load earlier, at a moment after the page's first render that the
   record names, such as a field that resolves to its sheet presentation, the
-  page's first paint, or idle time. Outside a moment its own record names, no
-  load waits for the page's first paint or for idle time (INV11, DEC-6). A load
-  never starts during server render or the render that hydrates server
-  markup (`spec:AST-013` FR9).
+  page's first paint, or idle time. A surface's load at idle time starts
+  through `lazyLoadWhenIdle` (`utils/lazySurface`), which waits for the
+  page's own load and then for idle time (DEC-7). Outside a moment its own
+  record names, no load waits for the page's first paint or for idle time
+  (INV11, DEC-6). A load never starts during server render or the render that
+  hydrates server markup (`spec:AST-013` FR9).
 - **INV3 — The trigger contract is complete before load.** The trigger's
   role, accessible name, and tab stop, and the ARIA its own record gives its
   closed state, are in server and hydrating markup and do not change when the
@@ -412,13 +414,11 @@ an allowlist row does.
 - INV2 gap: Timestamp's details card and ProgressBar's mark tooltips render
   a `React.lazy` component with no intent gate, so their import starts at
   render, server render and hydration included.
-- INV2 gap: a data-driven DropdownMenu whose presentation resolves to the
-  sheet loads the sheet and its rows at mount, with no intent, and
-  `component:DropdownMenu` names no such moment. A popover menu loads
-  neither.
-- INV2 gap: a Popover whose presentation resolves to the sheet loads the
-  BottomSheet module in an Effect at mount, with no intent, and
-  `component:Popover` DEC-8 names no such moment.
+- INV2 gap: a Popover with a render-function trigger, whose presentation
+  resolves to the sheet, mounts the closed sheet at render, so the BottomSheet
+  module loads with no intent. The trigger's `aria-controls` always names
+  the sheet, so the sheet stays in the document, and `component:Popover`
+  DEC-8 names no such moment.
 - INV9 gap: the check does not fail when a module newly calls an existing
   module-loader function, which starts a listed load from a new place, or when
   a change adds an `import()` together with its own `DEFERRED_LOADS` row; it
@@ -712,6 +712,12 @@ shared module loader needs no boundary. Rejected: dropping INV6 behavior (the
 sheet close, the browser's own menu or callout after a failed ContextMenu
 sheet, or the retry on the next intent) to fit the allowance.
 
+Amended: `cixzhang`, `2026-12-21 14:27 PT`, the option she chose on where the
+idle-load helper lives: `utils/lazySurface` also exports `lazyLoadWhenIdle`.
+It is one helper for any listed surface whose record names idle time, and it
+is not specific to sheets (INV2). Rejected: a copy of the wait in each
+surface.
+
 ## Open questions
 
 - **OQ1 — Is 0.3 KB the right wiring allowance for INV7?** Proposed from the
@@ -726,7 +732,7 @@ sheet, or the retry on the next intent) to fit the allowance.
 | Invariant  | Evidence                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Failure signal                                                                                                                                                                                                                                                                                                                          |
 | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | INV1, INV7 | The entry-boundary check (INV9) with a positive control per kind: a fixture entry that imports a listed surface statically, and one that imports a capability                                                                                                                                                                                                                                                                                                                                                                    | An entry whose crossings are checked reaches a listed surface's module or a capability module statically outside the allowlist, other than a Core component's static import of the Tooltip or HoverCard path for its own tooltip or card; a component reaches a capability module with `import()`; a positive control passes            |
-| INV2       | Unit tests per listed surface: no load before intent; one load per intent kind (mouse or pen enter, focus, pointer down, open request); none during server render or hydration; outside a moment the surface's record names, no load that waits for the first paint or for idle time, and none without intent                                                                                                                                                                                                                    | A load before intent, during server render, or during hydration; an intent that starts no load; a gesture recognizer in the pre-load listeners; a load that waits for the first paint or for idle time outside a moment the surface's record names                                                                                      |
+| INV2       | Unit tests per listed surface: no load before intent; one load per intent kind (mouse or pen enter, focus, pointer down, open request); none during server render or hydration; outside a moment the surface's record names, no load that waits for the first paint or for idle time, and none without intent; `utils/lazySurface.idle.test.ts` for the wait for the page's load and for idle time                                                                                                                               | A load before intent, during server render, or during hydration; an intent that starts no load; a gesture recognizer in the pre-load listeners; a load that waits for the first paint or for idle time outside a moment the surface's record names                                                                                      |
 | INV3       | Server render then hydrate, plus real-browser tests (Chromium and WebKit) with axe before and after load                                                                                                                                                                                                                                                                                                                                                                                                                         | Closed-state trigger ARIA differs between server, hydration, and after load; an ARIA reference names a missing element; focus moves or content remounts on load                                                                                                                                                                         |
 | INV4       | Tests with a deferred loader: hover, tap, focus, and open request before load; leave, blur, and a later intent before load                                                                                                                                                                                                                                                                                                                                                                                                       | A held intent lost or replayed twice; a hover delay restarted at load; a stale intent opening after a newer one; a replayed tap without outside dismissal                                                                                                                                                                               |
 | INV5       | Real-browser layout test: trigger box before and after load; no paint of a closed surface                                                                                                                                                                                                                                                                                                                                                                                                                                        | Any trigger box change; a closed surface painted; a false state during load                                                                                                                                                                                                                                                             |

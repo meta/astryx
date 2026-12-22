@@ -102,7 +102,6 @@ describe('the map', () => {
       'PdfView',
       'NativeVideoView',
       'NativeWebView',
-      'PreviewHostView',
     ]);
   });
 });

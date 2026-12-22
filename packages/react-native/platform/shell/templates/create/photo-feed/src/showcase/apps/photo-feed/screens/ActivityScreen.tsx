@@ -23,6 +23,7 @@ import {usePhotoStore} from '../store';
 import {STRINGS} from '../strings';
 import {useScreenStyles} from './styles';
 import {useIsFocused, useScreenScrollProps} from '../../../../nav';
+import {FULL_WIDTH_ROW} from '../../../shared/rows';
 
 const DAY = 24 * 60;
 
@@ -83,9 +84,10 @@ function ActivityRow({item}: {item: Activity}): React.JSX.Element {
     ) : undefined;
   return (
     <Item
+      {...FULL_WIDTH_ROW}
       label={`${who.handle} ${activityText(item)}`}
       labelLines={3}
-      startContent={<Avatar name={who.name} size="md" tooltip={false} />}
+      startContent={<Avatar name={who.name} alt="" size="md" tooltip={false} />}
       endContent={end}
       isHighlighted={item.isNew && state.activityUnread > 0}
       onClick={() => nav.openPerson(who.id)}

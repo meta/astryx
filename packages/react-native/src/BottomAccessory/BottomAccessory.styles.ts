@@ -3,8 +3,12 @@
 // BottomAccessory styles (LIBRARY ADDITION). iOS 26's tab accessory: expanded, a 48 pt glass
 // capsule spanning the bar's width, `space.s2` above it; inline (beside the minimized bar), a 44 pt capsule taking the
 // room between the bar's circles. Content sits `space.s3` in. Android: a 56 dp `backgroundSurface` card (Material 3,
-// `radius.container`) above the navigation bar, `space.s3` from the edges.
-import type {ViewStyle} from 'react-native';
+// `radius.container`) above the navigation bar; the tab bar places it the theme's `s4` space from the screen edges
+// (16 dp in most themes; 24 dp in Matcha and Y2K), as iOS's accessory line does.
+// These heights are minimums: content laid out taller (large text sizes) grows the surface to its own height, as
+// Material 3's text-resizing guidance asks of containers, so nothing is clipped. The bars around it measure it.
+import React from 'react';
+import type {LayoutChangeEvent, ViewStyle} from 'react-native';
 import {createStyles} from '../styles/createStyles';
 
 export const ACCESSORY_EXPANDED_HEIGHT = 48;
@@ -23,12 +27,12 @@ export const useBottomAccessoryStyles = createStyles(a => {
     } satisfies ViewStyle,
     expanded: {
       alignSelf: 'stretch',
-      height: ACCESSORY_EXPANDED_HEIGHT,
+      minHeight: ACCESSORY_EXPANDED_HEIGHT,
     } satisfies ViewStyle,
-    inline: {flex: 1, height: ACCESSORY_INLINE_HEIGHT} satisfies ViewStyle,
+    inline: {flex: 1, minHeight: ACCESSORY_INLINE_HEIGHT} satisfies ViewStyle,
     m3: {
       alignSelf: 'stretch',
-      height: M3_ACCESSORY_HEIGHT,
+      minHeight: M3_ACCESSORY_HEIGHT,
       borderRadius: radius.container,
       backgroundColor: c.backgroundSurface,
       borderWidth: a.tokens.size.borderWidth,
@@ -49,3 +53,27 @@ export const useBottomAccessoryStyles = createStyles(a => {
     } satisfies ViewStyle,
   };
 });
+
+/** Taller than this past its default height, the surface counts as grown (sub-point layout rounding does not). */
+const GROWN_TOLERANCE = 0.5;
+
+/**
+ * The glass corner as the surface grows (BottomAccessory and the drawn tab accessory draw the same capsule, so they
+ * share it): `'capsule'` at its default height, so the default paint is unchanged; taller
+ * (large text sizes), half the default height, so it keeps the default capsule's radius instead of a semicircle.
+ */
+export function useGrowingAccessoryCorner(minHeight: number): {
+  cornerRadius: number | 'capsule';
+  onLayout: (event: LayoutChangeEvent) => void;
+} {
+  const [isGrown, setIsGrown] = React.useState(false);
+  const onLayout = React.useCallback(
+    (event: LayoutChangeEvent) => {
+      const next =
+        event.nativeEvent.layout.height > minHeight + GROWN_TOLERANCE;
+      setIsGrown(previous => (previous === next ? previous : next));
+    },
+    [minHeight],
+  );
+  return {cornerRadius: isGrown ? minHeight / 2 : 'capsule', onLayout};
+}

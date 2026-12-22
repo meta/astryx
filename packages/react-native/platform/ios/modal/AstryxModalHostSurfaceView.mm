@@ -9,7 +9,7 @@
 // content then renders at the first sheet's place and reads its providers. Presenting from the top (AstryxTopPresenter:
 // the page's controller, then each controller it presents, skipping one being dismissed) makes sibling windows legal: each
 // sheet keeps its own window at its own place in the tree. The walk starts at the page's own controller, so it never
-// leaves a Preview container (a project's windows present inside it).
+// leaves an embedder's container (a project's windows present inside it).
 //
 // Dismissal order: UIKit dismisses a controller together with everything it presents. Closing a window that has other
 // windows above it goes through AstryxModalCloseWindow (AstryxModalHandDown.mm): its own controllers (an alert it showed)

@@ -212,8 +212,8 @@ export interface ResizableProps {
   /**
    * The gesture ended without completing — pointercancel, a lost pointer
    * capture, or a handle unmounted mid-drag. Separate from `_onResizeEnd`
-   * because a cancelled drag deliberately does not signal a resize end (#5297),
-   * but it must still release everything the gesture was holding.
+   * because a cancelled drag deliberately does not signal a resize end, but it
+   * must still release everything the gesture was holding.
    *
    * Optional: `ResizableProps` is exported, so a hand-built object from before
    * this existed has to keep compiling.
@@ -336,9 +336,9 @@ function useMultiResizable(
     // eslint-disable-next-line @eslint-react/rules-of-hooks -- region count is stable (documented contract)
     useSingleResizable({
       ...regionConfig,
-      // One container and one axis for every region (AST-010 FR11). Regions
-      // stay independently pixel-selected; sharing a basis introduces no ratio
-      // between them and no 100% total.
+      // One container and one axis for every region. Regions stay independently
+      // pixel-selected; sharing a basis introduces no ratio between them and no
+      // 100% total.
       containerRef,
       direction,
       autoSaveId: autoSaveId ? `${autoSaveId}:${key}` : undefined,

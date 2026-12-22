@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// JVM unit tests of the icon view's Preview boundary rule (AstryxIconSource; iOS: AstryxIconCache mayLoadURI:inNamespace:).
+// JVM unit tests of the icon view's project boundary rule (AstryxIconSource; iOS: AstryxIconCache mayLoadURI:inNamespace:).
 package org.astryx.platform.icons
 
 import org.junit.Assert.assertFalse

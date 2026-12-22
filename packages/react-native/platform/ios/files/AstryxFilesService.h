@@ -12,7 +12,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 /**
  * Answers the controller an export presents from for the calling surface `rootTag` (nil: the request named none), or nil
- * when there is nothing to present from (`no-window`). `owner` gets who the presentation is for: a Preview project's
+ * when there is nothing to present from (`no-window`). `owner` gets who the presentation is for: a namespaced runtime's
  * view-controller boundary, or nil for the app's runtime (AstryxSurfacePresenter.h, AstryxViewControllerBoundary.h).
  * Main queue.
  */
@@ -20,7 +20,7 @@ typedef UIViewController *_Nullable (^AstryxFilesPresenterProvider)(NSNumber *_N
 
 @interface AstryxFilesService : NSObject <AstryxFilesModule>
 /**
- * `namespaceProvider` answers the calling runtime's storage namespace (`app`, or a Preview project's), read at each call.
+ * `namespaceProvider` answers the calling runtime's storage namespace (`app`, or a namespaced runtime's), read at each call.
  * `bundleURLProvider` answers the runtime's own script URL (nil: none), which `readBundledAsset` resolves the near-bundle
  * assets of an update against. `presenterProvider` answers the controller an export presents from; nil uses the key
  * window's top-most controller for the app's runtime and refuses (`no-window`) for a project's.

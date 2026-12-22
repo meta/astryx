@@ -17,6 +17,7 @@ const broad = {
   RELEASE_BUMP: 'false',
   RELEASE_BUMP_RESULT: 'skipped',
   TEST_UI_RESULT: 'success',
+  REPO_CHECKS_RESULT: 'success',
   TEST_NODE_RESULT: 'success',
   NODE_BROWSER_CONTRACTS_RESULT: 'success',
   SWIZZLE_PROOF_SCOPE_RESULT: 'success',
@@ -61,6 +62,11 @@ describe('pull-request test join', () => {
     expect(run()).toMatchObject({status: 0});
     for (const [name, value] of [
       ['TEST_UI_RESULT', 'failure'],
+      // A failing, skipped or missing repository check blocks the merge.
+      ['REPO_CHECKS_RESULT', 'failure'],
+      ['REPO_CHECKS_RESULT', 'skipped'],
+      ['REPO_CHECKS_RESULT', 'cancelled'],
+      ['REPO_CHECKS_RESULT', null],
       ['TEST_NODE_RESULT', 'cancelled'],
       ['NODE_BROWSER_CONTRACTS_RESULT', 'failure'],
       ['NODE_BROWSER_CONTRACTS_RESULT', 'skipped'],

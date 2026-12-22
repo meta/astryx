@@ -49,8 +49,8 @@ export type StackNavigatorSet<ParamList extends ParamListBase> = {
 function StackNavigator(
   props: StackNavigatorProps<ParamListBase>,
 ): React.JSX.Element {
-  // Capability rule: the stack needs the platform's native stack host in both render modes. In a Preview project whose
-  // host serves none (Android Preview today) the project shows a message naming it; elsewhere it is the app's config.
+  // Capability rule: the stack needs the platform's native stack host in both render modes. In a namespaced runtime whose
+  // host serves none (an embedder may) the project shows a message naming it; elsewhere it is the app's config.
   const views = stackHostViews();
   if (!views) {
     if (showsUnavailableHost()) {

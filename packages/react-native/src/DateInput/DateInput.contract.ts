@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // The component's contract: core's documentation (packages/core/src/DateInput/DateInput.doc.mjs) with this library's additions (./DateInput.additions.ts).
-// upstream commit 01b75141fcfb7a0e3c8dfa4dcc8c66b5eba38746 (core 0.7.17)
+// Written against core 0.7.17.
 // web-only, not offered here:
 //   changeAction (callback returns a value; only void callbacks are portable today)
 //   dateConstraints (array item: callback returns a value; only void callbacks are portable today)

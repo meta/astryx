@@ -31,6 +31,7 @@ import React, {
 import * as stylex from '@stylexjs/stylex';
 import {useLayerInternal, type ContextRenderProps} from '../Layer/useLayer';
 import {watchOutsidePans, watchOutsidePresses} from '../Layer/outsidePanClaim';
+import type {TouchOutsideHold} from '../Layer/inputHold';
 import {currentInputTarget} from '../Layer/gestureCounter';
 import {useIsomorphicLayoutEffect} from '../hooks/useIsomorphicLayoutEffect';
 import {resolvePopoverAnchor} from './popoverAnchor';
@@ -532,6 +533,13 @@ export interface InternalPopoverOptions extends UsePopoverOptions {
    */
   ownsOutsidePan?: boolean;
   /**
+   * For a menu: `holdMenuTouchOutside`. While the popover is shown, a
+   * finger's or a pen's tap outside it closes it at its lift, and no control
+   * beneath it that acts on a click gets the tap. A pan still scrolls the
+   * page. Read when the popover shows.
+   */
+  touchOutsideHold?: TouchOutsideHold;
+  /**
    * The component writes the entrance's side itself, after the commit that
    * moves the popover (`useLayerInternal`'s `writesEntranceSide`).
    */
@@ -625,6 +633,7 @@ function usePopoverImplementation(
     restoreFocusTo,
     getOpener,
     ownsOutsidePan = false,
+    touchOutsideHold,
     onOpenPendingChange,
     surfaceProps: hostSurfaceProps,
     surfaceRef,
@@ -666,13 +675,24 @@ function usePopoverImplementation(
   // release's click when the layer holds the show for a press's release.
   // Either way the focus lands within the event that opened the popover.
   const focusOnShowRef = useRef<(() => void) | null>(null);
+  // The outside hold needs the content and the layer's hide, which exist
+  // after the layer, so the show reads it through a ref.
+  const holdTouchOutsideRef = useRef<() => void>(() => {});
+  const releaseTouchOutsideRef = useRef<(() => void) | null>(null);
   const handleLayerShow = useCallback(() => {
     hasShownRef.current = true;
     onShow?.();
+    holdTouchOutsideRef.current();
     const focusOnShow = focusOnShowRef.current;
     focusOnShowRef.current = null;
     focusOnShow?.();
   }, [onShow]);
+  const onHideRef = useCommittedRef(onHide);
+  const handleLayerHide = useCallback(() => {
+    releaseTouchOutsideRef.current?.();
+    releaseTouchOutsideRef.current = null;
+    onHideRef.current?.();
+  }, [onHideRef]);
 
   // Filled in once the content ref exists; runs when the surface hides because
   // its anchor is missing.
@@ -743,7 +763,7 @@ function usePopoverImplementation(
     // popover, and a watch closes it for a press outside.
     lightDismiss: hasLightDismiss && !passesTab,
     onShow: handleLayerShow,
-    onHide,
+    onHide: handleLayerHide,
     onCloseStart: handleCloseStart,
     watchesOutside: passesTab
       ? watchPresses
@@ -868,6 +888,37 @@ function usePopoverImplementation(
       return () => cancelAnimationFrame(frame);
     }
   }, [layer.isOpen, hasAutoFocus, focusInitialTarget, contentRef]);
+
+  const touchOutsideHoldRef = useCommittedRef(touchOutsideHold);
+  const hideLayer = layer.hide;
+  const holdTouchOutside = useCallback(() => {
+    releaseTouchOutsideRef.current?.();
+    releaseTouchOutsideRef.current = null;
+    const hold = touchOutsideHoldRef.current;
+    const layerElement = contentRef.current?.closest('[popover]');
+    if (hold != null && layerElement != null) {
+      releaseTouchOutsideRef.current = hold(
+        layerElement,
+        triggerElementRef.current,
+        hideLayer,
+      );
+    }
+  }, [touchOutsideHoldRef, contentRef, hideLayer]);
+  useCommittedRefInto(holdTouchOutsideRef, holdTouchOutside);
+  // Effect: synchronizes the touch-outside hold on the document with this
+  // hook's life, releasing it when the popover unmounts while shown. Not a
+  // callback, ref callback or CSS because the layer reports no hide at
+  // unmount, and the hook's one ref callback inside the layer, the surface's
+  // merged ref, runs again whenever a caller's `surfaceRef` changes identity.
+  // Its cleanup would then release a live hold, and nothing would take it
+  // again while the popover stays shown.
+  useEffect(
+    () => () => {
+      releaseTouchOutsideRef.current?.();
+      releaseTouchOutsideRef.current = null;
+    },
+    [],
+  );
 
   // Combined ref for trigger element (layer anchor + our ref). It is keyed on
   // the layer's own ref, not the whole layer: the layer object changes with

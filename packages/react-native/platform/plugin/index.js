@@ -11,7 +11,7 @@
 //     "web": {"privateHardening": true},
 //     "camera": {"videoAudio": true},
 //     "android": {"fontScaleInPlace": false, "cleartextPolicy": true, "imagePipeline": true},
-//     "ios": {"prebuiltCore": false, "hermes": "tuned"},
+//     "ios": {"prebuiltCore": false},
 //     "appearance": {"launchLinkParameter": "mode"},
 //     "extensions": ["@acme/astryx-ext-barometer", "./extensions/thermo"]
 //   }
@@ -26,7 +26,7 @@
 // `astryxCapabilities` (`applyGradleProperties`); (2) the host declarations they need, from declarations/<capability>.json
 // (core's always): iOS usage strings (a default each, overridable through `permissions`), background modes, the web
 // capability's keys (`applyInfoPlist`), each capability's required-reason API lines into the app's
-// privacy manifest (`applyPrivacyManifest`); Android `uses-permission`, the main activity's `configChanges`, the Preview capability's cleartext network config (`applyAndroidManifest`);
+// privacy manifest (`applyPrivacyManifest`); Android `uses-permission`, the main activity's `configChanges`, the embedder capability's cleartext network config (`applyAndroidManifest`);
 // (3) `normalize` fails when a listed capability needs a purpose string that has neither a default nor an override; (4)
 // nothing for capabilities not listed. They merge and never replace: arrays are deduplicated, and a scalar the app
 // already sets wins over the default (an override in `permissions` wins over both). Running them again changes nothing.
@@ -38,8 +38,8 @@
 // same path as a capability's: `ios.usageStrings` (a default each, `permissions.<option>` overrides, an app value wins, no
 // default and no override fails) and `android.permissions`. Nothing else is written for an extension — React Native
 // autolinking links its code, so the Podfile helper call and the Gradle property stay capability-only — and one notice per
-// extension names the keys it declares (`extensionNotices`). A Preview project is never served an extension and never
-// granted its permissions: a declaration carrying a Preview slot, a capability-only key or an unknown key is refused.
+// extension names the keys it declares (`extensionNotices`). A namespaced runtime is never served an extension and never
+// granted its permissions: a declaration carrying a capability-only key or an unknown key is refused.
 //
 // `camera.videoAudio` (optional boolean): video records sound. A declaration entry carrying `when: "camera.videoAudio"`
 // (the microphone's usage string and RECORD_AUDIO in declarations/camera.json) is written only when it is true, and so
@@ -48,9 +48,9 @@
 //
 // `android.cleartextPolicy` and `android.imagePipeline` (optional booleans): the install
 // hooks' `<application>` meta-data opt-outs (README "Install hooks") — `false` writes `disabled`, `true` writes `on`, unset
-// leaves the app's own entry; the Preview one only with the `preview` capability listed.
+// leaves the app's own entry.
 //
-// The options' shape is options.schema.json (keys, types, the scheme's grammar, the project hosts' shape): normalize()
+// The options' shape is options.schema.json (keys, types, the scheme's grammar, the embedders' shape): normalize()
 // validates against it first (schema.js, no dependency) and fails on the first problem, an unknown key listing the allowed
 // ones, then checks what a schema cannot know — the capability names and the permission option names come from
 // declarations/ (and the listed extensions'), the authorize prefixes must be https endpoints, each extension must resolve
@@ -76,11 +76,15 @@ const CAPABILITIES = fs.readdirSync(DECLARATIONS).filter(name => name.endsWith('
 // A declaration with `status: "reserved"` (a name held for a later release): accepted in `capabilities`, declares nothing,
 // and is left out of the native opt-in (the Podfile helper call and the Gradle property) — there is nothing to link.
 const RESERVED = CAPABILITIES.filter(name => JSON.parse(fs.readFileSync(path.join(DECLARATIONS, `${name}.json`), 'utf8')).status === 'reserved');
-/** The capabilities' names as the plugin lists them to an app: an internal one (the project host) says it is host-only. */
-const CAPABILITY_LISTING = CAPABILITIES.map(name => (JSON.parse(fs.readFileSync(path.join(DECLARATIONS, `${name}.json`), 'utf8')).internal ? `${name} (host-only: the host app)` : name)).join(', ');
+// A declaration with `status: "core"` (controls, navigation: the native half of the library's components): linked with
+// core in every app. Accepted in `capabilities`, and left out of the list and the native opt-in: there is nothing more
+// to link.
+const CORE_CAPABILITIES = CAPABILITIES.filter(name => JSON.parse(fs.readFileSync(path.join(DECLARATIONS, `${name}.json`), 'utf8')).status === 'core');
+/** The capabilities' names as the plugin lists them to an app: an internal one (the embedder) says it is host-only. */
+const CAPABILITY_LISTING = CAPABILITIES.map(name => (JSON.parse(fs.readFileSync(path.join(DECLARATIONS, `${name}.json`), 'utf8')).internal ? `${name} (host-only: the app)` : name)).join(', ');
 const PODFILE_MARK = '# @astryxdesign/react-native capabilities';
 const NETWORK_CONFIG = 'astryx_network_security_config';
-// The install hooks' `<application>` meta-data (core's plain-http rule; the Preview capability's image pipeline).
+// The install hooks' `<application>` meta-data (core's plain-http rule; the embedder capability's image pipeline).
 const CLEARTEXT_POLICY_META = 'org.astryx.platform.cleartextPolicy';
 /** The launch link's appearance opt-in (AstryxAppearance; core's AstryxLaunchLinkAppearance.kt / AstryxAppearance.mm). */
 const APPEARANCE_LAUNCH_LINK_META = 'org.astryx.platform.appearance.launchLinkParameter';
@@ -97,7 +101,7 @@ function declarations(name) {
   return decl;
 }
 
-/** The options' shape: keys, types, the scheme's grammar and the project hosts' shape (its TypeScript view is index.d.ts). */
+/** The options' shape: keys, types, the scheme's grammar and the embedders' shape (its TypeScript view is index.d.ts). */
 const OPTIONS_SCHEMA = require('./options.schema.json');
 
 /** What a declaration is called in a message: `the camera capability`, `extension "barometer"`. */
@@ -107,7 +111,7 @@ const ownerOf = decl => (decl.extension !== undefined ? `ext:${decl.extension}` 
 
 /**
  * The plugin's options, checked: the shape against options.schema.json (an unknown key fails naming the allowed ones; a
- * wrong type, a malformed scheme or a malformed project host fails too), then the capability list (sorted, known names
+ * wrong type, a malformed scheme or a malformed embedder fails too), then the capability list (sorted, known names
  * only), the extension list (each entry resolved to its declaration from `context.projectRoot` and validated) and the
  * per-capability permission strings against declarations/. Options for a capability the app did not list are reported
  * in `warnings` (the caller prints them once).
@@ -127,8 +131,8 @@ function normalize(options, context = {}) {
   const list = (given.capabilities ?? []).map(name => name.trim().toLowerCase()).filter(Boolean);
   const unknown = list.filter(name => !CAPABILITIES.includes(name));
   if (unknown.length) fail(`unknown capabilities ${unknown.join(', ')} (the capabilities are ${CAPABILITY_LISTING})`);
-  const capabilities = [...new Set(list)].sort();
   const warnings = [];
+  const capabilities = [...new Set(list)].filter(name => !CORE_CAPABILITIES.includes(name)).sort();
   const linked = capabilities.filter(name => !RESERVED.includes(name));
   const camera = given.camera ?? {};
   if (Object.keys(camera).length && !capabilities.includes('camera')) warnings.push('camera options are set but the camera capability is not listed: they are ignored');
@@ -202,12 +206,7 @@ function normalize(options, context = {}) {
   const web = given.web ?? {};
   if (Object.keys(web).length && !capabilities.includes('web')) warnings.push('web options are set but the web capability is not listed: they are ignored');
   const android = given.android ?? {};
-  // The project host keeps projects' images apart through the pipeline's per-project cache keys (core's install hook,
-  // images/ProjectCacheKey): an app that hosts Preview cannot turn it off — a hard error naming the key, not a warning.
   // The plain-http rule (cleartextPolicy) off is the app's call, but it widens every OkHttp client to plain http: a warning.
-  if (capabilities.includes('preview') && android.imagePipeline === false) {
-    fail("android.imagePipeline: false cannot be set with the preview capability listed: the project host's per-project image cache is what keeps projects' images apart; remove the key (or the preview capability)");
-  }
   if (android.cleartextPolicy === false) warnings.push('android.cleartextPolicy: false turns the plain-http rule off for every React Native OkHttp client in the app (plain http to any host, not only development servers): keep it on unless the app needs cleartext elsewhere');
   const ios = given.ios ?? {};
   const appearance = given.appearance ?? {};
@@ -224,10 +223,11 @@ function normalize(options, context = {}) {
       privateHardening: web.privateHardening === true,
     },
     /**
-     * React Native's core on iOS: built from source (the default) unless the app opts in to the prebuilt core. Hermes for
-     * Release builds: `tuned` (the default: the -O3 + ThinLTO engine when one is available) or `stock`.
+     * How React Native's core is built on iOS, only when the app's config says: `false` builds it from source, `true`
+     * keeps the prebuilt core, unset (undefined) leaves React Native's own default. `ios.hermes` has no effect: the
+     * JavaScript engine is React Native's.
      */
-    ios: {prebuiltCore: ios.prebuiltCore === true, hermes: ios.hermes === 'stock' ? 'stock' : 'tuned'},
+    ios: {prebuiltCore: typeof ios.prebuiltCore === 'boolean' ? ios.prebuiltCore : undefined},
     /** The camera's options: `videoAudio`, video records sound (the camera listed and the option on). */
     camera: {videoAudio: cameraVideoAudio},
     /** The launch link's query parameter (AstryxAppearance), or null: not opted in (the app's own entry stays). */
@@ -424,21 +424,18 @@ function applyPodfile(text, rawOptions, context) {
   const requireLine = podfileRequireLine(context);
   const calls = nativeModulesCalls(lines);
   if (!calls.length) throw new Error(`${PACKAGE}: the Podfile has no use_native_modules! call to follow (a commented-out call does not count): the capabilities are linked right after it`);
-  // `prebuilt_core: true` only when the app opted in to the prebuilt core (the helper's default is the source build), so
-  // a Podfile written before the option existed reads the same.
-  const core = options.ios.prebuiltCore ? ', prebuilt_core: true' : '';
-  // `hermes: :stock` only when the app opted out of the tuned Release engine (the helper's default is `:tuned`), so a
-  // Podfile written before the option existed reads the same.
-  const hermes = options.ios.hermes === 'stock' ? ', hermes: :stock' : '';
+  // How React Native's core is built, only when the app's config says (its own line before the capabilities; linking
+  // changes no build setting).
+  const core = typeof options.ios.prebuiltCore === 'boolean' ? `astryx_react_native_core(prebuilt: ${options.ios.prebuiltCore}) ${PODFILE_MARK}` : null;
   for (const [start, end] of calls.reverse()) {
     const indent = /^\s*/.exec(lines[start])[0];
-    lines.splice(end + 1, 0, `${indent}${PODFILE_HELPER}(%w[${options.linked.join(' ')}]${core}${hermes}) ${PODFILE_MARK}`);
+    lines.splice(end + 1, 0, ...(core ? [`${indent}${core}`] : []), `${indent}${PODFILE_HELPER}(%w[${options.linked.join(' ')}]) ${PODFILE_MARK}`);
   }
   // The helper's require goes before the Podfile's first ENV default, `platform`, `prepare_react_native_project!` or
   // `target`: loading it records the developer's RCT_USE_PREBUILT_RNCORE (see scripts/podfile/astryx_platform.rb), which
   // must happen before a template's line `ENV['RCT_USE_PREBUILT_RNCORE'] ||= …` sets React Native's default, so the
-  // helper can tell the developer's value from the template's default; the helper call itself runs inside the target, before
-  // `use_react_native!` reads the variable, and sets the source build (the default) or the prebuilt core (the opt-in).
+  // helper can tell the developer's value from the template's default; astryx_react_native_core runs inside the target,
+  // before `use_react_native!` reads the variable, and sets the app's choice.
   const first = lines.findIndex(line => /^ENV\[|^\s*(platform\b|prepare_react_native_project!|target\b)/.test(line));
   lines.splice(first < 0 ? 0 : first, 0, requireLine);
   return lines.join('\n');
@@ -483,14 +480,14 @@ function applyAndroidManifest(manifestRoot, rawOptions, context) {
   }
   // The main activity's configChanges, merged into the app's: the declarations' and, with `android.fontScaleInPlace`,
   // `fontScale` (the app then relayouts on a font-scale change itself instead of Android recreating the activity: only
-  // an app whose activity does that, such as the doc app's FontScaleRefresh, sets the option).
+  // an app whose activity does that, such as the example app's FontScaleRefresh, sets the option).
   const changes = [...decls.flatMap(decl => decl.android.mainActivityConfigChanges ?? []), ...(options.android.fontScaleInPlace ? ['fontScale'] : [])];
   const main = (application.activity ?? []).find(activity => /\.MainActivity$/.test(attr(activity, 'android:name') ?? ''));
   if (main && changes.length) {
     const current = (attr(main, 'android:configChanges') ?? '').split('|').filter(Boolean);
     main.$['android:configChanges'] = [...new Set([...current, ...changes])].join('|');
   }
-  // The Preview capability: cleartext to development servers (the plain-http rule narrows it in code).
+  // The embedder capability: cleartext to development servers (the plain-http rule narrows it in code).
   if (decls.some(decl => decl.android.cleartextNetworkConfig) && !attr(application, 'android:networkSecurityConfig')) {
     application.$['android:networkSecurityConfig'] = `@xml/${NETWORK_CONFIG}`;
   }
@@ -525,13 +522,6 @@ function applyAndroidManifest(manifestRoot, rawOptions, context) {
   return root;
 }
 
-/** Problems in the app's own Android manifest that the plugin does not fix (the app owns them). */
-function androidWarnings(manifestRoot, rawOptions, context) {
-  const options = normalize(rawOptions, context);
-  if (!options.capabilities.includes('web')) return [];
-  const warnings = [];
-  return warnings;
-}
 
 /**
  * One notice per listed extension and platform naming the permissions its declaration carries — what the plugin writes
@@ -552,7 +542,7 @@ function extensionNotices(rawOptions, context) {
 }
 
 const NETWORK_CONFIG_XML = `<?xml version="1.0" encoding="utf-8"?>
-<!-- Written by @astryxdesign/react-native's config plugin for the Preview capability: cleartext is
+<!-- Written by @astryxdesign/react-native's config plugin for the embedder capability: cleartext is
      permitted because Android's network security config cannot name the local network (a development server on the
      LAN); the package's plain-http rule (AstryxCleartextPolicy) narrows it in code to this device and the local network. -->
 <network-security-config>
@@ -567,7 +557,7 @@ const NETWORK_CONFIG_XML = `<?xml version="1.0" encoding="utf-8"?>
 // ---- For host adapters -----------------------------------------------------------------------------------------------
 
 /**
- * The plugin's options from the app's package.json `astryx` block (the keys beside `shell`, `preview` and `stage`: the
+ * The plugin's options from the app's package.json `astryx` block (the keys beside `shell` and the other blocks: the
  * same options the shell generator hands the plugin), for an app.json entry that gives none. null without a block.
  */
 function packageOptions(projectRoot) {
@@ -578,7 +568,7 @@ function packageOptions(projectRoot) {
     return null;
   }
   if (!pkg?.astryx || typeof pkg.astryx !== 'object' || Array.isArray(pkg.astryx)) return null;
-  const {shell, preview, stage, ...options} = pkg.astryx;
+  const {shell, stage, ...options} = pkg.astryx;
   return Object.keys(options).length ? options : null;
 }
 
@@ -593,9 +583,9 @@ module.exports.applyAndroidManifest = applyAndroidManifest;
 module.exports.normalize = normalize;
 module.exports.optionOn = optionOn;
 module.exports.packageOptions = packageOptions;
-module.exports.androidWarnings = androidWarnings;
 module.exports.extensionNotices = extensionNotices;
 module.exports.CAPABILITIES = CAPABILITIES;
+module.exports.CORE_CAPABILITIES = CORE_CAPABILITIES;
 module.exports.CAPABILITY_LISTING = CAPABILITY_LISTING;
 module.exports.PODFILE_MARK = PODFILE_MARK;
 module.exports.NETWORK_CONFIG = NETWORK_CONFIG;

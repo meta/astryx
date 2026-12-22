@@ -29,8 +29,8 @@ FOUNDATION_EXPORT void AstryxShellWindowWillShow(UIWindow *window);
 
 /**
  * Once the window is key: the status bar reads the root controller again under the saved choice (no fade from the launch
- * screen's glyphs), and the navigation capability's launch warm-up is scheduled in the main thread's idle time (by
- * name: an app without the navigation capability links nothing). Main thread.
+ * screen's glyphs), and the navigation hosts' launch warm-up is scheduled in the main thread's idle time (reached by
+ * name). Main thread.
  */
 FOUNDATION_EXPORT void AstryxShellWindowDidShow(UIWindow *window);
 

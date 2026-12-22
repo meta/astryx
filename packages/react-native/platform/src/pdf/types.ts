@@ -18,7 +18,7 @@ export type PdfDocumentReason = 'missing-file' | 'unreadable' | 'locked';
 /**
  * The reasons `onError` reports besides the common ones (src/result.ts): the document's, and the absent view's
  * (`no-native-view`; `not-linked` is common). A common reason from the native side — `not-allowed` for a document a
- * Preview project may not read — arrives as itself.
+ * Namespaced runtime may not read — arrives as itself.
  */
 export type PdfViewReason = PdfDocumentReason | AstryxViewReason;
 /**

@@ -485,54 +485,6 @@ describe('check-source-rules.mjs', () => {
     expect(result.out).not.toContain('Bad.test.tsx');
   });
 
-  it('the Preview runtime is self-contained: nothing else imports src/preview, and it imports only the shim installers and the font type', () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rn-rules-preview-'));
-    writeTree(root, {
-      'src/preview/index.ts': [
-        "import './shims';",
-        "export {checkAstryxHost} from './host';",
-        "import type {FontRegistry} from '../theme/fonts';",
-        "import {resolveFace} from '../theme/fonts';",
-        "import {Button} from '../Button/Button';",
-        'export type Fonts = FontRegistry; export const all = [resolveFace, Button];',
-      ].join('\n'),
-      'src/preview/shims.ts': [
-        "import {installCryptoPolyfills} from '../../platform/src/crypto/crypto';",
-        "import {installRedirectModes} from '../../platform/src/network/fetch';",
-        "import {AstryxPlatform} from '../../platform/src/platform';",
-        "const page = {backgroundColor: '#ffffff'}; installCryptoPolyfills(); installRedirectModes(); void [page, AstryxPlatform];",
-      ].join('\n'),
-      'src/preview/host.ts': 'export const checkAstryxHost = () => true;\n',
-      'src/preview/preview.test.ts':
-        "import {Button} from '../Button/Button';\nvoid Button;\n",
-      'src/theme/fonts.ts':
-        'export type FontRegistry = Record<string, string>; export const resolveFace = () => null;\n',
-      'src/Button/Button.tsx':
-        "import {checkAstryxHost} from '../preview/host';\nexport const Button = checkAstryxHost;\n",
-    });
-    const result = run('check-source-rules.mjs', ['--root', root]);
-    expect(result.status).toBe(1);
-    for (const finding of [
-      'src/preview/index.ts:4: imports src/theme/fonts as a value (src/preview takes only its types)',
-      'src/preview/index.ts:5: imports src/Button/Button (src/preview is self-contained',
-      'src/preview/shims.ts:3: imports platform/src/platform (src/preview is self-contained',
-      'src/Button/Button.tsx:1: imports src/preview (the Preview runtime is self-contained',
-    ]) {
-      expect(result.out).toContain(finding);
-    }
-    for (const clean of [
-      'src/preview/index.ts:1:',
-      'src/preview/index.ts:2:',
-      'src/preview/index.ts:3:',
-      'src/preview/shims.ts:1:',
-      'src/preview/shims.ts:2:',
-      'src/preview/shims.ts:4:',
-      'preview.test.ts',
-    ]) {
-      expect(result.out).not.toContain(clean);
-    }
-  });
-
   it('the accessibility convention: one role prop per host, role only for ARIA roles, decorative hides for both readers', () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rn-rules-a11y-'));
     writeTree(root, {
