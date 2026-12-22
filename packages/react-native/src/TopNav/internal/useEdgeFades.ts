@@ -34,6 +34,12 @@ import {
   type StripExtent,
 } from './edgeFade';
 
+/**
+ * The engine's microtask queue: every JavaScript engine React Native runs on has it, but React Native's own types do not
+ * declare it.
+ */
+declare function queueMicrotask(callback: () => void): void;
+
 /** One native step (never a JavaScript write). */
 const JUMP: MotionTransition = {type: 'jump'};
 
@@ -93,13 +99,15 @@ export function useEdgeFades(distance: number, isRTL: boolean): EdgeFades {
   const start = useMotionStyle(() => ({opacity: startOpacity}), [startOpacity]);
   const end = useMotionStyle(() => ({opacity: endOpacity}), [endOpacity]);
   // Right to left, a strip at rest sits at the overflow from the left edge. Its scroll event can come before the
-  // mapping is live. So the value takes the overflow once, from a layout handler. A strip that attaches after layout
-  // gives it when the direction turns right to left. When the overflow changes, Android scrolls and the mapping sees
-  // it. iOS sends no event, so the value reads its offset once and moves by the whole change since the read started;
-  // width changes while the read is out only move its target. An answer after the strip detaches is ignored, and the
-  // next strip takes the resting step.
+  // mapping is live. So the value takes the overflow once, at the end of a layout pass. A strip that attaches after
+  // layout gives it when the direction turns right to left. When the overflow changes, Android scrolls and the mapping
+  // sees it. iOS sends no event. So the value reads its offset once and moves by the whole change since the read
+  // started. Width changes during the read only move its target. An answer after the strip detaches is ignored, and
+  // the next strip takes the resting step.
   const followsOverflowChange = fromLeftEdge && platform === 'ios';
+  const extentNow = React.useRef(extent);
   const placedFor = React.useRef<number | null>(null);
+  const firstPending = React.useRef(false);
   const readFrom = React.useRef<number | null>(null);
   const isAttached = React.useRef(false);
   const place = React.useCallback(
@@ -108,11 +116,28 @@ export function useEdgeFades(distance: number, isRTL: boolean): EdgeFades {
         return;
       }
       const previous = placedFor.current;
-      placedFor.current = next;
       if (previous === null) {
-        animate(offset, next, JUMP);
+        // One layout pass gives the strip's width and its content's width as two events: the resting step waits for
+        // the end of the pass and takes its final overflow.
+        if (!firstPending.current) {
+          firstPending.current = true;
+          queueMicrotask(() => {
+            firstPending.current = false;
+            const overflow = stripOverflow(extentNow.current);
+            if (
+              !isAttached.current ||
+              placedFor.current !== null ||
+              overflow <= 0
+            ) {
+              return;
+            }
+            placedFor.current = overflow;
+            animate(offset, overflow, JUMP);
+          });
+        }
         return;
       }
+      placedFor.current = next;
       if (
         !followsOverflowChange ||
         previous === next ||
@@ -141,7 +166,6 @@ export function useEdgeFades(distance: number, isRTL: boolean): EdgeFades {
     },
     [fromLeftEdge, followsOverflowChange, offset],
   );
-  const extentNow = React.useRef(extent);
   const setWidth = React.useCallback(
     (key: keyof StripExtent, value: number) => {
       const current = extentNow.current;

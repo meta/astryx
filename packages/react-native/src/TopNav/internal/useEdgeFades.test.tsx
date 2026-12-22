@@ -75,10 +75,13 @@ it('right to left on the C++ Animated backend (iOS): a native read answered afte
       }) as Parameters<NonNullable<typeof latest>['onLayout']>[0];
     // The layout handlers give the overflow: the value takes it once, with no Effect.
     act(() => latest?.onLayout(layout(300)));
+    act(() => jest.runAllTicks());
     act(() => latest?.onContentSizeChange(520));
+    act(() => jest.runAllTicks());
     expect(latest?.overflow).toBe(220);
     expect(jumps()).toEqual([220]);
     act(() => latest?.onContentSizeChange(640));
+    act(() => jest.runAllTicks());
     expect(latest?.overflow).toBe(340);
     expect(pending).toHaveLength(1);
     act(() => tree.unmount());
@@ -126,9 +129,11 @@ it.each([
         } as Parameters<NonNullable<typeof latest>['onLayout']>[0]),
       );
       act(() => latest?.onContentSizeChange(520));
+      act(() => jest.runAllTicks());
       expect(jumps()).toEqual([]);
       // The widths do not change; the strip's value takes its resting place from the left edge once.
       act(() => tree.update(<Strip isRTL />));
+      act(() => jest.runAllTicks());
       expect(jumps()).toEqual([220]);
       act(() => tree.unmount());
     } finally {
@@ -170,23 +175,29 @@ it('the resting step is taken once, as on main: a re-render, a StrictMode replay
       } as Parameters<NonNullable<typeof latest>['onLayout']>[0]),
     );
     act(() => latest?.onContentSizeChange(520));
+    act(() => jest.runAllTicks());
     expect(jumps()).toEqual([220]);
     // A re-render, and the same strip attached again in the same direction: no second step.
     act(() => tree.update(strict(true)));
+    act(() => jest.runAllTicks());
     act(() => {
       latest?.ref(latestNode)();
       latest?.ref(latestNode);
     });
+    act(() => jest.runAllTicks());
     expect(jumps()).toEqual([220]);
     // Another strip attached with the same overflow (start items removed and restored): no step, as on main.
     act(() => {
       latest?.ref({getNativeScrollRef: () => ({__nativeTag: 42})});
     });
+    act(() => jest.runAllTicks());
     expect(jumps()).toEqual([220]);
     // Left to right reads the logical offset (no step); a second turn to right to left takes none either.
     act(() => tree.update(strict(false)));
+    act(() => jest.runAllTicks());
     expect(jumps()).toEqual([220]);
     act(() => tree.update(strict(true)));
+    act(() => jest.runAllTicks());
     expect(jumps()).toEqual([220]);
     act(() => tree.unmount());
   } finally {
@@ -252,7 +263,9 @@ describe('right to left on the C++ Animated backend (iOS), with native reads tha
       tree = create(<Strip />);
     });
     act(() => latest?.onLayout(layout(300)));
+    act(() => jest.runAllTicks());
     act(() => latest?.onContentSizeChange(520));
+    act(() => jest.runAllTicks());
     expect(jumps()).toEqual([220]);
     // One layout pass changes both widths: 220 → 450. One read; its answer moves the value by 230.
     act(() => {
@@ -271,8 +284,11 @@ describe('right to left on the C++ Animated backend (iOS), with native reads tha
       tree = create(<Strip />);
     });
     act(() => latest?.onLayout(layout(300)));
+    act(() => jest.runAllTicks());
     act(() => latest?.onContentSizeChange(520));
+    act(() => jest.runAllTicks());
     act(() => latest?.onContentSizeChange(640));
+    act(() => jest.runAllTicks());
     expect(pending).toHaveLength(1);
     const node = latestNode;
     act(() => latest?.ref(node)());
@@ -281,7 +297,64 @@ describe('right to left on the C++ Animated backend (iOS), with native reads tha
     act(() => {
       latest?.ref({getNativeScrollRef: () => ({__nativeTag: 43})});
     });
+    act(() => jest.runAllTicks());
     expect(jumps()).toEqual([220, 340]);
     act(() => tree.unmount());
   });
 });
+
+it.each([
+  ['android', false],
+  ['ios', true],
+] as const)(
+  '%s (C++ Animated backend %s): a strip that first overflows in a pass that changes both widths takes one resting step to the final overflow',
+  (platform, readsFabricEvents) => {
+    const os = jest.replaceProperty(Platform, 'OS', platform);
+    const route = jest
+      .spyOn(nativeAnimatedRoute, 'nativeAnimationsReadFabricEvents')
+      .mockReturnValue(readsFabricEvents);
+    const attach = jest
+      .spyOn(Animated, 'attachNativeEvent')
+      .mockImplementation(() => ({detach: () => undefined}));
+    const read = jest
+      .spyOn(Animated.Value.prototype, 'stopAnimation')
+      .mockImplementation(() => undefined);
+    const timing = jest.spyOn(Animated, 'timing');
+    const jumps = () =>
+      timing.mock.calls
+        .filter(([, config]) => (config as {duration?: unknown}).duration === 0)
+        .map(([, config]) => Number((config as {toValue?: unknown}).toValue))
+        .filter(toValue => toValue > 0);
+    const layout = (width: number) =>
+      ({
+        nativeEvent: {layout: {x: 0, y: 0, width, height: 44}},
+      }) as Parameters<NonNullable<typeof latest>['onLayout']>[0];
+    try {
+      let tree!: ReactTestRenderer;
+      act(() => {
+        tree = create(<Strip />);
+      });
+      // It fits: 280 dp of items in a 300 dp strip.
+      act(() => {
+        latest?.onLayout(layout(300));
+        latest?.onContentSizeChange(280);
+      });
+      act(() => jest.runAllTicks());
+      expect(jumps()).toEqual([]);
+      // One pass: the strip narrows to 250 and its items widen to 520 (the first event alone gives 30).
+      act(() => {
+        latest?.onLayout(layout(250));
+        latest?.onContentSizeChange(520);
+      });
+      act(() => jest.runAllTicks());
+      expect(jumps()).toEqual([270]);
+      act(() => tree.unmount());
+    } finally {
+      timing.mockRestore();
+      read.mockRestore();
+      attach.mockRestore();
+      route.mockRestore();
+      os.restore();
+    }
+  },
+);

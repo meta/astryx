@@ -141,11 +141,13 @@ describe('TopNav', () => {
         }),
       );
       act(() => scroll.props.onContentSizeChange(300, 44));
+      act(() => jest.runAllTicks());
       expect(queryByTestID(tree.root, 'nav-fade-start')).toBeNull();
       expect(queryByTestID(tree.root, 'nav-fade-end')).toBeNull();
       // Runs past the viewport by 220: both fades are drawn; their opacity follows the native offset (no JavaScript
       // scroll handler of TopNav's own: the strip's onScroll is its gesture owner's).
       act(() => scroll.props.onContentSizeChange(520, 44));
+      act(() => jest.runAllTicks());
       expect(
         capture.mappings.filter(m => m.isAttached && m.x !== undefined),
       ).toHaveLength(1);
@@ -219,6 +221,7 @@ describe('TopNav', () => {
           }),
         );
         act(() => scroll.props.onContentSizeChange(520, 44));
+        act(() => jest.runAllTicks());
         const fades = () => [
           boundOpacity(findByTestID(tree.root, 'nav-fade-start')),
           boundOpacity(findByTestID(tree.root, 'nav-fade-end')),
@@ -243,6 +246,7 @@ describe('TopNav', () => {
         // scrolling (an event the mapping sees); an iOS scroll view keeps its logical offset with no event, so on the
         // C++ backend the value moves by the overflow's change (0 → 40) from its current reading.
         act(() => scroll.props.onContentSizeChange(560, 44));
+        act(() => jest.runAllTicks());
         const jumps = timing.mock.calls
           .filter(
             ([, config]) => (config as {duration?: unknown}).duration === 0,
@@ -296,6 +300,7 @@ describe('TopNav', () => {
         }),
       );
       act(() => scroll.props.onContentSizeChange(520, 44));
+      act(() => jest.runAllTicks());
       const fades = () => [
         boundOpacity(findByTestID(tree.root, 'nav-fade-start')),
         boundOpacity(findByTestID(tree.root, 'nav-fade-end')),
@@ -308,6 +313,7 @@ describe('TopNav', () => {
       // The strip grows by 120 dp at rest. The scroll view sends no event; the left-edge offset is now 340. The value
       // reads its current offset once and takes the overflow's change in one native step.
       act(() => scroll.props.onContentSizeChange(640, 44));
+      act(() => jest.runAllTicks());
       expect(capture.reads).toEqual([220]);
       expect(jumps()).toEqual([220, 340]);
       act(() => capture.scrollTo({x: 340}));
@@ -320,6 +326,60 @@ describe('TopNav', () => {
     } finally {
       capture.restore();
       route.mockRestore();
+      timing.mockRestore();
+      os.restore();
+      rtl.restore();
+    }
+  });
+
+  it('right to left on Android: a strip that first overflows in a pass that changes both widths rests at the final overflow, with no start fade', () => {
+    const rtl = jest.replaceProperty(I18nManager, 'isRTL', true);
+    const os = jest.replaceProperty(Platform, 'OS', 'android');
+    const timing = jest.spyOn(Animated, 'timing');
+    const capture = captureNativeScroll();
+    try {
+      const items = ['Overview', 'Projects', 'Products', 'Pricing'].map(
+        word => (
+          <TopNavItem
+            key={word}
+            label={word}
+            href={`https://example.com/${word.toLowerCase()}`}
+          />
+        ),
+      );
+      const tree = mount(
+        element({startContent: items, endContent: <Text>End</Text>}),
+      );
+      const scroll = tree.root.findByType(ScrollView);
+      const layout = (width: number) => ({
+        nativeEvent: {layout: {x: 0, y: 0, width, height: 44}},
+      });
+      // It fits first: 280 dp of items in a 300 dp strip.
+      act(() => {
+        scroll.props.onLayout(layout(300));
+        scroll.props.onContentSizeChange(280, 44);
+      });
+      act(() => jest.runAllTicks());
+      // One pass narrows the strip to 250 and widens its items to 520 (the strip's event alone gives 30).
+      act(() => {
+        scroll.props.onLayout(layout(250));
+        scroll.props.onContentSizeChange(520, 44);
+      });
+      act(() => jest.runAllTicks());
+      const rests = timing.mock.calls
+        .filter(([, config]) => (config as {duration?: unknown}).duration === 0)
+        .map(([, config]) => Number((config as {toValue?: unknown}).toValue))
+        .filter(toValue => toValue > 0);
+      expect(rests).toEqual([270]);
+      // The step is native (the test renderer has no native side): apply it as the native driver would, with no scroll.
+      // No start fade at the first item; the end fade shows.
+      act(() => capture.scrollTo({x: rests.at(-1) ?? 0}));
+      expect([
+        boundOpacity(findByTestID(tree.root, 'nav-fade-start')),
+        boundOpacity(findByTestID(tree.root, 'nav-fade-end')),
+      ]).toEqual([0, 1]);
+    } finally {
+      capture.restore();
       timing.mockRestore();
       os.restore();
       rtl.restore();
