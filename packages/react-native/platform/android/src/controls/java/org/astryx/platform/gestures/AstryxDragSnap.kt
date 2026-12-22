@@ -134,6 +134,43 @@ internal class RestResend(private val frames: Int = REST_RESEND_FRAMES) {
  * (`contentOffset`, dp from the top) first, then moves the view with the rest.
  */
 /**
+ * What the view reports about a release (the iOS twin is AstryxDragRelease.h), pure so the JVM tests pin it: the dismiss
+ * event's `velocity` is the release velocity along the locked axis in dp/ms, signed like the axis (+ down / + right),
+ * from the tracker's dp/s; one it could not measure (not finite) is 0, so the component's exit starts from rest.
+ */
+internal object DragRelease {
+  /** What a prop update does to the view (dragSnap.ts dragSnapIdleUpdate). */
+  enum class IdleUpdate {
+    NONE,
+    RETARGET,
+    MOVE,
+    ANCHOR,
+  }
+
+  fun idleUpdate(
+      dragging: Boolean,
+      moving: Boolean,
+      ownTimedMove: Boolean,
+      goalIndex: Int,
+      dismissHeld: Boolean,
+      anchored: Boolean,
+      wanted: Int,
+      restIndex: Int,
+      offRest: Boolean,
+      hasTimedMove: Boolean,
+  ): IdleUpdate {
+    if (moving && ownTimedMove && !dragging && wanted != goalIndex) return IdleUpdate.RETARGET
+    if (dragging || moving || dismissHeld) return IdleUpdate.NONE
+    if (!anchored || wanted != restIndex || offRest) {
+      return if (anchored && hasTimedMove && wanted != restIndex) IdleUpdate.MOVE else IdleUpdate.ANCHOR
+    }
+    return IdleUpdate.NONE
+  }
+
+  fun dismissVelocity(dpPerSecond: Double): Double = if (dpPerSecond.isFinite()) dpPerSecond / 1000.0 else 0.0
+}
+
+/**
  * The settle's spring step (the critically damped spring from the release velocity, 1/240 s substeps), pure so the JVM
  * tests pin it. [dtSeconds] is the real time since the last frame, capped at [MAX_FRAME_S] (a stall longer than that —
  * a debugger, the process paused — lands the rest on the next frames instead of jumping). It was capped at 50 ms per
@@ -409,7 +446,7 @@ public class AstryxDragSnapView(private val reactContext: ThemedReactContext) : 
 
     override fun onDragSnap(index: Int, chosen: Boolean) = dispatch(SnapEvent(surfaceId(), id, index, chosen))
 
-    override fun onDragDismiss(axis: String, direction: Int) = dispatch(DismissEvent(surfaceId(), id, axis, direction))
+    override fun onDragDismiss(axis: String, direction: Int, velocity: Double) = dispatch(DismissEvent(surfaceId(), id, axis, direction, velocity))
 
     override fun onDragDismissAttempt() = dispatch(AttemptEvent(surfaceId(), id))
 
@@ -422,6 +459,11 @@ public class AstryxDragSnapView(private val reactContext: ThemedReactContext) : 
   private var velocity = 0.0
   private var restIndex = 0
   private var anchored = false
+  /**
+   * After a dismissal the component runs its exit on the values this view drives: until the next drag or command, a prop
+   * change does not re-anchor the view (that frame would stop the exit).
+   */
+  private var dismissHold = false
   private var downX = 0f
   private var downY = 0f
   private var decided = false
@@ -782,6 +824,11 @@ public class AstryxDragSnapView(private val reactContext: ThemedReactContext) : 
     stop()
     parent?.requestDisallowInterceptTouchEvent(true)
     if (event != null) NativeGestureUtil.notifyNativeGestureStarted(this, event)
+    if (dismissHold) {
+      // The first drag after a dismissal starts from rest (the component has put its values back by then).
+      dismissHold = false
+      position = detent(restIndex)
+    }
     base = detent(restIndex)
     position = band(position)
     // The finger travel counts from touch-down (downX/downY stay): the first step catches up with the finger.
@@ -863,7 +910,11 @@ public class AstryxDragSnapView(private val reactContext: ThemedReactContext) : 
     if (dismiss != 0) {
       velocity = 0.0
       dispatchState("idle")
-      host.eventSink?.onDragDismiss(if (axis == 'x') "x" else "y", dismiss)
+      // The release velocity (dp/ms along the axis) rides along, so the component's exit continues at the finger's speed.
+      dismissHold = true
+      // A pending re-send of the old rest frame would stop the component's exit: the view holds from here.
+      if (restResends.cancel()) Choreographer.getInstance().removeFrameCallback(restResendCallback)
+      host.eventSink?.onDragDismiss(if (axis == 'x') "x" else "y", dismiss, DragRelease.dismissVelocity(vDpPerS))
       return
     }
     if (attempted) host.eventSink?.onDragDismissAttempt()
@@ -888,6 +939,10 @@ public class AstryxDragSnapView(private val reactContext: ThemedReactContext) : 
       nestedDragging = true
       axis = 'y'
       stop()
+      if (dismissHold) {
+        dismissHold = false
+        position = detent(restIndex)
+      }
       base = detent(restIndex)
       raw = position
       travel = 0.0
@@ -946,6 +1001,7 @@ public class AstryxDragSnapView(private val reactContext: ThemedReactContext) : 
   // ----- Motion -----
 
   internal fun snapTo(index: Int, animated: Boolean) {
+    dismissHold = false
     if (detents.isEmpty()) return
     velocity = 0.0
     if (!animated) {
@@ -961,6 +1017,7 @@ public class AstryxDragSnapView(private val reactContext: ThemedReactContext) : 
   }
 
   internal fun placeAt(at: Double, index: Int) {
+    dismissHold = false
     stop()
     position = at
     restIndex = index.coerceIn(0, max(0, detents.size - 1))
@@ -1027,13 +1084,35 @@ public class AstryxDragSnapView(private val reactContext: ThemedReactContext) : 
   internal fun afterProps() {
     if (detents.isEmpty()) return
     val wanted = restIndexProp.coerceIn(0, detents.size - 1)
-    if (dragging || nestedDragging || moving) return
-    if (!anchored || wanted != restIndex || abs(position - detent(wanted)) > 0.01) {
-      anchored = true
-      restIndex = wanted
-      position = detent(wanted)
-      emitFrame()
-      resendRest()
+    // A one-axis view's frames are on that axis from the start: a command or an index change before any drag moves it there.
+    if (!dragging && !nestedDragging) {
+      if (axisMode == "horizontal") axis = 'x' else if (axisMode == "vertical") axis = 'y'
+    }
+    // dragSnapIdleUpdate: after a dismissal the view holds (the component's exit runs on the values it drives) until the
+    // next drag or command; otherwise it anchors on a changed index. This view has no timed moves (no retarget or move).
+    when (
+        DragRelease.idleUpdate(
+            dragging = dragging || nestedDragging,
+            moving = moving,
+            ownTimedMove = false,
+            goalIndex = targetIndex,
+            dismissHeld = dismissHold,
+            anchored = anchored,
+            wanted = wanted,
+            restIndex = restIndex,
+            offRest = abs(position - detent(wanted)) > 0.01,
+            hasTimedMove = false,
+        )) {
+      DragRelease.IdleUpdate.RETARGET,
+      DragRelease.IdleUpdate.MOVE -> moveTo(wanted, false)
+      DragRelease.IdleUpdate.ANCHOR -> {
+        anchored = true
+        restIndex = wanted
+        position = detent(wanted)
+        emitFrame()
+        resendRest()
+      }
+      DragRelease.IdleUpdate.NONE -> Unit
     }
   }
 
@@ -1071,6 +1150,7 @@ public class AstryxDragSnapView(private val reactContext: ThemedReactContext) : 
   }
 
   override fun onDetachedFromWindow() {
+    dismissHold = false
     viewTreeObserver.removeOnGlobalFocusChangeListener(focusListener)
     liftDock?.removeImeFrameListener(onDockImeFrame)
     liftDock = null
@@ -1161,7 +1241,7 @@ public class AstryxDragSnapView(private val reactContext: ThemedReactContext) : 
         }
   }
 
-  private class DismissEvent(surfaceId: Int, viewId: Int, private val axis: String, private val direction: Int) : Event<DismissEvent>(surfaceId, viewId) {
+  private class DismissEvent(surfaceId: Int, viewId: Int, private val axis: String, private val direction: Int, private val velocity: Double) : Event<DismissEvent>(surfaceId, viewId) {
     override fun getEventName(): String = "topDragDismiss"
 
     override fun canCoalesce(): Boolean = false
@@ -1170,6 +1250,7 @@ public class AstryxDragSnapView(private val reactContext: ThemedReactContext) : 
         Arguments.createMap().apply {
           putString("axis", axis)
           putInt("direction", direction)
+          putDouble("velocity", velocity)
         }
   }
 

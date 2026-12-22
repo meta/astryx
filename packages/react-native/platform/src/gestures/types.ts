@@ -76,10 +76,20 @@ export interface DragSnapSnapEvent {
   readonly isChosen: boolean;
 }
 
-/** `onDismiss`: a release crossed a dismiss line on `axis`, toward the after end (1) or the before end (-1). */
+/**
+ * `onDismiss`: a release crossed a dismiss line on `axis`, toward the after end (1) or the before end (-1), at
+ * `velocity` (dp/ms along the axis, + down / + right): the component's exit continues at the finger's speed. 0 from a
+ * binary without the `dismiss-velocity` contract feature.
+ *
+ * After a dismissal the view holds where it was let go: a prop change does not move it back to its rest index (nor send
+ * that frame) until the next drag or a `snapTo` / `placeAt` command, so the component's exit on the values the view
+ * drives runs to its end. Contract feature `AstryxDragSnap.dismiss-hold`; a binary without it puts the view back on its
+ * rest index at the next prop change.
+ */
 export interface DragSnapDismissEvent {
   readonly axis: DragSnapLockedAxis;
   readonly direction: 1 | -1;
+  readonly velocity: number;
 }
 
 /**
@@ -120,7 +130,10 @@ export interface NativeDragSnapProps extends AccessibilityProps {
   readonly axis: DragSnapAxis;
   /** Rest positions along the axis, ascending (a sheet's offsets below fully open; a Toast's [0]). */
   readonly detents: readonly number[];
-  /** The detent the view rests on (anchored without motion when it changes while idle). */
+  /**
+   * The detent the view rests on: anchored without motion when it changes while idle. After a dismissal the view holds
+   * where it was let go until the next drag or command (`dismiss-hold`).
+   */
   readonly index: number;
   readonly vertical?: DragSnapEdges;
   readonly horizontal?: DragSnapEdges;

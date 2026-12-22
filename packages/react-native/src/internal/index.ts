@@ -27,6 +27,7 @@ export * from './interaction';
 export * from './isRenderable';
 export * from './itemLineMark';
 export * from './itemTextInset';
+export * from './keepAlive';
 export * from './largeContent';
 export * from './largeContentImage';
 export * from './link';

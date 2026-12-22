@@ -75,6 +75,17 @@ export type {
   MotionTransitionInputs,
   MotionTransitions,
 } from './transitions';
+export {compileDragSpec, useMotionDrag} from './drag';
+export type {
+  MotionDrag,
+  MotionDragAxis,
+  MotionDragContext,
+  MotionDragEnd,
+  MotionDragEvents,
+  MotionDragSpec,
+  MotionDragViewProps,
+  MotionDragViewSpec,
+} from './drag';
 export {
   useDerivedMotion,
   useMotionStyle,
