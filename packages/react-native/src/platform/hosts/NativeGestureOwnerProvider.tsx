@@ -11,14 +11,19 @@ import {GestureOwnerView} from '../../../platform/src/GestureOwnerView';
 import {GestureRootView} from '../../../platform/src/GestureRootView';
 import type {GestureOwnerStrategy} from '../../../platform/src/host';
 import {GestureOwnerViewProvider} from '../gestureOwnerView';
+import {reportUnknownProps} from '../../../platform/src/warnings';
 
 export interface NativeGestureOwnerProviderProps {
   children?: React.ReactNode;
 }
 
-export function NativeGestureOwnerProvider({
-  children,
-}: NativeGestureOwnerProviderProps): React.JSX.Element {
+export function NativeGestureOwnerProvider(
+  props: NativeGestureOwnerProviderProps,
+): React.JSX.Element {
+  if (__DEV__) {
+    reportUnknownProps('NativeGestureOwnerProvider', props);
+  }
+  const {children} = props;
   let owner = (
     <GestureOwnerViewProvider component={GestureOwnerView}>
       <GestureRootView>{children}</GestureRootView>

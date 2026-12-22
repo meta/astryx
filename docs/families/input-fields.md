@@ -22,6 +22,7 @@ verified_by:
     packages/core/src/MultiSelector/MultiSelector.test.tsx,
     packages/core/src/Field/__tests__/SearchKeyboard.interaction.browser.spec.ts,
     packages/core/src/inputFontFloor.test.ts,
+    packages/core/src/__tests__/StatusFieldFocus.a11y.chromium.spec.ts,
     packages/core/src/Field/useEntryErrorReport.test.tsx,
     packages/core/src/Field/useValueReplacesEntry.test.tsx,
   ]
@@ -230,6 +231,16 @@ another implementation helper.
   `detached` or a component-owned placement. Direct FieldStatus continues to
   support only `attached` and `detached`; Field consumes `tooltip` before
   rendering it.
+- **FR8a — Only the editor draws a status field's focus.** In a field with
+  status (error, warning or success), the field draws its focus paint only
+  while its editor has focus: the input, text area or trigger that holds the
+  value. The status border stays, the inset focus ring shows, and in forced
+  colors the border turns Highlight. A clear, calendar, stepper, status or
+  other button inside the field shows only its own focus indicator. This holds
+  for every member that applies the shared status focus styles, in every
+  presentation, and every theme keeps this focus paint (DEC-11). A field
+  outside Core that applies the exported status styles and marks no editor
+  keeps the paint for any focus inside it.
 - **FR9 — The focus-zoom floor is iOS-specific.** A text-entry control that uses
   the family focus-zoom guard MUST resolve its editable text to at least 16 CSS
   px on the supported iOS touch path. Android, desktop touch, and other non-iOS
@@ -397,7 +408,7 @@ another implementation helper.
 | DateRangeInput  | Field, FormLayout, size, width, `isLoading`, `changeAction`, clear, status, and disabled reason                                        | not InputGroup-compatible                                                                                                                          |
 | DateTimeInput   | Field, FormLayout, size, width, `isLoading`, `changeAction`, clear, status, and disabled reason                                        | not InputGroup-compatible                                                                                                                          |
 | TimeInput       | Field, FormLayout, InputGroup, size, width, `isLoading`, `changeAction`, clear, status, and disabled reason                            | grouped sheet surface lacks the hidden label, description, and status, and a grouped tooltip status describes nothing (`component:TimeInput` FR10) |
-| FileInput       | Field, FormLayout, width, `isLoading`, `changeAction`, clear, status, and disabled reason                                              | no public `size`; compact and dropzone modes are component-owned                                                                                   |
+| FileInput       | Field, FormLayout, width, size, `isLoading`, `changeAction`, clear, status, and disabled reason                                        | `size` sets the input-mode row height and is reflected in both modes; dropzone geometry is component-owned                                         |
 | Selector        | Field, FormLayout, InputGroup, size, width, `isLoading`, `changeAction`, clear, status, and disabled reason                            | DEC-1 permits standalone content-sized width                                                                                                       |
 | MultiSelector   | Field, FormLayout, InputGroup, size, width, `isLoading`, `changeAction`, clear, status, and disabled reason                            | trigger-display modes remain component-owned                                                                                                       |
 | ComplexSelector | Field, FormLayout, size, width, `isLoading`, `changeAction`, and status                                                                | no InputGroup or disabled-reason API                                                                                                               |
@@ -416,17 +427,13 @@ DEC-6 does not require unrelated components to add a new floor.
   collapse the field onto the value. Its clear control is separately positioned,
   and current source-busy feedback is an in-flow static clock without
   `aria-busy`; selected, source-busy, and grouped combinations do not have the
-  focused geometry coverage required by FR1–FR3 and FR7. PRs
-  [#5555](https://github.com/meta/astryx/pull/5555) and
-  [#5682](https://github.com/meta/astryx/pull/5682) document attempted
-  implementations and are non-authoritative evidence. Any implementation keeps its
+  focused geometry coverage required by FR1–FR3 and FR7. Any implementation keeps its
   DOM/CSS mechanism component-owned and must be reviewed against this contract at
   its exact head.
 - **Tokenizer state geometry and grouped admission:** current main positions
   `endContent` and clear controls out of flow without reserving their rendered
   width, so narrow input content can pass underneath them. Token count can also
-  change intrinsic inline size. PR #5555 is non-authoritative evidence of an
-  attempted component-local reserve. Tokenizer is InputGroup-compatible:
+  change intrinsic inline size. Tokenizer is InputGroup-compatible:
   `component:Tokenizer` FR30 records its grouped mode under FR3, with a
   single-line overflow treatment and ungrouped behavior unchanged.
 - **Selector source-state semantics:** Selector and MultiSelector keep provided
@@ -450,10 +457,8 @@ DEC-6 does not require unrelated components to add a new floor.
   members whose direct control and owning root reliably expose resolved size.
   Eligible members preserve attached placement; unsupported wrapped, custom, tall,
   and translucent surfaces retain component-owned placement, normally detached.
-  [PR #5769](https://github.com/meta/astryx/pull/5769) is non-authoritative
-  evidence of an attempted implementation that derives overlap from a descendant
-  `data-size`; that mechanism does not by itself establish eligibility or root-size
-  ownership.
+  Overlap derived from a descendant `data-size` does not by itself establish
+  eligibility or root-size ownership.
 - **On-screen keyboard (FR13):** TextInput, TextArea, and NumberInput meet FR13
   through `spec:AST-099` FR9, apart from the missing scroll range (its Gap 11),
   a modal BottomSheet shorter than `tall` (its Gap 19), and Back in Firefox for
@@ -481,6 +486,7 @@ The exhaustive coverage obligation follows the membership and adoption tables.
 | FR6      | Focused callback/order/optimistic/busy tests for every Action-capable mutation path                                                                                                                                                                                                                                      | typing, selection, calendar/preset, file selection, and clear where exposed                                                       | Callback/Action order changes, optimistic feedback disappears, or a clear path bypasses the Action contract                                                                                                                                                                                                                                |
 | FR7      | Typeahead/Tokenizer source-busy tests and real-browser geometry checks                                                                                                                                                                                                                                                   | direct BaseTypeahead, standalone wrappers, grouped Typeahead, selected/tokenized values                                           | Busy feedback is unnamed/duplicated, `aria-busy` is absent, or source loading changes row/inline geometry                                                                                                                                                                                                                                  |
 | FR8      | Representative member tests plus real-browser overlap/opacity/height checks                                                                                                                                                                                                                                              | eligible single-line direct controls; wrapped, custom, tall, and translucent controls; all three placements                       | Attached is missing where supported, appears where unsafe, or tooltip reaches direct FieldStatus                                                                                                                                                                                                                                           |
+| FR8a     | `__tests__/StatusFieldFocus.a11y.chromium.spec.ts` (real Chromium, with and without forced colors; each inner control keeps its own indicator)                                                                                                                                                                           | every member and presentation with an error status, a status tooltip button and a clear button                                    | The field paints focus while a clear, calendar or status button has focus, or paints none while its editor has focus                                                                                                                                                                                                                       |
 | FR9      | `inputFontFloor.test.ts`, focused computed-style checks, and real iOS Safari focus evidence                                                                                                                                                                                                                              | iOS touch, non-iOS coarse pointer, and desktop fine pointer                                                                       | iOS renders below 16 CSS px or focus zooms, or a non-iOS coarse pointer receives the iOS-only floor                                                                                                                                                                                                                                        |
 | FR10     | A type test over every Field-composed component's props that fails if one accepts root `xstyle`, `className`, or `style`; per-component render tests for every base prop, `container*`, and `control*` prop and for the development warning when no Field box renders                                                    | every Field-composed component standalone, in horizontal-label FormLayout, and inside InputGroup where admitted                   | A component type-checks with root styling, a base prop lands off the primary semantic control, `container*` lands off the Field box or on the control box, `control*` lands off the control box, or the no-Field-box warning is missing                                                                                                    |
 | FR11     | `InputClearButton.test.tsx` tooltip and accessible-name assertions, plus real-Chromium hover captures                                                                                                                                                                                                                    | a long field label; a locale override; light and dark                                                                             | The tooltip repeats the field label, or the accessible name loses the field label                                                                                                                                                                                                                                                          |
@@ -641,6 +647,18 @@ A member's search input already knows that Enter searches or commits a result,
 so it labels the key itself (`architecture:public-component-api` INV4), as
 NumberInput picks its number keyboard (`component:NumberInput` FR1). Search
 terms are names and identifiers that autocorrect rewrites, so correction is off.
+
+### DEC-11 — The editor owns a status field's focus, in the shared styles
+
+**Decider:** `cixzhang`, `2026-12-21`
+
+Focusing a button inside a status field lit the whole field as well, so one
+focus move had two indicators (`architecture:interaction-modality` INV3). The
+fix lives once, in the shared status focus styles every member applies,
+keyed on the focus-owner attribute that marks each member's editor. It adds no
+public theme variable and no prop, and every theme keeps its focus paint.
+Rejected: wiring three members one by one with a theme variable for the
+focused border, which left the other members with two indicators.
 
 ## Open questions
 

@@ -58,21 +58,28 @@ export function useSurfaceKind(
   open: boolean,
   presentation: MenuPresentation,
 ): 'popover' | 'sheet' {
+  const next = useNextSurfaceKind(presentation);
+  const kind = React.useRef<'popover' | 'sheet'>('popover');
+  const wasOpen = React.useRef(false);
+  if (open && !wasOpen.current) {
+    kind.current = next;
+  }
+  wasOpen.current = open;
+  return kind.current;
+}
+
+/** The drawn surface the next open shows at the current window size (useSurfaceKind keeps it for the open's life). */
+export function useNextSurfaceKind(
+  presentation: MenuPresentation,
+): 'popover' | 'sheet' {
   const window = useWindowDimensions();
   const compact =
     window.width < POPOVER_COMPACT.width ||
     window.height < POPOVER_COMPACT.height;
-  const kind = React.useRef<'popover' | 'sheet'>('popover');
-  const wasOpen = React.useRef(false);
-  if (open && !wasOpen.current) {
-    kind.current =
-      presentation === 'bottom-sheet' ||
-      (presentation === 'adaptive' && compact)
-        ? 'sheet'
-        : 'popover';
-  }
-  wasOpen.current = open;
-  return kind.current;
+  return presentation === 'bottom-sheet' ||
+    (presentation === 'adaptive' && compact)
+    ? 'sheet'
+    : 'popover';
 }
 
 /** True when the menu opened after mount (core: mounting open moves no focus; a later open focuses the first row). */

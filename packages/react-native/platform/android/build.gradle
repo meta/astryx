@@ -229,8 +229,8 @@ android {
 // Explicit API mode: every public Kotlin declaration in the AAR carries `public` and is deliberate — the host contract
 // (the packages, the manifest components, the modules and view managers React Native creates, AstryxPlatform,
 // AstryxPlatformRegistry and its types, the install hooks); everything else is `internal`. The surface is listed in
-// api/public-api.txt and checked by src/test/…/PublicApiSurfaceTest.kt (a new public symbol is a reviewed line there;
-// under the package's 0.x rule a released one keeps working for one minor, with notice, before it goes). Tests are exempt.
+// api/public-api.txt and checked by src/test/…/PublicApiSurfaceTest.kt (a new public symbol is a reviewed line there,
+// and so is a removed one; the package is in lab, so its API may change in any release). Tests are exempt.
 if (!builtInKotlin) {
     kotlin { explicitApi() }
 } else {

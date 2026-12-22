@@ -21,6 +21,7 @@ import {ALL_ENTITY_KINDS, parseEntities, withLead} from './internal/entities';
 import {EntitySpans} from './internal/spans';
 import type {RichTextCoreProps} from './RichText.contract';
 import {useRichTextStyles} from './RichText.styles';
+import {useRecordedTextLayout} from '../internal/textLines';
 
 export type RichTextProps = RichTextCoreProps & RNBaseProps;
 
@@ -45,6 +46,8 @@ export function RichText({
       ? s.secondary
       : s.primary;
   const baseProps = baseTargetProps(base);
+  // Under a host that keeps a floating control off pressable spans, the drawn lines are recorded (internal/textLines).
+  const onTextLayout = useRecordedTextLayout();
   return (
     <RNText
       {...baseProps}
@@ -53,6 +56,7 @@ export function RichText({
         : null)}
       style={[s.type[type], tone, baseProps.style]}
       {...(isSelectable ? {selectable: true} : null)}
+      {...(onTextLayout ? {onTextLayout} : null)}
       {...textRamp(type)}>
       <EntitySpans
         segments={segments}

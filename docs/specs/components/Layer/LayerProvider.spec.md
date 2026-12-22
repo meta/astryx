@@ -24,7 +24,7 @@ families: []
 design_specs: []
 architecture: [architecture:layer-runtime]
 contributing: []
-system_specs: [spec:AST-059, spec:AST-038]
+system_specs: [spec:AST-038, spec:AST-059, spec:AST-059/FR6]
 ---
 
 # LayerProvider component contract

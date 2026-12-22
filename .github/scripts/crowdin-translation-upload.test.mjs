@@ -309,6 +309,7 @@ describe('uploadTranslations', () => {
     });
     await uploadTranslations({
       uploads: [upload],
+      sourceCatalog: SOURCE,
       projectId: '9',
       token: 'secret',
       fetchImpl: impl,
@@ -443,6 +444,7 @@ describe('uploadTranslations', () => {
             },
           },
         ],
+        sourceCatalog: SOURCE,
         projectId: '9',
         token: 'secret',
         fetchImpl: impl,
@@ -451,8 +453,165 @@ describe('uploadTranslations', () => {
     ).rejects.toThrow(
       /no key for 1 changed message.*packages\/core\/locales\/pt-BR\.json: @astryx\.list\.reorderNew/,
     );
+    expect(calls.filter(call => call.route.includes('/strings?'))).toHaveLength(
+      1,
+    );
     const storage = calls.find(call => call.route === '/storages');
     expect(JSON.parse(storage.body)).toEqual(upload.messages);
+  });
+
+  it('waits for an English source key to sync before uploading its translation', async () => {
+    let reads = 0;
+    const {impl, calls} = fakeFetch({
+      'GET /projects/9': [200, PROJECT],
+      'GET /projects/9/files': [200, FILES],
+      'GET /projects/9/strings': () => [
+        200,
+        ++reads === 1 ? {data: []} : STRINGS,
+      ],
+      'POST /storages': [201, {data: {id: 555}}],
+      'POST /projects/9/translations/pt-BR': [200, {data: {}}],
+    });
+    await uploadTranslations({
+      uploads: [upload],
+      sourceCatalog: SOURCE,
+      projectId: '9',
+      token: 'secret',
+      fetchImpl: impl,
+      log: () => {},
+      wait: async () => {},
+    });
+    expect(
+      calls.map(call => `${call.method} ${call.route.split('?')[0]}`),
+    ).toEqual([
+      'GET /projects/9',
+      'GET /projects/9/files',
+      'GET /projects/9/strings',
+      'GET /projects/9/strings',
+      'POST /storages',
+      'POST /projects/9/translations/pt-BR',
+    ]);
+    expect(JSON.parse(calls[4].body)).toEqual(upload.messages);
+  });
+
+  it('uploads the keys Crowdin has before it waits for a late one', async () => {
+    const late = '@astryx.list.reorderNew';
+    const moveUp = {data: {id: 1, identifier: 'astryx.list.reorderMoveUp'}};
+    let reads = 0;
+    const {impl, calls} = fakeFetch({
+      'GET /projects/9': [200, PROJECT],
+      'GET /projects/9/files': [200, FILES],
+      'GET /projects/9/strings': () => [
+        200,
+        ++reads === 1
+          ? {data: [moveUp]}
+          : {data: [moveUp, {data: {id: 2, identifier: late.slice(1)}}]},
+      ],
+      'POST /storages': [201, {data: {id: 555}}],
+      'POST /projects/9/translations/pt-BR': [200, {data: {}}],
+    });
+    await uploadTranslations({
+      uploads: [
+        {...upload, messages: {...upload.messages, [late]: entry('Novo')}},
+      ],
+      sourceCatalog: {...SOURCE, [late]: entry('New')},
+      projectId: '9',
+      token: 'secret',
+      fetchImpl: impl,
+      log: () => {},
+      wait: async ms => {
+        calls.push({method: 'WAIT', route: String(ms)});
+      },
+    });
+    expect(
+      calls.map(call => `${call.method} ${call.route.split('?')[0]}`),
+    ).toEqual([
+      'GET /projects/9',
+      'GET /projects/9/files',
+      'GET /projects/9/strings',
+      'POST /storages',
+      'POST /projects/9/translations/pt-BR',
+      'WAIT 15000',
+      'GET /projects/9/strings',
+      'POST /storages',
+      'POST /projects/9/translations/pt-BR',
+    ]);
+    const storages = calls.filter(call => call.route === '/storages');
+    expect(JSON.parse(storages[0].body)).toEqual(upload.messages);
+    expect(JSON.parse(storages[1].body)).toEqual({[late]: entry('Novo')});
+  });
+
+  it('still uploads known messages and fails when an English key does not sync', async () => {
+    const {impl, calls} = fakeFetch({
+      'GET /projects/9': [200, PROJECT],
+      'GET /projects/9/files': [200, FILES],
+      'GET /projects/9/strings': [
+        200,
+        {data: [{data: {id: 1, identifier: 'astryx.list.reorderMoveUp'}}]},
+      ],
+      'POST /storages': [201, {data: {id: 555}}],
+      'POST /projects/9/translations/pt-BR': [200, {data: {}}],
+    });
+    const key = '@astryx.list.reorderNew';
+    const waits = [];
+    await expect(
+      uploadTranslations({
+        uploads: [
+          {...upload, messages: {...upload.messages, [key]: entry('Novo')}},
+        ],
+        sourceCatalog: {...SOURCE, [key]: entry('New')},
+        projectId: '9',
+        token: 'secret',
+        fetchImpl: impl,
+        log: () => {},
+        wait: async ms => {
+          waits.push(ms);
+        },
+      }),
+    ).rejects.toThrow(
+      /no key for 1 changed message.*@astryx\.list\.reorderNew/,
+    );
+    expect(waits).toEqual(Array(6).fill(15_000));
+    const storage = calls.find(call => call.route === '/storages');
+    expect(JSON.parse(storage.body)).toEqual(upload.messages);
+  });
+
+  it('keeps earlier failures and the waiting keys when a source re-read fails', async () => {
+    const late = '@astryx.list.reorderNew';
+    let reads = 0;
+    const {impl} = fakeFetch({
+      'GET /projects/9': [200, PROJECT],
+      'GET /projects/9/files': [200, FILES],
+      'GET /projects/9/strings': () =>
+        ++reads === 1
+          ? [200, STRINGS]
+          : [503, {error: {message: 'Unavailable'}}],
+      'POST /storages': [201, {data: {id: 555}}],
+      'POST /projects/9/translations/de': [
+        403,
+        {error: {message: 'Forbidden'}},
+      ],
+      'POST /projects/9/translations/pt-BR': [200, {data: {}}],
+    });
+    const error = await uploadTranslations({
+      uploads: [
+        {...upload, locale: 'de-DE', file: 'packages/core/locales/de-DE.json'},
+        {...upload, messages: {...upload.messages, [late]: entry('Novo')}},
+      ],
+      sourceCatalog: {...SOURCE, [late]: entry('New')},
+      projectId: '9',
+      token: 'secret',
+      fetchImpl: impl,
+      log: () => {},
+      wait: async () => {},
+    }).catch(caught => caught);
+    expect(error.message).toMatch(
+      /de-DE\.json \(@astryx\.list\.reorderMoveUp\) was not uploaded: .*returned 403/,
+    );
+    expect(error.message).toMatch(/could not be read again: .*returned 503/);
+    expect(error.message).toMatch(
+      /no key for 1 changed message.*@astryx\.list\.reorderNew/,
+    );
   });
 
   it('sends no request when nothing changed', async () => {

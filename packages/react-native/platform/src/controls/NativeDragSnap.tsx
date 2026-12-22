@@ -27,6 +27,7 @@ import {NATIVE_DRAG_SNAP_NAME, registerTestingReset} from '../host';
 import {accessibilityOf} from '../accessibilityForward';
 import {controlsHandles} from './handles';
 import {useNativeFrameEvent} from './nativeFrameEvent';
+import {reportUnknownProps} from '../warnings';
 
 export interface NativeDragSnapCommands {
   snapTo(view: HostInstance, index: number, animated: boolean): void;
@@ -43,6 +44,8 @@ const HELD: DragSnapEdges = {
   dismissBefore: Number.NaN,
   dismissAfter: Number.NaN,
 };
+/** No timed-move easing (moveDuration 0 ignores it); one array so a re-render sends the same prop. */
+const MOVE_EASING_NONE: readonly number[] = [];
 const axisOf = (axis: string): DragSnapLockedAxis => (axis === 'x' ? 'x' : 'y');
 const stateOf = (state: string): DragSnapState =>
   state === 'dragging' || state === 'settling' ? state : 'idle';
@@ -207,6 +210,12 @@ export function createNativeDragSnap(
         springStiffness={metrics.spring.stiffness}
         springDamping={metrics.spring.damping}
         springMass={metrics.spring.mass}
+        stepFlickVelocity={metrics.stepFlickVelocity ?? 0}
+        stepFlickMinTravel={metrics.stepFlickMinTravel ?? 0}
+        moveDuration={metrics.move?.durationMs ?? 0}
+        moveEasing={metrics.move ? [...metrics.move.easing] : MOVE_EASING_NONE}
+        moveSettles={metrics.move?.isSettle ?? false}
+        nearestTieHigher={metrics.nearestTie === 'higher'}
         // One object per event (principle 9); the spec's `chosen` crosses as `isChosen`.
         onDragStateChange={(event: {nativeEvent: DragStateEvent}) =>
           onDragStateChange?.({
@@ -224,6 +233,10 @@ export function createNativeDragSnap(
           onDismiss?.({
             axis: axisOf(event.nativeEvent.axis),
             direction: event.nativeEvent.direction < 0 ? -1 : 1,
+            // dp/ms; a binary without the dismiss-velocity feature sends none.
+            velocity: Number.isFinite(event.nativeEvent.velocity)
+              ? event.nativeEvent.velocity
+              : 0,
           })
         }
         onDragDismissAttempt={() => onDismissAttempt?.({})}
@@ -272,6 +285,9 @@ export function isDragSnapViewAvailable(): boolean {
  * core's result.ts); `isDragSnapViewAvailable()` says which, so the caller runs its drawn gesture instead.
  */
 export function DragSnapView(props: NativeDragSnapProps): React.JSX.Element {
+  if (__DEV__) {
+    reportUnknownProps('DragSnapView', props);
+  }
   if (ready === undefined) {
     const Host = controlsHandles().DragSnap ?? null;
     const commands = controlsHandles().DragSnapCommands ?? null;

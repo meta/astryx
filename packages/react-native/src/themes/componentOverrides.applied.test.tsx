@@ -7,7 +7,7 @@
  * from the rendered host views. Test-renderer output only; nothing here measures a device.
  */
 import React from 'react';
-import {StyleSheet, View} from 'react-native';
+import {processColor, StyleSheet, View} from 'react-native';
 import renderer, {act} from 'react-test-renderer';
 import type {ReactTestInstance} from 'react-test-renderer';
 import {Badge} from '../Badge/Badge';
@@ -91,9 +91,16 @@ function hostProps(
   return out;
 }
 
+// A colour compares as the colour it draws: a faded track's colour reaches the host as rgba(), a token as hex.
+const sameValue = (key: string, actual: unknown, value: unknown) =>
+  key.endsWith('Color') &&
+  typeof actual === 'string' &&
+  typeof value === 'string'
+    ? processColor(actual) === processColor(value)
+    : JSON.stringify(actual) === JSON.stringify(value);
 const matches = (props: Props, expected: Props) =>
-  Object.entries(expected).every(
-    ([key, value]) => JSON.stringify(props[key]) === JSON.stringify(value),
+  Object.entries(expected).every(([key, value]) =>
+    sameValue(key, props[key], value),
   );
 const example = (name: string, stateProps: Props = {}) => {
   const entry = (examples as unknown as Record<string, AnyComponentExamples>)[

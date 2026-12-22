@@ -48,7 +48,7 @@ function QuoteBody({post}: {post: Post}): React.JSX.Element {
   return (
     <View style={s.body}>
       <View style={s.header}>
-        <Avatar name={author.name} size="xsm" tooltip={false} />
+        <Avatar name={author.name} alt="" size="xsm" tooltip={false} />
         <View style={s.name}>
           <Text type="label" weight="semibold" maxLines={1}>
             {author.handle}

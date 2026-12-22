@@ -22,6 +22,7 @@
 #import "AstryxStackScreenSurfaceView.h"
 #import "AstryxHeaderSlotView.h"
 #import "AstryxHeaderSlotSurfaceView.h"
+#import "AstryxScrollOffsetSync.h"
 
 #import <React/RCTConstants.h>
 #import <React/RCTConversions.h>
@@ -124,6 +125,8 @@ static void AstryxBarEdgeToNativeDriver(UIView *view, NSString *routeKey, double
   if ((self = [super initWithFrame:frame])) {
     _props = AstryxStackScreenShadowNode::defaultSharedProps();
     _surface = [[AstryxStackScreenSurfaceView alloc] initWithFrame:frame];
+    // A reused scroll view in this screen while no window holds it (AstryxScrollOffsetSync.h).
+    AstryxScrollOffsetSyncTrackScreen(self);
     _fabricEvents = [[AstryxStackScreenFabricEvents alloc] initWithScreen:self];
     _surface.eventSink = _fabricEvents;
     _surface.layoutHandler = self;
@@ -294,7 +297,16 @@ static AstryxStackScreenSeamStackTitleStyle *AstryxScreenSeamTitleStyle(const St
                autoFocus:options.autoFocus
              scopeTitles:scopes
       selectedScopeIndex:options.selectedScopeIndex
-            textRevision:options.textRevision];
+            textRevision:options.textRevision
+               textColor:AstryxSeamColorUnset()
+        placeholderColor:AstryxSeamColorUnset()
+               tintColor:AstryxSeamColorUnset()
+              fieldColor:AstryxSeamColorUnset()];
+  // The field's colours as UIKit colours (React Native's dynamic colours keep following light and dark).
+  surface.searchTextUIColor = RCTUIColorFromSharedColor(options.textColor);
+  surface.searchPlaceholderUIColor = RCTUIColorFromSharedColor(options.placeholderColor);
+  surface.searchTintUIColor = RCTUIColorFromSharedColor(options.tintColor);
+  surface.searchFieldUIColor = RCTUIColorFromSharedColor(options.fieldColor);
 #undef ASTRYX_SEAM_BOOL
 #undef ASTRYX_SEAM_STRING
 #undef ASTRYX_SEAM_DOUBLE

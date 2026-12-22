@@ -29,6 +29,7 @@ architecture:
     architecture:theme-tokens,
     architecture:component-test-sufficiency,
     architecture:knowledge-contracts,
+    architecture:component-theming-surface/INV4,
   ]
 contributing: []
 system_specs: [spec:AST-029]

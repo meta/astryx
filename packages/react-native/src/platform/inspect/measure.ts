@@ -7,6 +7,7 @@
  * result is plain data, so an overlay in another JavaScript runtime (an embedder) can draw it too.
  */
 import type {InspectHost, InspectRegistry} from './registry';
+import {reportUnknownProps} from '../../../platform/src/warnings';
 
 /** One measured registration (window coordinates, points). */
 export interface InspectSnapshotItem {
@@ -205,6 +206,9 @@ export async function measureInspectables(
   bounds: InspectBounds,
   options: MeasureOptions = {},
 ): Promise<InspectSnapshotItem[]> {
+  if (__DEV__) {
+    reportUnknownProps('measureInspectables', options);
+  }
   let skip = options.skipHidden;
   skip ??= true;
   const cache: HiddenCache = new Map();

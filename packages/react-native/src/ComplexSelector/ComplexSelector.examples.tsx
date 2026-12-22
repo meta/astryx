@@ -64,7 +64,7 @@ export const examples = defineExamples<ComplexSelectorProps>({
   gaps: [
     {
       kind: 'platform',
-      text: 'children is plain content: core’s render function (value, onChange, close, state) returns web UI, so the content reads value/onChange/close through useComplexSelectorContext() (exported from the ComplexSelector folder).',
+      text: 'children is plain content: core’s render function (value, onChange, close, state) returns web UI, and the package exports no hook that passes value, onChange and close to the content.',
     },
     {
       kind: 'platform',
