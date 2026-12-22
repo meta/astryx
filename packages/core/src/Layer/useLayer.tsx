@@ -31,6 +31,7 @@ import {
 } from '../hooks/focusableSelector';
 import {useCommittedRef, useCommittedRefInto} from '../hooks/useCommittedRef';
 import * as stylex from '@stylexjs/stylex';
+import {unfoldedDuoInset} from './unfoldedDuoInset.stylex';
 import type {StyleXStyles} from '@stylexjs/stylex';
 import {createPortal} from 'react-dom';
 import {LayerContentBoundary} from './layerScopedContext';
@@ -139,7 +140,7 @@ const styles = stylex.create({
     // The top gutter reads it (layerViewportInset.stylex.ts).
     '--_is-unfolded-duo': {
       default: null,
-      [layerViewportInset.unfoldedDuoQuery]: '1',
+      [unfoldedDuoInset.query]: '1',
     },
   },
   // The coordinates are physical viewport coordinates. The browser's popover

@@ -11,6 +11,7 @@ import {readdirSync, readFileSync, statSync} from 'node:fs';
 import {join} from 'node:path';
 import {describe, expect, it} from 'vitest';
 import {layerViewportInset} from './layerViewportInset.stylex';
+import {unfoldedDuoInset} from './unfoldedDuoInset.stylex';
 import {clampInlineSize, isIntrinsicInlineSize} from './clampInlineSize';
 
 const EDGES = ['block-start', 'block-end', 'inline-start', 'inline-end'];
@@ -22,6 +23,7 @@ const EDGES = ['block-start', 'block-end', 'inline-start', 'inline-end'];
 // inset of its full-screen viewer.
 const GUTTER_OWNERS = new Set([
   'Layer/layerViewportInset.stylex.ts',
+  'Layer/unfoldedDuoInset.stylex.ts',
   'AppShell/AppShell.tsx',
   'Lightbox/Lightbox.tsx',
   'Dialog/Dialog.tsx',
@@ -96,6 +98,15 @@ describe('layerViewportInset (spec:AST-059)', () => {
     for (const value of Object.values(layerViewportInset)) {
       expect(value).not.toContain('100%');
     }
+  });
+
+  // defineConsts admits only static values, so the gutter repeats the
+  // corrected top inset instead of importing it.
+  it('repeats the unfolded-Duo top inset in the top gutter', () => {
+    expect(layerViewportInset.gutterBlockStart).toContain(
+      unfoldedDuoInset.topInset,
+    );
+    expect(layerViewportInset.gutterBlock).toContain(unfoldedDuoInset.topInset);
   });
 
   it('is the only gutter definition among anchor-mode layers (FR1, FR7)', () => {

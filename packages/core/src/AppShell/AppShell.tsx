@@ -32,7 +32,7 @@ import {
   type ReactNode,
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
-import {layerViewportInset} from '../Layer/layerViewportInset.stylex';
+import {unfoldedDuoInset} from '../Layer/unfoldedDuoInset.stylex';
 import {
   colorVars,
   focusVars,
@@ -498,10 +498,10 @@ const styles = stylex.create({
   // background goes under the status bar and to the screen sides, as a UIKit
   // bar does.
   headerSafeAreaTop: {
-    paddingBlockStart: layerViewportInset.safeAreaTop,
+    paddingBlockStart: unfoldedDuoInset.topInset,
     '--_is-unfolded-duo': {
       default: null,
-      [layerViewportInset.unfoldedDuoQuery]: '1',
+      [unfoldedDuoInset.query]: '1',
     },
   },
   // The insets are physical sides, so a right-to-left context swaps them on
@@ -520,10 +520,10 @@ const styles = stylex.create({
   // banner, the bar sticks under the top inset, so its items stay clear of the
   // status bar.
   headerStickyBelowTopInset: {
-    top: layerViewportInset.safeAreaTop,
+    top: unfoldedDuoInset.topInset,
     '--_is-unfolded-duo': {
       default: null,
-      [layerViewportInset.unfoldedDuoQuery]: '1',
+      [unfoldedDuoInset.query]: '1',
     },
   },
   // Main adds the bottom inset to the padding that LayoutContent publishes for

@@ -50,15 +50,10 @@ const INSET_INLINE_END = 'var(--astryx-layer-inset-inline-end, 0px)';
 // uncapped layer declares a limit out of reach.
 const KEYBOARD_CAP_PROPERTY = '--_layer-keyboard-max-block-size';
 
-// Safari on an unfolded iPhone Duo reports a top safe-area inset under its
-// compact bar, though the page already starts below the bar. It also reports
-// the cover screen as the device, so the viewport is wider than the device.
-// Each top-inset reader sets `--_is-unfolded-duo` to 1 under that query and
-// clears the scaled inset. Review at each iOS major release. Remove when
-// Safari on the unfolded Duo stops reporting a top inset under its compact
-// bar, or stops reporting the cover screen as the device.
-const UNFOLDED_DUO_QUERY =
-  '@media (min-width: 700px) and (max-device-width: 700px) and (max-device-height: 700px)';
+// The top safe-area inset, corrected on an unfolded iPhone Duo. This repeats
+// `unfoldedDuoInset.topInset` because StyleX refuses an imported value here:
+// "Only static values are allowed inside of a defineConsts() call".
+// SYNC: unfoldedDuoInset.stylex.ts (layerViewportInset.test.ts compares them)
 const SAFE_AREA_TOP =
   'calc(env(safe-area-inset-top, 0px) * (1 - var(--_is-unfolded-duo, 0)))';
 
@@ -83,10 +78,6 @@ const GUTTER_BLOCK = `calc(max(${SPACING}, ${SAFE_AREA_TOP}, env(safe-area-inset
  * inlined, so every engine would take the fallback.
  */
 export const layerViewportInset = stylex.defineConsts({
-  /** The media key under which a top-inset reader sets `--_is-unfolded-duo` to 1. */
-  unfoldedDuoQuery: UNFOLDED_DUO_QUERY,
-  /** The top safe-area inset every top-inset reader clears. */
-  safeAreaTop: SAFE_AREA_TOP,
   /** Gutter from the block-start viewport edge. */
   gutterBlockStart: GUTTER_BLOCK_START,
   /** Gutter from the block-end viewport edge. */

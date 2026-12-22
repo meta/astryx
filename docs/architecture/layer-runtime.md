@@ -233,8 +233,7 @@ private flag `--_is-unfolded-duo` is `1` only under the media query that matches
 that state, where the viewport is wider than the reported device (`(min-width:
 700px) and (max-device-width: 700px) and (max-device-height: 700px)`, which uses
 the deprecated `device-width` and `device-height` features), and `0` elsewhere.
-`Layer/layerViewportInset.stylex.ts` holds the one definition of that query and
-of the scaled top inset, `env(safe-area-inset-top) × (1 − flag)`. Each surface
+`Layer/unfoldedDuoInset.stylex.ts`, a Core module that is not exported, holds the definition of that query and of the scaled top inset, `env(safe-area-inset-top) × (1 − flag)`, which the five surfaces import. The layer gutter in `Layer/layerViewportInset.stylex.ts` repeats the inset in its own value, because StyleX allows only static values in its constants, and `layerViewportInset.test.ts` keeps the two equal. Each surface
 that clears the top safe-area inset (the layer's top gutter, the toast viewport,
 the full-screen Dialog, and AppShell's header region and sidenav-only top bar)
 sets the flag on its own element and reads that scaled inset. The flag scales
@@ -979,7 +978,8 @@ it on the surface inside the layer and run no layout while it plays.
 - `Layer/layerTextReset.stylex.ts` owns the text baseline and
   `Layer/layerStructureReset.stylex.ts` owns the named structural custom-property
   reset applied on layer content roots.
-- `Layer/layerViewportInset.stylex.ts` owns the gutter, the viewport caps, and the unfolded-Duo flag's query and scaled top inset;
+- `Layer/layerViewportInset.stylex.ts` owns the gutter and the viewport caps;
+- `Layer/unfoldedDuoInset.stylex.ts` owns the unfolded-Duo flag's query and scaled top inset; it is internal to Core and not exported;
   `Layer/layerSlideRules.ts` owns the slide options' `@position-try` rules
   and the anchor-clear list's beside and fit rules;
   `LayerProvider` publishes the declared inset through `LayerContext`, and

@@ -8,7 +8,7 @@
  * @output Checks that each reader clears the top safe-area inset times
  *   (1 - `--_is-unfolded-duo`), and sets the flag to 1 on its own element
  *   only inside the unfolded-Duo media query.
- * @position Testing for layerViewportInset.stylex.ts's unfolded-Duo query and scaled top inset. jsdom drops `env()` values,
+ * @position Testing for unfoldedDuoInset.stylex.ts (the unfolded-Duo query and scaled top inset) and its readers. jsdom drops `env()` values,
  *   so the test reads the rules that StyleX passes to `insertRule`.
  */
 
