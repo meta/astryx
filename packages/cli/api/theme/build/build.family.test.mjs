@@ -100,7 +100,7 @@ export const resolvedOceanCalmTheme=defineTheme({
   // prettier-ignore
   write(hidden, 'ocean-calm-deep.mjs', `import {defineTheme} from '@astryxdesign/core/theme';\nimport {oceanCalmTheme} from './ocean-calm.mjs';\nexport const oceanCalmDeepTheme=defineTheme({name:'ocean-calm-deep',extends:oceanCalmTheme});\n`);
   // prettier-ignore
-  write(themes, 'ocean-midnight.mjs', `import {oceanTheme} from './ocean.mjs';\nexport const oceanMidnightTheme={name:'ocean-midnight',extends:oceanTheme,tokens:{'--color-background-body':'rgb(4 20 32)'},components:{button:{base:{color:'rgb(235 250 255)'}}}};export default oceanMidnightTheme;\n`);
+  write(themes, 'ocean-midnight.mjs', `import {oceanTheme} from './ocean.mjs';\nexport const oceanMidnightTheme={name:'ocean-midnight',extends:oceanTheme,tokens:{'--color-background-body':'rgb(4 20 32)'},components:{button:{base:{color:'rgb(235 250 255)',':hover':{backgroundColor:'rgb(10 10 10)'}}}}};export default oceanMidnightTheme;\n`);
   // prettier-ignore
   return ['themes/ocean.mjs', 'themes/.hidden/ocean-calm.mjs', 'themes/.hidden/ocean-calm-deep.mjs', 'themes/ocean-midnight.mjs'];
 }
@@ -170,6 +170,14 @@ describe('themeBuildFamily()', () => {
     expect(css).toContain('--tide: 10px;');
     expect(count(css, '--tide: 8px;')).toBe(1);
     expect(count(css, '--tide: 10px;')).toBe(1);
+    // A hover rule, which compiles inside a hover query, is shared like any
+    // other rule, and a member that changes only its hover style keeps its own.
+    expect(count(css, 'background-color: rgb(220 40 40);')).toBe(1);
+    expect(count(css, 'background-color: rgb(10 10 10);')).toBe(1);
+    // prettier-ignore
+    expect(css).toContain('@scope (:where([data-astryx-theme="ocean"], [data-astryx-theme="ocean-calm"], [data-astryx-theme="ocean-calm-deep"])) to ([data-astryx-theme]) {\n  @media (hover: hover) {\n  .astryx-button:hover:where(:not(:disabled,[aria-disabled="true"])) {\n    background-color: rgb(220 40 40);\n  }\n  }\n}');
+    // prettier-ignore
+    expect(css).toContain('@scope (:where([data-astryx-theme="ocean-midnight"])) to ([data-astryx-theme]) {\n  @media (hover: hover) {\n  .astryx-button:hover:where(:not(:disabled,[aria-disabled="true"])) {\n    background-color: rgb(10 10 10);\n  }\n  }\n}');
     expect(css).toContain('--astryx-card-padding: 24px;');
     expect(css).toContain('--astryx-card-padding-inline: 16px;');
     expect(css).toContain('@media (width < 768px)');
