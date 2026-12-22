@@ -45,6 +45,7 @@ import {preserveAnimations} from './preserveAnimations';
 import {postAdjustLayer} from './postAdjust';
 import {observeResize} from '../utils/sharedResizeObserver';
 import {getAnchorClearFallbacks} from './layerSlideRules';
+import {viewportFitSuffix} from './layerViewportFallbacks.stylex';
 import {typeScaleVars} from '../theme/tokens.stylex';
 import type {
   LayerPlacement,
@@ -528,7 +529,7 @@ describe('viewport inset (spec:AST-059)', () => {
     expect(observed).not.toContain(trigger);
     expect(getComputedStyle(layerEl).justifySelf).toBe('self-start');
     expect(layerEl.style.positionTryFallbacks).toBe(
-      getPositionTryFallbacks('below'),
+      `${getPositionTryFallbacks('below')} ${viewportFitSuffix.below}`,
     );
   });
 

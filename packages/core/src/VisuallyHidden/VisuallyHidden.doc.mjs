@@ -43,6 +43,7 @@ export const docsZh = {
       name: 'children',
       type: 'ReactNode',
       description: '对辅助技术公开但对视觉隐藏的内容。',
+      required: true,
     },
     {
       name: 'as',
@@ -52,7 +53,7 @@ export const docsZh = {
     },
   ],
   usage: {
-    description: 'Renders content in the accessibility tree while hiding it visually. Use for accessible names on icon-only controls and supplementary screen-reader context. To announce a change, call `useAnnounce`.',
+    description: 'Renders content in the accessibility tree while hiding it visually. Use for accessible names on icon-only controls and supplementary screen-reader context. To announce a change, call `useAnnounce`. xstyle 仍被接受但会被忽略，仅为让基于 0.7.2 编写的代码继续通过编译。',
     bestPractices: [
       { guidance: true, description: 'Use to give icon-only buttons and controls an accessible name that screen readers announce.' },
       { guidance: true, description: 'Announce dynamic updates like drag-and-drop or result counts with `useAnnounce`; VisuallyHidden adds no role or live region of its own.' },
@@ -66,7 +67,7 @@ export const docsZh = {
 export const docsDense = {
   description: 'renders content in the a11y tree while hiding it visually (sr-only)',
   usage: {
-    description: 'Renders content in the accessibility tree while hiding it visually. Use for accessible names on icon-only controls and supplementary screen-reader context. To announce a change, call `useAnnounce`.',
+    description: 'Renders content in the accessibility tree while hiding it visually. Use for accessible names on icon-only controls and supplementary screen-reader context. To announce a change, call `useAnnounce`. xstyle is accepted only for 0.7.2 compatibility and is ignored.',
     bestPractices: [
       { guidance: true, description: 'Use to give icon-only buttons and controls an accessible name that screen readers announce.' },
       { guidance: true, description: 'Announce dynamic updates like drag-and-drop or result counts with `useAnnounce`; VisuallyHidden adds no role or live region of its own.' },

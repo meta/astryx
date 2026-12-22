@@ -65,6 +65,20 @@ split those additions rather than treating them as the new primary intent. Broad
 work stays only when the original change cannot be correct or safe without it; then
 request the smallest safe correction or a narrower mechanism.
 
+Each finding names its cause against the base: introduced when this pull request
+creates or worsens it, pre-existing when the head leaves it as the base had it, or
+depends on an open decision. Only an introduced finding blocks. A pre-existing
+finding becomes a follow-up with an owner, and a finding that depends on an open
+decision waits for it. When an open ruling decides the pull request, the review asks
+that one ruling first and names the owner group that decides it. A re-review
+reports what grew since the first submitted implementation, asks to split growth
+beyond the intent, and after three generations at changed heads that still find a
+blocking item escalates to the owner instead of adding findings, keeping each open
+item's remedy (`architecture:knowledge-contracts` INV15, DEC-29). A failing contrast
+check shows each rendered use of the failing pair at the head, and at the base when
+it exists there, in each colour mode the theme draws, with its cause, or that
+another cue carries it.
+
 ## Use specifications last, not first
 
 Review should produce the smallest ideal change that can land:
@@ -99,9 +113,14 @@ A new visual representation, subjective direction, or interaction model remains 
 [Knowledge contracts: review evidence placement](../architecture/knowledge-contracts.md#review-evidence-placement)
 owns where one-off evidence lives and how cleanup preserves historical links.
 Attach manual screenshots and their receipts to the pull request, or link a
-public retained copy outside the implementation branch. Keep reusable fixtures,
-accepted baselines, and media used by public documentation in their owning source
-paths. Evidence storage does not relax the matching template's evidence bar.
+public retained copy outside the implementation branch. A device or emulator
+clip that a verification row needs is kept by the maintainers who checked it;
+the pull request states it in text (device or emulator, browser, head, animation
+scale or slow-device profile, result) and does not attach or link it
+(`architecture:knowledge-contracts` INV22). A public video, when one is needed,
+comes from CI's own artifacts. Keep reusable fixtures, accepted baselines, and
+media used by public documentation in their owning source paths. Evidence
+storage does not relax the matching template's evidence bar.
 
 ## Review your change before you ask for review
 
@@ -126,8 +145,8 @@ The report reads only the local repository. It prints:
   cite or that the added lines route;
 - the global baseline claims that the linked components' review triggers route,
   read at the merge base;
-- the authored line count, with advice when the lines outside templates are
-  over the size guideline, and whether the change merges into the base;
+- the churn: the files, added lines and removed lines a person wrote, as an
+  observation, and whether the change merges into the base;
 - the findings for items i to l, each with its file and line, the rule, and
   the fix;
 - the checklist items that apply to this change, each with its reason.
@@ -257,13 +276,14 @@ in part, as it says) and lists each finding at its file and line.
   ([`architecture:knowledge-contracts`](../architecture/knowledge-contracts.md#dec-14--one-owner-approval-binds-a-pull-requests-spec-content)
   DEC-14). The description also reports `## Writing rubric results`
   ([Writing specification records](spec-writing.md)).
-- **h. Size (guideline).** Prefer pull requests under about 2,000 authored
-  lines, without lockfiles, snapshots, or generated files. A reviewer may
-  suggest a split when a smaller change would be easier to review. Size alone
-  is never a blocking finding. Templates under `packages/cli/assets/templates/`
-  may exceed this guideline, because each one is a complete example. For a
-  stacked pull request, pass `--base` the branch below it, so the count covers
-  only its own lines.
+- **h. Churn (observation).** The report shows the pull request's churn: the
+  files, added lines and removed lines a person wrote, without lockfiles,
+  snapshots, or generated files. When the review bot's summary notes show size,
+  they show this churn. In review, churn is an observation, never a finding, and
+  size alone is never a reason to split. A large churn is a smell: read the change for a
+  second intent or a tagalong, and split only for that. For a stacked pull
+  request, pass `--base` the branch below it, so the churn covers only its own
+  lines.
 - **i. Shared owners (automatic).** In Core source, an added resize observer,
   document or window listener, module-level warn-once set, or parent walk
   across shadow roots is a finding: call `observeResize`,

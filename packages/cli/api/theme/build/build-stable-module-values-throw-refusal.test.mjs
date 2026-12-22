@@ -212,6 +212,54 @@ describe('a theme with no Core of its own that imports a stylesheet or an asset,
   );
 });
 
+describe('a theme that imports the stylesheet its own build writes, from a fresh checkout, on a Node without module hooks', () => {
+  it.skipIf(hasModuleHooks)(
+    'is refused, naming the stylesheet and the Node that loads it, not a missing import',
+    () => {
+      const bare = fs.realpathSync(
+        fs.mkdtempSync(path.join(os.tmpdir(), 'astryx-build-f42-bare-')),
+      );
+      try {
+        fs.writeFileSync(
+          path.join(bare, 'package.json'),
+          '{"type":"module"}\n',
+        );
+        fs.mkdirSync(path.join(bare, 'p'));
+        for (const specifier of [
+          './p.css',
+          './p.css?inline',
+          './p.css?v=a/b',
+        ]) {
+          fs.writeFileSync(
+            path.join(bare, 'p/p.ts'),
+            `import '${specifier}';\n${THEME}`,
+          );
+          const r = spawnSync(
+            process.execPath,
+            [BIN, 'theme', 'build', 'p/p.ts', '--json'],
+            {cwd: bare, encoding: 'utf8', timeout: 60_000},
+          );
+          expect(r.status, specifier).toBe(1);
+          const out = JSON.parse(r.stdout);
+          expect(out.code, specifier).toBe('ERR_THEME_LOAD');
+          expect(out.error, specifier).toContain(
+            'it imports p/p.css, and loading a theme that imports a stylesheet or asset needs Node 22.15 or later, or 23.5 or later',
+          );
+          expect(out.error, specifier).not.toContain('Cannot find module');
+          expect(out.error, specifier).not.toContain(
+            'Make sure all imports in the theme file are resolvable',
+          );
+          expect(fs.existsSync(path.join(bare, 'p/p.css')), specifier).toBe(
+            false,
+          );
+        }
+      } finally {
+        fs.rmSync(bare, {recursive: true, force: true});
+      }
+    },
+  );
+});
+
 describe('a theme module with no Core of its own that throws from a microtask while it loads', () => {
   it('is a refused load too, never a built theme', () => {
     // No Core in the theme's folder: the CLI loads it through its own Core,
