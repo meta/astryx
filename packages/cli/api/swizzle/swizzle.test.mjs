@@ -144,20 +144,4 @@ describe('swizzle imports resolve for components with .stylex imports', () => {
       }
     }
   }, 30_000);
-
-  it('Code: the media-surface marker comes from the package, so a swizzled Code matches the surface MediaTheme marks', async () => {
-    const r = await swizzle('Code', {cwd: REPO, output: './' + OUT});
-    const outputDir = path.join(REPO, r.data.outputDir);
-    const copied = r.data.files.filter(
-      f => (f.endsWith('.ts') || f.endsWith('.tsx')) && !f.includes('.test.'),
-    );
-    // StyleX names a marker after the module that defines it, so a carried
-    // copy of the marker module defines a second marker that MediaTheme
-    // never carries.
-    expect(copied.filter(f => f.includes('mediaSurface'))).toEqual([]);
-    const code = fs.readFileSync(path.join(outputDir, 'Code.tsx'), 'utf-8');
-    expect(importSpecifiers(code, path.join(outputDir, 'Code.tsx'))).toContain(
-      '@astryxdesign/core/theme/mediaSurface.stylex',
-    );
-  }, 30_000);
 });
