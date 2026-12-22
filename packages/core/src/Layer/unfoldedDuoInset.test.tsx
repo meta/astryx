@@ -1,14 +1,14 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * @file unfoldedDuo.test.tsx
+ * @file unfoldedDuoInset.test.tsx
  * @input vitest (jsdom), React Testing Library, the five top-inset readers
  *   (AppShell header and sidenav-only top bar, fullscreen Dialog, the layer
  *   top gutter, ToastViewport), and the CSS rules StyleX injects.
  * @output Checks that each reader clears the top safe-area inset times
  *   (1 - `--_is-unfolded-duo`), and sets the flag to 1 on its own element
  *   only inside the unfolded-Duo media query.
- * @position Testing for unfoldedDuo.stylex.ts. jsdom drops `env()` values,
+ * @position Testing for layerViewportInset.stylex.ts's unfolded-Duo query and scaled top inset. jsdom drops `env()` values,
  *   so the test reads the rules that StyleX passes to `insertRule`.
  */
 
@@ -34,9 +34,12 @@ HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
 };
 vi.resetModules();
 const {AppShell} = await import('../AppShell/AppShell');
+const {SideNav} = await import('../SideNav/SideNav');
+const {SideNavItem} = await import('../SideNav/SideNavItem');
+const {SideNavSection} = await import('../SideNav/SideNavSection');
 const {Dialog} = await import('../Dialog/Dialog');
 const {ToastViewport} = await import('../Toast/ToastViewport');
-const {layerViewportInset} = await import('../Layer/layerViewportInset.stylex');
+const {layerViewportInset} = await import('./layerViewportInset.stylex');
 const {Popover} = await import('../Popover/Popover');
 
 const QUERY =
@@ -96,6 +99,46 @@ describe('the unfolded-Duo flag', () => {
     const header = screen.getByRole('banner');
     expect(declarations(header).get('padding-top')).toBe(squash(FLAGGED_INSET));
     expect(setsFlag(header)).toBe(true);
+  });
+
+  it('drives the sidenav-only phone top bar', () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) => ({
+        matches: true,
+        media: query,
+        onchange: null,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      })),
+    );
+    render(
+      <AppShell
+        height="auto"
+        banner={<div>Banner</div>}
+        sideNav={
+          <SideNav>
+            <SideNavSection title="Main" isHeaderHidden>
+              <SideNavItem label="Home" />
+            </SideNavSection>
+          </SideNav>
+        }>
+        <div>Content</div>
+      </AppShell>,
+    );
+    // Below a banner in auto, the top bar sticks at the scaled top inset.
+    const banner = screen.getByRole('banner');
+    const bar = screen
+      .getAllByRole('navigation')
+      .map(nav => nav.closest('.astryx-app-shell-header'))
+      .find(el => el != null && el !== banner) as HTMLElement;
+    expect(bar).toBeTruthy();
+    expect(declarations(bar).get('top')).toBe(squash(FLAGGED_INSET));
+    expect(setsFlag(bar)).toBe(true);
+    vi.unstubAllGlobals();
   });
 
   it('drives the fullscreen Dialog top padding', () => {

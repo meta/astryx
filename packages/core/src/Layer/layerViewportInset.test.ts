@@ -30,8 +30,6 @@ const GUTTER_OWNERS = new Set([
   'Drawer/Drawer.tsx',
   'Stepper/Step.tsx',
   'Tokenizer/useEndLaneReserve.ts',
-  // The top inset every top-inset reader clears, with the unfolded-Duo flag.
-  'utils/unfoldedDuo.stylex.ts',
 ]);
 
 function sourceFiles(dir: string): string[] {

@@ -49,7 +49,7 @@ import {useIsHydrating} from '../hooks/useIsHydrating';
 import {useSettledOpen} from '../hooks/useSettledOpen';
 import type {BaseProps} from '../BaseProps';
 import * as stylex from '@stylexjs/stylex';
-import {unfoldedDuo} from '../utils/unfoldedDuo.stylex';
+import {layerViewportInset} from '../Layer/layerViewportInset.stylex';
 import {useScrollLock} from '../hooks/useScrollLock';
 import {layerTextReset} from '../Layer/layerTextReset.stylex';
 import {layerStructureReset} from '../Layer/layerStructureReset.stylex';
@@ -186,7 +186,7 @@ const enterFullscreen = stylex.keyframes({
   to: {opacity: 1},
 });
 
-const dialogFullscreenSafeAreaBlockStartPadding = `var(--astryx-dialog-padding-block-start, var(--astryx-dialog-padding, max(${spacingVars['--spacing-4']}, ${unfoldedDuo.topInset})))`;
+const dialogFullscreenSafeAreaBlockStartPadding = `var(--astryx-dialog-padding-block-start, var(--astryx-dialog-padding, max(${spacingVars['--spacing-4']}, ${layerViewportInset.safeAreaTop})))`;
 const dialogFullscreenSafeAreaBlockEndPadding = `var(--astryx-dialog-padding-block-end, var(--astryx-dialog-padding, max(${spacingVars['--spacing-4']}, env(safe-area-inset-bottom, 0px))))`;
 const dialogFullscreenSafeAreaInlineStartPaddingLtr = `var(--astryx-dialog-padding-inline-start, var(--astryx-dialog-padding-inline, var(--astryx-dialog-padding, max(${spacingVars['--spacing-4']}, env(safe-area-inset-left, 0px)))))`;
 const dialogFullscreenSafeAreaInlineStartPaddingRtl = `var(--astryx-dialog-padding-inline-start, var(--astryx-dialog-padding-inline, var(--astryx-dialog-padding, max(${spacingVars['--spacing-4']}, env(safe-area-inset-right, 0px)))))`;
@@ -309,7 +309,10 @@ const styles = stylex.create({
     },
   },
   fullscreenSafeArea: {
-    '--_is-unfolded-duo': {default: null, [unfoldedDuo.query]: '1'},
+    '--_is-unfolded-duo': {
+      default: null,
+      [layerViewportInset.unfoldedDuoQuery]: '1',
+    },
     paddingBlockStart: dialogFullscreenSafeAreaBlockStartPadding,
     paddingBlockEnd: dialogFullscreenSafeAreaBlockEndPadding,
     paddingInlineStart: {

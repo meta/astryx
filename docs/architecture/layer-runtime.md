@@ -11,6 +11,7 @@ approved_at: 2026-08-30
 owners: [cixzhang, imdreamrunner]
 applies_to:
   [
+    packages/core/src/AppShell/AppShell.tsx,
     packages/core/src/DateTimeInput/DateTimeInput.tsx,
     packages/core/src/Layer/,
     packages/core/src/Popover/,
@@ -29,6 +30,7 @@ verified_by:
   [
     packages/core/src/Layer/useLayer.test.tsx,
     packages/core/src/Layer/layerViewportInset.test.ts,
+    packages/core/src/Layer/unfoldedDuoInset.test.tsx,
     packages/core/src/Layer/layerViewportInset.consumer-build.test.mjs,
     packages/core/src/Layer/useLayerKeyboardClearance.test.tsx,
     packages/core/src/Layer/LayerProvider.test.tsx,
@@ -229,12 +231,18 @@ On an unfolded iPhone Duo, Safari reports a top safe-area inset while its
 compact bar shows, although the page already starts below that bar. Core's
 private flag `--_is-unfolded-duo` is `1` only under the media query that matches
 that state, where the viewport is wider than the reported device (`(min-width:
-700px) and (max-device-width: 700px) and (max-device-height: 700px)`), and `0`
-elsewhere. Each surface that clears the top safe-area inset (the layer's top
-gutter, the toast viewport, the full-screen Dialog, and AppShell's header region
-and sidenav-only top bar) sets the flag on its own element from one shared
-constant, `utils/unfoldedDuo.stylex.ts`, and clears
-`env(safe-area-inset-top) × (1 − flag)`. No theme or app sets the flag. The
+700px) and (max-device-width: 700px) and (max-device-height: 700px)`, which uses
+the deprecated `device-width` and `device-height` features), and `0` elsewhere.
+`Layer/layerViewportInset.stylex.ts` holds the one definition of that query and
+of the scaled top inset, `env(safe-area-inset-top) × (1 − flag)`. Each surface
+that clears the top safe-area inset (the layer's top gutter, the toast viewport,
+the full-screen Dialog, and AppShell's header region and sidenav-only top bar)
+sets the flag on its own element and reads that scaled inset. The flag scales
+only a reported top inset, so where the unfolded Duo reports none, as in a
+full-screen web view with the status bar at the side, it removes nothing. No
+theme or app sets the flag. Review it at each iOS major release, and remove it
+when Safari on the unfolded Duo stops reporting a top inset under the compact
+bar, or stops reporting the cover screen as the device. The
 gutter is a margin, so the margin box is what must fit a position option and
 what the browser's overflow shift keeps inside the viewport: a layer that would
 end inside the gutter or under a declared bar does not fit there and the next
@@ -844,10 +852,6 @@ APIs, visual treatment, or theming anatomy.
 
 Current gaps are observable facts, not current target behavior:
 
-- Viewport inset evidence gap: the unfolded-Duo state is checked in the iOS
-  simulator only. Its query rests on Safari reporting the cover screen as the
-  device and uses the deprecated `device-width` and `device-height` media
-  features.
 - A caller of the public `useLayer({lightDismiss: true})` gets no outside-pan
   claim; Popover-based layers do (INV7).
 - A caller's own Popover whose content has `role="menu"` keeps the outside-pan
@@ -975,7 +979,7 @@ it on the surface inside the layer and run no layout while it plays.
 - `Layer/layerTextReset.stylex.ts` owns the text baseline and
   `Layer/layerStructureReset.stylex.ts` owns the named structural custom-property
   reset applied on layer content roots.
-- `Layer/layerViewportInset.stylex.ts` owns the gutter and the viewport caps;
+- `Layer/layerViewportInset.stylex.ts` owns the gutter, the viewport caps, and the unfolded-Duo flag's query and scaled top inset;
   `Layer/layerSlideRules.ts` owns the slide options' `@position-try` rules
   and the anchor-clear list's beside and fit rules;
   `LayerProvider` publishes the declared inset through `LayerContext`, and

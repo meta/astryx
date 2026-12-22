@@ -31,7 +31,7 @@ import {useCommittedRefInto} from '../hooks/useCommittedRef';
 import type {ReactNode} from 'react';
 import {createPortal} from 'react-dom';
 import * as stylex from '@stylexjs/stylex';
-import {unfoldedDuo} from '../utils/unfoldedDuo.stylex';
+import {layerViewportInset} from '../Layer/layerViewportInset.stylex';
 import {spacingVars, durationVars, easeVars} from '../theme/tokens.stylex';
 import {mergeProps} from '../utils/mergeProps';
 import {getNodeText} from '../utils/getNodeText';
@@ -76,7 +76,7 @@ registerEnglishFallback(english);
 
 const SAFE_AREA_INLINE_START = `max(${spacingVars['--spacing-4']}, env(safe-area-inset-left, 0px))`;
 const SAFE_AREA_INLINE_END = `max(${spacingVars['--spacing-4']}, env(safe-area-inset-right, 0px))`;
-const SAFE_AREA_BLOCK_START = `max(${spacingVars['--spacing-4']}, ${unfoldedDuo.topInset})`;
+const SAFE_AREA_BLOCK_START = `max(${spacingVars['--spacing-4']}, ${layerViewportInset.safeAreaTop})`;
 // On an iPhone, a downward swipe that starts in the bottom inset can pull the
 // whole screen down. Keep the toast clear of that inset.
 const SAFE_AREA_BLOCK_END = `calc(${spacingVars['--spacing-4']} + env(safe-area-inset-bottom, 0px))`;
@@ -97,7 +97,10 @@ const styles = stylex.create({
     display: 'flex',
     boxSizing: 'border-box',
     flexDirection: 'column',
-    '--_is-unfolded-duo': {default: null, [unfoldedDuo.query]: '1'},
+    '--_is-unfolded-duo': {
+      default: null,
+      [layerViewportInset.unfoldedDuoQuery]: '1',
+    },
     paddingBlockStart: SAFE_AREA_BLOCK_START,
     paddingBlockEnd: {
       default: SAFE_AREA_BLOCK_END,
