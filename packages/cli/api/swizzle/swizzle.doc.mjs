@@ -52,7 +52,7 @@ export const doc = {
       name: 'options.output',
       type: 'string',
       description:
-        'Output directory, relative to cwd. An absolute path, or one that resolves outside cwd, throws ERR_PATH_TRAVERSAL.',
+        'Output directory, relative to cwd. An absolute path, one that resolves outside cwd, or one whose location cannot be checked, throws ERR_PATH_TRAVERSAL.',
       default: "'./components/astryx'",
     },
     {
@@ -95,7 +95,7 @@ export const doc = {
     },
     {
       code: 'ERR_PATH_TRAVERSAL',
-      when: 'the component name contains a path separator or traversal, output is absolute or resolves outside cwd, or an existing output file or directory is a symlink that resolves outside cwd',
+      when: 'the component name contains a path separator or traversal, output is absolute or resolves outside cwd, or an existing output file or directory is a symlink that resolves outside cwd; or the location of the output cannot be checked',
     },
     {
       code: 'ERR_UNKNOWN_COMPONENT',

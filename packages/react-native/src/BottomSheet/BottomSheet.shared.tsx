@@ -65,6 +65,7 @@ import {
   StyleSheet,
   View,
   useWindowDimensions,
+  useAnimatedValue,
 } from 'react-native';
 import type {
   GestureResponderEvent,
@@ -273,7 +274,9 @@ export function BottomSheetBody({
   ...props
 }: BottomSheetBodyProps & DrawnSheetInternals): React.JSX.Element | null {
   useInspectable('BottomSheet', props);
-  reportUnknownProps('BottomSheet', props);
+  if (__DEV__) {
+    reportUnknownProps('BottomSheet', props);
+  }
   const host = usePresentationHost();
   const chosen = selectPresentation(presentation, 'sheet', host);
   if (
@@ -593,7 +596,7 @@ function DrawnBottomSheet({
 
   // Drag between stops (internal/detents). `offset` is the sheet's distance below fully open: the settled stop plus the
   // live drag. A dismissal leaves it where the finger let go and the exit slides on from there.
-  const offset = React.useRef(new Animated.Value(0)).current;
+  const offset = useAnimatedValue(0);
   // Native drag (platform/gestures dragSnap): with the engine set's drag-and-snap view the drag, its
   // detents, rubber bands, scroll hand-off and dismissal run on the UI thread and drive `offset` through Animated's
   // native driver; JavaScript hears the stop, the drag state and the dismissal. Without it, the responder drag below runs
@@ -825,9 +828,7 @@ function DrawnBottomSheet({
   const [glassMounted, setGlassMounted] = React.useState(
     sheetPaint !== 'opaque',
   );
-  const opaqueCover = React.useRef(
-    new Animated.Value(sheetPaint === 'opaque' ? 1 : 0),
-  ).current;
+  const opaqueCover = useAnimatedValue(sheetPaint === 'opaque' ? 1 : 0);
   const isGlass = sheetPaint !== 'opaque';
   React.useEffect(
     () => {
@@ -887,8 +888,8 @@ function DrawnBottomSheet({
   // Replace motions: the retained sheet's move down (`align`, on the present spring's curve, so it lands with the
   // replacer) and its fade (`fade`, the theme's medium duration and standard easing; core's sheet transition). Under
   // Reduce Motion it does not move and the fade is immediate.
-  const align = React.useRef(new Animated.Value(0)).current;
-  const fade = React.useRef(new Animated.Value(1)).current;
+  const align = useAnimatedValue(0);
+  const fade = useAnimatedValue(1);
   const visibleHeight = sheetHeight - (offsets[currentStop] ?? 0);
   // Open again (Back to a sheet still retained beneath its replacer): it moves back up and fades back in.
   React.useEffect(
@@ -2299,7 +2300,7 @@ function useRecede(
   const a = useAstryx();
   const recedeSpring = useSpring(SHEET_MOTION.spring);
   const step = Math.min(depth, SHEET_STACK.scale.length - 1);
-  const value = React.useRef(new Animated.Value(step)).current;
+  const value = useAnimatedValue(step);
   React.useEffect(
     () => {
       value.stopAnimation();

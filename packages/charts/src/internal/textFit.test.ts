@@ -81,8 +81,8 @@ describe('fitText without Intl.Segmenter', () => {
     vi.resetModules();
   });
 
-  // textFit reads only Intl.Segmenter, so an empty Intl stands in for a
-  // runtime without it.
+  // Core's splitter, which textFit uses, reads only Intl.Segmenter when it
+  // loads, so an empty Intl stands in for a runtime without it.
   async function loadWithoutSegmenter() {
     vi.stubGlobal('Intl', {});
     vi.resetModules();

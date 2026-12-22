@@ -42,6 +42,7 @@ import {useTableRowStyles} from './TableRow.styles';
 import {useTableStyles} from './Table.styles';
 import {useInspectable} from '../platform/inspect/InspectProvider';
 import {pressHandler} from '../internal/pressProps';
+import {screenReaderElementProps} from '../internal/screenReaderElement';
 
 /** The accessibility action a pressable row in a selection offers (its checkbox is not reachable from the row element). */
 export const TOGGLE_SELECTION_ACTION = 'toggleSelection';
@@ -200,7 +201,7 @@ export function TableRow({
       role="row"
       {...(isGrouped
         ? {
-            accessible: true,
+            ...screenReaderElementProps(),
             accessibilityLabel: label,
             ...(isBody && isSelected
               ? {accessibilityState: {selected: true}}

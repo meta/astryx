@@ -78,7 +78,10 @@ import {POPOVER_CONTRACT, type PopoverCoreProps} from './Popover.contract';
 import {POPOVER_COMPACT, usePopoverStyles} from './Popover.styles';
 import {useInspectable} from '../platform/inspect/InspectProvider';
 import {withInspectRef} from '../platform/inspect/registry';
-import {activateTapProps} from '../internal/accessibility/activateTap';
+import {
+  activateTapProps,
+  CentreTapContext,
+} from '../internal/accessibility/activateTap';
 
 export type PopoverProps = PopoverCoreProps & RNBaseProps;
 
@@ -380,6 +383,8 @@ export function Popover({
     }
   };
 
+  // An opener-on-touch ancestor (a Popover around this) still needs the centre tap.
+  const keepsCentreTap = React.useContext(CentreTapContext);
   const base = baseTargetProps(inspectBase);
   return (
     <View
@@ -416,7 +421,9 @@ export function Popover({
               }
             : null)}>
           <AccessibilityFocusTargetContext.Provider value={reportChild}>
-            {children}
+            <CentreTapContext.Provider value={keepsCentreTap || isEnabled}>
+              {children}
+            </CentreTapContext.Provider>
           </AccessibilityFocusTargetContext.Provider>
         </View>
       </View>

@@ -9,13 +9,14 @@
  * RN/system control: B03 IconButton/Button (RN `Pressable` with the floor, audit and press feedback); no system
  *   jump-to-latest control exists. The fade is RN `Animated` with useMotion (native driver; none under Reduce Motion).
  * Accessibility: named by `label`, else by the catalog's "Scroll to latest messages"; hidden from screen readers while
- *   not visible.
+ *   not visible, and out of the keyboard focus order then: the pill sits in the platform's InertView (on Android its
+ *   native view blocks focus for the faded-out button; on iOS `pointerEvents="none"` already takes it out).
  * Material: under a capabilities provider's `surfaceMaterial` (translucent or material) the pill floats over the messages
  *   as a material surface (MaterialBackdrop) instead of the opaque popover fill.
  * Composition: none.
  */
 import React from 'react';
-import {Animated, View} from 'react-native';
+import {Animated, View, useAnimatedValue} from 'react-native';
 import {Button} from '../Button/Button';
 import type {RNBaseProps} from '../contract/base';
 import {useStrings} from '../i18n/strings';
@@ -26,6 +27,7 @@ import {
   useSurfaceMaterial,
 } from '../platform/capabilities/MaterialSurface';
 import {useMotion} from '../platform/useMotion';
+import {InertView} from '../../platform/src/focus/InertView';
 import type {ChatLayoutScrollButtonCoreProps} from './ChatLayoutScrollButton.contract';
 import {
   CHAT_SCROLL_ICON,
@@ -56,7 +58,7 @@ export function ChatLayoutScrollButton({
   const s = useChatLayoutScrollButtonStyles();
   const strings = useStrings();
   const motion = useMotion();
-  const opacity = React.useRef(new Animated.Value(isVisible ? 1 : 0)).current;
+  const opacity = useAnimatedValue(isVisible ? 1 : 0);
   React.useEffect(() => {
     const animation = Animated.timing(opacity, {
       toValue: isVisible ? 1 : 0,
@@ -78,30 +80,32 @@ export function ChatLayoutScrollButton({
       accessibilityElementsHidden={hidden}
       importantForAccessibility={hidden ? 'no-hide-descendants' : 'auto'}
       style={[s.frame, {opacity}, baseProps.style]}>
-      <View style={[s.pill, paint !== 'opaque' && s.pillMaterial]}>
-        <MaterialBackdrop
-          paint={paint}
-          fill={s.pill.backgroundColor}
-          cornerRadius={s.pill.borderRadius}
-        />
-        {hasLabel ? (
-          <Button
-            label={label}
-            icon={CHAT_SCROLL_ICON}
-            variant="ghost"
-            size="md"
-            onClick={onClick}
+      <InertView inert={hidden}>
+        <View style={[s.pill, paint !== 'opaque' && s.pillMaterial]}>
+          <MaterialBackdrop
+            paint={paint}
+            fill={s.pill.backgroundColor}
+            cornerRadius={s.pill.borderRadius}
           />
-        ) : (
-          <IconButton
-            label={strings.chatScrollToLatest}
-            icon={CHAT_SCROLL_ICON}
-            variant="ghost"
-            size="md"
-            onClick={onClick}
-          />
-        )}
-      </View>
+          {hasLabel ? (
+            <Button
+              label={label}
+              icon={CHAT_SCROLL_ICON}
+              variant="ghost"
+              size="md"
+              onClick={onClick}
+            />
+          ) : (
+            <IconButton
+              label={strings.chatScrollToLatest}
+              icon={CHAT_SCROLL_ICON}
+              variant="ghost"
+              size="md"
+              onClick={onClick}
+            />
+          )}
+        </View>
+      </InertView>
     </Animated.View>
   );
 }

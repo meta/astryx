@@ -134,11 +134,7 @@ function ThreadHeader({
             {id: 'messages-details', label: STRINGS.info, onClick: onDetails},
           ]}
           renderTrigger={trigger => (
-            <IconButton
-              icon="moreVertical"
-              label={STRINGS.more}
-              onClick={trigger.onClick}
-            />
+            <IconButton icon="moreVertical" label={STRINGS.more} {...trigger} />
           )}
         />
       }

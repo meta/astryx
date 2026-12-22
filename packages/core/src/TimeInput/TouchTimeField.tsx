@@ -231,9 +231,9 @@ export function TouchTimeField({
   const [optimisticValue, setOptimisticValue] = useOptimistic(value);
   const isBusy = isLoading || optimisticValue !== value;
   const sheetBodyRef = useRef<HTMLDivElement | null>(null);
-  // The busy Spinner is decorative; this control announces its busy start
-  // (spec:AST-086 FR8). A change made in the open modal sheet starts it while
-  // the sheet is open, so it is announced from inside the sheet.
+  // The busy Spinner is decorative; this control announces its busy start. A
+  // change made in the open modal sheet starts it while the sheet is open, so
+  // it is announced from inside the sheet.
   useBusyAnnouncement(
     isBusy,
     t('@astryx.spinner.loading'),

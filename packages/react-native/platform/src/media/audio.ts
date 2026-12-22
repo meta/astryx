@@ -308,7 +308,9 @@ export function openAudio(
   audio: Spec | null = module(),
 ): OpenAudioResult {
   // Before any early answer, so an unknown option reports without the module too.
-  reportUnknownProps('AstryxAudio.open', options);
+  if (__DEV__) {
+    reportUnknownProps('AstryxAudio.open', options);
+  }
   if (!audio || !isAudioAvailable(audio)) {
     return fail(missingReason('media'));
   }

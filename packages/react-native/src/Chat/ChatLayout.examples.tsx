@@ -171,7 +171,9 @@ export const examples = defineExamples<ChatLayoutProps>({
         '      placeholder="Message the assistant"',
         '    />',
         '  }',
-        '/>',
+        '>',
+        '  {null}',
+        '</ChatLayout>',
       ].join('\n'),
       render: props => (
         <Chat

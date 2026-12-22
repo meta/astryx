@@ -141,8 +141,17 @@ export function getResolve(
     }
 
     if (values === undefined) {
-      // Static string — skip the parser entirely for the common case
-      return result;
+      // ICU quoting needs the formatter: '' is one apostrophe, and an
+      // apostrophe can quote a brace. A message with no apostrophe has none.
+      if (!result.includes("'")) {
+        return result;
+      }
+      try {
+        return getFormatter(result, locale).format() as string;
+      } catch {
+        // The formatter throws when an argument has no value.
+        return result;
+      }
     }
 
     const formatted = getFormatter(result, locale).format(values);

@@ -18,13 +18,13 @@
  * Initial focus is applied after showModal; an explicit descendant request
  * takes priority over a header's default title request.
  *
- * Under reduced motion the entrance never travels or scales
- * (docs/design/reduced-motion.md): on a touch screen the dialog fades in
- * where it lands, in 200 ms or less; with a mouse it appears at once.
+ * Under reduced motion the entrance never travels or scales: on a touch screen
+ * the dialog fades in where it lands, in 200 ms or less; with a mouse it
+ * appears at once.
  *
- * Initial focus and the focus returned on close follow the last input
- * (docs/architecture/interaction-modality.md INV1): the shared focus indicator
- * is hidden after a pointer press and shown after a key press.
+ * Initial focus and the focus returned on close follow the last input. The
+ * shared focus indicator hides after a pointer press and shows after a key
+ * press.
  *
  * SYNC: When modified, update these files to stay in sync:
  * - /packages/core/src/Dialog/Dialog.doc.mjs (props table, features, implementation notes)
@@ -246,8 +246,7 @@ const styles = stylex.create({
     opacity: 0,
     // Under reduced motion on a touch screen the entrance is the shared
     // reduced-motion cross-fade, 200 ms on easeInOut whatever the theme's
-    // duration (design:reduced-motion DR2, DR4). Moves to
-    // reducedMotionFadeConsts once that is on main.
+    // duration.
     // A theme that reduces motion for everyone shows the dialog at once.
     animationDuration: {
       default: `calc(${durationVars['--duration-medium-max']} * ${reducedMotionTransform.factor})`,
@@ -267,8 +266,8 @@ const styles = stylex.create({
     display: 'flex',
     opacity: 1,
     // Under `prefers-reduced-motion: reduce` the dialog never travels or
-    // scales in (design:reduced-motion DR1): on a touch screen it fades in
-    // where it lands (DR2), and with a mouse it appears at once (DR3).
+    // scales in: on a touch screen it fades in
+    // where it lands, and with a mouse it appears at once.
     animationName: {
       default: enterDirectional,
       '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
@@ -277,7 +276,7 @@ const styles = stylex.create({
         'none',
     },
   },
-  // A dialog present on page load opens where it rests (spec:AST-013 FR13).
+  // A dialog present on page load opens where it rests.
   openSettled: {
     animationName: 'none',
   },
@@ -559,7 +558,7 @@ export function Dialog({
   const isHydrating = useIsHydrating();
   const isOpen = isOpenProp && (isInline || !isHydrating);
   // A dialog open on the server was present on page load, so it opens settled,
-  // with no entry motion; its later opens animate as usual (spec:AST-013 FR13).
+  // with no entry motion; its later opens animate as usual.
   const [settledOpen] = useSettledOpen(isOpenProp && !isInline, isOpen, false);
   const opensSettled = settledOpen && isOpen;
   // When no explicit padding prop, use theme default (--astryx-dialog-padding)

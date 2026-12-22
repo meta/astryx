@@ -42,6 +42,7 @@ import {
   Text as RNText,
   View,
   useWindowDimensions,
+  useAnimatedValue,
 } from 'react-native';
 import type {LayoutChangeEvent} from 'react-native';
 import type {RNBaseProps} from '../../contract/base';
@@ -1605,7 +1606,7 @@ function PillFace({
   reduced: boolean;
   children: React.ReactNode;
 }): React.JSX.Element {
-  const grow = React.useRef(new Animated.Value(reduced ? 1 : 0.85)).current;
+  const grow = useAnimatedValue(reduced ? 1 : 0.85);
   // The theme's `quick` spring (theme/springs), no overshoot; a scale, so unitless rest thresholds (it eases the whole way).
   const quick = useSpring('quick');
   React.useEffect(

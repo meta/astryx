@@ -51,7 +51,7 @@ export const examples = defineExamples<AppShellProps>({
   gaps: [
     {
       kind: 'missing',
-      text: "mobileNav's configuration object (hasToggle, isOpen/onOpenChange, content, breakpoint, defaultIsMobile) is not offered: the contract keeps its content form, so false disables the drawer and a node replaces it.",
+      text: "mobileNav's configuration object is the component's own type (the portable contract keeps the content form): isOpen/onOpenChange and content work; hasToggle, breakpoint and defaultIsMobile are accepted and have no effect.",
     },
     {
       kind: 'missing',
@@ -59,7 +59,7 @@ export const examples = defineExamples<AppShellProps>({
     },
     {
       kind: 'missing',
-      text: 'Below the breakpoint the generated drawer opens only through AppShellContext, which MobileNavToggle reads (the default example puts one in its top nav).',
+      text: 'Below the breakpoint the generated drawer opens through AppShellContext, which MobileNavToggle reads (the default example puts one in its top nav), or through mobileNav’s isOpen.',
     },
     {
       kind: 'platform',

@@ -146,7 +146,7 @@ describe('TopNav', () => {
       width: light.space.s8,
     });
     expect(String(flattenedStyle(endFade).backgroundImage)).toMatch(
-      /^linear-gradient\(to right, #[0-9a-f]{6}00, #[0-9a-f]{8}\)$/,
+      /^linear-gradient\(to right, #[0-9a-f]{6}00 0%, #[0-9a-f]{8} 100%\)$/,
     );
     act(() =>
       scroll.props.onScroll({nativeEvent: {contentOffset: {x: 100, y: 0}}}),
@@ -221,7 +221,8 @@ describe('TopNav', () => {
     });
     const surface = light.color.backgroundSurface;
     const end = edgeFadeImage(surface, 'end', false) as string;
-    const [, clear, solid] = /\((?:to \w+), (#\w+), (#\w+)\)/.exec(end) ?? [];
+    const [, clear, solid] =
+      /\((?:to \w+), (#\w+) 0%, (#\w+) 100%\)/.exec(end) ?? [];
     expect(clear?.slice(0, 7)).toBe(solid?.slice(0, 7));
     expect(clear?.endsWith('00')).toBe(true);
     expect(edgeFadeImage(surface, 'end', true)).toMatch(

@@ -90,7 +90,9 @@ const REASONS: ReadonlySet<string> = new Set<DismissReason>([
 export function NativePresentationHost(
   props: PresentationHostProps,
 ): React.JSX.Element | null {
-  reportUnknownProps('PresentationHostView', props);
+  if (__DEV__) {
+    reportUnknownProps('PresentationHostView', props);
+  }
   const {
     kind,
     isPresented,
@@ -112,7 +114,9 @@ export function NativePresentationHost(
     children,
   } = props;
   // Before the kind checks, so an unknown sheet option reports for any kind.
-  reportUnknownProps('PresentationHostView sheet', sheet);
+  if (__DEV__) {
+    reportUnknownProps('PresentationHostView sheet', sheet);
+  }
   // A kind this binary does not build is reported once and presents nothing (principle 11: never a silent no-op).
   const isSupported = isPresentationKindBuilt(kind);
   const reportError = React.useRef(onError);

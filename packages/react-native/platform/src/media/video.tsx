@@ -164,7 +164,9 @@ export function isNativeVideoViewAvailable(): boolean {
 export function NativeVideoView(
   props: NativeVideoViewProps,
 ): React.JSX.Element | null {
-  reportUnknownProps('NativeVideoView', props);
+  if (__DEV__) {
+    reportUnknownProps('NativeVideoView', props);
+  }
   if (ready === undefined) {
     const Host = mediaHandles().VideoView ?? null;
     const commands = mediaHandles().VideoViewCommands ?? null;

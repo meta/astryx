@@ -63,7 +63,9 @@ export function ResizeHandle({
   ...base
 }: ResizeHandleProps): React.JSX.Element {
   useInspectable('ResizeHandle', base);
-  reportUnknownProps('ResizeHandle', base);
+  if (__DEV__) {
+    reportUnknownProps('ResizeHandle', base);
+  }
   const s = useResizeHandleStyles();
   const a = useAstryx();
   const strings = useStrings();
