@@ -11,15 +11,6 @@
       "reason": "no native view: Jest/recording host only, never on device."
     },
     {
-      "path": "src/BottomSheet/BottomSheet.shared.tsx",
-      "within": "onScroll",
-      "block": "the scroll handler setting `contentAtTop` for the drawn sheet",
-      "patterns": [
-        "move-handler-state"
-      ],
-      "reason": "The drawn bottom sheet sets its content-at-top flag from onScroll for the handoff; a native-driver interpolation is on the motion audit, pending."
-    },
-    {
       "path": "src/Chat/ChatMessageList.tsx",
       "patterns": [
         "move-handler-state"
@@ -36,13 +27,6 @@
       "reason": "Reachable only without the native drag-and-snap view (the platform layer turned off, a binary without the controls package): the sheet keeps its swipe there; with the view the swipe is the motion drag spec on the UI thread (internal/motion/drag)."
     },
     {
-      "path": "src/DropdownMenu/internal/MenuViews.tsx",
-      "patterns": [
-        "move-handler-state"
-      ],
-      "reason": "The menu's end-of-list state is set from onScroll at 32 ms to toggle the bottom fade; a native edge-fade or an Animated interpolation is on the motion audit, pending."
-    },
-    {
       "path": "src/internal/recycler/Recycler.tsx",
       "patterns": [
         "move-handler-state",
@@ -56,13 +40,6 @@
         "native-driver-off"
       ],
       "reason": "The press scale runs on the JS driver on Android because Android's native driver dropped the transform there in the Fabric build the library targeted; re-checking on the current React Native is on the motion audit, pending."
-    },
-    {
-      "path": "src/Popover/internal/cappedBody.tsx",
-      "patterns": [
-        "move-handler-state"
-      ],
-      "reason": "The capped popover body sets an end-of-content flag from onScroll at 32 ms for its bottom fade; a native edge-fade or an Animated interpolation is on the motion audit, pending."
     },
     {
       "path": "src/Slider/Slider.tsx",
@@ -88,13 +65,6 @@
         "move-handler-state"
       ],
       "reason": "Reachable only without the native drag-and-snap view (the platform layer turned off, a binary without the controls package): the card keeps its swipe there; with the view the swipe is the motion drag spec on the UI thread (internal/motion/drag)."
-    },
-    {
-      "path": "src/TopNav/TopNav.tsx",
-      "patterns": [
-        "move-handler-state"
-      ],
-      "reason": "The top navigation's horizontal item strip sets its scroll offset metric from onScroll for the edge fades; a native-driver interpolation of the offset is on the motion audit, pending."
     }
   ]
 }

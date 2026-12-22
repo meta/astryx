@@ -60,6 +60,9 @@ export type {
   MotionScrollSource,
   MotionSettled,
 } from './sources';
+export {nativeAnimationsReadFabricEvents} from './nativeAnimatedRoute';
+export {scrollEndFadeRange, useScrollEndFade} from './scrollEndFade';
+export type {ScrollEndFade} from './scrollEndFade';
 export {resolveMotionTransitions, useMotionTransitions} from './transitions';
 export type {
   MotionDecayOptions,

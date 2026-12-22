@@ -126,10 +126,12 @@ describe('BottomSheet on the native drag-and-snap view', () => {
     const scroll = tree.root.findAll(
       node =>
         typeof node.props.scrollEnabled === 'boolean' &&
-        typeof node.props.onScroll === 'function',
+        typeof node.props.onContentSizeChange === 'function',
     )[0]!;
     expect(scroll.props.scrollEnabled).toBe(true);
     expect(scroll.props.nestedScrollEnabled).toBe(true);
+    // No JavaScript scroll handler: the native view hands the drag to and from the content natively.
+    expect(scroll.props.onScroll).toBeUndefined();
   });
 
   it('an undismissable sheet rubber-bands below its lowest stop without limit and reports an attempt', () => {
