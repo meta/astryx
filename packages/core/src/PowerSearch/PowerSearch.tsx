@@ -195,7 +195,7 @@ const compactStyles = stylex.create({
     padding: spacingVars['--spacing-3'],
   },
   heading: {fontWeight: fontWeightVars['--font-weight-semibold']},
-  actions: {display: 'flex', gap: spacingVars['--spacing-1']},
+  actions: {display: 'flex', flexShrink: 0, gap: spacingVars['--spacing-1']},
   rows: {
     overflowY: 'auto',
     minBlockSize: 0,
@@ -211,7 +211,7 @@ const compactStyles = stylex.create({
     padding: spacingVars['--spacing-2'],
     overflowWrap: 'anywhere',
   },
-  values: {display: 'flex', flexDirection: 'column', minInlineSize: 0},
+  values: {display: 'flex', flexDirection: 'column', flex: 1, minInlineSize: 0},
   value: {fontWeight: fontWeightVars['--font-weight-semibold']},
 });
 
@@ -2023,11 +2023,15 @@ export function PowerSearch({
                                         '@astryx.powersearch.compact.editFilter',
                                         {filter: full},
                                       )}
+                                      icon="wrench"
+                                      isIconOnly
                                       onClick={() => handleTokenClick(index)}
                                     />
                                     <Button
                                       variant="ghost"
                                       size="sm"
+                                      icon="close"
+                                      isIconOnly
                                       label={t(
                                         '@astryx.powersearch.sheet.removeFilter',
                                         {
@@ -2058,6 +2062,7 @@ export function PowerSearch({
               <Button
                 ref={triggerRef}
                 label={compactTriggerText}
+                icon="funnel"
                 aria-label={t('@astryx.powersearch.compact.triggerName', {
                   label,
                   trigger: compactTriggerText,
