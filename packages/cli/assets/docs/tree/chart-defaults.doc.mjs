@@ -247,7 +247,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'The short examples in these guides show the plot and its title, subtitle, and legend. To keep each one focused, most leave out the source and "Show data"; the heatmap examples and the "Zero vs. missing" and "Inspect orders" examples in Layout & interactions show it.',
+          text: 'To keep each one focused, the short examples in these guides leave out parts of the frame: most leave out the source and "Show data", and a few leave out the subtitle. The heatmap examples and the "Zero vs. missing" and "Inspect orders" examples in Layout & interactions show \"Show data\".',
         },
         {
           type: 'prose',
