@@ -29,6 +29,14 @@ review_triggers: [layering, layout, behavior, public-api]
 
 # Layer viewport inset system spec
 
+<!-- path-applicability:v1 -->
+
+```json
+{
+  "paths": ["packages/core/src/DropdownMenu/DropdownMenuSubMenu.tsx"]
+}
+```
+
 <!-- review-applicability:v1 -->
 
 ```json
@@ -169,7 +177,9 @@ the app reaches every layer instead of the components that happen to read it.
   that edge's app-declared inset (FR6). The inline gutter reads the larger of
   the two physical safe-area insets, so a layer that flips across the inline
   axis still clears a notch on either side. The definition lives in the layer
-  runtime; no component or family defines its own.
+  runtime; no component or family defines its own. The top safe-area inset in
+  the gutter is the one `architecture:layer-runtime` Viewport inset corrects on
+  an unfolded iPhone Duo.
 - **FR2 — The cap is the viewport, never the span.** On the alignment axis, a
   layer box's size is capped to the viewport minus both gutters, and the box
   never exceeds that cap. The span of viewport beside the trigger never caps a

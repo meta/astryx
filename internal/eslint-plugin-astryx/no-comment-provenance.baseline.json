@@ -298,12 +298,9 @@
     "module:DropdownMenu/useMenuPress"
   ],
   "packages/core/src/DateRangeInput/DateRangeInput.tsx": [
-    "AR3",
-    "FR1",
     "FR1",
     "FR2",
     "FR8",
-    "spec:AST-085",
     "spec:AST-085",
     "spec:AST-085",
     "spec:AST-086"
@@ -751,7 +748,6 @@
   "packages/core/src/PowerSearch/PowerSearchValueEditor.tsx": [
     "#1103",
     "#1106",
-    "#1106",
     "#1107"
   ],
   "packages/core/src/ProgressBar/ProgressBar.tsx": [
@@ -899,15 +895,6 @@
     "spec:AST-085",
     "spec:AST-085"
   ],
-  "packages/core/src/Spinner/Spinner.tsx": ["#5410"],
-  "packages/core/src/StatusDot/StatusDot.tsx": [
-    "INV11",
-    "INV11",
-    "INV11",
-    "architecture:theme-tokens",
-    "architecture:theme-tokens",
-    "architecture:theme-tokens"
-  ],
   "packages/core/src/Stepper/Step.tsx": [
     "FR1",
     "FR4",
@@ -948,12 +935,6 @@
     "spec quote",
     "spec quote"
   ],
-  "packages/core/src/Table/plugins/groupedRows/useTableGroupedRows.tsx": [
-    "#1",
-    "#1",
-    "#2",
-    "#3"
-  ],
   "packages/core/src/Table/plugins/rowExpansion/useTableRowExpansion.tsx": [
     "FR15",
     "FR15",
@@ -965,20 +946,7 @@
     "spec:AST-105",
     "spec:AST-105"
   ],
-  "packages/core/src/Table/plugins/sortable/useTableSortable.tsx": [
-    "FR15",
-    "spec:AST-020"
-  ],
   "packages/core/src/Text/text.stylex.ts": ["FR3", "spec quote"],
-  "packages/core/src/TextArea/TextArea.tsx": [
-    "FR2",
-    "FR8",
-    "INV16",
-    "architecture:react-component-runtime",
-    "spec:AST-085",
-    "spec:AST-085",
-    "spec:AST-086"
-  ],
   "packages/core/src/TextInput/TextInput.tsx": [
     "#6082",
     "FR2",
@@ -1283,7 +1251,6 @@
     "FR2",
     "FR2",
     "FR2",
-    "FR2",
     "FR4",
     "FR4",
     "FR4",
@@ -1316,7 +1283,6 @@
     "spec:AST-056",
     "spec:AST-058",
     "spec:AST-059",
-    "spec:AST-085",
     "spec:AST-085",
     "spec:AST-085",
     "spec:AST-085",
@@ -1389,7 +1355,6 @@
     "FR15",
     "FR15",
     "FR15",
-    "FR16",
     "FR19",
     "FR21",
     "FR24",
@@ -2268,16 +2233,6 @@
     "DR2",
     "design:bidirectionality"
   ],
-  "packages/lab/src/CommentPin/CommentPin.tsx": [
-    "FR1",
-    "FR2",
-    "FR2",
-    "FR2",
-    "FR4",
-    "FR6",
-    "ORD4",
-    "spec:AST-085"
-  ],
   "packages/lab/src/Comments/CommentActions.tsx": [
     "architecture:react-component-runtime/INV2"
   ],
@@ -2306,7 +2261,6 @@
     "INV2",
     "INV3"
   ],
-  "packages/lab/src/DiffViewer/DiffViewer.tsx": ["FR13", "FR3", "FR3"],
   "packages/lab/src/LogStream/LogStream.tsx": ["FR3"],
   "packages/lab/src/Sankey/SankeyLabel.tsx": ["#0", "#1"],
   "packages/lab/src/Schedule/MonthlyView.tsx": [
@@ -2454,12 +2408,7 @@
     "spec quote",
     "spec:AST-061/DEC-8"
   ],
-  "packages/richtext/src/RichTextView.tsx": [
-    "FR2",
-    "spec:AST-061",
-    "spec:AST-061",
-    "spec:AST-064"
-  ],
+  "packages/richtext/src/RichTextView.tsx": ["FR2", "spec:AST-061"],
   "packages/richtext/src/codeLanguages.ts": ["FR30", "component:Markdown"],
   "packages/richtext/src/editorNodes.ts": ["spec:AST-064"],
   "packages/richtext/src/editorTheme.ts": [

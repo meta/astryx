@@ -35,6 +35,7 @@ import React, {
 import {useCommittedRefInto} from '../hooks/useCommittedRef';
 import * as stylex from '@stylexjs/stylex';
 import {withTextDirection} from '../utils/textDirection';
+import {InteractiveHostContext} from '../internal/interactiveHost';
 import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
 import {useTooltip} from '../Tooltip';
 import {Icon, renderIconSlot, type IconType} from '../Icon';
@@ -46,8 +47,13 @@ import {
   Field,
   inputStatusBorderStyles,
   inputStatusHoverShadowStyles,
+  inputStatusFocusWithinStyles,
   inputWrapperStyles,
 } from '../Field';
+import {
+  selectorTriggerLineBoxStyles,
+  selectorTriggerUncappedLineBoxStyles,
+} from '../Field/inputStyles.stylex';
 import {Divider} from '../Divider';
 import {layerAnimations} from '../Layer/layerAnimations.stylex';
 import {
@@ -88,8 +94,9 @@ import {
 } from '../hooks/useResolvedRequired';
 import {SelectorOption} from './SelectorOption';
 import {SelectorRowLayoutContext} from './SelectorRowLayoutContext';
-import {getInputARIA, isImeKeyEvent, mergeProps} from '../utils';
-import {joinAriaIDs} from '../utils/inputAria';
+import {getInputARIA, joinAriaIDs} from '../utils/inputAria';
+import {isImeKeyEvent} from '../utils/ime';
+import {mergeProps} from '../utils/mergeProps';
 import {withholdCallerHandlers} from '../utils/disabledInteraction';
 import {devPropError, warnOnce} from '../utils/devWarning';
 import {useSize} from '../SizeContext/SizeContext';
@@ -105,7 +112,8 @@ import type {SizeValue} from '../utils/types';
 import {themeProps} from '../utils/themeProps';
 import {focusOutlineStyles} from '../utils/focusOutline.stylex';
 import {
-  focusOwnerProps,
+  fieldBoxProps,
+  fieldEditorProps,
   focusWithinOwner,
 } from '../privateAttributes/focusOwner.stylex';
 import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
@@ -223,12 +231,12 @@ const styles = stylex.create({
   // above its group (`<InputGroup size="md"><Selector size="lg">`) grows the
   // row it was supposed to sit in. The padding goes with it: the row is
   // already the size token, and the value box is centred in it. The line box
-  // likewise stops reading the control's own size token (sizeStyles caps it
-  // there), so grouped triggers keep one line box whatever their `size`.
+  // likewise stops reading the control's own size token (the shared line box
+  // caps it there), so grouped triggers keep one uncapped line box whatever
+  // their `size`.
   triggerInGroup: {
     minHeight: 0,
     paddingBlock: 0,
-    lineHeight: `max(${spacingVars['--spacing-5']}, 20px, 1rem)`,
   },
   // Wrapper for `renderValue` output. Takes the free width and clips
   // horizontally so a long value ellipsizes rather than widening the trigger;
@@ -282,11 +290,10 @@ const styles = stylex.create({
     transform: 'rotate(180deg)',
   },
   // Ghost has no borders, so its spacing row never overshoots the token; it
-  // keeps the uncapped line box from before the sizeStyles cap.
+  // keeps the uncapped line box.
   triggerGhost: {
     width: 'auto',
     borderWidth: 0,
-    lineHeight: `max(${spacingVars['--spacing-5']}, 20px, 1rem)`,
     backgroundColor: 'transparent',
     boxShadow: {
       default: 'none',
@@ -311,11 +318,22 @@ const styles = stylex.create({
       // A mouse press; under a coarse pointer the touch press model writes
       // `data-astryx-press` instead (see interactionOverlay.stylex.ts).
       [`:active:not(${LAYER_OPEN})`]: {
-        default: 'scale(var(--_astryx-press-scale, 0.98))',
+        default: reducedMotionTransform.pressScale,
         '@media (pointer: coarse)': 'scale(1)',
+        // Under reduced motion a press never scales the trigger, as with
+        // Button. The overlay alone shows the press.
+        '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
+          'scale(1)',
+        '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
+          'scale(1)',
       },
-      [`[data-astryx-press="on"]:not(${LAYER_OPEN})`]:
-        'scale(var(--_astryx-press-scale, 0.98))',
+      [`[data-astryx-press="on"]:not(${LAYER_OPEN})`]: {
+        default: reducedMotionTransform.pressScale,
+        '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
+          'scale(1)',
+        '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
+          'scale(1)',
+      },
     },
   },
   // Secondary is ghost's chrome with the resting fill of a secondary
@@ -327,7 +345,6 @@ const styles = stylex.create({
   triggerSecondary: {
     width: 'auto',
     borderWidth: 0,
-    lineHeight: `max(${spacingVars['--spacing-5']}, 20px, 1rem)`,
     backgroundColor: colorVars['--color-neutral'],
     boxShadow: {
       default: 'none',
@@ -347,11 +364,22 @@ const styles = stylex.create({
     transform: {
       default: 'scale(1)',
       [`:active:not(${LAYER_OPEN})`]: {
-        default: 'scale(var(--_astryx-press-scale, 0.98))',
+        default: reducedMotionTransform.pressScale,
         '@media (pointer: coarse)': 'scale(1)',
+        // Under reduced motion a press never scales the trigger, as with
+        // Button. The overlay alone shows the press.
+        '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
+          'scale(1)',
+        '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
+          'scale(1)',
       },
-      [`[data-astryx-press="on"]:not(${LAYER_OPEN})`]:
-        'scale(var(--_astryx-press-scale, 0.98))',
+      [`[data-astryx-press="on"]:not(${LAYER_OPEN})`]: {
+        default: reducedMotionTransform.pressScale,
+        '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
+          'scale(1)',
+        '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
+          'scale(1)',
+      },
     },
   },
   triggerGhostDisabled: {
@@ -541,7 +569,7 @@ const styles = stylex.create({
   // replacement indicator grow beyond the default 1rem minimum. When the
   // resolved indicator draws nothing, `:empty` removes the wrapper from layout
   // instead of reserving blank space. Selected and unselected labels may
-  // therefore shift or have different available width by design (AST-004).
+  // therefore shift or have different available width by design.
   itemMarkColumn: {
     display: 'inline-flex',
     alignItems: 'center',
@@ -577,38 +605,21 @@ const styles = stylex.create({
 // token plus one text line for each extra line the value uses: 28/32/36 for
 // one line, 48/52/56 for two with the default tokens, where the token and a
 // text line are both multiples of 4 and the trigger lines up with the Buttons
-// and inputs beside it. No prop picks the height — the content does.
-//
-// The line box is `--spacing-5`, floored at the 20px clear control and 1rem
-// icons. When that row would not fit inside the size token's borders, it is
-// capped at what the token holds, so a spacing scale taller than the token
-// cannot push a one-line trigger past it. The cap never goes below 1.5em of
-// the trigger's own font — the type scale's loosest target leading, a
-// conservative bound above a label's glyph extent — so label text too large
-// for the token keeps room rather than being clipped. Line box and padding
-// read the same value; nothing changes wherever the row already fit. Ghost and
-// grouped triggers keep the uncapped line box. `renderValue` content inherits
-// this row like the built-in label; content that sets a larger font should set
-// its own line height, as it must at any spacing scale.
-// Keep these calculations inline: a consumer's Babel preset can lower a
-// module-scope helper to a function expression before StyleX evaluates this
-// object, and StyleX cannot constant-evaluate that transformed helper.
+// and inputs beside it. No prop picks the height — the content does. The line
+// box and padding are `selectorTriggerLineBoxStyles` in Field/inputStyles,
+// shared with MultiSelector. `renderValue` content inherits this row like the
+// built-in label. Content that sets a larger font must set its own line
+// height, at any spacing scale.
 
 const sizeStyles = stylex.create({
   sm: {
     minHeight: sizeVars['--size-element-sm'],
-    lineHeight: `max(min(${spacingVars['--spacing-5']}, max(${sizeVars['--size-element-sm']} - 2 * ${borderVars['--border-width']}, 1.5em)), 20px, 1rem)`,
-    paddingBlock: `calc((${sizeVars['--size-element-sm']} - max(min(${spacingVars['--spacing-5']}, max(${sizeVars['--size-element-sm']} - 2 * ${borderVars['--border-width']}, 1.5em)), 20px, 1rem) - 2 * ${borderVars['--border-width']}) / 2)`,
   },
   md: {
     minHeight: sizeVars['--size-element-md'],
-    lineHeight: `max(min(${spacingVars['--spacing-5']}, max(${sizeVars['--size-element-md']} - 2 * ${borderVars['--border-width']}, 1.5em)), 20px, 1rem)`,
-    paddingBlock: `calc((${sizeVars['--size-element-md']} - max(min(${spacingVars['--spacing-5']}, max(${sizeVars['--size-element-md']} - 2 * ${borderVars['--border-width']}, 1.5em)), 20px, 1rem) - 2 * ${borderVars['--border-width']}) / 2)`,
   },
   lg: {
     minHeight: sizeVars['--size-element-lg'],
-    lineHeight: `max(min(${spacingVars['--spacing-5']}, max(${sizeVars['--size-element-lg']} - 2 * ${borderVars['--border-width']}, 1.5em)), 20px, 1rem)`,
-    paddingBlock: `calc((${sizeVars['--size-element-lg']} - max(min(${spacingVars['--spacing-5']}, max(${sizeVars['--size-element-lg']} - 2 * ${borderVars['--border-width']}, 1.5em)), 20px, 1rem) - 2 * ${borderVars['--border-width']}) / 2)`,
   },
 });
 
@@ -782,7 +793,7 @@ interface SelectorPropsBase<
 
   /**
    * Placeholder text when no value is selected.
-   * @default 'Select...'
+   * @default 'Select…'
    */
   placeholder?: string;
 
@@ -886,7 +897,7 @@ interface SelectorPropsBase<
 
   /**
    * Placeholder text for the search input.
-   * @default 'Search...'
+   * @default 'Search…'
    */
   searchPlaceholder?: string;
 
@@ -1052,9 +1063,12 @@ const SelectorOptionRow = memo(function SelectorOptionRow({
     </span>
   );
 
+  // An option is the control, so a dot in it takes no focus stop of its own.
   const optionContent = (
     <span {...stylex.props(styles.itemContent)}>
-      {renderOption ? renderOption(item) : <DefaultOption option={item} />}
+      <InteractiveHostContext value={true}>
+        {renderOption ? renderOption(item) : <DefaultOption option={item} />}
+      </InteractiveHostContext>
     </span>
   );
 
@@ -1328,8 +1342,7 @@ export function Selector<T extends SelectorOptionType>(
   const [, startTransition] = useTransition();
   const [optimisticValue, setOptimisticValue] = useOptimistic(normalizedValue);
   const isBusy = isLoading || optimisticValue !== normalizedValue;
-  // The busy Spinner is decorative; this control announces its busy start
-  // (spec:AST-086 FR8).
+  // The busy Spinner is decorative; this control announces its busy start.
   useBusyAnnouncement(isBusy, t('@astryx.spinner.loading'), triggerRef);
   const announce = useAnnounce();
 
@@ -1386,10 +1399,9 @@ export function Selector<T extends SelectorOptionType>(
     [selectableEntries],
   );
 
-  // `action` is declared on the shared option type for `MultiSelector`;
-  // this listbox has not adopted it, so it renders the option without the
-  // control and says so (spec:AST-058 FR9) rather than nesting a control in
-  // an option.
+  // `action` is declared on the shared option type for `MultiSelector`; this
+  // listbox has not adopted it, so it renders the option without the control
+  // and says so rather than nesting a control in an option.
   useEffect(() => {
     if (selectableItems.some(item => item.action != null)) {
       warnOnce(
@@ -1549,12 +1561,11 @@ export function Selector<T extends SelectorOptionType>(
     [announceSearchResults],
   );
 
-  // The panel shows its empty message as content, and this region announces
-  // it, so the region has to say what the panel says. Both
-  // `emptyText` and `emptySearchText` take a ReactNode, so the words are read
-  // off the rendered element rather than guessed from the prop: a caller who
-  // puts a link in the dead end is announced their link, not a default
-  // (`spec:AST-056` AR1).
+  // The panel shows its empty message as content, and this region announces it,
+  // so the region has to say what the panel says. Both `emptyText` and
+  // `emptySearchText` take a ReactNode, so the words are read off the rendered
+  // element rather than guessed from the prop: a caller who puts a link in the
+  // dead end is announced their link, not a default.
   //
   // Watching the rendered STATE rather than the keystroke also covers the
   // case the old keystroke-time announcement could not: a fetch that lands
@@ -1677,36 +1688,28 @@ export function Selector<T extends SelectorOptionType>(
 
   // Only after keyboard input does the active option draw the focus ring; a
   // pointer highlight keeps the fill alone, as a focused menu row does.
-  // Modality changes only on a key or a press, so a hover alone still reads
-  // as keyboard. The option the mouse enters therefore draws no ring until a
-  // key moves the highlight again. Entering the option that is already
-  // active, as when a key scrolls it under a still mouse, changes nothing.
-  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
-  const keyDownAfterHover = useCallback(
-    (e: React.KeyboardEvent) => {
-      setHoveredIndex(null);
-      comboboxKeyDown(e);
-    },
-    [comboboxKeyDown],
-  );
   const mouseEnterOption = useCallback(
-    (item: SelectorOptionData, index: number, isActive: boolean) => {
-      if (!isActive) {
-        setHoveredIndex(index);
-      }
-      comboboxItemMouseEnter(item, index);
-    },
+    (item: SelectorOptionData, index: number, _isActive: boolean) =>
+      comboboxItemMouseEnter(item, index),
     [comboboxItemMouseEnter],
+  );
+  const hoveredOptionOf = useCallback(
+    (_item: SelectorOptionData, index: number, isActive: boolean) =>
+      isActive ? null : index,
+    [],
   );
   const {
     isKeyboardHighlight: isHighlightFromKeyboard,
+    hoveredIndex,
+    setHoveredIndex,
     noteHighlightMove,
     onKeyDown,
     onItemMouseEnter,
   } = useKeyboardHighlight(
     triggerModality.readModality,
-    keyDownAfterHover,
+    comboboxKeyDown,
     mouseEnterOption,
+    hoveredOptionOf,
   );
   const onTriggerClick = useCallback(() => {
     comboboxTriggerClick();
@@ -1859,6 +1862,7 @@ export function Selector<T extends SelectorOptionType>(
       typeahead,
       onKeyDown,
       noteHighlightMove,
+      setHoveredIndex,
     ],
   );
 
@@ -2296,7 +2300,7 @@ export function Selector<T extends SelectorOptionType>(
 
   // A disabled trigger stays focusable but, like a natively disabled button,
   // runs no caller event handler other than focus and blur, and a press on it
-  // reaches no handler at all (`spec:AST-085` FR2).
+  // reaches no handler at all.
   const callerProps = withholdCallerHandlers(rest, isDisabled);
   const triggerSharedProps: React.HTMLAttributes<HTMLElement> = {
     ...callerProps,
@@ -2347,6 +2351,7 @@ export function Selector<T extends SelectorOptionType>(
   const selectorContent = (
     <>
       <div
+        {...fieldBoxProps}
         ref={el => {
           anchorRef.current = el;
           popover.triggerRef(el);
@@ -2374,8 +2379,11 @@ export function Selector<T extends SelectorOptionType>(
             inputWrapperStyles.base,
             styles.triggerContainer,
             sizeStyles[size],
+            selectorTriggerLineBoxStyles[size],
             variant === 'ghost' && styles.triggerGhost,
             variant === 'secondary' && styles.triggerSecondary,
+            (variant === 'ghost' || variant === 'secondary') &&
+              selectorTriggerUncappedLineBoxStyles.base,
             variant !== 'input' && interactionOverlayStyles.backgroundImage,
             // Rings for the trigger button only. The clear and status
             // buttons ring themselves.
@@ -2402,10 +2410,14 @@ export function Selector<T extends SelectorOptionType>(
               status &&
               !isDisabled &&
               inputStatusHoverShadowStyles[status.type],
+            variant === 'input' &&
+              status &&
+              inputStatusFocusWithinStyles[status.type],
             // Grouped secondary triggers keep their neutral fill but take the
             // group's row height, connected edge radii, and focus stacking.
             variant !== 'ghost' && inputGroup && groupStyles.inGroup,
             inputGroup && styles.triggerInGroup,
+            inputGroup && selectorTriggerUncappedLineBoxStyles.base,
             controlXstyle,
           ),
           controlClassName,
@@ -2429,7 +2441,9 @@ export function Selector<T extends SelectorOptionType>(
         <button
           {...triggerSharedProps}
           ref={triggerButtonRef}
-          {...focusOwnerProps}
+          // The trigger holds the value: the status field's editor, and the
+          // wrapper's focus owner through the same attribute.
+          {...fieldEditorProps}
           type="button"
           // The read-only trigger stays a combobox even when hasSearch is set:
           // no search input is rendered in that state, and preserving the role
@@ -2456,12 +2470,14 @@ export function Selector<T extends SelectorOptionType>(
               : undefined
           }
           // A disabled trigger keeps its tab stop and says so through
-          // aria-disabled (`spec:AST-085` FR1); the isDisabled guards in
-          // useCombobox block every way of opening it.
+          // aria-disabled; the isDisabled guards in useCombobox block every way
+          // of opening it.
           aria-disabled={isDisabled ? 'true' : undefined}>
-          {valueContent}
+          <InteractiveHostContext value={true}>
+            {valueContent}
+          </InteractiveHostContext>
         </button>
-        {/* A disabled selector submits no value (`spec:AST-085` FR3). */}
+        {/* A disabled selector submits no value. */}
         {htmlName != null && !isDisabled && (
           <input type="hidden" name={htmlName} value={value ?? ''} />
         )}

@@ -1,0 +1,36 @@
+{
+  "description": "The runtime contracts of contracts.json: what the JavaScript runtime the package runs on must provide, declared as a feature table any runtime that hosts the package must match. One row per contract: `name`; `revision` (bumped by the generator when a probe changes the table); `platforms`; `features` (feature \u2192 `required`: the package relies on it; `absent`: the runtime lacks it and the package must not use it; `polyfilled`: the runtime lacks it and the package installs a polyfill a host runtime must reproduce \u2014 one status for every platform, or `{ios, android}` where they differ); `source` (the probe that measured it and the engine's version string). Values come from a measurement, never a belief: the probe's output regenerates the row (`node scripts/generate-contracts.mjs --from-probe <probe output>`), and the row is the declaration contracts.json hashes.",
+  "runtimes": [
+    {
+      "name": "Intl",
+      "revision": 1,
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "source": "test/hermesIntl.ts: on-device probe of the doc site's Release builds, iOS simulator and Android emulator, 2026-11-06, on the React Native 0.88 prebuilt hermes-engine 260318099.0.4 (both platforms); the Intl lane's probe output replaces this row",
+      "features": {
+        "Collator": "required",
+        "DateTimeFormat": "required",
+        "DateTimeFormat.formatRange": "absent",
+        "DateTimeFormat.formatRangeToParts": "absent",
+        "DateTimeFormat.formatToParts": "required",
+        "DisplayNames": "absent",
+        "ListFormat": "absent",
+        "Locale": "absent",
+        "NumberFormat": "required",
+        "NumberFormat.formatRange": "absent",
+        "NumberFormat.formatRangeToParts": "absent",
+        "NumberFormat.formatToParts": {
+          "android": "required",
+          "ios": "absent"
+        },
+        "PluralRules": "absent",
+        "RelativeTimeFormat": "absent",
+        "Segmenter": "absent",
+        "getCanonicalLocales": "required",
+        "supportedValuesOf": "absent"
+      }
+    }
+  ]
+}

@@ -17,7 +17,7 @@
 import {useMemo, type ReactNode, type Ref} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {spacingVars} from '../theme/tokens.stylex';
-import {mergeProps} from '../utils';
+import {mergeProps} from '../utils/mergeProps';
 import type {BaseProps} from '../BaseProps';
 import {
   DropdownMenuRadioGroupContext,

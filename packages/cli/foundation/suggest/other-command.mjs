@@ -486,11 +486,9 @@ export async function findOtherCommand(
       async () => ({
         hooks:
           coreDir && inCore.hook
-            ? (await import('../discovery/hook-discovery.mjs')).getAllHookNames(
-                coreDir,
-                isWantedHook,
-                inCore.hookTops,
-              )
+            ? (
+                await import('../discovery/hook-discovery.mjs')
+              ).getOpenableHookNames(coreDir, isWantedHook, inCore.hookTops)
             : [],
       }),
     ],

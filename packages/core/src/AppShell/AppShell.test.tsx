@@ -270,6 +270,9 @@ describe('AppShell', () => {
   });
 
   it('leaves the URL alone when the skip link is activated, so a hash router stays on its page', async () => {
+    // A link that an earlier test followed changes the URL a task after its
+    // click. Wait for that task, so it does not land during this test.
+    await new Promise(resolve => setTimeout(resolve, 20));
     window.history.replaceState(null, '', '#/orders/46');
     try {
       render(
@@ -1631,6 +1634,8 @@ describe('AppShell main keyboard access', () => {
       }),
     );
     vi.stubGlobal('cancelAnimationFrame', vi.fn());
+    // Main's overflow is measured in a task after the frame paints.
+    vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout']});
     // jsdom does not expand LayoutContent's `overflow` into its longhands.
     const nativeGetComputedStyle = window.getComputedStyle.bind(window);
     vi.spyOn(window, 'getComputedStyle').mockImplementation(
@@ -1650,6 +1655,7 @@ describe('AppShell main keyboard access', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.stubGlobal('ResizeObserver', MockResizeObserver);
   });
@@ -1682,6 +1688,10 @@ describe('AppShell main keyboard access', () => {
     act(() => {
       const pending = frames.splice(0);
       pending.forEach(callback => callback(performance.now()));
+    });
+    // The frame paints, then the measurement runs.
+    act(() => {
+      vi.runOnlyPendingTimers();
     });
   }
 

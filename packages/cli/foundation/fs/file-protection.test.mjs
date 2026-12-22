@@ -6,6 +6,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import {
   createFileProtectionResolver,
+  describeProtections,
   generatedSource,
   ProtectionSourceError,
 } from './file-protection.mjs';
@@ -261,6 +262,31 @@ describe('hard boundaries and fail-closed parsing', () => {
     }
   });
 
+  it('protects a file whose .hgignore regexp match runs past the time limit', () => {
+    // A pattern with catastrophic backtracking on this path: each extra `a`
+    // doubles the work, so the match never finishes in practice.
+    write('.hgignore', 'syntax: regexp\n^build/\n(a{1,})+$\n');
+    const slow = `${'a'.repeat(40)}!`;
+    write(slow, '');
+    const started = Date.now();
+    const found = declarations(slow);
+    expect(Date.now() - started).toBeLessThan(5000);
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatch(/\.hgignore:3/);
+    expect(found[0]).toContain('(a{1,})+$');
+    expect(found[0]).toMatch(/treated as protected/);
+  });
+
+  it('accepts and matches real .hgignore regexp patterns as before', () => {
+    write('.hgignore', 'syntax: regexp\n^([^/]+/)*dist/\n^build(/.*)?$\n');
+    write('pkg/dist/index.js', '');
+    write('build/out.js', '');
+    write('src/index.js', '');
+    expect(declarations('pkg/dist/index.js')[0]).toMatch(/\.hgignore:2/);
+    expect(declarations('build/out.js')[0]).toMatch(/\.hgignore:3/);
+    expect(declarations('src/index.js')).toEqual([]);
+  });
+
   it('fails before use when a protection source cannot be parsed', () => {
     write('.hgignore', 'syntax: regexp\n[unterminated\n');
     expect(() => createFileProtectionResolver(root)).toThrow(
@@ -300,5 +326,24 @@ describe('the tool a generated mark names', () => {
     expect(generatedSource('// @generated\nexport {};\n', 'theme.ts')).toEqual({
       declaration: expect.any(String),
     });
+  });
+});
+
+describe('describeProtections', () => {
+  it('wraps a declaration that already contains "by" without a second "by"', () => {
+    expect(describeProtections([{declaration: 'excluded by .gitignore'}])).toBe(
+      'protected (excluded by .gitignore)',
+    );
+  });
+
+  it('joins multiple declarations with a semicolon and space', () => {
+    expect(
+      describeProtections([
+        {declaration: 'excluded by .hgignore:2'},
+        {declaration: '@generated in the leading comment block'},
+      ]),
+    ).toBe(
+      'protected (excluded by .hgignore:2; @generated in the leading comment block)',
+    );
   });
 });

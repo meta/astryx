@@ -800,6 +800,43 @@ describe('ContextMenu', () => {
     }
   });
 
+  it("on Android, a held finger opens at the browser's contextmenu, with no timer of its own", () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('navigator', {
+      ...navigator,
+      userAgentData: {platform: 'Android'},
+    });
+    try {
+      render(
+        <ContextMenu items={[{label: 'Item 1'}]} data-testid="ctx">
+          <div>Long-press me</div>
+        </ContextMenu>,
+      );
+      const trigger = screen.getByTestId('ctx');
+      fireEvent.touchStart(trigger, {
+        touches: [{clientX: 20, clientY: 20}],
+      });
+      act(() => {
+        vi.advanceTimersByTime(550);
+      });
+      expect(HTMLElement.prototype.showPopover).not.toHaveBeenCalled();
+      const menuEvent = new MouseEvent('contextmenu', {
+        bubbles: true,
+        cancelable: true,
+        clientX: 20,
+        clientY: 20,
+      });
+      Object.defineProperty(menuEvent, 'pointerType', {value: 'touch'});
+      act(() => {
+        trigger.dispatchEvent(menuEvent);
+      });
+      expect(HTMLElement.prototype.showPopover).toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    }
+  });
+
   it('after a touch open, the first arrow key moves focus without focusVisible: false', async () => {
     const focus = vi.spyOn(HTMLElement.prototype, 'focus');
     vi.useFakeTimers();
@@ -899,8 +936,12 @@ describe('ContextMenu', () => {
     );
 
     expect(source).toMatch(
-      /trigger:[\s\S]*?WebkitTouchCallout: 'none',[\s\S]*?WebkitUserSelect: 'none',[\s\S]*?userSelect: 'none'/,
+      /trigger:[\s\S]*?WebkitUserSelect: 'none',[\s\S]*?userSelect: 'none'/,
     );
+    // The iOS callout stays off, except after a failed sheet hands one long
+    // press to the browser.
+    expect(source).toMatch(/noCallout: \{\s*WebkitTouchCallout: 'none',/);
+    expect(source).toMatch(/!isSheetUnavailable && styles\.noCallout/);
   });
 
   it('cancels the long-press when the finger moves past the threshold', () => {

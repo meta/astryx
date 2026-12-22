@@ -1,8 +1,20 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-import {act, fireEvent, render, screen, within} from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import {beforeEach, describe, expect, it, vi} from 'vitest';
-import {Table, type TableColumn} from '@astryxdesign/core/Table';
+import {
+  Table,
+  type TableColumn,
+  type TablePlugin,
+} from '@astryxdesign/core/Table';
 import {
   useLoadingTablePlugin,
   type LoadingTablePluginConfig,
@@ -23,9 +35,12 @@ const rows: Row[] = [
 
 const columns: TableColumn<Row>[] = [{key: 'name', header: 'Name'}];
 
-type FixtureProps = Partial<LoadingTablePluginConfig> & {data?: Row[]};
+type FixtureProps = Partial<LoadingTablePluginConfig> & {
+  data?: Row[];
+  other?: TablePlugin<Row>;
+};
 
-function Fixture({data = rows, ...config}: FixtureProps) {
+function Fixture({data = rows, other, ...config}: FixtureProps) {
   const plugin = useLoadingTablePlugin<Row>({
     page: 2,
     onPageChange: () => {},
@@ -42,7 +57,7 @@ function Fixture({data = rows, ...config}: FixtureProps) {
       data={data}
       columns={columns}
       idKey="id"
-      plugins={{pagination: plugin}}
+      plugins={other ? {pagination: plugin, other} : {pagination: plugin}}
     />
   );
 }
@@ -51,8 +66,21 @@ function bodyRows() {
   return screen.getAllByRole('row').filter(row => row.closest('tbody') != null);
 }
 
+function isShown(element: Element) {
+  for (let node: Element | null = element; node; node = node.parentElement) {
+    if (getComputedStyle(node).visibility === 'hidden') {
+      return false;
+    }
+  }
+  return true;
+}
+
+// The places beside the controls hold hidden small spinners; this finds the
+// one that shows.
 function spinner() {
-  return screen.queryByRole('progressbar', {hidden: true});
+  return (
+    screen.queryAllByRole('progressbar', {hidden: true}).find(isShown) ?? null
+  );
 }
 
 // The placeholder rows render right after the table, in its scroll wrapper.
@@ -107,6 +135,69 @@ describe('useLoadingTablePlugin', () => {
     expect(spinner()).toBeNull();
   });
 
+  it('sizes each place beside the controls from a hidden small spinner, so they do not move', () => {
+    const {rerender} = render(<Fixture />);
+
+    const anchor = screen.getByRole('navigation').parentElement!;
+    expect(anchor.tagName).toBe('DIV');
+    // Centred controls get a place on each side, so they stay centred.
+    expect(anchor.children).toHaveLength(3);
+    const [before, , after] = [...anchor.children];
+    const rings = [before, after].map(place =>
+      within(place as HTMLElement).getByRole('progressbar', {hidden: true}),
+    );
+    for (const ring of rings) {
+      expect(ring).toHaveAttribute('aria-hidden', 'true');
+      expect(isShown(ring)).toBe(false);
+    }
+    expect(getComputedStyle(after).position).not.toBe('absolute');
+
+    rerender(<Fixture isLoading />);
+
+    // The spinner that sized the place is the one that shows.
+    expect(spinner()).toBe(rings[1]);
+    expect(isShown(rings[0])).toBe(false);
+  });
+
+  it('shows the spinner before end-aligned controls', () => {
+    render(<Fixture isLoading pagination={{align: 'end'}} />);
+
+    const anchor = screen.getByRole('navigation').parentElement!;
+    expect(anchor.children).toHaveLength(2);
+    expect(anchor.firstElementChild?.contains(spinner())).toBe(true);
+  });
+
+  it('reports a page-size pick as the new size only, without a page change', async () => {
+    const user = userEvent.setup();
+    const onPageChange = vi.fn();
+    const onPageSizeChange = vi.fn();
+    render(
+      <Fixture
+        onPageChange={onPageChange}
+        pagination={{pageSizeOptions: [2, 4], onPageSizeChange}}
+      />,
+    );
+
+    await user.click(screen.getByRole('combobox', {name: 'Items per page'}));
+    await user.click(
+      await screen.findByRole('option', {name: '4', hidden: true}),
+    );
+
+    expect(onPageSizeChange.mock.calls).toEqual([[4]]);
+    expect(onPageChange).not.toHaveBeenCalled();
+    // Pagination shows page 1 until its page change settles, so Previous
+    // stays disabled until the table is back on page 2.
+    const previous = screen.getByRole('button', {name: 'Go to previous page'});
+    await waitFor(() => {
+      expect(previous).not.toBeDisabled();
+      expect(previous).not.toHaveAttribute('aria-disabled', 'true');
+    });
+    await act(async () => {
+      fireEvent.click(previous);
+    });
+    expect(onPageChange.mock.calls).toEqual([[1]]);
+  });
+
   it('ignores a page change while a page loads', () => {
     const onPageChange = vi.fn();
     render(<Fixture isLoading onPageChange={onPageChange} />);
@@ -126,7 +217,7 @@ describe('useLoadingTablePlugin', () => {
     expect(document.activeElement).toBe(next);
   });
 
-  it('announces the page that loads once per load, politely', () => {
+  it('announces the page that starts to load, politely, and does not repeat it', () => {
     const {rerender} = render(<Fixture isLoading />);
     rerender(<Fixture isLoading />);
 
@@ -155,6 +246,18 @@ describe('useLoadingTablePlugin', () => {
     expect(placeholderRows()).toHaveLength(0);
 
     rerender(<Fixture data={[]} />);
+
+    expect(placeholderRows()).toHaveLength(0);
+  });
+
+  it('shows no placeholder rows where Table does not admit its loading state', () => {
+    render(
+      <Fixture
+        data={[]}
+        isLoading
+        other={{rowModel: 'detail', transformTable: props => props}}
+      />,
+    );
 
     expect(placeholderRows()).toHaveLength(0);
   });

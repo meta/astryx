@@ -18,7 +18,7 @@ import path from 'node:path';
 import {describe, expect, it} from 'vitest';
 import yaml from 'yaml';
 
-import {ungated} from './ci-pr-gate.mjs';
+import {ungated, withoutReportGate} from './ci-pr-gate.mjs';
 import {isCheckoutRetry} from './lib/checkout-retries.mjs';
 
 const root = path.resolve(import.meta.dirname, '../..');
@@ -34,7 +34,7 @@ const BROAD_ONLY =
   "steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true'";
 // The Build package's contracts skip a Lab-only change too (spec:AST-030
 // FR26); the Node lane runs its scoped share and guards.
-const BROAD_NOT_LAB = `${BROAD_ONLY} && steps.scope.outputs.lab_only != 'true'`;
+const BROAD_NOT_LAB = `${BROAD_ONLY} && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true'`;
 
 // The Build package's test directory: an opt-in test there (one that runs only
 // with an `ASTRYX_*=1` switch) must run in test-build, with its switch set.
@@ -395,11 +395,26 @@ describe('Node-tooling CI routing', () => {
     // No size-base job: Main keeps the merge base's sizes, and build-storybook
     // builds the base only when Main kept no record.
     expect(ci.jobs['size-base']).toBeUndefined();
+    // The contract reuses the Core build the job made in an earlier step: it
+    // builds Core only when that build is missing or older than its sources.
     expect(rootScripts['test:theme-family'].split(' && ')).toEqual([
-      'pnpm -F @astryxdesign/core build',
+      'node scripts/core-build-if-stale.mjs',
       'pnpm -F @astryxdesign/sandbox generate:theme-family',
       'node .github/scripts/theme-family-cascade.js',
     ]);
+    expect(rootScripts['test:theme-family']).not.toMatch(
+      /@astryxdesign\/core build|clean-dist/,
+    );
+    expect(read('scripts/core-build-if-stale.mjs')).toContain(
+      'await ensureCoreBuiltForRun();',
+    );
+    const contractSteps = ci.jobs['node-browser-contracts'].steps.map(
+      each => each.name,
+    );
+    expect(contractSteps.indexOf('Build core package')).toBeGreaterThan(-1);
+    expect(contractSteps.indexOf('Build core package')).toBeLessThan(
+      contractSteps.indexOf('Run the theme-family contract'),
+    );
     const familyCommands = new Map([
       [
         'Install Playwright for theme-family contract',
@@ -476,17 +491,28 @@ describe('Node-tooling CI routing', () => {
       'heavy-ci',
       'release-bump',
       'test-ui',
+      'repo-checks',
       'test-node',
       'node-browser-contracts',
       'swizzle-proof-scope',
       'swizzle-proof',
       'test-build',
       'test-native-swift',
+      'test-react-native',
+      'test-react-native-ios',
+      'test-react-native-android',
       'pr-interaction',
       'pr-interaction-webkit',
       'pr-component-a11y-contracts',
       'a11y-dependent-audits-plan',
       'pr-a11y-dependent-audits',
+      // Read for its visual_blocks and visual_block_reason outputs and its
+      // result when it ends undecided (spec:AST-030 FR12).
+      'pr-visual',
+      'no-new-effects',
+      // A removed or newly required public API needs a [breaking] Changeset; a
+      // skip passes (changeset-coverage.test.mjs).
+      'breaking-changeset',
     ]);
     expect(ci.jobs.build.needs).toEqual([
       'room',
@@ -504,8 +530,8 @@ describe('Node-tooling CI routing', () => {
     // A release-branch pull request is spec-only, but its join still runs to
     // require the release bump's own validation; so does a change only to the
     // recorded Node test times, which the Node leg plan's check gates.
-    expect(testJoin.if).toBe(
-      "steps.scope.outputs.spec_only != 'true' || steps.scope.outputs.release_bump == 'true' || steps.scope.outputs.times_only == 'true'",
+    expect(withoutReportGate(testJoin.if)).toBe(
+      "steps.scope.outputs.spec_only != 'true' || steps.scope.outputs.release_bump == 'true' || steps.scope.outputs.times_only == 'true' || steps.scope.outputs.docs_only == 'true'",
     );
     expect(testJoin.env).toMatchObject({
       RELEASE_BUMP: '${{ steps.scope.outputs.release_bump }}',
@@ -514,6 +540,7 @@ describe('Node-tooling CI routing', () => {
       SPEC_ONLY: '${{ steps.scope.outputs.spec_only }}',
       TOOLING_ONLY: '${{ steps.scope.outputs.tooling_only }}',
       TEST_UI_RESULT: '${{ needs.test-ui.result }}',
+      REPO_CHECKS_RESULT: '${{ needs.repo-checks.result }}',
       TEST_NODE_RESULT: '${{ needs.test-node.result }}',
       NODE_BROWSER_CONTRACTS_RESULT:
         '${{ needs.node-browser-contracts.result }}',
@@ -522,6 +549,10 @@ describe('Node-tooling CI routing', () => {
       SWIZZLE_PROOF_RESULT: '${{ needs.swizzle-proof.result }}',
       TEST_BUILD_RESULT: '${{ needs.test-build.result }}',
       TEST_NATIVE_SWIFT_RESULT: '${{ needs.test-native-swift.result }}',
+      TEST_REACT_NATIVE_RESULT: '${{ needs.test-react-native.result }}',
+      TEST_REACT_NATIVE_IOS_RESULT: '${{ needs.test-react-native-ios.result }}',
+      TEST_REACT_NATIVE_ANDROID_RESULT:
+        '${{ needs.test-react-native-android.result }}',
       PR_INTERACTION_RESULT: '${{ needs.pr-interaction.result }}',
       PR_INTERACTION_WEBKIT_RESULT: '${{ needs.pr-interaction-webkit.result }}',
       PR_COMPONENT_A11Y_CONTRACTS_RESULT:
@@ -690,7 +721,8 @@ describe('Node-tooling CI routing', () => {
     expect(keep.with).toMatchObject({
       name: 'api-surface-main-${{ needs.main-commit.outputs.sha }}',
       path: 'api-surface/',
-      'retention-days': 14,
+      // breaking-changeset reads the latest release's cut commit too.
+      'retention-days': 90,
     });
     const mainNames = main.jobs.typecheck.steps.map(entry => entry.name);
     expect(
@@ -819,10 +851,9 @@ describe('Node-tooling CI routing', () => {
       // them the API changes report the CLI as unknown.
       const {builds} = runBaseBuild({needApi: true, changed});
       expect(builds).toContain('-F @astryxdesign/cli sync:api-types');
-      // A theme still builds only when its own directory changes.
-      expect(builds.includes('-F ./packages/themes/neutral/ build')).toBe(
-        changed.includes('packages/themes/neutral'),
-      );
+      // A theme builds when its own directory or a shared report input
+      // (Core and the CLI among them) changes, as the API report counts it.
+      expect(builds).toContain('-F ./packages/themes/neutral/ build');
     },
   );
 
