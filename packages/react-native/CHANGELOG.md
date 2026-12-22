@@ -6,10 +6,10 @@
   `TopNav` item strip.** Each fade's opacity is derived natively from the scroll offset, so the fades render nothing and
   run no JavaScript while the content scrolls. The fades look as before at rest; near the end (or the start, for the
   strip's start fade) each now thins over its own size instead of popping off. Right to left, the strip's fades sit at
-  the same edges as before on iOS and Android, on React Native's default animated backend and on its C++ Animated
-  backend. `BottomSheet` no longer sets state from its content's scroll events: with the native drag view the
-  content's scroll view has no JavaScript scroll handler, and the drawn (test-only) drag sets its content-at-top flag
-  when a scroll ends. No app change is needed.
+  the same edges as before on iOS and Android with React Native's default animated backend (checked on an iOS
+  Simulator and an Android emulator); the C++ Animated backend's route is covered by tests only. `BottomSheet` no
+  longer sets state from its content's scroll events: with the native drag view the content's scroll view has no
+  JavaScript scroll handler, and the drawn (test-only) drag sets its content-at-top flag when a scroll ends. No app change is needed.
 - **`check:motion-render`**: motion values stay out of render. `check:source` now refuses, in library and platform
   components: an animated value read (`__getValue()`, `_value`) or any `addListener(` in render: a component or hook
   body (a Capitalized function, a `use…` hook, a class's `render()`, an unnamed default export), or a callback that
