@@ -456,7 +456,10 @@ export function RichTextEditorSelectionToolbar({
             heldSelectionRef.current = editor
               .getEditorState()
               .read(() => $getSelection()?.clone() ?? null);
-            target.focus();
+            // A key with Alt held is no keyboard navigation to Chromium's
+            // focus heuristic, so the focus ring is asked for.
+            const options: FocusOptions = {focusVisible: true};
+            target.focus(options);
             event.preventDefault();
             return true;
           },

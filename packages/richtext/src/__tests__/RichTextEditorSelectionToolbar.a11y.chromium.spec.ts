@@ -18,7 +18,12 @@
  */
 
 import AxeBuilder from '@axe-core/playwright';
-import {expect, test, type Locator, type Page} from '@playwright/test';
+import {
+  expect,
+  test,
+  type Locator,
+  type Page,
+} from '@astryxdesign/a11y-spec/playwright';
 import {
   DEFAULT_STORYBOOK_DIR,
   serveStorybook,
@@ -152,7 +157,12 @@ test('the selection toolbar overlays the document beside a selection, and takes 
   // Alt+F10 moves focus in; arrows move along; Escape gives it back with the
   // selection kept.
   await page.keyboard.press('Alt+F10');
-  await expect(toolbar.getByRole('button', {name: 'Bold'})).toBeFocused();
+  const bold = toolbar.getByRole('button', {name: 'Bold'});
+  await expect(bold).toBeFocused();
+  // Focus moved by the keyboard shows the focus indicator.
+  expect(await bold.evaluate(node => node.matches(':focus-visible'))).toBe(
+    true,
+  );
   await page.keyboard.press('ArrowRight');
   await expect(toolbar.getByRole('button', {name: 'Italic'})).toBeFocused();
   await page.keyboard.press('Escape');
