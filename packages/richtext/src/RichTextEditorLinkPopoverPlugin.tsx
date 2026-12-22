@@ -28,6 +28,7 @@ import {
   useRef,
   useState,
   type JSX,
+  type Ref,
 } from 'react';
 import {createPortal} from 'react-dom';
 import {useLexicalComposerContext} from '@lexical/react/LexicalComposerContext';
@@ -41,6 +42,9 @@ import {
   type LexicalEditor,
   type NodeKey,
 } from 'lexical';
+import type {BaseProps} from '@astryxdesign/core';
+import {useMergedRefs} from '@astryxdesign/core/hooks';
+import {mergeProps} from '@astryxdesign/core/utils';
 import {Link} from '@astryxdesign/core/Link';
 import {IconButton} from '@astryxdesign/core/IconButton';
 import {Text} from '@astryxdesign/core/Text';
@@ -314,7 +318,14 @@ function EditLink({
   );
 }
 
-export interface RichTextEditorLinkPopoverPluginProps {
+export interface RichTextEditorLinkPopoverPluginProps extends BaseProps<HTMLDivElement> {
+  /**
+   * Ref to the popover's surface. Base props reach the same element: the
+   * ref, `className`, `style` and `xstyle` after the popover's own styles,
+   * and `data-*`, other `aria-*` attributes and DOM handlers beside them. The
+   * popover keeps its own role and name ("Link", translated).
+   */
+  ref?: Ref<HTMLDivElement>;
   /**
    * Whether a link the popover edits opens in a new tab: `target="_blank"`
    * and `rel="noopener noreferrer"`, as `RichTextEditorToolbar`'s
@@ -370,6 +381,12 @@ function followLinkClicks(
  */
 export function RichTextEditorLinkPopoverPlugin({
   hasNewTabLinks = true,
+  xstyle,
+  className,
+  style,
+  ref,
+  onMouseDown,
+  ...rest
 }: RichTextEditorLinkPopoverPluginProps = {}): JSX.Element | null {
   const [editor] = useLexicalComposerContext();
   const t = useTranslator();
@@ -383,14 +400,12 @@ export function RichTextEditorLinkPopoverPlugin({
   // Focus that leaves the editor and the popover ends the edit, so the form
   // never comes back on its own.
   const endEditing = useCallback(() => setEditing(null), []);
-  const {isFocusWithin, isDragging} = useEditorFocusAndDrag(
-    editor,
-    endEditing,
-  );
+  const {isFocusWithin, isDragging} = useEditorFocusAndDrag(editor, endEditing);
   // Bumped as Lexical attaches a root element, so the portal container is
   // read again. The root itself is never kept in state.
   const [, rerenderForRoot] = useReducer((count: number) => count + 1, 0);
   const popoverRef = useRef<HTMLDivElement>(null);
+  const surfaceRef = useMergedRefs(popoverRef, ref);
   const [place, setPlace] = useState<Place | null>(null);
 
   // The form goes when focus leaves the editor and the popover, or when its
@@ -555,18 +570,25 @@ export function RichTextEditorLinkPopoverPlugin({
   }
   return createPortal(
     <div
-      ref={popoverRef}
+      {...rest}
+      ref={surfaceRef}
       role="group"
       aria-label={t('@astryx.richTextEditor.linkPopover.label')}
-      {...stylex.props(
-        styles.popover,
-        isEditing && styles.editing,
-        place == null
-          ? styles.unplaced
-          : styles.placement(place.top, place.left),
+      {...mergeProps(
+        stylex.props(
+          styles.popover,
+          isEditing && styles.editing,
+          place == null
+            ? styles.unplaced
+            : styles.placement(place.top, place.left),
+          xstyle,
+        ),
+        className,
+        style,
       )}
       // Keeps the editor's focus and selection, except in the field.
       onMouseDown={event => {
+        onMouseDown?.(event);
         if (!(event.target instanceof HTMLInputElement)) {
           event.preventDefault();
         }
