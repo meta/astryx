@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * React Native's animated route, read once from its own feature flag (platform/internal/nativeAnimatedRoute): the
+ * React Native's animated route, read once from its own feature flag (internal/motion/nativeAnimatedRoute): the
  * default (off) under Jest, the flag's value when React's private interface has it, and off when that module is missing.
  */
 const INTERFACE =

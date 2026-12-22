@@ -1,11 +1,11 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * @file src/platform/internal/nativeAnimatedRoute.ts
+ * @file src/internal/motion/nativeAnimatedRoute.ts
  * @input none
  * @output `nativeAnimationsReadFabricEvents()`: whether React Native's C++ Animated backend runs
  *   (`cxxNativeAnimatedEnabled`), read once
- * @position Library-internal. A native event mapping reads a different event on each route: on iOS a scroll view posts
+ * @position Part of the internal motion module (motion.ts re-exports it). A native event mapping reads a different event on each route: on iOS a scroll view posts
  *   its own UIScrollView offset to the legacy native-animated route, and with the C++ backend the mapping reads the
  *   Fabric scroll event, whose offset is converted to the content's left edge right to left (React Native 0.88
  *   RCTScrollViewComponentView). A right-to-left consumer of a mapped horizontal offset (TopNav/internal/useEdgeFades)

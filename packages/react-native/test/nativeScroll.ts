@@ -19,6 +19,8 @@ export interface CapturedScrollMapping {
 }
 
 export interface NativeScrollCapture {
+  /** Native reads (`stopAnimation` with a callback) answer at once with the value's current offset. */
+  readonly reads: number[];
   /** Every scroll mapping attached since the capture started (detached ones included, marked). */
   readonly mappings: CapturedScrollMapping[];
   /** Moves the attached mappings' values to [offset], as a native scroll event would. */
@@ -32,6 +34,19 @@ const hosts = new WeakMap<object, {__nativeTag: number}>();
 /** Records the native scroll mappings attached from now on (call in the test, restore after). */
 export function captureNativeScroll(): NativeScrollCapture {
   const mappings: CapturedScrollMapping[] = [];
+  const reads: number[] = [];
+  const read = jest
+    .spyOn(Animated.Value.prototype, 'stopAnimation')
+    .mockImplementation(function (
+      this: Animated.Value & {__getValue: () => number},
+      callback?: ((value: number) => void) | null,
+    ) {
+      if (callback != null) {
+        const value = this.__getValue();
+        reads.push(value);
+        callback(value);
+      }
+    });
   const host = jest
     .spyOn(
       ScrollView.prototype as unknown as {getNativeScrollRef: () => unknown},
@@ -71,6 +86,7 @@ export function captureNativeScroll(): NativeScrollCapture {
     });
   return {
     mappings,
+    reads,
     scrollTo: offset => {
       for (const mapping of mappings) {
         if (!mapping.isAttached || mapping.eventName !== 'onScroll') {
@@ -85,6 +101,7 @@ export function captureNativeScroll(): NativeScrollCapture {
       }
     },
     restore: () => {
+      read.mockRestore();
       spy.mockRestore();
       host.mockRestore();
     },

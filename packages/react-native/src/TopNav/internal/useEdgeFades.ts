@@ -12,6 +12,8 @@ import React from 'react';
 import {
   animate,
   interpolate,
+  nativeAnimationsReadFabricEvents,
+  stopMotion,
   useDerivedMotion,
   useMotionScroll,
   useMotionStyle,
@@ -23,7 +25,6 @@ import type {
   MotionTransition,
 } from '../../internal/motion/motion';
 import {isIOS} from '../../platform/constants';
-import {nativeAnimationsReadFabricEvents} from '../../platform/internal/nativeAnimatedRoute';
 import {edgeFadeRanges, mapsLeftEdgeOffset} from './edgeFade';
 
 /** One native step (never a JavaScript write). */
@@ -47,9 +48,10 @@ export function useEdgeFades(
 ): EdgeFades {
   // The offset the native mapping sees (internal/edgeFade): right to left, from the content's left edge on Android and
   // with React Native's C++ Animated backend, else logical.
+  const platform = isIOS() ? 'ios' : 'android';
   const fromLeftEdge = mapsLeftEdgeOffset(
     isRTL,
-    isIOS() ? 'ios' : 'android',
+    platform,
     nativeAnimationsReadFabricEvents(),
   );
   const offset = useMotionValue(0);
@@ -79,17 +81,34 @@ export function useEdgeFades(
   const end = useMotionStyle(() => ({opacity: endOpacity}), [endOpacity]);
   // Seen from the left edge, a strip at rest right to left sits at the overflow (the first item at the leading edge),
   // and its scroll event for that can come before the mapping is live (Android opens scrolled to its right end). Once
-  // the overflow is first known, the value takes that resting position in one native step; every later scroll (and the
-  // position kept across a content change) reaches it through the mapping.
-  const rested = React.useRef(false);
+  // the overflow is first known, the value takes that resting position in one native step. Later, when the overflow
+  // changes, Android's scroll view keeps its logical position by scrolling, and that scroll event reaches the mapping.
+  // An iOS scroll view keeps its logical offset and sends no event, so the left-edge offset moves by the overflow's
+  // change without the mapping seeing it: the value takes that change in one native step from its current reading.
+  const placedFor = React.useRef<number | null>(null);
   const restsAtOverflow = fromLeftEdge && overflow > 0;
+  const followsOverflowChange = fromLeftEdge && platform === 'ios';
   React.useLayoutEffect(() => {
-    if (!restsAtOverflow || rested.current) {
+    if (!restsAtOverflow) {
       return;
     }
-    rested.current = true;
-    animate(offset, overflow, JUMP);
-  }, [restsAtOverflow, overflow, offset]);
+    const previous = placedFor.current;
+    placedFor.current = overflow;
+    if (previous === null) {
+      animate(offset, overflow, JUMP);
+      return;
+    }
+    if (!followsOverflowChange || previous === overflow) {
+      return;
+    }
+    stopMotion(offset, current => {
+      const moved = Math.min(
+        overflow,
+        Math.max(0, current + overflow - previous),
+      );
+      animate(offset, moved, JUMP);
+    });
+  }, [restsAtOverflow, followsOverflowChange, overflow, offset]);
   return React.useMemo(
     () => ({
       ref: source.ref,
