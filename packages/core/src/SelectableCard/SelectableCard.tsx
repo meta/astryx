@@ -599,8 +599,6 @@ export function SelectableCard({
   onClick: onClickProp,
   onMouseUp: onMouseUpProp,
   onPointerDown: onPointerDownProp,
-  onPointerEnter: onPointerEnterProp,
-  onPointerLeave: onPointerLeaveProp,
   isDisabled: isDisabledProp = false,
   children,
   renderIndicator,
@@ -811,8 +809,6 @@ export function SelectableCard({
           ? chainEventHandlers(onPointerDown, onPointerDownProp)
           : onPointerDownProp
       }
-      onPointerEnter={onPointerEnterProp}
-      onPointerLeave={onPointerLeaveProp}
       {...props}
       onClickCapture={
         !isDisabled && handleLayerClickCapture

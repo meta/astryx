@@ -247,6 +247,7 @@ export const docsDense = {
     isDisabled: 'disables card; a disabled group disables every member card',
     renderIndicator:
       'draws the start indicator from (props {state, isDisabled}, details {inputType, defaultIndicator}); props spread into RadioIndicator/CheckboxIndicator; default the theme radio/checkbox; () => null for none; wrap in SelectableCardIndicatorState for {isHovered, isFocused, index}',
+    children: 'card content',
     padding: 'inner padding',
     variant: 'background color variant',
     elevation:
