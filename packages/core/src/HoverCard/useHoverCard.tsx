@@ -41,6 +41,7 @@ import {
   radiusVars,
   spacingVars,
 } from '../theme/tokens.stylex';
+import {isDocument, isShadowRoot} from '../utils/nodeType';
 import {themeProps} from '../utils/themeProps';
 
 const styles = stylex.create({
@@ -73,6 +74,28 @@ function ownerDocumentOf(el: HTMLElement | null): Document | null {
     return el.ownerDocument;
   }
   return typeof document === 'undefined' ? null : document;
+}
+
+/**
+ * A card in a shadow root is not in the document's id map, so look in the
+ * trigger's root first. A card rendered outside that root is in the document.
+ */
+function findCard(
+  trigger: HTMLElement | null,
+  layerId: string,
+): HTMLElement | null {
+  const doc = ownerDocumentOf(trigger);
+  const root = trigger?.getRootNode();
+  const scope = isShadowRoot(root) ? root : doc;
+  return scope?.getElementById(layerId) ?? doc?.getElementById(layerId) ?? null;
+}
+
+/** Whether focus is inside the card, read from the card's own root. */
+function hasFocusIn(card: HTMLElement | null): boolean {
+  const root = card?.getRootNode();
+  const active =
+    isShadowRoot(root) || isDocument(root) ? root.activeElement : null;
+  return card?.contains(active) ?? false;
 }
 
 /**
@@ -323,6 +346,22 @@ export function useHoverCard(options: HoverCardOptions = {}): HoverCardReturn {
   // Track when we're dismissing via Escape to prevent re-show on refocus
   const isEscapeDismissingRef = useRef(false);
 
+  // The re-show guard stays armed only if the focus lands. A trigger that
+  // cannot take focus (removed, natively disabled, or hidden) fires no focus
+  // event to clear it.
+  const returnFocusToTrigger = useCallback(() => {
+    const trigger = triggerRef.current;
+    // A removed trigger takes no focus, so the check below clears the guard.
+    if (trigger == null || trigger.ownerDocument.activeElement === trigger) {
+      return;
+    }
+    isEscapeDismissingRef.current = true;
+    trigger.focus();
+    if (trigger.ownerDocument.activeElement !== trigger) {
+      isEscapeDismissingRef.current = false;
+    }
+  }, []);
+
   // Clear all timeouts
   const clearTimeouts = useCallback(() => {
     if (showTimeoutRef.current) {
@@ -476,9 +515,7 @@ export function useHoverCard(options: HoverCardOptions = {}): HoverCardReturn {
       }
       // Check if focus is moving to the hover card content
       const relatedTarget = e.relatedTarget as HTMLElement | null;
-      const popoverElement = ownerDocumentOf(
-        triggerRef.current,
-      )?.getElementById(layerId);
+      const popoverElement = findCard(triggerRef.current, layerId);
 
       if (popoverElement?.contains(relatedTarget)) {
         // Focus moving into hover card, keep it open
@@ -516,7 +553,7 @@ export function useHoverCard(options: HoverCardOptions = {}): HoverCardReturn {
       // an iframe or a Picture-in-Picture window rather than this page.
       getContainer: () => triggerRef.current,
       isPresent: () => {
-        const el = ownerDocumentOf(triggerRef.current)?.getElementById(layerId);
+        const el = findCard(triggerRef.current, layerId);
         if (el == null) {
           return false;
         }
@@ -545,13 +582,10 @@ export function useHoverCard(options: HoverCardOptions = {}): HoverCardReturn {
         // guard unconditionally would swallow their next focus on the trigger,
         // because a focus() on the already-focused trigger fires no focusin to
         // clear it.
-        const doc = ownerDocumentOf(triggerRef.current);
-        const card = doc?.getElementById(layerId);
-        const hadFocus = card?.contains(doc?.activeElement ?? null) ?? false;
+        const hadFocus = hasFocusIn(findCard(triggerRef.current, layerId));
         hide();
         if (hadFocus) {
-          isEscapeDismissingRef.current = true;
-          triggerRef.current?.focus();
+          returnFocusToTrigger();
         }
       },
     },
@@ -652,16 +686,20 @@ export function useHoverCard(options: HoverCardOptions = {}): HoverCardReturn {
       // A consumer closing the card while it holds focus would strand focus on
       // <body>. Arming the re-show guard is what keeps the refocus from
       // reopening the card through `handleFocusIn`, which shows on any focusin.
-      const doc = ownerDocumentOf(triggerRef.current);
-      const card = doc?.getElementById(layerId);
-      const hadFocus = card?.contains(doc?.activeElement ?? null) ?? false;
+      const hadFocus = hasFocusIn(findCard(triggerRef.current, layerId));
       hideLayer();
       if (hadFocus) {
-        isEscapeDismissingRef.current = true;
-        triggerRef.current?.focus();
+        returnFocusToTrigger();
       }
     }
-  }, [isOpen, clearTimeouts, showLayer, hideLayer, layerId]);
+  }, [
+    isOpen,
+    clearTimeouts,
+    showLayer,
+    hideLayer,
+    layerId,
+    returnFocusToTrigger,
+  ]);
 
   // Render function that wraps layer.render with hover card behavior
   const renderHoverCard = useCallback(

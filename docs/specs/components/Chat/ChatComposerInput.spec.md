@@ -28,7 +28,7 @@ architecture:
     architecture:knowledge-contracts,
   ]
 contributing: []
-system_specs: [spec:AST-002, spec:AST-029]
+system_specs: [spec:AST-002, spec:AST-029, spec:AST-056/FR1]
 ---
 
 # ChatComposerInput component contract

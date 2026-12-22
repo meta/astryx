@@ -30,6 +30,10 @@ import {
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {colorVars, typographyVars, typeScaleVars} from '../theme/tokens.stylex';
+import {
+  fieldBoxProps,
+  fieldEditorProps,
+} from '../privateAttributes/focusOwner.stylex';
 import {Field} from '../Field/Field';
 import {InputClearButton} from '../Field/InputClearButton';
 import {
@@ -365,8 +369,8 @@ export function TextInput({
   });
   const t = useComponentTranslator();
   const isEffectivelyRequired = useResolvedRequired({isRequired, isOptional});
-  // A disabled field keeps its tab stop but, like a natively disabled one,
-  // runs no caller event handler other than focus and blur (`spec:AST-085` FR2).
+  // A disabled field keeps its tab stop but, like a natively disabled one, runs
+  // no caller event handler other than focus and blur.
   const fieldProps = withholdCallerHandlers(rest, isDisabled);
   const size = useSize(sizeProp, 'md');
 
@@ -377,14 +381,13 @@ export function TextInput({
   const descriptionID = useId();
   const statusMessageID = useId();
   const inputRef = useRef<HTMLInputElement | null>(null);
-  useMobileKeyboard(inputRef);
   const containerRef = useRef<HTMLDivElement | null>(null);
+  useMobileKeyboard(inputRef, {tapAreaRef: containerRef});
 
   const [, startTransition] = useTransition();
   const [optimisticValue, setOptimisticValue] = useOptimistic(value);
   const isBusy = isLoading || optimisticValue !== value;
-  // The busy Spinner is decorative; this control announces its busy start
-  // (spec:AST-086 FR8).
+  // The busy Spinner is decorative; this control announces its busy start.
   useBusyAnnouncement(isBusy, t('@astryx.spinner.loading'), containerRef);
 
   // Disabled-reason tooltip. The tooltip listeners attach to the input container (which already exists) and
@@ -485,6 +488,7 @@ export function TextInput({
 
   const inputWrapper = (
     <div
+      {...fieldBoxProps}
       ref={el => {
         containerRef.current = el;
         // Anchor + hover/focus listeners for the disabled-message tooltip.
@@ -517,13 +521,13 @@ export function TextInput({
         controlClassName,
         controlStyle,
       )}>
-      {/* The shared presence check decides the slot
-          (`architecture:react-component-runtime` INV16); an icon component
-          counts as present, as any non-empty value does. */}
+      {/* The shared presence check decides the slot; an icon component counts
+          as present, as any non-empty value does. */}
       {isRenderable(startIcon as ReactNode) &&
         renderIconSlot(startIcon, {size: 'sm', color: 'secondary'})}
       {inputGroup && <VisuallyHidden id={inputLabelID}>{label}</VisuallyHidden>}
       <input
+        {...fieldEditorProps}
         {...fieldProps}
         ref={useMergedRefs(ref, inputRef)}
         id={id}
@@ -553,7 +557,7 @@ export function TextInput({
                 // this guard pressing Enter to commit a Japanese/Chinese/Korean
                 // IME conversion would trigger onEnter (submit/save actions)
                 // before the user intends to submit. onKeyDown still receives
-                // the raw event. See utils/ime.ts (#6082).
+                // the raw event. See utils/ime.ts.
                 if (e.key === 'Enter' && !isImeKeyEvent(e.nativeEvent)) {
                   onEnter?.();
                 }
@@ -562,9 +566,9 @@ export function TextInput({
             : undefined
         }
         placeholder={placeholder}
-        // A disabled input keeps its place in the tab order (spec:AST-085):
-        // aria-disabled instead of the native attribute, with readOnly + the
-        // handleChange guard keeping the value from changing.
+        // A disabled input keeps its place in the tab order: aria-disabled
+        // instead of the native attribute, with readOnly + the handleChange
+        // guard keeping the value from changing.
         aria-disabled={isDisabled ? 'true' : undefined}
         readOnly={isReadOnly || isDisabled || undefined}
         autoFocus={hasAutoFocus}

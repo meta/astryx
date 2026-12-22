@@ -15,7 +15,7 @@ verified_by:
     packages/charts/src/ChartAxis.test.tsx,
     apps/storybook/stories/charts/ChartAxis.stories.tsx,
   ]
-modules: []
+modules: [module:ChartAxis/labelFit]
 families: []
 design_specs: []
 architecture:

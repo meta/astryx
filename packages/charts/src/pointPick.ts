@@ -15,7 +15,7 @@
 import {chartsSlot} from './sharedSlot';
 import type {ChartScale, ResolvedPoint, SeriesDef} from './types';
 import {isUtilityMarkType} from './types';
-import {isBandScale, isMissingX, xPixel} from './utils';
+import {isBandScale, isMissingValue, xPixel} from './utils';
 
 /** Where a dot mark paints: inside the chart's SVG, or on the WebGL overlay. */
 export type DotSurface = 'svg' | 'webgl-overlay';
@@ -173,7 +173,7 @@ export function isEligibleDot(
     return false;
   }
   const x = datum[ctx.xKey];
-  if (isMissingX(x)) {
+  if (isMissingValue(x)) {
     return false;
   }
   if (isBandScale(ctx.xScale)) {

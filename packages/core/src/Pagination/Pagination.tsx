@@ -837,8 +837,8 @@ export function Pagination({
                   // A press must not choose a page before release. Sliding off
                   // takes it back. So the press does not focus the dot.
                   onMouseDown={e => e.preventDefault()}
-                  // Disabled dots stay focusable (spec:AST-085 FR1); the page
-                  // only follows focus while enabled (handleDotsFocus).
+                  // Disabled dots stay focusable; the page only follows focus
+                  // while enabled (handleDotsFocus).
                   aria-disabled={isDisabled || undefined}
                   {...mergeProps(
                     themeProps('pagination-dot', {

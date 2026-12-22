@@ -51,10 +51,10 @@ interface UseMultiComboboxOptions {
   hasValue?: boolean;
   listboxId: string;
   /**
-   * Whether the popup is a grid (`spec:AST-058`): rows pair an option cell
-   * with an action cell, the inline-end arrow moves the highlight from the
-   * option to the action and the inline-start arrow back, and Enter on the
-   * action cell activates the caller's control instead of toggling.
+   * Whether the popup is a grid. Its rows pair an option cell with an action
+   * cell. The inline-end arrow moves the highlight from the option to the
+   * action, and the inline-start arrow moves it back. Enter on the action cell
+   * activates the caller's control instead of toggling.
    */
   isGrid?: boolean;
   /** Whether the row at `index` carries an action to move to. */
@@ -112,7 +112,8 @@ registerEnglishFallback(english);
 /**
  * The keyboard-move callback for MultiSelector: on iOS WebKit it announces
  * the active option politely, with its name, `selected` when it is, and its
- * position. iOS VoiceOver ignores `aria-activedescendant`; elsewhere screen
+ * position. In a grid, a move to an option's action cell announces the
+ * action's name, which `getActionName` reads. iOS VoiceOver ignores `aria-activedescendant`; elsewhere screen
  * readers follow it, and an announcement would say each move twice. Remove
  * the announcement once iOS VoiceOver follows `aria-activedescendant`. A new
  * move replaces a name not yet spoken. `items` are the options in list
@@ -127,13 +128,21 @@ export function useMultiSelectorActiveOptionAnnouncement<
 >(
   items: ReadonlyArray<I>,
   isSelected: (item: I) => boolean,
-): (index: number) => void {
+  getActionName?: (index: number) => string | undefined,
+): (index: number, cell?: MultiComboboxCell) => void {
   const t = useComponentTranslator();
   const announce = useAnnounce({hasReplace: true});
   return useCallback(
-    (index: number) => {
+    (index: number, cell: MultiComboboxCell = 'option') => {
       const item = items[index];
       if (item == null || !isIosWebKit()) {
+        return;
+      }
+      if (cell === 'action') {
+        const name = getActionName?.(index);
+        if (name) {
+          announce(name);
+        }
         return;
       }
       announce(
@@ -149,7 +158,7 @@ export function useMultiSelectorActiveOptionAnnouncement<
         ),
       );
     },
-    [announce, items, isSelected, t],
+    [announce, items, isSelected, getActionName, t],
   );
 }
 
@@ -183,9 +192,9 @@ interface UseMultiComboboxInternalResult extends Omit<
 /**
  * `useMultiCombobox` with MultiSelector's held open: an open whose list is not
  * in the document yet. `onKeyboardHighlight` runs after each move of the
- * highlight between options by a key, with the new index, so the caller can
- * announce the active option; a grid's move between a row's cells does not
- * call it. Internal; not exported from the package.
+ * highlight by a key, with the new index, so the caller can announce the
+ * active option; a grid's move between a row's cells passes the cell it
+ * moved to. Internal; not exported from the package.
  */
 export function useMultiComboboxInternal(
   {
@@ -204,12 +213,12 @@ export function useMultiComboboxInternal(
     rowHasAction,
     onActivateAction,
   }: UseMultiComboboxInternalOptions,
-  onKeyboardHighlight?: (index: number) => void,
+  onKeyboardHighlight?: (index: number, cell?: MultiComboboxCell) => void,
 ): UseMultiComboboxInternalResult {
   const [highlightedIndex, setHighlightedIndexState] = useState<number>(-1);
   const [highlightedCell, setHighlightedCell] =
     useState<MultiComboboxCell>('option');
-  // Every move between rows lands on the option cell (spec:AST-058 FR5).
+  // Every move between rows lands on the option cell.
   const setHighlightedIndex = useCallback((index: number) => {
     setHighlightedIndexState(index);
     setHighlightedCell('option');
@@ -303,7 +312,7 @@ export function useMultiComboboxInternal(
   ]);
 
   // The scroll effect lives here, the highlight owner, so the hover/keyboard
-  // split is shared instead of re-implemented in MultiSelector.tsx (#6077). It
+  // split is shared instead of re-implemented in MultiSelector.tsx. It
   // follows the shown list. A held open's options mount later, so the opening
   // option scrolls into view then.
   const {highlightFromHover: highlightOnHover, holdHighlight} =
@@ -321,7 +330,7 @@ export function useMultiComboboxInternal(
       cell: MultiComboboxCell = 'option',
     ) => {
       // The action cell is the caller's control, usable whether or not the
-      // option itself is disabled (spec:AST-058 FR4).
+      // option itself is disabled.
       if (cell === 'action') {
         highlightOnHover(index, () => setHighlightedCell('action'));
         return true;
@@ -368,9 +377,9 @@ export function useMultiComboboxInternal(
       const enabledIndices = getEnabledIndices();
 
       // In a grid the horizontal arrows move between the row's two cells,
-      // following visual direction under RTL (spec:AST-058 FR5). Outside a
-      // grid, or with no row highlighted, they keep their default meaning
-      // (the caret, in a search input).
+      // following visual direction under RTL. Outside a grid, or with no row
+      // highlighted, they keep their default meaning (the caret, in a search
+      // input).
       if (isGrid && isOpen && highlightedIndex >= 0) {
         const isRtl = isRtlElement(e.currentTarget as HTMLElement);
         const inlineEnd = isRtl ? 'ArrowLeft' : 'ArrowRight';
@@ -383,6 +392,7 @@ export function useMultiComboboxInternal(
             e.preventDefault();
             setHighlightedCell('action');
             holdHighlight();
+            onKeyboardHighlight?.(highlightedIndex, 'action');
           }
           return;
         }
@@ -391,6 +401,7 @@ export function useMultiComboboxInternal(
             e.preventDefault();
             setHighlightedCell('option');
             holdHighlight();
+            onKeyboardHighlight?.(highlightedIndex, 'option');
           }
           return;
         }
@@ -440,7 +451,7 @@ export function useMultiComboboxInternal(
           if (isOpen && highlightedIndex >= 0) {
             if (isGrid && highlightedCell === 'action') {
               // The highlight is on the caller's control: fire it, and only
-              // it — the selection does not change (spec:AST-058 FR4).
+              // it — the selection does not change.
               onActivateAction?.(highlightedIndex);
               break;
             }
@@ -527,6 +538,7 @@ export function useMultiComboboxInternal(
       rowHasAction,
       onActivateAction,
       highlightByKey,
+      onKeyboardHighlight,
       onToggle,
       getEnabledIndices,
       findOpeningIndex,

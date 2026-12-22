@@ -3,12 +3,12 @@ schema_version: 4
 template_version: 2
 kind: system-spec
 id: spec:AST-140
-authority: draft
+authority: current
 archive_reason: null
 superseded_by: null
-approved_by: null
-approved_at: null
-phase: proposed
+approved_by: imdreamrunner
+approved_at: 2026-12-11
+phase: accepted
 owners: [imdreamrunner]
 affects_architecture: []
 affects_families: []
@@ -333,10 +333,6 @@ follows the same rules, so they live once, here.
     record names an exception, the binary reports a self-check for it
     through the platform info module, and the piece takes its public path
     when the check fails.
-  - On iOS the core adds no MetricKit subscriber unless the app opts in to it
-    through its capability list (`spec:AST-112/FR3`), as it opts in a
-    capability: an app that did not opt in has no Astryx subscriber, and an
-    app that did has exactly one (DEC-10).
 
   FR9 gap: on iOS, VideoView's full-screen presentation uses React Native's
   `Modal` instead of the presentation host.
@@ -474,7 +470,6 @@ follows the same rules, so they live once, here.
 | FR9      | A source check of the core's iOS code                                                                                                                                                                                                                                                                                                    | each file in the core                                                                                                                                                                                                                                      | A method exchange, set-implementation, or replace-method call on a UIKit or React Native class                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | FR9      | A launch test on iOS of the shared URL cache; a clear on sign-out with requests in flight over React Native's networking and Astryx's own sessions                                                                                                                                                                                       | the default session-configuration provider; an app's own provider with and without the opt-in                                                                                                                                                              | The app's shared URL cache replaced, a response that lands after a clear, or an app's own provider overridden without its opt-in                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | FR11     | The package's check of generated files; native builds on iOS and Android of every class against its seam; source check of each binding; unit tests of the generated type mapping; conformance suites run through the seam                                                                                                                | each native view and module; a spec change; a prop batch; an event with and without a payload; an optional value without a default; a member whose name a platform class already has; a C caller on iOS; a seam reject; a record with every declared field | A stale seam, a class that does not adopt its seam, a binding that reaches a class other than through its seam, an engine type or any name lookup crossing the seam, a prop set out of spec order or unchanged, a missing `didUpdateProps` call, an event without its typed arguments, an optional view scalar that reads null, a generated name without the `Seam` infix, a colliding member name without `Prop` or `Field`, a seam reject that reaches JavaScript as a rejection, a record field its spec does not declare, or a behavior change on adoption |
-| DEC-10   | A launch test on iOS of the subscribers MetricKit holds, in an app built with and without the opt-in                                                                                                                                                                                                                                     | an app that did not opt in; an app that opted in; a second launch step in the same process                                                                                                                                                                 | An Astryx subscriber in an app that did not opt in, none or more than one in an app that did, or an app subscriber removed or replaced                                                                                                                                                                                                                                                                                                                                                                                                                         |
 
 ## Decision log
 
@@ -570,17 +565,6 @@ class, so the class keeps one implementation across engines.
 An app built with these packages passes store review and keeps working across
 OS updates only when its native code uses public API. A record that needs an
 exception names it and the reason, so each one is visible and reviewed.
-
-### DEC-10 — App diagnostics are the app's choice
-
-**Reference:** `spec:AST-140/DEC-10`
-**Decider:** imdreamrunner, 2026-11-19
-
-A library collects no app-level diagnostics the app did not ask for. The core
-adds a MetricKit subscriber only when the app opts in through its capability
-list (`spec:AST-112/FR3`), so an app's diagnostics stay the app's choice, and
-an app that opts in has the core's subscriber beside any subscriber it adds
-itself.
 
 ## Open questions
 

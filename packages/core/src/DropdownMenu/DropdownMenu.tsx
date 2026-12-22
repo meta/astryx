@@ -45,14 +45,13 @@ import React, {
   useState,
   type ReactNode,
 } from 'react';
-import {useCommittedRef, useCommittedRefInto} from '../hooks/useCommittedRef';
+import {useCommittedRefInto} from '../hooks/useCommittedRef';
 import {useDraftState} from '../hooks/useDraftState';
 import {labelledByText, readAccessibleName} from '../utils/accessibleName';
 import * as stylex from '@stylexjs/stylex';
 import {usePopoverInternal} from '../Popover/usePopover';
 import {holdEntranceInput} from '../Layer/holdEntranceInput';
-import {holdInput} from '../Layer/inputHold';
-import {hasPanBegun, noteOutsideDismissal} from '../Layer/outsidePress';
+import {holdMenuTouchOutside} from '../Layer/inputHold';
 import {usePopoverSurfaceMotion} from '../Popover/usePopoverSurfaceMotion';
 import {
   claimPress,
@@ -73,6 +72,7 @@ import {
   MENU_ROW_SELECTOR,
   MENU_BOUNDARY_SELECTOR,
   activateMenuItem,
+  takeMenuActivationKey,
 } from './menuItemRoles';
 import {
   DropdownMenuContext,
@@ -106,6 +106,9 @@ import {
   useAdaptivePresentation,
   type AdaptivePresentation,
 } from '../hooks/useAdaptivePresentation';
+import {matchesMediaQuery} from '../utils/coarsePointer';
+import {useCompactDefinition} from '../utils/touchPresentation';
+import {lazyLoadWhenIdle} from '../utils/lazySurface';
 // Loaded on demand: only the bottom-sheet presentation renders the sheet.
 import {
   MenuBottomSheet,
@@ -144,7 +147,7 @@ registerEnglishFallback(english);
 const MENU_SURFACE_MOTION = {holdUntilFirstFrame: true};
 
 // The menu's own lower cap on the placement axis; the viewport cap underneath
-// it is the layer runtime's (spec:AST-059 FR3).
+// it is the layer runtime's.
 const MENU_BLOCK_CAP = '300px';
 const MENU_MAX_BLOCK_SIZE = `min(${MENU_BLOCK_CAP}, ${layerViewportInset.maxBlockSize})`;
 const MENU_MAX_BLOCK_SIZE_FALLBACK = `min(${MENU_BLOCK_CAP}, ${layerViewportInset.maxBlockSizeFallback})`;
@@ -257,7 +260,7 @@ const styles = stylex.create({
     ),
   },
   // Without a width the menu prefers the trigger's minimum width, clamped by
-  // the runtime's cap because a CSS minimum beats a maximum (spec:AST-059 FR7).
+  // the runtime's cap because a CSS minimum beats a maximum.
   popoverMatchTrigger: {
     minWidth: stylex.firstThatWorks(
       `min(anchor-size(width), ${layerViewportInset.maxInlineSize})`,
@@ -630,12 +633,7 @@ function DropdownMenuBottomSheet({
   // The trigger, where focus returns after the sheet closes, carries the
   // modality tracking for its document.
   const modality = useInteractionModalityTracking();
-  // The caller's `button.ref` rides along with the sheet's own trigger ref.
-  const triggerRef = useMergedRefs<HTMLButtonElement>(
-    buttonRef as React.Ref<HTMLButtonElement>,
-    modality.ref,
-    button.ref,
-  );
+
   const triggerId = useId();
   const sheetId = useId();
   const actionListRef = useRef<HTMLDivElement>(null);
@@ -664,12 +662,42 @@ function DropdownMenuBottomSheet({
     boolean,
     (string | undefined)[]
   >(isOpen, emptyTitles);
-  // The closed sheet renders nothing, so load its rows at rest: the first
-  // open shows the actions at once. The preload's result says whether they
-  // loaded; after a failure the first open loads them.
-  useEffect(() => {
+  // The sheet and its rows load at the trigger's first intent: a mouse or pen
+  // entering it, any pointer down, focus, or an open. On a compact touch
+  // screen they also load once the page has loaded and gone idle. Before
+  // either, nothing of the sheet renders or loads. The rows' preload says
+  // whether they loaded; after a failure the first open loads them.
+  const [hasSheetIntent, setHasSheetIntent] = useState(false);
+  if (isOpen && !hasSheetIntent) {
+    setHasSheetIntent(true);
+  }
+  // React drops a repeated state update, and the loader keeps loaded rows, so
+  // each later intent costs nothing.
+  const startSheetLoad = useCallback(() => {
+    setHasSheetIntent(true);
     void preloadMenuBottomSheetActionList();
   }, []);
+  // The trigger attaches after mount, never in the server or hydrating
+  // render, so the idle load starts from its ref.
+  const compactTouchQuery = useCompactDefinition().coarsePointerQuery;
+  const cancelIdleSheetLoadRef = useRef<(() => void) | null>(null);
+  const startSheetLoadWhenTriggerIdle = useCallback(
+    (trigger: HTMLElement | null) => {
+      cancelIdleSheetLoadRef.current?.();
+      cancelIdleSheetLoadRef.current =
+        trigger != null && matchesMediaQuery(window, compactTouchQuery)
+          ? lazyLoadWhenIdle(startSheetLoad)
+          : null;
+    },
+    [compactTouchQuery, startSheetLoad],
+  );
+  // The caller's `button.ref` rides along with the sheet's own trigger ref.
+  const triggerRef = useMergedRefs<HTMLButtonElement>(
+    buttonRef as React.Ref<HTMLButtonElement>,
+    modality.ref,
+    button.ref,
+    startSheetLoadWhenTriggerIdle,
+  );
   // The control's name is only readable from the DOM once it is rendered.
   const [triggerName, setTriggerName] = useState<string | undefined>(undefined);
   useIsomorphicLayoutEffect(() => {
@@ -806,6 +834,11 @@ function DropdownMenuBottomSheet({
 
   const handleSheetTriggerPointerDown = () => {
     openModalityRef.current = 'pointer';
+    startSheetLoad();
+  };
+  const handleSheetTriggerFocus = () => {
+    onFocusReturnTargetFocus();
+    startSheetLoad();
   };
   const handleSheetTriggerKeyDown = (event: React.KeyboardEvent) => {
     if (
@@ -848,12 +881,29 @@ function DropdownMenuBottomSheet({
   );
   // A stable ref: an inline one re-runs on every render (null, then the element).
   const sheetModalityRef = modality.ref;
+  // A caller's control gets no pointer-enter prop. This listener starts the
+  // sheet's load when a mouse or pen enters it; a touch reports its own
+  // pointer down.
+  const stopSheetHoverRef = useRef<(() => void) | null>(null);
   const sheetTriggerRef = useCallback(
     (el: HTMLElement | null) => {
       buttonRef.current = el;
       sheetModalityRef(el);
+      startSheetLoadWhenTriggerIdle(el);
+      stopSheetHoverRef.current?.();
+      stopSheetHoverRef.current = null;
+      if (el != null) {
+        const startOnPointerEnter = (event: PointerEvent) => {
+          if (event.pointerType !== 'touch') {
+            startSheetLoad();
+          }
+        };
+        el.addEventListener('pointerenter', startOnPointerEnter);
+        stopSheetHoverRef.current = () =>
+          el.removeEventListener('pointerenter', startOnPointerEnter);
+      }
     },
-    [sheetModalityRef],
+    [sheetModalityRef, startSheetLoad, startSheetLoadWhenTriggerIdle],
   );
   return (
     <>
@@ -866,7 +916,7 @@ function DropdownMenuBottomSheet({
           onPointerDown: handleSheetTriggerPointerDown,
           onContextMenu: () => {},
           onKeyDown: handleSheetTriggerKeyDown,
-          onFocus: onFocusReturnTargetFocus,
+          onFocus: handleSheetTriggerFocus,
           'aria-haspopup': 'dialog',
           'aria-expanded': isOpen,
           'aria-controls': sheetId,
@@ -882,6 +932,13 @@ function DropdownMenuBottomSheet({
           ]}
           tooltip={isOpen ? undefined : button.tooltip}
           endContent={resolvedEndContent}
+          onPointerEnter={event => {
+            button.onPointerEnter?.(event);
+            // A touch reports its own pointer down, which starts the load.
+            if (event.pointerType !== 'touch') {
+              startSheetLoad();
+            }
+          }}
           onPointerDown={event => {
             button.onPointerDown?.(event);
             handleSheetTriggerPointerDown();
@@ -892,7 +949,7 @@ function DropdownMenuBottomSheet({
           }}
           onFocus={event => {
             button.onFocus?.(event);
-            onFocusReturnTargetFocus();
+            handleSheetTriggerFocus();
           }}
           onClick={handleSheetTriggerClick}
           aria-haspopup="dialog"
@@ -901,72 +958,76 @@ function DropdownMenuBottomSheet({
         />
       )}
 
-      <MenuBottomSheet
-        isOpen={isOpen}
-        onOpenChange={setOpen}
-        finalFocusRef={buttonRef}
-        label={sheetLabel}>
-        <div
-          ref={actionListRef}
-          id={sheetId}
-          {...rest}
-          {...mergeProps(
-            themeProps('dropdown-menu', {presentation: 'bottom-sheet'}),
-            stylex.props(
-              bottomSheetStyles.content,
-              menuBottomSheetStyles.content,
-              xstyle,
-            ),
-            className,
-            style,
-          )}>
-          {submenuDepth > 0 ? (
-            <div {...stylex.props(bottomSheetStyles.header)}>
-              <Button
-                label={backLabel}
-                variant="ghost"
-                size="sm"
-                icon={
-                  <Icon
-                    icon="chevronLeft"
-                    size="sm"
-                    xstyle={menuDirectionMirror.mirror}
-                  />
-                }
-                isIconOnly
-                onClick={() => {
-                  setSubmenuPath(path => path.slice(0, submenuDepth - 1));
-                  setSubmenuTitles(titles => titles.slice(0, submenuDepth - 1));
-                }}
-              />
-              {viewHeading}
-            </div>
-          ) : (
-            viewHeading
-          )}
-          {isRenderable(header) && (
-            <div {...stylex.props(bottomSheetStyles.region)}>{header}</div>
-          )}
-          <MenuBottomSheetActionList
-            items={currentItems}
-            onSelect={handleSelect}
-            onOpenSubmenu={(item, title) => {
-              const key = {
-                id: item.id,
-                index: rowsOf(currentItems).indexOf(item),
-              };
-              setSubmenuPath(path => [...path.slice(0, submenuDepth), key]);
-              setSubmenuTitles(titles => [
-                ...titles.slice(0, submenuDepth),
-                title,
-              ]);
-            }}
-          />
-          {isRenderable(footer) && (
-            <div {...stylex.props(bottomSheetStyles.region)}>{footer}</div>
-          )}
-        </div>
-      </MenuBottomSheet>
+      {hasSheetIntent ? (
+        <MenuBottomSheet
+          isOpen={isOpen}
+          onOpenChange={setOpen}
+          finalFocusRef={buttonRef}
+          label={sheetLabel}>
+          <div
+            ref={actionListRef}
+            id={sheetId}
+            {...rest}
+            {...mergeProps(
+              themeProps('dropdown-menu', {presentation: 'bottom-sheet'}),
+              stylex.props(
+                bottomSheetStyles.content,
+                menuBottomSheetStyles.content,
+                xstyle,
+              ),
+              className,
+              style,
+            )}>
+            {submenuDepth > 0 ? (
+              <div {...stylex.props(bottomSheetStyles.header)}>
+                <Button
+                  label={backLabel}
+                  variant="ghost"
+                  size="sm"
+                  icon={
+                    <Icon
+                      icon="chevronLeft"
+                      size="sm"
+                      xstyle={menuDirectionMirror.mirror}
+                    />
+                  }
+                  isIconOnly
+                  onClick={() => {
+                    setSubmenuPath(path => path.slice(0, submenuDepth - 1));
+                    setSubmenuTitles(titles =>
+                      titles.slice(0, submenuDepth - 1),
+                    );
+                  }}
+                />
+                {viewHeading}
+              </div>
+            ) : (
+              viewHeading
+            )}
+            {isRenderable(header) && (
+              <div {...stylex.props(bottomSheetStyles.region)}>{header}</div>
+            )}
+            <MenuBottomSheetActionList
+              items={currentItems}
+              onSelect={handleSelect}
+              onOpenSubmenu={(item, title) => {
+                const key = {
+                  id: item.id,
+                  index: rowsOf(currentItems).indexOf(item),
+                };
+                setSubmenuPath(path => [...path.slice(0, submenuDepth), key]);
+                setSubmenuTitles(titles => [
+                  ...titles.slice(0, submenuDepth),
+                  title,
+                ]);
+              }}
+            />
+            {isRenderable(footer) && (
+              <div {...stylex.props(bottomSheetStyles.region)}>{footer}</div>
+            )}
+          </div>
+        </MenuBottomSheet>
+      ) : null}
     </>
   );
 }
@@ -1050,7 +1111,7 @@ function DropdownMenuPopover({
   );
   // Whether the menu element itself took focus from the keyboard. A pointer
   // open focuses it programmatically, and pointer history must not paint the
-  // keyboard ring (architecture:interaction-modality INV1).
+  // keyboard ring.
   const [isMenuKeyboardFocused, setIsMenuKeyboardFocused] = useState(false);
   // The press model is mounted below (it needs the popover); the hide path
   // above it ends the gesture in flight through this ref.
@@ -1059,10 +1120,6 @@ function DropdownMenuPopover({
   // the list ref exists, and its release is kept for the close.
   const holdEntranceRef = useRef<() => void>(() => {});
   const releaseEntranceRef = useRef<(() => void) | null>(null);
-  // The outside hold also starts as the layer shows, and its release is kept
-  // for the close.
-  const holdOutsideRef = useRef<() => void>(() => {});
-  const releaseOutsideRef = useRef<(() => void) | null>(null);
   // The trigger press that asks the menu to open. The show holds the trigger
   // as the invoker through that press; that hold is set below, once the
   // popover exists.
@@ -1077,7 +1134,7 @@ function DropdownMenuPopover({
   // `popover="auto"` element, so the browser's light dismiss of the menu never
   // reaches them: without a sweep they keep their open state and their
   // top-layer entry while the menu is hidden, and re-anchor to the viewport
-  // corner when the menu reopens (#6893). Closing them through the popover
+  // corner when the menu reopens. Closing them through the popover
   // API lets useLayer's toggle handling reset their state. Only flyouts that
   // are actually open are touched: `:popover-open` ships wherever
   // `hidePopover` does (they are one API), and the display fallback keeps its
@@ -1124,6 +1181,19 @@ function DropdownMenuPopover({
   // has returned the surface it presents.
   const presentSurfaceRef = useRef<() => void>(() => {});
 
+  // Defer item focus until the layer has committed open, so focus restore
+  // captures the trigger instead of the first menu item.
+  const shouldFocusOnOpenRef = useRef(false);
+  const focusFrameRef = useRef<number | null>(null);
+  const focusCycleRef = useRef(0);
+  const cancelInitialFocus = useCallback(() => {
+    focusCycleRef.current += 1;
+    if (focusFrameRef.current != null) {
+      cancelAnimationFrame(focusFrameRef.current);
+      focusFrameRef.current = null;
+    }
+  }, []);
+
   // Focus lands somewhere stated when the menu closes. A press outside that
   // landed on a focusable control has already moved focus there; leave it.
   // Otherwise — a row acted, Escape, a press on nothing — focus returns to
@@ -1131,11 +1201,13 @@ function DropdownMenuPopover({
   // keyboard (the modality tracker decides; the suppressed style hides the
   // pointer case, which Safari would otherwise paint after a touch pick).
   const handleLayerHide = useCallback(() => {
+    shouldFocusOnOpenRef.current = false;
+    cancelInitialFocus();
+    openModalityRef.current = 'keyboard';
+    focusLastOnOpenRef.current = false;
     touchOpenRef.current = null;
     releaseEntranceRef.current?.();
     releaseEntranceRef.current = null;
-    releaseOutsideRef.current?.();
-    releaseOutsideRef.current = null;
     // Whatever closed the menu — light dismiss, the dismissal stack, Escape
     // or a controlled close — its flyouts close with it.
     hideOpenFlyouts();
@@ -1149,7 +1221,7 @@ function DropdownMenuPopover({
     if (!isControlled) {
       setInternalIsOpen(false);
     }
-  }, [hideOpenFlyouts, isControlled, onOpenChange]);
+  }, [cancelInitialFocus, hideOpenFlyouts, isControlled, onOpenChange]);
 
   // How returned focus moves. After pointer input the trigger takes focus
   // without a ring. The helper's style reaches only the design system's own
@@ -1165,14 +1237,10 @@ function DropdownMenuPopover({
     [prepareFocusReturn],
   );
 
-  // Defer item focus until the layer has committed open, so focus restore
-  // captures the trigger instead of the first menu item.
-  const shouldFocusOnOpenRef = useRef(false);
-
   // How the next open was initiated. Keyboard (and programmatic) opens focus
   // the first enabled item per the APG menu-button pattern; pointer opens
   // focus the menu container instead, so no item is visually highlighted as
-  // if pre-selected (#4477). Reset to 'keyboard' after every open so
+  // if pre-selected. Reset to 'keyboard' after every open so
   // programmatic controlled opens keep the item-focus behavior.
   const openModalityRef = useRef<'keyboard' | 'pointer'>('keyboard');
   // ArrowUp opens with the LAST enabled row highlighted.
@@ -1187,13 +1255,14 @@ function DropdownMenuPopover({
   // Clears what an open arms. A refused open, or a hide that cancels a
   // pending open, leaves nothing for a later open, such as ArrowUp's last row.
   const disarmOpen = useCallback(() => {
+    cancelInitialFocus();
     notifyClickOnShowRef.current = false;
     pendingControlledOpenRef.current = false;
     openModalityRef.current = 'keyboard';
     shouldFocusOnOpenRef.current = false;
     focusLastOnOpenRef.current = false;
     touchOpenRef.current = null;
-  }, []);
+  }, [cancelInitialFocus]);
 
   // Synchronizes the dialog's name from the custom trigger's DOM, an external
   // system React does not own: the rendered control's accessible name is only
@@ -1206,13 +1275,13 @@ function DropdownMenuPopover({
   }, [renderTrigger, hasRegions, triggerName]);
 
   const handleLayerShow = useCallback(() => {
+    cancelInitialFocus();
     acceptedOpenRef.current = true;
     takePressRef.current();
     holdOpeningPressRef.current();
     presentSurfaceRef.current();
     touchOpenRef.current = null;
     holdEntranceRef.current();
-    holdOutsideRef.current();
     resetFocusReturn();
     if (renderTrigger != null) {
       setTriggerName(readAccessibleName(buttonRef.current));
@@ -1226,7 +1295,14 @@ function DropdownMenuPopover({
     if (!isControlled) {
       setInternalIsOpen(true);
     }
-  }, [isControlled, onClick, onOpenChange, renderTrigger, resetFocusReturn]);
+  }, [
+    cancelInitialFocus,
+    isControlled,
+    onClick,
+    onOpenChange,
+    renderTrigger,
+    resetFocusReturn,
+  ]);
 
   // The menu's name: the dialog around it with a header or footer, and the
   // Back row of a drilled-in view ("Back to <this>"), both read it.
@@ -1248,6 +1324,8 @@ function DropdownMenuPopover({
     hasLightDismiss: true,
     // The menu, not the layer, owns what a touch outside that pans does.
     ownsOutsidePan: true,
+    touchOutsideHold:
+      pressTouchModel === 'uikit' ? holdMenuTouchOutside : undefined,
     hasCloseButton: false,
     hasAutoFocus: false,
     // Without a header or footer the popup's own role="menu" is the exposed
@@ -1329,7 +1407,7 @@ function DropdownMenuPopover({
 
   // Mounting already open (`isMenuOpen` true on the first render) is not an
   // open anyone asked for, so it must not move focus into the menu — that
-  // drops keyboard users mid-page (#5976). The flag is decided once at mount
+  // drops keyboard users mid-page. The flag is decided once at mount
   // rather than per effect run, because the layer may defer the first show
   // until its popover element mounts; it clears once the consumer closes the
   // menu, so every later open follows the modality rules above.
@@ -1372,7 +1450,7 @@ function DropdownMenuPopover({
   // honoring the input modality: keyboard (and programmatic) opens land on
   // the first enabled item per the APG menu-button pattern; pointer opens
   // focus the menu container itself (tabIndex={-1}) so no item is
-  // highlighted as if pre-selected (#4477). Container focus keeps arrows,
+  // highlighted as if pre-selected. Container focus keeps arrows,
   // typeahead, Escape and Tab in the menu's onKeyDown, and is also the
   // fallback when no item is focusable (e.g. all disabled), mirroring the
   // submenu flyout fallback.
@@ -1380,15 +1458,24 @@ function DropdownMenuPopover({
     if (!popover.isOpen || !shouldFocusOnOpenRef.current) {
       return;
     }
-    shouldFocusOnOpenRef.current = false;
-    requestAnimationFrame(() => {
+    const cycle = focusCycleRef.current;
+    focusFrameRef.current = requestAnimationFrame(() => {
+      const list = listRef.current;
+      if (
+        cycle !== focusCycleRef.current ||
+        list == null ||
+        !list.isConnected
+      ) {
+        return;
+      }
+      focusFrameRef.current = null;
+      shouldFocusOnOpenRef.current = false;
       const focusEnd = focusLastOnOpenRef.current ? focusLast : focusFirst;
       focusLastOnOpenRef.current = false;
       const isPointerOpen = openModalityRef.current === 'pointer';
       // A pointer that lit a row before this frame keeps that row's
       // highlight: the row under the pointer stays the focused row.
-      const list = listRef.current;
-      const active = list?.ownerDocument.activeElement;
+      const active = list.ownerDocument.activeElement;
       const isRowLit =
         isPointerOpen &&
         active != null &&
@@ -1399,7 +1486,8 @@ function DropdownMenuPopover({
       }
       openModalityRef.current = 'keyboard';
     });
-  }, [popover.isOpen, focusFirst, focusLast, listRef]);
+    return cancelInitialFocus;
+  }, [popover.isOpen, focusFirst, focusLast, listRef, cancelInitialFocus]);
 
   // Under a finger, where the primary pointer is coarse, a tap or a drag during
   // the entrance reaches nothing, as in UIMenu. Keys and assistive technology
@@ -1422,42 +1510,12 @@ function DropdownMenuPopover({
   // controlled-open layout effect above can show the menu then.
   useCommittedRefInto(holdEntranceRef, holdEntrance);
 
-  // Under the touch presentation, a finger's or pen's tap outside the entered
-  // menu closes it at its lift, as a native menu's does. No control beneath
-  // that acts on a click gets that tap, and a pan still scrolls the page. A
-  // native control that acts on the touch itself, such as a range input, still
-  // can. A press inside a closed shadow root that holds the menu counts as
-  // inside.
-  const closeMenuRef = useCommittedRef(closeMenu);
-  const holdOutside = useCallback(() => {
-    releaseOutsideRef.current?.();
-    const layer =
-      pressTouchModel === 'uikit'
-        ? listRef.current?.closest('[popover]')
-        : null;
-    releaseOutsideRef.current =
-      layer == null
-        ? null
-        : holdInput(layer, {
-            scope: 'outside',
-            owner: buttonRef.current,
-            hasPanBegun,
-            onOutside: () => {
-              noteOutsideDismissal(layer.ownerDocument);
-              closeMenuRef.current();
-            },
-          });
-  }, [listRef, pressTouchModel, closeMenuRef]);
-  useCommittedRefInto(holdOutsideRef, holdOutside);
-
-  // The layer runtime's input holds: an unmount during the entrance, or while
-  // the menu is open, releases them.
+  // The entrance hold: an unmount during the entrance releases it. The
+  // popover releases its own outside hold.
   useEffect(
     () => () => {
       releaseEntranceRef.current?.();
       releaseEntranceRef.current = null;
-      releaseOutsideRef.current?.();
-      releaseOutsideRef.current = null;
     },
     [],
   );
@@ -1500,10 +1558,7 @@ function DropdownMenuPopover({
         return;
       }
       if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        // The key that opened the menu, held down, auto-repeats into the menu
-        // once focus has moved there; a repeat is never an activation.
-        if (e.repeat) {
+        if (!takeMenuActivationKey(e)) {
           return;
         }
         const focused = document.activeElement as HTMLElement | null;
@@ -1811,7 +1866,7 @@ function DropdownMenuPopover({
       // Open with focus still on the trigger — a menu that mounted open, or
       // a pointer open followed by Shift+Tab — has nothing in the tab order
       // to reach its items, so ArrowDown walks in the way a keyboard open
-      // would land (#5976). Enter/Space keep toggling the menu closed, and
+      // would land. Enter/Space keep toggling the menu closed, and
       // once focus is inside, key events go to the menu container instead.
       if (e.key === 'ArrowDown') {
         e.preventDefault();
@@ -1832,7 +1887,7 @@ function DropdownMenuPopover({
     ) : undefined);
 
   // An explicit menuWidth is clamped to the viewport, never to the room
-  // beside the trigger (spec:AST-059 FR2, FR7).
+  // beside the trigger.
   const resolvedMenuWidth = menuWidth
     ? resolveMenuWidth(menuWidth, layerViewportInset.maxInlineSizeFallback)
     : null;
@@ -2016,7 +2071,11 @@ function DropdownMenuPopover({
           }}
           aria-haspopup={hasRegions ? 'dialog' : 'menu'}
           aria-expanded={isOpen}
-          aria-controls={hasRegions ? popover.id : menuId}
+          // A screen reader offers a jump to the named popup. A closed
+          // trigger names none.
+          aria-controls={
+            isOpen ? (hasRegions ? popover.id : menuId) : undefined
+          }
           data-testid={testId}
         />
       )}

@@ -260,6 +260,7 @@ describe('componentRegistry', () => {
       [
         'RichTextEditor',
         'RichTextEditorAutoLinkPlugin',
+        'RichTextEditorTablePlugin',
         'RichTextEditorToolbar',
         'RichTextView',
       ],
