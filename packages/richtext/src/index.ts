@@ -21,6 +21,7 @@
 // `publicSurface.test.ts` holds the runtime list.
 export {RichTextEditor} from './RichTextEditor';
 export type {
+  RichTextEditorPlugins,
   RichTextEditorProps,
   RichTextEditorRef,
   RichTextEditorStatus,
@@ -29,7 +30,7 @@ export type {
 } from './RichTextEditor';
 
 export {RichTextView} from './RichTextView';
-export type {RichTextViewProps} from './RichTextView';
+export type {RichTextViewPlugins, RichTextViewProps} from './RichTextView';
 
 export {
   markdownToEditorStateJSON,
@@ -54,5 +55,8 @@ export {
   NEW_TAB_LINK_ATTRIBUTES,
 } from './RichTextEditorAutoLinkPlugin';
 export type {RichTextEditorAutoLinkPluginProps} from './RichTextEditorAutoLinkPlugin';
+
+export {RichTextEditorTablePlugin} from './RichTextEditorTablePlugin';
+export type {RichTextEditorTablePluginProps} from './RichTextEditorTablePlugin';
 
 export {sanitizeUrl, validateUrl} from './linkUtils';

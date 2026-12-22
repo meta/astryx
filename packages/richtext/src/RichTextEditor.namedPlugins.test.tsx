@@ -1,0 +1,384 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+/**
+ * @file RichTextEditor.namedPlugins.test.tsx
+ * @input RichTextEditor, RichTextView, RichTextEditorTablePlugin, Lexical
+ *   commands, and @lexical/react's HistoryPlugin as a caller-supplied history
+ * @output Tests for named `plugins`: an entry keyed by a built-in plugin
+ *   replaces it, other entries add plugins, and plugin JSX works as before
+ * @position Colocated test for RichTextEditor.tsx and RichTextView.tsx
+ */
+
+import {describe, it, expect} from 'vitest';
+import {render, act, waitFor, screen} from '@testing-library/react';
+import {createRef, type ReactNode} from 'react';
+import {HistoryPlugin} from '@lexical/react/LexicalHistoryPlugin';
+import {useLexicalComposerContext} from '@lexical/react/LexicalComposerContext';
+import {INSERT_UNORDERED_LIST_COMMAND} from '@lexical/list';
+import {TOGGLE_LINK_COMMAND} from '@lexical/link';
+import {
+  $isTableCellNode,
+  INSERT_TABLE_COMMAND,
+  type TableCellNode,
+} from '@lexical/table';
+import {
+  $createTextNode,
+  $getRoot,
+  $isElementNode,
+  CAN_UNDO_COMMAND,
+  COMMAND_PRIORITY_CRITICAL,
+  KEY_TAB_COMMAND,
+  REDO_COMMAND,
+  UNDO_COMMAND,
+  type LexicalCommand,
+  type LexicalEditor,
+  type LexicalNode,
+} from 'lexical';
+import {
+  RichTextEditor,
+  type RichTextEditorProps,
+  type RichTextEditorRef,
+} from './RichTextEditor';
+import {RichTextView, type RichTextViewPlugins} from './RichTextView';
+import {RichTextEditorTablePlugin} from './RichTextEditorTablePlugin';
+import {markdownToEditorStateJSON} from './markdownSerializers';
+
+const START = markdownToEditorStateJSON('Hello\n');
+
+// A caller's own history, a different component from the built-in one.
+function CallerHistory() {
+  return <HistoryPlugin delay={0} />;
+}
+
+async function mount(
+  plugins?: RichTextEditorProps['plugins'],
+): Promise<LexicalEditor> {
+  const ref = createRef<RichTextEditorRef>();
+  render(
+    <RichTextEditor
+      label="Notes"
+      ref={ref}
+      defaultValue={START}
+      plugins={plugins}
+    />,
+  );
+  await waitFor(() => expect(ref.current).not.toBeNull());
+  const editor = ref.current?.getEditor();
+  if (editor == null) {
+    throw new Error('The editor did not mount.');
+  }
+  return editor;
+}
+
+function textOf(editor: LexicalEditor): string {
+  return editor.getEditorState().read(() => $getRoot().getTextContent());
+}
+
+function appendWorld(editor: LexicalEditor): void {
+  act(() => {
+    editor.update(
+      () => {
+        const paragraph = $getRoot().getFirstChild();
+        if (!$isElementNode(paragraph)) {
+          throw new Error('The document has no first paragraph.');
+        }
+        paragraph.append($createTextNode(' world'));
+      },
+      {discrete: true},
+    );
+  });
+}
+
+// Each history that records an edit announces CAN_UNDO_COMMAND, so the count
+// is the number of histories that recorded it.
+function countUndoSteps(editor: LexicalEditor): () => number {
+  let count = 0;
+  editor.registerCommand(
+    CAN_UNDO_COMMAND,
+    canUndo => {
+      if (canUndo) {
+        count += 1;
+      }
+      return false;
+    },
+    COMMAND_PRIORITY_CRITICAL,
+  );
+  return () => count;
+}
+
+function undo(editor: LexicalEditor): boolean {
+  let handled = false;
+  act(() => {
+    handled = editor.dispatchCommand(UNDO_COMMAND, undefined);
+  });
+  return handled;
+}
+
+describe('RichTextEditor undo history', () => {
+  it('undoes and redoes an edit with its built-in history by default', async () => {
+    const editor = await mount();
+    const undoSteps = countUndoSteps(editor);
+
+    appendWorld(editor);
+    expect(undoSteps()).toBe(1);
+    expect(undo(editor)).toBe(true);
+    await waitFor(() => expect(textOf(editor)).toBe('Hello'));
+    act(() => {
+      editor.dispatchCommand(REDO_COMMAND, undefined);
+    });
+    await waitFor(() => expect(textOf(editor)).toBe('Hello world'));
+  });
+
+  it('keeps the built-in history when plugins is JSX', async () => {
+    const editor = await mount(<HistoryPlugin />);
+    const undoSteps = countUndoSteps(editor);
+
+    appendWorld(editor);
+    // JSX plugins render beside the built-in history, as before.
+    expect(undoSteps()).toBe(2);
+  });
+
+  it('lets a history entry replace the built-in history', async () => {
+    const editor = await mount({history: <HistoryPlugin />});
+    const undoSteps = countUndoSteps(editor);
+
+    appendWorld(editor);
+    expect(undoSteps()).toBe(1);
+    expect(undo(editor)).toBe(true);
+    await waitFor(() => expect(textOf(editor)).toBe('Hello'));
+    act(() => {
+      editor.dispatchCommand(REDO_COMMAND, undefined);
+    });
+    await waitFor(() => expect(textOf(editor)).toBe('Hello world'));
+  });
+
+  it('renders other named entries and keeps the built-in history', async () => {
+    const editor = await mount({
+      marker: <span data-testid="named-plugin" />,
+    });
+    const undoSteps = countUndoSteps(editor);
+
+    expect(screen.getByTestId('named-plugin')).toBeTruthy();
+    appendWorld(editor);
+    expect(undoSteps()).toBe(1);
+  });
+
+  it('follows a history entry that is added after mount', async () => {
+    const ref = createRef<RichTextEditorRef>();
+    const view = render(
+      <RichTextEditor label="Notes" ref={ref} defaultValue={START} />,
+    );
+    await waitFor(() => expect(ref.current).not.toBeNull());
+    const editor = ref.current?.getEditor();
+    if (editor == null) {
+      throw new Error('The editor did not mount.');
+    }
+
+    view.rerender(
+      <RichTextEditor
+        label="Notes"
+        ref={ref}
+        defaultValue={START}
+        plugins={{history: <CallerHistory />}}
+      />,
+    );
+    const undoSteps = countUndoSteps(editor);
+    // A history that mounts into a running editor takes its first update as
+    // the starting point, so the second edit is the first undo step.
+    appendWorld(editor);
+    appendWorld(editor);
+    // Only the caller's history records the edit and answers undo.
+    expect(undoSteps()).toBe(1);
+    expect(undo(editor)).toBe(true);
+    await waitFor(() => expect(textOf(editor)).toBe('Hello world'));
+  });
+});
+
+function placeCaret(editor: LexicalEditor, at: 'start' | 'end'): void {
+  act(() => {
+    editor.update(
+      () => {
+        const paragraph = $getRoot().getFirstChild();
+        if ($isElementNode(paragraph)) {
+          if (at === 'start') {
+            paragraph.selectStart();
+          } else {
+            paragraph.selectEnd();
+          }
+        }
+      },
+      {discrete: true},
+    );
+  });
+}
+
+// Whether any handler answers the command; a dispatch with no handler that
+// returns true reports false.
+function isHandled<P>(
+  editor: LexicalEditor,
+  command: LexicalCommand<P>,
+  payload: P,
+): boolean {
+  let handled = false;
+  act(() => {
+    handled = editor.dispatchCommand(command, payload);
+  });
+  return handled;
+}
+
+function $firstCell(): TableCellNode {
+  const stack: LexicalNode[] = [$getRoot()];
+  while (stack.length > 0) {
+    const node = stack.shift();
+    if ($isTableCellNode(node)) {
+      return node;
+    }
+    if ($isElementNode(node)) {
+      stack.push(...node.getChildren());
+    }
+  }
+  throw new Error('The document has no table cell.');
+}
+
+function firstCellColSpan(editor: LexicalEditor): number {
+  return editor.getEditorState().read(() => $firstCell().getColSpan());
+}
+
+function insertTableAndMergeFirstCell(editor: LexicalEditor): void {
+  placeCaret(editor, 'end');
+  act(() => {
+    editor.update(
+      () => {
+        editor.dispatchCommand(INSERT_TABLE_COMMAND, {
+          rows: '2',
+          columns: '2',
+        });
+      },
+      {discrete: true},
+    );
+  });
+  act(() => {
+    editor.update(
+      () => {
+        // A valid merge: the first cell spans both columns of its row.
+        const cell = $firstCell();
+        cell.getNextSibling()?.remove();
+        cell.setColSpan(2);
+      },
+      {discrete: true},
+    );
+  });
+}
+
+describe('RichTextEditor named built-in plugins', () => {
+  it.each([
+    ['list', INSERT_UNORDERED_LIST_COMMAND, undefined],
+    ['link', TOGGLE_LINK_COMMAND, 'https://example.com'],
+    ['table', INSERT_TABLE_COMMAND, {rows: '1', columns: '1'}],
+  ] as const)(
+    'replaces the built-in %s plugin with a named entry',
+    async (key, command, payload) => {
+      const builtIn = await mount();
+      placeCaret(builtIn, 'end');
+      expect(
+        isHandled(builtIn, command as LexicalCommand<unknown>, payload),
+      ).toBe(true);
+
+      const replaced = await mount({[key]: <span data-testid={key} />});
+      placeCaret(replaced, 'end');
+      expect(screen.getByTestId(key)).toBeTruthy();
+      expect(
+        isHandled(replaced, command as LexicalCommand<unknown>, payload),
+      ).toBe(false);
+    },
+  );
+
+  it('replaces the built-in Tab indentation with a tabIndentation entry', async () => {
+    const indentAfterTab = async (
+      plugins?: RichTextEditorProps['plugins'],
+    ): Promise<number> => {
+      const editor = await mount(plugins);
+      placeCaret(editor, 'start');
+      isHandled(
+        editor,
+        KEY_TAB_COMMAND,
+        new KeyboardEvent('keydown', {key: 'Tab'}),
+      );
+      // Tab indents through a command that commits in a later update.
+      await act(async () => {});
+      return editor.getEditorState().read(() => {
+        const paragraph = $getRoot().getFirstChild();
+        return $isElementNode(paragraph) ? paragraph.getIndent() : -1;
+      });
+    };
+
+    expect(await indentAfterTab()).toBe(1);
+    expect(await indentAfterTab({tabIndentation: <span />})).toBe(0);
+  });
+
+  it('splits merged cells with the built-in table plugin', async () => {
+    const editor = await mount();
+    insertTableAndMergeFirstCell(editor);
+    expect(firstCellColSpan(editor)).toBe(1);
+  });
+
+  it('keeps merged cells with RichTextEditorTablePlugin hasCellMerge', async () => {
+    const editor = await mount({
+      table: <RichTextEditorTablePlugin hasCellMerge />,
+    });
+    insertTableAndMergeFirstCell(editor);
+    expect(firstCellColSpan(editor)).toBe(2);
+  });
+});
+
+function CaptureEditor({
+  onEditor,
+}: {
+  onEditor: (editor: LexicalEditor) => void;
+}): ReactNode {
+  const [editor] = useLexicalComposerContext();
+  onEditor(editor);
+  return null;
+}
+
+function insertTableInView(plugins?: RichTextViewPlugins): boolean {
+  const captured: {editor: LexicalEditor | null} = {editor: null};
+  const view = render(
+    <RichTextView
+      value={START}
+      plugins={{
+        ...plugins,
+        capture: <CaptureEditor onEditor={e => (captured.editor = e)} />,
+      }}
+    />,
+  );
+  const editor = captured.editor;
+  if (editor == null) {
+    throw new Error('The view did not mount.');
+  }
+  let handled = false;
+  act(() => {
+    editor.update(
+      () => {
+        $getRoot().getFirstChild()?.selectEnd();
+        handled = editor.dispatchCommand(INSERT_TABLE_COMMAND, {
+          rows: '1',
+          columns: '1',
+        });
+      },
+      {discrete: true},
+    );
+  });
+  view.unmount();
+  return handled;
+}
+
+describe('RichTextView named built-in plugins', () => {
+  it('replaces the built-in table plugin with a table entry', () => {
+    expect(insertTableInView()).toBe(true);
+    expect(insertTableInView({table: <span />})).toBe(false);
+    expect(
+      insertTableInView({table: <RichTextEditorTablePlugin hasCellMerge />}),
+    ).toBe(true);
+  });
+});

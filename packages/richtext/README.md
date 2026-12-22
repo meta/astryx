@@ -38,11 +38,28 @@ RichText is built on [Lexical](https://lexical.dev) and does not hide it:
 `nodes` and `transformers` take Lexical types, `plugins` takes Lexical React
 plugins, and `onChange(editorState, editor)` and the editor ref's
 `getEditorState()` report Lexical types, so you extend the editor with Lexical
-directly. When a plugin you pass brings its own undo history, such as a
-`HistoryPlugin` with its own settings, set `hasHistory={false}` when the
-editor mounts so the editor's built-in history stays out of its way. The value you store is serialized Lexical editor
-state; `markdownToEditorStateJSON` and `editorStateJSONToMarkdown` convert it
-to and from Markdown.
+directly. The value you store is serialized Lexical editor state;
+`markdownToEditorStateJSON` and `editorStateJSONToMarkdown` convert it to and
+from Markdown.
+
+Some plugins are built in. To use your own in place of one, pass `plugins` as
+an object and name the built-in by its key: `history` (undo history), `list`,
+`link`, `table` or `tabIndentation` in `RichTextEditor`, and `table` in
+`RichTextView`. `RichTextEditorTablePlugin` is the built-in table plugin, so
+pass it to change a table setting and keep RichText's table layout:
+
+```tsx
+<RichTextEditor
+  label="Notes"
+  plugins={{
+    history: <HistoryPlugin delay={300} externalHistoryState={historyState} />,
+    table: <RichTextEditorTablePlugin hasCellMerge />,
+    autoLink: <RichTextEditorAutoLinkPlugin />,
+  }}
+/>
+```
+
+Other entries render after the built-in plugins, in the object's key order.
 
 RichText supports one Lexical minor at a time, named by its `lexical` and
 `@lexical/*` peer ranges. Those are **optional** peer dependencies, so your

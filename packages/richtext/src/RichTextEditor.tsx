@@ -10,7 +10,8 @@
  * @output Exports an accessibly labelled RichTextEditor component with a flush
  *   top toolbar slot, configurable editable-surface minimum height, and distinct
  *   read-only and disabled states that follow prop changes, RichTextEditorProps,
- *   RichTextEditorStatus, RichTextEditorStatusType, RichTextEditorSize
+ *   RichTextEditorPlugins, RichTextEditorStatus, RichTextEditorStatusType,
+ *   RichTextEditorSize
  * @position @astryxdesign/richtext implementation; consumed by the package index.ts and
  *   re-exported from @astryxdesign/richtext. Tested by RichTextEditor.test.tsx.
  *
@@ -73,10 +74,11 @@ import {LinkPlugin} from '@lexical/react/LexicalLinkPlugin';
 import {TabIndentationPlugin} from '@lexical/react/LexicalTabIndentationPlugin';
 import {MarkdownShortcutPlugin} from '@lexical/react/LexicalMarkdownShortcutPlugin';
 import {OnChangePlugin} from '@lexical/react/LexicalOnChangePlugin';
-import {TablePlugin} from '@lexical/react/LexicalTablePlugin';
 import {HorizontalRuleExtension} from '@lexical/extension';
 import {TextSemanticsExtension} from './textSemantics';
 import {TableColumnFloorPlugin} from './internal/TableColumnFloorPlugin';
+import {pickBuiltInPlugin, renderAddedPlugins} from './internal/namedPlugins';
+import {RichTextEditorTablePlugin} from './RichTextEditorTablePlugin';
 import {TablePastePlugin} from './internal/TablePastePlugin';
 import {CodeBackspacePlugin} from './internal/CodeBackspacePlugin';
 import {CodeBlockHeaderPlugin} from './internal/CodeBlockHeaderPlugin';
@@ -336,6 +338,21 @@ export interface RichTextEditorRef {
   getEditor: () => LexicalEditor;
 }
 
+/**
+ * Named plugins for `RichTextEditor`. An entry whose key names a built-in
+ * plugin takes that plugin's place: `history` (undo history), `list`, `link`,
+ * `table` (see `RichTextEditorTablePlugin`) and `tabIndentation`. Every other
+ * entry is an extra plugin, rendered after the built-in plugins in the
+ * object's key order.
+ */
+export type RichTextEditorPlugins = Readonly<Record<string, ReactNode>> & {
+  readonly history?: ReactNode;
+  readonly list?: ReactNode;
+  readonly link?: ReactNode;
+  readonly table?: ReactNode;
+  readonly tabIndentation?: ReactNode;
+};
+
 export interface RichTextEditorProps extends Omit<
   BaseProps,
   'onChange' | 'defaultValue'
@@ -445,19 +462,10 @@ export interface RichTextEditorProps extends Omit<
    * Additional Lexical plugins to render inside the composer. Use this to
    * compose extra behaviour (mentions, autolink, etc.) on top of the base
    * editor. Plugins receive the editor via `useLexicalComposerContext()`.
+   * Pass an object of named plugins instead to replace a built-in plugin by
+   * its key (see `RichTextEditorPlugins`).
    */
-  plugins?: ReactNode;
-  /**
-   * Whether the editor keeps its own undo and redo history (Lexical's
-   * `HistoryPlugin`). Turn it off when a plugin passed in `plugins` brings its
-   * own history, such as a `HistoryPlugin` with its own delay or history
-   * state, so that only one history records edits and answers undo and redo.
-   * The toolbar's Undo and Redo follow whichever history dispatches
-   * `CAN_UNDO_COMMAND` and `CAN_REDO_COMMAND`. Read once, when the editor
-   * mounts, as `defaultValue` is.
-   * @default true
-   */
-  hasHistory?: boolean;
+  plugins?: ReactNode | RichTextEditorPlugins;
   /**
    * Whether to enable Markdown shortcut typing (e.g. `# ` for a heading,
    * `- ` for a list). Uses the `transformers` prop (by default the Astryx
@@ -551,6 +559,16 @@ export interface RichTextEditorProps extends Omit<
  * />
  * ```
  */
+// Named entries with these keys replace a built-in plugin instead of adding a
+// plugin. Each key also appears in RichTextEditorPlugins.
+const BUILT_IN_PLUGIN_KEYS: ReadonlySet<string> = new Set([
+  'history',
+  'list',
+  'link',
+  'table',
+  'tabIndentation',
+]);
+
 export const RichTextEditor = function RichTextEditor({
   label,
   isLabelHidden = false,
@@ -571,7 +589,6 @@ export const RichTextEditor = function RichTextEditor({
   nodes,
   toolbar,
   plugins,
-  hasHistory = true,
   hasMarkdownShortcuts = true,
   transformers = DEFAULT_TRANSFORMERS,
   markdownExtensions,
@@ -601,9 +618,6 @@ export const RichTextEditor = function RichTextEditor({
   // Plain-text character count, tracked from inside the composer via
   // CharCountPlugin. Only used when maxLength is set.
   const [charCount, setCharCount] = useState(0);
-  // Read once at mount: removing the built-in history later would leave the
-  // toolbar's Undo enabled with nothing to answer it.
-  const [hasBuiltInHistory] = useState(hasHistory);
 
   // Theme is stable per render; build once.
   const themeRef = useRef<EditorThemeClasses | null>(null);
@@ -756,21 +770,16 @@ export const RichTextEditor = function RichTextEditor({
                 placeholder={null}
                 ErrorBoundary={LexicalErrorBoundary}
               />
-              {hasBuiltInHistory && <HistoryPlugin />}
-              <ListPlugin />
+              {pickBuiltInPlugin(plugins, 'history', <HistoryPlugin />)}
+              {pickBuiltInPlugin(plugins, 'list', <ListPlugin />)}
               <TaskCheckboxPlugin isReadOnly={isReadOnly || isDisabled} />
-              <LinkPlugin />
+              {pickBuiltInPlugin(plugins, 'link', <LinkPlugin />)}
               <DisabledLinkGuardPlugin isDisabled={isDisabled} />
-              {/* Tab keeps its editor meaning inside a table (indent, and
-                  Escape then Tab to leave the editor); arrow keys move
-                  between cells. GFM tables have no merged cells or cell
-                  colors, and a wide table scrolls inside its own wrapper. */}
-              <TablePlugin
-                hasCellMerge={false}
-                hasCellBackgroundColor={false}
-                hasTabHandler={false}
-                hasHorizontalScroll
-              />
+              {pickBuiltInPlugin(
+                plugins,
+                'table',
+                <RichTextEditorTablePlugin />,
+              )}
               <TableColumnFloorPlugin />
               <TablePastePlugin />
               <CodeBlockHeaderPlugin codeLanguages={codeLanguages} />
@@ -789,7 +798,11 @@ export const RichTextEditor = function RichTextEditor({
               {/* In a code block, Tab indents the lines the selection
                   touches instead of inserting a tab character. */}
               <CodeTabPlugin />
-              <TabIndentationPlugin />
+              {pickBuiltInPlugin(
+                plugins,
+                'tabIndentation',
+                <TabIndentationPlugin />,
+              )}
               <TabFocusEscapePlugin />
               <SelectAllScopePlugin />
               <ImageSourceCaretPlugin />
@@ -807,7 +820,7 @@ export const RichTextEditor = function RichTextEditor({
                   ignoreSelectionChange
                 />
               )}
-              {plugins}
+              {renderAddedPlugins(plugins, BUILT_IN_PLUGIN_KEYS)}
               <EditorRefBridge
                 editorRef={ref}
                 editable={editable}
