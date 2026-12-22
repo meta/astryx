@@ -613,8 +613,10 @@ export function CommentThread({
         onUploadImages,
         selectedThreadId:
           isSelected === undefined ? undefined : isSelected ? comment.id : null,
-        onSelectedThreadChange: threadId =>
-          onSelectedChange?.(threadId === comment.id),
+        onSelectedThreadChange:
+          onSelectedChange == null
+            ? undefined
+            : threadId => onSelectedChange(threadId === comment.id),
       }}>
       <CommentThreadView
         comment={comment}

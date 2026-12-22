@@ -6,7 +6,7 @@
  * @input Controlled comments, events, and every CommentList callback
  * @output A working comment list composed from parts: threads with replies,
  *   reactions, edit history, inline comments, a typing line, an emoji picker
- *   in every composer, a non-interrupting unread-reply reveal, an agent's
+ *   in the new-comment and reply composers, a non-interrupting unread-reply reveal, an agent's
  *   reply in progress, a failed comment, activity events, and earlier
  *   comments to load
  * @position Lab CommentList's docsite showcase and copyable CLI block

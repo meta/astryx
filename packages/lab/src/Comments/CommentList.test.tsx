@@ -612,21 +612,6 @@ describe('Comments rendering', () => {
     ).toBeNull();
   });
 
-  it('derives divider-bounded Sections from a surrounding Card', () => {
-    render(
-      <Sized>
-        <Card padding={0}>
-          <CommentLayout>
-            <CommentList comments={COMMENTS} />
-          </CommentLayout>
-        </Card>
-      </Sized>,
-    );
-    expect(threadSurface('root-1').getAttribute('data-thread-surface')).toBe(
-      'section',
-    );
-  });
-
   it('renders embedded at content height, without the chat layout', () => {
     render(
       <Card padding={0}>

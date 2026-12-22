@@ -732,7 +732,7 @@ export function CommentComposer({
   onSubmit,
   placeholder,
   label,
-  isSubmitting = false,
+  isSubmitting,
   error,
   onRetry,
   anchor,
@@ -770,7 +770,7 @@ export function CommentComposer({
         onSubmit={onSubmit ?? (() => {})}
         placeholder={placeholder ?? t('@astryx.commentComposer.placeholder')}
         label={label}
-        isSubmitting={isSubmitting}
+        isSubmitting={isSubmitting ?? false}
         error={error}
         onRetryError={onRetry}
         context={commentContext}
@@ -853,7 +853,7 @@ export function CommentComposer({
                 ? undefined
                 : `reply-${target.comment.id}-${target.focusRequestId}`
             }
-            isSubmitting={scope.isSubmitting}
+            isSubmitting={isSubmitting ?? scope.isSubmitting}
             error={error ?? scope.replyError}
             onRetryError={
               scope.replyError != null
@@ -893,8 +893,8 @@ export function CommentComposer({
         t('@astryx.commentComposer.placeholder')
       }
       label={label}
-      isSubmitting={scope.isSubmitting}
-      error={scope.commentError ?? error}
+      isSubmitting={isSubmitting ?? scope.isSubmitting}
+      error={error ?? scope.commentError}
       onRetryError={
         scope.commentError != null
           ? () => scope.submitComment(scope.commentDraft, commentContext)

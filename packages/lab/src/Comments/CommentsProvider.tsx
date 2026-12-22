@@ -69,7 +69,6 @@ export function CommentsScopeBoundary({
       selectedThreadId,
       onSelectedThreadChange,
       onComposerDraftChange,
-      isSubmitting,
       ...partBehavior
     } = behavior;
     if (
@@ -83,7 +82,6 @@ export function CommentsScopeBoundary({
         'Inside a CommentsProvider the provider owns selection and drafts, so this part ignores its own selectedThreadId, onSelectedThreadChange and onComposerDraftChange.',
       );
     }
-    void isSubmitting;
     const own = definedBehavior(partBehavior);
     return (
       <DialogsContext value={null}>

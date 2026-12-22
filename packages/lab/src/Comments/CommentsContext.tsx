@@ -203,6 +203,7 @@ export type ScopeBehavior = Omit<
     | 'onReopenThread'
     | 'loadVersions'
     | 'onUploadImages'
+    | 'isSubmitting'
   >,
   'mode' | 'reactionOptions' | 'highlightColor' | 'agentCommands'
 > & {
@@ -419,6 +420,7 @@ export function useCommentsController({
     onReopenThread,
     loadVersions,
     onUploadImages,
+    isSubmitting,
   };
   // The scope a part inside the provider sees: the provider's shared state,
   // with the part's own behavior props over the provider's.
@@ -617,7 +619,7 @@ export function useCommentsController({
       history,
       pendingActionIds,
       actionErrors,
-      isSubmitting: isSubmitting || localSubmitPending,
+      isSubmitting: b.isSubmitting === true || localSubmitPending,
       isComposerActionPending: pendingComposerActionCount > 0,
       selectThread,
       changeCommentDraft: (value, context) => {

@@ -303,6 +303,24 @@ describe('a part’s own behavior props inside a provider (AST-145 FR4)', () => 
     expect(providerReact).not.toHaveBeenCalled();
   });
 
+  it('uses a part’s own isSubmitting and a composer’s own error, without a warning', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    render(
+      <CommentsProvider currentUser={VIEWER} onSubmit={vi.fn()}>
+        <CommentThread comment={THREAD} isSubmitting />
+        <CommentComposer error="Own error" />
+      </CommentsProvider>,
+    );
+    expect(screen.queryByRole('button', {name: /^Thread by/})).toBeNull();
+    expect(screen.getByText('Own error')).toBeTruthy();
+    expect(
+      warn.mock.calls.some(([message]) =>
+        String(message).includes('provider owns selection and drafts'),
+      ),
+    ).toBe(false);
+    warn.mockRestore();
+  });
+
   it('keeps the provider’s draft over a composer’s own, and warns', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     render(
