@@ -4,18 +4,13 @@
  * @file src/datePicker/IOSDatePicker.tsx
  * @input The library's native picker host props (NativeDatePickerProps / NativeDateRangePickerProps) and the
  *   AstryxDatePicker host component
- * @output iOS's date pickers:
- *   - a value with `pickerStyle="compact"`: UIDatePicker's compact pill in the field row (system chrome; its own
- *     popover calendar or time wheels), the library's clear button beside it;
- *   - no value, or `inline`/`wheels`: a pill drawn like the compact one (the placeholder, or the value) that opens the
- *     full picker — the inline calendar for dates (a time list for times under `inline`), the wheels for times and
- *     under `wheels` — in a native sheet (the library's BottomSheet, presented by the platform presentation host) with
- *     Cancel leading and Done trailing (HIG R18); Done commits the draft;
- *   - a range: the pill opens a sheet with Starts and Ends rows of compact date pickers (the Calendar app's event
- *     editor pattern; iOS has no range picker), each bounding the other; Done commits both.
+ * @output iOS's date pickers, opened from the Astryx field (`renderField`). One value: a real UIDatePicker in a native
+ *   sheet with Cancel and Done: the inline calendar for dates, the wheels for times and under `wheels`, a time list for
+ *   times under `inline`. A range: Starts and Ends rows of compact pickers. Done commits; Cancel and a dismissal commit
+ *   nothing.
  * @position The DateInput/TimeInput/DateTimeInput/DateRangeInput controls on iOS (hosts/controls.tsx).
- * Feedback: the wheels tick on their own (`system`); the compact pill's calendar and the inline calendar play nothing
- *   (`none`), so the library plays its `select` moment for those.
+ * Feedback: the wheels tick on their own (`system`); the inline calendar and time list play nothing (`none`), so the
+ *   library plays its `select` moment for those.
  */
 import React from 'react';
 import {StyleSheet, View} from 'react-native';
@@ -30,14 +25,11 @@ import type {
 } from '../../../../platform/src/index';
 import {BottomSheet} from '../../../BottomSheet/BottomSheet';
 import {Button} from '../../../Button/Button';
-import {InputClearButton} from '../../../Field/InputClearButton';
-import {Spinner} from '../../../Spinner/Spinner';
 import {Text} from '../../../Text/Text';
-import {useAstryx} from '../../../theme/useAstryx';
 
 type DatePickerView = React.ComponentType<DatePickerViewHostProps>;
 
-/** UIDatePicker's compact pill is 34–36 pt tall; the view is given this until it reports its fitting size. */
+/** UIDatePicker's compact pill is 34–36 pt tall (the range sheet's rows); the view is given this until it reports its fitting size. */
 export const PILL_HEIGHT = 36;
 
 const NATIVE_MODE = {
@@ -47,13 +39,6 @@ const NATIVE_MODE = {
 } as const;
 
 const styles = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'stretch',
-    gap: 8,
-  },
-  pill: {flexGrow: 1, flexShrink: 1, minWidth: 0},
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -101,18 +86,6 @@ function useFittingSize(
   return [size, onPickerSize];
 }
 
-/** The rows of a field in the Astryx sizes, so the pill sits where the bordered box would. */
-function useRowHeight(size: 'sm' | 'md' | 'lg'): number {
-  const a = useAstryx();
-  const element =
-    size === 'sm'
-      ? a.tokens.size.elementSm
-      : size === 'lg'
-        ? a.tokens.size.elementLg
-        : a.tokens.size.elementMd;
-  return Math.max(a.scaled(element), PILL_HEIGHT);
-}
-
 function SheetHeader({
   title,
   cancel,
@@ -139,7 +112,7 @@ function SheetHeader({
   );
 }
 
-/** The style the sheet's picker takes: `compact` (empty value) opens the calendar for dates and the wheels for times. */
+/** The style the sheet's picker takes: `compact` (the default) opens the calendar for dates and the wheels for times. */
 export function sheetStyle(
   mode: NativeDatePickerProps['mode'],
   pickerStyle: NativePickerStyle,
@@ -186,22 +159,12 @@ export function createIOSDatePicker(
       minuteInterval,
       hourCycle,
       pickerStyle,
-      displayValue,
-      placeholder,
       title,
-      size,
-      hasClear,
-      onClear,
       onOpenChange,
       words,
       accessibilityLabel,
-      accessibilityHint,
-      testID,
-      nativeID,
-      style,
+      renderField,
     } = props;
-    const rowHeight = useRowHeight(size);
-    const [pill, onPillSize] = useFittingSize(PILL_HEIGHT);
     const [sheet, onSheetSize] = useFittingSize(
       mode === 'date' || mode === 'dateTime' ? 360 : 216,
     );
@@ -211,7 +174,6 @@ export function createIOSDatePicker(
     // Names and a mode across the bridge (README, "Appearance across the bridge"); `pickerTint`/`colorScheme` stay for
     // older binaries.
     const appearance = useNativeAppearance(props.colorScheme, props.tint);
-    const showsSystemPill = value !== '' && pickerStyle === 'compact';
     const shared = {
       mode: NATIVE_MODE[mode],
       minimumValue: min ?? '',
@@ -235,35 +197,7 @@ export function createIOSDatePicker(
     };
     return (
       <>
-        <View
-          style={[styles.row, {minHeight: rowHeight}, style]}
-          {...(testID !== undefined ? {testID} : null)}
-          {...(nativeID !== undefined ? {nativeID} : null)}>
-          <NativeView
-            {...shared}
-            style={[styles.pill, {height: pill.height, minWidth: pill.width}]}
-            pickerStyle={showsSystemPill ? 'compact' : 'pill'}
-            value={value}
-            pillTitle={displayValue !== '' ? displayValue : placeholder}
-            pillIsPlaceholder={value === ''}
-            pickerAccessibilityLabel={accessibilityLabel}
-            {...(accessibilityHint !== undefined
-              ? {pickerAccessibilityHint: accessibilityHint}
-              : null)}
-            onValueChange={event =>
-              onChange({value: event.nativeEvent.value, feedback: 'none'})
-            }
-            onPillPress={openSheet}
-            onEditingChange={event =>
-              onOpenChange?.({isOpen: event.nativeEvent.isEditing})
-            }
-            onPickerSize={onPillSize}
-          />
-          {props.isLoading ? <Spinner size="sm" shade="subtle" /> : null}
-          {hasClear ? (
-            <InputClearButton label={words.clear} onClick={() => onClear({})} />
-          ) : null}
-        </View>
+        {renderField({open: openSheet, isOpen})}
         <BottomSheet
           label={title}
           isOpen={isOpen}
@@ -321,24 +255,13 @@ export function createIOSDateRangePicker(
       onChange,
       min,
       max,
-      displayValue,
-      placeholder,
       title,
-      size,
-      hasClear,
-      onClear,
       onOpenChange,
       words,
       startLabel,
       endLabel,
-      accessibilityLabel,
-      accessibilityHint,
-      testID,
-      nativeID,
-      style,
+      renderField,
     } = props;
-    const rowHeight = useRowHeight(size);
-    const [pill, onPillSize] = useFittingSize(PILL_HEIGHT);
     const [startSize, onStartSize] = useFittingSize(PILL_HEIGHT);
     const [endSize, onEndSize] = useFittingSize(PILL_HEIGHT);
     const [isOpen, setOpen] = React.useState(false);
@@ -358,29 +281,7 @@ export function createIOSDateRangePicker(
     };
     return (
       <>
-        <View
-          style={[styles.row, {minHeight: rowHeight}, style]}
-          {...(testID !== undefined ? {testID} : null)}
-          {...(nativeID !== undefined ? {nativeID} : null)}>
-          <NativeView
-            {...shared}
-            style={[styles.pill, {height: pill.height, minWidth: pill.width}]}
-            mode="date"
-            pickerStyle="pill"
-            pillTitle={displayValue !== '' ? displayValue : placeholder}
-            pillIsPlaceholder={!hasValue}
-            pickerAccessibilityLabel={accessibilityLabel}
-            {...(accessibilityHint !== undefined
-              ? {pickerAccessibilityHint: accessibilityHint}
-              : null)}
-            onPillPress={openSheet}
-            onPickerSize={onPillSize}
-          />
-          {props.isLoading ? <Spinner size="sm" shade="subtle" /> : null}
-          {hasClear ? (
-            <InputClearButton label={words.clear} onClick={() => onClear({})} />
-          ) : null}
-        </View>
+        {renderField({open: openSheet, isOpen})}
         <BottomSheet
           label={title}
           isOpen={isOpen}

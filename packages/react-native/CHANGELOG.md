@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **On iOS, the native presentation of DateInput, TimeInput, DateTimeInput and DateRangeInput opens from the Astryx
+  field.** The field looks like the other inputs (the bordered box with the glyph and the formatted value, one press
+  target, no text input and no keyboard) and opens a real UIDatePicker in the native sheet with Cancel and Done: the
+  inline calendar for a date or a date and time, the wheels for a time (`pickerStyle` still picks `inline` or
+  `wheels`); a range opens the sheet with its Starts and Ends rows as before. The field shows `format`, the clear
+  button, the spinner and the status as the drawn field does. Before, the field row showed UIDatePicker's compact pill
+  (for a value with `pickerStyle="compact"`) or a pill drawn like it. Done commits, Cancel and a dismissal commit
+  nothing, and focus returns to the field when the sheet closes (on Android too, after the Material dialog). Android's
+  field and dialogs are otherwise unchanged; no prop changed.
 - **On touch, DateInput's Astryx field and DateTimeInput's date open the calendar from a tap anywhere on the field,
   with no virtual keyboard.** The field is one press target (the calendar glyph and the date; role button, named for
   the field, the spoken date as its value, expanded while open, the same day and month adjust actions) that opens the
