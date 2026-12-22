@@ -57,12 +57,26 @@ function createMockMatchMedia(matches: boolean) {
   };
 }
 
-beforeEach(() => {
+async function loadShellFixture() {
+  const {AppShell} = await import('../AppShell/AppShell');
+  const {SideNav} = await import('../SideNav/SideNav');
+  const {SideNavItem} = await import('../SideNav/SideNavItem');
+  return {AppShell, SideNav, SideNavItem};
+}
+
+let shellFixture: Awaited<ReturnType<typeof loadShellFixture>>;
+
+beforeEach(async ({signal}) => {
   vi.resetModules();
   vi.stubGlobal(
     'matchMedia',
     vi.fn().mockReturnValue(createMockMatchMedia(true)),
   );
+  // Finish the cold fixture imports before a test can render. A timed-out
+  // test must not resume from these imports and mount into the next test.
+  const fixture = await loadShellFixture();
+  signal.throwIfAborted();
+  shellFixture = fixture;
 });
 
 afterEach(() => {
@@ -94,9 +108,8 @@ function holdFailingLoad() {
   return {started, fail: () => fail()};
 }
 
-async function renderShell() {
-  const {AppShell} = await import('../AppShell/AppShell');
-  const {SideNav, SideNavItem} = await import('../SideNav');
+function renderShell() {
+  const {AppShell, SideNav, SideNavItem} = shellFixture;
   render(
     <AppShell
       sideNav={
@@ -115,7 +128,7 @@ async function renderShell() {
 
 describe('the AppShell drawer before it has loaded', () => {
   it('shows a drawer another copy of Core loaded, before its own copy loads one', async () => {
-    const {dialog} = await renderShell();
+    const {dialog} = renderShell();
     // A second module graph stands in for a second copy of Core, such as a
     // swizzled SideNav inside the package AppShell.
     vi.resetModules();
@@ -129,8 +142,8 @@ describe('the AppShell drawer before it has loaded', () => {
     expect(dialog()).not.toHaveAttribute('open');
   });
 
-  it('is an empty, closed dialog that the toggle names', async () => {
-    const {toggle, dialog} = await renderShell();
+  it('is an empty, closed dialog that the toggle names', () => {
+    const {toggle, dialog} = renderShell();
     const placeholder = dialog();
     expect(placeholder).not.toHaveAttribute('open');
     expect(placeholder).toBeEmptyDOMElement();
@@ -140,7 +153,7 @@ describe('the AppShell drawer before it has loaded', () => {
   });
 
   it('loads on focus, stays closed, and keeps focus on the toggle', async () => {
-    const {toggle, dialog} = await renderShell();
+    const {toggle, dialog} = renderShell();
     act(() => {
       toggle.focus();
     });
@@ -153,7 +166,7 @@ describe('the AppShell drawer before it has loaded', () => {
   });
 
   it('loads on a mouse hover but not on a touch hover', async () => {
-    const {toggle} = await renderShell();
+    const {toggle} = renderShell();
     fireEvent.pointerEnter(toggle, {pointerType: 'touch'});
     await act(async () => {
       await Promise.resolve();
@@ -166,7 +179,7 @@ describe('the AppShell drawer before it has loaded', () => {
   });
 
   it('opens once it has mounted when an open came before the load', async () => {
-    const {toggle, dialog} = await renderShell();
+    const {toggle, dialog} = renderShell();
     // A press with no hover or focus first: the open waits for the load.
     fireEvent.click(toggle);
     expect(dialog()).not.toHaveAttribute('open');
@@ -180,8 +193,7 @@ describe('the AppShell drawer before it has loaded', () => {
   it('reports a failed load once when the handler changes while it loads', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     const load = holdFailingLoad();
-    const {AppShell} = await import('../AppShell/AppShell');
-    const {SideNav, SideNavItem} = await import('../SideNav');
+    const {AppShell, SideNav, SideNavItem} = shellFixture;
     const onOpenChange = vi.fn();
     function Shell({isOpen}: {isOpen: boolean}) {
       return (
@@ -219,8 +231,7 @@ describe('the AppShell drawer before it has loaded', () => {
   it('does not close a drawer that closed before its load failed', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     const load = holdFailingLoad();
-    const {AppShell} = await import('../AppShell/AppShell');
-    const {SideNav, SideNavItem} = await import('../SideNav');
+    const {AppShell, SideNav, SideNavItem} = shellFixture;
     const onOpenChange = vi.fn();
     function Shell({isOpen}: {isOpen: boolean}) {
       return (
@@ -250,7 +261,7 @@ describe('the AppShell drawer before it has loaded', () => {
     vi.doMock('./MobileNav', () => {
       throw new Error('offline');
     });
-    const {toggle, dialog} = await renderShell();
+    const {toggle, dialog} = renderShell();
     fireEvent.click(toggle);
     await waitFor(() => {
       expect(toggle).toHaveAttribute('aria-expanded', 'false');
