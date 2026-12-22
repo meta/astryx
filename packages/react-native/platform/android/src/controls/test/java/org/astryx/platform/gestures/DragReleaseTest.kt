@@ -63,4 +63,13 @@ class DragReleaseTest {
       previous = y
     }
   }
+
+  @Test
+  fun theNearestDetentBreaksAnExactTieTowardTheHigherIndexWhenAsked() {
+    assertEquals(0, DragRelease.nearestIndex(10.0, doubleArrayOf(0.0, 20.0), false))
+    assertEquals(1, DragRelease.nearestIndex(10.0, doubleArrayOf(0.0, 20.0), true))
+    assertEquals(0, DragRelease.nearestIndex(9.99, doubleArrayOf(0.0, 20.0), true))
+    assertEquals(2, DragRelease.nearestIndex(150.0, doubleArrayOf(0.0, 100.0, 200.0), true))
+    assertEquals(0, DragRelease.nearestIndex(-10.0, doubleArrayOf(-20.0, 0.0), false))
+  }
 }

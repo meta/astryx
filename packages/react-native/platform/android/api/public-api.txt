@@ -1109,6 +1109,7 @@ fun org.astryx.platform.gestures.AstryxDragSnapManager.setHorizontalDismissBefor
 fun org.astryx.platform.gestures.AstryxDragSnapManager.setMoveDuration  # `@ReactProp` setter React Native finds by reflection on `AstryxDragSnapManager`
 fun org.astryx.platform.gestures.AstryxDragSnapManager.setMoveEasing  # `@ReactProp` setter React Native finds by reflection on `AstryxDragSnapManager`
 fun org.astryx.platform.gestures.AstryxDragSnapManager.setMoveSettles  # `@ReactProp` setter React Native finds by reflection on `AstryxDragSnapManager`
+fun org.astryx.platform.gestures.AstryxDragSnapManager.setNearestTieHigher  # `@ReactProp` setter React Native finds by reflection on `AstryxDragSnapManager`
 fun org.astryx.platform.gestures.AstryxDragSnapManager.setProjectionFactor  # `@ReactProp` setter React Native finds by reflection on `AstryxDragSnapManager`
 fun org.astryx.platform.gestures.AstryxDragSnapManager.setProjectionMinTravel  # `@ReactProp` setter React Native finds by reflection on `AstryxDragSnapManager`
 fun org.astryx.platform.gestures.AstryxDragSnapManager.setReduceMotion  # `@ReactProp` setter React Native finds by reflection on `AstryxDragSnapManager`
@@ -2148,6 +2149,7 @@ var org.astryx.platform.seam.AstryxDragSnapHost.horizontalDismissBefore  # nativ
 var org.astryx.platform.seam.AstryxDragSnapHost.moveDuration  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 var org.astryx.platform.seam.AstryxDragSnapHost.moveEasing  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 var org.astryx.platform.seam.AstryxDragSnapHost.moveSettles  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
+var org.astryx.platform.seam.AstryxDragSnapHost.nearestTieHigher  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 var org.astryx.platform.seam.AstryxDragSnapHost.projectionFactor  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 var org.astryx.platform.seam.AstryxDragSnapHost.projectionMinTravel  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 var org.astryx.platform.seam.AstryxDragSnapHost.reduceMotion  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds

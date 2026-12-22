@@ -266,6 +266,8 @@ typedef struct {
   double _moveDuration;
   double _moveEasing[4];
   BOOL _moveSettles;
+  /** A release exactly between two detents settles on the higher one (else the lower). */
+  BOOL _nearestTieHigher;
   // State.
   BOOL _axisX;
   double _position, _velocity;
@@ -407,6 +409,7 @@ typedef struct {
   _stepFlickMinTravel = next.stepFlickMinTravel;
   _moveDuration = MAX(0.0, next.moveDuration);
   _moveSettles = next.moveSettles;
+  _nearestTieHigher = next.nearestTieHigher;
   if (next.moveEasing.size() == 4) {
     for (int i = 0; i < 4; i++) _moveEasing[i] = next.moveEasing[i];
   } else {
@@ -420,9 +423,14 @@ typedef struct {
 {
   [super finalizeUpdates:updateMask];
   // Rest on `restIndex` (anchored without motion) while idle, and follow detents that moved.
+  NSInteger wanted = MAX(0, MIN((NSInteger)_detents.size() - 1, _restIndexProp));
+  // A timed move of the view's own (not a release's) follows a newer index at once: a quick second toggle retargets it.
+  if (_moving && _timed && !_goalChosen && _dragDriver == nil && wanted != _goalIndex) {
+    [self moveToIndex:wanted chosen:NO];
+    return;
+  }
   if (_dragDriver != nil || _moving) return;
   if (_dismissHold) return;
-  NSInteger wanted = MAX(0, MIN((NSInteger)_detents.size() - 1, _restIndexProp));
   if (!_anchored || wanted != _restIndex || fabs(_position - [self detent:wanted]) > 0.01) {
     // A timed move (moveDuration): an index change while idle and anchored moves there on the curve, as a command does.
     if (_anchored && _moveDuration > 0 && wanted != _restIndex) {
@@ -539,7 +547,7 @@ typedef struct {
   if (!_stepPerFling && _stepFlickVelocity > 0 && fabs(travelled) >= _stepFlickMinTravel && fabs(v) >= _stepFlickVelocity) {
     return AstryxDragStepFlickIndex(at, v > 0 ? 1 : -1, _detents.data(), (long)_detents.size());
   }
-  if (!_stepPerFling) return [self nearestIndex:clamped];
+  if (!_stepPerFling) return AstryxDragNearestIndex(clamped, _detents.data(), (long)_detents.size(), _nearestTieHigher);
   // A sheet (with a projection): settled where UIKit's sheet settles it (AstryxSheetTarget: a short coast before the
   // release reaches the next stop, a longer one past it, as many stops as the judged position covers), not at the drag's
   // own UIScrollView projection with one stop per fling.

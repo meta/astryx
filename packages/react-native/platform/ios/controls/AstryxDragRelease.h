@@ -18,6 +18,20 @@ static inline double AstryxDragDismissVelocity(double pointsPerSecond)
 }
 
 /**
+ * The detent nearest `at` (dragSnap.ts dragSnapNearestIndex); exactly between two, the higher with `tieHigher`, else the
+ * lower. `detents` ascending.
+ */
+static inline long AstryxDragNearestIndex(double at, const double *detents, long count, bool tieHigher)
+{
+  long best = 0;
+  for (long i = 1; i < count; i++) {
+    const double d = std::fabs(detents[i] - at), b = std::fabs(detents[best] - at);
+    if (d < b || (tieHigher && d == b)) best = i;
+  }
+  return best;
+}
+
+/**
  * The step flick's detent (dragSnap.ts dragSnapStepFlickIndex): the first one beyond `at` (by more than half a point)
  * in `direction`, else the end detent that way. `detents` ascending, `count` > 0.
  */

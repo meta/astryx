@@ -85,6 +85,8 @@ public interface AstryxDragSnapHost {
   public var moveEasing: List<Double>
   /** `moveSettles`. Default: false. */
   public var moveSettles: Boolean
+  /** `nearestTieHigher`. Default: false. */
+  public var nearestTieHigher: Boolean
   /** Where the view sends its events; the engine sets it before the first prop. */
   public var eventSink: AstryxDragSnapEvents?
   /** Command `snapTo`. */

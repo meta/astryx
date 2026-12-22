@@ -61,6 +61,11 @@ export interface DragSnapMetrics {
   readonly stepFlickVelocity?: number;
   readonly stepFlickMinTravel?: number;
   /**
+   * Which detent a release exactly between two settles on (without `stepPerFling`): `'lower'` (omitted) or `'higher'`
+   * index. Contract feature `AstryxDragSnap.nearest-tie`; an older binary keeps the lower.
+   */
+  readonly nearestTie?: 'lower' | 'higher';
+  /**
    * How the view moves on its own (a `snapTo`, or `index` changing while idle): `durationMs` on a cubic bezier
    * (`easing`, CSS's four numbers) instead of the settle spring, which still settles a release. Omitted: the spring for
    * `snapTo`, and an idle `index` change anchors without motion. With `isSettle` a release settles on the curve too

@@ -58,4 +58,17 @@
   }
 }
 
+
+- (void)testTheNearestDetentBreaksAnExactTieTowardTheHigherIndexWhenAsked
+{
+  const double two[] = {0, 20};
+  const double three[] = {0, 100, 200};
+  const double mirrored[] = {-20, 0};
+  XCTAssertEqual(AstryxDragNearestIndex(10, two, 2, false), 0);
+  XCTAssertEqual(AstryxDragNearestIndex(10, two, 2, true), 1);
+  XCTAssertEqual(AstryxDragNearestIndex(9.99, two, 2, true), 0);
+  XCTAssertEqual(AstryxDragNearestIndex(150, three, 3, true), 2);
+  XCTAssertEqual(AstryxDragNearestIndex(-10, mirrored, 2, false), 0);
+}
+
 @end

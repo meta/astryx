@@ -35,6 +35,8 @@ internal class AstryxPlatformControlsPackage : BaseReactPackage() {
     // A release fast enough steps to the next detent that way (step-flick); the view's own moves on a timed curve (timed-move).
     AstryxPlatformRegistry.register(AstryxPlatformRegistry.Kind.CONTRACT_FEATURE, ContractFeature("AstryxDragSnap", "step-flick"))
     AstryxPlatformRegistry.register(AstryxPlatformRegistry.Kind.CONTRACT_FEATURE, ContractFeature("AstryxDragSnap", "timed-move"))
+    // A release exactly between two detents can settle on the higher one (nearest-tie).
+    AstryxPlatformRegistry.register(AstryxPlatformRegistry.Kind.CONTRACT_FEATURE, ContractFeature("AstryxDragSnap", "nearest-tie"))
   }
 
   override fun getModule(name: String, reactContext: ReactApplicationContext): NativeModule? =

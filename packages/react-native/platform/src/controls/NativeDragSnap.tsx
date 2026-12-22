@@ -215,6 +215,7 @@ export function createNativeDragSnap(
         moveDuration={metrics.move?.durationMs ?? 0}
         moveEasing={metrics.move ? [...metrics.move.easing] : MOVE_EASING_NONE}
         moveSettles={metrics.move?.isSettle ?? false}
+        nearestTieHigher={metrics.nearestTie === 'higher'}
         // One object per event (principle 9); the spec's `chosen` crosses as `isChosen`.
         onDragStateChange={(event: {nativeEvent: DragStateEvent}) =>
           onDragStateChange?.({

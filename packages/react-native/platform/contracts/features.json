@@ -313,6 +313,9 @@
         },
         "timed-move": {
           "what": "moveDuration / moveEasing: the view's own moves (snapTo, an idle restIndex change) run on a timed cubic-bezier curve instead of the spring or an anchor"
+        },
+        "nearest-tie": {
+          "what": "nearestTieHigher: a release exactly between two detents settles on the higher index instead of the lower (a switch's midpoint turns it on in both directions)"
         }
       },
       "changes": [
@@ -329,6 +332,13 @@
           "adds": [
             "step-flick",
             "timed-move"
+          ]
+        },
+        {
+          "specHash": "sha256:b8851fa5d0a6fab80d9fdee37a17e7940a95b8e46237e8f0aea0409eafafec56",
+          "typesHash": "sha256:595af364388d761c8f2fe04bd7bb7341e0004a9f734bbed384e5245723f1c11f",
+          "adds": [
+            "nearest-tie"
           ]
         }
       ]

@@ -943,6 +943,7 @@
         "moveDuration",
         "moveEasing",
         "moveSettles",
+        "nearestTieHigher",
         "projectionFactor",
         "projectionMinTravel",
         "reduceMotion",
@@ -969,8 +970,8 @@
         "ios": 1
       },
       "spec": "platform/src/specs/controls/AstryxDragSnapNativeComponent.ts",
-      "specHash": "sha256:22cf6bb2ec8d34c51db10020c75908649eb60e41279901ba4e0d458539b6934a",
-      "typesHash": "sha256:d222f52eb38185560fe94a698a32ea05e63ce9248d13adf964f8e10350fffce9"
+      "specHash": "sha256:b8851fa5d0a6fab80d9fdee37a17e7940a95b8e46237e8f0aea0409eafafec56",
+      "typesHash": "sha256:595af364388d761c8f2fe04bd7bb7341e0004a9f734bbed384e5245723f1c11f"
     },
     "view:AstryxDropZone": {
       "capability": "core",

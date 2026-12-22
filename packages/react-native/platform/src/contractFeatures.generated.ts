@@ -20,7 +20,8 @@ export type ContractFeatures = {
     | 'tracks';
   readonly AstryxAudioRecorder: 'wav';
   readonly AstryxCameraView: 'gestures' | 'record-options' | 'video';
-  readonly AstryxDragSnap: 'dismiss-velocity' | 'step-flick' | 'timed-move';
+  readonly AstryxDragSnap:
+    'dismiss-velocity' | 'nearest-tie' | 'step-flick' | 'timed-move';
   readonly AstryxFilePicker: 'media-details';
   readonly AstryxImageView: 'hash-placeholder';
   readonly AstryxNativeTextField: 'search-field';
@@ -53,6 +54,7 @@ export type ContractFeature =
   | 'AstryxCameraView.record-options'
   | 'AstryxCameraView.video'
   | 'AstryxDragSnap.dismiss-velocity'
+  | 'AstryxDragSnap.nearest-tie'
   | 'AstryxDragSnap.step-flick'
   | 'AstryxDragSnap.timed-move'
   | 'AstryxFilePicker.media-details'
@@ -86,6 +88,7 @@ export const CONTRACT_FEATURES: readonly ContractFeature[] = [
   'AstryxCameraView.record-options',
   'AstryxCameraView.video',
   'AstryxDragSnap.dismiss-velocity',
+  'AstryxDragSnap.nearest-tie',
   'AstryxDragSnap.step-flick',
   'AstryxDragSnap.timed-move',
   'AstryxFilePicker.media-details',

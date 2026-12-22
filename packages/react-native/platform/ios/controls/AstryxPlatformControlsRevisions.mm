@@ -35,6 +35,8 @@
   // A release fast enough steps to the next detent that way (step-flick); the view's own moves on a timed curve (timed-move).
   [AstryxPlatformRegistry.shared addFeature:@"step-flick" forContract:@"AstryxDragSnap"];
   [AstryxPlatformRegistry.shared addFeature:@"timed-move" forContract:@"AstryxDragSnap"];
+  // A release exactly between two detents can settle on the higher one (nearest-tie).
+  [AstryxPlatformRegistry.shared addFeature:@"nearest-tie" forContract:@"AstryxDragSnap"];
 }
 
 @end

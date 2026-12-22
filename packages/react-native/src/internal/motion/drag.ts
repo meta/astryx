@@ -84,6 +84,8 @@ export interface MotionDragSpec {
      * `stepPerFling`.
      */
     readonly flick?: {readonly velocity: number; readonly minTravel?: number};
+    /** Which detent a release exactly between two settles on: the lower (default) or the higher index. */
+    readonly tie?: 'lower' | 'higher';
   };
   /** false: a release past a dismiss line settles back (onDismissAttempt). Default true. */
   readonly canDismiss?: boolean;
@@ -193,6 +195,9 @@ export function compileDragSpec(
     rubberDimension: spec.rubber?.dimension ?? 0,
     rubberCoefficient: spec.rubber?.coefficient ?? 0.55,
     spring,
+    ...(spec.release?.tie === 'higher'
+      ? {nearestTie: 'higher' as const}
+      : null),
     ...(spec.release?.flick
       ? {
           stepFlickVelocity: spec.release.flick.velocity,

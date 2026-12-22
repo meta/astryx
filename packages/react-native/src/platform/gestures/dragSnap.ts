@@ -157,6 +157,26 @@ function passedIndex(
 }
 
 /**
+ * The detent nearest `at`; exactly between two, the higher with `tieHigher`, else the lower. AstryxDragRelease.h
+ * AstryxDragNearestIndex and DragRelease.nearestIndex port it.
+ */
+export function dragSnapNearestIndex(
+  at: number,
+  detents: readonly number[],
+  tieHigher: boolean,
+): number {
+  let best = 0;
+  for (let i = 1; i < detents.length; i++) {
+    const d = Math.abs(detents[i]! - at);
+    const b = Math.abs(detents[best]! - at);
+    if (d < b || (tieHigher && d === b)) {
+      best = i;
+    }
+  }
+  return best;
+}
+
+/**
  * The step flick's detent: the first one beyond `at` (by more than half a point) in `direction`, else the end detent that
  * way. AstryxDragRelease.h AstryxDragStepFlickIndex and DragRelease.stepFlickIndex port it.
  */
@@ -216,6 +236,7 @@ export function dragSnapRelease(
     | 'flickMinTravel'
     | 'stepFlickVelocity'
     | 'stepFlickMinTravel'
+    | 'nearestTie'
   >,
 ): DragSnapRelease {
   const {position, raw, velocity, travel, base, detents, edges, canDismiss} =
@@ -305,7 +326,11 @@ export function dragSnapRelease(
     }
     return {
       kind: 'settle',
-      index: nearestIndex(Math.min(Math.max(projected, first), last), detents),
+      index: dragSnapNearestIndex(
+        Math.min(Math.max(projected, first), last),
+        detents,
+        metrics.nearestTie === 'higher',
+      ),
       attempted,
     };
   }

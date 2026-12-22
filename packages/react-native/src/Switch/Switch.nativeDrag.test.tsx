@@ -16,6 +16,7 @@ import {
   RECORDED_DRAG_SNAP,
 } from '../../test/nativeGestures';
 import {restoreCapabilityPackages} from '../../test/platformPackages';
+import * as revisionEpoch from '../../platform/src/revisionEpoch';
 import {renderWithTheme} from '../../test/render';
 import {motionLiveCountForTesting} from '../internal/motion/motion';
 import {neutralTheme} from '../theme/generated/neutralTheme';
@@ -24,9 +25,14 @@ import {Switch} from './Switch';
 import {switchThumbTravel} from './Switch.styles';
 
 const mounted: ReactTestRenderer[] = [];
+// The binary has the drag view's step flick, timed moves and midpoint tie (the Switch's native path needs all three).
+beforeEach(() => {
+  jest.spyOn(revisionEpoch, 'hasContractFeature').mockReturnValue(true);
+});
 afterEach(() => {
   act(() => mounted.splice(0).forEach(tree => tree.unmount()));
   restoreCapabilityPackages();
+  jest.restoreAllMocks();
   expect(motionLiveCountForTesting()).toEqual({
     values: 0,
     mappings: 0,
@@ -127,6 +133,8 @@ describe('Switch thumb on the native drag-and-snap view', () => {
       claim: neutralTheme.light.space.s2,
       stepFlickVelocity: SWITCH_DRAG.flickVelocity,
       stepFlickMinTravel: 0,
+      // Left to right on is the higher detent: the exact midpoint turns the switch on, as the drawn rule does.
+      nearestTie: 'higher',
       move: {
         durationMs: neutralTheme.light.motion.fast,
         easing: [...neutralTheme.light.motion.easeStandard],
@@ -170,6 +178,16 @@ describe('Switch thumb on the native drag-and-snap view', () => {
     gestures.dragCommands.length = 0;
     act(() => setValue(true));
     expect(drag(tree).props.index).toBe(1);
+    expect(gestures.dragCommands).toEqual([]);
+  });
+
+  it('a quick double toggle hands the view the newest rest each time (the view retargets its timed move), with no command', () => {
+    const {tree, gestures} = mount();
+    gestures.dragCommands.length = 0;
+    act(() => setValue(true));
+    expect(drag(tree).props.index).toBe(1);
+    act(() => setValue(false));
+    expect(drag(tree).props.index).toBe(0);
     expect(gestures.dragCommands).toEqual([]);
   });
 
@@ -222,6 +240,32 @@ describe('Switch thumb on the native drag-and-snap view', () => {
     expect(after.x).toBe(before.x);
     expect(after.metrics).toBe(before.metrics);
   });
+
+  it.each(['step-flick', 'timed-move', 'nearest-tie'] as const)(
+    'a binary without the view’s %s feature keeps the responder drag',
+    missing => {
+      jest
+        .spyOn(revisionEpoch, 'hasContractFeature')
+        .mockImplementation(
+          (contract, feature) =>
+            !(contract === 'AstryxDragSnap' && feature === missing),
+        );
+      createRecordingGestures();
+      const onChange = jest.fn();
+      const tree = renderWithTheme(
+        <Controlled initial={false} onChange={onChange} />,
+      );
+      mounted.push(tree);
+      expect(
+        tree.root.findAll(
+          node =>
+            (node.type as {displayName?: string}).displayName ===
+            RECORDED_DRAG_SNAP,
+        ),
+      ).toHaveLength(0);
+      expect(typeof track(tree).props.onResponderMove).toBe('function');
+    },
+  );
 
   it('without the view the responder drag stays (the drawn thumb)', () => {
     const gestures = createRecordingGestures();

@@ -16,6 +16,7 @@ import {
   RECORDED_DRAG_SNAP,
 } from '../../test/nativeGestures';
 import {restoreCapabilityPackages} from '../../test/platformPackages';
+import * as revisionEpoch from '../../platform/src/revisionEpoch';
 import {flattenedStyle, renderWithTheme} from '../../test/render';
 import {AstryxProvider} from '../theme/AstryxProvider';
 import {contrastOf} from '../theme/contrast';
@@ -24,6 +25,10 @@ import {neutralTheme} from '../theme/generated/neutralTheme';
 import {Switch} from './Switch';
 
 const mounted: ReactTestRenderer[] = [];
+// The binary has the drag view's step flick, timed moves and midpoint tie (the Switch's native path needs all three).
+beforeEach(() => {
+  jest.spyOn(revisionEpoch, 'hasContractFeature').mockReturnValue(true);
+});
 afterEach(() => {
   act(() => mounted.splice(0).forEach(tree => tree.unmount()));
   restoreCapabilityPackages();

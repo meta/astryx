@@ -96,6 +96,8 @@ NS_INLINE AstryxDragSnapSeamDragAxis AstryxDragSnapSeamDragAxisFromWire(NSString
 @property (nonatomic, copy) NSArray<NSNumber *> * moveEasing;
 /** `moveSettles`. Default: false. */
 @property (nonatomic) BOOL moveSettles;
+/** `nearestTieHigher`. Default: false. */
+@property (nonatomic) BOOL nearestTieHigher;
 /** Where the view sends its events; the engine sets it before the first prop. */
 @property (nonatomic, weak, nullable) id<AstryxDragSnapEvents> eventSink;
 /** Command `snapTo`. */
@@ -151,6 +153,7 @@ NS_INLINE void AstryxDragSnapHostSetStepFlickMinTravel(id<AstryxDragSnapHost> ho
 NS_INLINE void AstryxDragSnapHostSetMoveDuration(id<AstryxDragSnapHost> host, double value) { host.moveDuration = value; }
 NS_INLINE void AstryxDragSnapHostSetMoveEasing(id<AstryxDragSnapHost> host, NSArray<NSNumber *> * value) { host.moveEasing = value; }
 NS_INLINE void AstryxDragSnapHostSetMoveSettles(id<AstryxDragSnapHost> host, BOOL value) { host.moveSettles = value; }
+NS_INLINE void AstryxDragSnapHostSetNearestTieHigher(id<AstryxDragSnapHost> host, BOOL value) { host.nearestTieHigher = value; }
 NS_INLINE void AstryxDragSnapHostSnapTo(id<AstryxDragSnapHost> host, int32_t index, BOOL animated) { [host snapTo:index animated:animated]; }
 NS_INLINE void AstryxDragSnapHostPlaceAt(id<AstryxDragSnapHost> host, double position, int32_t index) { [host placeAt:position index:index]; }
 

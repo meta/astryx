@@ -67,6 +67,7 @@ import {
 } from './Switch.styles';
 import {useAstryx} from '../theme/useAstryx';
 import {useNativeDragSnap} from '../platform/gestures/dragSnap';
+import {hasContractFeature} from '../../platform/src/revisionEpoch';
 import {
   interpolate,
   interpolateColor,
@@ -417,18 +418,13 @@ function useSwitchDrag({
 }
 
 /**
- * The drawn thumb's drag on the platform's drag-and-snap view (a motion drag spec, internal/motion/drag): the view
- * follows the finger across the track and settles on the UI thread, and writes the thumb's position natively; no move
- * reaches JavaScript.
- * - Rest points: the two ends of the thumb's travel (left to right; mirrored right to left, where on is leftward). A
- *   release past the midpoint, or a flick toward an end (`SWITCH_DRAG.flickVelocity`, the view's step flick; a finger that
- *   stopped before lifting carries no flick), lands on that end; the thumb lands on the theme's fast duration and
- *   standard easing, as a tap moves it. Under Reduce Motion it lands at once.
- * - A release on the other end commits (one onChange, the `toggle` haptic); a parent that keeps its value gets the thumb
- *   back (snapTo) after the commit's own re-render. A value change from the parent (a tap, a form reset) moves the thumb
- *   on the same timing, natively (the view's `rest`).
- * - Taps stay with the track's responder (a touch that leaves the slop is no tap; the view cancels React Native's touch
- *   when it takes a drag), so a tap toggles as before. Ownership is as useSwitchDrag's (the track is the owner frame).
+ * The drawn thumb's drag on the native drag-and-snap view: no move reaches JavaScript.
+ * - A release past the midpoint lands on that end; at the midpoint the switch turns on. So does a flick toward an end
+ *   (`SWITCH_DRAG.flickVelocity`). A finger that stopped before it lifted makes no flick.
+ * - The thumb lands on the theme's fast timing, as a tap moves it. Under Reduce Motion it lands at once.
+ * - A release on the other end commits once. A parent that keeps its value gets the thumb back (snapTo).
+ * - A value change from the parent moves the thumb natively (the view's rest index).
+ * - Taps stay with the track's responder; the view cancels that touch when it takes a drag.
  */
 function useNativeSwitchDrag({
   isEnabled,
@@ -468,7 +464,11 @@ function useNativeSwitchDrag({
       detents: isRTL ? [-travel, 0] : [0, travel],
       rest: isOn ? onIndex : 1 - onIndex,
       x: {before: 'held', after: 'held'},
-      release: {flick: {velocity: SWITCH_DRAG.flickVelocity}},
+      // On is the higher detent left to right, the lower right to left: the midpoint turns the switch on both ways.
+      release: {
+        flick: {velocity: SWITCH_DRAG.flickVelocity},
+        tie: isRTL ? 'lower' : 'higher',
+      },
       isEnabled,
       settle: transitions.spring('snappy', {overshootClamping: true}),
       move: transitions.timing('fast'),
@@ -647,7 +647,15 @@ export function SwitchBody(props: SwitchBodyProps): React.JSX.Element {
   // never under the provider's isPlatformEnabled={false}, and only where the theme's corners are a pill.
   const isNativeAsked = usePresentation('Switch') === 'native';
   const keepsSystemControl = isNativeAsked && switchKeepsSystemControl(a, size);
-  const NativeDrag = useNativeDragSnap();
+  // The native drag needs the view's step flick, timed moves and midpoint tie; an older binary keeps the responder drag.
+  const NativeDragView = useNativeDragSnap();
+  const NativeDrag =
+    NativeDragView !== null &&
+    hasContractFeature('AstryxDragSnap', 'step-flick') &&
+    hasContractFeature('AstryxDragSnap', 'timed-move') &&
+    hasContractFeature('AstryxDragSnap', 'nearest-tie')
+      ? NativeDragView
+      : null;
   const thumb = useThumbMotion(value, size, a.isRTL, NativeDrag === null);
   // `toggle` haptic (capabilities/hapticMap): the token-drawn switch always plays it (a tap or a drag's commit); the
   // system switch plays its own when its thumb is flicked (research §4.1 [I], to confirm on a device), so here only a

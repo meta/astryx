@@ -141,6 +141,17 @@ internal class RestResend(private val frames: Int = REST_RESEND_FRAMES) {
 internal object DragRelease {
   fun dismissVelocity(dpPerSecond: Double): Double = if (dpPerSecond.isFinite()) dpPerSecond / 1000.0 else 0.0
 
+  /** The detent nearest [at] (dragSnap.ts dragSnapNearestIndex); exactly between two, the higher with [tieHigher], else the lower. */
+  fun nearestIndex(at: Double, detents: DoubleArray, tieHigher: Boolean): Int {
+    var best = 0
+    for (i in 1 until detents.size) {
+      val d = abs(detents[i] - at)
+      val b = abs(detents[best] - at)
+      if (d < b || (tieHigher && d == b)) best = i
+    }
+    return best
+  }
+
   /** The step flick's detent (dragSnap.ts dragSnapStepFlickIndex): the first beyond [at] (by more than half a point) in [direction], else the end that way. */
   fun stepFlickIndex(at: Double, direction: Double, detents: DoubleArray): Int {
     val onStop = 0.5
@@ -271,6 +282,8 @@ public class AstryxDragSnapView(private val reactContext: ThemedReactContext) : 
   internal var moveDuration = 0.0
   internal var moveEasing = doubleArrayOf(0.42, 0.0, 0.58, 1.0)
   internal var moveSettles = false
+  /** A release exactly between two detents settles on the higher one (else the lower). */
+  internal var nearestTieHigher = false
 
   /**
    * The engine-neutral seam (org.astryx.platform.seam): every prop is a typed member that writes this view's state,
@@ -462,6 +475,12 @@ public class AstryxDragSnapView(private val reactContext: ThemedReactContext) : 
           get() = this@AstryxDragSnapView.moveDuration
           set(value) {
             this@AstryxDragSnapView.moveDuration = max(0.0, value)
+          }
+
+        override var nearestTieHigher: Boolean
+          get() = this@AstryxDragSnapView.nearestTieHigher
+          set(value) {
+            this@AstryxDragSnapView.nearestTieHigher = value
           }
 
         override var moveSettles: Boolean
@@ -717,7 +736,7 @@ public class AstryxDragSnapView(private val reactContext: ThemedReactContext) : 
     if (!stepPerFling && stepFlickVelocity > 0 && abs(travelled) >= stepFlickMinTravel && abs(v) >= stepFlickVelocity) {
       return Triple(0, DragRelease.stepFlickIndex(at, sign(v), detents), attempted)
     }
-    if (!stepPerFling) return Triple(0, nearestIndex(clamped), attempted)
+    if (!stepPerFling) return Triple(0, DragRelease.nearestIndex(clamped, detents, nearestTieHigher), attempted)
     val ahead = detents.indices.filter { i -> if (dir > 0) detents[i] >= base else if (dir < 0) detents[i] <= base else true }
     val pool = if (ahead.isNotEmpty()) ahead else detents.indices.toList()
     var targetIdx = pool.first()
@@ -1161,6 +1180,11 @@ public class AstryxDragSnapView(private val reactContext: ThemedReactContext) : 
   internal fun afterProps() {
     if (detents.isEmpty()) return
     val wanted = restIndexProp.coerceIn(0, detents.size - 1)
+    // A timed move of the view's own (not a release's) follows a newer index at once: a quick second toggle retargets it.
+    if (moving && timed && !targetChosen && !dragging && !nestedDragging && wanted != targetIndex) {
+      moveTo(wanted, false)
+      return
+    }
     if (dragging || nestedDragging || moving) return
     if (dismissHold) return
     if (!anchored || wanted != restIndex || abs(position - detent(wanted)) > 0.01) {
@@ -1497,6 +1521,11 @@ public class AstryxDragSnapManager : ReactViewManager() {
   @ReactProp(name = "moveDuration", defaultDouble = 0.0)
   public fun setMoveDuration(view: ReactViewGroup, value: Double) {
     drag(view)?.host?.moveDuration = value
+  }
+
+  @ReactProp(name = "nearestTieHigher", defaultBoolean = false)
+  public fun setNearestTieHigher(view: ReactViewGroup, value: Boolean) {
+    drag(view)?.host?.nearestTieHigher = value
   }
 
   @ReactProp(name = "moveSettles", defaultBoolean = false)

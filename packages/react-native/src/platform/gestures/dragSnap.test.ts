@@ -28,6 +28,7 @@ import {
   dragSnapRelease,
   dragSnapRubber,
   dragSnapSplit,
+  dragSnapNearestIndex,
   dragSnapStepFlickIndex,
   type DragSnapMetrics,
 } from './dragSnap';
@@ -484,10 +485,11 @@ describe('dragSnapRelease ≡ Switch switchDragRelease (the step flick)', () => 
     flickVelocity: 0,
     stepFlickVelocity: SWITCH_DRAG.flickVelocity,
     stepFlickMinTravel: 0,
+    nearestTie: 'higher',
   };
   it('a flick toward an end commits that way wherever the thumb is; otherwise the midpoint decides', () => {
     for (const base of [0, TRAVEL]) {
-      for (const at of [0, 2, 6, 9.9, 10.1, 14, 18, TRAVEL]) {
+      for (const at of [0, 2, 6, 9.9, TRAVEL / 2, 10.1, 14, 18, TRAVEL]) {
         for (const velocity of [
           -1, -0.2, -0.125, -0.1, 0, 0.1, 0.125, 0.2, 1,
         ]) {
@@ -519,6 +521,40 @@ describe('dragSnapRelease ≡ Switch switchDragRelease (the step flick)', () => 
         }
       }
     }
+  });
+
+  it('right to left (on is the lower detent, the tie the lower too) the midpoint turns the switch on as well', () => {
+    for (const velocity of [-0.1, 0, 0.1]) {
+      for (const base of [-TRAVEL, 0]) {
+        const at = -TRAVEL / 2;
+        const x = dragSnapRelease(
+          {
+            position: at,
+            raw: at,
+            velocity,
+            travel: at - base,
+            base,
+            detents: [-TRAVEL, 0],
+            edges: {dismissBefore: Number.NaN, dismissAfter: Number.NaN},
+            canDismiss: false,
+          },
+          {...switchMetrics, nearestTie: 'lower'},
+        );
+        // Mirrored: progress toward on is −at / TRAVEL; the drawn rule turns it on at 0.5.
+        expect(x).toMatchObject({kind: 'settle', index: 0});
+        expect(switchDragRelease({progress: 0.5, velocity: -velocity})).toBe(
+          true,
+        );
+      }
+    }
+  });
+
+  it('the nearest detent breaks an exact tie toward the higher index when asked, else the lower', () => {
+    expect(dragSnapNearestIndex(10, [0, 20], false)).toBe(0);
+    expect(dragSnapNearestIndex(10, [0, 20], true)).toBe(1);
+    expect(dragSnapNearestIndex(9.99, [0, 20], true)).toBe(0);
+    expect(dragSnapNearestIndex(150, [0, 100, 200], true)).toBe(2);
+    expect(dragSnapNearestIndex(50, [0, 100, 200], false)).toBe(0);
   });
 
   it('the step flick picks the first detent beyond the release that way, else the end', () => {
