@@ -1930,7 +1930,7 @@ describe('Tokenizer', () => {
       expect(bootstrap).toHaveBeenCalledTimes(1);
     });
 
-    it('closes after a pick on typed results while the cleared query waits for its debounce', async () => {
+    it('ignores a click on typed results while the cleared query waits for its focus list', async () => {
       const user = userEvent.setup();
       function Debounced() {
         const [value, setValue] = useState<SearchableItem[]>([]);
@@ -1952,25 +1952,22 @@ describe('Tokenizer', () => {
       await waitFor(() => {
         expect(option('Diana')).toBeInTheDocument();
       });
-      // Clearing the text starts a focus-list reload that waits for the
-      // debounce. A press on a row acts before it runs.
-      await user.keyboard('{Backspace}');
-      fireEvent.click(option('Diana') as HTMLElement);
-      await act(async () => {
-        await new Promise(r => setTimeout(r, 20));
-      });
+      // The typed rows stay visible until the focus list replaces them.
+      fireEvent.change(input, {target: {value: ''}});
+      fireEvent.click(option('Diana')!);
+      expect(input).toHaveValue('');
+      expect(input).toHaveFocus();
+      expect(input).toHaveAttribute('aria-expanded', 'true');
+      expect(
+        screen.queryByRole('button', {name: 'Remove Diana'}),
+      ).not.toBeInTheDocument();
 
-      expect(input).toHaveAttribute('aria-expanded', 'false');
-
-      await act(async () => {
-        await new Promise(r => setTimeout(r, 400));
-      });
-      await user.keyboard('{ArrowDown}');
-      await waitFor(() => {
-        expect(input).toHaveAttribute('aria-expanded', 'true');
-      });
-      expect(option('Bob')).toBeInTheDocument();
-      expect(option('Diana')).not.toBeInTheDocument();
+      await waitFor(() => expect(option('Bob')).toBeInTheDocument());
+      await user.click(option('Bob')!);
+      expect(
+        screen.getByRole('button', {name: 'Remove Bob'}),
+      ).toBeInTheDocument();
+      expect(input).toHaveAttribute('aria-expanded', 'true');
     });
 
     it('keeps the list open through picks in a row by keyboard', async () => {
@@ -2142,6 +2139,64 @@ describe('Tokenizer', () => {
 
       expect(input).toHaveAttribute('aria-expanded', 'false');
       expect(input).not.toHaveAttribute('aria-activedescendant');
+    });
+
+    // FR15: at maxEntries no choice is eligible, so the popup stays closed
+    // and never claims that nothing matches.
+    it('keeps the popup closed when text that matches is typed at maxEntries', async () => {
+      const user = userEvent.setup();
+      const {source} = countingSource();
+      render(
+        <Members
+          initial={[users[0], users[1]]}
+          maxEntries={2}
+          source={source}
+        />,
+      );
+      const input = screen.getByRole('combobox');
+      await user.click(input);
+      await user.type(input, 'ch');
+      await act(async () => {
+        await new Promise(r => setTimeout(r, 50));
+      });
+      await user.click(input);
+      await act(async () => {
+        await new Promise(r => setTimeout(r, 50));
+      });
+
+      expect(input).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.queryByText('No results found')).not.toBeInTheDocument();
+      expect(option('Charlie')).not.toBeInTheDocument();
+    });
+
+    it('offers no Create entry at maxEntries', async () => {
+      const user = userEvent.setup();
+      function Creatable() {
+        const [value, setValue] = useState([users[0], users[1]]);
+        return (
+          <Tokenizer
+            label="Members"
+            searchSource={userSource}
+            value={value}
+            onChange={setValue}
+            maxEntries={2}
+            hasCreate
+            debounceMs={0}
+          />
+        );
+      }
+      render(<Creatable />);
+      const input = screen.getByRole('combobox');
+      await user.click(input);
+      await user.type(input, 'Zed');
+      await act(async () => {
+        await new Promise(r => setTimeout(r, 50));
+      });
+
+      expect(input).toHaveAttribute('aria-expanded', 'false');
+      expect(
+        screen.queryByRole('option', {hidden: true}),
+      ).not.toBeInTheDocument();
     });
 
     it('still closes after a pick from typed search results', async () => {

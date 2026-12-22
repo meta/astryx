@@ -62,6 +62,7 @@ import {themeProps} from '../utils/themeProps';
 import type {TranslatorFn} from '../i18n';
 
 import {useMergedRefs} from '../hooks/useMergedRefs';
+import {useSize} from '../SizeContext/SizeContext';
 import {useListFormatter} from '../i18n/useListFormatter';
 import {useResolvedRequired} from '../hooks/useResolvedRequired';
 import type {FieldStatusPlacement} from '../Field/fieldStatusPlacement';
@@ -200,14 +201,6 @@ const styles = stylex.create({
     display: 'flex',
     alignItems: 'center',
     gap: spacingVars['--spacing-2'],
-    // The padding is what the row leaves after the prompt's line and the
-    // borders. A larger or wrapped prompt grows the row from there.
-    paddingBlock: {
-      default: `max(0px, calc((${sizeVars['--size-element-md']} - ${typeScaleVars['--text-body-size']} * ${typeScaleVars['--text-body-leading']} - 2 * ${borderVars['--border-width']}) / 2))`,
-      '@media (pointer: coarse)': {
-        '@supports (-webkit-touch-callout: none)': `max(0px, calc((${sizeVars['--size-element-md']} - max(1rem, ${typeScaleVars['--text-body-size']}) * ${typeScaleVars['--text-body-leading']} - 2 * ${borderVars['--border-width']}) / 2))`,
-      },
-    },
     paddingInline: spacingVars['--spacing-2'],
     borderWidth: borderVars['--border-width'],
     borderStyle: 'solid',
@@ -234,7 +227,6 @@ const styles = stylex.create({
       default: 'pointer',
       ':is(:disabled,[aria-disabled="true"])': 'default',
     },
-    minHeight: sizeVars['--size-element-md'],
     outline: 'none',
   },
   compactDisabled: {
@@ -312,6 +304,40 @@ const styles = stylex.create({
     overflowWrap: 'break-word',
   },
 });
+
+// The padding is what the row leaves after one line of text and the borders.
+// A larger or wrapped prompt grows the row, so this sets a minimum height.
+const compactSizeStyles = stylex.create({
+  sm: {
+    minHeight: sizeVars['--size-element-sm'],
+    paddingBlock: {
+      default: `max(0px, calc((${sizeVars['--size-element-sm']} - ${typeScaleVars['--text-body-size']} * ${typeScaleVars['--text-body-leading']} - 2 * ${borderVars['--border-width']}) / 2))`,
+      '@media (pointer: coarse)': {
+        '@supports (-webkit-touch-callout: none)': `max(0px, calc((${sizeVars['--size-element-sm']} - max(1rem, ${typeScaleVars['--text-body-size']}) * ${typeScaleVars['--text-body-leading']} - 2 * ${borderVars['--border-width']}) / 2))`,
+      },
+    },
+  },
+  md: {
+    minHeight: sizeVars['--size-element-md'],
+    paddingBlock: {
+      default: `max(0px, calc((${sizeVars['--size-element-md']} - ${typeScaleVars['--text-body-size']} * ${typeScaleVars['--text-body-leading']} - 2 * ${borderVars['--border-width']}) / 2))`,
+      '@media (pointer: coarse)': {
+        '@supports (-webkit-touch-callout: none)': `max(0px, calc((${sizeVars['--size-element-md']} - max(1rem, ${typeScaleVars['--text-body-size']}) * ${typeScaleVars['--text-body-leading']} - 2 * ${borderVars['--border-width']}) / 2))`,
+      },
+    },
+  },
+  lg: {
+    minHeight: sizeVars['--size-element-lg'],
+    paddingBlock: {
+      default: `max(0px, calc((${sizeVars['--size-element-lg']} - ${typeScaleVars['--text-body-size']} * ${typeScaleVars['--text-body-leading']} - 2 * ${borderVars['--border-width']}) / 2))`,
+      '@media (pointer: coarse)': {
+        '@supports (-webkit-touch-callout: none)': `max(0px, calc((${sizeVars['--size-element-lg']} - max(1rem, ${typeScaleVars['--text-body-size']}) * ${typeScaleVars['--text-body-leading']} - 2 * ${borderVars['--border-width']}) / 2))`,
+      },
+    },
+  },
+});
+
+export type FileInputSize = keyof typeof compactSizeStyles;
 
 const statusBorderStyles = stylex.create({
   warning: {
@@ -429,6 +455,17 @@ export interface FileInputProps extends Omit<
    */
   statusVariant?: FieldStatusPlacement;
   /**
+   * The size of the input.
+   * - 'sm': Small size
+   * - 'md': Default size
+   * - 'lg': Large size
+   *
+   * Applies to input mode, where the row height matches same-size
+   * single-line inputs. Dropzone mode keeps its own geometry.
+   * @default the surrounding SizeProvider size, else 'md'
+   */
+  size?: FileInputSize;
+  /**
    * Description text displayed below the label.
    */
   description?: string;
@@ -488,6 +525,7 @@ export function FileInput({
   description,
   placeholder,
   mode = 'input',
+  size: sizeProp,
   isOptional = false,
   labelTooltip,
   width,
@@ -506,6 +544,7 @@ export function FileInput({
     containerClassName,
     containerStyle,
   });
+  const size = useSize(sizeProp, 'md');
   const t = useComponentTranslator();
   const generatedID = useId();
   const id = idProp ?? generatedID;
@@ -964,9 +1003,14 @@ export function FileInput({
         onMouseUp={!isSelectionDisabled ? onContainerMouseUp : undefined}
         {...dragDropProps}
         {...mergeProps(
-          themeProps('file-input', {mode, status: status?.type ?? null}),
+          themeProps('file-input', {
+            mode,
+            size,
+            status: status?.type ?? null,
+          }),
           stylex.props(
             isDropzone ? styles.dropzone : styles.compact,
+            !isDropzone && compactSizeStyles[size],
             isDropzone && !isSelectionDisabled && styles.dropzoneHover,
             isDropzone &&
               !isSelectionDisabled &&

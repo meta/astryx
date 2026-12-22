@@ -663,3 +663,24 @@ describe('formatTooltipLines calendar', () => {
     );
   });
 });
+
+describe('formatTooltipLines direction', () => {
+  it('gives a line the locale direction, and an identifier shape left to right', () => {
+    const lines = formatTooltipLinesForLocale(
+      INSTANT,
+      [
+        {timezoneID: 'UTC', format: 'date_time'},
+        {timezoneID: 'UTC', format: 'system_date_time'},
+        {timezoneID: 'UTC', format: 'unix_seconds'},
+      ],
+      'ar',
+    );
+    expect(lines.map(line => line.dir)).toEqual(['rtl', 'ltr', 'ltr']);
+    const [german] = formatTooltipLinesForLocale(
+      INSTANT,
+      [{timezoneID: 'UTC', format: 'date'}],
+      'de-DE',
+    );
+    expect(german.dir).toBe('ltr');
+  });
+});
