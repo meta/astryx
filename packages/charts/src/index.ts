@@ -83,6 +83,7 @@ export {
 // Tick / value formatters
 export {
   compactNumber,
+  fullNumber,
   currency,
   percent,
   shortDate,

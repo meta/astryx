@@ -114,6 +114,14 @@ under the canonical design rule instead.
 Focus and semantic-status states continue to use their dedicated accent or status
 rims and visible icons or text rather than the resting neutral border alone.
 
+`architecture:theme-application` INV8 gap: Y2K's coloured Cards set primary,
+secondary and accent text for their fill but no icon role, and their pale fills
+stay pale in dark mode (blue `#addbff`), so their secondary and accent icons take
+colours chosen for another surface. In dark mode they read at 1.51:1 and 1.28:1
+on the blue Card today (1.44–1.74:1 and 1.11–1.34:1 across the ten coloured
+variants); under INV8 a dark media surface gives them its white, at 1.46:1 on
+the blue Card and 1.27–1.53:1 across the variants.
+
 ## Build and artifact contract
 
 The package and CLI template carry identical palette requests, generated

@@ -15,7 +15,7 @@ import {
   comparePropDocs,
   comparePropTables,
   PROPS_NOT_DOCUMENTED,
-  TYPESCRIPT_MISSING_REASON,
+  typescriptMissingReason,
 } from './prop-drift.mjs';
 import {unusableTypeScriptReason} from './project-typescript.mjs';
 
@@ -154,6 +154,168 @@ const kinds = report =>
   report.findings.map(f => `${f.component}.${f.prop} ${f.kind}`);
 
 describe('comparePropTables', () => {
+  /**
+   * A package at packages/widgets whose config extends the root one, linked
+   * into an app's node_modules at `linkPath`.
+   * @param {string} linkPath relative to the fixture root
+   */
+  function linkedWidgets(linkPath) {
+    const real = path.join(pkg, 'packages', 'widgets');
+    fs.mkdirSync(path.join(real, 'components'), {recursive: true});
+    fs.writeFileSync(
+      path.join(real, 'tsconfig.json'),
+      JSON.stringify({extends: '../../tsconfig.json'}),
+    );
+    const linked = path.join(pkg, linkPath);
+    fs.mkdirSync(path.dirname(linked), {recursive: true});
+    fs.symlinkSync(
+      real,
+      linked,
+      process.platform === 'win32' ? 'junction' : 'dir',
+    );
+    /**
+     * @param {string} source the code of components/Plain.tsx
+     * @param {string} type the documented type of its `label` prop
+     */
+    const comparePlain = (source, type) => {
+      fs.writeFileSync(path.join(real, 'components', 'Plain.tsx'), source);
+      return comparePropTables(
+        [
+          {
+            name: 'Plain',
+            doc: 'components/Plain.doc.mjs',
+            props: [prop('label', type)],
+            sources: [path.join(linked, 'components', 'Plain.tsx')],
+          },
+        ],
+        {packageDir: linked, resolveFrom: [pkg]},
+      );
+    };
+    return {real, comparePlain};
+  }
+
+  /**
+   * Adds a path alias for packages/widgets/components to the root config.
+   * @param {object} [options] more compiler options
+   */
+  function aliasWidgets(options = {}) {
+    const config = JSON.parse(
+      fs.readFileSync(path.join(pkg, 'tsconfig.json'), 'utf8'),
+    );
+    fs.writeFileSync(
+      path.join(pkg, 'tsconfig.json'),
+      JSON.stringify({
+        compilerOptions: {
+          ...config.compilerOptions,
+          ...options,
+          paths: {'@widgets/*': ['./packages/widgets/components/*']},
+        },
+      }),
+    );
+    return config.compilerOptions;
+  }
+
+  it('compares a package linked into node_modules where it really is, so a relative `extends` that misses through the link resolves', async () => {
+    withTypeScript();
+    // Through node_modules/@acme/widgets, `../../tsconfig.json` is missing.
+    const {comparePlain} = linkedWidgets('apps/web/node_modules/@acme/widgets');
+
+    const report = await comparePlain(
+      'export function Plain(props: {label?: string}) { return null; }\n',
+      'string',
+    );
+
+    expect(report.unchecked).toEqual([]);
+    expect(report.components).toBe(1);
+    expect(report.findings).toEqual([]);
+  });
+
+  it("compares a linked package with its own config, not the app's config that its relative `extends` reaches through the link", async () => {
+    withTypeScript();
+    const {real, comparePlain} = linkedWidgets('apps/web/node_modules/widgets');
+    const appOptions = aliasWidgets();
+    // Through node_modules/widgets, `../../tsconfig.json` is the app's,
+    // which lacks the alias.
+    fs.writeFileSync(
+      path.join(pkg, 'apps', 'web', 'tsconfig.json'),
+      JSON.stringify({compilerOptions: appOptions}),
+    );
+    fs.writeFileSync(
+      path.join(real, 'components', 'types.ts'),
+      'export type PlainProps = {label?: string};\n',
+    );
+
+    const report = await comparePlain(
+      "import type {PlainProps} from '@widgets/types';\nexport function Plain(props: PlainProps) { return null; }\n",
+      'string',
+    );
+
+    expect(report.unchecked).toEqual([]);
+    expect(report.components).toBe(1);
+    expect(report.findings).toEqual([]);
+  });
+
+  it.each([true, false])(
+    'reads a linked package at one path, so a module its alias and a relative import both reach is one module (preserveSymlinks: %s)',
+    async preserveSymlinks => {
+      withTypeScript();
+      const {real, comparePlain} = linkedWidgets(
+        'apps/web/node_modules/@acme/widgets',
+      );
+      aliasWidgets({preserveSymlinks});
+      // A private member makes two copies of the class incompatible.
+      fs.writeFileSync(
+        path.join(real, 'components', 'tag.ts'),
+        'export class Tag { private brand = 1; }\n',
+      );
+
+      const report = await comparePlain(
+        "import type {Tag} from '@widgets/tag';\nimport type {Tag as Same} from './tag';\ntype Label = Tag extends Same ? string : number;\nexport function Plain(props: {label?: Label}) { return null; }\n",
+        'string',
+      );
+
+      expect(report.unchecked).toEqual([]);
+      expect(report.findings).toEqual([]);
+    },
+  );
+
+  it('compares a regular install inside a linked node_modules folder as installed, not as a linked package', async () => {
+    withTypeScript();
+    const real = path.join(pkg, 'store', 'modules', 'widgets');
+    fs.mkdirSync(path.join(real, 'components'), {recursive: true});
+    fs.writeFileSync(
+      path.join(real, 'components', 'Plain.tsx'),
+      'export function Plain(props: {label?: string}) { return null; }\n',
+    );
+    // Above the real folder: read only if the package were taken as linked.
+    fs.writeFileSync(
+      path.join(pkg, 'store', 'tsconfig.json'),
+      JSON.stringify({extends: './missing.json'}),
+    );
+    fs.mkdirSync(path.join(pkg, 'app'));
+    fs.symlinkSync(
+      path.join(pkg, 'store', 'modules'),
+      path.join(pkg, 'app', 'node_modules'),
+      process.platform === 'win32' ? 'junction' : 'dir',
+    );
+    const installed = path.join(pkg, 'app', 'node_modules', 'widgets');
+
+    const report = await comparePropTables(
+      [
+        {
+          name: 'Plain',
+          doc: 'components/Plain.doc.mjs',
+          props: [prop('label', 'string')],
+          sources: [path.join(installed, 'components', 'Plain.tsx')],
+        },
+      ],
+      {packageDir: installed, resolveFrom: [pkg]},
+    );
+
+    expect(report.unchecked).toEqual([]);
+    expect(report.components).toBe(1);
+  });
+
   it('judges the type of a prop a mapped type of the package builds, and says why one another package builds is not judged', async () => {
     withTypeScript();
     const sizes = path.join(pkg, 'node_modules', '@acme', 'sizes');
@@ -203,6 +365,8 @@ describe('comparePropTables', () => {
   });
 
   it('judges no prop type, and says why, with a TypeScript older than 4.8', async () => {
+    // The install step names the project's package manager.
+    fs.writeFileSync(path.join(pkg, 'pnpm-lock.yaml'), '');
     const dir = path.join(pkg, 'node_modules', 'typescript');
     fs.mkdirSync(dir, {recursive: true});
     fs.writeFileSync(path.join(dir, 'package.json'), '{"version": "4.7.4"}');
@@ -218,7 +382,7 @@ describe('comparePropTables', () => {
       findings: [],
       typesCompared: 0,
       typesSkipped:
-        'TypeScript 4.7.4 is older than 4.8, the oldest the type comparison reads; install TypeScript 5.0 through 6 (`npm install -D typescript@6`), or on TypeScript 7 add `@typescript/typescript6`, to judge them',
+        'TypeScript 4.7.4 is older than 4.8, the oldest the type comparison reads; install TypeScript 5.0 through 6 (`pnpm add -D typescript@6`), or on TypeScript 7 add `@typescript/typescript6`, to judge them',
     });
   });
 
@@ -2681,6 +2845,7 @@ export const Hoc = withName((props: {label?: string}) => null);`;
   });
 
   it('skips with a reason, and compares nothing, without a TypeScript it can use', async () => {
+    fs.writeFileSync(path.join(pkg, 'package-lock.json'), '');
     const badge = component(
       'Badge',
       'export function Badge(props: {label: string}) { return null; }\n',
@@ -2696,8 +2861,9 @@ export const Hoc = withName((props: {label?: string}) => null);`;
       typesNotCompared: [],
     });
 
-    expect(await compare([badge])).toEqual(skipped(TYPESCRIPT_MISSING_REASON));
-    expect(TYPESCRIPT_MISSING_REASON).toContain('npm install -D typescript@6');
+    const missingReason = typescriptMissingReason(pkg);
+    expect(await compare([badge])).toEqual(skipped(missingReason));
+    expect(missingReason).toContain('npm install -D typescript@6');
     // TypeScript 7 has no JavaScript compiler API to load.
     const dir = path.join(pkg, 'node_modules', 'typescript');
     fs.mkdirSync(dir, {recursive: true});
@@ -2717,8 +2883,65 @@ export const Hoc = withName((props: {label?: string}) => null);`;
         unusableTypeScriptReason(
           '7.0.0',
           'documented props were not compared with the code',
+          {dir: pkg},
         ),
       ),
     );
+  });
+
+  it("names the project's package manager when TypeScript is missing or unusable, and no command when lockfiles tie", async () => {
+    const badge = component(
+      'Badge',
+      'export function Badge(props: {label: string}) { return null; }\n',
+      {props: [prop('label', 'number')]},
+    );
+    fs.writeFileSync(
+      path.join(pkg, 'package.json'),
+      JSON.stringify({
+        name: '@acme/widgets',
+        version: '1.0.0',
+        packageManager: 'pnpm@10.0.0',
+      }),
+    );
+    fs.writeFileSync(path.join(pkg, 'pnpm-lock.yaml'), '');
+
+    const missing = await compare([badge]);
+    expect(missing.status).toBe('skipped');
+    expect(missing.reason).toContain('pnpm add -D typescript@6');
+    expect(missing.reason).toContain('pnpm add -D @typescript/typescript6');
+    expect(missing.reason).not.toContain('npm install');
+
+    const dir = path.join(pkg, 'node_modules', 'typescript');
+    fs.mkdirSync(dir, {recursive: true});
+    fs.writeFileSync(
+      path.join(dir, 'package.json'),
+      JSON.stringify({
+        name: 'typescript',
+        version: '7.0.0',
+        exports: {'./package.json': './package.json'},
+      }),
+    );
+    const unusable = await compare([badge]);
+    expect(unusable.status).toBe('skipped');
+    expect(unusable.reason).toContain('pnpm add -D typescript@6');
+    expect(unusable.reason).toContain('pnpm add -D @typescript/typescript6');
+    expect(unusable.reason).not.toContain('npm install');
+  });
+
+  it('names no install command when the lockfiles tie', async () => {
+    const badge = component(
+      'Badge',
+      'export function Badge(props: {label: string}) { return null; }\n',
+      {props: [prop('label', 'number')]},
+    );
+    fs.writeFileSync(path.join(pkg, 'pnpm-lock.yaml'), '');
+    fs.writeFileSync(path.join(pkg, 'yarn.lock'), '');
+    const tie = await compare([badge]);
+    expect(tie.status).toBe('skipped');
+    expect(tie.reason).toMatch(
+      /(pnpm-lock\.yaml and yarn\.lock|yarn\.lock and pnpm-lock\.yaml) both sit in \S+/,
+    );
+    expect(tie.reason).not.toMatch(/(npm install|pnpm add|yarn add) -D/);
+    expect(tie.reason).toContain('TypeScript is not installed');
   });
 });

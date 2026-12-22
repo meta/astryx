@@ -710,6 +710,102 @@ describe('Item', () => {
     expect(screen.getByRole('link', {name: 'Billing'})).toHaveFocus();
   });
 
+  describe('a disabled row whose root is the link', () => {
+    function RootLink({ref, ...props}: React.ComponentPropsWithRef<'a'>) {
+      return <a ref={ref} data-root-link {...props} />;
+    }
+
+    it('stays a tab stop with the link role and no destination (spec:AST-085 FR1, FR2, FR5)', async () => {
+      const user = userEvent.setup();
+      render(
+        <div>
+          <button type="button">Before</button>
+          <Item
+            as={RootLink}
+            label="Billing"
+            description="Ask an admin for access"
+            href="/billing"
+            target="_blank"
+            rel="noopener"
+            isDisabled
+            data-testid="row"
+          />
+          <button type="button">After</button>
+        </div>,
+      );
+      const row = screen.getByTestId('row');
+      expect(row).toHaveAttribute('data-root-link');
+      expect(row).toHaveAttribute('role', 'link');
+      expect(row).toHaveAttribute('aria-disabled', 'true');
+      expect(row).toHaveAttribute('tabindex', '0');
+      for (const attribute of ['href', 'target', 'rel']) {
+        expect(row).not.toHaveAttribute(attribute);
+      }
+      expect(screen.getByRole('link', {name: /Billing/})).toBe(row);
+
+      await user.tab();
+      await user.tab();
+      expect(row).toHaveFocus();
+      await user.keyboard('{Enter}');
+      expect(row).not.toHaveAttribute('href');
+      expect(row).toHaveFocus();
+      await user.tab();
+      expect(screen.getByRole('button', {name: 'After'})).toHaveFocus();
+    });
+
+    it("keeps a caller's tabIndex, so a row out of the tab order stays out (spec:AST-085 FR1)", () => {
+      render(
+        <Item
+          as={RootLink}
+          label="Billing"
+          href="/billing"
+          tabIndex={-1}
+          isDisabled
+          data-testid="row"
+        />,
+      );
+      expect(screen.getByTestId('row')).toHaveAttribute('tabindex', '-1');
+    });
+
+    it('keeps focus when the focused row becomes disabled (spec:AST-085 FR4)', () => {
+      const {rerender} = render(
+        <Item
+          as={RootLink}
+          label="Billing"
+          href="/billing"
+          data-testid="row"
+        />,
+      );
+      screen.getByTestId('row').focus();
+      rerender(
+        <Item
+          as={RootLink}
+          label="Billing"
+          href="/billing"
+          isDisabled
+          data-testid="row"
+        />,
+      );
+      expect(screen.getByTestId('row')).toHaveFocus();
+    });
+
+    it('leaves an enabled link root as the link, with no role or tabIndex of its own', () => {
+      render(
+        <Item
+          as={RootLink}
+          label="Billing"
+          href="/billing"
+          data-testid="row"
+        />,
+      );
+      const row = screen.getByTestId('row');
+      expect(row).toHaveAttribute('href', '/billing');
+      expect(row).not.toHaveAttribute('role');
+      expect(row).not.toHaveAttribute('tabindex');
+      expect(row).not.toHaveAttribute('aria-disabled');
+    });
+  });
+
   it('does not pull focus back to a row that changes while focus is elsewhere', () => {
     const {rerender} = render(
       <>

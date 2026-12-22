@@ -9,7 +9,7 @@ export const docs = {
   category: 'Data Visualization',
   usage: {
     description:
-      'A WebGL heatmap: one colored cell per data row, placed by an x category and a y category, colored by a value along `colorRange`. It needs a band x scale (string x values in the Chart’s xKey) and builds its own band scale for the rows from the `yKey` values.',
+      'A WebGL heatmap: one colored cell per data row whose value is a finite number, placed by an x category and a y category, colored by a value along `colorRange`. A row with a missing or non-finite value draws no cell, so the plot shows through. It needs a band x scale (string x values in the Chart’s xKey) and builds its own band scale for the rows from the `yKey` values.',
   },
   props: [
     {
@@ -42,7 +42,7 @@ export const docs = {
       name: 'domain',
       type: '[number, number]',
       description:
-        'The values mapped to the first and last colors. Defaults to the min and max of `valueKey`.',
+        'The values mapped to the first and last colors. Defaults to the min and max of the finite values of `valueKey`.',
     },
     {
       name: 'cellGap',

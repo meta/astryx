@@ -26,7 +26,7 @@ export interface SegmentedControlContextValue {
   /**
    * The id of the group's disabled-reason tooltip while the group is disabled
    * with a `disabledMessage`. It also describes each segment, so the segment that has focus is
-   * described by the reason (spec:AST-085 FR5).
+   * described by the reason.
    */
   disabledReasonID?: string;
   /**

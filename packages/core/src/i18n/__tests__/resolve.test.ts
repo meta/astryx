@@ -319,6 +319,64 @@ describe('resolve — ICU MessageFormat', () => {
   });
 });
 
+describe('resolve — apostrophe quoting with no values', () => {
+  test('a doubled apostrophe reads as one, though the call passes no values', () => {
+    const overrides: Overrides = {
+      en: {'@astryx.pagination.next': "Don''t save"},
+    };
+    const out = resolve(
+      '@astryx.pagination.next',
+      undefined,
+      'en',
+      {},
+      overrides,
+    );
+    expect(out).toBe("Don't save");
+  });
+
+  test('a quoted brace reads as the brace, though the call passes no values', () => {
+    const overrides: Overrides = {
+      en: {'@astryx.pagination.next': "Use '{'braces'}' here"},
+    };
+    const out = resolve(
+      '@astryx.pagination.next',
+      undefined,
+      'en',
+      {},
+      overrides,
+    );
+    expect(out).toBe('Use {braces} here');
+  });
+
+  test('a lone apostrophe stays as written', () => {
+    const overrides: Overrides = {
+      en: {'@astryx.pagination.next': "Don't save"},
+    };
+    const out = resolve(
+      '@astryx.pagination.next',
+      undefined,
+      'en',
+      {},
+      overrides,
+    );
+    expect(out).toBe("Don't save");
+  });
+
+  test('a message with an argument and no values stays as written', () => {
+    const overrides: Overrides = {
+      en: {'@astryx.pagination.next': "Page {page}'s list"},
+    };
+    const out = resolve(
+      '@astryx.pagination.next',
+      undefined,
+      'en',
+      {},
+      overrides,
+    );
+    expect(out).toBe("Page {page}'s list");
+  });
+});
+
 describe('resolve — warn-once behavior', () => {
   test('duplicate missing-key warnings are suppressed', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});

@@ -15,7 +15,7 @@
 import {chartsSlot} from './sharedSlot';
 import type {ChartScale, ResolvedPoint, SeriesDef} from './types';
 import {isUtilityMarkType} from './types';
-import {isBandScale, xPixel} from './utils';
+import {isBandScale, isMissingValue, xPixel} from './utils';
 
 /** Where a dot mark paints: inside the chart's SVG, or on the WebGL overlay. */
 export type DotSurface = 'svg' | 'webgl-overlay';
@@ -148,18 +148,6 @@ export interface EligibilityContext {
 }
 
 /**
- * A null, undefined, boolean or blank x is missing. A mark can still draw it,
- * at 0 or 1 on a continuous scale or as its own category on a band scale.
- */
-function isMissingX(x: unknown): boolean {
-  return (
-    x == null ||
-    typeof x === 'boolean' ||
-    (typeof x === 'string' && x.trim() === '')
-  );
-}
-
-/**
  * Whether one resolved point of a dot series can be picked: Chart places its x
  * on the plot (a number, a `Date` or a numeric string through a continuous
  * scale, or a category on a band scale), its raw y is a finite number, its
@@ -185,7 +173,7 @@ export function isEligibleDot(
     return false;
   }
   const x = datum[ctx.xKey];
-  if (isMissingX(x)) {
+  if (isMissingValue(x)) {
     return false;
   }
   if (isBandScale(ctx.xScale)) {
