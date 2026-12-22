@@ -15,7 +15,7 @@
  */
 
 // A hold that does something never starts a selection or the callout under
-// the finger (AST-094). A text field keeps its selection, because a held
+// the finger. A text field keeps its selection, because a held
 // finger places its caret. A style change repaints what it covers, so the
 // way to refuse differs by engine:
 // - iOS WebKit fires no `selectstart` for a long press, so only
@@ -26,7 +26,7 @@
 // - Elsewhere, cancelling `selectstart` refuses the selection with no style
 //   write, so nothing repaints.
 //
-// A mouse never takes the lock, so its released behavior stays (AST-017).
+// A mouse never takes the lock, so its released behavior stays.
 
 import {
   containsAlongFlatTree,

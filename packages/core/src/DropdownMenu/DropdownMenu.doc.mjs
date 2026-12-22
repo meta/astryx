@@ -299,7 +299,7 @@ export const docs = {
         name: 'Opening from the keyboard',
         category: 'Keyboard',
         description:
-          'On the anchored popover trigger, Enter, Space or ArrowDown opens the menu with the first enabled row focused, and ArrowUp opens it with the last row focused. A bottom sheet opens on Enter or Space.',
+          'On the anchored popover trigger, Enter, Space or ArrowDown opens the menu with the first enabled row focused, and ArrowUp opens it with the last enabled row focused. A bottom sheet opens on Enter or Space.',
       },
       {
         name: 'Moving and closing',
@@ -378,7 +378,7 @@ export const docsZh = {
         name: '键盘打开',
         category: 'Keyboard',
         description:
-          '在锚定弹出菜单的触发器上，按 Enter、Space 或 ArrowDown 打开菜单并聚焦第一个可用行，按 ArrowUp 打开菜单并聚焦最后一行。底部面板在按 Enter 或 Space 时打开。',
+          '在锚定弹出菜单的触发器上，按 Enter、Space 或 ArrowDown 打开菜单并聚焦第一个可用行，按 ArrowUp 打开菜单并聚焦最后一个可用行。底部面板在按 Enter 或 Space 时打开。',
       },
       {
         name: '移动与关闭',

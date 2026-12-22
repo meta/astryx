@@ -32,13 +32,25 @@ verified_by:
     scripts/check-knowledge.mjs,
   ]
 modules: []
-families: [family:input-fields, family:overlay-dismissal]
+families:
+  [
+    family:input-fields,
+    family:input-fields/FR7,
+    family:input-fields/FR10,
+    family:overlay-dismissal,
+  ]
 design_specs: []
 architecture:
   [
+    architecture:component-style-authoring/INV7,
     architecture:interaction-modality,
     architecture:layer-runtime,
     architecture:public-component-api,
+    architecture:public-component-api/INV3,
+    architecture:react-component-runtime/INV2,
+    architecture:react-component-runtime/INV3,
+    architecture:react-component-runtime/INV6,
+    architecture:react-component-runtime/INV10,
   ]
 contributing: [contributing:api-conventions]
 system_specs:
@@ -52,12 +64,18 @@ system_specs:
     spec:AST-017/FR23,
     spec:AST-017/FR60,
     spec:AST-020/FR1,
+    spec:AST-020/FR9,
+    spec:AST-056/FR1,
     spec:AST-056/FR3,
     spec:AST-058/FR9,
     spec:AST-085/FR1,
     spec:AST-085/FR4,
     spec:AST-085/FR5,
+    spec:AST-086/FR2,
+    spec:AST-086/FR8,
+    spec:AST-086/FR11,
     spec:AST-086/FR14,
+    spec:AST-092/FR1,
     spec:AST-094/FR13,
   ]
 ---
@@ -597,8 +615,7 @@ screens, and `presentation="popover"` keeps the previous behavior everywhere.
 That release tier is the engineering owner's product decision, made with the
 agreement of `cixzhang`, an owner of `spec:AST-017`. Rejected:
 keeping `popover` as the default, because a phone then gets the inline
-combobox under the software keyboard unless the caller opts in
-(`component:Selector` DEC-1 rejects the same default for the same reason).
+combobox under the software keyboard unless the caller opts in.
 Rejected: the date and time fields' `PickerPresentation` value set with
 `adaptive-bottom-sheet` (its native-picker axis has no counterpart here). The
 sheet's parts expose no Tokenizer theming targets; they are themed through the

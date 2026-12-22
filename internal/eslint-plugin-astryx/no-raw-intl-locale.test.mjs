@@ -47,6 +47,8 @@ const NUMBER_PARSER_TEST_ORACLE_FILE =
 const NUMBER_PARSER_DOCBLOCK_ORACLE_FILE =
   'packages/core/src/NumberInput/numberParser.docblock.test.ts';
 const CHARTS_INFRA_FILE = 'packages/charts/src/formatters.ts';
+const CHARTS_WORD_SEGMENTS_INFRA_FILE =
+  'packages/charts/src/internal/wordSegments.ts';
 const TIMESTAMP_TEST_ORACLE_FILE =
   'packages/core/src/Timestamp/Timestamp.test.tsx';
 const CALENDAR_TEST_ORACLE_FILE =
@@ -136,6 +138,10 @@ tester.run('no-raw-intl-locale', rule, {
     {
       code: `abs.toLocaleString(locale);`,
       filename: CHARTS_INFRA_FILE,
+    },
+    {
+      code: `new Intl.Segmenter(locale, {granularity: 'word'});`,
+      filename: CHARTS_WORD_SEGMENTS_INFRA_FILE,
     },
     {
       code: `new Intl.Collator(locale, options);`,
@@ -339,6 +345,17 @@ tester.run('no-raw-intl-locale', rule, {
       code: `value.toLocaleString();`,
       filename: CHARTS_INFRA_FILE,
       errors: [ambientIntlInImplementation],
+    },
+    {
+      code: `new Intl.Segmenter(undefined, {granularity: 'word'});`,
+      filename: CHARTS_WORD_SEGMENTS_INFRA_FILE,
+      errors: [ambientIntlInImplementation],
+    },
+    {
+      // Word segmentation is approved only at its own path.
+      code: `new Intl.Segmenter(locale, {granularity: 'word'});`,
+      filename: 'packages/charts/src/categoryLabelFit.ts',
+      errors: [rawIntlLocale],
     },
     {
       code: `function plainDateFormat() { return new Intl.DateTimeFormat(undefined, options); }`,

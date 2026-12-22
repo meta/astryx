@@ -3,7 +3,8 @@
 /**
  * @file core.ts
  * @input Binary model bytes (`Uint8Array` or `ArrayBuffer`, magic "TPO3")
- * @output Exports parse, isV3Bytes, svg, VERBS and formatNumber
+ * @output Exports parse, isV3Bytes, svg, svgOpen, exactPaths, VERBS,
+ *   formatNumber and the default colours
  * @position Internal to Lab; the first-load runtime that decoder.ts builds on
  *
  * Reads the binary model container into a packed `Model` (loops stay as
@@ -384,9 +385,7 @@ function readColoring(
     !Array.isArray(baseMaster.surfaces)
   ) {
     throw new Error(
-      'duotone base "' +
-        base +
-        '" not decoded before its coloring (masters come before colorings within an icon)',
+      'duotone base "' + base + '" must come before its coloring',
     );
   }
   let h = 0;
@@ -517,8 +516,59 @@ export function parse(input: Uint8Array | ArrayBuffer): Model {
   return model;
 }
 
-const DEFAULT_INK = 'currentColor';
-const DEFAULT_SECONDARY = 'var(--icon-secondary, currentColor)';
+export const DEFAULT_INK = 'currentColor';
+/** A custom property lets a theme set the secondary colour with no render. It follows text colour and forced colours. */
+export const DEFAULT_SECONDARY = 'var(--icon-secondary, currentColor)';
+
+/**
+ * The opening `<svg>` tag. With a title the svg is an image with a name;
+ * without one it is decorative.
+ * @param grid units of the path data: an exact master's own size, else 24
+ */
+export function svgOpen(
+  size: number,
+  opts: {title?: string},
+  grid?: number,
+): string {
+  const a11y =
+    typeof opts.title === 'string' && opts.title
+      ? ' role="img"><title>' + escapeXml(opts.title) + '</title>'
+      : ' aria-hidden="true" focusable="false">';
+  const g = grid || 24;
+  return (
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' +
+    g +
+    ' ' +
+    g +
+    '" width="' +
+    size +
+    '" height="' +
+    size +
+    '"' +
+    a11y
+  );
+}
+
+/** The `<path>` elements of stored exact paths, in the given colours. */
+export function exactPaths(
+  exact: readonly ExactPath[],
+  colors: IconColors | undefined,
+): string {
+  const ink = (colors && colors.ink) || DEFAULT_INK;
+  const secondary = (colors && colors.secondary) || DEFAULT_SECONDARY;
+  let out = '';
+  for (const p of exact) {
+    out +=
+      '<path d="' +
+      escapeXml(p.d) +
+      '" fill="' +
+      escapeXml(p.role === 'secondary' ? secondary : ink) +
+      '"' +
+      (p.rule === 'evenodd' ? ' fill-rule="evenodd"' : '') +
+      '/>';
+  }
+  return out;
+}
 
 /** Options for {@link svg}. */
 export interface CoreSvgOptions {
@@ -544,36 +594,10 @@ export function svg(
   }
   const axes = 'axes' in variant ? variant.axes : undefined;
   const o = opts || {};
-  const colors = o.colors || {};
-  const ink = colors.ink || DEFAULT_INK;
-  const secondary = colors.secondary || DEFAULT_SECONDARY;
   const grid = (axes && axes.size) || 24;
-  const size = o.size === undefined ? grid : o.size;
-  const a11y =
-    typeof o.title === 'string' && o.title
-      ? ' role="img"><title>' + escapeXml(o.title) + '</title>'
-      : ' aria-hidden="true" focusable="false">';
-  let out =
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' +
-    grid +
-    ' ' +
-    grid +
-    '"' +
-    ' width="' +
-    size +
-    '" height="' +
-    size +
-    '"' +
-    a11y;
-  for (const p of exact) {
-    out +=
-      '<path d="' +
-      escapeXml(p.d) +
-      '" fill="' +
-      escapeXml(p.role === 'secondary' ? secondary : ink) +
-      '"' +
-      (p.rule === 'evenodd' ? ' fill-rule="evenodd"' : '') +
-      '/>';
-  }
-  return out + '</svg>';
+  return (
+    svgOpen(o.size === undefined ? grid : o.size, o, grid) +
+    exactPaths(exact, o.colors) +
+    '</svg>'
+  );
 }
