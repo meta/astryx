@@ -36,9 +36,9 @@ export function isLocaleDayFirst(locale: Locale = 'en'): boolean {
 // build whose Babel lacks the Unicode data.
 const LETTER_FREE = new RegExp('^[^\\p{L}]+$', 'u');
 const YEAR_FIRST = new RegExp('^\\d{4}[^\\p{L}\\d]', 'u');
-// A year from 1000, then month and day. They may carry leading zeros, as in
-// `2026/04/031`. Native `Date` reads a zero-padded lead its own way, so it is
-// left to it: `0004/30/26` is 30 April 2026.
+// A year from 1000, then month and day. Month and day may carry leading zeros,
+// as in `2026/04/031`. A lead that starts with 0 skips this check, so native
+// `Date` still reads `0004/30/26` as 30 April 2026.
 const YEAR_FIRST_NUMERIC =
   /^([1-9]\d{3})[\s\-/.,]+0*(\d{1,2})[\s\-/.,]+0*(\d{1,2})(?!\d)/;
 
