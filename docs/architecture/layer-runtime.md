@@ -230,9 +230,7 @@ a notch. `Layer/layerViewportInset.stylex.ts` holds the one definition.
 On an unfolded iPhone Duo, Safari reports a top safe-area inset while its
 compact bar shows, although the page already starts below that bar. Core's
 private flag `--_is-unfolded-duo` is `1` only under the media query that matches
-that state, where the viewport is wider than the reported device (`(min-width:
-700px) and (max-device-width: 700px) and (max-device-height: 700px)`, which uses
-the deprecated `device-width` and `device-height` features), and `0` elsewhere.
+that state, where a landscape viewport is wider than a reported device of the Duo's size (`(min-width: 700px) and (orientation: landscape) and (min-device-width: 440px) and (max-device-width: 700px) and (min-device-height: 600px) and (max-device-height: 700px)`, which uses the deprecated `device-width` and `device-height` features), and `0` elsewhere.
 `Layer/unfoldedDuoInset.stylex.ts`, a Core module that is not exported, holds the definition of that query and of the scaled top inset, `env(safe-area-inset-top) × (1 − flag)`, which the five surfaces import. The layer gutter in `Layer/layerViewportInset.stylex.ts` repeats the inset in its own value, because StyleX allows only static values in its constants, and `layerViewportInset.test.ts` keeps the two equal. Each surface
 that clears the top safe-area inset (the layer's top gutter, the toast viewport,
 the full-screen Dialog, and AppShell's header region and sidenav-only top bar)

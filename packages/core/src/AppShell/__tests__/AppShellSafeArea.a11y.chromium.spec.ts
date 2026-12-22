@@ -359,6 +359,7 @@ test('with no insets nothing moves', async ({page}) => {
 // An unfolded iPhone Duo in Safari with the compact bar: the page already
 // starts below Safari's bar, but Safari reports a 31 px top inset and the
 // cover screen (466 x 678) as the device while the viewport is 951 wide.
+// The other cases keep a reported top inset.
 test.describe('unfolded iPhone Duo', () => {
   test.use({
     viewport: {width: 951, height: 618},
@@ -373,6 +374,46 @@ test.describe('unfolded iPhone Duo', () => {
     await openStory(page, 'core-appshell--auto-height');
     const {padding} = await geometry(page);
     expect(padding.top).toBe(0);
+  });
+});
+
+// A small phone showing a page without width=device-width: its layout
+// viewport (980) is wider than its screen, but the screen is narrower than
+// the Duo's, so the header keeps the reported top inset.
+test.describe('a small phone with a wide layout viewport', () => {
+  test.use({
+    viewport: {width: 980, height: 1742},
+    contextOptions: {screen: {width: 375, height: 667}},
+    deviceScaleFactor: 2,
+    isMobile: true,
+    hasTouch: true,
+  });
+
+  test('keeps a reported top inset', async ({page}) => {
+    await emulateInsets(page, {top: 20, bottom: 0, left: 0, right: 0});
+    await openStory(page, 'core-appshell--auto-height');
+    const {padding} = await geometry(page);
+    expect(padding.top).toBe(20);
+  });
+});
+
+// The folded Duo showing a page without width=device-width: the viewport
+// (980) is wider than the reported screen but portrait, so a reported top
+// inset stays.
+test.describe('a folded iPhone Duo with a wide portrait layout viewport', () => {
+  test.use({
+    viewport: {width: 980, height: 1488},
+    contextOptions: {screen: {width: 466, height: 678}},
+    deviceScaleFactor: 3,
+    isMobile: true,
+    hasTouch: true,
+  });
+
+  test('keeps a reported top inset', async ({page}) => {
+    await emulateInsets(page, {top: 47, bottom: 34, left: 0, right: 0});
+    await openStory(page, 'core-appshell--auto-height');
+    const {padding} = await geometry(page);
+    expect(padding.top).toBe(47);
   });
 });
 
