@@ -164,7 +164,7 @@ ships the same files and behaves the same.
 ## Current-state impact
 
 - Current records that this record contradicts and that change when it
-  becomes current (OQ1): `spec:AST-112` FR4, DEC-19, OQ2 and FR15,
+  becomes current (OQ1): `spec:AST-112` DEC-19, FR4's contracts drift check, OQ2 and FR15,
   `spec:AST-066` FR1, `spec:AST-140` FR11, `spec:AST-093` FR5, `spec:AST-008`
   DEC-11 and FR20, `architecture:theme-tokens` Verification INV9,
   `component:FileInput` Verification FR3–FR5, and `spec:AST-030` FR33 commit
@@ -261,12 +261,11 @@ the types then import them across packages.
 
 - **OQ1 — Records to amend when this record becomes current.** These current
   requirements commit a generated file or require a drift check on one, against
-  FR2 and FR10: `spec:AST-112` FR4 and DEC-19 (the Swift and Kotlin generated
+  FR2 and FR10: `spec:AST-112` DEC-19 and FR4's contracts drift check (the Swift and Kotlin generated
   from the contracts are committed and drift-checked, and the shared contracts
   are a private workspace package, `packages/contracts`, that Core's and React
   Native's types build in, which DEC-4 replaces with types generated into each
-  target package) and OQ2 (the contracts' source form, which the spec blocks
-  settle), and FR15 (the documentation drift check); `spec:AST-066` FR1 (the data-token drift check);
+  target package) and OQ2 (the contracts' source form, which the spec blocks would settle as a third option beside its schema and TypeScript), and FR15 (the documentation drift check); `spec:AST-066` FR1 (the data-token drift check);
   `spec:AST-140` FR11 (the native seam check); `spec:AST-093` FR5 (native
   component changes pass the contract drift tests); `spec:AST-008` DEC-11 (the
   CLI's palette engine is a committed copy checked byte for byte against
