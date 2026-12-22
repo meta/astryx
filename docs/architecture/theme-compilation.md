@@ -269,6 +269,18 @@ Platform-specific details stay inside that compiler.
   one. A derived value is emitted in the scope where its source is set
   (INV16), and runtime and static output derive the same values.
 
+- **INV22 — Theme generation gives the control edge the theme's border.** When a
+  theme sets `--color-border` and does not set `--color-border-control`, the web
+  compiler derives `--color-border-control` as the theme's `--color-border` in
+  the theme's generated CSS, at runtime and in the theme build; non-CSS
+  resolution (`architecture:theme-tokens` INV6) applies the same derivation. A
+  `--color-border-control` the theme sets always wins, including one inherited
+  through `extends`; with neither set, the control edge is Core's. A
+  seed-generated theme's computed control edge yields to a `--color-border` the
+  author sets. The derived value is emitted in the scope and color mode where
+  `--color-border` is set (INV16, INV18): a border set in one mode only derives
+  the control edge in that mode, the other mode keeps the theme's or Core's
+  control edge, and a nested theme derives from its own border.
 - **INV18 — A color-mode block applies only in its mode.** The web compiler
   writes a component style key's `@light` or `@dark` block (properties,
   pseudo-class overrides, and pseudo-elements) as rules that match only where
@@ -473,6 +485,7 @@ tiers.
 | INV15            | CLI build fixtures with function entries, slot functions, a variant list, and an inherited entry under a replaced list, compared with runtime resolution                                                                                                                                                                                                                                                                                               | Built and runtime icons differ, a function is dropped silently, or tooling enumerates a variant an entry cannot receive                                                                                                                                                                           |
 | INV16            | Root, adaptation, media, nested-theme, and CLI-built status-alias fixtures                                                                                                                                                                                                                                                                                                                                                                             | A generated role escapes its source scope, overrides an authored role, changes cascade meaning, cycles, or differs by output path                                                                                                                                                                 |
 | INV17            | A minimal custom theme that sets only its four status fills, compiled at runtime and through the CLI build, plus themes that set a light fill, a grey fill, an unresolved fill, an unresolved card surface, only a surface, only a hue text token, a fill only inside an adaptation rule, and one that `extends` a theme setting a status role, each also read through non-CSS resolution                                                              | A content or text role is missing, misses an INV11 floor in light or dark mode, is grey, ignores a value the theme set, or differs between runtime, build, and non-CSS resolution; an icon or border role does not follow the text role; a fill is derived; or an inherited role is derived again |
+| INV22            | runtime and CLI-built fixtures: border only, control only, both, neither; border in one mode only; nested theme with its own border; a seed theme with an authored border                                                                                                                                                                                                                                                                              | A set control edge loses to the border, a derived edge escapes its scope or mode, or runtime and built output differ                                                                                                                                                                              |
 
 ## Known conformance and verification gaps
 

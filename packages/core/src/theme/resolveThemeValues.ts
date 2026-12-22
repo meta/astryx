@@ -305,6 +305,7 @@ export function resolveThemeValues(
   const typeScaleConfig = typo ? buildTypeScaleConfig(typo) : undefined;
 
   // 1. Color-generated tokens (lowest precedence for colors)
+  const controlBeneath = tokens['--color-border-control'];
   if (input.color) {
     Object.assign(tokens, expandColorScale(input.color));
   }
@@ -369,6 +370,21 @@ export function resolveThemeValues(
           tokens[preTempo] = tokens[key];
         }
       }
+    }
+  }
+
+  // A seed's computed control edge yields to a border the author sets. The
+  // compiler then derives the control edge from that border.
+  const authored = input.tokens;
+  if (
+    input.color &&
+    authored?.['--color-border'] !== undefined &&
+    authored['--color-border-control'] === undefined
+  ) {
+    if (controlBeneath === undefined) {
+      delete tokens['--color-border-control'];
+    } else {
+      tokens['--color-border-control'] = controlBeneath;
     }
   }
 
