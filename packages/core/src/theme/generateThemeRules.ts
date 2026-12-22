@@ -68,7 +68,7 @@ import {
   reachableAdaptationMatchSets,
   stringifyTokenValue,
   tokenValuesWouldHaveCycleWithValue,
-  controlEdgePinnedIn,
+  controlEdgePins,
   hasGeneratedControlEdge,
 } from './statusRoleDefaults';
 import {readerTextSizeEntries} from './dynamicType';
@@ -794,6 +794,7 @@ function generatedAdaptationStatusRoleDefaults(
     ),
   }));
 
+  const pins = controlEdgePins(rootTokens, rootLocalTokens, rules);
   for (const [index, rule] of rules.entries()) {
     const authoredRule = createTokenCascade(
       rule.tokens,
@@ -814,20 +815,17 @@ function generatedAdaptationStatusRoleDefaults(
         }
       }
     }
-    // A rule whose border refers to the control edge keeps the control edge
-    // the root derives from its own border, as that border's value, so the
-    // root's alias does not form a cycle with the rule's border.
+    // A rule whose border reaches the control edge keeps the root's derived
+    // edge. It writes the root border's value, not the alias. The alias would
+    // form a cycle with the rule's border.
+    const pin = pins.get(index);
     const rootControl = rootValues['--color-border-control'];
     if (
-      controlEdgePinnedIn(rule) &&
+      pin !== undefined &&
       rootControl !== undefined &&
-      tokenValueIsAliasOf(rootControl, '--color-border') &&
-      rootValues['--color-border'] !== undefined
+      tokenValueIsAliasOf(rootControl, '--color-border')
     ) {
-      aliases[index].push([
-        '--color-border-control',
-        stringifyTokenValue(rootValues['--color-border']),
-      ]);
+      aliases[index].push(['--color-border-control', pin]);
     }
     // Roles this rule derived count as set: they are not overwritten by an
     // alias, and roles that follow them (icon and border) alias them here.

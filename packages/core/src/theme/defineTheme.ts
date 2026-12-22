@@ -977,6 +977,7 @@ export function defineTheme<
     inheritedCharacter: baseMotion?.character,
     generatedControlEdgeBeneath:
       base !== undefined && hasGeneratedControlEdge(base),
+    localTokens: {...base?.localTokens, ...input.localTokens},
   });
 
   // On-media token overrides (base's resolved surface, then defaults, then

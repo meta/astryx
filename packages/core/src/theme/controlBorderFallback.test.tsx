@@ -324,3 +324,87 @@ describe('the control edge follows the theme border', () => {
     expect(ruleBlock).toContain('--color-border-control: #D0D4D9;');
   });
 });
+
+describe('a border that reaches the control edge through other tokens', () => {
+  const SEED = {accent: '#0064E0'} as const;
+  const seedEdge = (mode: 'light' | 'dark') =>
+    resolveThemeTokens(defineTheme({name: 'IndirectSeedEdge', color: SEED}), {
+      mode,
+    })['--color-border-control'];
+
+  it("keeps a seed's edge when the border reads it through another token", () => {
+    const theme = defineTheme({
+      name: 'SeedIndirectBorder',
+      color: SEED,
+      tokens: {
+        '--color-border': 'var(--color-border-emphasized)',
+        '--color-border-emphasized': SELF_BORDER,
+      },
+    });
+    expect(generateThemeRules(theme).join('\n')).not.toContain(DERIVED);
+    for (const mode of ['light', 'dark'] as const) {
+      expect(resolveThemeTokens(theme, {mode})['--color-border-control']).toBe(
+        seedEdge(mode),
+      );
+    }
+  });
+
+  it("keeps a seed's edge when the border reads it through a local token", () => {
+    const theme = defineTheme({
+      name: 'SeedLocalBorder',
+      color: SEED,
+      tokens: {'--color-border': 'var(--local-border-mix)'},
+      localTokens: {'--local-border-mix': SELF_BORDER},
+    });
+    expect(generateThemeRules(theme).join('\n')).not.toContain(DERIVED);
+    expect(
+      resolveThemeTokens(theme, {mode: 'light'})['--color-border-control'],
+    ).toBe(seedEdge('light'));
+  });
+
+  it("keeps the root's derived edge in a rule whose border reads it through another token", () => {
+    const out = componentCss({
+      name: 'RootBorderIndirectRule',
+      tokens: {'--color-border': '#D0D4D9'},
+      adaptations: {
+        rules: [
+          {
+            when: {contrast: 'more'},
+            value: {
+              tokens: {
+                '--color-border': 'var(--color-border-emphasized)',
+                '--color-border-emphasized': SELF_BORDER,
+              },
+            },
+          },
+        ],
+      },
+    });
+    const [root, rule] = out.split('@media (prefers-contrast: more)');
+    expect(root.split(':scope {')[1]?.split('}')[0]).toContain(DERIVED);
+    const ruleBlock = rule.split('[data-astryx-media')[0];
+    expect(ruleBlock).not.toContain(DERIVED);
+    expect(ruleBlock).toContain('--color-border-control: #D0D4D9;');
+  });
+
+  it('derives from the border of a theme extending a seed theme whose own base sets the edge', () => {
+    const base = defineTheme({
+      name: 'EdgeBase',
+      tokens: {'--color-border-control': '#111111'},
+    });
+    const seeded = defineTheme({
+      name: 'EdgeSeeded',
+      extends: base,
+      color: SEED,
+    });
+    const child = defineTheme({
+      name: 'EdgeSeededChild',
+      extends: seeded,
+      tokens: {'--color-border': '#D0D4D9'},
+    });
+    expect(generateThemeRules(child).join('\n')).toContain(DERIVED);
+    expect(
+      resolveThemeTokens(child, {mode: 'light'})['--color-border-control'],
+    ).toBe('#D0D4D9');
+  });
+});

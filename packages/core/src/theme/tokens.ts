@@ -23,7 +23,10 @@
  */
 
 import type {DefinedTheme, TokenName} from './defineTheme';
-import {generatedScopedStatusRoleDefaults} from './statusRoleDefaults';
+import {
+  authoredTokenText,
+  generatedScopedStatusRoleDefaults,
+} from './statusRoleDefaults';
 import {tokenDefaults} from './tokenDefaults';
 import {resolveTokenReferences} from './tokenReferences';
 import {
@@ -123,9 +126,14 @@ export function resolveThemeTokens(
     resolved[key] = resolveXDSTokenValue(value, mode);
   }
 
+  // An input token the resolved theme replaced, such as a base theme's edge
+  // that a color seed regenerated, no longer applies.
   if (theme.__inputTokens) {
     for (const [key, value] of Object.entries(theme.__inputTokens)) {
-      if (value !== undefined) {
+      if (
+        value !== undefined &&
+        theme.tokens[key] === authoredTokenText(value)
+      ) {
         resolved[key] = resolveXDSTokenValue(value, mode);
       }
     }

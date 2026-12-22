@@ -17,6 +17,7 @@ import {deriveStatusRoleTokens} from './statusRoleDerivation';
 import {
   analyzeDeclarationValue,
   canonicalizeDeclarationName,
+  substituteVarReferences,
 } from './declarationBoundary';
 
 /**
@@ -291,6 +292,7 @@ export function generatedScopedStatusRoleDefaults(
       indexes,
     ),
   }));
+  const pins = controlEdgePins(tokens, localTokens, rules);
 
   for (const [role, source] of SCOPED_REFERENCE_DEFAULTS) {
     const alias = `var(${source})`;
@@ -301,11 +303,10 @@ export function generatedScopedStatusRoleDefaults(
     ) {
       continue;
     }
-    // A rule whose border refers to the control edge pins the control edge
-    // it would inherit (generateThemeRules.ts), so its state is no cycle.
+    // A pinned rule writes the root border's value as its control edge
+    // (generateThemeRules.ts). Its state then has no cycle.
     const pinned = (indexes: ReadonlyArray<number>) =>
-      role === CONTROL_EDGE &&
-      indexes.some(index => controlEdgePinnedIn(rules[index]));
+      role === CONTROL_EDGE && indexes.some(index => pins.has(index));
     const isSafe = states.every(
       ({indexes, values}) =>
         values[role] !== undefined ||
@@ -340,43 +341,105 @@ export function authoredStatusRoleEntries(
 }
 
 const CONTROL_EDGE = '--color-border-control';
+const CONTROL_EDGE_ALIAS = 'var(--color-border)';
 
-/** Whether a token value reads `--color-border-control`. */
-export function refersToControlEdge(value: string | undefined): boolean {
-  return value !== undefined && /var\(\s*--color-border-control\b/.test(value);
+/**
+ * Whether `--color-border` in these values reaches `--color-border-control`
+ * through any chain of references. Deriving the control edge from such a
+ * border is a cycle.
+ */
+export function borderReachesControlEdge(values: TokenValues): boolean {
+  return (
+    values['--color-border'] !== undefined &&
+    tokenValuesWouldHaveCycleWithValue(values, CONTROL_EDGE, CONTROL_EDGE_ALIAS)
+  );
+}
+
+/** An authored token value as theme resolution writes it. */
+// SYNC: resolveThemeValues.ts (resolveTokenValue) writes a tuple this way.
+export function authoredTokenText(value: unknown): string {
+  return Array.isArray(value) && value.length === 2
+    ? `light-dark(${String(value[0])}, ${String(value[1])})`
+    : stringifyTokenValue(value);
 }
 
 /**
  * Whether a resolved theme's `--color-border-control` came from its color seed
- * (its own or one it extends) rather than from a token an author set.
+ * (its own or one it extends) rather than from a token an author set. A seed
+ * replaces an edge a base theme set, so the resolved edge is compared with the
+ * authored one.
  */
 export function hasGeneratedControlEdge(theme: {
   tokens?: Readonly<Record<string, string>>;
   __axes?: {color?: unknown};
   __inputTokens?: Readonly<Partial<Record<string, unknown>>>;
 }): boolean {
+  const resolved = theme.tokens?.[CONTROL_EDGE];
+  const authored = theme.__inputTokens?.[CONTROL_EDGE];
   return (
     theme.__axes?.color != null &&
-    theme.__inputTokens?.[CONTROL_EDGE] === undefined &&
-    theme.tokens?.[CONTROL_EDGE] !== undefined
+    resolved !== undefined &&
+    (authored === undefined || authoredTokenText(authored) !== resolved)
+  );
+}
+
+function substituteAll(
+  values: TokenValues,
+  value: string,
+  seen: ReadonlySet<string> = new Set(),
+): string {
+  return substituteVarReferences(value, reference =>
+    seen.has(reference) ||
+    !Object.prototype.hasOwnProperty.call(values, reference)
+      ? null
+      : substituteAll(
+          values,
+          stringifyTokenValue(values[reference]),
+          new Set([...seen, reference]),
+        ),
   );
 }
 
 /**
- * Whether an adaptation rule sets a `--color-border` that refers to the control
- * edge and no control edge of its own. Such a rule keeps the control edge the
- * theme has outside it, written as a value so it does not form a cycle.
+ * The adaptation rules whose border reaches the control edge while the root's
+ * border does not, each with the control edge it writes: the root border's
+ * value with its references resolved. The root's derived alias would form a
+ * cycle in such a rule. A rule that sets its own control edge needs none.
  */
-export function controlEdgePinnedIn(
-  rule: ResolvedThemeAdaptationRule,
-): boolean {
-  const authored = createTokenCascade(rule.tokens).values;
-  return (
-    authored[CONTROL_EDGE] === undefined &&
-    refersToControlEdge(
-      authored['--color-border'] === undefined
-        ? undefined
-        : stringifyTokenValue(authored['--color-border']),
-    )
+export function controlEdgePins(
+  tokens: Record<string, string>,
+  localTokens: Record<string, string> | undefined,
+  rules: ReadonlyArray<ResolvedThemeAdaptationRule>,
+): Map<number, string> {
+  const pins = new Map<number, string>();
+  const rootValues = createTokenCascade(tokens, {}, localTokens).values;
+  if (
+    rootValues['--color-border'] === undefined ||
+    borderReachesControlEdge(rootValues)
+  ) {
+    return pins;
+  }
+  const pin = substituteAll(
+    rootValues,
+    stringifyTokenValue(rootValues['--color-border']),
   );
+  for (const [index, rule] of rules.entries()) {
+    if (createTokenCascade(rule.tokens).values[CONTROL_EDGE] !== undefined) {
+      continue;
+    }
+    const values = effectiveAdaptationTokenValues(
+      tokens,
+      localTokens,
+      [],
+      rules,
+      [index],
+    );
+    if (
+      borderReachesControlEdge(values) &&
+      !tokenValuesWouldHaveCycleWithValue(values, CONTROL_EDGE, pin)
+    ) {
+      pins.set(index, pin);
+    }
+  }
+  return pins;
 }

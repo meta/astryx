@@ -42,7 +42,7 @@ import {expandRadiusScale, type RadiusScaleConfig} from './expandRadiusScale';
 import {easeDefaults} from './tokens.stylex';
 import {expandColorScale, type ColorScaleConfig} from './expandColorScale';
 import {deepMergeComponents, withoutUnsetComponents} from './mergeComponents';
-import {refersToControlEdge} from './statusRoleDefaults';
+import {borderReachesControlEdge} from './statusRoleDefaults';
 
 // =============================================================================
 // Types
@@ -290,8 +290,11 @@ export function resolveThemeValues(
     inheritedCharacter,
     standardBeneath,
     generatedControlEdgeBeneath = false,
+    localTokens,
   }: {
     strictTokens?: boolean;
+    /** Theme-local tokens a border may read through. */
+    localTokens?: Partial<Record<string, TokenValue>>;
     /**
      * The layer beneath has a `--color-border-control` that its color seed
      * generated, not one an author set.
@@ -384,14 +387,22 @@ export function resolveThemeValues(
 
   // A seed's computed control edge yields to a border the author sets. The
   // compiler then derives the control edge from that border. A border that
-  // refers to the control edge keeps the seed's edge: deriving from it would
-  // be a cycle.
+  // reaches the control edge keeps the seed's edge, because deriving from it
+  // is a cycle.
   const authored = input.tokens;
   if (
     (input.color || generatedControlEdgeBeneath) &&
     authored?.['--color-border'] !== undefined &&
     authored['--color-border-control'] === undefined &&
-    !refersToControlEdge(tokens['--color-border'])
+    !borderReachesControlEdge({
+      ...Object.fromEntries(
+        Object.entries(localTokens ?? {}).map(([name, value]) => [
+          name,
+          resolveTokenValue(value as TokenValue),
+        ]),
+      ),
+      ...tokens,
+    })
   ) {
     if (controlBeneath === undefined) {
       delete tokens['--color-border-control'];
