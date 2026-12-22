@@ -16,14 +16,18 @@ import {useEdgeFades} from './useEdgeFades';
 
 let latest: ReturnType<typeof useEdgeFades> | null = null;
 
+let latestNode: object | null = null;
+
 function Strip({isRTL = true}: {isRTL?: boolean}) {
   const fades = useEdgeFades(32, isRTL);
   latest = fades;
   const {ref} = fades;
-  React.useLayoutEffect(
-    () => ref({getNativeScrollRef: () => ({__nativeTag: 41})}),
-    [ref],
-  );
+  // One host stand-in per strip, as React hands the same scroll view to every callback it attaches.
+  const [node] = React.useState(() => ({
+    getNativeScrollRef: () => ({__nativeTag: 41}),
+  }));
+  latestNode = node;
+  React.useLayoutEffect(() => ref(node), [ref, node]);
   return <View />;
 }
 
@@ -135,3 +139,55 @@ it.each([
     }
   },
 );
+
+it('the resting step is taken once per strip and direction: a re-render, a StrictMode replay or the same strip attached again keep the value; a direction change takes it again', () => {
+  const os = jest.replaceProperty(Platform, 'OS', 'android');
+  const route = jest
+    .spyOn(nativeAnimatedRoute, 'nativeAnimationsReadFabricEvents')
+    .mockReturnValue(false);
+  const attach = jest
+    .spyOn(Animated, 'attachNativeEvent')
+    .mockImplementation(() => ({detach: () => undefined}));
+  const timing = jest.spyOn(Animated, 'timing');
+  const jumps = () =>
+    timing.mock.calls
+      .filter(([, config]) => (config as {duration?: unknown}).duration === 0)
+      .map(([, config]) => Number((config as {toValue?: unknown}).toValue))
+      .filter(toValue => toValue > 0);
+  const strict = (isRTL: boolean) => (
+    <React.StrictMode>
+      <Strip isRTL={isRTL} />
+    </React.StrictMode>
+  );
+  try {
+    let tree!: ReactTestRenderer;
+    act(() => {
+      tree = create(strict(true));
+    });
+    act(() =>
+      latest?.onLayout({
+        nativeEvent: {layout: {x: 0, y: 0, width: 300, height: 44}},
+      } as Parameters<NonNullable<typeof latest>['onLayout']>[0]),
+    );
+    act(() => latest?.onContentSizeChange(520));
+    expect(jumps()).toEqual([220]);
+    // A re-render, and the same strip attached again in the same direction: no second step.
+    act(() => tree.update(strict(true)));
+    act(() => {
+      latest?.ref(latestNode)();
+      latest?.ref(latestNode);
+    });
+    expect(jumps()).toEqual([220]);
+    // Left to right reads the logical offset (no step); back to right to left, the step is taken again.
+    act(() => tree.update(strict(false)));
+    expect(jumps()).toEqual([220]);
+    act(() => tree.update(strict(true)));
+    expect(jumps()).toEqual([220, 220]);
+    act(() => tree.unmount());
+  } finally {
+    timing.mockRestore();
+    attach.mockRestore();
+    route.mockRestore();
+    os.restore();
+  }
+});

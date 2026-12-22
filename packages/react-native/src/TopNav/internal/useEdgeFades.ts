@@ -154,12 +154,25 @@ export function useEdgeFades(distance: number, isRTL: boolean): EdgeFades {
     (width: number) => setWidth('content', width),
     [setWidth],
   );
+  // The strip and direction the value was last placed for: the same strip attached again in the same direction (a
+  // re-render that hands React a new callback, a StrictMode replay) keeps its place.
+  const placedAs = React.useRef<{
+    readonly node: unknown;
+    readonly fromLeftEdge: boolean;
+  } | null>(null);
   const sourceRef = source.ref;
   const ref = React.useCallback(
     (node: unknown) => {
       const detach = sourceRef(node);
       isAttached.current = node !== null;
-      if (node !== null) {
+      const last = placedAs.current;
+      if (
+        node !== null &&
+        (last === null ||
+          last.node !== node ||
+          last.fromLeftEdge !== fromLeftEdge)
+      ) {
+        placedAs.current = {node, fromLeftEdge};
         placedFor.current = null;
         place(stripOverflow(extentNow.current));
       }
@@ -168,7 +181,7 @@ export function useEdgeFades(distance: number, isRTL: boolean): EdgeFades {
         detach();
       };
     },
-    [sourceRef, place],
+    [sourceRef, place, fromLeftEdge],
   );
   return React.useMemo(
     () => ({
