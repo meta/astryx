@@ -69,6 +69,12 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 - The wrapper, its surface marker, and resolving `auto` with `fallback`
   (FR1–FR3).
+- The StyleX marker its element carries (`theme/mediaSurface.stylex.ts`,
+  internal to Core and not exported), which inline code reads: inline code
+  inside a media surface styles itself for it with `stylex.when.ancestor`
+  (`component:Code` FR2). It
+  is scoped to the surface, so no other `stylex.when` style inside the
+  surface reacts to the surface's own hover, focus or press.
 
 **Does not own / non-goals**
 
