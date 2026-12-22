@@ -35,6 +35,7 @@ import React, {
 import {useCommittedRefInto} from '../hooks/useCommittedRef';
 import * as stylex from '@stylexjs/stylex';
 import {withTextDirection} from '../utils/textDirection';
+import {InteractiveHostContext} from '../internal/interactiveHost';
 import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
 import {useTooltip} from '../Tooltip';
 import {Icon, renderIconSlot, type IconType} from '../Icon';
@@ -46,6 +47,7 @@ import {
   Field,
   inputStatusBorderStyles,
   inputStatusHoverShadowStyles,
+  inputStatusFocusWithinStyles,
   inputWrapperStyles,
 } from '../Field';
 import {
@@ -110,7 +112,8 @@ import type {SizeValue} from '../utils/types';
 import {themeProps} from '../utils/themeProps';
 import {focusOutlineStyles} from '../utils/focusOutline.stylex';
 import {
-  focusOwnerProps,
+  fieldBoxProps,
+  fieldEditorProps,
   focusWithinOwner,
 } from '../privateAttributes/focusOwner.stylex';
 import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
@@ -1060,9 +1063,12 @@ const SelectorOptionRow = memo(function SelectorOptionRow({
     </span>
   );
 
+  // An option is the control, so a dot in it takes no focus stop of its own.
   const optionContent = (
     <span {...stylex.props(styles.itemContent)}>
-      {renderOption ? renderOption(item) : <DefaultOption option={item} />}
+      <InteractiveHostContext value={true}>
+        {renderOption ? renderOption(item) : <DefaultOption option={item} />}
+      </InteractiveHostContext>
     </span>
   );
 
@@ -2345,6 +2351,7 @@ export function Selector<T extends SelectorOptionType>(
   const selectorContent = (
     <>
       <div
+        {...fieldBoxProps}
         ref={el => {
           anchorRef.current = el;
           popover.triggerRef(el);
@@ -2403,6 +2410,9 @@ export function Selector<T extends SelectorOptionType>(
               status &&
               !isDisabled &&
               inputStatusHoverShadowStyles[status.type],
+            variant === 'input' &&
+              status &&
+              inputStatusFocusWithinStyles[status.type],
             // Grouped secondary triggers keep their neutral fill but take the
             // group's row height, connected edge radii, and focus stacking.
             variant !== 'ghost' && inputGroup && groupStyles.inGroup,
@@ -2431,7 +2441,9 @@ export function Selector<T extends SelectorOptionType>(
         <button
           {...triggerSharedProps}
           ref={triggerButtonRef}
-          {...focusOwnerProps}
+          // The trigger holds the value: the status field's editor, and the
+          // wrapper's focus owner through the same attribute.
+          {...fieldEditorProps}
           type="button"
           // The read-only trigger stays a combobox even when hasSearch is set:
           // no search input is rendered in that state, and preserving the role
@@ -2461,7 +2473,9 @@ export function Selector<T extends SelectorOptionType>(
           // aria-disabled; the isDisabled guards in useCombobox block every way
           // of opening it.
           aria-disabled={isDisabled ? 'true' : undefined}>
-          {valueContent}
+          <InteractiveHostContext value={true}>
+            {valueContent}
+          </InteractiveHostContext>
         </button>
         {/* A disabled selector submits no value. */}
         {htmlName != null && !isDisabled && (

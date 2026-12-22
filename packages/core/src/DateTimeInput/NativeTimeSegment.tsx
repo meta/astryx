@@ -30,6 +30,7 @@ import type {
   FieldPartStyleProps,
 } from '../Field/fieldParts';
 import {hasEditableDateSegments} from '../DateInput/nativeDateSegments';
+import {fieldEditorProps} from '../privateAttributes/focusOwner.stylex';
 import type {InputStatusType} from '../Field';
 import {useMediaQuery} from '../hooks/useMediaQuery';
 import {useMergedRefs} from '../hooks/useMergedRefs';
@@ -341,6 +342,7 @@ export function NativeTimeSegment({
       </button>
       <span {...stylex.props(styles.slot)}>
         <input
+          {...fieldEditorProps}
           {...inputProps}
           ref={mergedInputRef}
           id={id}
