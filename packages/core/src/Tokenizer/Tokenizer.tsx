@@ -108,6 +108,7 @@ import {OverflowList} from '../OverflowList';
 import {useLayer} from '../Layer/useLayer';
 import {useTooltip} from '../Tooltip';
 import {useAnnounce} from '../hooks/useAnnounce';
+import {splitOnDelimiters, toDelimiterPattern} from './delimiters';
 import {
   colorVars,
   spacingVars,
@@ -161,7 +162,7 @@ export type {
  */
 export type TokenizerChange<T extends SearchableItem> =
   | {item: T; type: 'add'}
-  | {item: T; type: 'create'}
+  | {item: T; items?: T[]; type: 'create'}
   | {item: T; type: 'remove'}
   | {type: 'reorder'};
 
@@ -343,6 +344,18 @@ export interface TokenizerProps<T extends SearchableItem> extends Omit<
    * @default false
    */
   hasCreate?: boolean;
+  /**
+   * Splits typed and pasted text into tokens, with `hasCreate`. Strings match
+   * literally; a RegExp matches as written. Typing a delimiter creates a token
+   * from the text before it. A paste creates one token per value, read before
+   * the input drops its line breaks. Values are trimmed; an empty value, or
+   * one that equals a token ignoring case, is skipped, and tokens past
+   * `maxEntries` are dropped. Text after the last delimiter stays in the
+   * input. The new tokens arrive in one `onChange`, with `type: 'create'`,
+   * all of them in `items` and the last in `item`. Without it nothing splits.
+   * The bottom-sheet presentation does not split yet.
+   */
+  delimiters?: ReadonlyArray<string> | RegExp;
   /** Query change callback. */
   onChangeQuery?: (query: string) => void;
   /** Fires when focus enters the tokenizer from outside. */
@@ -1032,6 +1045,7 @@ export function Tokenizer<T extends SearchableItem>({
   tokenOverflowBehavior = 'none',
   debounceMs,
   hasCreate = false,
+  delimiters,
   onChangeQuery,
   onFocus,
   onBlur,
@@ -1770,6 +1784,67 @@ export function Tokenizer<T extends SearchableItem>({
     ],
   );
 
+  const delimiterPattern = useMemo(
+    () => (hasCreate ? toDelimiterPattern(delimiters) : null),
+    [hasCreate, delimiters],
+  );
+
+  // Creates a token from each delimited value and returns the text after the
+  // last delimiter, which stays in the input. Same rules as handleAdd's
+  // create path: trimmed, no duplicate ignoring case, `maxEntries` holds.
+  const commitDelimitedText = useCallback(
+    (text: string): string => {
+      const segments = splitOnDelimiters(text, delimiterPattern);
+      if (segments == null || isDisabled) {
+        return text;
+      }
+      const rest = segments.pop() ?? '';
+      const seen = new Set(selectedLabels);
+      const created: T[] = [];
+      for (const segment of segments) {
+        const trimmed = segment.trim();
+        const key = trimmed.toLowerCase();
+        if (
+          trimmed === '' ||
+          selectedIds.has(trimmed) ||
+          seen.has(key) ||
+          (maxEntries != null && value.length + created.length >= maxEntries)
+        ) {
+          continue;
+        }
+        seen.add(key);
+        const createdItem = {id: trimmed, label: trimmed};
+        created.push(createdItem as T);
+      }
+      if (created.length > 0) {
+        onChange([...value, ...created], {
+          item: created[created.length - 1],
+          items: created,
+          type: 'create',
+        });
+        const message =
+          created.length === 1
+            ? t('@astryx.tokenizer.tokenAdded', {label: created[0].label})
+            : t('@astryx.tokenizer.tokensAdded', {count: created.length});
+        // BaseTypeahead clears the live region when the query empties, later
+        // in this same handler, so the message goes after it.
+        queueMicrotask(() => announce(message));
+      }
+      return rest;
+    },
+    [
+      delimiterPattern,
+      isDisabled,
+      selectedIds,
+      selectedLabels,
+      maxEntries,
+      value,
+      onChange,
+      announce,
+      t,
+    ],
+  );
+
   // Handle removing an item. Single removal path: both Backspace on an empty
   // input and the per-token remove buttons route through here, so the
   // announcement covers both.
@@ -2123,6 +2198,9 @@ export function Tokenizer<T extends SearchableItem>({
                       localStatus?.type === 'error' || rest['aria-invalid']
                     }
                     __queryEntries={createEntries}
+                    __transformQuery={
+                      delimiterPattern != null ? commitDelimitedText : undefined
+                    }
                     debounceMs={debounceMs}
                     onKeyDown={handleKeyDown}
                     anchorRef={wrapperRef}

@@ -1,0 +1,6 @@
+---
+'@astryxdesign/core': patch
+---
+
+[feat] Tokenizer: a new `delimiters` prop, strings or a RegExp, splits typed and pasted text into tokens in a field with `hasCreate`. Typing a delimiter creates a token from the text before it, and a pasted list, line breaks included, becomes one token per value. Values are trimmed, and empty values and values that equal a token ignoring case are skipped. Tokens past `maxEntries` are dropped, and the text after the last delimiter stays in the input. The new tokens arrive in one `onChange` with `type: 'create'` and `items`. Without `delimiters` nothing changes.
+@AKnassa
