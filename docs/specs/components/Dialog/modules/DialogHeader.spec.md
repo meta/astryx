@@ -35,7 +35,8 @@ compensation applied to the existing end-content slot.
 
 ## Compatibility and migration
 
-- Released default preserved: `yes`
+- Released default preserved: `yes` in a Layout header slot; a header placed
+  directly in a Dialog, or in a Section in one, now has one inset (FR11)
 - Compatibility class: two additive theme targets and one additive prop; omitted
   layout, paint, interaction, accessibility, and theming remain unchanged
 - Migration decision: none
@@ -64,8 +65,9 @@ Consumer migration instructions belong in consumer docs and release notes.
   `component:Dialog` and its linked system records.
 - Generic Button or Icon presentation outside this module — owned by those
   components.
-- List-style inherited container-padding compensation, caller-supplied margin
-  values, or a general alignment primitive.
+- List-style inherited container-padding compensation (FR11's escape outside a
+  Layout header slot aside), caller-supplied margin values, or a general
+  alignment primitive.
 
 ## Public API and concepts
 
@@ -192,6 +194,11 @@ action renders. `endContentEdgeCompensation` targets the existing end-content
 slot and selects `inline`, `block`, or `all` without exposing a margin amount.
 This is a slot-targeted projection of the retained-inset edge-compensation
 intent; it does not make DialogHeader a List-style inherited-padding consumer.
+
+Amendment (FR11): outside a Layout header slot, directly in a Dialog or in a
+Section in one, DialogHeader escapes the container padding it sits in, so it
+renders the slot's geometry with one inset. In a Layout header slot the escape
+is zero.
 
 ### DEC-3 — Content-slot wrappers are approved target destinations
 

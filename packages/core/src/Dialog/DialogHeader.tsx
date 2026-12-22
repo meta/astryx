@@ -50,7 +50,7 @@ const ROW_OFFSET = `min(var(${TITLE_OFFSET}), var(${END_OFFSET}), 0px)`;
 
 const styles = stylex.create({
   // A DialogHeader in a padded container (a Dialog, or a Section in one)
-  // escapes that container's padding, so LayoutHeader's inset is the only
+  // escapes that container's padding. LayoutHeader's inset is then the only
   // inset, as in a Layout header slot. A Layout clears these variables for its
   // regions, so the escape is zero in the slot.
   hostEscape: {
