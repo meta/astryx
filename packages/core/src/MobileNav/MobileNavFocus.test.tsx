@@ -470,6 +470,33 @@ describe('MobileNav focus restoration', () => {
     }
   });
 
+  it('keeps the AppShell drawer open across a rerender while it is open', () => {
+    const shell = (content: string) => (
+      <AppShell
+        sideNav={
+          <SideNav>
+            <SideNavSection title="Test" isHeaderHidden>
+              <SideNavItem label="Home" />
+            </SideNavSection>
+          </SideNav>
+        }
+        mobileNav={{breakpoint: 'md'}}>
+        <div>{content}</div>
+      </AppShell>
+    );
+    const {rerender} = render(shell('Content'));
+    const toggle = screen.getByRole('button', {name: /open navigation/i});
+    toggle.focus();
+    fireEvent.click(toggle);
+    const dialog = document.querySelector('dialog');
+    expect(dialog?.open).toBe(true);
+    const closeSpy = vi.spyOn(HTMLDialogElement.prototype, 'close');
+    rerender(shell('Changed content'));
+    expect(dialog?.open).toBe(true);
+    expect(closeSpy).not.toHaveBeenCalled();
+    closeSpy.mockRestore();
+  });
+
   it('restores focus only after the native dialog has closed', () => {
     // Load-bearing ordering contract. Browsers hold the rest of the document
     // inert while a modal <dialog> is open, so focusing the trigger before
