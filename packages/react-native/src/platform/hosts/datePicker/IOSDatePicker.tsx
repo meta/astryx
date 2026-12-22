@@ -4,17 +4,10 @@
  * @file src/datePicker/IOSDatePicker.tsx
  * @input The library's native picker host props (NativeDatePickerProps / NativeDateRangePickerProps) and the
  *   AstryxDatePicker host component
- * @output iOS's date pickers, launched from the Astryx field (`renderField`: the component's bordered field, one press
- *   target, no text input), so the field looks like the other inputs:
- *   - one value: the field opens a real UIDatePicker in a native sheet (the library's BottomSheet, presented by the
- *     platform presentation host; centred on iPad) with Cancel leading and Done trailing (HIG R18): the inline calendar
- *     for dates and dates with times (`compact`, the default, and `inline`), the wheels for times (`compact`) and under
- *     `wheels`, a time list for times under `inline`; Done commits the draft, Cancel and a dismissal commit nothing;
- *   - a range: the field opens a sheet with Starts and Ends rows of compact date pickers (the Calendar app's event
- *     editor pattern; iOS has no range picker), each bounding the other; Done commits both.
- *   What is UIKit's: the UIDatePicker in the sheet (its calendar, wheels and time list, and the range rows' compact
- *   pickers with their own popups). What Astryx presents: the field, the sheet and its Cancel and Done. The field never
- *   shows the compact picker's pill; nothing opens or re-anchors the compact picker's popup from the field.
+ * @output iOS's date pickers, opened from the Astryx field (`renderField`). One value: a real UIDatePicker in a native
+ *   sheet with Cancel and Done: the inline calendar for dates, the wheels for times and under `wheels`, a time list for
+ *   times under `inline`. A range: Starts and Ends rows of compact pickers. Done commits; Cancel and a dismissal commit
+ *   nothing.
  * @position The DateInput/TimeInput/DateTimeInput/DateRangeInput controls on iOS (hosts/controls.tsx).
  * Feedback: the wheels tick on their own (`system`); the inline calendar and time list play nothing (`none`), so the
  *   library plays its `select` moment for those.

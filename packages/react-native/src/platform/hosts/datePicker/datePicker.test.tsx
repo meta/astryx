@@ -31,6 +31,8 @@ import type {
   DatePickerModuleSpec as Spec,
   DatePickerViewNativeProps as ViewProps,
 } from '../../../../platform/src/testing/index';
+import {fakeAccessibilityInfo} from '../../../../test/fakeAccessibilityInfo';
+import {Button} from '../../../Button/Button';
 import {DateInput} from '../../../DateInput/DateInput';
 import {AstryxProvider} from '../../../theme/AstryxProvider';
 import {neutralTheme} from '../../../theme/generated/neutralTheme';
@@ -177,6 +179,64 @@ describe('availability (hosts/controls.tsx over the controls package)', () => {
       setNativeForTesting({DatePickerView: null, datePicker: null});
       resetPlatformRegistryForTesting();
       expect(isNativeControlAvailable('TimeInput')).toBe(false);
+    });
+  });
+
+  it('iOS: after the native sheet closes, focus is on the field that opened it, not on a control pressed before', () => {
+    withOS('ios', () => {
+      setNativeForTesting({DatePickerView: NativeView, datePicker: null});
+      const original = UIManager.hasViewManagerConfig;
+      const spy = jest
+        .spyOn(UIManager, 'hasViewManagerConfig')
+        .mockImplementation(name => name === DATE_PICKER_VIEW_NAME);
+      resetPlatformRegistryForTesting();
+      jest.useFakeTimers();
+      try {
+        const tree = mount(
+          <>
+            <Button label="Save draft" onClick={() => undefined} />
+            <DateInput
+              id="due"
+              label="Due"
+              value="2026-03-21"
+              onChange={() => undefined}
+              presentation="native"
+            />
+          </>,
+        );
+        act(() => buttonNamed(tree.root, 'Save draft')!.props.onPress());
+        act(() => buttonNamed(tree.root, 'Due')!.props.onPress());
+        act(() => {
+          jest.runOnlyPendingTimers();
+        });
+        expect(views(tree.root)).toHaveLength(1);
+        fakeAccessibilityInfo.focused.length = 0;
+        act(() => buttonNamed(tree.root, 'Done')!.props.onPress());
+        act(() => {
+          jest.runAllTimers();
+        });
+        // The sheet's window reports itself gone (UIKit's dismissal); the sheet then gives focus back.
+        for (const window of tree.root.findAll(
+          node =>
+            (node.type as {name?: string}).name === 'SharedSheetModal' &&
+            typeof node.props.onWindowGone === 'function',
+        )) {
+          act(() => window.props.onWindowGone());
+        }
+        act(() => {
+          jest.runAllTimers();
+        });
+        const focused = fakeAccessibilityInfo.focused as Array<{
+          props?: {testID?: string; accessibilityLabel?: string};
+        }>;
+        expect(focused.length).toBeGreaterThan(0);
+        expect(focused[focused.length - 1]?.props?.testID).toBe('due');
+      } finally {
+        jest.useRealTimers();
+        spy.mockImplementation(name => name === 'AndroidDrawerLayout');
+        resetPlatformRegistryForTesting();
+        expect(UIManager.hasViewManagerConfig).toBe(original);
+      }
     });
   });
 
@@ -357,7 +417,7 @@ describe('iOS (UIDatePicker through the AstryxDatePicker view)', () => {
     expect(onChange).toHaveBeenCalledWith({value: '08:15', feedback: 'system'});
   });
 
-  it("disabled and loading: the field is the component's (it opens nothing); the sheet's picker is disabled while loading", () => {
+  it("loading: the sheet's picker is disabled", () => {
     const tree = mount(
       <IOSDatePicker {...baseProps({renderField: field, isLoading: true})} />,
     );
