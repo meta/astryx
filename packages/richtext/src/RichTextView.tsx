@@ -326,7 +326,8 @@ export function RichTextView({
       theme: themeRef.current,
       editable: false,
       nodes: viewNodes,
-      // Struck text is a deletion; a link core Markdown refuses is its text.
+      // Struck text is a deletion. A link that core Markdown refuses renders
+      // as its text.
       dependencies: [TextSemanticsExtension, refusedLinksExtension(viewNodes)],
       $initialEditorState: value,
       // A read-only view renders persisted content; a bad node/schema should not

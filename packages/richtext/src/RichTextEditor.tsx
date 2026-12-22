@@ -670,8 +670,9 @@ export const RichTextEditor = function RichTextEditor({
       theme: themeRef.current,
       editable,
       nodes: editorNodes,
-      // Horizontal rules select on click and show their selection; struck
-      // text is a deletion; a link core Markdown refuses is its text.
+      // Horizontal rules select on click and show their selection. Struck
+      // text is a deletion. A link that core Markdown refuses renders as its
+      // text.
       dependencies: [
         HorizontalRuleExtension,
         TextSemanticsExtension,

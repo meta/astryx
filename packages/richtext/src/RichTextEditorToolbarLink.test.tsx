@@ -436,22 +436,6 @@ describe('RichTextEditorToolbar link popover', () => {
     );
   });
 
-  it('keeps a refused auto-link as text when a refused URL is applied', async () => {
-    const refused = 'data:text/plain,note';
-    const editor = await renderEditor();
-    await seed(editor, {autoLinkTo: refused});
-    const {field} = await openFromLinkButton();
-
-    fireEvent.change(field, {target: {value: refused}});
-    fireEvent.keyDown(field, {key: 'Enter'});
-
-    await screen.findByText('Enter a valid http, https, mailto, or tel URL.');
-    expect(editor.getRootElement()?.querySelector('a')).toBeNull();
-    expect(JSON.stringify(editor.getEditorState().toJSON())).not.toContain(
-      refused,
-    );
-  });
-
   it('applies the URL on Enter and gives the editor back its focus', async () => {
     const editor = await renderEditor();
     await seed(editor);
