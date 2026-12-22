@@ -1430,10 +1430,10 @@ export function Step({
   ) : null;
 
   // The step paints nothing of its own when disabled, so it carries no
-  // `disabled` selector. A disabled step's progress bar carries it, with no
-  // default paint, so a theme can paint a separated bar, which has no
-  // indicator on it. The current step is also `selected`, the state that marks
-  // the chosen item of tabs, navigation items and other selection controls.
+  // `disabled` selector. A disabled step's progress bar carries `disabled`.
+  // The bar has no default disabled paint. A theme can paint a separated bar,
+  // which has no indicator. The current step is also `selected`, the state that
+  // marks the chosen item of tabs, navigation items and other selection controls.
   const stepThemeProps = themeProps('step', {
     progress,
     status: status ?? undefined,
