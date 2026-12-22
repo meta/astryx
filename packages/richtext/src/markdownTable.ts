@@ -212,13 +212,21 @@ interface GridSlot {
   readonly isOrigin: boolean;
 }
 
-/** A cell's span: a value below 2, or not a number, spans one. */
+/** The widest span a cell takes, the limit HTML sets for `colspan`. */
+const MAX_SPAN = 1000;
+
+/**
+ * A cell's span: a value below 2, or not a number, spans one, and a span
+ * above `MAX_SPAN` spans `MAX_SPAN`.
+ */
 function spanOf(value: number): number {
-  return value > 1 ? value : 1;
+  return value > 1 ? Math.min(value, MAX_SPAN) : 1;
 }
 
 /**
- * The table laid out on its grid, row by row. A merged cell covers every
+ * The table laid out on its grid, row by row. Lexical's table map walks every
+ * position a stored span reaches, so this grid bounds spans first: a stored
+ * value with a huge span stays cheap to export. A merged cell covers every
  * position its column and row spans reach, and a row span stops at the last
  * row. A position no cell reaches, past the end of a short row, is empty.
  */
@@ -259,8 +267,9 @@ function $tableGrid(table: TableNode): Array<Array<GridSlot | undefined>> {
  * GFM has no merged cells, so a merged cell exports as the cells it covers:
  * its content in the top-left one and the rest empty. Every row is written
  * with every column, so each cell stays in its column when the Markdown is
- * read again, and each column takes the alignment of the header-row cell over
- * it. The Markdown reads back with the cells split.
+ * read again. Each column takes the alignment of the header-row cell that
+ * starts in it; a column that a merged header cell covers has none, as in the
+ * split table. The Markdown reads back with the cells split.
  */
 export const TABLE: MultilineElementTransformer = {
   dependencies: [TableNode, TableRowNode, TableCellNode],
@@ -278,7 +287,7 @@ export const TABLE: MultilineElementTransformer = {
       );
       if (rowIndex === 0) {
         lines.push(
-          `| ${slots.map(slot => delimiterFor(slot?.cell.getFormatType() ?? '')).join(' | ')} |`,
+          `| ${slots.map(slot => delimiterFor(slot?.isOrigin ? slot.cell.getFormatType() : '')).join(' | ')} |`,
         );
       }
     });

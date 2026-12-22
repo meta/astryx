@@ -16,7 +16,8 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {Button} from './Button';
 import {Tooltip} from '../Tooltip/Tooltip';
 import {ToggleButton} from '../ToggleButton/ToggleButton';
-// Loaded up front, so the tooltip renders at once.
+// Preload the measurement module so Vitest does not transform it during the focus wait.
+import '../Text/cutText';
 
 const LABEL = 'Save and continue to the next step';
 
@@ -150,8 +151,16 @@ describe('Button label truncation tooltip', () => {
     restore = withOverflow(true);
     render(<Button label={LABEL} />);
     const button = screen.getByRole('button', {name: LABEL});
+    expect(
+      document.querySelector('span[hidden][id$="-description"]'),
+    ).toBeNull();
     await showByFocus(button);
     expect(button).not.toHaveAttribute('aria-describedby');
+    // The cut-label tooltip renders no hidden copy, so the label is read once.
+    expect(
+      document.querySelector('span[hidden][id$="-description"]'),
+    ).toBeNull();
+    expect(button).toHaveAccessibleDescription('');
   });
 
   it('shows no tooltip when the label fits', async () => {
@@ -164,6 +173,23 @@ describe('Button label truncation tooltip', () => {
     fireEvent.pointerEnter(button, {pointerType: 'mouse'});
     await new Promise(resolve => setTimeout(resolve, 300));
     expect(screen.queryByRole('tooltip', {hidden: true})).toBeNull();
+  });
+
+  it("shows on keyboard focus when the caller's own hidden description ends in -description", async () => {
+    restore = withOverflow(true);
+    render(
+      <>
+        <Button label={LABEL} aria-describedby="step-description" />
+        <span hidden id="step-description">
+          Saves your draft first
+        </span>
+      </>,
+    );
+    const button = screen.getByRole('button', {name: LABEL});
+    await showByFocus(button);
+    expect(screen.getByRole('tooltip', {hidden: true})).toHaveTextContent(
+      LABEL,
+    );
   });
 
   it("keeps a caller's own tooltip", async () => {
@@ -207,6 +233,58 @@ describe('Button label truncation tooltip', () => {
       expect(screen.getByRole('tooltip', {hidden: true})).toHaveTextContent(
         'Saves your draft',
       );
+    });
+    expect(
+      screen
+        .queryAllByRole('tooltip', {hidden: true})
+        .filter(el => el.textContent === LABEL),
+    ).toHaveLength(0);
+  });
+
+  it("lets a caller's Tooltip that has already mounted take precedence", async () => {
+    restore = withOverflow(true);
+    const realMatches = Element.prototype.matches;
+    vi.spyOn(Element.prototype, 'matches').mockImplementation(function (
+      this: Element,
+      selector: string,
+    ) {
+      return selector === ':focus-visible'
+        ? true
+        : realMatches.call(this, selector);
+    });
+    render(
+      <Tooltip content="Saves your draft" delay={0}>
+        <Button label={LABEL} />
+      </Tooltip>,
+    );
+    const button = screen.getByRole('button');
+    // A mouse hover mounts the caller's tooltip, so the Button's description
+    // is now the content inside that layer, not the hidden copy.
+    act(() => {
+      fireEvent.pointerOver(button, {pointerType: 'mouse'});
+      fireEvent.pointerEnter(button, {pointerType: 'mouse'});
+      fireEvent.mouseOver(button);
+      fireEvent.mouseEnter(button);
+      fireEvent.pointerMove(button);
+    });
+    await waitFor(() => {
+      expect(screen.getByRole('tooltip', {hidden: true})).toHaveTextContent(
+        'Saves your draft',
+      );
+    });
+    const describedBy = button.getAttribute('aria-describedby') ?? '';
+    expect(
+      document.getElementById(describedBy)?.closest('[role="tooltip"]'),
+    ).not.toBeNull();
+    act(() => {
+      fireEvent.pointerLeave(button, {pointerType: 'mouse'});
+      fireEvent.mouseLeave(button);
+    });
+    act(() => {
+      button.focus();
+    });
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 50));
     });
     expect(
       screen
@@ -305,6 +383,31 @@ describe('Button label truncation tooltip', () => {
     });
     await new Promise(resolve => setTimeout(resolve, 300));
     expect(screen.queryByRole('tooltip', {hidden: true})).toBeNull();
+  });
+
+  it('shows on keyboard focus after a press that left focus outside the Button', async () => {
+    restore = withOverflow(true);
+    render(
+      <>
+        <p>Text beside it</p>
+        <Button label={LABEL} />
+      </>,
+    );
+    const button = screen.getByRole('button');
+    // A Button click in macOS Safari or Firefox, or a press on plain text,
+    // moves no focus into the Button.
+    act(() => {
+      fireEvent.pointerDown(screen.getByText('Text beside it'), {
+        pointerType: 'mouse',
+      });
+      fireEvent.pointerDown(button, {pointerType: 'mouse'});
+      fireEvent.click(button);
+      fireEvent.keyDown(document.body, {key: 'Tab'});
+    });
+    await showByFocus(button);
+    expect(screen.getByRole('tooltip', {hidden: true})).toHaveTextContent(
+      LABEL,
+    );
   });
 
   it('closes when the Button is pressed', async () => {

@@ -717,9 +717,11 @@ It writes a normal `.changeset/<id>.md` — commit it with your PR. The body loo
 '@astryxdesign/core': patch
 ---
 
-[fix] Spinner inherits the variant foreground on themed buttons (#2717)
+[fix] `Spinner` inherits the variant foreground on themed buttons (#2717)
 @yourhandle
 ```
+
+To link a component or hook to its docsite page from a release note, write its name as code, such as `` `Spinner` ``; a bare name stays plain text.
 
 You can also pass everything as flags for non-interactive use:
 
@@ -770,6 +772,18 @@ Changeset: a `[breaking]` entry that names the id, or a paragraph beginning
 release keep working. Name an id the way the failure prints it, such as
 `themes` or `DoctorCheck.fix`. Catalog values inside those responses, such as template
 slugs and docs routes, are data and may change.
+
+CI also reads the pull request's API changes after it builds the packages. When
+they remove a public export, prop or type member, make an optional member
+required, or add a required component prop,
+and the latest release ships what changes, the pull request needs a `[breaking]`
+Changeset naming that package. API that main added after the latest release is not
+judged: changing it again breaks no released caller. While `0.x`,
+that Changeset merges only once main declares the next minor. Members marked
+experimental are not judged, since experimental changes ship in a patch; members
+marked internal that an entry point reaches are public API and are judged. If
+callers can be rewritten mechanically,
+add a codemod; the check only reminds you.
 
 ### Release versions
 
@@ -927,8 +941,9 @@ Storybook story for anything you added or altered.
   `ci:run`.** Only maintainers can apply labels, so you don't need to ask: a
   maintainer adds it after a first look. The label takes effect on your next
   push, or when the maintainer closes and reopens the pull request; CI then
-  runs on each push while the label stays. Until then the required checks fail
-  with "Waiting for a maintainer's ci:run label".
+  runs on each push while the label stays. Until then the required checks wait,
+  reported as `<name> (waiting for the ci:run label)`, and merging stays
+  blocked.
 - **`ci:run-visual`, `ci:run-a11y` and `ci:run-rtl` each opt a pull request
   into one heavy suite** (visual regression, accessibility, RTL), which
   otherwise runs on `main` after the pull request merges. Someone with write
@@ -961,15 +976,18 @@ Storybook story for anything you added or altered.
   fork either push their branches here or apply `ci:run` themselves.
 - **Heavy browser suites are shared per author.** They run for an author's
   fifteen oldest open pull requests, up to a hundred such runs a day. A pull
-  request past either limit shows a failing check that says why, and runs in
-  full at its pre-merge re-run. Engineering owners listed in `.github/ENGOWNERS`
-  are not limited.
-- **Pull requests from the shared agent login run the heavy suites when ready
-  and before merge.** A push to a ready agent pull request runs lint and, in
-  the CI workflow, only typecheck (path-filtered workflows run as usual);
-  `test`, `build` and `docsite-test` fail with "Heavy CI deferred" (unless the
-  change is spec-only, which runs everything) until the pull request is marked ready or reopened, or its latest run is
-  re-run with **Re-run all jobs**, which runs everything at that head.
+  request past either limit shows `test (held by the heavy-suite cap)` with the
+  reason, and runs at a push once it is within them, at an engineering or
+  design owner's approval of its head within six hours of the run (not for a
+  draft), or in full at its pre-merge re-run.
+  Engineering owners listed in `.github/ENGOWNERS` are not limited, and
+  neither is a head an engineering or design owner approved.
+- **CI runs on every push; review is its own gate.** A pull request into
+  `main` that may run CI (not a draft; a fork once it has `ci:run`) runs every
+  suite its change reaches on each push, and when it is opened, reopened or
+  marked ready, whatever its reviews say. `test`, `build` and `docsite-test` report under their own names. The
+  `review-required` check alone says whether the head has the reviews it
+  needs to merge.
 
 ## Code Style
 
@@ -1064,10 +1082,18 @@ and doesn't need network to use.
 
 ### Storybook Issues
 
+Storybook compiles workspace package source through the aliases and
+`astryxStylex` plugin in
+[`apps/storybook/.storybook/main.ts`](apps/storybook/.storybook/main.ts).
+Package builds are not required, and source edits reload without rebuilding.
+
 **"Failed to fetch dynamically imported module"**
 
-- Cause: Core package not built or out of date
-- Fix: `pnpm -F @astryxdesign/core build` then restart Storybook
+- Check the Storybook terminal and browser console for the failed module's
+  import or compilation error.
+- For workspace imports, check the `workspaceAliases` table in
+  `apps/storybook/.storybook/main.ts`. Keep these aliases pointing at source;
+  rebuilding `dist/` does not repair a source compilation error.
 
 **"React is not defined"**
 
@@ -1077,11 +1103,12 @@ and doesn't need network to use.
 **"Unexpected 'stylex.defineVars' call at runtime"**
 
 - Cause: StyleX code trying to run without compilation
-- Fix: Storybook should load from `dist/` not `src/`. Check vite.config.ts aliases.
+- Fix: Check that `astryxStylex` and its StyleX aliases remain configured in
+  `apps/storybook/.storybook/main.ts`, alongside the matching Vite source aliases.
 
 **Changes not appearing in Storybook**
 
-- Rebuild the package: `pnpm -F @astryxdesign/core build`
+- Restart Storybook if source edits stop reloading
 - Hard refresh browser: Cmd+Shift+R (Mac) or Ctrl+Shift+R (Windows)
 - Clear Storybook cache: Remove `apps/storybook/node_modules/.cache`
 
@@ -1091,7 +1118,24 @@ Astryx accepts community translations via Crowdin. To help translate astryx
 into your language, visit <https://crowdin.com/project/astryx>. New locales are
 picked up automatically after a maintainer reviews the auto-generated
 translations PR. Direct PRs against `packages/core/locales/*.json` also work if
-you prefer that flow.
+you prefer that flow. After such a PR merges, a workflow uploads the messages it
+added or changed to Crowdin as approved translations, so the next Crowdin export
+keeps them. If it cannot upload a message, the run fails. It names the message
+when the cause is that message's, for example a key Crowdin does not have yet or
+a locale Crowdin has no language for; if it cannot read Crowdin at all, it fails
+before any upload. A push that merges a pull request titled exactly like a
+Crowdin export (`New Crowdin updates`, `New translations for en.json
+(<language>)`) is skipped, and in a land batch so are the batch's other pull
+requests, so do not title a pull request that way. Four more cases need a
+maintainer: a push of more than 300 files, or one whose commit message carries
+`[skip ci]` or another GitHub skip instruction, does not start the job; any two
+runs that send the same message can reach Crowdin in either order; and a
+message whose English text changes in the same push depends on Crowdin's
+setting for changed source strings. For any of these, a maintainer runs the
+workflow by hand with `since` set to the commit before that push, if no Crowdin
+export has merged since, rather than re-running a failed run, which would send
+that push's older text again. If an export has merged since, the translation is
+re-added in a new pull request.
 
 Calendar’s compact weekday labels, such as `Su` and `Mo`, are generated from
 Unicode CLDR data because browsers do not provide that format.

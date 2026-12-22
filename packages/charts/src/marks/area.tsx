@@ -19,7 +19,7 @@ import {
 } from 'd3-shape';
 import {line as d3Line} from 'd3-shape';
 import {useId} from 'react';
-import type {SeriesDef, ResolvedPoint} from '../types';
+import type {SeriesDef, ResolvedPoint, ChartValueFormat} from '../types';
 import {seriesFill} from '../markColor';
 import {xPixel} from '../utils';
 
@@ -63,12 +63,22 @@ const CURVES = {
 export interface AreaOptions {
   color?: string;
   opacity?: number;
-  /** How points join. Default `'linear'`: straight segments. */
+  /**
+   * How points join. Default `'linear'`: straight segments, which measured
+   * data keeps so each value reads as a point. `'monotone'` and `'natural'`
+   * draw smoothed values between the points.
+   */
   curve?: keyof typeof CURVES;
   stack?: string;
   gradient?: boolean;
   stroke?: boolean;
   label?: string;
+  /**
+   * How this series' values read in the tooltip and the hidden data table.
+   * It receives each value, empty values included, with the provider locale
+   * and calendar. A `null` or `undefined` result reads "No data".
+   */
+  formatValue?: ChartValueFormat;
 }
 
 /** Both edges of an area point must be finite for the span to be drawable. */
@@ -94,6 +104,7 @@ export function area(dataKey: string, options: AreaOptions = {}): SeriesDef {
     dataKeys: [dataKey],
     color,
     label: options.label ?? dataKey,
+    formatValue: options.formatValue,
     layout: {stack: options.stack, includeZero: true},
 
     resolve(ctx, stackOffsets) {

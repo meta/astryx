@@ -33,9 +33,15 @@ import type {BaseProps} from '../BaseProps';
 import {useTabListContext} from './TabListContext';
 import type {TabListSize} from './TabListContext';
 import {tabScope} from './tab.markers.stylex';
+import {
+  tabEdgeStop,
+  tabInset,
+} from '../Layout/edgeCompensation.internal.stylex';
+import {tabFocusRing} from './tabFocusRing.stylex';
 import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
 import {usePressFeedback} from '../hooks/usePressFeedback';
 import {useLinkComponent} from '../Link/useLinkComponent';
+import {InteractiveHostContext} from '../internal/interactiveHost';
 import type {LinkComponentType} from '../Link/types';
 import {mergeProps} from '../utils';
 import {useDevWarning} from '../hooks/useDevWarning';
@@ -44,6 +50,7 @@ import {EDGE_COMP_ATTR} from '../Layout/edgeCompensation.stylex';
 import {themeProps} from '../utils/themeProps';
 import {focusOutlineProps} from '../utils/focusOutline.stylex';
 import {isRenderable} from '../utils/isRenderable';
+import {reducedMotionFadeConsts} from '../motion/reducedMotion.stylex';
 
 export interface TabProps extends BaseProps<HTMLButtonElement> {
   /**
@@ -108,14 +115,28 @@ export interface TabProps extends BaseProps<HTMLButtonElement> {
 // that paints it. See interactionOverlay.stylex.ts.
 const pressedOverlayImage = 'var(--_press-paint-image)';
 
+/** The selection line's fade under reduced motion, never longer than the policy's fade. */
+const INDICATOR_FADE_REDUCED = `min(${durationVars['--duration-fast']}, ${reducedMotionFadeConsts.duration})`;
+
 const styles = stylex.create({
   base: {
     position: 'relative',
+    // The hover and press layer sits under the label, inside this stacking
+    // context. A strong overlay above the label hides it.
+    isolation: 'isolate',
     display: 'inline-flex',
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacingVars['--spacing-1'],
-    paddingInline: spacingVars['--spacing-3'],
+    // The inline inset of each side, one value per side for the padding, the
+    // indicator inset and the edge correction (`tabEdgeStop`). A theme
+    // sets them too, with `paddingInline` (one value or two),
+    // `paddingInlineStart`, `paddingInlineEnd`, or a `padding` shorthand
+    // whose left and right match, on `tab`.
+    '--_tab-inset-inline-start': tabInset.inline,
+    '--_tab-inset-inline-end': tabInset.inline,
+    paddingInline:
+      'var(--_tab-inset-inline-start) var(--_tab-inset-inline-end)',
     backgroundColor: 'transparent',
     borderWidth: 0,
     borderStyle: 'none',
@@ -132,11 +153,15 @@ const styles = stylex.create({
     textDecoration: 'none',
     whiteSpace: 'nowrap',
     transitionProperty: 'color',
-    transitionDuration: durationVars['--duration-fast'],
+    transitionDuration: {
+      default: durationVars['--duration-fast'],
+      '@media (prefers-reduced-motion: reduce)': '0s',
+    },
     transitionTimingFunction: easeVars['--ease-standard'],
   },
   hoverBg: {
     position: 'absolute',
+    zIndex: -1,
     inset: 0,
     margin: 'auto',
     width: '100%',
@@ -177,7 +202,11 @@ const styles = stylex.create({
       },
     },
     transitionProperty: 'background-color',
-    transitionDuration: durationVars['--duration-fast'],
+    // The touch press fades out through the image above, not this transition.
+    transitionDuration: {
+      default: durationVars['--duration-fast'],
+      '@media (prefers-reduced-motion: reduce)': '0s',
+    },
     transitionTimingFunction: easeVars['--ease-standard'],
   },
   selected: {
@@ -191,13 +220,20 @@ const styles = stylex.create({
     // with a bottom divider — that ancestor sets `--_tab-indicator-bottom`
     // to drop the indicator onto the rail beneath the reserved gap.
     bottom: 'var(--_tab-indicator-bottom, -1px)',
-    insetInlineStart: spacingVars['--spacing-3'],
-    insetInlineEnd: spacingVars['--spacing-3'],
+    // The line spans the tab less the inline inset of each side, so it
+    // matches the label under any `paddingInline` a theme sets.
+    insetInlineStart: 'var(--_tab-inset-inline-start)',
+    insetInlineEnd: 'var(--_tab-inset-inline-end)',
     height: '2px',
     borderRadius: radiusVars['--radius-full'],
     pointerEvents: 'none',
     transitionProperty: 'opacity, background-color',
-    transitionDuration: durationVars['--duration-fast'],
+    // Under reduced motion the line still cross-fades, within the fade's
+    // limit. Its color follows the fade, so a line that leaves fades out.
+    transitionDuration: {
+      default: durationVars['--duration-fast'],
+      '@media (prefers-reduced-motion: reduce)': INDICATOR_FADE_REDUCED,
+    },
     transitionTimingFunction: easeVars['--ease-standard'],
   },
   indicatorSelected: {
@@ -407,9 +443,11 @@ export function Tab({
     ...mergeProps(
       themeProps('tab', {
         selected: isSelected ? 'selected' : null,
+        disabled: isDisabled ? 'disabled' : null,
       }),
       focusOutlineProps.focusVisible(
         styles.base,
+        tabEdgeStop.stop,
         sizeStyles[size],
         isSelected && styles.selected,
         isFill ? layoutStyles.fill : layoutStyles.hug,
@@ -417,6 +455,7 @@ export function Tab({
         // The touch press's strength and release live on the tab the
         // controller writes to; the hover layer inherits and paints it.
         !isDisabled && interactionOverlayStyles.pressedAlpha,
+        tabFocusRing.inside,
         xstyle,
       ),
       className,
@@ -469,22 +508,26 @@ export function Tab({
         href={isDisabled ? undefined : href}
         onClick={handleSelect}
         {...sharedProps}>
-        {hoverBgElement}
-        {iconElement}
-        {labelElement}
-        {endContentElement}
-        {indicatorElement}
+        <InteractiveHostContext value={true}>
+          {hoverBgElement}
+          {iconElement}
+          {labelElement}
+          {endContentElement}
+          {indicatorElement}
+        </InteractiveHostContext>
       </LinkRoot>
     );
   }
 
   return (
     <button ref={ref} type="button" onClick={handleSelect} {...sharedProps}>
-      {hoverBgElement}
-      {iconElement}
-      {labelElement}
-      {endContentElement}
-      {indicatorElement}
+      <InteractiveHostContext value={true}>
+        {hoverBgElement}
+        {iconElement}
+        {labelElement}
+        {endContentElement}
+        {indicatorElement}
+      </InteractiveHostContext>
     </button>
   );
 }

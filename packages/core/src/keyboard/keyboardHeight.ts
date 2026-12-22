@@ -9,7 +9,8 @@
  * @output The on-screen keyboard module: measureKeyboardHeight,
  *   isKeyboardMeasurable, hasVirtualKeyboard, subscribeKeyboardHeight,
  *   getKeyboardHeight, isTextEntryControl, findTextEntryControl,
- *   refuseFocusReveal, watchRevealPan and panVisualViewportTo
+ *   refuseFocusReveal, watchRevealPan, panVisualViewportTo and
+ *   NON_TEXT_INPUT_TYPES
  * @position Core's one source for the on-screen keyboard. It is internal to
  *   core and never exported from the package.
  *
@@ -22,7 +23,7 @@ import {getTouches, subscribeInput} from '../utils/inputStream';
 import {isElement, isHTMLElement, isNode} from '../utils/nodeType';
 import {layoutViewportHeight} from '../utils/layoutViewport';
 import {PRESS_SLOP_PX} from '../utils/pressGesture';
-import {caretAt} from '../utils/selectionLock';
+import {caretAt} from '../utils/caretAt';
 import {sharedWeakMap} from '../utils/sharedRealm';
 
 // A shortfall smaller than this is rounding, not a keyboard.
@@ -36,7 +37,7 @@ const HIDE_STEP_WAIT_MS = 300;
 // How long a hide's steps wait in all, from the first. A toolbar's moves
 // while a lower keyboard stays up cannot hold the layout longer.
 const HIDE_STEP_LIMIT_MS = 1000;
-const NON_TEXT_INPUT_TYPES = new Set([
+export const NON_TEXT_INPUT_TYPES: ReadonlySet<string> = new Set([
   'button',
   'checkbox',
   'color',
@@ -729,12 +730,14 @@ export interface ClaimTapFocusOptions {
   /**
    * Focuses the claimed control for a tap that ended at (x, y) in the
    * viewport. `touch` is the tap's finger: its screen point and identifier.
+   * `touched` is the element the finger landed on.
    */
   deliver: (
     control: HTMLElement,
     x: number,
     y: number,
     touch: {screenX: number; screenY: number; identifier: number},
+    touched: Element,
   ) => void;
 }
 
@@ -761,7 +764,12 @@ export function claimTapFocus(
 ): () => void {
   // The touch the route follows, and the listeners that follow it: on the
   // region only, and only while that touch is down.
-  let start: {x: number; y: number; control: HTMLElement} | null = null;
+  let start: {
+    x: number;
+    y: number;
+    control: HTMLElement;
+    touched: Element;
+  } | null = null;
   // On the iOS simulator, a tap held about 250 ms still gets its mousedown and
   // click. They come a few ms after its touchend, though the route cancelled
   // that touchend. They go to whatever is under the finger by then, which can
@@ -801,7 +809,7 @@ export function claimTapFocus(
       return;
     }
     event.preventDefault();
-    deliver(tap.control, touch.clientX, touch.clientY, touch);
+    deliver(tap.control, touch.clientX, touch.clientY, touch, tap.touched);
     armClickGuard(region.ownerDocument, {takesLateMouse: true});
   }
   const onStart = (event: TouchEvent) => {
@@ -816,7 +824,12 @@ export function claimTapFocus(
     if (control == null || touch == null) {
       return;
     }
-    start = {x: touch.clientX, y: touch.clientY, control};
+    start = {
+      x: touch.clientX,
+      y: touch.clientY,
+      control,
+      touched: event.target instanceof Element ? event.target : control,
+    };
     region.addEventListener('touchmove', onMove, {passive: true});
     // Not passive: only the end of the touch can still cancel the browser's
     // focus and its reveal.

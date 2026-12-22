@@ -11,7 +11,15 @@
  *   generated copy
  */
 
-import {hexToOklch, luminance, normalizeColor} from './color';
+import {
+  compositeOver,
+  contrastRatio,
+  hexToOklch,
+  normalizeColor,
+  ratioDown,
+} from './color';
+
+export {compositeOver};
 import {
   PALETTE_BLACK,
   PALETTE_WHITE,
@@ -19,9 +27,10 @@ import {
   perceptualDelta,
 } from './generator';
 import type {TonalPaletteCandidate, TonalPaletteGenerationInput} from './types';
+import type {EditorLookResult, PaletteEditorRules} from './editor-look';
 
 export type PaletteMode = 'light' | 'dark';
-type ColorTriple = [number, number, number];
+export type ColorTriple = [number, number, number];
 
 /** One token pointed at a palette stop in one mode. */
 export interface StopRef {
@@ -34,6 +43,8 @@ export interface StopRef {
   family?: string;
   /** The stop holds the seed's exact color (an exact anchor). */
   exact?: boolean;
+  /** The half is the base theme's own value in that mode (family `literal`): the generated module reads it from the base, so the mode follows the base theme. */
+  base?: boolean;
 }
 
 /** One contrast check behind a stop choice. */
@@ -82,8 +93,20 @@ export interface PaletteBase {
 /** What the mapping reads around the palette. */
 export interface PaletteMappingContext {
   base?: PaletteBase;
+  /**
+   * The theme editor's own rules, beyond `themePalette()`'s mapping: the
+   * colors a look grows (category and chart colors, the status roles a
+   * theme leaves unset, code colors) and a base theme's own pairs kept
+   * readable for those colors. They never change a token
+   * `themePalette()` maps. The editor passes its own rules module
+   * (editor-look) here, so an app that imports only `themePalette()` ships
+   * none of them.
+   */
+  editor?: PaletteEditorRules;
   /** Whether a token exists, so the mapping sets it. */
   has: (token: string) => boolean;
+  /** Core's default value of each token, as written: a token the official theme leaves to Core follows the family at Core's lightness. */
+  defaults?: Readonly<Record<string, unknown>>;
   reader: PaletteColorReader;
   /** The value a token is set to exactly in a mode, as written. */
   settingOf?: (token: string, mode: PaletteMode) => string | undefined;
@@ -93,17 +116,23 @@ export interface PaletteMappingContext {
   setExactly?: (token: string) => boolean;
   /** The line that sets a value, for a note that offers one; without it, the note offers none. */
   setLine?: (thing: string, value: string, mode?: PaletteMode) => string;
+  /** The modes the theme shows: the derived colors' notes name only these. */
+  shown?: ReadonlyArray<PaletteMode>;
 }
 
 /** One color setting: a palette family of the same id. */
 export interface PaletteDial {
   id: string;
   seed: string;
+  /** Set for one mode only (an accent token): the editor keeps the other mode as it was. */
+  only?: PaletteMode;
 }
 
 /** A family of a palette config: the generator's family input, and any key of the author's. */
 export interface ConfigFamily {
   id?: unknown;
+  /** The family's name, as a look's own family carries it. */
+  name?: unknown;
   seed?: unknown;
   anchors?: {mode: string; stop: number; [key: string]: unknown}[];
   [key: string]: unknown;
@@ -155,6 +184,35 @@ export interface PaletteMapping {
   unread: Record<string, string>;
   /** Lifted secondary text per background token of LIFT_PARTS, per mode; null without one. */
   lift: Record<string, Partial<Record<PaletteMode, StopRef>>> | null;
+  /** Status fills someone red-weak or green-weak may not tell apart. */
+  cvd: {
+    a: string;
+    b: string;
+    vision: 'red-weak' | 'green-weak';
+    mode: PaletteMode;
+    colors: [string, string];
+    page?: string;
+    pages?: string[];
+  }[];
+  /** The code colors that keep the base theme's because none of their family's stops reads on the code background and the page. */
+  code: string[];
+  /** The look's colors kept at the base theme's in a mode, because a text/fill pair the base theme draws with them would not read. */
+  kept: {token: string; mode: PaletteMode; pair: BasePair; ratio: number}[];
+  /** The status roles the theme leaves unset, each derived from the look, what they gave up to stay written, and the roles that gave something up. */
+  statuses: {
+    roles: Record<string, 'derived'>;
+    why: string[];
+    short: string[];
+  };
+  /** Whether the category colors (Badge, Token, Card tints) and the chart colors follow the look, and what they gave up to stay written. */
+  categories: {
+    badges: 'derived' | 'none';
+    chart: 'derived' | 'none';
+    limits: string[];
+    moved: string[];
+    alike: boolean;
+    unread: boolean;
+  };
 }
 
 /** The color settings. Each one is a palette family of the same id. */
@@ -237,6 +295,7 @@ export const OFFICIAL_NEUTRAL_STOPS: Readonly<
   '--color-icon-secondary': [{stop: 45}, {stop: 65}],
   '--color-icon-disabled': [{stop: 60}, {stop: 35}],
   '--color-border-emphasized': [{stop: 85}, {stop: 35}],
+  '--color-border-control': [{stop: 85}, {stop: 35}],
   '--color-skeleton': [{stop: 85}, {stop: 35}],
   '--color-on-dark': [{stop: 100}, {stop: 100}],
   '--color-on-light': [{stop: 5}, {stop: 5}],
@@ -253,7 +312,10 @@ export const OFFICIAL_NEUTRAL_STOPS: Readonly<
     {stop: 100, alpha: '1a'},
   ],
   '--color-text-info': [{stop: 45}, {stop: 80}],
-  '--color-accent-muted': [{stop: 85}, {stop: 30}],
+  '--color-accent-muted': [
+    {stop: 0, alpha: '0e'},
+    {stop: 100, alpha: '0c'},
+  ],
   '--color-info-muted': [{stop: 85}, {stop: 75, alpha: '3d'}],
   '--color-on-info-muted': [{stop: 25}, {stop: 80}],
   '--color-on-accent': [{stop: 100}, {stop: 5}],
@@ -305,10 +367,16 @@ export const NEUTRAL_STOPS: Record<string, [number, number]> = ownTable({
       '--color-icon-secondary',
       '--color-icon-disabled',
       '--color-border-emphasized',
+      '--color-border-control',
       '--color-skeleton',
       '--color-on-dark',
       '--color-on-light',
-    ].map(t => [t, officialStops(t)]),
+    ].map(t => [
+      t,
+      // The generated fallback keeps the stronger edge used across control
+      // types. The installed Neutral theme's recorded stops can differ.
+      t === '--color-border-control' ? [55, 50] : officialStops(t),
+    ]),
   ),
   '--color-background-inverted': [
     ...officialStops('--color-background-card'),
@@ -343,7 +411,9 @@ export const NEUTRAL_TINTS: Record<
  */
 export const DARK_FILL = 70;
 export const TEXT_STOP = officialStops('--color-text-info');
-export const ACCENT_MUTED = officialStops('--color-accent-muted');
+// A custom scale keeps its existing tint. It cannot assume the stock theme's
+// component styles for the contexts where selection or highlighting uses it.
+const GENERATED_ACCENT_MUTED: [number, number] = [85, 30];
 export const STATUS_MUTED = (
   OFFICIAL_NEUTRAL_STOPS['--color-info-muted'] ?? []
 ).map((x, i) => (i === 0 ? x.stop : [x.stop, String(x.alpha)])) as [
@@ -444,21 +514,11 @@ export function ratio(
   a: ReadonlyArray<number>,
   b: ReadonlyArray<number>,
 ): number {
-  const [x, y] = [luminance(hex(a)), luminance(hex(b))].sort((p, q) => q - p);
-  return (x + 0.05) / (y + 0.05);
+  return contrastRatio(hex(a), hex(b));
 }
 
-/** A color drawn at `alpha` over `under`, as the opaque color the eye sees. */
-export function compositeOver(
-  over: ReadonlyArray<number>,
-  alpha: number,
-  under: ReadonlyArray<number>,
-): ColorTriple {
-  return over.map((c, i) => c * alpha + under[i] * (1 - alpha)) as ColorTriple;
-}
-
-/** A ratio to two decimals. */
-export const round = (r: number): number => Math.round(r * 100) / 100;
+/** A ratio cut down to two decimals, never rounded up past a need. */
+export const round = ratioDown;
 
 /** A stop as text: a layout may hold 16.666666666666668. */
 export const shade = (s: number): string => String(round(s));
@@ -730,6 +790,7 @@ export function paletteTools(
     at,
     atInside,
     ref,
+    colorIn,
     exactOf,
     settingOf,
     rawOf,
@@ -737,6 +798,7 @@ export function paletteTools(
     solid,
     surfaces,
     onFor,
+    onChoices,
     page,
     neutral,
     contrast,
@@ -946,6 +1008,36 @@ export function planPaletteRequest(
   }
   return {config, fills};
 }
+
+/**
+ * Whether a token is one the look derives: a category color (Badge, Token,
+ * Card tint), a chart color, a code color or the overlay scrim.
+ */
+export const isLookToken = (token: string): boolean =>
+  /^--color-(?:(?:background|text|icon|border)-(?:red|orange|yellow|green|teal|cyan|blue|purple|pink|gray)|data-[a-z0-9-]+|syntax-(?:keyword|string|comment|number|function|type|variable|operator|constant|tag|attribute|property|punctuation|background)|overlay)$/.test(
+    token,
+  );
+
+/** The text roles a rule block can set for what it draws. */
+export const TEXT_PROPS = [
+  'color',
+  '--color-text-primary',
+  '--color-text-secondary',
+  '--color-text-accent',
+];
+
+/**
+ * A text/fill pair a base theme draws: a category's text on its fill, a
+ * status's text on its fill or its tint, or the text a part's rule block
+ * sets on its fill. The editor words it.
+ */
+export type BasePair =
+  | {kind: 'category'; hue: string}
+  | {kind: 'status'; role: string; tint: boolean}
+  | {kind: 'part'; part: string; block: string; prop: string};
+
+/** Two decimals. */
+export const round2 = (n: number): number => Math.round(n * 100) / 100;
 
 /**
  * The token mapping of a generated palette: each color token's stop in
@@ -1284,11 +1376,10 @@ export function mapPalette(
       }
     }
 
-    // The tint: the official stop, never the fill's own shade, see-through
-    // or not.
+    // Use the generated tint's stop, never the fill's own shade.
     const muted = each(m => {
       const i = side(m);
-      const spec = word ? STATUS_MUTED[i] : ACCENT_MUTED[i];
+      const spec = word ? STATUS_MUTED[i] : GENERATED_ACCENT_MUTED[i];
       const [s, alpha] = Array.isArray(spec) ? spec : [spec, undefined];
       // Nearest the official stop first, both ways; on a tie (a layout
       // without that stop) lighter first in light, darker in dark.
@@ -1581,12 +1672,46 @@ export function mapPalette(
     }
   }
 
+  // The colors the theme editor grows beyond this mapping, from its own
+  // rules (context.editor, which themePalette() never passes): the look's
+  // category, chart and code colors, the status roles the theme leaves
+  // unset, and a base theme's own pairs kept where they read.
+  const {categories, statuses, code, cvd, keptAtBase}: EditorLookResult =
+    context.editor
+      ? context.editor.growLook({
+          candidate,
+          dials,
+          context,
+          tokens,
+          modes,
+          setExactly,
+          t,
+        })
+      : {
+          categories: {
+            badges: 'none',
+            chart: 'none',
+            limits: [],
+            moved: [],
+            alike: false,
+            unread: false,
+          },
+          statuses: {roles: {}, why: [], short: []},
+          code: [],
+          cvd: [],
+          keptAtBase: [],
+        };
   return {
     tokens,
     contrast: checks.filter(c => c.note !== ''),
     exact,
     unread,
     lift,
+    categories,
+    statuses,
+    cvd,
+    code,
+    kept: keptAtBase,
   };
 }
 

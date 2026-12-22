@@ -19,7 +19,7 @@ import path from 'node:path';
 import {execFileSync} from 'node:child_process';
 import http from 'node:http';
 
-import {afterAll, beforeAll, describe, it, expect} from 'vitest';
+import {afterAll, afterEach, beforeAll, beforeEach, describe, it, expect} from 'vitest';
 import {createRepository} from './lib/git-fixture.mjs';
 
 import {
@@ -28,6 +28,8 @@ import {
   SECTION_WEIGHTS,
   SECTION_IDS,
   applyScorecard,
+  ensureWikiClone,
+  adoptCallerHooks,
   auditModePolicy,
   blockLink,
   buildQueue,
@@ -358,7 +360,7 @@ describe('the canonical component predicate', () => {
     expect(names).toContain('ChatComposerTokenElement');
     expect(names).toContain('ContextMenuItem');
     expect(names).toContain('TransferListSelector');
-    expect(names).toContain('TourStep');
+    expect(names).toContain('Tour');
     expect(names).not.toContain('hooks');
     expect(names).not.toContain('NavItem');
     expect(names).not.toContain('Chat');
@@ -391,6 +393,7 @@ describe('the canonical component predicate', () => {
     expect(byPackage.get('richtext')).toEqual([
       'RichTextEditor',
       'RichTextEditorAutoLinkPlugin',
+      'RichTextEditorTablePlugin',
       'RichTextEditorToolbar',
       'RichTextView',
     ]);
@@ -406,6 +409,7 @@ describe('the flat-package component predicate', () => {
     expect(names).toEqual([
       'RichTextEditor',
       'RichTextEditorAutoLinkPlugin',
+      'RichTextEditorTablePlugin',
       'RichTextEditorToolbar',
       'RichTextView',
     ]);
@@ -630,6 +634,20 @@ describe('recording a scorecard', () => {
       expect(() =>
         applyScorecard(null, {...card, blocks}, {component: 'B', pkg: 'core'}),
       ).toThrow(/blocks must be/);
+    }
+  });
+
+  it('names the whole-number rule for a fractional or negative blocks.count', () => {
+    for (const count of [1.5, -1]) {
+      expect(() =>
+        applyScorecard(
+          null,
+          {...card, blocks: {count, open: []}},
+          {component: 'B', pkg: 'core'},
+        ),
+      ).toThrow(
+        `B: blocks.count must be a whole number of 0 or more, got ${count}`,
+      );
     }
   });
 
@@ -969,6 +987,79 @@ const readLedger = file => JSON.parse(fs.readFileSync(file, 'utf8'));
 /** What the remote actually holds, which is the only thing that counts. */
 const remoteLedger = bare =>
   JSON.parse(git(bare, 'show', 'master:component-scores.json'));
+
+describe("the wiki clone runs the recording checkout's hooks", () => {
+  // Read only the configs these cases write: a developer's global or system
+  // hooks folder must not leak into them.
+  const saved = {};
+  beforeEach(() => {
+    for (const name of ['GIT_CONFIG_GLOBAL', 'GIT_CONFIG_SYSTEM']) {
+      saved[name] = process.env[name];
+      process.env[name] = '/dev/null';
+    }
+  });
+  afterEach(() => {
+    for (const [name, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  });
+  const caller = hooksPath => {
+    const dir = fs.mkdtempSync(path.join(TEMP_ROOT, 'score-ledger-caller-'));
+    git(dir, 'init', '-q');
+    if (hooksPath) git(dir, 'config', 'core.hooksPath', hooksPath);
+    return dir;
+  };
+  const clonedHooks = clone => {
+    try {
+      return git(clone, 'config', '--local', '--get', 'core.hooksPath');
+    } catch {
+      return null;
+    }
+  };
+
+  it('adopts an absolute hooks folder the checkout names', () => {
+    const wiki = makeWiki(ledgerWith());
+    const hooks = fs.mkdtempSync(path.join(TEMP_ROOT, 'score-ledger-hooks-'));
+    expect(adoptCallerHooks(wiki.clone, caller(hooks))).toBe(hooks);
+    expect(clonedHooks(wiki.clone)).toBe(hooks);
+  });
+
+  it('adopts a hooks folder the checkout names with ~/, as git expands it', () => {
+    const wiki = makeWiki(ledgerWith());
+    const home = fs.mkdtempSync(path.join(TEMP_ROOT, 'score-ledger-home-'));
+    fs.mkdirSync(path.join(home, 'hooks'));
+    const previous = process.env.HOME;
+    process.env.HOME = home;
+    try {
+      const adopted = adoptCallerHooks(wiki.clone, caller('~/hooks'));
+      expect(adopted).toBe(path.join(home, 'hooks'));
+      expect(clonedHooks(wiki.clone)).toBe(path.join(home, 'hooks'));
+    } finally {
+      process.env.HOME = previous;
+    }
+  });
+
+  it("never carries a repository-relative path such as husky's .husky/_", () => {
+    const wiki = makeWiki(ledgerWith());
+    expect(adoptCallerHooks(wiki.clone, caller('.husky/_'))).toBeNull();
+    expect(clonedHooks(wiki.clone)).toBeNull();
+  });
+
+  it('adopts no absolute path that is not a folder', () => {
+    const wiki = makeWiki(ledgerWith());
+    const missing = path.join(TEMP_ROOT, 'no-such-hooks-folder');
+    expect(adoptCallerHooks(wiki.clone, caller(missing))).toBeNull();
+    expect(clonedHooks(wiki.clone)).toBeNull();
+  });
+
+  it('drops a hooks path an earlier run left in the cached clone when the checkout names none', () => {
+    const wiki = makeWiki(ledgerWith());
+    git(wiki.clone, 'config', 'core.hooksPath', '/left/by/an/earlier/run');
+    expect(adoptCallerHooks(wiki.clone, caller(null))).toBeNull();
+    expect(clonedHooks(wiki.clone)).toBeNull();
+  });
+});
 
 describe('the commit message', () => {
   it('names the component, the grade, the score and the rubric version', () => {
@@ -1313,5 +1404,92 @@ describe('the generated table is gone', () => {
     expect(fs.readdirSync(wiki.clone).filter(f => f !== '.git')).toEqual([
       'component-scores.json',
     ]);
+  });
+});
+
+describe('hardening checks', () => {
+  it('ensureWikiClone clones fresh, reuses an existing clone, and rejects unsafe cache paths', () => {
+    const wiki = makeWiki(ledgerWith());
+    const cacheDir = path.join(wiki.root, 'cache-clone');
+    const remote = `file://${wiki.bare}`;
+
+    ensureWikiClone(cacheDir, remote);
+    expect(fs.existsSync(path.join(cacheDir, 'component-scores.json'))).toBe(
+      true,
+    );
+
+    const sentinel = path.join(cacheDir, '.git', 'reuse-sentinel');
+    fs.writeFileSync(sentinel, 'keep');
+    fs.writeFileSync(path.join(cacheDir, 'dirty.txt'), 'leftover');
+    ensureWikiClone(cacheDir, remote);
+    expect(fs.existsSync(path.join(cacheDir, 'dirty.txt'))).toBe(false);
+    if (typeof process.getuid === 'function') {
+      expect(fs.existsSync(sentinel)).toBe(true);
+    } else {
+      expect(fs.existsSync(sentinel)).toBe(false);
+    }
+
+    const linkDir = path.join(wiki.root, 'symlink-cache');
+    fs.symlinkSync(
+      cacheDir,
+      linkDir,
+      process.platform === 'win32' ? 'junction' : 'dir',
+    );
+    expect(() => ensureWikiClone(linkDir, remote)).toThrow(/unsafe wiki cache/);
+
+    if (typeof process.getuid === 'function') {
+      fs.chmodSync(cacheDir, 0o777);
+      expect(() => ensureWikiClone(cacheDir, remote)).toThrow(
+        /unsafe wiki cache/,
+      );
+    }
+  });
+
+  it('applyScorecard and --file-issues reject non-positive block.issue before invoking gh', () => {
+    expect(() =>
+      applyScorecard(
+        null,
+        scorecard({
+          score: 70,
+          grade: 'C',
+          blocks: {
+            count: 1,
+            open: [{id: 'A8', summary: 'bad issue', issue: 0}],
+          },
+        }),
+        {component: 'Button', pkg: 'core'},
+      ),
+    ).toThrow(/positive integer/);
+
+    const wiki = makeWiki(
+      ledgerWith(
+        entry({
+          score: 70,
+          grade: 'C',
+          blocks: {
+            count: 2,
+            open: [
+              {id: 'A8', summary: 'first unfiled block', issue: null},
+              {id: 'B2', summary: 'invalid issue number', issue: 0},
+            ],
+          },
+        }),
+      ),
+    );
+    const bin = path.join(wiki.root, 'bin');
+    fs.mkdirSync(bin);
+    const marker = path.join(wiki.root, 'gh-called');
+    fs.writeFileSync(
+      path.join(bin, 'gh'),
+      `#!/usr/bin/env bash\ntouch ${JSON.stringify(marker)}\nexit 0\n`,
+      {mode: 0o755},
+    );
+
+    const r = cli(['--file-issues', 'Button', '--ledger', wiki.ledger], {
+      env: {PATH: `${bin}:${process.env.PATH}`},
+    });
+    expect(r.code).toBe(1);
+    expect(r.out).toContain('invalid issue number on B2: 0');
+    expect(fs.existsSync(marker)).toBe(false);
   });
 });

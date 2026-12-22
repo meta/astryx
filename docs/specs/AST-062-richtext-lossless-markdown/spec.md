@@ -18,6 +18,18 @@ affects_consumer_docs: [RichTextEditor, RichTextView]
 
 # Lossless Markdown round trip in RichText system spec
 
+<!-- path-applicability:v1 -->
+
+```json
+{
+  "paths": [
+    "packages/richtext/src/markdownCodeFence.ts",
+    "packages/richtext/src/markdownSource.ts",
+    "packages/richtext/src/RichTextEditor.tsx"
+  ]
+}
+```
+
 <!-- Describe the system, not the project: present tense, what it does. No proposals, history, pull requests, or research in the record; see docs/contributing/spec-writing.md and report its rubric results in the pull request. -->
 
 ## Intent
@@ -61,6 +73,10 @@ No source text disappears because the editor could not represent it.
   escaped `\#` never reloads as a heading. A code block holds only code, so a
   rich paste into a code block lands as plain text: no heading, list, table,
   formatting, or plugin node nests inside it.
+  A merged table cell is the one exception: GFM cannot express it, so export
+  writes every row at full width, with the merged cell's content in its
+  top-left cell and the cells it covers empty, and that Markdown reads back
+  with the cells split.
 - **FR4 — The document's envelope and line endings survive.** A byte order
   mark and anything before the first block are kept exactly, and the bytes
   after the last block are kept with it. A regenerated block keeps the line

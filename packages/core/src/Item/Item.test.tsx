@@ -10,6 +10,7 @@
  */
 
 import {Activity, use, useRef, useState, type ReactNode} from 'react';
+import {createPortal} from 'react-dom';
 import {
   afterEach,
   beforeAll,
@@ -409,9 +410,27 @@ describe('Item', () => {
     expect(followed.mock.calls[2][0].ctrlKey).toBe(true);
   });
 
-  it('does nothing for a mouse click inside a List link row’s box but outside its anchor', () => {
-    const {followed, row} = linkRow();
+  it('with a mouse, follows a List link row’s link on a click in its padding or its end content', () => {
+    const {followed, row} = linkRow(<span data-testid="count">3</span>);
     fireEvent.click(row, {clientX: 4, clientY: 30, detail: 1});
+    expect(followed).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByTestId('count'), {detail: 1});
+    expect(followed).toHaveBeenCalledTimes(2);
+    // Modifier keys carry over, as on the label.
+    fireEvent.click(row, {clientX: 4, clientY: 30, detail: 1, metaKey: true});
+    expect(followed).toHaveBeenCalledTimes(3);
+    expect(followed.mock.calls[2][0].metaKey).toBe(true);
+  });
+
+  it('with a mouse, leaves a click on a control in a List link row’s end content to that control', () => {
+    const control = vi.fn();
+    const {followed} = linkRow(
+      <span role="button" tabIndex={0} onClick={control}>
+        More
+      </span>,
+    );
+    fireEvent.click(screen.getByRole('button', {name: 'More'}), {detail: 1});
+    expect(control).toHaveBeenCalledTimes(1);
     expect(followed).not.toHaveBeenCalled();
   });
 
@@ -431,23 +450,19 @@ describe('Item', () => {
     }
   }
 
-  it('decides a tap in a List link row’s own padding by the primary pointer, not the pointer that made it', () => {
+  it('follows a List link row’s link on a tap in its own padding under either primary pointer', () => {
     const {followed, row} = linkRow();
-    // A fine primary pointer keeps the anchor as the target: a finger's tap in
-    // the padding (a touch screen beside a mouse) does nothing.
     withPrimaryPointer(false, () => {
       fireEvent.pointerDown(row, {pointerType: 'touch'});
       fireEvent.click(row, {clientX: 4, clientY: 30, detail: 1});
     });
-    expect(followed).not.toHaveBeenCalled();
-    // Under a coarse primary pointer the padding is part of the row's
-    // target, whatever pointer made the click (WebKit reports a finger's
-    // click as `mouse`).
+    expect(followed).toHaveBeenCalledTimes(1);
+    // WebKit reports a finger's click as `mouse`.
     withPrimaryPointer(true, () => {
       fireEvent.pointerDown(row, {pointerType: 'mouse'});
       fireEvent.click(row, {clientX: 4, clientY: 30, detail: 1});
     });
-    expect(followed).toHaveBeenCalledTimes(1);
+    expect(followed).toHaveBeenCalledTimes(2);
   });
 
   it('keeps a standalone link Item to its anchor under a finger: a tap in its padding or past its box does nothing', () => {
@@ -501,6 +516,14 @@ describe('Item', () => {
     expect(followed).not.toHaveBeenCalled();
   });
 
+  it('does not follow a List link row’s link for a click in content the caller portals out of the row', () => {
+    const {followed} = linkRow(
+      createPortal(<span data-testid="portaled">Portaled</span>, document.body),
+    );
+    fireEvent.click(screen.getByTestId('portaled'), {detail: 1});
+    expect(followed).not.toHaveBeenCalled();
+  });
+
   it('under a finger, does not follow a List link row’s link on the click that ends a text selection in it', () => {
     const {followed, row} = linkRow();
     // Present first: the same tap with no selection follows the link.
@@ -520,7 +543,7 @@ describe('Item', () => {
     }
   });
 
-  it('with a mouse, leaves a click in a List link row’s padding to a clickable container around it', () => {
+  it('with a mouse, gives a click in a List link row’s padding to the row, not to a clickable container around it', () => {
     const cardClick = vi.fn();
     function Card({children}: {children: ReactNode}) {
       const cardRef = useRef<HTMLDivElement | null>(null);
@@ -551,12 +574,12 @@ describe('Item', () => {
     withPrimaryPointer(false, () => {
       fireEvent.click(row, {clientX: 4, clientY: 30, detail: 1});
     });
-    expect(followed).not.toHaveBeenCalled();
-    expect(cardClick).toHaveBeenCalledTimes(1);
-    expect(row).not.toHaveAttribute('data-pressable-container');
+    expect(followed).toHaveBeenCalledTimes(1);
+    expect(cardClick).not.toHaveBeenCalled();
+    expect(row).toHaveAttribute('data-pressable-container', 'true');
   });
 
-  it('keeps a List link row unmarked after its Activity hides and shows, so a mouse click in its padding still reaches the card around it', () => {
+  it('keeps a List link row marked after its Activity hides and shows, so a click in its padding stays the row’s, not the card’s around it', () => {
     const cardClick = vi.fn();
     function Card({hidden}: {hidden: boolean}) {
       const cardRef = useRef<HTMLDivElement | null>(null);
@@ -589,12 +612,12 @@ describe('Item', () => {
     expect(followed).toHaveBeenCalledTimes(1);
     rerender(<Card hidden />);
     rerender(<Card hidden={false} />);
-    expect(row).not.toHaveAttribute('data-pressable-container');
+    expect(row).toHaveAttribute('data-pressable-container', 'true');
     withPrimaryPointer(false, () => {
       fireEvent.click(row, {clientX: 4, clientY: 30, detail: 1});
     });
-    expect(cardClick).toHaveBeenCalledTimes(1);
-    expect(followed).toHaveBeenCalledTimes(1);
+    expect(cardClick).not.toHaveBeenCalled();
+    expect(followed).toHaveBeenCalledTimes(2);
   });
 
   it('does nothing for a click with no pointer behind it', () => {
@@ -701,6 +724,102 @@ describe('Item', () => {
     expect(screen.getByRole('link', {name: 'Billing'})).toHaveFocus();
   });
 
+  describe('a disabled row whose root is the link', () => {
+    function RootLink({ref, ...props}: React.ComponentPropsWithRef<'a'>) {
+      return <a ref={ref} data-root-link {...props} />;
+    }
+
+    it('stays a tab stop with the link role and no destination (spec:AST-085 FR1, FR2, FR5)', async () => {
+      const user = userEvent.setup();
+      render(
+        <div>
+          <button type="button">Before</button>
+          <Item
+            as={RootLink}
+            label="Billing"
+            description="Ask an admin for access"
+            href="/billing"
+            target="_blank"
+            rel="noopener"
+            isDisabled
+            data-testid="row"
+          />
+          <button type="button">After</button>
+        </div>,
+      );
+      const row = screen.getByTestId('row');
+      expect(row).toHaveAttribute('data-root-link');
+      expect(row).toHaveAttribute('role', 'link');
+      expect(row).toHaveAttribute('aria-disabled', 'true');
+      expect(row).toHaveAttribute('tabindex', '0');
+      for (const attribute of ['href', 'target', 'rel']) {
+        expect(row).not.toHaveAttribute(attribute);
+      }
+      expect(screen.getByRole('link', {name: /Billing/})).toBe(row);
+
+      await user.tab();
+      await user.tab();
+      expect(row).toHaveFocus();
+      await user.keyboard('{Enter}');
+      expect(row).not.toHaveAttribute('href');
+      expect(row).toHaveFocus();
+      await user.tab();
+      expect(screen.getByRole('button', {name: 'After'})).toHaveFocus();
+    });
+
+    it("keeps a caller's tabIndex, so a row out of the tab order stays out (spec:AST-085 FR1)", () => {
+      render(
+        <Item
+          as={RootLink}
+          label="Billing"
+          href="/billing"
+          tabIndex={-1}
+          isDisabled
+          data-testid="row"
+        />,
+      );
+      expect(screen.getByTestId('row')).toHaveAttribute('tabindex', '-1');
+    });
+
+    it('keeps focus when the focused row becomes disabled (spec:AST-085 FR4)', () => {
+      const {rerender} = render(
+        <Item
+          as={RootLink}
+          label="Billing"
+          href="/billing"
+          data-testid="row"
+        />,
+      );
+      screen.getByTestId('row').focus();
+      rerender(
+        <Item
+          as={RootLink}
+          label="Billing"
+          href="/billing"
+          isDisabled
+          data-testid="row"
+        />,
+      );
+      expect(screen.getByTestId('row')).toHaveFocus();
+    });
+
+    it('leaves an enabled link root as the link, with no role or tabIndex of its own', () => {
+      render(
+        <Item
+          as={RootLink}
+          label="Billing"
+          href="/billing"
+          data-testid="row"
+        />,
+      );
+      const row = screen.getByTestId('row');
+      expect(row).toHaveAttribute('href', '/billing');
+      expect(row).not.toHaveAttribute('role');
+      expect(row).not.toHaveAttribute('tabindex');
+      expect(row).not.toHaveAttribute('aria-disabled');
+    });
+  });
+
   it('does not pull focus back to a row that changes while focus is elsewhere', () => {
     const {rerender} = render(
       <>
@@ -764,6 +883,32 @@ describe('Item', () => {
     const item = screen.getByTestId('item');
     item.dispatchEvent(new MouseEvent('click', {bubbles: true}));
     expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it('does not fire onClick when a disabled row with a parent role is clicked', () => {
+    const onClick = vi.fn();
+    const {rerender} = render(
+      <Item
+        label="Disabled option"
+        role="option"
+        onClick={onClick}
+        isDisabled
+        data-testid="item"
+      />,
+    );
+    fireEvent.click(screen.getByTestId('item'));
+    expect(onClick).not.toHaveBeenCalled();
+
+    rerender(
+      <Item
+        label="Enabled option"
+        role="option"
+        onClick={onClick}
+        data-testid="item"
+      />,
+    );
+    fireEvent.click(screen.getByTestId('item'));
+    expect(onClick).toHaveBeenCalledTimes(1);
   });
 
   it('does not set aria-disabled when not disabled', () => {
@@ -4059,5 +4204,151 @@ describe('Item empty slots', () => {
       <Item label="Item" startContent={0} endContent={0} description={0} />,
     );
     expect(screen.getAllByText('0')).toHaveLength(3);
+  });
+});
+
+describe('Item row onClick: clicks that belong to something else', () => {
+  it('runs for a click on the row itself', async () => {
+    const user = userEvent.setup();
+    const onClick = vi.fn();
+    render(<Item label="Invoice 42" onClick={onClick} />);
+    await user.click(screen.getByText('Invoice 42'));
+    expect(onClick).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not run for a click inside a portal rendered from the row', async () => {
+    const user = userEvent.setup();
+    const onClick = vi.fn();
+    const onPortalClick = vi.fn();
+    render(
+      <Item
+        label="Invoice 42"
+        onClick={onClick}
+        endContent={createPortal(
+          <div data-testid="portal-content" onClick={onPortalClick}>
+            Edit
+          </div>,
+          document.body,
+        )}
+      />,
+    );
+    await user.click(screen.getByTestId('portal-content'));
+    expect(onPortalClick).toHaveBeenCalledTimes(1);
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it.each(['tab', 'switch', 'menuitem', 'checkbox', 'option'])(
+    'does not run for a click on a role="%s" control in endContent',
+    async role => {
+      const user = userEvent.setup();
+      const onClick = vi.fn();
+      render(
+        <Item
+          label="Invoice 42"
+          onClick={onClick}
+          endContent={
+            <div role={role} tabIndex={0} data-testid="control">
+              Control
+            </div>
+          }
+        />,
+      );
+      await user.click(screen.getByTestId('control'));
+      expect(onClick).not.toHaveBeenCalled();
+    },
+  );
+
+  it('does not run for a click on a read-only native input in endContent', async () => {
+    const user = userEvent.setup();
+    const onClick = vi.fn();
+    render(
+      <Item
+        label="Invoice 42"
+        onClick={onClick}
+        endContent={
+          <input
+            type="checkbox"
+            aria-readonly="true"
+            aria-label="Paid"
+            readOnly
+          />
+        }
+      />,
+    );
+    await user.click(screen.getByRole('checkbox', {name: 'Paid'}));
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it('does not run for a click on a native control in endContent', async () => {
+    const user = userEvent.setup();
+    const onClick = vi.fn();
+    render(
+      <Item
+        label="Invoice 42"
+        onClick={onClick}
+        endContent={<button type="button">Action</button>}
+      />,
+    );
+    await user.click(screen.getByRole('button', {name: 'Action'}));
+    expect(onClick).not.toHaveBeenCalled();
+  });
+});
+
+describe("Item — a form control's label inside a row", () => {
+  it('toggles the control and does not run the row', async () => {
+    const user = userEvent.setup();
+    const onClick = vi.fn();
+    render(
+      <Item
+        label="Notifications"
+        onClick={onClick}
+        endContent={
+          <label>
+            <input type="checkbox" /> Mute
+          </label>
+        }
+      />,
+    );
+    await user.click(screen.getByText('Mute'));
+    expect(screen.getByRole('checkbox', {name: 'Mute'})).toBeChecked();
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it('leaves a label click to its control in a row rendered in another window', () => {
+    const frame = document.createElement('iframe');
+    document.body.appendChild(frame);
+    const frameDocument = frame.contentDocument as Document;
+    const host = frameDocument.createElement('div');
+    frameDocument.body.appendChild(host);
+    const onClick = vi.fn();
+    try {
+      const {unmount} = render(
+        <Item
+          label="Notifications"
+          description="Daily summary"
+          onClick={onClick}
+          endContent={
+            <span>
+              <input type="checkbox" id="frame-mute" />
+              <label htmlFor="frame-mute">Mute</label>
+            </span>
+          }
+        />,
+        {container: host},
+      );
+      const label = frameDocument.querySelector('label') as HTMLLabelElement;
+      // Its window's HTMLLabelElement, not this one.
+      expect(label instanceof HTMLLabelElement).toBe(false);
+      fireEvent.click(label);
+      expect(onClick).not.toHaveBeenCalled();
+      const description = Array.from(
+        frameDocument.querySelectorAll('span'),
+      ).find(element => element.textContent === 'Daily summary') as HTMLElement;
+      fireEvent.click(description);
+      expect(onClick).toHaveBeenCalledTimes(1);
+      unmount();
+    } finally {
+      frame.remove();
+    }
   });
 });

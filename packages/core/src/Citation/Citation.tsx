@@ -19,6 +19,8 @@
 import type React from 'react';
 import type {ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
+import {InteractiveHostContext} from '../internal/interactiveHost';
+import {StaticInteractiveHost} from '../internal/StaticInteractiveHost';
 import {
   colorVars,
   spacingVars,
@@ -86,7 +88,9 @@ const styles = stylex.create({
     // baseline, so its bottom edge sat on the line and the chip rode above
     // it. Centred, it sits on the line with or without an icon.
     verticalAlign: 'middle',
-    height: spacingVars['--spacing-5'],
+    // A min-height would add the borders to the line and make the default
+    // pill 22 px tall. A taller line grows the pill.
+    height: `max(${spacingVars['--spacing-5']}, 1lh)`,
     fontSize: typeScaleVars['--text-supporting-size'],
     fontWeight: typeScaleVars['--text-supporting-weight'],
     lineHeight: typeScaleVars['--text-supporting-leading'],
@@ -147,7 +151,11 @@ const styles = stylex.create({
     backgroundColor: colorVars['--color-accent-muted'],
     borderRadius: radiusVars['--radius-full'],
     minWidth: spacingVars['--spacing-5'],
-    height: spacingVars['--spacing-5'],
+    // Its spacing size at the default text size, where one line is shorter.
+    // A taller line grows the badge, but only to 1.5em, which holds the text
+    // box of common UI fonts (Noto Sans needs about 1.4em). A superscript
+    // badge as tall as the line raises the line more.
+    height: `max(${spacingVars['--spacing-5']}, min(1lh, 1.5em))`,
     paddingInline: spacingVars['--spacing-1'],
     textDecoration: 'none',
     transitionProperty: 'background-color',
@@ -268,6 +276,12 @@ export function Citation({
     );
   }
 
+  const iconContent =
+    iconNode != null ? (
+      renderIconSlot(iconNode, {size: 'sm'})
+    ) : (
+      <img src={imageSrc} alt="" {...stylex.props(styles.icon)} />
+    );
   return (
     <Tag
       {...rest}
@@ -290,10 +304,12 @@ export function Citation({
       )}>
       {hasIcon && (
         <span aria-hidden="true" {...stylex.props(styles.iconWrap)}>
-          {iconNode != null ? (
-            renderIconSlot(iconNode, {size: 'sm'})
+          {href != null ? (
+            <InteractiveHostContext value={true}>
+              {iconContent}
+            </InteractiveHostContext>
           ) : (
-            <img src={imageSrc} alt="" {...stylex.props(styles.icon)} />
+            <StaticInteractiveHost>{iconContent}</StaticInteractiveHost>
           )}
         </span>
       )}

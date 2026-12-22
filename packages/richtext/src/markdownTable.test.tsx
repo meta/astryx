@@ -18,6 +18,7 @@ import {
 } from 'lexical';
 import {RichTextEditor, type RichTextEditorRef} from './RichTextEditor';
 import {RichTextView} from './RichTextView';
+import {RichTextEditorTablePlugin} from './RichTextEditorTablePlugin';
 import {DEFAULT_NODES} from './editorNodes';
 import {
   editorStateJSONToMarkdown,
@@ -347,7 +348,16 @@ describe('merged table cells', () => {
     ]);
   });
 
-  it('export each column with the alignment of the header-row cell over it', () => {
+  it('export a cell with a huge span at the widest span HTML allows', () => {
+    const value = tableStateJSON([
+      [{text: 'Wide', colSpan: 3_000_000}],
+      [{text: 'a'}],
+    ]);
+    const [header] = editorStateJSONToMarkdown(value).split('\n');
+    expect(header.split('|').length - 2).toBe(1000);
+  });
+
+  it('export each column with the alignment of the header-row cell that starts in it', () => {
     const value = tableStateJSON([
       [
         {text: 'Wide', colSpan: 2, format: 'center'},
@@ -356,19 +366,14 @@ describe('merged table cells', () => {
       [{text: 'a'}, {text: 'b'}, {text: 'c'}],
     ]);
     expect(editorStateJSONToMarkdown(value)).toBe(
-      '| Wide |  | Last |\n| :---: | :---: | ---: |\n| a | b | c |',
+      '| Wide |  | Last |\n| :---: | --- | ---: |\n| a | b | c |',
     );
   });
 
-  it('stay merged in the editor with hasCellMerge, and export the same Markdown', async () => {
+  it('stay merged in the editor by default, and export the same Markdown', async () => {
     const ref = createRef<RichTextEditorRef>();
     const {container} = render(
-      <RichTextEditor
-        ref={ref}
-        label="Notes"
-        defaultValue={MERGED}
-        hasCellMerge
-      />,
+      <RichTextEditor ref={ref} label="Notes" defaultValue={MERGED} />,
     );
     // Let the table plugin's mount effects run before reading the cells.
     await waitFor(() => {
@@ -380,10 +385,15 @@ describe('merged table cells', () => {
     expect(ref.current?.getMarkdown()).toBe(MERGED_MARKDOWN);
   });
 
-  it('split in the editor by default, with the content in the first cell of each', async () => {
+  it('split in the editor with hasCellMerge off, with the content in the first cell of each', async () => {
     const ref = createRef<RichTextEditorRef>();
     const {container} = render(
-      <RichTextEditor ref={ref} label="Notes" defaultValue={MERGED} />,
+      <RichTextEditor
+        ref={ref}
+        label="Notes"
+        defaultValue={MERGED}
+        plugins={{table: <RichTextEditorTablePlugin hasCellMerge={false} />}}
+      />,
     );
     await waitFor(() => {
       expect(renderedCells(container)).toEqual(SPLIT_CELLS);
@@ -391,8 +401,8 @@ describe('merged table cells', () => {
     expect(ref.current?.getMarkdown()).toBe(MERGED_MARKDOWN);
   });
 
-  it('stay merged in RichTextView with hasCellMerge', async () => {
-    const {container} = render(<RichTextView value={MERGED} hasCellMerge />);
+  it('stay merged in RichTextView by default', async () => {
+    const {container} = render(<RichTextView value={MERGED} />);
     await waitFor(() => {
       expect(container.querySelector('table')?.parentElement?.tagName).toBe(
         'DIV',
@@ -401,8 +411,13 @@ describe('merged table cells', () => {
     expect(renderedCells(container)).toEqual(KEPT_CELLS);
   });
 
-  it('split in RichTextView by default', async () => {
-    const {container} = render(<RichTextView value={MERGED} />);
+  it('split in RichTextView with hasCellMerge off', async () => {
+    const {container} = render(
+      <RichTextView
+        value={MERGED}
+        plugins={{table: <RichTextEditorTablePlugin hasCellMerge={false} />}}
+      />,
+    );
     await waitFor(() => {
       expect(renderedCells(container)).toEqual(SPLIT_CELLS);
     });

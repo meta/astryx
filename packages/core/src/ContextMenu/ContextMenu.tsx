@@ -78,14 +78,17 @@ import {
   MENU_ROW_SELECTOR,
   MENU_BOUNDARY_SELECTOR,
   activateMenuItem,
+  takeMenuActivationKey,
 } from '../DropdownMenu/menuItemRoles';
 import {useMenuOverflow} from '../DropdownMenu/useMenuOverflow';
 import {useMenuDrillIn} from '../DropdownMenu/useMenuDrillIn';
 import {useInternalListFocus} from '../hooks/useListFocus';
 import {useMenuPress} from '../hooks/useMenuPress';
 import {useTypeahead} from '../hooks/useTypeahead';
-import {useLongPress} from '../hooks/useLongPress';
+import {useLongPressDetector} from '../hooks/useLongPress';
+import {isAndroidPlatform} from '../utils/isApplePlatform';
 import {layerAnimations} from '../Layer/layerAnimations.stylex';
+import {surfaceEdgeStyles} from '../Popover/surfaceEdge.stylex';
 import {layerViewportInset} from '../Layer/layerViewportInset.stylex';
 import {
   colorVars,
@@ -95,7 +98,8 @@ import {
   easeVars,
   shadowVars,
 } from '../theme/tokens.stylex';
-import {mergeProps, rtlStyles} from '../utils';
+import {mergeProps} from '../utils/mergeProps';
+import {menuDirectionMirror} from '../DropdownMenu/menuDirectionMirror.stylex';
 import type {BaseProps} from '../BaseProps';
 import type {StyleXStyles} from '../theme/types';
 import {themeProps} from '../utils/themeProps';
@@ -127,9 +131,12 @@ const styles = stylex.create({
   // (and scrolls with it) instead of the page.
   trigger: {
     position: 'relative',
-    WebkitTouchCallout: 'none',
     WebkitUserSelect: 'none',
     userSelect: 'none',
+  },
+  // Off only while a failed sheet hands the long press to the browser.
+  noCallout: {
+    WebkitTouchCallout: 'none',
   },
   // 1px anchor placed at the cursor point within the trigger. The menu is
   // anchored to this element, so it sits under the cursor yet is positioned
@@ -161,19 +168,7 @@ const styles = stylex.create({
     borderRadius: 'var(--_dropdown-menu-radius)',
     backgroundColor: colorVars['--color-background-popover'],
     boxShadow: shadowVars['--shadow-low'],
-    // Forced colors removes box-shadow, which is this surface's only edge.
-    borderWidth: {
-      default: null,
-      '@media (forced-colors: active)': '1px',
-    },
-    borderStyle: {
-      default: null,
-      '@media (forced-colors: active)': 'solid',
-    },
-    borderColor: {
-      default: null,
-      '@media (forced-colors: active)': 'CanvasText',
-    },
+    // Its forced-colors edge is surfaceEdgeStyles.edgeKeepingFocus.
     opacity: 1,
     transitionProperty: 'opacity',
     transitionDuration: durationVars['--duration-fast'],
@@ -419,20 +414,35 @@ export function ContextMenu({
   const openingGestureRef = useRef<number | null>(null);
 
   const [isOpen, setIsOpen] = useState(false);
+  // The sheet did not load. The next right-click or long press is the
+  // browser's own: its menu, or the iOS callout. The one after it asks for
+  // the sheet again.
+  const [isSheetUnavailable, setIsSheetUnavailable] = useState(false);
+  // A long press the browser took. Its lift ends the hand-off.
+  const isHandedPressHeldRef = useRef(false);
   // An open from the trigger moves focus into the menu once it shows: a frame
   // after the show, which for a first open comes as its layer attaches.
   const focusOnShowRef = useRef(false);
   const focusFirstRef = useRef<() => void>(() => {});
   const [submenuPath, setSubmenuPath] = useState<ContextMenuItemData[]>([]);
+  // The row reads a node label's text as the level opens. That text names the
+  // sheet.
+  const [submenuTitles, setSubmenuTitles] = useState<(string | undefined)[]>(
+    [],
+  );
   const currentSubmenu = submenuPath.at(-1);
   const currentItems = currentSubmenu?.items ?? items;
   const currentTitle = currentSubmenu?.label ?? label;
-  const sheetLabel = typeof currentTitle === 'string' ? currentTitle : label;
+  const sheetLabel =
+    typeof currentTitle === 'string'
+      ? currentTitle
+      : submenuTitles.at(-1) || label;
 
   const updateOpenState = useCallback(
     (nextIsOpen: boolean) => {
       if (!nextIsOpen) {
         setSubmenuPath([]);
+        setSubmenuTitles([]);
       }
       setIsOpen(nextIsOpen);
       onOpenChange?.(nextIsOpen);
@@ -590,9 +600,7 @@ export function ContextMenu({
         return;
       }
       if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        // A held key's auto-repeat never activates.
-        if (e.repeat) {
+        if (!takeMenuActivationKey(e)) {
           return;
         }
         const focused = document.activeElement as HTMLElement | null;
@@ -669,9 +677,55 @@ export function ContextMenu({
     [getAnchorBaseRect, layer, updateOpenState, usesBottomSheet],
   );
 
+  // Touch long-press invocation (menus-8). iOS Safari never synthesizes a
+  // `contextmenu` event on long-press, so a context menu is otherwise
+  // unreachable on touch. Open the menu at the touch point once the press is
+  // held long enough (see useLongPress for timer/move-cancel/cleanup logic).
+  // Android's browser sends `contextmenu` at its own long-press moment, and
+  // the menu opens then, so the timer does not run there.
+  // The hook also returns the imperative start/moveTo/cancel API the menu press
+  // model drives; only its four touch handlers belong on the trigger element.
+  const {
+    onTouchStart: handleLongPressTouchStart,
+    onTouchMove: handleLongPressTouchMove,
+    onTouchEnd: handleLongPressTouchEnd,
+    onTouchCancel: handleLongPressTouchCancel,
+    cancel: cancelLongPress,
+  } = useLongPressDetector({
+    disabled: isDisabled || isAndroidPlatform(),
+    // During the hand-off, the press is the browser's: the detector reports
+    // it but claims nothing.
+    claimsPress: !isSheetUnavailable,
+    onLongPress: useCallback(
+      (point: {x: number; y: number}) => {
+        if (isSheetUnavailable) {
+          isHandedPressHeldRef.current = true;
+          return;
+        }
+        const rect = getAnchorBaseRect();
+        // The finger is still down: the compatibility mousedown iOS sends
+        // mid-hold, or Chromium as it lifts, belongs to this press.
+        openingGestureRef.current = currentGesture();
+        openAtLocalPoint(
+          rect ? point.x - rect.left : point.x,
+          rect ? point.y - rect.top : point.y,
+          triggerRef.current,
+        );
+      },
+      [isSheetUnavailable, openAtLocalPoint, getAnchorBaseRect],
+    ),
+  });
+
   const handleContextMenu = useCallback(
     (e: React.MouseEvent) => {
       if (isDisabled) {
+        return;
+      }
+      // The browser takes this press. A long press still pending on the same
+      // touch must not open the sheet beside the browser's menu.
+      if (isSheetUnavailable) {
+        setIsSheetUnavailable(false);
+        cancelLongPress();
         return;
       }
       e.preventDefault();
@@ -704,37 +758,14 @@ export function ContextMenu({
           : null;
       openAtLocalPoint(localX, localY, e.currentTarget as HTMLElement);
     },
-    [isDisabled, openAtLocalPoint, getAnchorBaseRect],
+    [
+      isDisabled,
+      isSheetUnavailable,
+      cancelLongPress,
+      openAtLocalPoint,
+      getAnchorBaseRect,
+    ],
   );
-
-  // Touch long-press invocation (menus-8). iOS Safari never synthesizes a
-  // `contextmenu` event on long-press, so a context menu is otherwise
-  // unreachable on touch. Open the menu at the touch point once the press is
-  // held long enough (see useLongPress for timer/move-cancel/cleanup logic).
-  // The hook also returns the imperative start/moveTo/cancel API the menu press
-  // model drives; only its four touch handlers belong on the trigger element.
-  const {
-    onTouchStart: handleLongPressTouchStart,
-    onTouchMove: handleLongPressTouchMove,
-    onTouchEnd: handleLongPressTouchEnd,
-    onTouchCancel: handleLongPressTouchCancel,
-  } = useLongPress({
-    disabled: isDisabled,
-    onLongPress: useCallback(
-      (point: {x: number; y: number}) => {
-        const rect = getAnchorBaseRect();
-        // The finger is still down: the compatibility mousedown iOS sends
-        // mid-hold, or Chromium as it lifts, belongs to this press.
-        openingGestureRef.current = currentGesture();
-        openAtLocalPoint(
-          rect ? point.x - rect.left : point.x,
-          rect ? point.y - rect.top : point.y,
-          triggerRef.current,
-        );
-      },
-      [openAtLocalPoint, getAnchorBaseRect],
-    ),
-  });
 
   // ContextMenu owns invocation and long-press cleanup. Consumer handlers are
   // notified too, but preventing their default does not cancel component-owned
@@ -748,6 +779,7 @@ export function ContextMenu({
   );
   const handleTriggerTouchStart = useCallback(
     (event: React.TouchEvent<HTMLElement>) => {
+      isHandedPressHeldRef.current = false;
       handleLongPressTouchStart(event);
       onTouchStartProp?.(event);
     },
@@ -760,20 +792,23 @@ export function ContextMenu({
     },
     [handleLongPressTouchMove, onTouchMoveProp],
   );
-  const handleTriggerTouchEnd = useCallback(
-    (event: React.TouchEvent<HTMLElement>) => {
-      handleLongPressTouchEnd(event);
-      onTouchEndProp?.(event);
-    },
-    [handleLongPressTouchEnd, onTouchEndProp],
-  );
-  const handleTriggerTouchCancel = useCallback(
-    (event: React.TouchEvent<HTMLElement>) => {
-      handleLongPressTouchCancel(event);
-      onTouchCancelProp?.(event);
-    },
-    [handleLongPressTouchCancel, onTouchCancelProp],
-  );
+  const endHandedPress = (event: React.TouchEvent<HTMLElement>) => {
+    // The detector reports a press stamped past its hold at the lift.
+    if (isHandedPressHeldRef.current && event.touches.length === 0) {
+      isHandedPressHeldRef.current = false;
+      setIsSheetUnavailable(false);
+    }
+  };
+  const handleTriggerTouchEnd = (event: React.TouchEvent<HTMLElement>) => {
+    handleLongPressTouchEnd(event);
+    endHandedPress(event);
+    onTouchEndProp?.(event);
+  };
+  const handleTriggerTouchCancel = (event: React.TouchEvent<HTMLElement>) => {
+    handleLongPressTouchCancel(event);
+    endHandedPress(event);
+    onTouchCancelProp?.(event);
+  };
 
   const popoverXstyle = menuWidth
     ? styles.popoverCustomWidth(menuWidth)
@@ -781,7 +816,9 @@ export function ContextMenu({
 
   // The drill-in view stack for sub-menus on a phone; the bottom sheet has
   // its own drill-in.
-  const {drillIn, wrapContent} = useMenuDrillIn(isOpen && !usesBottomSheet);
+  const {drillIn, isDrilled, wrapContent} = useMenuDrillIn(
+    isOpen && !usesBottomSheet,
+  );
   const contextValue = useMemo<DropdownMenuContextValue>(
     () => ({closeMenu, menuSize: size, drillIn, menuLabel: label}),
     [closeMenu, size, drillIn, label],
@@ -811,10 +848,12 @@ export function ContextMenu({
     <div
       ref={listRef}
       id={menuId}
-      role="menu"
+      // While a sub-menu's view shows in place of the rows, that view is the
+      // one menu, so this box stops being a menu around it.
+      role={isDrilled ? 'none' : 'menu'}
       data-autofocus={usesBottomSheet ? '' : undefined}
       tabIndex={usesBottomSheet ? 0 : -1}
-      aria-label={label}
+      aria-label={isDrilled ? undefined : label}
       onKeyDown={listKeyDown}
       onContextMenu={e => e.preventDefault()}
       {...menuPress.menuProps}
@@ -827,7 +866,7 @@ export function ContextMenu({
                 menuBottomSheetStyles.content,
                 styles.sheetMenuInset,
               ]
-            : styles.menu,
+            : [styles.menu, surfaceEdgeStyles.edgeKeepingFocus],
           !usesBottomSheet &&
             (hasOverflow ? styles.touchPanYPinchZoom : styles.touchPinchZoom),
           xstyle,
@@ -885,10 +924,17 @@ export function ContextMenu({
               variant="ghost"
               size="sm"
               icon={
-                <Icon icon="chevronLeft" size="sm" xstyle={rtlStyles.mirror} />
+                <Icon
+                  icon="chevronLeft"
+                  size="sm"
+                  xstyle={menuDirectionMirror.mirror}
+                />
               }
               isIconOnly
-              onClick={() => setSubmenuPath(path => path.slice(0, -1))}
+              onClick={() => {
+                setSubmenuPath(path => path.slice(0, -1));
+                setSubmenuTitles(titles => titles.slice(0, -1));
+              }}
             />
             {sheetViewHeading}
           </div>
@@ -898,7 +944,10 @@ export function ContextMenu({
         <MenuBottomSheetActionList
           items={currentItems}
           onSelect={handleBottomSheetSelect}
-          onOpenSubmenu={item => setSubmenuPath(path => [...path, item])}
+          onOpenSubmenu={(item, title) => {
+            setSubmenuPath(path => [...path, item]);
+            setSubmenuTitles(titles => [...titles, title]);
+          }}
         />
       </div>
     ) : (
@@ -925,6 +974,7 @@ export function ContextMenu({
         data-testid={testId}
         {...stylex.props(
           styles.trigger,
+          !isSheetUnavailable && styles.noCallout,
           ...(triggerXstyle
             ? Array.isArray(triggerXstyle)
               ? triggerXstyle
@@ -948,6 +998,7 @@ export function ContextMenu({
         <SheetForContent
           isOpen={isOpen}
           onOpenChange={updateOpenState}
+          onLoadFailure={() => setIsSheetUnavailable(true)}
           label={sheetLabel}>
           {renderedBottomSheetContent}
         </SheetForContent>

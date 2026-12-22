@@ -10,6 +10,7 @@ import {
   editorStateJSONToMarkdown,
   RichTextEditorToolbar,
   RichTextEditorAutoLinkPlugin,
+  RichTextEditorTablePlugin,
   type RichTextEditorRef,
 } from '@astryxdesign/richtext';
 import type {EditorState} from 'lexical';
@@ -59,7 +60,6 @@ const meta: Meta<typeof RichTextEditor> = {
     isDisabled: {control: 'boolean'},
     isRequired: {control: 'boolean'},
     isOptional: {control: 'boolean'},
-    hasMarkdownShortcuts: {control: 'boolean'},
     hasAutoFocus: {control: 'boolean'},
     maxLength: {control: 'number'},
     minHeight: {
@@ -343,6 +343,26 @@ export const WithInitialValue: Story = {
   args: {
     label: 'Notes',
     defaultValue: SEED,
+  },
+};
+
+/**
+ * A table, through RichText's own table plugin as the `table` entry of named
+ * plugins. Tab keeps its editor meaning, arrow keys move between cells, and a
+ * wide table scrolls inside its own region.
+ */
+export const WithTable: Story = {
+  args: {
+    label: 'Plan',
+    defaultValue: markdownToEditorStateJSON(
+      [
+        '| Step | Owner | Due |',
+        '| :--- | :--- | :--- |',
+        '| Draft | Ana | Monday |',
+        '| Review | Ben | Wednesday |',
+      ].join('\n'),
+    ),
+    plugins: {table: <RichTextEditorTablePlugin />},
   },
 };
 
@@ -773,11 +793,26 @@ export const CodeLanguageModules: Story = {
   ),
 };
 
+const DIGIT_TASKS = markdownToEditorStateJSON('- [ ] 2026\n- [x] 2027');
+
+/**
+ * A read-only view whose task items hold only digits. Text with no strongly
+ * directional character follows the document direction, so the checkboxes
+ * sit at the inline start in both directions.
+ */
+export const ViewDigitTasks: Story = {
+  name: 'View: digit-only task items',
+  render: () => (
+    <div style={{maxWidth: 520}}>
+      <RichTextView value={DIGIT_TASKS} />
+    </div>
+  ),
+};
+
 /**
  * Serialized state for a table with merged cells, as content made outside
  * RichText can hold it: "Ada" spans two rows and "Grace Hopper" spans two
- * columns. The header row has no merged cell, so splitting the merges leaves
- * no header cell empty.
+ * columns.
  */
 const MERGED_TABLE = (() => {
   const editor = createHeadlessEditor({
@@ -832,21 +867,22 @@ const MERGED_TABLE = (() => {
 })();
 
 /**
- * Content made elsewhere can hold merged table cells. With `hasCellMerge` the
- * editor and the view keep them; by default each is split into single cells.
- * Markdown has no merged cells, so the export below writes a merged cell's
- * content in its top-left cell and leaves the cells it covers empty.
+ * Content made elsewhere can hold merged table cells. The editor and the view
+ * keep them; `RichTextEditorTablePlugin` with `hasCellMerge={false}` splits
+ * each into single cells. Markdown has no merged cells, so the export below
+ * writes a merged cell's content in its top-left cell and leaves the cells it
+ * covers empty.
  */
 export const MergedTableCells: Story = {
   render: () => (
     <div style={{display: 'grid', gap: 16, maxWidth: 560}}>
-      <RichTextEditor
-        label="hasCellMerge"
-        defaultValue={MERGED_TABLE}
-        hasCellMerge
-      />
       <RichTextEditor label="Default" defaultValue={MERGED_TABLE} />
-      <RichTextView value={MERGED_TABLE} hasCellMerge />
+      <RichTextEditor
+        label="hasCellMerge={false}"
+        defaultValue={MERGED_TABLE}
+        plugins={{table: <RichTextEditorTablePlugin hasCellMerge={false} />}}
+      />
+      <RichTextView value={MERGED_TABLE} />
       <pre style={{margin: 0, whiteSpace: 'pre-wrap'}}>
         {editorStateJSONToMarkdown(MERGED_TABLE)}
       </pre>

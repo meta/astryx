@@ -95,6 +95,7 @@ import {
 } from '../Layout/padding.stylex';
 import type {SpacingStep, SpacingToken} from '../Layout';
 import {useDrawerDialogPresence} from './useDrawerDialogPresence';
+import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
 
 type PointerHandler = (event: React.PointerEvent<HTMLDialogElement>) => void;
 
@@ -152,7 +153,7 @@ const styles = stylex.create({
     // discrete `display` transition, so only `transform` animates here.
     display: 'none',
     transitionProperty: 'transform',
-    transitionDuration: durationVars['--duration-medium'],
+    transitionDuration: `calc(${durationVars['--duration-medium']} * ${reducedMotionTransform.factor} + ${reducedMotionTransform.settle})`,
     transitionTimingFunction: easeVars['--ease-standard'],
     '@media (prefers-reduced-motion: reduce)': {
       transitionDuration: '0.01s',
@@ -217,7 +218,7 @@ const styles = stylex.create({
       },
     },
   },
-  // A drawer present on page load opens where it rests (spec:AST-013 FR13):
+  // A drawer present on page load opens where it rests:
   // the collapse reduced motion uses, so the transition still ends.
   openSettled: {
     transitionDuration: '0.01s',
@@ -272,7 +273,7 @@ const styles = stylex.create({
     // gap below where the content ends, and the panel's edges appear to change
     // partway down. Painting the surface here hides the ring evenly, leaving
     // the anchored-side border as the drawer's one edge (same treatment as
-    // BottomSheetPanel's body, #5305).
+    // BottomSheetPanel's body).
     backgroundColor: colorVars['--color-background-surface'],
   },
   // Block-end inset of the content area = container padding + the home
@@ -332,7 +333,7 @@ export interface DrawerProps extends BaseProps<HTMLDialogElement> {
 
   /**
    * Desktop width budget. A number is pixels; a string is any CSS length
-   * (`'50%'`, `'32rem'`). Below the mobile breakpoint (640px), this
+   * (`'50%'`, `'32rem'`). At or below the mobile breakpoint (640px), this
    * remains the maximum while the drawer preserves a 56px reveal of the page
    * behind — see `experimental.isFullWidthOnMobile`.
    * @default 400
@@ -347,7 +348,7 @@ export interface DrawerProps extends BaseProps<HTMLDialogElement> {
    */
   experimental?: {
     /**
-     * Cover the full viewport width on mobile (below 640px) instead of
+     * Cover the full viewport width on mobile (640px and below) instead of
      * preserving the default 56px reveal of the page behind. The reveal makes
      * the drawer read as an overlay rather than a navigation.
      * @experimental
@@ -417,7 +418,7 @@ export interface DrawerProps extends BaseProps<HTMLDialogElement> {
  * Slides in from the logical start or end edge and floats above the page
  * using the native `<dialog>` element: modal with a scrim by default, or a
  * non-modal overlay with `hasScrim={false}` that leaves the page behind
- * interactive. `width` is the desktop budget; below 640px the panel preserves
+ * interactive. `width` is the desktop budget; at 640px and below the panel preserves
  * a 56px page reveal without exceeding that budget (or fills the viewport
  * with the experimental `experimental.isFullWidthOnMobile`). Escape
  * closes the top-most open drawer; focus returns to the element that
@@ -473,8 +474,7 @@ export function Drawer({
   const isHydrating = useIsHydrating();
   const isOpen = isOpenProp && !isHydrating;
   // A drawer open on the server was present on page load, so it opens settled,
-  // with no slide-in; its later opens and closes animate as usual
-  // (spec:AST-013 FR13).
+  // with no slide-in; its later opens and closes animate as usual.
   const [settledOpen] = useSettledOpen(isOpenProp, isOpen, false);
   const opensSettled = settledOpen && isOpen;
   const dialogRef = useRef<HTMLDialogElement>(null);

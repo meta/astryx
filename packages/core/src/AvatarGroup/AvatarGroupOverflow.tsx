@@ -16,6 +16,8 @@
 
 import React, {type ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
+import {InteractiveHostContext} from '../internal/interactiveHost';
+import {StaticInteractiveHost} from '../internal/StaticInteractiveHost';
 import {
   colorVars,
   typographyVars,
@@ -164,6 +166,7 @@ export function AvatarGroupOverflow({
   xstyle,
   className,
   style,
+  'aria-label': ariaLabel,
   ...rest
 }: AvatarGroupOverflowProps): ReactNode {
   const pressable = usePressFeedback();
@@ -178,7 +181,10 @@ export function AvatarGroupOverflow({
   // `total - visibleCount`, which goes negative whenever the list is shorter
   // than the slice. Clamping keeps that from rendering "+-3".
   const safeCount = Math.max(0, count);
-  const label = t('@astryx.avatarGroup.overflow', {count: safeCount});
+  // A caller's non-empty aria-label names the indicator; the count is the
+  // fallback. A caller's aria-labelledby wins over both in the browser.
+  const label =
+    ariaLabel || t('@astryx.avatarGroup.overflow', {count: safeCount});
   const content = children ?? `+${safeCount}`;
 
   if (onClick) {
@@ -207,7 +213,7 @@ export function AvatarGroupOverflow({
           className,
           style,
         )}>
-        {content}
+        <InteractiveHostContext value={true}>{content}</InteractiveHostContext>
       </button>
     );
   }
@@ -233,7 +239,7 @@ export function AvatarGroupOverflow({
         className,
         style,
       )}>
-      {content}
+      <StaticInteractiveHost>{content}</StaticInteractiveHost>
     </span>
   );
 }

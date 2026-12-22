@@ -44,6 +44,10 @@ import {
 } from './BaseTypeahead';
 import {useSize} from '../SizeContext/SizeContext';
 import {
+  fieldBoxProps,
+  fieldEditorProps,
+} from '../privateAttributes/focusOwner.stylex';
+import {
   Field,
   InputClearButton,
   type InputStatus,
@@ -62,13 +66,10 @@ import {spacingVars, sizeVars} from '../theme/tokens.stylex';
 import {groupStyles, inputGroupItemProps} from '../InputGroup/groupStyles';
 import {useInputGroup} from '../InputGroup/InputGroupContext';
 import {InputGroupInternalContext} from '../InputGroup/InputGroupInternalContext';
-import {
-  composeEventHandlers,
-  getInputARIA,
-  isImeKeyEvent,
-  mergeProps,
-} from '../utils';
-import {joinAriaIDs} from '../utils/inputAria';
+import {composeEventHandlers} from '../utils/composeEventHandlers';
+import {getInputARIA, joinAriaIDs} from '../utils/inputAria';
+import {isImeKeyEvent} from '../utils/ime';
+import {mergeProps} from '../utils/mergeProps';
 import {TrailingKeyDownContext} from './trailingKeyDown';
 import {
   type FieldInputBaseProps,
@@ -80,6 +81,9 @@ import type {SearchableItem, SearchSource} from './types';
 import {themeProps} from '../utils/themeProps';
 
 import {useMergedRefs} from '../hooks/useMergedRefs';
+import {useInputStatusIcon} from '../hooks/useInputStatusIcon';
+import {isStatusButtonPress} from '../hooks/statusButtonPress';
+import {isRenderable} from '../utils/isRenderable';
 import {useBusyAnnouncement} from '../hooks/useBusyAnnouncement';
 import {useResolvedRequired} from '../hooks/useResolvedRequired';
 import type {FieldStatusPlacement} from '../Field/fieldStatusPlacement';
@@ -167,11 +171,11 @@ export interface TypeaheadProps<T extends SearchableItem> extends Omit<
    */
   minQueryLength?: number;
   /**
-   * Content shown when the query matched nothing (`spec:AST-056` FR1).
+   * Content shown when the query matched nothing.
    * Takes a `ReactNode`, so a dead end can carry a link or a create row.
    *
    * The message is announced in a polite live region as the text it renders,
-   * read from the DOM, so an element is announced as written and anything
+   * read from the DOM. So an element is announced as written, and anything
    * marked `aria-hidden` is left out of both. Content that renders no text
    * announces nothing, matching the screen.
    *
@@ -301,11 +305,11 @@ const styles = stylex.create({
   // While a token shows, the input keeps its place in the row and its own
   // intrinsic width — it is only made invisible and inert. That width is what
   // sizes the field, exactly as it does for TextInput, so a Typeahead is as
-  // wide with a value as without one. Collapsing it to nothing instead left
-  // the field measuring the token: in any shrink-to-fit parent it snapped to
-  // the value's length (measured 199px to 57px, #5560), and block-level
-  // parents hid it because they fill their container whatever their content
-  // is, which is why no story caught it.
+  // wide with a value as without one. Collapsing it to nothing left the field
+  // measuring the token. In a shrink-to-fit parent, the field snapped to the
+  // value's length (measured 199px to 57px). Block-level parents hid this,
+  // because they fill their container whatever their content is, so no story
+  // caught it.
   inputHidden: {
     opacity: 0,
     // The token is painted over this space and owns the pointer; the input
@@ -385,18 +389,19 @@ function EndLane({
   loadingLabel,
   anchorRef,
   clear,
+  statusIcon,
 }: {
   lane: BusyIndicatorLane;
   loadingLabel: string;
   anchorRef: RefObject<Element | null>;
   clear: ReactNode;
+  statusIcon: ReactNode;
 }) {
   const isBusy = useIsBusy(lane);
-  // The search Spinner stays named (family:input-fields FR7) but is not a
-  // live region; the field announces each search's busy start instead
-  // (spec:AST-086 FR8).
+  // The search Spinner stays named but is not a live region; the field
+  // announces each search's busy start instead.
   useBusyAnnouncement(isBusy, loadingLabel, anchorRef);
-  if (!isBusy && clear == null) {
+  if (!isBusy && clear == null && !isRenderable(statusIcon)) {
     return null;
   }
   return (
@@ -408,6 +413,7 @@ function EndLane({
         </SpinnerOwnerContext>
       )}
       {clear}
+      {statusIcon}
     </div>
   );
 }
@@ -607,10 +613,10 @@ export function Typeahead<T extends SearchableItem>({
   );
 
   // Handle clear (explicit X button on token). Edit mode copied the label into
-  // the base's query, and the base only resets that query on a selection, so
-  // clearing the value has to empty it the way entering edit mode filled it
-  // (#7038): a native set plus a synthetic input event, which reaches the
-  // base's own change handler and its onChangeQuery.
+  // the base's query, and the base resets that query only on a selection. So
+  // clearing the value empties the query the way edit mode filled it. A native
+  // set plus a synthetic input event reaches the base's own change handler and
+  // its onChangeQuery.
   const handleClear = useCallback(() => {
     const input = inputRef.current;
     if (input && input.value !== '') {
@@ -676,23 +682,40 @@ export function Typeahead<T extends SearchableItem>({
     [editingValue, focusTokenNextFrame],
   );
 
-  // Click wrapper to focus input or enter edit mode
-  const handleWrapperClick = useCallback(() => {
-    if (isDisabled) {
-      return;
-    }
-    if (showToken) {
-      handleEnterEditMode();
-    } else {
-      inputRef.current?.focus();
-    }
-  }, [isDisabled, showToken, handleEnterEditMode]);
+  const {statusIcon, describedBy: statusTooltipDescribedBy} =
+    useInputStatusIcon({
+      status,
+      statusVariant,
+      isInGroup: !!inputGroup,
+    });
+
+  // A click on the status info-tip leaves focus on it, so its tip can open.
+  const handleWrapperClick = useCallback(
+    (event: React.MouseEvent<HTMLDivElement>) => {
+      if (
+        isDisabled ||
+        isStatusButtonPress(event.target, statusTooltipDescribedBy)
+      ) {
+        return;
+      }
+      if (showToken) {
+        handleEnterEditMode();
+      } else {
+        inputRef.current?.focus();
+      }
+    },
+    [isDisabled, showToken, handleEnterEditMode, statusTooltipDescribedBy],
+  );
 
   const {ariaLabelledBy, ariaDescribedBy} = getInputARIA(
     inputLabelId,
     [
       description ? descriptionId : null,
-      status?.message ? statusMessageId : null,
+      // Field draws no message box inside an InputGroup or for `tooltip`.
+      !inputGroup && statusVariant !== 'tooltip' && status?.message
+        ? statusMessageId
+        : null,
+      statusTooltipDescribedBy,
       showsDisabledMessage ? disabledMessageTooltip.describedBy : null,
     ],
     inputGroup,
@@ -710,6 +733,7 @@ export function Typeahead<T extends SearchableItem>({
   const typeaheadContent = (
     <>
       <div
+        {...fieldBoxProps}
         ref={useMergedRefs(wrapperRef, disabledMessageTooltip.ref)}
         onClick={handleWrapperClick}
         onBlur={handleBlur}
@@ -753,14 +777,15 @@ export function Typeahead<T extends SearchableItem>({
             {showToken && (
               <>
                 {/* The token's button is the field's Tab stop while a value
-                    shows, so it is named as the input is (the field label,
-                    with a caller aria-labelledby) plus the value, and
-                    described like the input (input-fields FR10; WCAG 2.4.6,
-                    4.1.2). */}
+                    shows, so it is the field's editor then. Its name is the
+                    input's name (the field label, with a caller
+                    aria-labelledby) plus the value. Its description is the
+                    input's (WCAG 2.4.6, 4.1.2). */}
                 <span id={tokenValueId} hidden>
                   {value.label}
                 </span>
                 <Token
+                  {...fieldEditorProps}
                   ref={tokenRef}
                   label={value.label}
                   size={size}
@@ -796,7 +821,7 @@ export function Typeahead<T extends SearchableItem>({
                   emptySearchText={emptySearchText}
                   isDisabled={isDisabled}
                   hasAutoFocus={hasAutoFocus}
-                  // A disabled field keeps its tab stop (spec:AST-085 FR1).
+                  // A disabled field keeps its tab stop.
                   isFocusableDisabled={isDisabled}
                   inputId={inputId}
                   ariaDescribedBy={
@@ -809,8 +834,8 @@ export function Typeahead<T extends SearchableItem>({
                   // FormLayout default hides the visible marker (component:FormLayout
                   // FR5, AR2).
                   aria-required={isEffectivelyRequired || rest['aria-required']}
-                  // An error status is exposed on the combobox as on every other field
-                  // (WCAG 4.1.2; spec:AST-020 FR9). Without one, a caller's own
+                  // An error status is exposed on the combobox as on every
+                  // other field (WCAG 4.1.2). Without one, a caller's own
                   // aria-required / aria-invalid still applies.
                   aria-invalid={
                     status?.type === 'error' || rest['aria-invalid']
@@ -850,6 +875,7 @@ export function Typeahead<T extends SearchableItem>({
               />
             ) : null
           }
+          statusIcon={statusIcon}
         />
       </div>
       {showsDisabledMessage &&
