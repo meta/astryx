@@ -156,8 +156,8 @@ export interface NativeDragSnapProps extends AccessibilityProps {
   /** Rest positions along the axis, ascending (a sheet's offsets below fully open; a Toast's [0]). */
   readonly detents: readonly number[];
   /**
-   * The detent the view rests on: anchored without motion when it changes while idle. After a dismissal the view holds
-   * where it was let go until the next drag or command (`dismiss-hold`).
+   * The detent the view rests on: anchored without motion when it changes while idle (on `metrics.move`'s curve with
+   * one). After a dismissal the view holds where it was let go until the next drag or command (`dismiss-hold`).
    */
   readonly index: number;
   readonly vertical?: DragSnapEdges;

@@ -618,14 +618,16 @@ function useNativeSwitchDrag({
         touch.current = null;
       },
       onResponderTerminationRequest: () => true,
-      ...owner.touchProps,
     }),
-    [registry, owner.touchProps, press],
+    [registry, press],
   );
   return {
     Frame: owner.AnimatedFrame,
-    frameProps: owner.frameProps,
-    handlers,
+    // The track takes no JavaScript responder: on Android the responder view intercepts the touch from its children, which
+    // would cancel the native view's drag. The tap layer inside the view takes it (and blocks nothing: its grant returns
+    // false), so the view still claims a drag from its intercept.
+    frameProps: {...owner.frameProps, ...owner.touchProps},
+    tapHandlers: handlers,
     viewProps: drag.viewProps,
     thumbStyle,
     press,
@@ -736,7 +738,7 @@ export function SwitchBody(props: SwitchBodyProps): React.JSX.Element {
   const Track = NativeDrag !== null ? nativeDrag.Frame : drag.AnimatedFrame;
   const trackBinding =
     NativeDrag !== null
-      ? {...nativeDrag.frameProps, ...nativeDrag.handlers}
+      ? nativeDrag.frameProps
       : {...drag.frameProps, ...drag.handlers};
   // FormLayout `defaultOptionality: 'required'` makes every field not marked optional required (core).
   const optionality = useFormOptionality(isRequired, isOptional);
@@ -832,13 +834,11 @@ export function SwitchBody(props: SwitchBodyProps): React.JSX.Element {
     [s, size, staticTint, fadingTint],
   );
   const laneStyle = React.useMemo(
-    () => [
-      nativeThumbLane,
-      {
-        margin: -SWITCH_TRACK_DP[size].inset,
-        padding: SWITCH_TRACK_DP[size].inset,
-      },
-    ],
+    () => [nativeThumbLane, {margin: -SWITCH_TRACK_DP[size].inset}],
+    [size],
+  );
+  const tapLayerStyle = React.useMemo(
+    () => [nativeThumbLane, {padding: SWITCH_TRACK_DP[size].inset}],
     [size],
   );
   const nativeThumbStyle = React.useMemo(
@@ -961,7 +961,9 @@ export function SwitchBody(props: SwitchBodyProps): React.JSX.Element {
                   style={laneStyle}
                   accessible={false}
                   importantForAccessibility="no-hide-descendants">
-                  <Animated.View style={nativeThumbStyle} />
+                  <View {...nativeDrag.tapHandlers} style={tapLayerStyle}>
+                    <Animated.View style={nativeThumbStyle} />
+                  </View>
                 </NativeDrag>
               ) : (
                 <Animated.View

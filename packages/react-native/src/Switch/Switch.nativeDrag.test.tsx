@@ -97,6 +97,13 @@ const track = (tree: ReactTestRenderer): ReactTestInstance =>
   tree.root.find(
     node => typeof node.type === 'string' && node.props.testID === 's-track',
   );
+/** The tap layer inside the native view: the track's taps (the track itself takes no responder). */
+const tapLayer = (tree: ReactTestRenderer): ReactTestInstance =>
+  drag(tree).find(
+    node =>
+      typeof node.type === 'string' &&
+      typeof node.props.onResponderGrant === 'function',
+  );
 const TRAVEL = switchThumbTravel('md');
 let stamp = 1000;
 const touch = (x: number, y = 10) => ({
@@ -144,7 +151,9 @@ describe('Switch thumb on the native drag-and-snap view', () => {
     });
     expect(props.x).toBeDefined();
     // The track's responder takes taps only: no move writes anything.
-    expect(typeof track(tree).props.onStartShouldSetResponder).toBe('function');
+    expect(typeof tapLayer(tree).props.onStartShouldSetResponder).toBe(
+      'function',
+    );
   });
 
   it('on rests on the far end', () => {
@@ -184,7 +193,7 @@ describe('Switch thumb on the native drag-and-snap view', () => {
 
   it('a value change keeps the thumb’s style objects (Android puts a re-sent animated prop back to its stale value)', () => {
     const {tree} = mount();
-    const thumbStyle = () => drag(tree).props.children.props.style;
+    const thumbStyle = () => tapLayer(tree).props.children.props.style;
     const before = [thumbStyle(), drag(tree).props.style];
     act(() => setValue(true));
     expect([thumbStyle(), drag(tree).props.style]).toEqual(before);
@@ -203,8 +212,8 @@ describe('Switch thumb on the native drag-and-snap view', () => {
     act(() => jest.advanceTimersByTime?.(50));
     act(() => {
       stamp += 1;
-      track(tree).props.onResponderGrant(touch(10));
-      track(tree).props.onResponderRelease(touch(10));
+      tapLayer(tree).props.onResponderGrant(touch(10));
+      tapLayer(tree).props.onResponderRelease(touch(10));
     });
     // Nothing yet: the thumb is still landing.
     expect(onChange).not.toHaveBeenCalled();
@@ -224,8 +233,8 @@ describe('Switch thumb on the native drag-and-snap view', () => {
     );
     act(() => {
       stamp += 1;
-      track(tree).props.onResponderGrant(touch(10));
-      track(tree).props.onResponderRelease(touch(10));
+      tapLayer(tree).props.onResponderGrant(touch(10));
+      tapLayer(tree).props.onResponderRelease(touch(10));
     });
     act(() => drag(tree).props.onSnap({index: 1, isChosen: true}));
     expect(onChange.mock.calls.map(([next]) => next)).toEqual([true, false]);
@@ -246,8 +255,8 @@ describe('Switch thumb on the native drag-and-snap view', () => {
     act(() => drag(tree).props.onSnap({index: 0, isChosen: false}));
     act(() => {
       stamp += 1;
-      track(tree).props.onResponderGrant(touch(10));
-      track(tree).props.onResponderRelease(touch(10));
+      tapLayer(tree).props.onResponderGrant(touch(10));
+      tapLayer(tree).props.onResponderRelease(touch(10));
     });
     expect(onChange.mock.calls.map(([next]) => next)).toEqual([true]);
   });
@@ -268,7 +277,7 @@ describe('Switch thumb on the native drag-and-snap view', () => {
 
   it('two taps before a re-render turn the switch on and back off', () => {
     const {tree, onChange} = mount({keeps: true});
-    const t = track(tree);
+    const t = tapLayer(tree);
     act(() => {
       stamp += 1;
       t.props.onResponderGrant(touch(10));
@@ -292,7 +301,7 @@ describe('Switch thumb on the native drag-and-snap view', () => {
 
   it('a tap on the track toggles; a touch that left the slop (a drag the view took, or a scroll) does not', () => {
     const {tree, onChange} = mount();
-    const t = track(tree);
+    const t = tapLayer(tree);
     stamp += 1;
     act(() => {
       expect(t.props.onStartShouldSetResponder(touch(10))).toBe(true);
@@ -303,15 +312,15 @@ describe('Switch thumb on the native drag-and-snap view', () => {
     onChange.mockClear();
     stamp += 1;
     act(() => {
-      track(tree).props.onResponderGrant(touch(10));
-      track(tree).props.onResponderMove(touch(30));
-      track(tree).props.onResponderRelease(touch(30));
+      tapLayer(tree).props.onResponderGrant(touch(10));
+      tapLayer(tree).props.onResponderMove(touch(30));
+      tapLayer(tree).props.onResponderRelease(touch(30));
     });
     expect(onChange).not.toHaveBeenCalled();
     stamp += 1;
     act(() => {
-      track(tree).props.onResponderGrant(touch(10));
-      track(tree).props.onResponderTerminate(touch(10));
+      tapLayer(tree).props.onResponderGrant(touch(10));
+      tapLayer(tree).props.onResponderTerminate(touch(10));
     });
     expect(onChange).not.toHaveBeenCalled();
   });
@@ -319,7 +328,9 @@ describe('Switch thumb on the native drag-and-snap view', () => {
   it('disabled: the view takes no drag and the track no touch', () => {
     const {tree} = mount({isDisabled: true});
     expect(drag(tree).props.isEnabled).toBe(false);
-    expect(track(tree).props.onStartShouldSetResponder(touch(10))).toBe(false);
+    expect(tapLayer(tree).props.onStartShouldSetResponder(touch(10))).toBe(
+      false,
+    );
   });
 
   it('Reduce Motion: the view lands at once (no timed curve)', () => {
