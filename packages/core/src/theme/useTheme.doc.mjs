@@ -83,7 +83,7 @@ export const docs = {
       {
         guidance: false,
         description:
-          "Expect a theme's localTokens from token(name), tokens or resolveThemeTokens: they return Astryx tokens only. A local token is a name within its theme family, not a value for app code to read.",
+          "Expect a theme's localTokens from token(name), tokens or resolveThemeTokens: they leave them out. A local token is a name within its theme family, not a value for app code to read.",
       },
     ],
   },
@@ -140,7 +140,7 @@ export const docsDense = {
       {
         guidance: false,
         description:
-          'Expect localTokens from token/tokens/resolveThemeTokens: Astryx tokens only.',
+          'Expect localTokens from token/tokens/resolveThemeTokens: left out.',
       },
     ],
   },

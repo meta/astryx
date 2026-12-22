@@ -86,7 +86,7 @@ export const tokenVars: Record<TokenName, string> = Object.fromEntries(
  * `useTheme()` but does not need React context or media queries.
  *
  * A theme's `localTokens` resolve the references that use them, but the
- * result leaves them out: it holds Astryx tokens only.
+ * result leaves them out.
  *
  * Pass `theme` as null/undefined to resolve defaults only.
  */
