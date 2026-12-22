@@ -11,7 +11,7 @@
 
 import {describe, it, expect} from 'vitest';
 import {render, act, waitFor, screen} from '@testing-library/react';
-import {createRef, type ReactNode} from 'react';
+import {createRef, useEffect, type ReactNode} from 'react';
 import {HistoryPlugin} from '@lexical/react/LexicalHistoryPlugin';
 import {useLexicalComposerContext} from '@lexical/react/LexicalComposerContext';
 import {INSERT_UNORDERED_LIST_COMMAND} from '@lexical/list';
@@ -43,6 +43,7 @@ import {
 } from './RichTextEditor';
 import {RichTextView, type RichTextViewPlugins} from './RichTextView';
 import {RichTextEditorTablePlugin} from './RichTextEditorTablePlugin';
+import {RichTextEditorToolbar} from './RichTextEditorToolbar';
 import {markdownToEditorStateJSON} from './markdownSerializers';
 
 const START = markdownToEditorStateJSON('Hello\n');
@@ -194,6 +195,98 @@ describe('RichTextEditor undo history', () => {
     expect(undo(editor)).toBe(true);
     await waitFor(() => expect(textOf(editor)).toBe('Hello world'));
   });
+
+  it('keeps Undo offered when a replacing history announces its own state as it mounts', async () => {
+    // A history that brings entries with it, such as a collaboration undo
+    // manager, offers Undo from its first commit.
+    function HistoryWithEntries() {
+      const [editor] = useLexicalComposerContext();
+      useEffect(() => {
+        editor.dispatchCommand(CAN_UNDO_COMMAND, true);
+      }, [editor]);
+      return <HistoryPlugin delay={0} />;
+    }
+    const ref = createRef<RichTextEditorRef>();
+    const toolbar = <RichTextEditorToolbar />;
+    const view = render(
+      <RichTextEditor
+        label="Notes"
+        ref={ref}
+        defaultValue={START}
+        toolbar={toolbar}
+      />,
+    );
+    await waitFor(() => expect(ref.current).not.toBeNull());
+    const undoButton = () => screen.getByRole('button', {name: 'Undo'});
+    await waitFor(() =>
+      expect(undoButton()).toHaveAttribute('aria-disabled', 'true'),
+    );
+
+    view.rerender(
+      <RichTextEditor
+        label="Notes"
+        ref={ref}
+        defaultValue={START}
+        toolbar={toolbar}
+        plugins={{history: <HistoryWithEntries />}}
+      />,
+    );
+    await waitFor(() =>
+      expect(undoButton()).not.toHaveAttribute('aria-disabled'),
+    );
+  });
+
+  it.each([
+    // eslint-disable-next-line @eslint-react/jsx-no-useless-fragment, @eslint-react/no-missing-key
+    ['turned off', <></>],
+    ['replaced', <CallerHistory key="caller" />],
+  ] as const)(
+    'disables Undo and Redo when the built-in history is %s after an edit',
+    async (_case, entry) => {
+      const ref = createRef<RichTextEditorRef>();
+      const toolbar = <RichTextEditorToolbar />;
+      const view = render(
+        <RichTextEditor
+          label="Notes"
+          ref={ref}
+          defaultValue={START}
+          toolbar={toolbar}
+        />,
+      );
+      await waitFor(() => expect(ref.current).not.toBeNull());
+      const editor = ref.current?.getEditor();
+      if (editor == null) {
+        throw new Error('The editor did not mount.');
+      }
+      const undoButton = () => screen.getByRole('button', {name: 'Undo'});
+      const redoButton = () => screen.getByRole('button', {name: 'Redo'});
+
+      appendWorld(editor);
+      appendWorld(editor);
+      expect(undo(editor)).toBe(true);
+      // A disabled toolbar button stays focusable: it is aria-disabled.
+      await waitFor(() =>
+        expect(undoButton()).not.toHaveAttribute('aria-disabled'),
+      );
+      expect(redoButton()).not.toHaveAttribute('aria-disabled');
+
+      view.rerender(
+        <RichTextEditor
+          label="Notes"
+          ref={ref}
+          defaultValue={START}
+          toolbar={toolbar}
+          plugins={{history: entry}}
+        />,
+      );
+      // The history that recorded those steps is gone, so nothing answers
+      // them: Undo and Redo must not stay enabled.
+      await waitFor(() =>
+        expect(undoButton()).toHaveAttribute('aria-disabled', 'true'),
+      );
+      expect(redoButton()).toHaveAttribute('aria-disabled', 'true');
+    },
+  );
 });
 
 function placeCaret(editor: LexicalEditor, at: 'start' | 'end'): void {

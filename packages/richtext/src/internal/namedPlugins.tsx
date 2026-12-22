@@ -3,8 +3,9 @@
 /**
  * @file namedPlugins.tsx
  * @input React
- * @output `isNamedPlugins`, `pickBuiltInPlugin` and `renderAddedPlugins`, which
- *   read the named-plugin form of the `plugins` prop
+ * @output `isNamedPlugins`, `pickBuiltInPlugin`, `keepsBuiltInPlugin` and
+ *   `renderAddedPlugins`, which read the named-plugin form of the `plugins`
+ *   prop
  * @position @astryxdesign/richtext internal: shared by RichTextEditor and
  *   RichTextView, so both read named plugins the same way
  */
@@ -40,11 +41,17 @@ export function pickBuiltInPlugin(
   key: string,
   builtIn: ReactNode,
 ): ReactNode {
-  if (!isNamedPlugins(plugins)) {
-    return builtIn;
-  }
-  const entry = plugins[key];
-  return isRenderable(entry) ? entry : builtIn;
+  return keepsBuiltInPlugin(plugins, key)
+    ? builtIn
+    : (plugins as NamedPlugins)[key];
+}
+
+/** Whether the built-in plugin for `key` renders, as `pickBuiltInPlugin` reads it. */
+export function keepsBuiltInPlugin(
+  plugins: ReactNode | NamedPlugins,
+  key: string,
+): boolean {
+  return !isNamedPlugins(plugins) || !isRenderable(plugins[key]);
 }
 
 /**

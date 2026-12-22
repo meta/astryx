@@ -77,7 +77,11 @@ import {OnChangePlugin} from '@lexical/react/LexicalOnChangePlugin';
 import {HorizontalRuleExtension} from '@lexical/extension';
 import {TextSemanticsExtension} from './textSemantics';
 import {TableColumnFloorPlugin} from './internal/TableColumnFloorPlugin';
-import {pickBuiltInPlugin, renderAddedPlugins} from './internal/namedPlugins';
+import {
+  keepsBuiltInPlugin,
+  pickBuiltInPlugin,
+  renderAddedPlugins,
+} from './internal/namedPlugins';
 import {RichTextEditorTablePlugin} from './RichTextEditorTablePlugin';
 import {TablePastePlugin} from './internal/TablePastePlugin';
 import {CodeBackspacePlugin} from './internal/CodeBackspacePlugin';
@@ -101,6 +105,8 @@ import {$exportMarkdownKeepingSource} from './markdownSource';
 import {DEFAULT_TRANSFORMERS} from './markdownTable';
 import {
   BLUR_COMMAND,
+  CAN_REDO_COMMAND,
+  CAN_UNDO_COMMAND,
   COMMAND_PRIORITY_LOW,
   defineExtension,
   KEY_DOWN_COMMAND,
@@ -779,6 +785,14 @@ export const RichTextEditor = function RichTextEditor({
                 placeholder={null}
                 ErrorBoundary={LexicalErrorBoundary}
               />
+              {/* Before the plugins, so its Effect runs ahead of their mount
+                  Effects in the same commit. */}
+              <EditorRefBridge
+                editorRef={ref}
+                editable={editable}
+                hasBuiltInHistory={keepsBuiltInPlugin(plugins, 'history')}
+                transformers={markdownTransformers}
+              />
               {pickBuiltInPlugin(plugins, 'history', <HistoryPlugin />)}
               {pickBuiltInPlugin(plugins, 'list', <ListPlugin />)}
               <TaskCheckboxPlugin isReadOnly={isReadOnly || isDisabled} />
@@ -838,11 +852,6 @@ export const RichTextEditor = function RichTextEditor({
                 />
               )}
               {renderAddedPlugins(plugins, BUILT_IN_PLUGIN_KEYS)}
-              <EditorRefBridge
-                editorRef={ref}
-                editable={editable}
-                transformers={markdownTransformers}
-              />
               {maxLength != null && (
                 <CharCountPlugin onCountChange={setCharCount} />
               )}
@@ -999,31 +1008,46 @@ function AutoFocusOnMount(): null {
 function EditorRefBridge({
   editorRef,
   editable,
+  hasBuiltInHistory,
   transformers,
 }: {
   // Optional, matching the public `ref` prop: with `forwardRef` gone, React
   // no longer supplies `null` when the caller passes nothing.
   editorRef: Ref<RichTextEditorRef> | undefined;
   editable: boolean;
+  hasBuiltInHistory: boolean;
   transformers: Array<Transformer>;
 }): null {
   const [editor] = useLexicalComposerContext();
 
-  // The extension applies `editable` once, when the composer builds the
-  // editor, so a later isReadOnly/isDisabled change would leave
-  // contenteditable at its mount value while the wrapper styling and ARIA
-  // follow the props. Sync the editor on a prop change only: the mount value
-  // is already applied, and this bridge renders after `plugins`, so
-  // re-asserting it on mount would undo a plugin that set editability during
-  // its own mount.
+  // Syncs the editor with two props, on a change only (the mount values are
+  // already in place):
+  // - `editable`: the extension applies it once, when the composer builds the
+  //   editor, so a later isReadOnly/isDisabled change would leave
+  //   contenteditable at its mount value while the wrapper styling and ARIA
+  //   follow the props. Mount is skipped so a plugin that sets editability
+  //   during its own mount keeps it.
+  // - The built-in history: a history announces Undo and Redo only when its
+  //   stacks change, never as it goes away. So when a `history` entry replaces
+  //   the built-in history, Undo and Redo stop being offered. React runs every
+  //   removed plugin's cleanup first, then the commit's Effects in render
+  //   order, and this bridge renders before the plugins: the reset lands after
+  //   the built-in history unregisters and before a replacing history's mount
+  //   Effect, which can offer Undo again. A caller history replaced by another
+  //   is that plugin's own job.
   const syncedEditableRef = useRef(editable);
+  const syncedHistoryRef = useRef(hasBuiltInHistory);
   useEffect(() => {
-    if (syncedEditableRef.current === editable) {
-      return;
+    if (syncedEditableRef.current !== editable) {
+      syncedEditableRef.current = editable;
+      editor.setEditable(editable);
     }
-    syncedEditableRef.current = editable;
-    editor.setEditable(editable);
-  }, [editor, editable]);
+    if (syncedHistoryRef.current && !hasBuiltInHistory) {
+      editor.dispatchCommand(CAN_UNDO_COMMAND, false);
+      editor.dispatchCommand(CAN_REDO_COMMAND, false);
+    }
+    syncedHistoryRef.current = hasBuiltInHistory;
+  }, [editor, editable, hasBuiltInHistory]);
 
   useImperativeHandle(
     editorRef,
