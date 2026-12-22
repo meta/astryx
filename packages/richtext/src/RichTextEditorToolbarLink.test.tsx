@@ -357,7 +357,7 @@ describe('RichTextEditorToolbar link popover', () => {
     ).toHaveTextContent('the docs');
   });
 
-  it('keeps a refused auto-link as text when Remove is pressed with the auto-link plugin on', async () => {
+  it('keeps a refused auto-link as text with the auto-link plugin on, so the form offers no Remove', async () => {
     const noteMatcher = createLinkMatcherWithRegExp(
       /\bnote-\d+\b/,
       note => `data:text/plain,${note}`,
@@ -389,9 +389,9 @@ describe('RichTextEditorToolbar link popover', () => {
     await act(async () => {});
     await openFromLinkButton();
 
-    fireEvent.click(screen.getByRole('button', {name: 'Remove link', ...h}));
-
-    await act(async () => {});
+    expect(
+      screen.queryByRole('button', {name: 'Remove link', ...h}),
+    ).toBeNull();
     expect(editor.getRootElement()?.querySelector('a')).toBeNull();
     expect(editor.read(() => $getRoot().getTextContent())).toBe(
       'See note-1 today.',
