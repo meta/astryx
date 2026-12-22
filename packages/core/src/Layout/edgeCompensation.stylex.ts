@@ -23,6 +23,9 @@
  * The container owns both the detection and the adjustment. Components
  * just declare eligibility.
  *
+ * A component that compensates its own edges, such as TabList under `edge`,
+ * keeps those styles internal, in edgeCompensation.internal.stylex.ts.
+ *
  * SYNC: When modified, update /packages/core/src/Layout/Layout.doc.mjs
  */
 

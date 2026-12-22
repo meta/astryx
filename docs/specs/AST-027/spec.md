@@ -19,6 +19,17 @@ affects_consumer_docs: []
 
 # Local stacking and browser top-layer routing system spec
 
+<!-- path-applicability:v1 -->
+
+```json
+{
+  "paths": [
+    "packages/core/src/BottomSheet/BottomSheet.tsx",
+    "packages/core/src/Field/Field.tsx"
+  ]
+}
+```
+
 <!-- review-applicability:v1 -->
 
 ```json
@@ -189,7 +200,7 @@ production declarations across 40 files and these current gaps:
 | Table sticky columns and resize handle                                                                 | Sticky header/body cells use `3` and `1`, the row overlay uses `-1`, and the resize handle uses `1`; `TableScrollWrapper` is not isolated                                                                                               | **Confirmed leak.** Table internals can meet unrelated shell content                                                                                               | Isolate `TableScrollWrapper`; retain header/body/overlay/resize ordering beneath it and verify sticky states under shell chrome                                  |
 | Resizable handles and local overlays                                                                   | Overlay root, hit area, and pill use `1` and `2`; no resized surface owner is isolated                                                                                                                                                  | **Confirmed leak.** Resize affordances can escape their region                                                                                                     | Isolate each resized panel or region owner, not only the handle descendant; verify drag and focus states against adjacent content                                |
 | Lab Schedule and ChartZoom overlays                                                                    | Schedule uses `1`, dynamic event levels, and `20`; ChartZoom uses `1`; neither painted root is isolated                                                                                                                                 | **Confirmed leaks.** Visualization internals create page-level ranks                                                                                               | Isolate the Schedule and Chart painted roots; Chart also establishes the containing block required by its absolute toolbar                                       |
-| ChartTooltip                                                                                           | The published Charts package renders the tooltip with `position: fixed` and `z-index: 9999` instead of Layer                                                                                                                            | **Confirmed Layer bypass and page-level leak.** It uses exactly the substitute prohibited by FR7–FR8                                                               | Route ChartTooltip through Layer's fixed mode and the browser top layer; keep tooltip-internal ordering inside its surface                                       |
+| ChartTooltip                                                                                           | The card uses Layer's fixed-mode hosting and native top-layer promotion where supported (FR10); the point-mode ring above WebGL canvases is a positioned SVG at `z-index: 1` in the unisolated element that holds the chart SVG         | **FR2 gap, source-confirmed.** The Layer-hosting path conforms to FR7–FR8, with reduced fallback under FR10; the ring's local value has no isolation owner         | Isolate the Charts package `Chart` root, which holds the chart SVG, the ring, and WebGL canvases; keep tooltip-internal ordering inside its surface              |
 | Lab ListInput and TransferList reorder indicators                                                      | Shared reorder styles use `z-index: 2`; ListInput's detached Field path is unisolated, while TransferList relies incidentally on `container-type`                                                                                       | **Confirmed gap for ListInput; implicit containment for TransferList is not the explicit contract**                                                                | Add explicit isolation to both painted owners and verify reorder hit-testing in Chromium                                                                         |
 | CLI-emitted page templates                                                                             | Dashboard alert rail and Settings dialog use local `1`; Table filter uses reorder `2`; Kanban renders a fixed drag clone at `1000`                                                                                                      | **Generated leaks.** New consumer apps inherit implicit local boundaries and, for Kanban, a page-level floating band                                               | Add explicit surface isolation to local template relationships; route the Kanban drag clone through a visual-only Layer/top-layer host                           |
 | Popover, Lightbox, and modal panel internals                                                           | Small values order arrows, controls, handles, panels, and tints inside native Popover or dialog hosts                                                                                                                                   | **Correct cross-page mechanism; local ownership still requires proof.** The browser host, not the number, places the surface above page content                    | Preserve top-layer hosting and add or identify an explicit isolation owner for each internal relationship                                                        |
@@ -198,11 +209,11 @@ production declarations across 40 files and these current gaps:
 
 Current source already routes Tooltip, HoverCard, Popover, DropdownMenu and its
 submenus, ContextMenu, CommandPalette, modal Dialog, Drawer, Lightbox,
-MobileNav, Tour, Date-input layers, and RadialTooltip through Layer, native
-Popover, or `showModal()`. Their cross-page mechanism is directionally
-conforming. The confirmed exceptions are ChartTooltip and the non-modal
-BottomSheet and BottomSheetSwitcher paths. Toast is promoted but still has the
-global-host limitation already owned by AST-003.
+MobileNav, Tour, Date-input layers, RadialTooltip, and ChartTooltip through
+Layer, native Popover, or `showModal()`. Their cross-page mechanism is
+directionally conforming. The confirmed exceptions are the non-modal BottomSheet
+and BottomSheetSwitcher paths. Toast is promoted but still has the global-host
+limitation already owned by AST-003.
 
 This table is an impact inventory, not an implementation approval. Each row still
 requires its named browser evidence before migration lands. The exhaustive IR1

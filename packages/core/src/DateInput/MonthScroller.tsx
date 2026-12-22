@@ -781,6 +781,8 @@ export interface MonthPaneProps {
   hasTabStop: boolean;
   /** The surface's own pane style: the scroller's snap or the pager's layer. */
   paneStyle?: stylex.StyleXStyles;
+  /** Called as the pane mounts (`true`) and unmounts (`false`), before paint. */
+  onMountChange?: (monthIndex: number, isMounted: boolean) => void;
 }
 
 /**
@@ -805,8 +807,19 @@ export const MonthPane = memo(function MonthPane({
   onDayFocus,
   hasTabStop,
   paneStyle,
+  onMountChange,
 }: MonthPaneProps) {
   const locale = useLocale();
+  const reportMount = useCallback(
+    (pane: HTMLDivElement | null) => {
+      if (pane == null || onMountChange == null) {
+        return;
+      }
+      onMountChange(monthIndex, true);
+      return () => onMountChange(monthIndex, false);
+    },
+    [onMountChange, monthIndex],
+  );
   const {calendar} = monthModel;
   const month = useMemo(
     () => monthModel.monthAt(monthIndex),
@@ -838,6 +851,7 @@ export const MonthPane = memo(function MonthPane({
 
   return (
     <div
+      ref={reportMount}
       role="grid"
       aria-label={monthLabel}
       data-month={monthLabel}

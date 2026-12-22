@@ -19,19 +19,33 @@ import type {StyleXStyles} from '@stylexjs/stylex';
 import {Code} from '@astryxdesign/core/CodeBlock';
 import {Link} from '@astryxdesign/core/Link';
 import {linkifyCode} from './codeLinkifiers';
+import {CodePieces} from './docs/codePieces';
 import {proseLinkStyles} from './proseLink';
 
-export function InlineCode({children}: {children: string}) {
+export function InlineCode({
+  children,
+  breaksBetweenPieces = false,
+}: {
+  children: string;
+  /** Lets the chip break only between words (codeBreaks.ts). */
+  breaksBetweenPieces?: boolean;
+}) {
   const href = linkifyCode(children);
+  const content = breaksBetweenPieces ? (
+    <CodePieces text={children} />
+  ) : (
+    children
+  );
   if (href == null) {
-    return <Code>{children}</Code>;
+    return <Code>{content}</Code>;
   }
 
   // Linked chips carry the standard prose-link treatment (proseLink.ts): an
   // accent underline at rest, matching the chip-labeled links renderLink
-  // already draws for bare component names. The anchor's color paints the
-  // underline while Code keeps its own text color, so the chip itself is
-  // unchanged. `type="inherit"` keeps the surrounding text's metrics.
+  // draws for an authored link whose label is one code span. The anchor's
+  // color paints the underline while Code keeps its own text color, so the
+  // chip itself is unchanged. `type="inherit"` keeps the surrounding text's
+  // metrics.
   return (
     <Link
       href={href}
@@ -46,7 +60,7 @@ export function InlineCode({children}: {children: string}) {
           proseLinkStyles.chipOffset,
         ] as unknown as StyleXStyles
       }>
-      <Code>{children}</Code>
+      <Code>{content}</Code>
     </Link>
   );
 }
