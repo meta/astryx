@@ -226,6 +226,14 @@ describe('DropdownMenuSubMenu', () => {
       }),
     );
     expect(findByTestID(tree.root, 's-flyout')).toBeTruthy();
+    // The flyout carries its menu's id (the Android menu keys count it as the menu's own layer; nothing else carries it).
+    const menuLayerId = findByTestID(tree.root, 's-flyout').props.nativeID;
+    expect(menuLayerId).toMatch(/^astryx-menu-layer:/);
+    expect(
+      tree.root
+        .findAll(n => n.props.testID?.endsWith?.('-surface') === true)
+        .map(n => n.props.nativeID),
+    ).toContain(menuLayerId);
     expectAccessible(findByTestID(tree.root, 's-menu'), {
       role: 'menu',
       label: 'Move to',
