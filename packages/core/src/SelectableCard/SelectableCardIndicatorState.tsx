@@ -31,10 +31,12 @@ export interface SelectableCardIndicatorStateValue {
   index: number | undefined;
 }
 
-// eslint-disable-next-line @astryx/require-base-props, @astryx/require-ref-prop -- a render-prop helper with no element of its own
+// eslint-disable-next-line @astryx/require-base-props, @astryx/require-ref-prop -- a render-prop helper whose element has no box (display: contents)
 export interface SelectableCardIndicatorStateProps {
   /** Draws the indicator from the card's hover, focus and position. */
   children: (state: SelectableCardIndicatorStateValue) => ReactNode;
+  /** Allow data-* attributes (e.g. data-testid) on its element. */
+  [dataAttr: `data-${string}`]: string | undefined;
 }
 
 const styles = stylex.create({
@@ -68,6 +70,7 @@ const REST: SelectableCardIndicatorStateValue = {
  */
 export function SelectableCardIndicatorState({
   children,
+  ...dataAttributes
 }: SelectableCardIndicatorStateProps) {
   const parts = use(SelectableCardPartsContext);
   const [state, setState] = useState(REST);
@@ -155,7 +158,7 @@ export function SelectableCardIndicatorState({
     [parts],
   );
   return (
-    <span ref={attach} {...stylex.props(styles.contents)}>
+    <span {...dataAttributes} ref={attach} {...stylex.props(styles.contents)}>
       {children(state)}
     </span>
   );
