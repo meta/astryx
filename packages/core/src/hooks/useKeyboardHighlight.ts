@@ -43,9 +43,12 @@ interface KeyboardHighlight<
  *
  * Modality changes only on a key or a press, so a hover alone still reads as
  * keyboard. The option the mouse enters therefore draws no keyboard paint
- * until a key moves the highlight again. `hoverIndexOf` names that option, or
- * returns null for the option that is already active: entering it, as when a
- * key scrolls it under a still mouse, changes nothing.
+ * until a key moves the highlight again. `onItemMouseEnter` returns whether
+ * the entry takes the highlight: one that does not, such as a disabled option,
+ * leaves the hovered option as it is. `hoverIndexOf` names the option an
+ * entry that takes the highlight hovers, or returns null for the option that
+ * is already active: entering it, as when a key scrolls it under a still
+ * mouse, changes nothing.
  */
 export function useKeyboardHighlight<
   KeyArgs extends unknown[],
@@ -53,7 +56,7 @@ export function useKeyboardHighlight<
 >(
   readModality: () => InteractionModality,
   onKeyDown: (...args: KeyArgs) => void,
-  onItemMouseEnter: (...args: HoverArgs) => void,
+  onItemMouseEnter: (...args: HoverArgs) => boolean,
   hoverIndexOf: (...args: HoverArgs) => number | null,
 ): KeyboardHighlight<KeyArgs, HoverArgs> {
   const [isKeyboardHighlight, setIsKeyboardHighlight] = useState(
@@ -75,10 +78,9 @@ export function useKeyboardHighlight<
   const handleItemMouseEnter = useCallback(
     (...args: HoverArgs) => {
       const index = hoverIndexOf(...args);
-      if (index != null) {
+      if (onItemMouseEnter(...args) && index != null) {
         setHoveredIndex(index);
       }
-      onItemMouseEnter(...args);
       noteHighlightMove();
     },
     [onItemMouseEnter, hoverIndexOf, noteHighlightMove],

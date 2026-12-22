@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "description": "The host declarations of @astryxdesign/react-native: core's and one per capability, each at ./declarations/<name> and validated against ./schema.json. Written by the repository's layout check from the declarations folder; do not edit.",
+  "core": "core",
+  "capabilities": [
+    "camera",
+    "controls",
+    "media",
+    "microphone",
+    "navigation",
+    "pdf",
+    "photos",
+    "web"
+  ],
+  "reserved": []
+}

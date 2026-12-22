@@ -69,6 +69,7 @@ affects_consumer_docs: [release-process, templates]
       "FR25",
       "FR26",
       "FR27",
+      "FR27a",
       "FR28",
       "FR29",
       "FR29a",
@@ -113,9 +114,23 @@ affects_consumer_docs: [release-process, templates]
       "FR61",
       "DEC-32",
       "DEC-33",
-      "DEC-34"
+      "DEC-34",
+      "DEC-35"
     ]
   }
+}
+```
+
+<!-- path-applicability:v1 -->
+
+```json
+{
+  "paths": [
+    "packages/core/src/gestures/GestureHost.ts",
+    "packages/core/src/hooks/useRenamedProp.ts",
+    "packages/core/src/utils/presentation.ts",
+    "packages/core/src/utils/selectionLock.ts"
+  ]
 }
 ```
 
@@ -245,7 +260,8 @@ one removal merged ahead of the decision to allow it.
   incompatible tier is minor; compatible work is patch. A Changeset's bump states the
   tier its change requires; it never sets the release version, which is the version
   main declares under FR46.
-  Documentation-only, test-only, and private-package-only changes need no Changeset.
+  Documentation-only, test-only, and private-package-only changes need no Changeset,
+  nor does a change only to a package in lab (FR26).
   Translation-catalog updates and newly added languages need no Changeset, nor
   English-catalog description or formatting edits that preserve every message key
   and default message. This exemption never covers removal of a released locale
@@ -253,7 +269,22 @@ one removal merged ahead of the decision to allow it.
   Existing Changesets keep their current tag and validated bump semantics and MUST NOT
   be mass-migrated. `pnpm changeset:new` remains the authoring path, and
   `pnpm check:changesets` validates tag, bump, contributors, and the declared tier;
-  the migration text is reviewed under FR8. Classify each published package update in
+  the migration text is reviewed under FR8. Changeset coverage also reads the pull
+  request's generated public API delta (`architecture:public-component-api` INV24):
+  a removed public row, an optional member that becomes required, or a new required
+  component prop needs a `[breaking]` Changeset
+  naming that package when the row is incompatible both against the merge base and
+  against the latest release's surface, so the change ships only in the next
+  breaking version (DEC-36). A member main added after the latest release is not
+  released surface, and changing it again is not a break (FR2). Rows tagged
+  experimental are not judged, because experimental changes
+  ship in a patch (FR22); reachable members tagged internal are public API
+  (`architecture:public-component-api` INV12) and are judged. Whether any other
+  signature change breaks callers, and whether a codemod applies (FR8), stays with
+  review. Members of an experimental item are exempt as the item is. Not checked
+  mechanically, and left to review under FR1: a narrowed type or union edit, an
+  item that loses more overloads than it gains, and a required experimental prop.
+  Classify each published package update in
   multi-package work. A fixed-group version-only co-bump needs no Changeset entry by
   itself, but a generated dependency or peer-range edit is part of that package's
   update and must be classified and named. When primary tags differ, use separate
@@ -265,7 +296,8 @@ one removal merged ahead of the decision to allow it.
   mechanically. When no rewrite is possible, preserve an explicit compatibility
   adapter or provide concrete replacement instructions and record why a codemod would
   be vacuous. Codemods follow `spec:AST-040` and include positive, negative, and
-  second-run idempotence fixtures plus downstream proof.
+  second-run idempotence fixtures plus downstream proof. A package in lab needs no
+  codemod or migration note (FR26).
 - **FR9 — Template slugs are mutable catalog data.** A template slug identifies an
   entry in the current template catalog; it is data about that template, not a
   contractual CLI API. Renaming a slug is nonbreaking even when
@@ -475,7 +507,11 @@ one removal merged ahead of the decision to allow it.
   not weaken this rule; Core's `./internal/*` subpaths are outside it (FR21).
 - **FR26 — Public lifecycle state is explicit.** Each public surface is
   `experimental`, `stable`, `deprecated`, or `removed`; private and unreleased surfaces
-  remain outside the published lifecycle. Stable cannot become experimental. Deprecated
+  remain outside the published lifecycle. A package is in lab from when its
+  `package.json` marks it `private` and canary-only (`spec:AST-033` FR4) until it marks
+  neither. While a package is in lab, it needs no Changeset, codemod or migration note
+  and is outside the published release lifecycle; once it marks neither, it follows
+  FR7, FR25, FR28 and FR31 like any published package. Stable cannot become experimental. Deprecated
   behavior remains supported until a `[breaking]` removal merges for a declared minor
   (FR31).
 - **FR27 — Experimental isolation covers every surface kind.** Whole experimental
@@ -546,6 +582,15 @@ one removal merged ahead of the decision to allow it.
   `experimental export`, only when the project's installed CLI has it and only
   for a request to share a page as one file; that exception ends when export
   graduates or is removed.
+- **FR27a — A Lab-to-Core promotion removes the Lab copy with no alias.** When a
+  component promotes from Lab to Core, Lab removes it and its exports, with no alias
+  or re-export; the promotion's `[feat]` Changeset names the Core import path. This
+  holds whether the component keeps its name in Core or takes a new one. Lab's copy
+  and exports are removed in the promotion change itself. FR22's optional
+  compatibility alias and FR23's transition alias do not apply to a Lab component.
+  Lab is the private, canary-only incubation package (FR27), so the removal carries
+  no stable-compatibility obligation, and one component keeps one import path
+  (`spec:AST-017/DEC-35`).
 - **FR28 — A planned minor needs no prior deprecation; a patch does.** A change
   landing in a declared minor needs no deprecation path: its `[breaking]` Changeset
   describing the change, with the replacement and migration where they help the
@@ -1031,7 +1076,15 @@ Public lifecycle classification remains in force with these operational effects:
   decision (FR59);
 - no file path or subpath marks a surface experimental and Core's behavior and
   utility modules without a public contract stay unexported, except through
-  the reserved `./internal/*` subpaths (FR21).
+  the reserved `./internal/*` subpaths (FR21);
+- a component that promotes from Lab to Core leaves Lab with no alias or re-export
+  (FR27a).
+
+FR27a gap: Lab exports `tokenize`, `tokenizeAsync`, `SYNC_TOKENIZE_THRESHOLD`, and
+`SyntaxToken` as re-exports of Core's `CodeBlock` entry.
+
+FR27a gap: no automated check compares Lab's exports with Core's, so review applies
+FR27a to each promotion change.
 
 Main declares the next planned version, and Changeset admission uses that declaration
 to refuse `[breaking]` work on a patch plan. Pull-request lint does not compare the
@@ -1061,7 +1114,7 @@ lands, maintainers apply its requirement in review and release approval.
 | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | FR1–FR3   | PR compatibility statement plus latest stable package inspection                                                                                                                                                                                                                                                                                                | released export, narrowed type, changed interaction default; unreleased and private surface; visual-only spacing, typography, layout styling, or default appearance; a new touch presentation or open-surface touch mode as a default                                                                                                                                                                   | A change is labeled from diff size or possibility alone, a functional contract loss is hidden as visual-only, or a pixel-only change is tagged `[breaking]` even though callers need no source or configuration change, or such a touch default names no `presentation` value that restores the previous surface and mode                                                                                                                                                                                                                                                                                                                      |
 | FR4–FR6   | Old-usage type/runtime/CLI regression test                                                                                                                                                                                                                                                                                                                      | alias retained, deprecation warning, broad rewrite, low-adoption caller                                                                                                                                                                                                                                                                                                                                 | Contractual old usage fails despite a nonbreaking label, or risk is substituted for compatibility                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| FR7–FR8   | `pnpm check:changesets` (tag, bump, contributors, declared tier) plus FR8 migration review of `[breaking]` text                                                                                                                                                                                                                                                 | existing `[fix]`, `[feat]`, `[breaking]`, and `[experimental]` tags paired with compatible, deprecation, planned-removal, or incompatible-fix metadata                                                                                                                                                                                                                                                  | A new lifecycle replaces an established tag, tag/metadata/bump diverge, an incompatible correction uses bare `[fix]`, or migration is unusable                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| FR7–FR8   | `pnpm check:changesets` (tag, bump, contributors, declared tier) and the Changeset coverage check, plus FR8 migration review of `[breaking]` text                                                                                                                                                                                                               | existing `[fix]`, `[feat]`, `[breaking]`, and `[experimental]` tags paired with compatible, deprecation, planned-removal, or incompatible-fix metadata; a change only to a package in lab, and the same package once its `package.json` marks it neither `private` nor canary-only                                                                                                                      | A new lifecycle replaces an established tag, tag/metadata/bump diverge, an incompatible correction uses bare `[fix]`, migration is unusable, a change only to a package in lab is asked for a Changeset, or a package that left lab ships a change without one                                                                                                                                                                                                                                                                                                                                                                                 |
 | FR9–FR13  | CLI contract tests, response-schema/type snapshots, text projections, generated consumer docs, and template catalog/output tests                                                                                                                                                                                                                                | slug rename, metadata edit, source rebuild, optional field addition, command or schema change                                                                                                                                                                                                                                                                                                           | Catalog data is frozen as API, a command/schema incompatibility is mislabeled as catalog-only, or a response field lacks a complete projection                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | FR12      | Minimum and representative supported-version tests plus manifest and release-note review                                                                                                                                                                                                                                                                        | retained range, narrowed range, adapter, coordinated upgrade                                                                                                                                                                                                                                                                                                                                            | An in-range combination breaks under a nonbreaking label, or release coordination hides the affected package or migration                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | FR14      | Help/manifest snapshots, public API and consumer docs, and focused contract tests                                                                                                                                                                                                                                                                               | command, option, API/config, private rollout/test hook                                                                                                                                                                                                                                                                                                                                                  | Supported behavior is hidden, an environment variable changes behavior, or automation lacks a documented API                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
@@ -1070,6 +1123,7 @@ lands, maintainers apply its requirement in review and release approval.
 | FR19–FR20 | Proposal evidence with a regression fixture for the detection failure, plus composition and provenance tests                                                                                                                                                                                                                                                    | convention covers the case, detection fails, app plus two integrations, refusal, failing contribution, repeated load                                                                                                                                                                                                                                                                                    | A key ships without a reproduced detection failure, a contribution displaces the app or applies twice, a part of the effective value has no inspectable source, or a failure silently weakens protection                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | FR21–FR24 | Published-surface comparison, declaration/doc metadata checks, import-boundary checks, and Changeset classification review                                                                                                                                                                                                                                      | experimental prop object, experimental subpath, patch evolution, promotion, unpublished adjacent field, stable warning behavior, integration theme; a component or module `/experimental` subpath; an `_experimental` export; a behavior module; an `./internal/*` subpath imported from Core, Lab, Charts, and any other package; a swizzled copy's import of an exported `./internal/*.stylex` module | A prose-only marker excludes a stable API, adjacency falsely publishes a new field, an experimental export leaks through a stable path, a patch changes stable behavior, or a promoted API remains unprotected, a file path or subpath alone marks a surface experimental, a behavior, utility, or internal module without a public contract is exported other than through `./internal/*`, an `./internal/*` subpath is documented or imported outside packages FR21 names other than a swizzled copy's exported StyleX module, or an experimental public API in Core does not show its status at the call site in the name the caller writes |
 | FR25–FR27 | Stable-surface inventory and experimental-boundary matrix                                                                                                                                                                                                                                                                                                       | package/API, CSS/token, CLI/config, persistence, build tooling, docs, whole Lab component                                                                                                                                                                                                                                                                                                               | An unmarked experiment changes stable defaults or a stable surface bypasses compatibility review                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| FR27a     | Promotion review: the `[feat]` Changeset names the Core import path, and Lab's entry exports no name that the promoted component exports from Core                                                                                                                                                                                                              | a same-name promotion; a renamed promotion; a Lab re-export of a Core component                                                                                                                                                                                                                                                                                                                         | Lab keeps an alias or re-export of a promoted component, Lab and Core both export the promoted name, or the `[feat]` Changeset omits the Core import path                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | FR28–FR31 | Declared-tier check: on a minor, the `[breaking]` Changeset describes the change (old usage, replacement, migration); on a patch, a breaking Changeset is refused and the deprecation ships instead; declaration/doc/build/CLI warning projections; old/new fixtures; dry-run/idempotence/migration tests; maintained-source and latest-stable upgrade evidence | whole component, prop/value, theme field/helper/token/target/source, CLI command, CLI option; old-only, new-only, both, static/dynamic/uncertain migration, text/JSON, development/production                                                                                                                                                                                                           | A warning has no usable modernization route, production runtime changes for deprecation, maintained guidance teaches the old surface, a migration guesses, old behavior degrades early, cadence invents a wait, or one cleanup id covers multiple incompatible deltas                                                                                                                                                                                                                                                                                                                                                                          |
 | FR32–FR35 | Latest-stable victim fixture, pre-existing authority named in the Changeset or pull request, owner review, declared-tier check, and emergency attestation                                                                                                                                                                                                       | victim-free `[fix]`, `[fix]` plus incompatible-fix metadata, coexistence, cleanup transition, critical-harm emergency                                                                                                                                                                                                                                                                                   | A released victim uses bare `[fix]`, a new Changeset tag replaces metadata, a correction record disagrees with its public-surface state, or urgency bypasses migration                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | FR36–FR40 | Owner-declared target, locked final-patch receipt, three-way delta classification against the merged `[breaking]` Changesets, and separated release notes                                                                                                                                                                                                       | ordinary cadence, immediate pair, cleanup, release metadata, pre/post-lock compatible fix                                                                                                                                                                                                                                                                                                               | Cadence becomes eligibility, the final patch is recut for bookkeeping, a feature or incompatible fix enters the incidental-fix lane, or release notes merge cleanup with fixes                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
@@ -1428,7 +1482,7 @@ Rejected: treating any pixel difference as a released victim; and calling an
 interaction, semantic, data, or machine-output change visual-only because its UI also
 looks different.
 
-### DEC-18 — Two rules and one gate
+### DEC-18 — Two rules and two gates
 
 **Reference:** `spec:AST-017/DEC-18`
 **Decider:** `cixzhang`, `2026-10-11`
@@ -1437,9 +1491,12 @@ Anything going into a planned minor needs no deprecation first; its `[breaking]`
 Changeset describing the change is enough. The two rules that govern compatibility
 are: no breaking change ships without a planned minor, and when the next planned
 release is a patch a deprecation path is required — deprecate in the patch, remove in
-a later minor. The one mechanical gate is the pull-request check that fails a
+a later minor. The two mechanical gates are pull-request checks: one fails a
 `[breaking]` Changeset while `main` declares a patch version and admits it while
-`main` declares a minor. Everything else — lifecycle records, cleanup ids, the release
+`main` declares a minor; the other fails a pull request whose generated public API
+delta removes released public API, makes an optional member required or adds a
+required component prop with no `[breaking]` Changeset naming the package (FR7,
+DEC-36). Everything else — lifecycle records, cleanup ids, the release
 manifest, transition rows, migration-evidence cells — is description: the manifest is
 generated at the cut from the consumed Changesets exactly as authored and frozen with
 the cut as the minor's migration inventory, and the cut fails closed on any
@@ -1693,6 +1750,42 @@ with any publication effect.
 
 Rejected: skipping the missed version, silently retargeting the old tag, deleting
 it before the replacement is fully gated, or reusing any published version.
+
+### DEC-35 — A Lab-to-Core promotion removes the Lab copy with no alias
+
+**Reference:** `spec:AST-017/DEC-35`
+**Decider:** `cixzhang`, `2026-12-03`, choosing "Remove the Lab copy" (17:54:23 PT)
+and stating "when lab promotes it gets removed with no alias from lab" (17:54:44 PT)
+
+A component that promotes from Lab to Core leaves Lab, under the same name or a new
+one. Lab keeps no alias or re-export of it, and canary users switch the import to the
+Core path that the promotion's `[feat]` Changeset names (FR27a). Lab is private and
+canary-only (FR27), so the removal breaks no stable-release promise, and one
+component keeps one import path.
+
+Lab's entry exports no `InfoTip`, `InfoTipProps`, or `InfoTipSize`; Core is InfoTip's
+one import path (`component:InfoTip` FR4, DEC-2).
+
+Rejected: a Lab alias that re-exports the Core component for one release, because it
+gives one component two import paths.
+
+### DEC-36 — A removed or newly required public API lands only with a breaking Changeset
+
+**Reference:** `spec:AST-017/DEC-36`
+**Decider:** `cixzhang`, `2026-12-11`, stating "For example, we should block landing
+breaking changes unless the next targetted version is a breaking version" (13:55:38 PT)
+
+A pull request whose generated public API delta removes public API that the latest
+release ships, makes an optional member required or adds a required component prop
+carries a `[breaking]` Changeset naming the package (FR7). `pnpm check:changesets` admits
+that Changeset only when main declares the next minor while `0.x` (FR46, FR48), so
+the change cannot land in a patch. Rows tagged experimental are exempt, because
+experimental changes ship in a patch (FR22); reachable members tagged internal are
+public API and are not. The delta decides only these mechanical cases; codemods stay
+with review under FR8, because whether a rewrite is mechanical cannot be checked by
+a machine. Members of an experimental item are exempt as the item is. Not checked
+mechanically, and left to review under FR1: a narrowed type or union edit, an item
+that loses more overloads than it gains, and a required experimental prop.
 
 ## Open questions
 

@@ -33,7 +33,7 @@ architecture:
     architecture:react-component-runtime,
   ]
 contributing: []
-system_specs: [spec:AST-020, spec:AST-086]
+system_specs: [spec:AST-020, spec:AST-086, spec:AST-086/FR8]
 ---
 
 # DropdownMenuSubMenu component contract

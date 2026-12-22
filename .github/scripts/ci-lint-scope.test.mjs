@@ -23,6 +23,7 @@ import path from 'node:path';
 
 import {afterAll, beforeAll, describe, expect, it} from 'vitest';
 import yaml from 'yaml';
+import {withoutReportGate} from './ci-pr-gate.mjs';
 
 import {canSkipBaselineCheck} from './provenance-baseline-scope.mjs';
 
@@ -506,8 +507,40 @@ describe('formatting of changed files', () => {
     return {...result, npmArgs};
   }
 
+  /**
+   * Whether the step runs for an event and a merge-back detection result.
+   * The detection step's id has hyphens, so the expression reads it whole.
+   */
+  function formatRuns({event = 'pull_request', mergeBack = false} = {}) {
+    const expression = format.if.replaceAll(
+      'steps.release-merge-back-scope.outputs.required',
+      'required',
+    );
+    return Function(
+      'github',
+      'required',
+      'env',
+      `return Boolean(${expression});`,
+    )({event_name: event}, String(mergeBack), {WITHHELD: ''});
+  }
+
   it('runs on every pull-request lane, the docs and spec lanes included', () => {
-    expect(format.if).toBe("github.event_name == 'pull_request'");
+    expect(formatRuns()).toBe(true);
+    expect(formatRuns({event: 'push'})).toBe(false);
+  });
+
+  it('leaves a release merge-back to the byte-equality validator, which still runs', () => {
+    const validate = steps.find(
+      step => step.name === 'Validate release merge-back in required lint',
+    );
+    const names = steps.map(step => step.name);
+    expect(formatRuns({mergeBack: true})).toBe(false);
+    expect(withoutReportGate(validate.if)).toBe(
+      "github.event_name == 'pull_request' && steps.release-merge-back-scope.outputs.required == 'true'",
+    );
+    expect(
+      names.indexOf('Detect the release merge-back branch contract'),
+    ).toBeLessThan(names.indexOf('Check formatting of changed files'));
   });
 
   it('finds the installed Prettier on the docs lane, because setup installs dependencies before the step', () => {
@@ -523,7 +556,7 @@ describe('formatting of changed files', () => {
     // fetch Prettier on every run, as a spec-only change does. A docs-only
     // change (spec_only is true for it) also installs, for the repository
     // guardrails.
-    expect(setup.if).toBe(
+    expect(withoutReportGate(setup.if)).toBe(
       "steps.scope.outputs.spec_only != 'true' || (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.docs_only == 'true')",
     );
     expect(setup.with?.install ?? action.inputs.install.default).toBe('true');
@@ -659,15 +692,17 @@ describe('ESLint on the docs lane', () => {
   it('installs dependencies on the docs lane, and only the spec lane skips setup', () => {
     // A docs-only change (spec_only is true for it) also installs, for the
     // repository guardrails.
-    expect(setup.if).toBe(
+    expect(withoutReportGate(setup.if)).toBe(
       "steps.scope.outputs.spec_only != 'true' || (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.docs_only == 'true')",
     );
   });
 
   it('lints on the docs lane after setup, with the heap of the full pass', () => {
-    expect(docsite.if).toBe("steps.scope.outputs.docsite_only == 'true'");
+    expect(withoutReportGate(docsite.if)).toBe(
+      "steps.scope.outputs.docsite_only == 'true'",
+    );
     // The full pass keeps its lanes.
-    expect(fullPass.if).toBe(
+    expect(withoutReportGate(fullPass.if)).toBe(
       "steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true'",
     );
     expect(docsite.env.NODE_OPTIONS).toBe(fullPass.env.NODE_OPTIONS);
