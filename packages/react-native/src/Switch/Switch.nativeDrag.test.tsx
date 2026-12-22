@@ -23,6 +23,7 @@ import {neutralTheme} from '../theme/generated/neutralTheme';
 import {SWITCH_DRAG} from './internal/drag';
 import {Switch} from './Switch';
 import {switchThumbTravel} from './Switch.styles';
+import {findByText, press} from '../../test/tree';
 
 const mounted: ReactTestRenderer[] = [];
 // The binary has the drag view's step flick, timed moves and midpoint tie (the Switch's native path needs all three).
@@ -209,6 +210,59 @@ describe('Switch thumb on the native drag-and-snap view', () => {
     expect(onChange).not.toHaveBeenCalled();
     act(() => drag(tree).props.onSnap({index: 1, isChosen: true}));
     // The drag turned it on; the tap turns it back off.
+    expect(onChange.mock.calls.map(([next]) => next)).toEqual([true, false]);
+  });
+
+  it('a drag to on and a tap during its landing end off, and the thumb is sent back to off (snapTo)', () => {
+    const {tree, onChange, gestures} = mount();
+    gestures.dragCommands.length = 0;
+    act(() =>
+      drag(tree).props.onDragStateChange({state: 'dragging', axis: 'x'}),
+    );
+    act(() =>
+      drag(tree).props.onDragStateChange({state: 'settling', axis: 'x'}),
+    );
+    act(() => {
+      stamp += 1;
+      track(tree).props.onResponderGrant(touch(10));
+      track(tree).props.onResponderRelease(touch(10));
+    });
+    act(() => drag(tree).props.onSnap({index: 1, isChosen: true}));
+    expect(onChange.mock.calls.map(([next]) => next)).toEqual([true, false]);
+    expect(drag(tree).props.index).toBe(0);
+    expect(gestures.dragCommands).toEqual([
+      {command: 'snapTo', index: 0, animated: true},
+    ]);
+  });
+
+  it('after a cancelled drag (an unchosen landing) a tap on the track toggles again', () => {
+    const {tree, onChange} = mount();
+    act(() =>
+      drag(tree).props.onDragStateChange({state: 'dragging', axis: 'x'}),
+    );
+    act(() =>
+      drag(tree).props.onDragStateChange({state: 'settling', axis: 'x'}),
+    );
+    act(() => drag(tree).props.onSnap({index: 0, isChosen: false}));
+    act(() => {
+      stamp += 1;
+      track(tree).props.onResponderGrant(touch(10));
+      track(tree).props.onResponderRelease(touch(10));
+    });
+    expect(onChange.mock.calls.map(([next]) => next)).toEqual([true]);
+  });
+
+  it('a row press during a drag’s landing waits for the drag, as a track tap does', () => {
+    const {tree, onChange} = mount();
+    act(() =>
+      drag(tree).props.onDragStateChange({state: 'dragging', axis: 'x'}),
+    );
+    act(() =>
+      drag(tree).props.onDragStateChange({state: 'settling', axis: 'x'}),
+    );
+    press(findByText(tree.root, 'Wi-Fi'));
+    expect(onChange).not.toHaveBeenCalled();
+    act(() => drag(tree).props.onSnap({index: 1, isChosen: true}));
     expect(onChange.mock.calls.map(([next]) => next)).toEqual([true, false]);
   });
 

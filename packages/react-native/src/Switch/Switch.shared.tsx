@@ -453,6 +453,7 @@ function useNativeSwitchDrag({
   const [commits, setCommits] = React.useState(0);
   // A released drag's landing: the drag commits when the thumb lands, so a tap meanwhile waits for that value.
   const release = React.useRef({dragging: false, settling: false, taps: 0});
+  const landed = React.useRef<number | null>(null);
   const expected = React.useRef<boolean | null>(null);
   const commit = React.useCallback((next: boolean, source: 'row' | 'drag') => {
     expected.current = next;
@@ -491,18 +492,24 @@ function useNativeSwitchDrag({
         }
       },
       onSnap: ({index, isChosen}) => {
+        // Every landing ends a release (a cancelled drag settles back unchosen): later taps are taps again.
+        const {taps} = release.current;
+        release.current = {dragging: false, settling: false, taps: 0};
         if (!isChosen) {
           return;
         }
-        const {taps} = release.current;
-        release.current = {dragging: false, settling: false, taps: 0};
+        // The view now rests on the landed end; after the commits' re-render it goes where the value says.
+        landed.current = index;
         const next = index === live.current.onIndex;
         if (next !== live.current.isOn) {
           commit(next, 'drag');
         }
-        // Taps while the released thumb was landing count from the value the drag committed.
+        // Taps (and row presses) while the released thumb was landing count from the value the drag committed.
         for (let tap = 0; tap < taps; tap++) {
           commit(!(expected.current ?? live.current.isOn), 'row');
+        }
+        if (expected.current === null) {
+          landed.current = null;
         }
       },
     },
@@ -511,9 +518,12 @@ function useNativeSwitchDrag({
     if (expected.current === null) {
       return;
     }
-    const wanted = expected.current;
     expected.current = null;
-    if (isOn !== wanted) {
+    // A drag left the view resting on the end it landed on; the value's end may differ (a parent that kept its value, a
+    // tap during the landing). Without a landing the view follows its rest prop itself.
+    const viewRest = landed.current;
+    landed.current = null;
+    if (viewRest !== null && viewRest !== restOf(isOn)) {
       drag.snapTo({index: restOf(isOn)});
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -560,6 +570,15 @@ function useNativeSwitchDrag({
     y0: number;
     axis: SwitchDragAxis;
   } | null>(null);
+  // A tap on the track or a press on the row: while a released thumb lands it waits for the drag's value; two before a
+  // re-render toggle twice.
+  const press = React.useCallback(() => {
+    if (release.current.settling) {
+      release.current.taps += 1;
+      return;
+    }
+    commit(!(expected.current ?? live.current.isOn), 'row');
+  }, [commit]);
   const {registry} = owner;
   const handlers = React.useMemo(
     () => ({
@@ -592,12 +611,7 @@ function useNativeSwitchDrag({
           t.axis === 'pending' &&
           (registry?.claimant(t.key) ?? null) === null
         ) {
-          if (release.current.settling) {
-            release.current.taps += 1;
-            return;
-          }
-          // Two taps before the first one's re-render: the second turns back from the value just committed.
-          commit(!(expected.current ?? live.current.isOn), 'row');
+          press();
         }
       },
       onResponderTerminate: () => {
@@ -606,7 +620,7 @@ function useNativeSwitchDrag({
       onResponderTerminationRequest: () => true,
       ...owner.touchProps,
     }),
-    [registry, owner.touchProps, commit],
+    [registry, owner.touchProps, press],
   );
   return {
     Frame: owner.AnimatedFrame,
@@ -614,6 +628,7 @@ function useNativeSwitchDrag({
     handlers,
     viewProps: drag.viewProps,
     thumbStyle,
+    press,
   };
 }
 
@@ -857,7 +872,9 @@ export function SwitchBody(props: SwitchBodyProps): React.JSX.Element {
         accessible={false}
         focusable={false}
         hitSlop={hitSlop}
-        onPress={() => toggle(!value, 'row')}
+        onPress={() =>
+          NativeDrag !== null ? nativeDrag.press() : toggle(!value, 'row')
+        }
         onLongPress={trigger.onLongPress}
         onPressOut={trigger.onPressOut}
         style={[
