@@ -70,6 +70,7 @@ import {focusOutlineStyles} from '../utils/focusOutline.stylex';
 import {
   focusOwnerGroupProps,
   focusOwnerProps,
+  focusVisibleOrWithinOwner,
   focusWithinOwner,
 } from '../privateAttributes/focusOwner.stylex';
 import {pressOwnActionProps} from '../privateAttributes/pressOwnAction.stylex';
@@ -1114,9 +1115,16 @@ export function Item({
           disabled: isDisabled ? 'disabled' : null,
         }),
         // The row rings only for its own button or link. In delegation mode it
-        // rings for the nested control. Other controls ring themselves.
+        // rings for the nested control. A link root without a parent role is
+        // the row's own link, so it also rings while it has focus, enabled or
+        // disabled. A row with a parent role shows focus through its parent's
+        // highlight. Other controls ring themselves.
         stylex.props(
-          isDelegate ? focusOutlineStyles.focusWithin : focusWithinOwner,
+          isDelegate
+            ? focusOutlineStyles.focusWithin
+            : isLinkRoot && !hasParentRole
+              ? focusVisibleOrWithinOwner
+              : focusWithinOwner,
           styles.root,
           densityStyles[density],
           align === 'start' && styles.alignStart,

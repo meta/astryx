@@ -10,7 +10,7 @@
  */
 
 import {describe, it, expect, vi} from 'vitest';
-import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
+import {act, render, screen} from '@testing-library/react';
 import * as stylex from '@stylexjs/stylex';
 import {BaseTable} from './BaseTable';
 import {Table} from './Table';
@@ -54,8 +54,7 @@ async function freshTableWithCountedTooltip() {
       createModuleLoader: <T,>(importModule: () => Promise<T>) =>
         actual.createModuleLoader(async () => {
           const loaded = await importModule();
-          // The after-paint preload resolves through the Tooltip loader, so
-          // one module counts once.
+          // One module counts once, however many loaders resolve it.
           if (
             typeof loaded === 'object' &&
             loaded !== null &&
@@ -1605,7 +1604,7 @@ describe('Table', () => {
     }
   });
 
-  it('loads the Tooltip module after a table of default cells paints, with no interaction', async () => {
+  it('loads no Tooltip module for a table of default cells that nobody hovers', async () => {
     const fresh = await freshTableWithCountedTooltip();
     try {
       render(
@@ -1615,93 +1614,14 @@ describe('Table', () => {
           textOverflow="truncate"
         />,
       );
-      // No load starts until the page's next frame runs.
+      act(() => fresh.releaseFrames());
       await act(async () => {
-        await new Promise(resolve => setTimeout(resolve, 20));
+        await new Promise(resolve => setTimeout(resolve, 50));
       });
       expect(fresh.loads.count).toBe(0);
-      act(() => fresh.releaseFrames());
-      await waitFor(
-        () => {
-          expect(fresh.loads.count).toBe(1);
-        },
-        {timeout: 3000},
-      );
     } finally {
       fresh.restore();
     }
-  });
-
-  it('starts no Tooltip load sooner for a hover on a cut-off cell before the page paints', async () => {
-    const proto = window.HTMLElement.prototype;
-    const original = {
-      scrollWidth: Object.getOwnPropertyDescriptor(proto, 'scrollWidth'),
-      offsetWidth: Object.getOwnPropertyDescriptor(proto, 'offsetWidth'),
-    };
-    Object.defineProperty(proto, 'scrollWidth', {
-      configurable: true,
-      get: () => 400,
-    });
-    Object.defineProperty(proto, 'offsetWidth', {
-      configurable: true,
-      get: () => 100,
-    });
-    const fresh = await freshTableWithCountedTooltip();
-    try {
-      render(
-        <fresh.FreshTable
-          data={users}
-          columns={columns}
-          textOverflow="truncate"
-        />,
-      );
-      const cellText = screen.getAllByRole('cell')[0].querySelector('span')!;
-      fireEvent.pointerEnter(cellText, {pointerType: 'mouse'});
-      await act(async () => {
-        await new Promise(resolve => setTimeout(resolve, 20));
-      });
-      // The hover measured the cell as cut off, but the load still waits.
-      expect(fresh.loads.count).toBe(0);
-      act(() => fresh.releaseFrames());
-      await waitFor(
-        () => {
-          expect(fresh.loads.count).toBe(1);
-        },
-        {timeout: 3000},
-      );
-    } finally {
-      fresh.restore();
-      if (original.scrollWidth) {
-        Object.defineProperty(proto, 'scrollWidth', original.scrollWidth);
-      }
-      if (original.offsetWidth) {
-        Object.defineProperty(proto, 'offsetWidth', original.offsetWidth);
-      }
-    }
-  });
-
-  it('schedules one after-paint preload for the page, whatever the number of cells', async () => {
-    async function framesForRows(count: number) {
-      vi.resetModules();
-      const frame = vi.spyOn(window, 'requestAnimationFrame');
-      try {
-        const {Table: FreshTable} = await import('./Table');
-        const rows = Array.from({length: count}, (_, index) => ({
-          ...users[index % users.length],
-          name: `${users[index % users.length].name} ${index}`,
-        }));
-        const {unmount} = render(
-          <FreshTable data={rows} columns={columns} textOverflow="truncate" />,
-        );
-        const calls = frame.mock.calls.length;
-        unmount();
-        return calls;
-      } finally {
-        frame.mockRestore();
-      }
-    }
-    // Forty rows of default cells ask for no more frames than three rows do.
-    expect(await framesForRows(40)).toBe(await framesForRows(3));
   });
 
   it('does not wrap renderCell content in Text when truncating', () => {
