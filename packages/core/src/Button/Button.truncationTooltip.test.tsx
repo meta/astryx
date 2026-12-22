@@ -12,7 +12,15 @@
  */
 
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
-import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest';
 import {Button} from './Button';
 import {Tooltip} from '../Tooltip/Tooltip';
 import {ToggleButton} from '../ToggleButton/ToggleButton';
@@ -172,6 +180,238 @@ describe('Button label truncation tooltip', () => {
     fireEvent.pointerEnter(button, {pointerType: 'mouse'});
     await new Promise(resolve => setTimeout(resolve, 300));
     expect(screen.queryByRole('tooltip', {hidden: true})).toBeNull();
+  });
+
+  describe('a label cut at its top and bottom', () => {
+    /**
+     * Gives every box `clientHeight` and the label `lineHeight`, as a set
+     * text size does in a Button that holds its height.
+     */
+    function withLabelLine(
+      clientHeight: number,
+      lineHeightOf: (element: Element) => string | undefined,
+      fontSizeOf: (element: Element) => string | undefined = () => undefined,
+    ) {
+      const proto = window.HTMLElement.prototype;
+      // jsdom lays nothing out, so every box reports no client rects; a box
+      // a reader sees reports one here, and a `display: none` box none.
+      const realRects = proto.getClientRects;
+      proto.getClientRects = function (this: HTMLElement) {
+        const rects = [new DOMRect(0, 0, 10, clientHeight)];
+        // A `display: contents` box has no box of its own either.
+        const isBoxless =
+          this.style.display === 'none' || this.style.display === 'contents';
+        return (isBoxless ? [] : rects) as unknown as DOMRectList;
+      };
+      Object.defineProperty(proto, 'clientHeight', {
+        configurable: true,
+        get: () => clientHeight,
+      });
+      const realStyle = window.getComputedStyle.bind(window);
+      vi.spyOn(window, 'getComputedStyle').mockImplementation(
+        (element, pseudo) => {
+          const style = realStyle(element, pseudo);
+          const lineHeight = lineHeightOf(element);
+          if (lineHeight != null) {
+            style.lineHeight = lineHeight;
+          }
+          const fontSize = fontSizeOf(element);
+          if (fontSize != null) {
+            style.fontSize = fontSize;
+          }
+          return style;
+        },
+      );
+      // Removing the own property restores the Element getter.
+      return () => {
+        Reflect.deleteProperty(proto, 'clientHeight');
+        proto.getClientRects = realRects;
+      };
+    }
+
+    async function focusAndWait(button: HTMLElement) {
+      const realMatches = Element.prototype.matches;
+      vi.spyOn(Element.prototype, 'matches').mockImplementation(function (
+        this: Element,
+        selector: string,
+      ) {
+        return selector === ':focus-visible'
+          ? true
+          : realMatches.call(this, selector);
+      });
+      act(() => {
+        button.focus();
+      });
+      await new Promise(resolve => setTimeout(resolve, 300));
+    }
+
+    /** The label span: a span whose text is the label. */
+    function isLabel(element: Element) {
+      return element.tagName === 'SPAN' && element.textContent === LABEL;
+    }
+
+    function setLine(
+      clientHeight: number,
+      lineHeight: string | ((element: Element) => string | undefined),
+    ) {
+      const restoreWidth = withOverflow(false);
+      const restoreLine = withLabelLine(
+        clientHeight,
+        typeof lineHeight === 'function'
+          ? lineHeight
+          : element => (isLabel(element) ? lineHeight : undefined),
+      );
+      restore = () => {
+        restoreLine();
+        restoreWidth();
+      };
+    }
+
+    it('shows the full label on keyboard focus', async () => {
+      setLine(28, '60px');
+      render(<Button label={LABEL} />);
+      const button = screen.getByRole('button', {name: LABEL});
+      await showByFocus(button);
+      expect(screen.getByRole('tooltip', {hidden: true})).toHaveTextContent(
+        LABEL,
+      );
+    });
+
+    it('shows the full label when its line height is normal', async () => {
+      // A `normal` line has no length; the label's content height stands in.
+      setLine(28, 'normal');
+      const proto = window.HTMLElement.prototype;
+      Object.defineProperty(proto, 'scrollHeight', {
+        configurable: true,
+        get: () => 48,
+      });
+      onTestFinished(() => {
+        Reflect.deleteProperty(proto, 'scrollHeight');
+      });
+      render(<Button label={LABEL} />);
+      await showByFocus(screen.getByRole('button', {name: LABEL}));
+      expect(screen.getByRole('tooltip', {hidden: true})).toHaveTextContent(
+        LABEL,
+      );
+    });
+
+    it('shows the full label when a child of the label has a taller line', async () => {
+      // The label keeps its own 20px line; its child's larger font makes a
+      // 57px line in the 28px box.
+      setLine(28, element => {
+        if (element instanceof HTMLElement && element.dataset.big != null) {
+          return '57px';
+        }
+        return element.tagName === 'SPAN' ? '20px' : undefined;
+      });
+      render(
+        <Button label={LABEL}>
+          <span data-big="">{LABEL}</span>
+        </Button>,
+      );
+      await showByFocus(screen.getByRole('button', {name: LABEL}));
+      expect(screen.getByRole('tooltip', {hidden: true})).toHaveTextContent(
+        LABEL,
+      );
+    });
+
+    it('shows the full label when its font is larger than its line', async () => {
+      // A 40px font on a 20px line in a 20px box: the line fits, the letters
+      // are cut at their top and bottom.
+      const restoreWidth = withOverflow(false);
+      const restoreLine = withLabelLine(
+        20,
+        element => (isLabel(element) ? '20px' : undefined),
+        element => (isLabel(element) ? '40px' : undefined),
+      );
+      restore = () => {
+        restoreLine();
+        restoreWidth();
+      };
+      render(<Button label={LABEL} />);
+      await showByFocus(screen.getByRole('button', {name: LABEL}));
+      expect(screen.getByRole('tooltip', {hidden: true})).toHaveTextContent(
+        LABEL,
+      );
+    });
+
+    it('shows nothing for a box inside the label that renders nothing', async () => {
+      // An empty `display: none` span with a 40px font in a fitting label.
+      const restoreWidth = withOverflow(false);
+      const restoreLine = withLabelLine(
+        20,
+        element => (isLabel(element) ? '20px' : undefined),
+        element =>
+          element instanceof HTMLElement && element.dataset.empty != null
+            ? '40px'
+            : undefined,
+      );
+      restore = () => {
+        restoreLine();
+        restoreWidth();
+      };
+      render(
+        <Button label={LABEL}>
+          {LABEL}
+          <span data-empty="" style={{display: 'none'}} />
+        </Button>,
+      );
+      await focusAndWait(screen.getByRole('button', {name: LABEL}));
+      expect(screen.queryByRole('tooltip', {hidden: true})).toBeNull();
+    });
+
+    it('shows the full label when its text sits in a display: contents box with a larger font', async () => {
+      // The wrapper has no box of its own, but its 40px text renders in the
+      // 20px box.
+      const restoreWidth = withOverflow(false);
+      const restoreLine = withLabelLine(
+        20,
+        element => (isLabel(element) ? '20px' : undefined),
+        element =>
+          element instanceof HTMLElement && element.dataset.contents != null
+            ? '40px'
+            : undefined,
+      );
+      restore = () => {
+        restoreLine();
+        restoreWidth();
+      };
+      render(
+        <Button label={LABEL}>
+          <span data-contents="" style={{display: 'contents'}}>
+            {LABEL}
+          </span>
+        </Button>,
+      );
+      await showByFocus(screen.getByRole('button', {name: LABEL}));
+      expect(screen.getByRole('tooltip', {hidden: true})).toHaveTextContent(
+        LABEL,
+      );
+    });
+
+    it('shows nothing when the line passes its box by one pixel', async () => {
+      setLine(28, '29px');
+      render(<Button label={LABEL} />);
+      await focusAndWait(screen.getByRole('button', {name: LABEL}));
+      expect(screen.queryByRole('tooltip', {hidden: true})).toBeNull();
+    });
+
+    it('shows nothing for a tight line height whose glyphs pass the line', async () => {
+      // A 14px line in a 20px box: every glyph shows, though the glyph box
+      // is taller than the line.
+      setLine(20, '14px');
+      const proto = window.HTMLElement.prototype;
+      Object.defineProperty(proto, 'scrollHeight', {
+        configurable: true,
+        get: () => 24,
+      });
+      onTestFinished(() => {
+        Reflect.deleteProperty(proto, 'scrollHeight');
+      });
+      render(<Button label={LABEL} />);
+      await focusAndWait(screen.getByRole('button', {name: LABEL}));
+      expect(screen.queryByRole('tooltip', {hidden: true})).toBeNull();
+    });
   });
 
   it("shows on keyboard focus when the caller's own hidden description ends in -description", async () => {

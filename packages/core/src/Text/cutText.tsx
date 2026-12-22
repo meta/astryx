@@ -25,6 +25,54 @@ function overflows(element: Element): boolean {
   return box > 0 && element.scrollWidth > box;
 }
 
+/**
+ * Whether a one-line box is shorter than its text, so the text is cut at its
+ * top and bottom. For the box and each box inside it, the larger of its line
+ * height and its font size counts, and the tallest decides. A glyph can pass
+ * a tight line by a pixel and still show in full, so 1px more is not a cut.
+ * A `normal` line height has no length, so the box's content height stands in
+ * for it.
+ */
+function cutsItsLine(element: HTMLElement): boolean {
+  const height = element.clientHeight;
+  if (height <= 0) {
+    return false;
+  }
+  const view = element.ownerDocument.defaultView;
+  let tallestText = 0;
+  let hasNormalLine = false;
+  for (const box of [element, ...element.querySelectorAll('*')]) {
+    if (box !== element && isLeftOut(box)) {
+      continue;
+    }
+    const style = view?.getComputedStyle(box);
+    // A box that renders nothing, such as a `display: none` one, holds no
+    // text a reader sees. A `display: contents` box has no box of its own,
+    // but its text renders.
+    if (
+      box !== element &&
+      box.getClientRects().length === 0 &&
+      style?.display !== 'contents'
+    ) {
+      continue;
+    }
+    const lineHeight = Number.parseFloat(style?.lineHeight ?? '');
+    const fontSize = Number.parseFloat(style?.fontSize ?? '');
+    if (Number.isNaN(lineHeight)) {
+      hasNormalLine = true;
+    } else {
+      tallestText = Math.max(tallestText, lineHeight);
+    }
+    if (!Number.isNaN(fontSize)) {
+      tallestText = Math.max(tallestText, fontSize);
+    }
+  }
+  const text = hasNormalLine
+    ? Math.max(tallestText, element.scrollHeight)
+    : tallestText;
+  return text > height + 1;
+}
+
 /** Whether an element is visually hidden: a screen-reader-only label. */
 function isVisuallyHidden(element: Element): boolean {
   const style = element.ownerDocument.defaultView?.getComputedStyle(element);
@@ -112,6 +160,7 @@ export function cutTextFor(
   measureRef: RefObject<HTMLElement | null> | undefined,
   target: Element,
   yieldsToCallerTooltip: boolean,
+  measuresLineHeight: boolean,
 ): string | null {
   const anchor = anchorRef.current;
   const measured = measureRef?.current ?? anchor;
@@ -126,7 +175,9 @@ export function cutTextFor(
     return null;
   }
   const text = visibleText(measured);
-  return text !== '' && isTextCut(measured) ? text : null;
+  const isCut =
+    isTextCut(measured) || (measuresLineHeight && cutsItsLine(measured));
+  return text !== '' && isCut ? text : null;
 }
 
 export {UndescribedTooltip};

@@ -236,6 +236,42 @@ describe('TableHeaderCell truncation tooltip', () => {
     expect(tooltip()).toBeNull();
   });
 
+  it('does not read line height: a heading that fits its column shows nothing, whatever its line', async () => {
+    const restoreWidth = withOverflow(false);
+    const proto = window.HTMLElement.prototype;
+    Object.defineProperty(proto, 'clientHeight', {
+      configurable: true,
+      get: () => 20,
+    });
+    restore = () => {
+      Reflect.deleteProperty(proto, 'clientHeight');
+      restoreWidth();
+    };
+    const realStyle = window.getComputedStyle.bind(window);
+    vi.spyOn(window, 'getComputedStyle').mockImplementation(
+      (element, pseudo) => {
+        const style = realStyle(element, pseudo);
+        style.lineHeight = '60px';
+        return style;
+      },
+    );
+    const realMatches = Element.prototype.matches;
+    vi.spyOn(Element.prototype, 'matches').mockImplementation(function (
+      this: Element,
+      selector: string,
+    ) {
+      return selector === ':focus-visible'
+        ? true
+        : realMatches.call(this, selector);
+    });
+    render(<SortableTable />);
+    act(() => {
+      screen.getByRole('button', {name: HEADING}).focus();
+    });
+    await new Promise(resolve => setTimeout(resolve, 300));
+    expect(tooltip()).toBeNull();
+  });
+
   it('measures nothing at rest', () => {
     const proto = window.HTMLElement.prototype;
     const original = Object.getOwnPropertyDescriptor(proto, 'scrollWidth');
