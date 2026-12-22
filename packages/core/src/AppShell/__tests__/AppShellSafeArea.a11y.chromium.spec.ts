@@ -357,10 +357,11 @@ test('with no insets nothing moves', async ({page}) => {
 });
 
 // An unfolded iPhone Duo in Safari with the compact bar: the page already
-// starts below Safari's bar, but Safari reports a 31 px top inset and the
-// cover screen (466 x 678) as the device while the viewport is 951 wide.
-// The other cases keep a reported top inset.
-test.describe('unfolded iPhone Duo', () => {
+// starts below Safari's bar, but Safari reports a top inset and the cover
+// screen (466 x 678) as the device. Held wide, the iOS 27.1 simulator reports
+// 31 px; held upright, a real phone on iOS 27.2.1 reports 34 px. The other
+// cases keep a reported top inset.
+test.describe('unfolded iPhone Duo, held wide', () => {
   test.use({
     viewport: {width: 951, height: 618},
     contextOptions: {screen: {width: 466, height: 678}},
@@ -371,6 +372,23 @@ test.describe('unfolded iPhone Duo', () => {
 
   test('the header ignores the reported top inset', async ({page}) => {
     await emulateInsets(page, {top: 31, bottom: 34, left: 0, right: 0});
+    await openStory(page, 'core-appshell--auto-height');
+    const {padding} = await geometry(page);
+    expect(padding.top).toBe(0);
+  });
+});
+
+test.describe('unfolded iPhone Duo, held upright', () => {
+  test.use({
+    viewport: {width: 669, height: 903},
+    contextOptions: {screen: {width: 466, height: 678}},
+    deviceScaleFactor: 3,
+    isMobile: true,
+    hasTouch: true,
+  });
+
+  test('the header ignores the reported top inset', async ({page}) => {
+    await emulateInsets(page, {top: 34, bottom: 34, left: 0, right: 0});
     await openStory(page, 'core-appshell--auto-height');
     const {padding} = await geometry(page);
     expect(padding.top).toBe(0);
@@ -398,9 +416,9 @@ test.describe('a small phone with a wide layout viewport', () => {
 });
 
 // The folded Duo showing a page without width=device-width: the viewport
-// (980) is wider than the reported screen but portrait, so a reported top
-// inset stays.
-test.describe('a folded iPhone Duo with a wide portrait layout viewport', () => {
+// (980) is wider than the reported screen, but its shape is the folded
+// display's, so a reported top inset stays, upright and sideways.
+test.describe('a folded iPhone Duo with a wide upright layout viewport', () => {
   test.use({
     viewport: {width: 980, height: 1488},
     contextOptions: {screen: {width: 466, height: 678}},
@@ -414,6 +432,23 @@ test.describe('a folded iPhone Duo with a wide portrait layout viewport', () => 
     await openStory(page, 'core-appshell--auto-height');
     const {padding} = await geometry(page);
     expect(padding.top).toBe(47);
+  });
+});
+
+test.describe('a folded iPhone Duo with a wide sideways layout viewport', () => {
+  test.use({
+    viewport: {width: 980, height: 413},
+    contextOptions: {screen: {width: 466, height: 678}},
+    deviceScaleFactor: 3,
+    isMobile: true,
+    hasTouch: true,
+  });
+
+  test('keeps a reported top inset', async ({page}) => {
+    await emulateInsets(page, {top: 20, bottom: 0, left: 0, right: 0});
+    await openStory(page, 'core-appshell--auto-height');
+    const {padding} = await geometry(page);
+    expect(padding.top).toBe(20);
   });
 });
 

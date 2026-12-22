@@ -43,7 +43,7 @@ const {layerViewportInset} = await import('./layerViewportInset.stylex');
 const {Popover} = await import('../Popover/Popover');
 
 const QUERY =
-  '(min-width:700px) and (orientation:landscape) and (min-device-width:440px) and (max-device-width:700px) and (min-device-height:600px) and (max-device-height:700px)';
+  '(min-aspect-ratio:7/10) and (max-aspect-ratio:19/10) and (min-device-width:440px) and (max-device-width:700px) and (min-device-height:600px) and (max-device-height:700px)';
 const FLAGGED_INSET =
   'calc(env(safe-area-inset-top,0px)*(1 - var(--_is-unfolded-duo,0)))';
 
