@@ -27,7 +27,14 @@
  */
 
 import * as stylex from '@stylexjs/stylex';
-import {useCallback, useEffect, useRef, useState, type Ref} from 'react';
+import {
+  useCallback,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type Ref,
+} from 'react';
 import {useLexicalComposerContext} from '@lexical/react/LexicalComposerContext';
 import {$isLinkNode} from '@lexical/link';
 import {
@@ -48,6 +55,7 @@ import {
 } from 'lexical';
 import type {BaseProps} from '@astryxdesign/core';
 import {useLayer, type LayerPlacement} from '@astryxdesign/core/Layer';
+import {useMergedRefs} from '@astryxdesign/core/hooks';
 import {Toolbar} from '@astryxdesign/core/Toolbar';
 import {ToggleButton} from '@astryxdesign/core/ToggleButton';
 import {HStack} from '@astryxdesign/core/Layout';
@@ -72,8 +80,12 @@ import {
   isInsertLink,
   useToolbarLink,
 } from './internal/ToolbarLinkPopover';
-import {registerEditorReposition} from './editorReposition';
 import {useEditorFocusAndDrag} from './useEditorFocusAndDrag';
+import {
+  CaretLineMarker,
+  useCaretLineMarker,
+  type MarkerBox,
+} from './internal/caretLineMarker';
 
 export interface RichTextEditorSelectionToolbarProps extends BaseProps<HTMLDivElement> {
   /**
@@ -247,43 +259,66 @@ function measureSelection(
 }
 
 /**
- * Writes the anchor's box in the element that positions it: one pixel wide at
- * the selection's focus, as tall as the selected lines. The toolbar is
- * anchored to it with CSS, so this runs when the selection or the text's
- * layout changes, never to follow a scroll. Returns the side to prefer: below
- * a selection made downwards over lines, above any other.
+ * The anchor's box for a measured selection: one pixel wide at its focus, as
+ * tall as the selected lines. Also the side to prefer: below a selection made
+ * downwards over lines, above any other.
  */
-function placeAnchor(
-  anchor: HTMLElement,
-  container: HTMLElement,
-  measured: {
-    rects: ReadonlyArray<DOMRect>;
-    focus: DOMRect;
-    isBackward: boolean;
-  },
-): LayerPlacement {
+function anchorBoxOf(measured: {
+  rects: ReadonlyArray<DOMRect>;
+  focus: DOMRect;
+  isBackward: boolean;
+}): {box: MarkerBox; placement: LayerPlacement} {
   const {rects, focus, isBackward} = measured;
   const top = Math.min(...rects.map(rect => rect.top));
   const bottom = Math.max(...rects.map(rect => rect.bottom));
-  const box = container.getBoundingClientRect();
-  const originTop = box.top + container.clientTop - container.scrollTop;
-  const originLeft = box.left + container.clientLeft - container.scrollLeft;
-  anchor.style.top = `${top - originTop}px`;
-  anchor.style.left = `${focus.left - originLeft}px`;
-  anchor.style.height = `${Math.max(bottom - top, 1)}px`;
   const isMultiline = bottom - top > focus.height * 1.5;
-  return isMultiline && !isBackward ? 'below' : 'above';
+  return {
+    box: {top, bottom, left: focus.left},
+    placement: isMultiline && !isBackward ? 'below' : 'above',
+  };
 }
 
+/** What the toolbar reads from the editor: the selection's facts, editability. */
+interface ToolbarFacts {
+  readonly facts: SelectionFacts | null;
+  readonly isEditable: boolean;
+}
+
+const NO_FACTS: ToolbarFacts = {facts: null, isEditable: false};
+
+/**
+ * The editor as an external store. A snapshot changes only when the
+ * selection's facts or the editability change.
+ */
+function createToolbarFactsStore(editor: LexicalEditor) {
+  let snapshot = NO_FACTS;
+  let readFrom: unknown = null;
+  return {
+    subscribe: (notify: () => void) =>
+      mergeRegister(
+        editor.registerUpdateListener(notify),
+        editor.registerEditableListener(notify),
+      ),
+    getSnapshot: (): ToolbarFacts => {
+      const state = editor.getEditorState();
+      const isEditable = editor.isEditable();
+      if (state === readFrom && isEditable === snapshot.isEditable) {
+        return snapshot;
+      }
+      readFrom = state;
+      const next = state.read($readFacts);
+      const facts = sameFacts(snapshot.facts, next) ? snapshot.facts : next;
+      if (facts !== snapshot.facts || isEditable !== snapshot.isEditable) {
+        snapshot = {facts, isEditable};
+      }
+      return snapshot;
+    },
+  };
+}
+
+const getServerFacts = () => NO_FACTS;
+
 const styles = stylex.create({
-  // A one-pixel box at the selection. It owns a box because WebKit counts an
-  // empty anchor box as clipped, and the layer's default
-  // `position-visibility: anchors-visible` then hides the toolbar.
-  anchor: {
-    position: 'absolute',
-    width: '1px',
-    pointerEvents: 'none',
-  },
   // The link popover's anchor: a box around the Link button that takes no
   // space of its own.
   linkAnchor: {
@@ -348,15 +383,15 @@ export function RichTextEditorSelectionToolbar({
   const label = t('@astryx.richTextEditor.selectionToolbar.label');
   const formatLabels = inlineFormatLabels(t);
 
-  const [isEditable, setIsEditable] = useState(() => editor.isEditable());
-  const [facts, setFacts] = useState<SelectionFacts | null>(() =>
-    editor.getEditorState().read($readFacts),
+  const factsStore = useMemo(() => createToolbarFactsStore(editor), [editor]);
+  const {facts, isEditable} = useSyncExternalStore(
+    factsStore.subscribe,
+    factsStore.getSnapshot,
+    getServerFacts,
   );
-  const factsRef = useRef(facts);
   const {isFocusWithin, isDragging} = useEditorFocusAndDrag(editor);
   const [placement, setPlacement] = useState<LayerPlacement>('above');
   const surfaceRef = useRef<HTMLDivElement>(null);
-  const anchorRef = useRef<HTMLSpanElement | null>(null);
   const linkButtonRef = useRef<HTMLButtonElement>(null);
   const linkAnchorRef = useRef<HTMLSpanElement>(null);
   // The selection as it was when focus left the editor for the toolbar,
@@ -376,125 +411,83 @@ export function RichTextEditorSelectionToolbar({
     !isDragging &&
     (isFocusWithin || link.isOpen);
 
-  // Moves the anchor to the selection. A selection the page no longer shows
+  // The anchor's box at the selection. A selection the page no longer shows
   // in the editor (focus is in the link field) keeps the anchor where it is.
-  const placeAtSelection = useCallback(
-    (current: SelectionFacts | null) => {
-      const anchor = anchorRef.current;
-      const container = anchor?.parentElement;
-      const editorRoot = editor.getRootElement();
-      if (
-        current == null ||
-        anchor == null ||
-        container == null ||
-        editorRoot == null
-      ) {
+  const measure = useCallback((): MarkerBox | null => {
+    const current = factsStore.getSnapshot().facts;
+    const editorRoot = editor.getRootElement();
+    if (current == null || editorRoot == null) {
+      return null;
+    }
+    const measured = measureSelection(editor, editorRoot, current);
+    if (measured == null) {
+      return null;
+    }
+    const {box, placement: side} = anchorBoxOf(measured);
+    setPlacement(side);
+    return box;
+  }, [editor, factsStore]);
+  const markerRef = useCaretLineMarker(editor, measure, anchorLayerTo);
+
+  // As the surface mounts, the layer shows and the toolbar's keys register
+  // with the editor. Both end as it unmounts.
+  const surfaceKeysRef = useCallback(
+    (surface: HTMLDivElement | null) => {
+      if (surface == null) {
         return;
       }
-      const measured = measureSelection(editor, editorRoot, current);
-      if (measured != null) {
-        setPlacement(placeAnchor(anchor, container, measured));
-      }
+      showLayer();
+      const unregister = mergeRegister(
+        // Alt+F10 (⌥F10), the ARIA toolbar key, moves focus from the
+        // selection into the toolbar.
+        editor.registerCommand(
+          KEY_DOWN_COMMAND,
+          event => {
+            if (!isAltF10(event)) {
+              return false;
+            }
+            const toolbar = surface.querySelector('[role="toolbar"]');
+            const target =
+              toolbar?.querySelector<HTMLElement>('[tabindex="0"]') ??
+              toolbar?.querySelector<HTMLElement>('button:not([disabled])');
+            if (target == null) {
+              return false;
+            }
+            heldSelectionRef.current = editor
+              .getEditorState()
+              .read(() => $getSelection()?.clone() ?? null);
+            target.focus();
+            event.preventDefault();
+            return true;
+          },
+          COMMAND_PRIORITY_HIGH,
+        ),
+        // Cmd/Ctrl+K opens this toolbar's link popover only when nothing else
+        // took it first: RichTextEditorToolbar and its link card do.
+        editor.registerCommand(
+          KEY_DOWN_COMMAND,
+          event => {
+            if (
+              factsStore.getSnapshot().facts?.isTable !== false ||
+              !isInsertLink(event)
+            ) {
+              return false;
+            }
+            event.preventDefault();
+            toggleLink();
+            return true;
+          },
+          COMMAND_PRIORITY_LOW,
+        ),
+      );
+      return () => {
+        unregister();
+        hideLayer();
+      };
     },
-    [editor],
+    [editor, factsStore, showLayer, hideLayer, toggleLink],
   );
-
-  const setAnchor = useCallback(
-    (node: HTMLSpanElement | null) => {
-      anchorRef.current = node;
-      anchorLayerTo(node);
-      if (node != null) {
-        placeAtSelection(factsRef.current);
-      }
-    },
-    [anchorLayerTo, placeAtSelection],
-  );
-
-  useEffect(
-    () =>
-      mergeRegister(
-        editor.registerEditableListener(editable => setIsEditable(editable)),
-        editor.registerUpdateListener(({editorState}) => {
-          const next = editorState.read($readFacts);
-          if (!sameFacts(factsRef.current, next)) {
-            factsRef.current = next;
-            setFacts(next);
-          }
-        }),
-      ),
-    [editor],
-  );
-
-  // Syncs the native popover with whether the bar shows, and keeps the anchor
-  // on the selection through the shared reposition scheduler while it shows.
-  // A hidden bar measures nothing.
-  useEffect(() => {
-    if (!isShown) {
-      return;
-    }
-    showLayer();
-    const reposition = registerEditorReposition(editor, () =>
-      placeAtSelection(factsRef.current),
-    );
-    return () => {
-      reposition.unregister();
-      hideLayer();
-    };
-  }, [editor, isShown, placeAtSelection, showLayer, hideLayer]);
-
-  const focusToolbar = useCallback((): boolean => {
-    const toolbar = surfaceRef.current?.querySelector('[role="toolbar"]');
-    const target =
-      toolbar?.querySelector<HTMLElement>('[tabindex="0"]') ??
-      toolbar?.querySelector<HTMLElement>('button:not([disabled])');
-    if (target == null) {
-      return false;
-    }
-    target.focus();
-    return true;
-  }, []);
-
-  // The toolbar's keys, registered with the editor only while it shows.
-  useEffect(() => {
-    if (!isShown) {
-      return;
-    }
-    return mergeRegister(
-      // Alt+F10 (⌥F10), the ARIA toolbar key, moves focus from the
-      // selection into the toolbar.
-      editor.registerCommand(
-        KEY_DOWN_COMMAND,
-        event => {
-          if (!isAltF10(event)) {
-            return false;
-          }
-          heldSelectionRef.current = editor
-            .getEditorState()
-            .read(() => $getSelection()?.clone() ?? null);
-          if (!focusToolbar()) {
-            return false;
-          }
-          event.preventDefault();
-          return true;
-        },
-        COMMAND_PRIORITY_HIGH,
-      ),
-      // Cmd/Ctrl+K opens this toolbar's link popover only when nothing else
-      // took it first: RichTextEditorToolbar and its link card do.
-      editor.registerCommand(
-        KEY_DOWN_COMMAND,
-        event => {
-          if (factsRef.current?.isTable !== false || !isInsertLink(event)) {
-            return false;
-          }
-          event.preventDefault();
-          toggleLink();
-          return true;
-        },
-        COMMAND_PRIORITY_LOW,
-      ),
-    );
-  }, [editor, focusToolbar, isShown, toggleLink]);
+  const mergedSurfaceRef = useMergedRefs(surfaceKeysRef, surfaceRef);
 
   const returnToEditor = () => {
     const held = heldSelectionRef.current;
@@ -511,11 +504,11 @@ export function RichTextEditorSelectionToolbar({
   const isTable = facts?.isTable === true;
   return (
     <>
-      <span ref={setAnchor} aria-hidden {...stylex.props(styles.anchor)} />
+      {isShown && <CaretLineMarker markerRef={markerRef} />}
       {isShown &&
         layer.render(
           <div
-            ref={surfaceRef}
+            ref={mergedSurfaceRef}
             // Focus that comes from the text keeps its selection, which
             // Escape gives back.
             onFocus={event => {
