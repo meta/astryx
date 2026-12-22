@@ -72,7 +72,7 @@ export function useLayoutReveal(
     setIsExiting(!isOpen && animatedLayout != null);
   }
   const endExit = useCallback(() => {
-    // eslint-disable-next-line @eslint-react/set-state-in-effect -- holdLayoutExit decides from layout read in the closing commit (the region's place in the area's visible part, Reduce Motion, and whether an end margin frees its space); an exit it does not hold hides the region before the frame paints
+    // eslint-disable-next-line @eslint-react/set-state-in-effect -- holdLayoutExit decides from layout read in the closing commit (the region's place in the area's visible part, Reduce Motion and the pointer, and whether an end margin frees its space); an exit it does not hold hides the region before the frame paints
     setIsExiting(false);
   }, []);
   const wasOpenRef = useRef(isOpen);
