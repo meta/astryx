@@ -1578,27 +1578,20 @@ request made it worse.
 **Reference:** `architecture:knowledge-contracts/DEC-30`
 **Decider:** `cixzhang`, `2026-12-21`
 
-> "What i want for design is they should be able to self merge any design only
-> updates. If [a design owner] wants to adjust what colors are used thats fine.
-> Theres just some standard design heuristics id like them to follow: no hard
-> coded values, always pick from tokens, at the core layer tokens used should be
-> semantically correct so themes built on top of core have a clear
-> understanding of what token to use there — semantic whould be reasonably
-> stable and changing it could be breaking so be careful here, at the theme
-> level they can set values and overrides however they like and that's safe."
-> — Owner direction, 2026-12-21 09:57 PT (Cindy)
-
-> "Any doc updates and example updates are low risk and ok for codebunny to
-> approve design owners so they can self merge" — Owner direction,
-> 2026-12-21 09:57 PT (Cindy)
+Owner decision, 2026-12-21: design owners merge their own design-only changes.
+They follow three heuristics: no hard-coded values; every value comes from a
+token; and at the Core layer each part uses the semantically correct token,
+because themes built on Core rely on it, so a semantic token stays stable and
+changing one can break them. A theme sets values and overrides freely. Doc and
+example updates are low risk, and the review app may approve them for a design
+owner.
 
 A pull request whose author is listed in `.github/DESIGNOWNERS`, and whose
 every change is design-only under `architecture:theme-tokens` DEC-9, needs no
 engineering owner's decision, except for what DEC-14 keeps with an
 engineering owner. Its design and theme records take the author's own spec
 approval, and the review app's approval at the exact head may clear code
-review for a doc or example update; spec approval stays a person's (INV19). A
-change INV20 of that record names stays with an engineering owner.
+review for a doc or example update; spec approval stays a person's (INV19). The route does not cover a change INV20 of that record names; such a change keeps the review it gets today.
 
 ## Verification
 

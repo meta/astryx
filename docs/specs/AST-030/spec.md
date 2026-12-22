@@ -1794,19 +1794,13 @@ held a run.
 **Reference:** `spec:AST-030/DEC-35`
 **Decider:** `cixzhang`, `2026-12-21`
 
-> "What i want for design is they should be able to self merge any design only
-> updates. If [a design owner] wants to adjust what colors are used thats fine.
-> Theres just some standard design heuristics id like them to follow: no hard
-> coded values, always pick from tokens, at the core layer tokens used should be
-> semantically correct so themes built on top of core have a clear
-> understanding of what token to use there — semantic whould be reasonably
-> stable and changing it could be breaking so be careful here, at the theme
-> level they can set values and overrides however they like and that's safe."
-> — Owner direction, 2026-12-21 09:57 PT (Cindy)
-
-> "Any doc updates and example updates are low risk and ok for codebunny to
-> approve design owners so they can self merge" — Owner direction,
-> 2026-12-21 09:57 PT (Cindy)
+Owner decision, 2026-12-21: design owners merge their own design-only changes.
+They follow three heuristics: no hard-coded values; every value comes from a
+token; and at the Core layer each part uses the semantically correct token,
+because themes built on Core rely on it, so a semantic token stays stable and
+changing one can break them. A theme sets values and overrides freely. Doc and
+example updates are low risk, and the review app may approve them for a design
+owner.
 
 The review gate (FR15) also waives code review for a design owner's pull request
 whose every change is design-only (`architecture:knowledge-contracts` DEC-30);
@@ -1824,9 +1818,7 @@ variable. A change is design-only when every changed path is one of these:
 - a change to `packages/core/src/theme/tokens.stylex.ts` or
   `packages/core/src/theme/dataTokens.stylex.ts` that alters only the values of
   existing keys in their `*Defaults` objects, with the same key set and no
-  changed `defineVars`, `defineConsts`, or `createTheme` call; this case also
-  needs the review app's approval at the exact head, as the check that each
-  token keeps its meaning.
+  changed `defineVars`, `defineConsts`, or `createTheme` call.
 
 Any other path, an added, removed, or renamed token key, or any line that is not
 style keeps the pull request on its usual review. The review app's approval at
