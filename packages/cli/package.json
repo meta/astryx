@@ -136,7 +136,7 @@
     "css-tree": "3.2.1",
     "esbuild-wasm": "catalog:",
     "globals": "17.15.0",
-    "ignore": "^7.0.17",
+    "ignore": "^7.0.18",
     "jiti": "^2.7.0",
     "jscodeshift": "^17.4.1",
     "linkedom": "^0.18.15",
@@ -163,7 +163,7 @@
     "@heroicons/react": "^2.2.0",
     "@stylexjs/stylex": "catalog:",
     "@types/babel__core": "^7.20.5",
-    "lucide-react": "^1.91.0",
+    "lucide-react": "^1.92.0",
     "recharts": "^3.11.3"
   }
 }

@@ -33,7 +33,7 @@
     "@astryxdesign/vega": "*",
     "@astryxdesign/template-icons": "*",
     "fflate": "^0.8.4",
-    "lucide-react": "^1.91.0",
+    "lucide-react": "^1.92.0",
     "lz-string": "^1.5.0",
     "monaco-editor": "^0.58.0",
     "next": "16.5.1",
