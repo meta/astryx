@@ -5,7 +5,8 @@
  * placements in a layer). The panel takes the preferred side when its natural height fits there, else the other side
  * when it fits there, else the side with more room (the preferred one on a tie) with its height capped to that room, so
  * its content scrolls inside it. It never overlaps the anchor and never leaves the bounds (less `margin`): with the
- * software keyboard up the layer's bounds end at the keyboard's top, so a panel is never hidden behind it.
+ * software keyboard up the layer's bounds end at the keyboard's top, so a panel is never hidden behind it. With
+ * `keepsPreferred` it stays on the preferred side whatever its height (capped there when it does not fit).
  */
 import type {Rect} from '../../Tooltip/internal/place';
 
@@ -18,6 +19,8 @@ export interface FitInput {
   readonly height: number;
   readonly bounds: Rect;
   readonly preferred: VerticalSide;
+  /** Stay on `preferred` even where the natural height does not fit there (capped instead): a surface keeping its side. */
+  readonly keepsPreferred?: boolean;
   /** Space between the anchor and the panel. */
   readonly gap: number;
   /** Space kept from the bounds' edges. */
@@ -60,18 +63,20 @@ export function fitPanel({
   height,
   bounds,
   preferred,
+  keepsPreferred = false,
   gap,
   margin,
 }: FitInput): Fit {
   const room = roomAround(anchor, bounds, gap, margin);
   const other: VerticalSide = preferred === 'below' ? 'above' : 'below';
-  const side: VerticalSide = fitsIn(height, room[preferred])
-    ? preferred
-    : fitsIn(height, room[other])
-      ? other
-      : room[other] > room[preferred]
+  const side: VerticalSide =
+    keepsPreferred || fitsIn(height, room[preferred])
+      ? preferred
+      : fitsIn(height, room[other])
         ? other
-        : preferred;
+        : room[other] > room[preferred]
+          ? other
+          : preferred;
   const available = room[side];
   const fits = fitsIn(height, available);
   const shown = fits ? height : available;

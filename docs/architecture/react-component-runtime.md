@@ -77,6 +77,11 @@ deciding_specs:
       ],
       "patterns": ["addEventListener\\(\\s*['\"](?:pointerdown|keydown)['\"]"],
       "claims": ["INV16"]
+    },
+    "focus-return-opener": {
+      "names": ["trackLayerFocus"],
+      "patterns": ["\\.activeElement\\b", "\\b\\w*[oO]pener\\w*Ref\\b"],
+      "claims": ["INV16"]
     }
   }
 }
@@ -171,7 +176,10 @@ those contracts, and one user-facing rule that no component owns: how a
   is used from its owner (INV16) (DEC-5). Approved governing hooks: `useDraftState`, Core's one shared draft hook
   (DEC-6); `useTableAccessibilityGrid`, which uses one layout Effect to restore the row Tab
   stop and repair DOM focus after the full commit, including commits that only
-  remove rows. The owner's approval of a hook adds it here. INV3a gap: about 330 Effects remain
+  remove rows; `useHiddenRegionMotion`, AppShell's one hook for its hidden regions, which uses
+  one layout Effect to play the edge motion of the region that changed after the
+  commit, put back a shown region's scroll offsets, and pause a hidden region
+  once its motion ends. The owner's approval of a hook adds it here. INV3a gap: about 330 Effects remain
   in Core and Lab component files and hook helper components, including the
   announcement Effect INV10 keeps in ChatTypingIndicator; about 230 Effects in
   hooks and other modules lack the comment;
@@ -454,7 +462,7 @@ those contracts, and one user-facing rule that no component owns: how a
   `useInteractionModalityTracking()` and also keeps its own Effect that tracks
   modality in a second document; MobileNav keeps its own page scroll lock Effect
   instead of `useScrollLock`; BottomSheet's gestures and mobile keyboard,
-  DateInput's month scroller, DropdownMenu's overflow check, Layer positioning,
+  DateInput's month scroller, DropdownMenu's overflow check,
   Popover, and Table's sticky columns each keep their own `ResizeObserver`
   beside `sharedResizeObserver`; and other Core sites keep their own
   `MutationObserver` beside `sharedMutationObserver`.)

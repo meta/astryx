@@ -29,7 +29,11 @@ import React, {
   type ReactNode,
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
-import {useLayerInternal, type ContextRenderProps} from '../Layer/useLayer';
+import {
+  useLayerInternal,
+  type ContextRenderProps,
+  type LayerPostAdjust,
+} from '../Layer/useLayer';
 import {watchOutsidePans, watchOutsidePresses} from '../Layer/outsidePanClaim';
 import type {TouchOutsideHold} from '../Layer/inputHold';
 import {currentInputTarget} from '../Layer/gestureCounter';
@@ -544,8 +548,10 @@ export interface InternalPopoverOptions extends UsePopoverOptions {
    * moves the popover (`useLayerInternal`'s `writesEntranceSide`).
    */
   writesEntranceSide?: boolean;
-  /** Called after a scroll stop places the popover afresh (`useLayerInternal`'s `onPlacedAfresh`). */
-  onPlacedAfresh?: () => void;
+  /** `useLayerInternal`'s `postAdjust`: lines an inner element up with the anchor. */
+  postAdjust?: LayerPostAdjust;
+  /** `useLayerInternal`'s `onAdjusted`: a scroll stop placed the layer again. */
+  onAdjusted?: () => void;
   /**
    * Attributes for the surface element, for a component whose surface is
    * its own root. They carry a role, a name that the content gives, and the
@@ -613,7 +619,8 @@ function usePopoverImplementation(
     onHide,
     onCloseStart,
     writesEntranceSide,
-    onPlacedAfresh,
+    postAdjust,
+    onAdjusted,
     xstyle,
     className,
     style,
@@ -771,7 +778,8 @@ function usePopoverImplementation(
         ? watchOutsidePans
         : undefined,
     writesEntranceSide,
-    onPlacedAfresh,
+    postAdjust,
+    onAdjusted,
     onOpenPendingChange,
     waitsForAnchor: anchorRef != null,
     getInvoker: passesTab ? getInvoker : undefined,

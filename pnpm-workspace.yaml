@@ -114,7 +114,7 @@ overrides:
   # minimizer-webpack-plugin 5.14 and vite's terser peer keep terser 5.51.2.
   # Drop when a lockfile refresh resolves them to 5.51.3 or later on its own.
   terser: ^5.51.3
-  # happy-dom 20.14 keeps ws 8.22.0 beside the fix, inside its own ^8.21.0. Drop
+  # happy-dom 21.0 keeps ws 8.22.0 beside the fix, inside its own ^8.21.0. Drop
   # when a lockfile refresh resolves it to 8.23.0 or later on its own.
   ws: ^8.23.0
   # semver 7.8.5 has GHSA-rfgr-cjwv-66j6. The @expo/* config and CLI packages,

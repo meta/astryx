@@ -109,7 +109,8 @@ touch. The recipe styles paint from that attribute.
   ends the press on a scroll. Optional profiles (the group slide, the menu
   scrub, a press held through a drag, a row's box hold) cost an unused page at
   most what `architecture:component-import-boundaries` INV10 allows. Nothing
-  is painted into server HTML that has not hydrated (`spec:AST-013` FR9).
+  is painted into server HTML that has not hydrated (`spec:AST-013` FR9),
+  except as the INV6 known limit below states.
 - **INV7 — The surface under the finger paints.** A press paints the surface
   it lands on that invokes the action, and nothing else, for every pointer. A
   press on a nested interactive element that does not activate the row or card
@@ -128,6 +129,9 @@ touch. The recipe styles paint from that attribute.
   the whole row stays the tap target for the whole press. Under INV7, a press
   on the control's own box paints the control, and a press on the rest of the
   row paints the row, not the control.
+- INV6 known limit: on a page that hydrates in parts, a press on server markup
+  that React has not hydrated yet paints as usual; the `spec:AST-013` FR9 known
+  limit states what that means when the markup hydrates.
 
 ## Change coupling
 
@@ -158,6 +162,8 @@ touch. The recipe styles paint from that attribute.
   surface a press lands on that invokes the action paints, and nothing else;
   a press on a control inside a row or card paints only that control, and a
   press on the row or card paints only the row or card, for every pointer.
+- Decider: `cixzhang`, 2026-12-22 09:29 PT, the INV6 known limit: a press on
+  server markup that React has not hydrated yet paints as usual.
 
 ## Verification
 

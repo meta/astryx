@@ -262,7 +262,8 @@ describe('a11y contract shards', () => {
     });
     const legs = partitionTests(suite, 6, recordedSuite);
     expect(selectedOnce(suite, legs)).toBe(true);
-    // The split cuts long files, so no leg is more than 5% over an even share.
+    // No leg is more than 5% over the legs' mean wall time; the cut itself is
+    // checked on a synthetic long file above.
     const walls = legs.map(leg => unitsWall(leg));
     const even = walls.reduce((sum, wall) => sum + wall, 0) / walls.length;
     expect(Math.max(...walls)).toBeLessThan(even * 1.05);

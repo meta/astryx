@@ -9,7 +9,7 @@ export const docs = {
   category: 'Data Visualization',
   usage: {
     description:
-      'A WebGL heatmap: one colored cell per data row whose value is a finite number, placed by an x category and a y category, colored by a value along `colorRange`. A row with a missing or non-finite value draws no cell, so the plot shows through. It needs a band x scale (string x values in the Chart’s xKey) and builds its own band scale for the rows from the `yKey` values.',
+      'A WebGL heatmap: one colored cell per data row whose value is a finite number, placed by an x category and a y category, colored by a value along `colorRange`. A row with a missing or non-finite value draws no cell, so the plot shows through. The cell under the pointer, filled or missing, gets a faint tint. Add a ChartTooltip to name the hovered cell: it shows the cell’s data row, or its column, its row and “No data” for a missing value, and draws no crosshair or dot. It needs a band x scale (string x values in the Chart’s xKey) and builds its own band scale for the rows from the `yKey` values.',
   },
   props: [
     {
