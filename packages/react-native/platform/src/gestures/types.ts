@@ -52,6 +52,26 @@ export interface DragSnapMetrics {
   /** UIScrollView's rubber band: overshoot moves (1 − 1 / (overshoot · coefficient / dimension + 1)) · dimension. */
   readonly rubberDimension: number;
   readonly rubberCoefficient: number;
+  /**
+   * A release at least this fast (dp/ms) after `stepFlickMinTravel` dp settles on the first detent beyond it in the
+   * fling's direction (the end detent when none lies beyond), wherever the nearest one is: a switch thrown toward on
+   * turns on. Without `stepPerFling` only; omitted or 0: no step flick (the nearest detent, or the projection's).
+   * Contract feature `AstryxDragSnap.step-flick`; an older binary ignores it.
+   */
+  readonly stepFlickVelocity?: number;
+  readonly stepFlickMinTravel?: number;
+  /**
+   * How the view moves on its own (a `snapTo`, or `index` changing while idle): `durationMs` on a cubic bezier
+   * (`easing`, CSS's four numbers) instead of the settle spring, which still settles a release. Omitted: the spring for
+   * `snapTo`, and an idle `index` change anchors without motion. With `isSettle` a release settles on the curve too
+   * (from where it was let go; its velocity is not carried). Reduce Motion lands at once. Contract feature
+   * `AstryxDragSnap.timed-move`; an older binary ignores it.
+   */
+  readonly move?: {
+    readonly durationMs: number;
+    readonly easing: readonly [number, number, number, number];
+    readonly isSettle?: boolean;
+  };
   /** The settle spring (from the release velocity). */
   readonly spring: {
     readonly stiffness: number;

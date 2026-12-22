@@ -41,6 +41,8 @@ export interface MotionTimingTransition {
   /** Milliseconds. */
   readonly duration: number;
   readonly easing: (t: number) => number;
+  /** The easing as a cubic bezier's four numbers (x1, y1, x2, y2), for a native view that runs the curve itself. */
+  readonly bezier: readonly [number, number, number, number];
 }
 
 /** Momentum from a velocity, slowing by `deceleration` per millisecond. */
@@ -131,10 +133,12 @@ export function resolveMotionTransitions(
   const bezier = (points: readonly [number, number, number, number]) =>
     Easing.bezier(points[0], points[1], points[2], points[3]);
   const standard = bezier(inputs.easeStandard);
+  const LINEAR = [0, 0, 1, 1] as const;
   const crossfade: MotionTimingTransition = Object.freeze({
     type: 'timing',
     duration: durations.fast,
     easing: Easing.linear,
+    bezier: LINEAR,
   });
   const reduce = (
     motion: MotionTransition,
@@ -184,6 +188,12 @@ export function resolveMotionTransitions(
               : easing === 'linear'
                 ? Easing.linear
                 : bezier(easing),
+          bezier:
+            easing === 'standard'
+              ? inputs.easeStandard
+              : easing === 'linear'
+                ? LINEAR
+                : easing,
         },
         options.reduceMotion,
       );

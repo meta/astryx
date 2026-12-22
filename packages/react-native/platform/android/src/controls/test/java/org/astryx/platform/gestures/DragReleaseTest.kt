@@ -6,6 +6,7 @@
 package org.astryx.platform.gestures
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DragReleaseTest {
@@ -20,5 +21,46 @@ class DragReleaseTest {
   fun anUnmeasuredVelocityIsZero() {
     assertEquals(0.0, DragRelease.dismissVelocity(Double.NaN), 0.0)
     assertEquals(0.0, DragRelease.dismissVelocity(Double.POSITIVE_INFINITY), 0.0)
+  }
+
+  @Test
+  fun theStepFlickPicksTheFirstDetentBeyondTheReleaseThatWayElseTheEnd() {
+    val stops = doubleArrayOf(0.0, 100.0, 200.0)
+    assertEquals(1, DragRelease.stepFlickIndex(40.0, 1.0, stops))
+    assertEquals(2, DragRelease.stepFlickIndex(140.0, 1.0, stops))
+    assertEquals(2, DragRelease.stepFlickIndex(200.0, 1.0, stops))
+    assertEquals(2, DragRelease.stepFlickIndex(100.2, 1.0, stops))
+    assertEquals(1, DragRelease.stepFlickIndex(160.0, -1.0, stops))
+    assertEquals(0, DragRelease.stepFlickIndex(60.0, -1.0, stops))
+    assertEquals(0, DragRelease.stepFlickIndex(-5.0, -1.0, stops))
+    assertEquals(0, DragRelease.stepFlickIndex(5.0, 1.0, doubleArrayOf()))
+  }
+
+  @Test
+  fun aSwitchThrownTowardAnEndTurnsThatWayWhereverTheThumbIs() {
+    val stops = doubleArrayOf(0.0, 20.0)
+    assertEquals(1, DragRelease.stepFlickIndex(2.0, 1.0, stops))
+    assertEquals(0, DragRelease.stepFlickIndex(18.0, -1.0, stops))
+    assertEquals(1, DragRelease.stepFlickIndex(20.0, 1.0, stops))
+    assertEquals(0, DragRelease.stepFlickIndex(0.0, -1.0, stops))
+  }
+
+  @Test
+  fun theTimedMoveEasesOnTheCubicBezierAsReactNativesEasingBezier() {
+    // The theme's standard ease (0.24, 1, 0.4, 1) and CSS ease-in-out (0.42, 0, 0.58, 1): ends, symmetry, monotone.
+    assertEquals(0.0, DragRelease.cubicBezier(0.24, 1.0, 0.4, 1.0, 0.0), 0.0)
+    assertEquals(1.0, DragRelease.cubicBezier(0.24, 1.0, 0.4, 1.0, 1.0), 0.0)
+    assertEquals(0.5, DragRelease.cubicBezier(0.42, 0.0, 0.58, 1.0, 0.5), 1e-6)
+    assertEquals(0.25, DragRelease.cubicBezier(0.0, 0.0, 1.0, 1.0, 0.25), 1e-6)
+    val easeInOutQuarter = DragRelease.cubicBezier(0.42, 0.0, 0.58, 1.0, 0.25)
+    assertEquals(1.0 - easeInOutQuarter, DragRelease.cubicBezier(0.42, 0.0, 0.58, 1.0, 0.75), 1e-6)
+    // CSS ease-in-out at 0.25 is 0.12916.
+    assertEquals(0.12916, easeInOutQuarter, 1e-4)
+    var previous = 0.0
+    for (i in 1..100) {
+      val y = DragRelease.cubicBezier(0.24, 1.0, 0.4, 1.0, i / 100.0)
+      assertTrue("monotone at ${i / 100.0}", y >= previous - 1e-9)
+      previous = y
+    }
   }
 }

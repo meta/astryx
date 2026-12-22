@@ -940,6 +940,9 @@
         "horizontalBefore",
         "horizontalDismissAfter",
         "horizontalDismissBefore",
+        "moveDuration",
+        "moveEasing",
+        "moveSettles",
         "projectionFactor",
         "projectionMinTravel",
         "reduceMotion",
@@ -951,6 +954,8 @@
         "springDamping",
         "springMass",
         "springStiffness",
+        "stepFlickMinTravel",
+        "stepFlickVelocity",
         "stepPerFling",
         "verticalAfter",
         "verticalBefore",
@@ -964,8 +969,8 @@
         "ios": 1
       },
       "spec": "platform/src/specs/controls/AstryxDragSnapNativeComponent.ts",
-      "specHash": "sha256:0498c8d1900ef4589a6f5dd31db370c1d5b07f5d14b01d2a1914ea59d2abb2f5",
-      "typesHash": "sha256:d1a58d24ff764d4d490159fbf0a0fe940a78702df5d5f00ed19fcbe31d7ddd17"
+      "specHash": "sha256:22cf6bb2ec8d34c51db10020c75908649eb60e41279901ba4e0d458539b6934a",
+      "typesHash": "sha256:d222f52eb38185560fe94a698a32ea05e63ce9248d13adf964f8e10350fffce9"
     },
     "view:AstryxDropZone": {
       "capability": "core",

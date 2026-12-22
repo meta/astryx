@@ -75,6 +75,16 @@ public interface AstryxDragSnapHost {
   public var springDamping: Double
   /** `springMass`. Default: 1. */
   public var springMass: Double
+  /** `stepFlickVelocity`. Default: 0. */
+  public var stepFlickVelocity: Double
+  /** `stepFlickMinTravel`. Default: 0. */
+  public var stepFlickMinTravel: Double
+  /** `moveDuration`. Default: 0. */
+  public var moveDuration: Double
+  /** `moveEasing`. */
+  public var moveEasing: List<Double>
+  /** `moveSettles`. Default: false. */
+  public var moveSettles: Boolean
   /** Where the view sends its events; the engine sets it before the first prop. */
   public var eventSink: AstryxDragSnapEvents?
   /** Command `snapTo`. */

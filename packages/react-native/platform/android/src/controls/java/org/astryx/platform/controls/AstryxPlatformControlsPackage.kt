@@ -32,6 +32,9 @@ internal class AstryxPlatformControlsPackage : BaseReactPackage() {
     AstryxPlatformRegistry.register(AstryxPlatformRegistry.Kind.COMPONENT_REVISION, ComponentRevision("AstryxPinchScaleView", 1))
     // Named contract features (platform/contracts/features.json): the drag-snap dismiss event's release velocity.
     AstryxPlatformRegistry.register(AstryxPlatformRegistry.Kind.CONTRACT_FEATURE, ContractFeature("AstryxDragSnap", "dismiss-velocity"))
+    // A release fast enough steps to the next detent that way (step-flick); the view's own moves on a timed curve (timed-move).
+    AstryxPlatformRegistry.register(AstryxPlatformRegistry.Kind.CONTRACT_FEATURE, ContractFeature("AstryxDragSnap", "step-flick"))
+    AstryxPlatformRegistry.register(AstryxPlatformRegistry.Kind.CONTRACT_FEATURE, ContractFeature("AstryxDragSnap", "timed-move"))
   }
 
   override fun getModule(name: String, reactContext: ReactApplicationContext): NativeModule? =

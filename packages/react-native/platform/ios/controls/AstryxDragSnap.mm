@@ -261,6 +261,11 @@ typedef struct {
   BOOL _canDismiss, _reduceMotionProp, _enabled, _rtl, _scrollHandoff, _stepPerFling;
   double _claim, _verticalIntent, _projectionFactor, _projectionMinTravel, _flickVelocity, _flickMinTravel;
   double _rubberDimension, _rubberCoefficient, _stiffness, _damping, _mass;
+  double _stepFlickVelocity, _stepFlickMinTravel;
+  /** The view's own moves (snapTo, an idle restIndex change) on a timed curve: ms (0: spring / anchor) and the bezier. */
+  double _moveDuration;
+  double _moveEasing[4];
+  BOOL _moveSettles;
   // State.
   BOOL _axisX;
   double _position, _velocity;
@@ -306,6 +311,9 @@ typedef struct {
   NSInteger _goalIndex;
   BOOL _goalChosen;
   BOOL _interrupted;
+  /** The current move is timed (moveDuration): from `_timedFrom` over `_moveDuration` ms, `_timedElapsed` s so far. */
+  BOOL _timed;
+  double _timedFrom, _timedElapsed;
 }
 
 + (ComponentDescriptorProvider)componentDescriptorProvider
@@ -392,6 +400,15 @@ typedef struct {
   _stiffness = next.springStiffness;
   _damping = next.springDamping;
   _mass = MAX(0.01, next.springMass);
+  _stepFlickVelocity = next.stepFlickVelocity;
+  _stepFlickMinTravel = next.stepFlickMinTravel;
+  _moveDuration = MAX(0.0, next.moveDuration);
+  _moveSettles = next.moveSettles;
+  if (next.moveEasing.size() == 4) {
+    for (int i = 0; i < 4; i++) _moveEasing[i] = next.moveEasing[i];
+  } else {
+    _moveEasing[0] = 0.42; _moveEasing[1] = 0; _moveEasing[2] = 0.58; _moveEasing[3] = 1;
+  }
   _pan.enabled = _enabled;
   [super updateProps:props oldProps:oldProps];
 }
@@ -403,6 +420,11 @@ typedef struct {
   if (_dragDriver != nil || _moving) return;
   NSInteger wanted = MAX(0, MIN((NSInteger)_detents.size() - 1, _restIndexProp));
   if (!_anchored || wanted != _restIndex || fabs(_position - [self detent:wanted]) > 0.01) {
+    // A timed move (moveDuration): an index change while idle and anchored moves there on the curve, as a command does.
+    if (_anchored && _moveDuration > 0 && wanted != _restIndex) {
+      [self moveToIndex:wanted chosen:NO];
+      return;
+    }
     _anchored = YES;
     _restIndex = wanted;
     _position = [self detent:wanted];
@@ -509,6 +531,10 @@ typedef struct {
     *attempted = rawDismiss != 0;
   }
   double clamped = MAX(first, MIN(last, project(at)));
+  // A step flick (a switch's): the first detent beyond the release in the fling's direction, else the end detent.
+  if (!_stepPerFling && _stepFlickVelocity > 0 && fabs(travelled) >= _stepFlickMinTravel && fabs(v) >= _stepFlickVelocity) {
+    return AstryxDragStepFlickIndex(at, v > 0 ? 1 : -1, _detents.data(), (long)_detents.size());
+  }
   if (!_stepPerFling) return [self nearestIndex:clamped];
   // A sheet (with a projection): settled where UIKit's sheet settles it (AstryxSheetTarget: a short coast before the
   // release reaches the next stop, a longer one past it, as many stops as the judged position covers), not at the drag's
@@ -1183,6 +1209,10 @@ typedef struct {
     return;
   }
   _moving = YES;
+  // The view's own moves (not a release's settle) run on the timed curve when it has one (moveDuration).
+  _timed = (!chosen || _moveSettles) && _moveDuration > 0;
+  _timedFrom = _position;
+  _timedElapsed = 0;
   [self emitState:@"settling"];
   [[self driver] start];
 }
@@ -1202,10 +1232,26 @@ typedef struct {
 {
   [_driver stop];
   _moving = NO;
+  _timed = NO;
 }
 
 - (void)tick:(CFTimeInterval)dt
 {
+  if (_timed) {
+    _timedElapsed += dt;
+    const double share = MIN(1.0, _timedElapsed * 1000.0 / _moveDuration);
+    _position = _timedFrom + (_goal - _timedFrom) * AstryxDragCubicBezier(_moveEasing[0], _moveEasing[1], _moveEasing[2], _moveEasing[3], share);
+    _velocity = 0;
+    if (share >= 1) {
+      _position = _goal;
+      [self stop];
+      [self emitFrame];
+      [self finish];
+      return;
+    }
+    [self emitFrame];
+    return;
+  }
   // The spring from the release velocity, clamped at the goal (AstryxSpring.h: 1/240 s substeps).
   astryx::motion::SpringState spring{_position, _velocity};
   BOOL landed = astryx::motion::stepClamped(spring, _goal, {_stiffness, _damping, _mass}, dt);

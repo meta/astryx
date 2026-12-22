@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- **The drawn Switch's track colour fades between off and on when its value changes** (the theme's fast duration and
+  standard easing, as core's track transition), natively; it never follows a finger moving the thumb, a rejected
+  drag leaves it as it was, and under Reduce Motion it changes at once. The checked state still changes at once with the
+  value. The system switch is unchanged.
+- **The drawn Switch's thumb drag runs on the native drag-and-snap view** (no JavaScript per move): the thumb follows
+  the finger and lands natively, by the same rule (past the midpoint, or a flick toward an end at 0.125 dp/ms) and on
+  the theme's fast duration and standard easing, as a tap moves it; taps, the row press, the disabled reason and
+  accessibility are unchanged. Without the native view (the platform layer turned off) the drawn drag stays.
+  `DragSnapView` gains two named contract features (the contract stays at revision 1; an older binary ignores them):
+  `metrics.stepFlickVelocity` / `stepFlickMinTravel` (`AstryxDragSnap.step-flick`: a release that fast settles on the
+  first detent beyond it in the fling's direction) and `metrics.move` (`AstryxDragSnap.timed-move`: the view's own moves,
+  and with `isSettle` its releases, on a timed cubic-bezier curve). No app change is needed.
 - **`DragSnapView`'s `onDismiss` carries the release `velocity`** (dp/ms along the locked axis, + down / + right), so
   a component's exit can continue at the finger's speed: iOS and Android send it (named contract feature
   `AstryxDragSnap.dismiss-velocity`; the contract stays at revision 1); a binary without it reads as 0. Toast's swipe on

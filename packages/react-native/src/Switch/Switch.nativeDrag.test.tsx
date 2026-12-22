@@ -1,0 +1,243 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+/**
+ * The drawn Switch's thumb drag on the platform's drag-and-snap view (a motion drag spec, internal/motion/drag): the
+ * view gets the two ends of the thumb's travel, the step flick and the fast timing, and writes the thumb's position
+ * natively; a release on the other end commits once, a parent that keeps its value gets the thumb back, taps stay with
+ * the track's responder. Without the view the responder drag stays (Switch.test.tsx). Render-model facts with a
+ * recording host, not device feel.
+ */
+import React from 'react';
+import {act} from 'react-test-renderer';
+import type {ReactTestInstance, ReactTestRenderer} from 'react-test-renderer';
+import {fakeAccessibilityInfo} from '../../test/fakeAccessibilityInfo';
+import {
+  createRecordingGestures,
+  RECORDED_DRAG_SNAP,
+} from '../../test/nativeGestures';
+import {restoreCapabilityPackages} from '../../test/platformPackages';
+import {renderWithTheme} from '../../test/render';
+import {motionLiveCountForTesting} from '../internal/motion/motion';
+import {neutralTheme} from '../theme/generated/neutralTheme';
+import {SWITCH_DRAG} from './internal/drag';
+import {Switch} from './Switch';
+import {switchThumbTravel} from './Switch.styles';
+
+const mounted: ReactTestRenderer[] = [];
+afterEach(() => {
+  act(() => mounted.splice(0).forEach(tree => tree.unmount()));
+  restoreCapabilityPackages();
+  expect(motionLiveCountForTesting()).toEqual({
+    values: 0,
+    mappings: 0,
+    animations: 0,
+  });
+});
+
+let setValue: (value: boolean) => void = () => undefined;
+/** A controlled switch (or one whose parent keeps its value, `keeps`). */
+function Controlled({
+  initial,
+  keeps = false,
+  onChange,
+  isDisabled = false,
+}: {
+  initial: boolean;
+  keeps?: boolean;
+  onChange: jest.Mock;
+  isDisabled?: boolean;
+}): React.JSX.Element {
+  const [value, set] = React.useState(initial);
+  setValue = set;
+  return (
+    <Switch
+      label="Wi-Fi"
+      id="s"
+      value={value}
+      isDisabled={isDisabled}
+      onChange={next => {
+        onChange(next);
+        if (!keeps) {
+          set(next);
+        }
+      }}
+    />
+  );
+}
+
+function mount(
+  props: {initial?: boolean; keeps?: boolean; isDisabled?: boolean} = {},
+) {
+  const gestures = createRecordingGestures();
+  const onChange = jest.fn();
+  const tree = renderWithTheme(
+    <Controlled
+      initial={props.initial ?? false}
+      keeps={props.keeps ?? false}
+      isDisabled={props.isDisabled ?? false}
+      onChange={onChange}
+    />,
+  );
+  mounted.push(tree);
+  return {tree, onChange, gestures};
+}
+const drag = (tree: ReactTestRenderer) =>
+  tree.root.findAll(
+    node =>
+      (node.type as {displayName?: string}).displayName === RECORDED_DRAG_SNAP,
+  )[0]!;
+const track = (tree: ReactTestRenderer): ReactTestInstance =>
+  tree.root.find(
+    node => typeof node.type === 'string' && node.props.testID === 's-track',
+  );
+const TRAVEL = switchThumbTravel('md');
+let stamp = 1000;
+const touch = (x: number, y = 10) => ({
+  nativeEvent: {
+    pageX: x,
+    pageY: y,
+    locationX: x,
+    locationY: y,
+    timestamp: stamp,
+    touches: [{}],
+    changedTouches: [],
+    identifier: 1,
+  },
+  persist() {},
+});
+
+describe('Switch thumb on the native drag-and-snap view', () => {
+  it('hands the view the travel’s two ends, the step flick and the theme’s fast timing for every landing', () => {
+    const {tree} = mount();
+    const props = drag(tree).props;
+    expect(props).toMatchObject({
+      axis: 'horizontal',
+      detents: [0, TRAVEL],
+      index: 0,
+      isEnabled: true,
+      canDismiss: true,
+    });
+    expect(props.horizontal).toEqual({
+      before: 0,
+      after: 0,
+      dismissBefore: Number.NaN,
+      dismissAfter: Number.NaN,
+    });
+    expect(props.metrics).toMatchObject({
+      claim: neutralTheme.light.space.s2,
+      stepFlickVelocity: SWITCH_DRAG.flickVelocity,
+      stepFlickMinTravel: 0,
+      move: {
+        durationMs: neutralTheme.light.motion.fast,
+        easing: [...neutralTheme.light.motion.easeStandard],
+        isSettle: true,
+      },
+    });
+    expect(props.x).toBeDefined();
+    // The track's responder takes taps only: no move writes anything.
+    expect(typeof track(tree).props.onStartShouldSetResponder).toBe('function');
+  });
+
+  it('on rests on the far end', () => {
+    const on = mount({initial: true});
+    expect(drag(on.tree).props.index).toBe(1);
+  });
+
+  it('a release on the other end commits once; on its own end, or a command’s landing, commits nothing', () => {
+    const {tree, onChange} = mount();
+    act(() => drag(tree).props.onSnap({index: 0, isChosen: true}));
+    act(() => drag(tree).props.onSnap({index: 1, isChosen: false}));
+    expect(onChange).not.toHaveBeenCalled();
+    act(() => drag(tree).props.onSnap({index: 1, isChosen: true}));
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith(true);
+    // The parent accepted: the view rests where it already is (no command).
+    expect(drag(tree).props.index).toBe(1);
+  });
+
+  it('a parent that keeps its value gets the thumb back on the view (snapTo, on the fast timing)', () => {
+    const {tree, onChange, gestures} = mount({keeps: true});
+    gestures.dragCommands.length = 0;
+    act(() => drag(tree).props.onSnap({index: 1, isChosen: true}));
+    expect(onChange).toHaveBeenCalledWith(true);
+    expect(gestures.dragCommands).toEqual([
+      {command: 'snapTo', index: 0, animated: true},
+    ]);
+  });
+
+  it('a value change from the parent moves the thumb natively (the view’s rest), with no command', () => {
+    const {tree, gestures} = mount();
+    gestures.dragCommands.length = 0;
+    act(() => setValue(true));
+    expect(drag(tree).props.index).toBe(1);
+    expect(gestures.dragCommands).toEqual([]);
+  });
+
+  it('a tap on the track toggles; a touch that left the slop (a drag the view took, or a scroll) does not', () => {
+    const {tree, onChange} = mount();
+    const t = track(tree);
+    stamp += 1;
+    act(() => {
+      expect(t.props.onStartShouldSetResponder(touch(10))).toBe(true);
+      t.props.onResponderGrant(touch(10));
+      t.props.onResponderRelease(touch(11));
+    });
+    expect(onChange).toHaveBeenLastCalledWith(true);
+    onChange.mockClear();
+    stamp += 1;
+    act(() => {
+      track(tree).props.onResponderGrant(touch(10));
+      track(tree).props.onResponderMove(touch(30));
+      track(tree).props.onResponderRelease(touch(30));
+    });
+    expect(onChange).not.toHaveBeenCalled();
+    stamp += 1;
+    act(() => {
+      track(tree).props.onResponderGrant(touch(10));
+      track(tree).props.onResponderTerminate(touch(10));
+    });
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('disabled: the view takes no drag and the track no touch', () => {
+    const {tree} = mount({isDisabled: true});
+    expect(drag(tree).props.isEnabled).toBe(false);
+    expect(track(tree).props.onStartShouldSetResponder(touch(10))).toBe(false);
+  });
+
+  it('Reduce Motion: the view lands at once (no timed curve)', () => {
+    const {tree} = mount();
+    act(() => fakeAccessibilityInfo.set('reduceMotion', true));
+    const props = drag(tree).props;
+    expect(props.isReduceMotion).toBe(true);
+    expect(props.metrics.move).toBeUndefined();
+  });
+
+  it('a re-render hands the view and the thumb the same props', () => {
+    const {tree} = mount();
+    const before = drag(tree).props;
+    act(() => setValue(false));
+    act(() => drag(tree).props.onStateChange?.({state: 'dragging', axis: 'x'}));
+    const after = drag(tree).props;
+    expect(after.x).toBe(before.x);
+    expect(after.metrics).toBe(before.metrics);
+  });
+
+  it('without the view the responder drag stays (the drawn thumb)', () => {
+    const gestures = createRecordingGestures();
+    gestures.state.available = false;
+    const onChange = jest.fn();
+    const tree = renderWithTheme(
+      <Controlled initial={false} onChange={onChange} />,
+    );
+    mounted.push(tree);
+    expect(
+      tree.root.findAll(
+        node =>
+          (node.type as {displayName?: string}).displayName ===
+          RECORDED_DRAG_SNAP,
+      ),
+    ).toHaveLength(0);
+    expect(typeof track(tree).props.onResponderMove).toBe('function');
+  });
+});

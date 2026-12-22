@@ -147,6 +147,37 @@ describe('compileDragSpec', () => {
     ).toBe(true);
   });
 
+  it('a step flick and a timed move (the theme’s timing as its bezier) compile onto the view’s metrics', () => {
+    const view = compileDragSpec(
+      {
+        ...SPEC,
+        release: {flick: {velocity: 0.125}},
+        move: transitions().timing('fast'),
+        isMoveSettle: true,
+      },
+      CONTEXT,
+    );
+    expect(view.metrics).toMatchObject({
+      stepFlickVelocity: 0.125,
+      stepFlickMinTravel: 0,
+      move: {durationMs: 175, easing: [0.24, 1, 0.4, 1], isSettle: true},
+    });
+    // A spring or Reduce Motion's jump as `move`: no timed move (snapTo springs; the view lands at once).
+    expect(
+      compileDragSpec({...SPEC, move: transitions().spring('quick')}, CONTEXT)
+        .metrics.move,
+    ).toBeUndefined();
+    expect(
+      compileDragSpec(
+        {...SPEC, move: transitions(true).timing('fast')},
+        CONTEXT,
+      ).metrics.move,
+    ).toBeUndefined();
+    expect(compileDragSpec(SPEC, CONTEXT).metrics).not.toHaveProperty(
+      'stepFlickVelocity',
+    );
+  });
+
   it('refuses a settle that is not a spring (the view settles from the release velocity)', () => {
     expect(() =>
       compileDragSpec({...SPEC, settle: transitions().timing('fast')}, CONTEXT),

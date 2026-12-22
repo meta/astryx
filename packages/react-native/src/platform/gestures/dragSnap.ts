@@ -156,6 +156,31 @@ function passedIndex(
   return passed < 0 ? fallback : passed;
 }
 
+/**
+ * The step flick's detent: the first one beyond `at` (by more than half a point) in `direction`, else the end detent that
+ * way. AstryxDragRelease.h AstryxDragStepFlickIndex and DragRelease.stepFlickIndex port it.
+ */
+export function dragSnapStepFlickIndex(
+  at: number,
+  direction: number,
+  detents: readonly number[],
+): number {
+  const ON_STOP = 0.5;
+  if (detents.length === 0) {
+    return 0;
+  }
+  if (direction > 0) {
+    const beyond = detents.findIndex(stop => stop > at + ON_STOP);
+    return beyond < 0 ? detents.length - 1 : beyond;
+  }
+  for (let i = detents.length - 1; i >= 0; i--) {
+    if (detents[i]! < at - ON_STOP) {
+      return i;
+    }
+  }
+  return 0;
+}
+
 export type DragSnapRelease =
   | {kind: 'dismiss'; direction: 1 | -1}
   | {kind: 'settle'; index: number; attempted: boolean};
@@ -189,6 +214,8 @@ export function dragSnapRelease(
     | 'stepPerFling'
     | 'flickVelocity'
     | 'flickMinTravel'
+    | 'stepFlickVelocity'
+    | 'stepFlickMinTravel'
   >,
 ): DragSnapRelease {
   const {position, raw, velocity, travel, base, detents, edges, canDismiss} =
@@ -263,6 +290,19 @@ export function dragSnapRelease(
       .kind === 'dismiss';
   const projected = project(position);
   if (!metrics.stepPerFling) {
+    // A step flick (a switch's): the first detent beyond the release in the fling's direction, else the end detent.
+    const stepFlick = metrics.stepFlickVelocity ?? 0;
+    if (
+      stepFlick > 0 &&
+      Math.abs(travel) >= (metrics.stepFlickMinTravel ?? 0) &&
+      Math.abs(velocity) >= stepFlick
+    ) {
+      return {
+        kind: 'settle',
+        index: dragSnapStepFlickIndex(position, Math.sign(velocity), detents),
+        attempted,
+      };
+    }
     return {
       kind: 'settle',
       index: nearestIndex(Math.min(Math.max(projected, first), last), detents),
