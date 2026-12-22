@@ -228,6 +228,36 @@ describe('RichTextEditorSelectionToolbar', () => {
     expect(bar()).not.toBeNull();
   });
 
+  it('keeps its key commands registered once while it re-renders for a new selection or format', async () => {
+    const editor = await renderEditor();
+    await seed(editor);
+    const toolbar = await screen.findByRole('toolbar', {
+      name: 'Selected text',
+      ...h,
+    });
+    const register = vi.spyOn(editor, 'registerCommand');
+    fireEvent.click(
+      toolbar.querySelector('button[aria-label="Bold"]') as HTMLButtonElement,
+    );
+    await waitFor(() =>
+      expect(
+        toolbar.querySelector('button[aria-label="Bold"]'),
+      ).toHaveAttribute('aria-pressed', 'true'),
+    );
+    act(() => {
+      editor.update(
+        () => {
+          ($getRoot().getAllTextNodes()[0] as TextNode).select(0, 4);
+        },
+        {discrete: true},
+      );
+    });
+    await act(async () => {});
+    expect(bar()).not.toBeNull();
+    expect(register).not.toHaveBeenCalled();
+    register.mockRestore();
+  });
+
   it('links the selection from its own Link button with the toolbar’s link popover', async () => {
     const editor = await renderEditor();
     await seed(editor);
