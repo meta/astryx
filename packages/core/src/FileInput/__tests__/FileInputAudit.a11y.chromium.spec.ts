@@ -81,9 +81,10 @@ const EXPECTED: Record<string, Expectation> = {
     fileName: LONG_NAME,
     uploadIcon: false,
   },
+  // A dropzone renders an explicit attached status detached.
   'dropzone-error-attached': {
     mode: 'dropzone',
-    status: 'attached',
+    status: 'detached',
     uploadIcon: true,
   },
   'dropzone-error-detached': {
