@@ -596,19 +596,47 @@ describe("the check that the page's color scheme matches the app's colors", () =
       '@layer reset {\n  :root { color-scheme: light dark; }\n}\n';
     const ONE_MODE =
       '@layer reset {\n  :root[data-astryx-theme="night"] { color-scheme: dark; }\n}\n';
-    const themed = (/** @type {string} */ built) =>
+    const themed = (
+      /** @type {string} */ built,
+      /** @type {Record<string, string>} */ files,
+    ) =>
       check({
+        'package.json': JSON.stringify({
+          name: 'app',
+          dependencies: {
+            '@astryxdesign/core': '0.7.22',
+            '@astryxdesign/theme-night': '0.7.22',
+          },
+        }),
+        'node_modules/@astryxdesign/theme-night/package.json':
+          '{"name": "@astryxdesign/theme-night"}',
         'node_modules/@astryxdesign/theme-night/dist/theme.css': built,
-        'src/index.css':
-          "@import '@astryxdesign/core/astryx.css';\n@import '@astryxdesign/theme-night/theme.css';\n:root { --surface: #ffffff; }\n",
+        ...files,
       });
-    expect(themed(TWO_MODE)).toMatchObject({
+    const fromCss = {
+      'src/index.css':
+        "@import '@astryxdesign/core/astryx.css';\n@import '@astryxdesign/theme-night/theme.css';\n:root { --surface: #ffffff; }\n",
+    };
+    expect(themed(TWO_MODE, fromCss)).toMatchObject({
       status: 'warn',
       message: expect.stringContaining(
         `${path.join('src', 'index.css')} loads @astryxdesign/theme-night/theme.css, which makes the page follow`,
       ),
     });
-    expect(themed(ONE_MODE)).toBeNull();
+    // A module import, the way most apps load a theme's CSS.
+    expect(
+      themed(TWO_MODE, {
+        'src/main.tsx':
+          "import '@astryxdesign/core/astryx.css';\nimport '@astryxdesign/theme-night/theme.css';\n",
+        'src/index.css': ':root { --surface: #ffffff; }\n',
+      }),
+    ).toMatchObject({
+      status: 'warn',
+      message: expect.stringContaining(
+        `${path.join('src', 'main.tsx')} loads @astryxdesign/theme-night/theme.css`,
+      ),
+    });
+    expect(themed(ONE_MODE, fromCss)).toBeNull();
   });
 
   it('warns a dark class even when some colors follow the OS', () => {

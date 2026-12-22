@@ -188,6 +188,10 @@ describe('themeBuildFamily()', () => {
     // The two-mode members' page scheme is written once, and no scope sets
     // `light dark`.
     expect(count(css, ':root { color-scheme: light dark; }')).toBe(1);
+    // A mode the page forces still wins on a page whose main theme is outside
+    // the family.
+    expect(css).toContain('html[data-theme="light"] { color-scheme: light; }');
+    expect(css).toContain('html[data-theme="dark"] { color-scheme: dark; }');
     expect(css.replace(':root { color-scheme: light dark; }', '')).not.toMatch(
       /color-scheme:\s*light dark/,
     );

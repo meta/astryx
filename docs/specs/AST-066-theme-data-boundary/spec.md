@@ -296,9 +296,11 @@ contract does not claim token-granular pruning that the compiler does not provid
 
 ### Global color-scheme compatibility
 
-- **FR16 — A theme sets the page's scheme to the modes it supports.** A theme's `colorModes` decides which modes it supports. A concrete bundle emits, in `@layer reset`, `:root { color-scheme: light dark; }` for a theme that supports both modes, and `:root[data-astryx-theme="<name>"] { color-scheme: light; }` or `{ color-scheme: dark; }` for a theme that supports one, so a one-mode theme used on part of a page leaves `html` alone. A theme with no `colorModes` export emits `:root { color-scheme: light dark; }` when its values use `light-dark()`, and no root rule otherwise. At `:root` specificity in the `reset` layer the rule wins over `reset.css` and loses to a scheme the app sets unlayered or in any layer after `reset`. With several themes loaded, the page follows its main theme, the one named on `html`, whatever the load order. Bundles keep the two forced-mode pins, and a `--family` build emits one rule per theme on the same terms.
+- **FR16 — A theme sets the page's scheme to the modes it supports.** A theme's `colorModes` decides which modes it supports. A concrete bundle emits, in `@layer reset`, `:root { color-scheme: light dark; }` for a theme that supports both modes and uses `light-dark()`, and `:root[data-astryx-theme="<name>"] { color-scheme: light; }` or `{ color-scheme: dark; }` for a theme that supports one, so a one-mode theme used on part of a page leaves `html` alone. A theme without a one-mode `colorModes` export emits `:root { color-scheme: light dark; }` when its values use `light-dark()`, and no root rule otherwise. At `:root` specificity in the `reset` layer the rule wins over `reset.css` and loses to a scheme the app sets unlayered or in any layer after `reset`. With several themes loaded, the page follows its main theme, the one named on `html`, whatever the load order. Bundles keep the two forced-mode pins, and a `--family` build emits one rule per theme on the same terms.
 
 FR16 cost: a page with no scheme of its own that loads a two-mode theme follows the reader's device, so a host page that draws light around Astryx content turns dark for a dark-mode reader until it sets `html { color-scheme: light }`.
+
+FR16 cost: a host page that sets its scheme only with `<meta name="color-scheme">` follows the theme's root rule instead, so a light-only meta host also needs `html { color-scheme: light }`.
 
 FR16 limit: a scheme an app sets in a layer it declares before `reset` loses to the theme's rule, as it already loses to `reset.css`.
 
@@ -359,7 +361,7 @@ PostCSS integration always emits it.
 Concrete standalone and family themes contain only authored scoped overrides.
 Nested themes inherit omissions, JavaScript resolution remains compatible, and
 the built marker, filenames, and paired CSS/JS/type outputs are unchanged.
-A theme bundle sets the page's color scheme to the modes the theme supports, and the page follows its main theme (FR16, DEC-11).
+A theme bundle sets the page's color scheme to the modes the theme supports, and the page follows its main theme (FR16, DEC-12).
 
 `architecture:theme-compilation` owns runtime/static sparse theme output.
 `architecture:theme-application` owns provider nesting and style lifetime.
@@ -525,7 +527,7 @@ the complete set. Tests prevent specialization or partial emission.
 
 Rejected: scoping or splitting color-scheme packaging.
 
-DEC-11 restores the root rule as the theme's own: a bundle emits the two mode pins and the one root rule FR16 names for its modes.
+DEC-12 restores the root rule as the theme's own: a bundle emits the two mode pins and the one root rule FR16 names for its modes.
 
 ### DEC-8 — Migrate through an atomic stack and breaking minor
 
@@ -573,12 +575,28 @@ without a `dataVars` import are unsupported (FR4).
 Rejected: an upgrade check that infers the build mode and requires fallbacks,
 since no project signal reliably separates prebuilt from source builds.
 
-### DEC-11 — A theme sets the page's scheme to the modes it supports
+### DEC-11 — A theme follows the page's color scheme
 
 **Reference:** `spec:AST-066/DEC-11`
-**Decider:** `cixzhang`, `2026-12-22`
+**Decider:** `josephfarina` (HQ, under his delegation), `2026-11-17`
+**Superseded by:** `spec:AST-066/DEC-12`, `2026-12-22`
 
-A theme knows which modes it can draw, so it writes `light dark` on the page where it supports both, as through 0.7.16, and its one mode where it supports one; with several themes loaded, the page's main theme decides. Without a root scheme, a bundler that lowers `light-dark()` leaves every themed surface transparent on a page that loads no `reset.css`. This replaces the 2026-11-17 decision that a theme leaves the page's scheme to the page; that decision's case, a host page with no scheme of its own, is now a stated cost with a one-line fix. Rejected: setting the scheme only on the theme's own element, which leaves light text on a light page when a whole app sits inside a dark Theme and leaves layers outside the theme element transparent.
+Theme bundles pin the scheme only where the page or the Theme provider forces a
+mode on `html`, and complete bundles repeat those two pins when identical or
+omit both (FR16). The page alone chooses to follow the reader's device, through
+`reset.css` or its own `color-scheme` on `html`, so installing a theme leaves a
+host's scheme alone. Tests prevent a root or scope `light dark` declaration and
+partial emission.
+
+Rejected: a theme declaring `:root { color-scheme: light dark; }`, which turns a
+host with no scheme of its own to the reader's device.
+
+### DEC-12 — A theme sets the page's scheme to the modes it supports
+
+**Reference:** `spec:AST-066/DEC-12`
+**Decider:** `cixzhang`, `2026-12-22 10:53 PT`
+
+A theme knows which modes it can draw, so it writes `light dark` on the page where it supports both, and its one mode where it supports one; with several themes loaded, the page's main theme decides (owner decision, 2026-12-22 10:54 PT: the active theme wins). Without a root scheme, a bundler that lowers `light-dark()` leaves every themed surface transparent on a page that loads no `reset.css`. This replaces DEC-11. A host page with no scheme of its own pays FR16's stated cost. Rejected: setting the scheme only on the theme's own element, which leaves light text on a light page when a whole app sits inside a dark Theme and leaves layers outside the theme element transparent.
 
 ## Deprecation and cleanup records
 

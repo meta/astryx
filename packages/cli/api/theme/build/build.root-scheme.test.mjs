@@ -59,6 +59,9 @@ describe("a theme's page scheme (FR16)", () => {
     ]);
     expect(css.split(':root { color-scheme: light dark; }')).toHaveLength(2);
     expect(css).toContain(
+      '@layer astryx-theme {\n  html[data-theme="light"] { color-scheme: light; }\n  html[data-theme="dark"] { color-scheme: dark; }',
+    );
+    expect(css).toContain(
       '@layer reset {\n  :root { color-scheme: light dark; }\n  :root[data-astryx-theme="night"] { color-scheme: dark; }\n}',
     );
   });

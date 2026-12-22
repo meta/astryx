@@ -523,6 +523,12 @@ export function generateFamilyCSS(members) {
   const rootSchemes = [
     ...new Set(members.map(member => member.css.rootScheme).filter(Boolean)),
   ].map(rule => `  ${rule}`);
+  // A mode the page forces still wins over a member's root rule, on a page
+  // whose main theme is outside the family too.
+  if (rootSchemes.length > 0)
+    themed.unshift(
+      '  html[data-theme="light"] { color-scheme: light; }\n  html[data-theme="dark"] { color-scheme: dark; }',
+    );
   const parts = [];
   if (rootSchemes.length > 0)
     parts.push(`@layer reset {\n${rootSchemes.join('\n')}\n}`);

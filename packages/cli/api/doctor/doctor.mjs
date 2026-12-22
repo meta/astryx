@@ -885,34 +885,39 @@ function markupSchemeFile(root) {
 }
 
 /**
- * The project stylesheet that imports a theme package's CSS whose built
- * bundle sets `:root { color-scheme: light dark; }` (a two-mode theme).
+ * The project file that loads a theme package's CSS (a stylesheet or module
+ * import, or a page link) whose built bundle sets
+ * `:root { color-scheme: light dark; }` (a two-mode theme). Only theme
+ * packages the project depends on are read.
  * @param {string} root
  * @param {(file: string) => boolean} skip
  * @returns {{file: string, spec: string} | null}
  */
 function twoModeThemeLoad(root, skip) {
-  for (const file of listProjectSourceFiles(root, '', {stylesheets: true})) {
-    if (!file.endsWith('.css') || skip(file)) continue;
-    let source;
+  /** @type {{dependencies?: Record<string, string>, devDependencies?: Record<string, string>}} */
+  let manifest = {};
+  try {
+    manifest = JSON.parse(readTextFile(path.join(root, 'package.json')));
+  } catch {}
+  const names = Object.keys({
+    ...manifest.dependencies,
+    ...manifest.devDependencies,
+  }).filter(name => /^@astryxdesign\/theme-[\w-]+$/u.test(name));
+  for (const name of names) {
+    const dir = findInstalledPackage(root, name);
+    let built = '';
     try {
-      source = readTextFile(file);
-    } catch {
-      continue;
-    }
-    for (const spec of doctorStylesheetImports(source)) {
-      const name = /^@astryxdesign\/theme-[\w-]+(?=\/theme\.css$)/u.exec(
-        spec,
-      )?.[0];
-      if (!name) continue;
-      try {
-        const built = readTextFile(
-          path.join(root, 'node_modules', name, 'dist/theme.css'),
-        );
-        if (built.includes(':root { color-scheme: light dark; }'))
-          return {file, spec};
-      } catch {}
-    }
+      built = dir ? readTextFile(path.join(dir, 'dist/theme.css')) : '';
+    } catch {}
+    if (!built.includes(':root { color-scheme: light dark; }')) continue;
+    const spec = `${name}/theme.css`;
+    const {file} = coreStylesheetLoad(
+      root,
+      spec,
+      page => stylesheetLinkHrefs(page).some(href => href.includes(spec)),
+      {skip, markup: true},
+    );
+    if (file) return {file, spec};
   }
   return null;
 }
