@@ -196,3 +196,92 @@ it('the resting step is taken once, as on main: a re-render, a StrictMode replay
     os.restore();
   }
 });
+
+describe('right to left on the C++ Animated backend (iOS), with native reads that answer later', () => {
+  let pending: Array<() => void> = [];
+  let jumps: () => number[] = () => [];
+  let restore: () => void = () => undefined;
+  beforeEach(() => {
+    pending = [];
+    const os = jest.replaceProperty(Platform, 'OS', 'ios');
+    const route = jest
+      .spyOn(nativeAnimatedRoute, 'nativeAnimationsReadFabricEvents')
+      .mockReturnValue(true);
+    const attach = jest
+      .spyOn(Animated, 'attachNativeEvent')
+      .mockImplementation(() => ({detach: () => undefined}));
+    const timing = jest.spyOn(Animated, 'timing');
+    // The value at rest is where the last native step put it (the test renderer has no native side).
+    let atRest = 0;
+    const read = jest
+      .spyOn(Animated.Value.prototype, 'stopAnimation')
+      .mockImplementation(function (
+        callback?: ((value: number) => void) | null,
+      ) {
+        if (callback != null) {
+          const value = atRest;
+          pending.push(() => callback(value));
+        }
+      });
+    jumps = () => {
+      const values = timing.mock.calls
+        .filter(([, config]) => (config as {duration?: unknown}).duration === 0)
+        .map(([, config]) => Number((config as {toValue?: unknown}).toValue))
+        .filter(toValue => toValue > 0);
+      atRest = values.at(-1) ?? 0;
+      return values;
+    };
+    restore = () => {
+      read.mockRestore();
+      timing.mockRestore();
+      attach.mockRestore();
+      route.mockRestore();
+      os.restore();
+    };
+  });
+  afterEach(() => restore());
+
+  const layout = (width: number) =>
+    ({
+      nativeEvent: {layout: {x: 0, y: 0, width, height: 44}},
+    }) as Parameters<NonNullable<typeof latest>['onLayout']>[0];
+
+  it('two width changes before the read answers move the value by the whole change, once', () => {
+    let tree!: ReactTestRenderer;
+    act(() => {
+      tree = create(<Strip />);
+    });
+    act(() => latest?.onLayout(layout(300)));
+    act(() => latest?.onContentSizeChange(520));
+    expect(jumps()).toEqual([220]);
+    // One layout pass changes both widths: 220 → 450. One read; its answer moves the value by 230.
+    act(() => {
+      latest?.onContentSizeChange(700);
+      latest?.onLayout(layout(250));
+    });
+    expect(pending).toHaveLength(1);
+    act(() => pending.splice(0).forEach(answer => answer()));
+    expect(jumps()).toEqual([220, 450]);
+    act(() => tree.unmount());
+  });
+
+  it('a read that answers after the strip detaches is ignored, and the next strip takes the resting step', () => {
+    let tree!: ReactTestRenderer;
+    act(() => {
+      tree = create(<Strip />);
+    });
+    act(() => latest?.onLayout(layout(300)));
+    act(() => latest?.onContentSizeChange(520));
+    act(() => latest?.onContentSizeChange(640));
+    expect(pending).toHaveLength(1);
+    const node = latestNode;
+    act(() => latest?.ref(node)());
+    act(() => pending.splice(0).forEach(answer => answer()));
+    expect(jumps()).toEqual([220]);
+    act(() => {
+      latest?.ref({getNativeScrollRef: () => ({__nativeTag: 43})});
+    });
+    expect(jumps()).toEqual([220, 340]);
+    act(() => tree.unmount());
+  });
+});

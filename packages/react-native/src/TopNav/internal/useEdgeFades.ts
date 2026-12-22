@@ -93,12 +93,14 @@ export function useEdgeFades(distance: number, isRTL: boolean): EdgeFades {
   const start = useMotionStyle(() => ({opacity: startOpacity}), [startOpacity]);
   const end = useMotionStyle(() => ({opacity: endOpacity}), [endOpacity]);
   // Right to left, a strip at rest sits at the overflow from the left edge. Its scroll event can come before the
-  // mapping is live. So the value takes the overflow once: when a layout handler first gives it, or when a strip
-  // attaches with the overflow known (the direction turning right to left after layout). When the overflow changes,
-  // Android scrolls and the mapping sees it. iOS sends no event, so the value reads its offset and moves by the
-  // change. A read can answer after the strip detaches; the answer is then ignored.
+  // mapping is live. So the value takes the overflow once, from a layout handler. A strip that attaches after layout
+  // gives it when the direction turns right to left. When the overflow changes, Android scrolls and the mapping sees
+  // it. iOS sends no event, so the value reads its offset once and moves by the whole change since the read started;
+  // width changes while the read is out only move its target. An answer after the strip detaches is ignored, and the
+  // next strip takes the resting step.
   const followsOverflowChange = fromLeftEdge && platform === 'ios';
   const placedFor = React.useRef<number | null>(null);
+  const readFrom = React.useRef<number | null>(null);
   const isAttached = React.useRef(false);
   const place = React.useCallback(
     (next: number) => {
@@ -111,16 +113,28 @@ export function useEdgeFades(distance: number, isRTL: boolean): EdgeFades {
         animate(offset, next, JUMP);
         return;
       }
-      if (!followsOverflowChange || previous === next) {
+      if (
+        !followsOverflowChange ||
+        previous === next ||
+        readFrom.current !== null
+      ) {
         return;
       }
+      readFrom.current = previous;
       stopMotion(offset, current => {
+        const from = readFrom.current;
+        readFrom.current = null;
         if (!isAttached.current) {
+          placedFor.current = null;
+          return;
+        }
+        const target = placedFor.current;
+        if (from === null || target === null) {
           return;
         }
         animate(
           offset,
-          Math.min(next, Math.max(0, current + next - previous)),
+          Math.min(target, Math.max(0, current + target - from)),
           JUMP,
         );
       });
