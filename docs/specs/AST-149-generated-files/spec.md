@@ -30,7 +30,8 @@ affects_consumer_docs: []
 
 A contributor changes a source file and reviews only that change. Every
 generated file (FR1) is built on the contributor's machine, in CI, and when a
-package is packed, and is never committed. A theme or Lab change rewrites no
+package is packed, and is never committed. The contract props types are the
+one exception: they are committed, with a staleness check (FR1, DEC-4). A theme or Lab change rewrites no
 generated copy in another package. No pull request carries a regenerated copy, so no copy pulls in another package's
 CI lanes, owners, or review rules, and no drift check fails because a copy was
 not refreshed.
@@ -78,7 +79,8 @@ ships the same files and behaves the same.
     generated data.
 
   Every generated file lives in a directory named `__generated__`, at any
-  depth, and no authored file lives inside one. A tool-written file of any
+  depth, except the contract props types below, and no authored file lives
+  inside one. A tool-written file of any
   other kind is outside this record and stays where its own record puts it.
   FR8's contract records and these committed files keep their own record's
   check: a file a consumer installs straight from a repository commit with no
@@ -86,14 +88,15 @@ ships the same files and behaves the same.
   palette snapshot, which an author accepts (`spec:AST-008` DEC-10); and a
   measured record that a scheduled job refreshes in its own pull request (the
   Node legs' test-duration records, `spec:AST-030` FR22). The contract props
-  types are committed too. The spec blocks generate them into a `types/`
+  types are the one generated file that is committed. The spec blocks generate them into a `types/`
   directory inside each target package (Core and React Native), and that
   package's components type their props with them. A staleness check fails when
   a committed type differs from what the spec blocks generate. Every other
   contracts output, such as conformance rows and token output, is a generated
   file.
 
-- **FR2 — Generated files are never committed.** The repository's root
+- **FR2 — Generated files are never committed.** The contract props types are
+  the one exception (FR1, DEC-4). The repository's root
   `.gitignore` ignores `__generated__/` at every depth. CI fails a pull request
   whose head tracks any path inside a `__generated__` directory, and names the
   path. A pull request diff therefore never contains a generated file.
@@ -148,7 +151,8 @@ ships the same files and behaves the same.
   lanes of every package that generates from it, and those lanes generate
   before they test. No lane, code owner, or record review rule is selected by
   a path inside a `__generated__` directory. No drift check exists for a
-  generated file; building it is the check.
+  generated file; building it is the check. The contract props types are the
+  one exception: their staleness check (FR1) fails a stale committed type.
 
 ### Platform support
 
@@ -160,9 +164,12 @@ ships the same files and behaves the same.
 ## Current-state impact
 
 - Current records that this record contradicts and that change when it
-  becomes current (OQ1): `spec:AST-112` FR4, DEC-19 and FR15, `spec:AST-066`
-  FR1, `spec:AST-140` FR11, `spec:AST-093` FR5, `spec:AST-008` DEC-11, and
-  `spec:AST-030` FR33 commit generated files or require a drift check on them.
+  becomes current (OQ1): `spec:AST-112` FR4, DEC-19, OQ2 and FR15,
+  `spec:AST-066` FR1, `spec:AST-140` FR11, `spec:AST-093` FR5, `spec:AST-008`
+  DEC-11 and FR20, `architecture:theme-tokens` Verification INV9,
+  `component:FileInput` Verification FR3–FR5, and `spec:AST-030` FR33 commit
+  generated files, require a drift check on them, or place the contract types
+  in a shared package.
 - Generated surfaces this record moves into `__generated__` and out of git:
 
   | Surface                                                  | Readers                         |
@@ -211,7 +218,8 @@ pack, so checkouts and published packages keep working.
 
 Rejected: committed generated files with drift checks, because every source
 change then rewrites copies in other packages and each copy pulls in that
-package's CI lanes and review.
+package's CI lanes and review. DEC-4 names the one exception, the contract
+props types.
 
 ### DEC-2 — The Swift package depends on its packed directory, not on a commit
 
@@ -254,12 +262,19 @@ the types then import them across packages.
 - **OQ1 — Records to amend when this record becomes current.** These current
   requirements commit a generated file or require a drift check on one, against
   FR2 and FR10: `spec:AST-112` FR4 and DEC-19 (the Swift and Kotlin generated
-  from the contracts are committed and drift-checked) and FR15 (the
-  documentation drift check); `spec:AST-066` FR1 (the data-token drift check);
+  from the contracts are committed and drift-checked, and the shared contracts
+  are a private workspace package, `packages/contracts`, that Core's and React
+  Native's types build in, which DEC-4 replaces with types generated into each
+  target package) and OQ2 (the contracts' source form, which the spec blocks
+  settle), and FR15 (the documentation drift check); `spec:AST-066` FR1 (the data-token drift check);
   `spec:AST-140` FR11 (the native seam check); `spec:AST-093` FR5 (native
   component changes pass the contract drift tests); `spec:AST-008` DEC-11 (the
   CLI's palette engine is a committed copy checked byte for byte against
-  Core's source); `spec:AST-030` FR33 (the React Native lane runs the
+  Core's source) and FR20 (the test that fails when that copy differs from
+  what its source generates by one byte); `architecture:theme-tokens`
+  Verification INV9 (`check-cli-theme-bundle.test.mjs` checks the CLI's
+  bundled theme copies byte for byte against the packages);
+  `component:FileInput` Verification FR3–FR5 (the probe-theme check); `spec:AST-030` FR33 (the React Native lane runs the
   package's generated-file checks). Each changes in the pull request that
   makes this record current.
 - **OQ2 — The contract types' exact paths.** FR1 and DEC-4 name a `types/`
