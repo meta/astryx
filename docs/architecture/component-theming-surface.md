@@ -99,7 +99,11 @@ anatomy entry to one theming disposition. The map is not included in generated
 consumer docs:
 
 1. **`target`** — this component promises a stable public target for the visible
-   part, such as `selector-popup`.
+   part, such as `selector-popup`. When another component already targets that
+   element, the record's Theming anatomy prose beside the map names the target
+   it sits on and, unless it is the component's own root target, the visual
+   contract this component paints there by default that the composed target does
+   not (INV5).
 2. **`inherits`** — the part has no separate target. It uses styles from this
    component's parent target, such as a Button label inheriting from `button`.
 3. **`delegatesTo`** — another Astryx component owns the part and its target, such
@@ -188,8 +192,30 @@ but acceptance alone is best effort, not a compatibility promise.
   paints theme-controlled output—not an event wrapper, speculative internal
   structure, or a node created only for layout plumbing.
 - **INV5 — Composition preserves ownership.** A part rendered by a shared Astryx
-  primitive delegates to that primitive's target unless the parent guarantees a
-  distinct public visual contract.
+  primitive delegates to that primitive's target. A composing component adds its
+  own target to an element that already carries another component's target only
+  when both hold (for the component's own root target, only (a), as below):
+  - (a) its current component record maps that element to its own anatomy entry
+    with `target`, and the record's Theming anatomy prose names the composed
+    target it sits on;
+  - (b) that prose states the visual contract the composing component paints
+    there by default that the composed target does not paint, such as a
+    different default surface, padding or radius.
+
+  A component's own root target, which its current record maps as the
+  component's root part (for example CheckboxList's Group part, `checkbox-list`,
+  on the Field it renders), names that component and is its anatomy part: its
+  root mapping is its own `target` entry, so it meets (a) once its prose names
+  the composed target, and (b) does not apply to it. A compound child whose record hands its theming anatomy
+  to a parent component (CheckboxListItem to CheckboxList) is a sub-part of that
+  parent, so its root is not a component root here. A name whose purpose is to
+  let a theme select, include or exclude elements is not a target. Themes reach
+  such elements through existing targets: an ancestor's part target, the
+  composed target and its reflected states (for example
+  `.astryx-checkbox-list .astryx-item[data-selected]`). Changing an entry from
+  `delegatesTo` to `target` adds a target and must meet (a), and (b) unless
+  the entry becomes the component's own root target.
+
 - **INV6 — State stays on the owning target.** Variant, size, selection, disabled,
   and interaction state are reflected as target capabilities through
   `themeProps`; they do not create parallel targets solely for each state. An
@@ -457,7 +483,7 @@ how themes become output, or the design rationale for a component's appearance.
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | INV1         | Cross-package target/documentation inventory                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | An exported target in a participating package is invisible to metadata or CLI validation                                                                                                                              |
 | INV2, INV3   | Bidirectional anatomy-disposition/target check                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | A current target has no semantic part owner, anatomy mechanically creates targets, or `none` silently becomes future policy; or separate desktop and touch rows are mounted at once outside the transient switch copy |
-| INV4, INV5   | Component review plus rendered DOM inspection                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Public target lands on non-painting plumbing or aliases a child primitive without distinct semantics                                                                                                                  |
+| INV4, INV5   | Component review plus rendered DOM inspection. INV5 gap: no automated check fails a new target stacked on another component's target without its own anatomy entry                                                                                                                                                                                                                                                                                                                                                              | Public target lands on non-painting plumbing or aliases a child primitive without distinct semantics                                                                                                                  |
 | INV6         | `themingTargets.test.ts` and `extensibleAxes.test.ts`; the visual gate's probe theme gives each declared target, each declared state, and each enumerated value of a reflected prop its own probe colours, so a capture shows which entry last painted each element; entries on one target set the same four colour properties, so a capture proves the winning entry reached the element, not every entry beneath it; props it cannot enumerate are reported unprobed (`.github/scripts/visual-gate/generate-probe-theme.mjs`) | State/variant is invisible to the owner target or becomes an unnecessary parallel target                                                                                                                              |
 | INV7, INV8   | Existing property fixtures (partial; gaps below)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | A declared property is missing evidence, or an unlisted counterpart is treated as implied                                                                                                                             |
 | INV9         | API docs and compatibility review                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Generic property acceptance is presented as a supported compatibility promise                                                                                                                                         |
@@ -467,6 +493,14 @@ how themes become output, or the design rationale for a component's appearance.
 | INV15        | Shared root/adaptation component-validation fixtures covering finite, open, enrolled, and unresolved domains                                                                                                                                                                                                                                                                                                                                                                                                                    | Root and adaptation disagree, a valid open value requires a root style, a rule conditionally enrolls a custom value, or unresolved behavior becomes adaptation-specific                                               |
 
 Known conformance and verification gaps:
+
+- INV5 gap: shipped targets sit on another component's target without meeting
+  (a) or (b). `radio-list-item` (on Item), `toggle-button` (on Button) and
+  `checkbox-label` (on FieldLabel's `field-label`) have no anatomy entry of their
+  own; `switch-label` (on `field-label`) has an entry, but its record states no
+  composed target or visual contract; and records with mapped stacked targets,
+  such as CheckboxList's `checkbox-list` and ClickableCard's `clickable-card`,
+  do not yet name the target each sits on.
 
 - Component validation has unresolved domains while the shared contract remains
   incomplete. Root and adaptation surfaces carry the same result and diagnostic;
