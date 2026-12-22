@@ -100,6 +100,10 @@ overrides:
   # one: drop the line, run `pnpm install --lockfile-only`, then `pnpm audit`.
   # Entries the graph now reaches on its own get pruned — no alignment or dedup
   # forces.
+  # monaco-editor 0.58 pins dompurify exactly at 3.4.17, below the 3.5.0
+  # security fix; the docsite's code editor ships it to visitors. Drop when
+  # monaco-editor pins 3.5.0 or later.
+  'monaco-editor>dompurify': 3.5.1
   # next@15 pins postcss 8.4.31. Drop when Next raises its postcss dep.
   postcss: ^8.5.35
   # tsup@8.5 resolves esbuild 0.27.7. Drop when tsup raises its range.
