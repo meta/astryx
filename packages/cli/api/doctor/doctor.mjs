@@ -895,20 +895,24 @@ function markupSchemeFile(root) {
  */
 function twoModeThemeLoad(root, skip) {
   /** @type {{dependencies?: Record<string, string>, devDependencies?: Record<string, string>}} */
-  let manifest = {};
+  let manifest;
   try {
     manifest = JSON.parse(readTextFile(path.join(root, 'package.json')));
-  } catch {}
+  } catch {
+    manifest = {};
+  }
   const names = Object.keys({
     ...manifest.dependencies,
     ...manifest.devDependencies,
   }).filter(name => /^@astryxdesign\/theme-[\w-]+$/u.test(name));
   for (const name of names) {
     const dir = findInstalledPackage(root, name);
-    let built = '';
+    let built;
     try {
       built = dir ? readTextFile(path.join(dir, 'dist/theme.css')) : '';
-    } catch {}
+    } catch {
+      built = '';
+    }
     if (!built.includes(':root { color-scheme: light dark; }')) continue;
     const spec = `${name}/theme.css`;
     const {file} = coreStylesheetLoad(
