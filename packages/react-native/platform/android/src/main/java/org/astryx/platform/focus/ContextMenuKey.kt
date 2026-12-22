@@ -24,11 +24,13 @@
 //
 // Keys inside the open menu: the menu is a layer in the screen's window, so the window's focus search from its end rows
 // finds the screen under it. Up on the first row goes to the last row, and Down on the last row goes to the first. The
-// web menu's arrow keys wrap the same way. Left and Right no longer move the focus out of the menu: a move out stays
-// put, and they open or close no sub-menu level. A move that stays in the menu is the window's own. A held arrow repeats the same
-// moves. The rule holds while the menu is open, also after the focus left the menu (a touch) and came back. Tab and
-// Shift+Tab on a row close the whole menu, as on the web: one Back press per level, so the focus goes back to the
-// control. Unlike the web, that Tab does not also move on to the next control; the next Tab does.
+// web menu's arrow keys wrap the same way, and they stay in the focused row's level. Left and Right no longer move the
+// focus out of the menu: a move out stays put, and they open or close no sub-menu level. They may enter a flyout this
+// menu opened, which carries the menu's id (MENU_LAYER_ID_PREFIX); a toast or another layer never counts. A move that
+// stays in the menu is the window's own. A held arrow repeats the same moves. The rule holds while the menu is open,
+// also after the focus left the menu (a touch) and came back. Tab and Shift+Tab on a row close the whole menu, as on
+// the web: one Back press per level, so the focus goes back to the control. Unlike the web, that Tab does not also move
+// on to the next control; the next Tab does.
 //
 // Installed with ForwardFocusOrder's listener: one per window that holds a stack screen, for the keys no view in the
 // window handled, so a Menu key or Shift+F10 that a control (a text field) handles stays with that control. Emulator
@@ -55,6 +57,20 @@ internal object ContextMenuKey {
 
   /** How long after the action the menu may take to draw its first row (it measures its trigger before it draws). */
   const val MENU_WAIT_MS: Long = 1_000
+
+  /**
+   * The `nativeID` prefix of a menu's surfaces (src/DropdownMenu/internal/menuLayerOwner.ts MENU_LAYER_ID_PREFIX): a
+   * menu and the flyout sub-menus it opens carry the same id, and no other surface carries it.
+   */
+  const val MENU_LAYER_ID_PREFIX: String = "astryx-menu-layer:"
+
+  /** The menu id on [view] or the first view under it that carries one, or null. */
+  fun menuLayerIdOf(view: View): String? {
+    (view.getTag(R.id.view_tag_native_id) as? String)?.takeIf { it.startsWith(MENU_LAYER_ID_PREFIX) }?.let { return it }
+    val group = view as? ViewGroup ?: return null
+    for (i in 0 until group.childCount) menuLayerIdOf(group.getChildAt(i))?.let { return it }
+    return null
+  }
 
   /** Whether [event] is a context-menu key: the Menu key with no modifiers, or Shift+F10. */
   fun isMenuKey(event: KeyEvent): Boolean =
@@ -139,8 +155,9 @@ internal object ContextMenuKey {
       }
       val next = focused.focusSearch(direction)
       val sideways = direction == View.FOCUS_LEFT || direction == View.FOCUS_RIGHT
-      // Up and Down stay in the focused row's own level (they wrap there); Left and Right may enter an open flyout.
-      if (next != null && (if (sideways) open.reachesBeside(focused, next) else open.sameLevel(focused, next))) {
+      // Up and Down stay in the focused row's own level (they wrap there); Left and Right may enter the menu's own open
+      // flyout.
+      if (next != null && (if (sideways) open.reachesOwnLayer(next) else open.sameLevel(focused, next))) {
         if (kept) next.requestFocus(direction)
         return kept
       }
@@ -259,6 +276,8 @@ internal object ContextMenuKey {
     private var lastInMenu: WeakReference<View>? = null
     /** The person moved the focus out of the open menu (and it has not come back): closing then gives nothing back. */
     private var movedOut = false
+    /** The id the menu's surfaces carry ([MENU_LAYER_ID_PREFIX]); its flyouts carry the same one. */
+    private var menuId: String? = null
     /** The rows a sub-menu opened from, newest last: one of them takes the focus back when its sub-menu goes. */
     private val openedFrom = ArrayList<WeakReference<View>>()
 
@@ -275,6 +294,7 @@ internal object ContextMenuKey {
       val first = fresh.first()
       val layer = layerOf(first, root)
       layers.add(layer)
+      menuId = menuLayerIdOf(layer)
       host = layer.parent as? ViewGroup
       // The host's other views now came before the menu or with it (a dismiss shield); a flyout comes later.
       hostBefore = host?.let { h -> (0 until h.childCount).map { h.getChildAt(it) }.filterTo(identitySet()) { it !== layer } }.orEmpty()
@@ -332,15 +352,15 @@ internal object ContextMenuKey {
     }
 
     /**
-     * Whether a Left or Right move from [focused] to [next] stays in the menu: a known layer, or a layer the host gained
-     * while the menu is open that lies beside [focused]'s row (a flyout sub-menu; a toast below is not one).
+     * Whether a Left or Right move to [next] stays in the menu: a known layer, or a layer the host gained while the menu
+     * is open that this menu opened (a flyout sub-menu: it carries the menu's id). A toast or another popover never
+     * counts, wherever it lies.
      */
-    fun reachesBeside(focused: View, next: View): Boolean {
+    fun reachesOwnLayer(next: View): Boolean {
       if (holds(next)) return true
+      val id = menuId ?: layers.firstOrNull()?.let { menuLayerIdOf(it) }?.also { menuId = it } ?: return false
       val layer = newLayerOf(next) ?: return false
-      val row = IntArray(2).also { focused.getLocationInWindow(it) }
-      val box = IntArray(2).also { layer.getLocationInWindow(it) }
-      return box[1] < row[1] + focused.height && row[1] < box[1] + layer.height
+      return menuLayerIdOf(layer) == id
     }
 
     private fun shown(view: View) = view.isAttachedToWindow && view.isShown

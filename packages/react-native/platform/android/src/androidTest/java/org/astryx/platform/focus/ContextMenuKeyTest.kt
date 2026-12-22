@@ -130,6 +130,8 @@ internal class ContextMenuKeyTest {
           }
         }
     for (row in rows) layer.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ROW_PX))
+    // React Native's nativeID on the menu's surface: the id its flyouts carry too (src/DropdownMenu/internal/menuLayerOwner).
+    layer.setTag(R.id.view_tag_native_id, MENU_LAYER_ID)
     layerHost.addView(layer, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 2 * ROW_PX).apply { topMargin = 3 * ROW_PX })
     menu = layer
     menuRows = rows
@@ -314,6 +316,7 @@ internal class ContextMenuKeyTest {
     lateinit var row: View
     instrumentation.runOnMainSync {
       val layer = FrameLayout(activity)
+      layer.setTag(R.id.view_tag_native_id, MENU_LAYER_ID)
       row = View(activity).apply { isFocusable = true }
       layer.addView(row, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ROW_PX))
       layerHost.addView(layer, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ROW_PX).apply { topMargin = 6 * ROW_PX })
@@ -437,9 +440,43 @@ internal class ContextMenuKeyTest {
     val first = firstMenuRow()
     waitForFocus(first, "the menu's first row has the focus")
     // A flyout sub-menu opens beside the first row (a new layer in the host); the keyboard focus stays on the row.
+    val flyoutRow = layerBesideFirstRow(first, MENU_LAYER_ID)
+    assertSame("the row keeps the focus while the flyout opens", first, focused())
+    press(KeyEvent.KEYCODE_DPAD_RIGHT)
+    assertSame("Right from the row moves into the open flyout", flyoutRow, focused())
+    instrumentation.runOnMainSync {
+      flyout?.let { layerHost.removeView(it) }
+      flyout = null
+    }
+    closeMenu()
+    waitForFocus(bubble, "the bubble has the focus back after the menu closed")
+  }
+
+  @Test
+  fun rightStaysOnTheRowWithAToastBesideIt() {
+    focusBubble()
+    press(KeyEvent.KEYCODE_MENU)
+    val first = firstMenuRow()
+    waitForFocus(first, "the menu's first row has the focus")
+    // A toast raised beside the first row, where a flyout would be: a new layer in the host that this menu did not open.
+    val toastRow = layerBesideFirstRow(first, null)
+    press(KeyEvent.KEYCODE_DPAD_RIGHT)
+    assertSame("Right on the row stays on it, not in the toast", first, focused())
+    assertFalse("the toast's row did not take the focus", toastRow.isFocused)
+    instrumentation.runOnMainSync {
+      flyout?.let { layerHost.removeView(it) }
+      flyout = null
+    }
+    closeMenu()
+    waitForFocus(bubble, "the bubble has the focus back after the menu closed")
+  }
+
+  /** A new layer in the host beside [first] (the menu's rows narrowed to the left half), with [nativeId]; its row. */
+  private fun layerBesideFirstRow(first: View, nativeId: String?): View {
     lateinit var flyoutRow: View
     instrumentation.runOnMainSync {
       val layer = FrameLayout(activity)
+      if (nativeId != null) layer.setTag(R.id.view_tag_native_id, nativeId)
       flyoutRow = View(activity).apply { isFocusable = true }
       layer.addView(flyoutRow, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ROW_PX))
       val at = IntArray(2)
@@ -453,20 +490,12 @@ internal class ContextMenuKeyTest {
             topMargin = at[1] - host[1]
           })
       flyout = layer
-      // The menu's rows take the left half, so the flyout lies to their right.
+      // The menu's rows take the left half, so the new layer lies to their right.
       for (row in menuRows) row.layoutParams = (row.layoutParams as LinearLayout.LayoutParams).apply { width = layerHost.width / 2 - 10 }
       menu!!.requestLayout()
     }
     instrumentation.waitForIdleSync()
-    assertSame("the row keeps the focus while the flyout opens", first, focused())
-    press(KeyEvent.KEYCODE_DPAD_RIGHT)
-    assertSame("Right from the row moves into the open flyout", flyoutRow, focused())
-    instrumentation.runOnMainSync {
-      flyout?.let { layerHost.removeView(it) }
-      flyout = null
-    }
-    closeMenu()
-    waitForFocus(bubble, "the bubble has the focus back after the menu closed")
+    return flyoutRow
   }
 
   @Test
@@ -599,5 +628,7 @@ internal class ContextMenuKeyTest {
     /** React Native numbers custom actions from 0x3f000000. */
     const val CUSTOM_ID = 0x3f000001
     const val ROW_PX = 120
+    /** The menu's id as React Native sets it (ContextMenuKey.MENU_LAYER_ID_PREFIX plus React's useId). */
+    const val MENU_LAYER_ID = "astryx-menu-layer::r1:"
   }
 }
