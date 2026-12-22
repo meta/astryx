@@ -5,59 +5,39 @@
 // theme runs on) and `tokens` the CSS custom properties it sets. The generator resolves them exactly as it resolves the
 // rules a theme package declares (generate-rn-theme.mjs `themeRules`), after the theme's own rules.
 //
-// On iOS and Android, at every width, Neutral's control heights and text roles follow the platform: the default (md)
-// control is the platform's regular control and lg one step larger; each text role takes the platform's default text
-// style (iOS text styles at the default Dynamic Type size, Material 3's type scale). Colours, typefaces, weights, radii and
-// spacing stay the theme's; the display roles (display-2 is the navigation large title) keep the theme's touch values; the
-// web adds no rule (docs/architecture/proposals/neutral-mobile-sizing.md).
+// On iOS and Android Neutral's control heights are sm/md/lg 28/36/44; on iOS Button's own md height is 34.333 (103/3;
+// other md controls keep 36), and Android keeps Button md at 40; its text roles (heading-1 to heading-6, large, body, label, supporting, code) use the theme's
+// touch values at every width: each role's size and line height are read
+// from the theme's coarse-pointer rule when the rules are built, so they always equal what Neutral uses on touch screens
+// on the web. Colours, typefaces, weights, radii, spacing and the display roles stay the theme's; the web adds no rule.
 //
 // A theme package that declares its own rule for a platform replaces the rule listed here for that platform: these rules
 // stand in until the theme carries them.
 
+import {substituteVars} from './css-values.mjs';
+
 /** The platform values a `when.platform` may name: the Astryx surface (a native app on iOS or Android, or the web). */
 export const ADAPTATION_PLATFORMS = ['ios', 'android', 'web'];
 
-/** Neutral on iOS: UIKit control heights (UIButton small / medium (35; UITextField 36) / a step above) and Apple's text styles. */
-const NEUTRAL_IOS = {
-  when: {platform: 'ios'},
-  tokens: {
-    '--size-element-sm': '28px',
-    '--size-element-md': '36px',
-    '--size-element-lg': '44px',
-    '--text-heading-1-size': '1.75rem', '--text-heading-1-leading': '1.2143', // 28/34 Title 1
-    '--text-heading-2-size': '1.375rem', '--text-heading-2-leading': '1.2727', // 22/28 Title 2
-    '--text-heading-3-size': '1.25rem', '--text-heading-3-leading': '1.25', // 20/25 Title 3
-    '--text-heading-4-size': '1.0625rem', '--text-heading-4-leading': '1.2941', // 17/22 Headline
-    '--text-heading-5-size': '0.9375rem', '--text-heading-5-leading': '1.3333', // 15/20 Subheadline
-    '--text-heading-6-size': '0.8125rem', '--text-heading-6-leading': '1.3846', // 13/18 Footnote
-    '--text-large-size': '1.25rem', '--text-large-leading': '1.25', // 20/25 Title 3
-    '--text-body-size': '1.0625rem', '--text-body-leading': '1.2941', // 17/22 Body
-    '--text-label-size': '1.0625rem', '--text-label-leading': '1.2941', // 17/22 Body (button and row words)
-    '--text-supporting-size': '0.9375rem', '--text-supporting-leading': '1.3333', // 15/20 Subheadline
-    '--text-code-size': '1rem', '--text-code-leading': '1.3125', // 16/21 Callout
-  },
+/** The text roles a platform rule with `text: 'touch'` sets, each by size and line height. */
+export const TOUCH_TEXT_ROLES = ['heading-1', 'heading-2', 'heading-3', 'heading-4', 'heading-5', 'heading-6', 'large', 'body', 'label', 'supporting', 'code'];
+
+/** Neutral's control heights on iOS and Android (sm/md/lg). */
+const NEUTRAL_ELEMENTS = {
+  '--size-element-sm': '28px',
+  '--size-element-md': '36px',
+  '--size-element-lg': '44px',
 };
 
-/** Neutral on Android: Material 3 control heights (small / common / touch target) and type roles. */
-const NEUTRAL_ANDROID = {
-  when: {platform: 'android'},
-  tokens: {
-    '--size-element-sm': '32px',
-    '--size-element-md': '40px',
-    '--size-element-lg': '48px',
-    '--text-heading-1-size': '1.75rem', '--text-heading-1-leading': '1.2857', // 28/36 Headline medium
-    '--text-heading-2-size': '1.5rem', '--text-heading-2-leading': '1.3333', // 24/32 Headline small
-    '--text-heading-3-size': '1.375rem', '--text-heading-3-leading': '1.2727', // 22/28 Title large
-    '--text-heading-4-size': '1rem', '--text-heading-4-leading': '1.5', // 16/24 Title medium
-    '--text-heading-5-size': '0.875rem', '--text-heading-5-leading': '1.4286', // 14/20 Title small
-    '--text-heading-6-size': '0.75rem', '--text-heading-6-leading': '1.3333', // 12/16 Label medium
-    '--text-large-size': '1.375rem', '--text-large-leading': '1.2727', // 22/28 Title large
-    '--text-body-size': '1rem', '--text-body-leading': '1.5', // 16/24 Body large
-    '--text-label-size': '0.875rem', '--text-label-leading': '1.4286', // 14/20 Label large (button and tab words)
-    '--text-supporting-size': '0.875rem', '--text-supporting-leading': '1.4286', // 14/20 Body medium
-    '--text-code-size': '1rem', '--text-code-leading': '1.5', // 16/24 Body large
-  },
+/** Neutral on iOS: the heights above, Button's own md height (`size.buttonMd`) and the theme's touch type. */
+const NEUTRAL_IOS = {
+  when: {platform: 'ios'},
+  text: 'touch',
+  tokens: {...NEUTRAL_ELEMENTS, '--size-button-md': 'calc(103px / 3)'},
 };
+
+/** Neutral on Android: the heights above and the theme's touch type. */
+const NEUTRAL_ANDROID = {when: {platform: 'android'}, text: 'touch', tokens: NEUTRAL_ELEMENTS};
 
 /** The platform rules per theme, by generated name, in emit order. Other published themes keep core's sizes and type on phones. */
 export const PLATFORM_RULES = {
@@ -65,11 +45,37 @@ export const PLATFORM_RULES = {
 };
 
 /**
+ * The theme's touch type as custom properties: every role in TOUCH_TEXT_ROLES, size and line height, as the theme's
+ * coarse-pointer rules (no platform; later rules win) set it, with the `var()` references those rules define resolved to
+ * their values, so the result reads the same wherever it is applied. Fails when the theme has no coarse-pointer rule or
+ * that rule leaves a role out.
+ */
+export function touchTextTokens(themeName, rules) {
+  const touch = rules.filter(rule => rule.when?.pointer === 'coarse' && rule.when?.platform === undefined);
+  if (!touch.length) throw new Error(`${themeName}: a platform rule takes the theme's touch type, but the theme declares no coarse-pointer rule`);
+  const defined = Object.assign({}, ...touch.map(rule => rule.tokens ?? {}));
+  const tokens = {};
+  for (const role of TOUCH_TEXT_ROLES) {
+    for (const part of ['size', 'leading']) {
+      const name = `--text-${role}-${part}`;
+      if (defined[name] === undefined) throw new Error(`${themeName}: the theme's coarse-pointer rule sets no ${name}`);
+      tokens[name] = substituteVars(defined[name], defined, {keepUnresolved: true});
+    }
+  }
+  return tokens;
+}
+
+/**
  * A theme's adaptation rules in apply order: the theme's own (`definition.__adaptationRules`, core's compiled form),
- * then the platform rules above for every platform the theme does not already declare a rule for.
+ * then the platform rules above for every platform the theme does not already declare a rule for. A listed rule with
+ * `text: 'touch'` comes back with the theme's touch type (touchTextTokens) added to its tokens.
  */
 export function themeRules(themeName, definition) {
   const own = definition?.__adaptationRules ?? [];
   const declared = new Set(own.map(rule => rule.when?.platform).filter(platform => platform !== undefined));
-  return [...own, ...(PLATFORM_RULES[themeName] ?? []).filter(rule => !declared.has(rule.when.platform))];
+  const listed = (PLATFORM_RULES[themeName] ?? []).filter(rule => !declared.has(rule.when.platform));
+  return [
+    ...own,
+    ...listed.map(({text, ...rule}) => (text === 'touch' ? {...rule, tokens: {...touchTextTokens(themeName, own), ...rule.tokens}} : rule)),
+  ];
 }

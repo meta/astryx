@@ -348,7 +348,7 @@ export function headerPropsFromOptions(
   return {
     ...(options.headerLargeTitleEnabled !== undefined
       ? {
-          variant: options.headerLargeTitleEnabled
+          titleDisplayMode: options.headerLargeTitleEnabled
             ? ('large' as const)
             : ('inline' as const),
         }

@@ -22,11 +22,11 @@ import Foundation
 import PackageDescription
 
 // BEGIN GENERATED (from platform/declarations/ and the folders)
-/// The shipped capabilities (declarations/<capability>.json without `status: "reserved"`): a target and a product each.
-let capabilities: [String] = ["camera", "controls", "media", "microphone", "navigation", "pdf", "photos", "web"]
-/// Core's folders holding headers (platform/ios outside the capabilities' folders and the XCTest sources', platform/common/cpp): the
+/// The opt-in capabilities (declarations/<capability>.json without `status: "reserved"` or `"core"`): a target and a product each.
+let capabilities: [String] = ["camera", "media", "microphone", "pdf", "photos", "web"]
+/// Core's folders holding headers (platform/ios outside the opt-in capabilities' folders and the XCTest sources', platform/common/cpp): the
 /// sources import each other by bare name, which CocoaPods resolves through header maps and SwiftPM through these search paths.
-let coreHeaderSearchPaths: [String] = ["common/cpp/AstryxControls", "common/cpp/AstryxMotion", "common/cpp/AstryxNavigation", "common/cpp/AstryxSafeArea", "ios", "ios/accessibilitySettings", "ios/actionSheet", "ios/app", "ios/appearance", "ios/clipboard", "ios/dragdrop", "ios/filePicker", "ios/files", "ios/haptics", "ios/icons", "ios/imageMarkup", "ios/images", "ios/keyboard", "ios/material", "ios/menu", "ios/modal", "ios/network", "ios/permissions", "ios/presentation", "ios/safeArea", "ios/scrollView", "ios/seam", "ios/selectableText", "ios/storage", "ios/symbols", "ios/testing", "ios/vector"]
+let coreHeaderSearchPaths: [String] = ["common/cpp/AstryxControls", "common/cpp/AstryxMotion", "common/cpp/AstryxNavigation", "common/cpp/AstryxSafeArea", "ios", "ios/accessibilitySettings", "ios/actionSheet", "ios/app", "ios/appearance", "ios/clipboard", "ios/controls", "ios/dragdrop", "ios/filePicker", "ios/files", "ios/haptics", "ios/icons", "ios/imageMarkup", "ios/images", "ios/keyboard", "ios/material", "ios/menu", "ios/modal", "ios/navigation", "ios/network", "ios/permissions", "ios/presentation", "ios/safeArea", "ios/scrollView", "ios/seam", "ios/selectableText", "ios/storage", "ios/symbols", "ios/testing", "ios/vector"]
 /// Core's frameworks (declarations/core.json, the podspec's Core subspec).
 let coreFrameworks: [String] = ["AVFoundation", "ImageIO", "PhotosUI", "UniformTypeIdentifiers", "Security", "Accessibility"]
 /// Each capability's frameworks (declarations/<capability>.json `ios.frameworks`; none for a capability absent here).
@@ -35,14 +35,14 @@ let capabilityFrameworks: [String: [String]] = ["camera": ["AVFoundation", "Imag
 let capabilityPrivacyManifests: [String] = ["pdf"]
 /// The shared C++ folders (platform/common/cpp/…, compiled into Core) whose headers a capability's sources import by bare name:
 /// its target's header search paths (relative to platform/), as the podspec's header map resolves them.
-let capabilityCommonHeaderSearchPaths: [String: [String]] = ["controls": ["common/cpp/AstryxControls", "common/cpp/AstryxMotion"], "navigation": ["common/cpp/AstryxNavigation"]]
+let capabilityCommonHeaderSearchPaths: [String: [String]] = [:]
 /// Swift sources, relative to platform/ (core) or to the capability's folder: each set is a target of its own, left out of the
 /// Objective-C++ target beside it (SwiftPM compiles one language per target; the Objective-C side reaches these classes by name).
-let coreSwiftSources: [String] = ["ios/filePicker/AstryxFilePickerPresenter.swift", "ios/imageMarkup/AstryxImageMarkupPresenter.swift"]
-let capabilitySwiftSources: [String: [String]] = ["controls": ["AstryxDatePickerView.swift"]]
+let coreSwiftSources: [String] = ["ios/controls/AstryxDatePickerView.swift", "ios/filePicker/AstryxFilePickerPresenter.swift", "ios/imageMarkup/AstryxImageMarkupPresenter.swift"]
+let capabilitySwiftSources: [String: [String]] = [:]
 /// Test folders (relative to platform/, or to the capability's folder), left out of the shipped targets.
-let coreTestFolders: [String] = ["common/cpp/AstryxControls/tests", "common/cpp/AstryxMotion/tests", "common/cpp/AstryxSafeArea/tests", "ios/HostedTests", "ios/Tests"]
-let capabilityTestFolders: [String: [String]] = ["camera": ["tests"], "controls": ["tests"], "media": ["tests"], "microphone": ["tests"], "navigation": ["tests"], "pdf": ["tests"], "photos": ["tests"], "web": ["tests"]]
+let coreTestFolders: [String] = ["common/cpp/AstryxControls/tests", "common/cpp/AstryxMotion/tests", "common/cpp/AstryxSafeArea/tests", "ios/HostedTests", "ios/Tests", "ios/controls/tests", "ios/navigation/tests"]
+let capabilityTestFolders: [String: [String]] = ["camera": ["tests"], "media": ["tests"], "microphone": ["tests"], "pdf": ["tests"], "photos": ["tests"], "web": ["tests"]]
 // END GENERATED
 
 /// The capability's target and product name: `AstryxPlatform/Camera` in the podspec is `AstryxPlatform-Camera` here.
@@ -140,25 +140,16 @@ for capability in capabilities {
 }
 
 // The XCTests of the podspec's test spec (`Tests`): core's security-critical pure functions and the Swift bridge
-// (platform/ios/Tests, which also exercises the controls capability's Swift class), the Preview capability's policy
-// (platform/ios/preview/tests). Not part of an app build; run from Xcode against an iOS simulator. In this repository
-// only: the npm tarball ships no test folder.
-if existing(["ios/Tests", "ios/preview/tests"], under: "platform").count == 2 {
-    let testHeaderSearchPaths = { (depth: String) in coreHeaderSearchPaths.map { CXXSetting.headerSearchPath(depth + $0) } }
-    let controlsTargets: [Target.Dependency] = [.target(name: capabilityTarget("controls"))] + (capabilitySwiftSources["controls"] == nil ? [] : [.target(name: "\(capabilityTarget("controls"))-Swift")])
+// (platform/ios/Tests, which also exercises core's controls Swift class). Not part of an app build; run from
+// Xcode against an iOS simulator. In this repository only: the npm tarball ships no test folder.
+let testHeaderSearchPaths = { (depth: String) in coreHeaderSearchPaths.map { CXXSetting.headerSearchPath(depth + $0) } }
+if existing(["ios/Tests"], under: "platform").count == 1 {
     targets.append(
         .testTarget(
             name: "AstryxPlatformTests",
-            dependencies: ["AstryxPlatform"] + (coreSwiftSources.isEmpty ? [] : ["AstryxPlatform-Swift"]) + controlsTargets + react,
+            dependencies: ["AstryxPlatform"] + (coreSwiftSources.isEmpty ? [] : ["AstryxPlatform-Swift"]) + react,
             path: "platform/ios/Tests",
-            cxxSettings: configurationDefines + testHeaderSearchPaths("../../") + [.headerSearchPath("../controls")]
-        ))
-    targets.append(
-        .testTarget(
-            name: "AstryxPlatform-PreviewTests",
-            dependencies: ["AstryxPlatform", "AstryxPlatform-Preview"] + react,
-            path: "platform/ios/preview/tests",
-            cxxSettings: configurationDefines + testHeaderSearchPaths("../../../") + [.headerSearchPath("..")]
+            cxxSettings: configurationDefines + testHeaderSearchPaths("../../")
         ))
 }
 

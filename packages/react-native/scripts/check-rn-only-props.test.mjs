@@ -9,8 +9,8 @@ import path from 'node:path';
 import {test} from 'node:test';
 import {checkRnOnlyProps, differsFromWeb, HAS_PAGES, isReactNativeOnly, pageFindings, PAGES_DIR} from './check-rn-only-props.mjs';
 
-// The checkout's own pages come from the doc app; a checkout of the package alone has none.
-const NO_PAGES = !HAS_PAGES && 'no doc app in this checkout: the doc pages are generated there';
+// The checkout's own pages come from the example app; a checkout of the package alone has none.
+const NO_PAGES = !HAS_PAGES && 'no example app in this checkout: the doc pages are generated there';
 
 const prop = (name, extra = {}) => ({name, contractDescription: 'Does a thing.', platforms: ['ios', 'android'], platformView: false, kind: 'web', divergesFromUpstream: null, ...extra});
 const rnOnly = (name, extra = {}) => prop(name, {kind: 'reactNativeOnly', ...extra});

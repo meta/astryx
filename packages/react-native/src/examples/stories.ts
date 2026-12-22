@@ -12,7 +12,7 @@ import type {
  * through `example` — the story as an example the renderers already draw (its label as the title, its props over the
  * base example's, its own render or the base example's). `id` is unique in the file; tools address it as
  * `<Component>/<id>`. Grid crossings (`ComponentExamples.grid`) need the contract's closed values and are added by the
- * doc app (`storiesOf` in the doc app's example host).
+ * example app (`storiesOf` in the example app's example host).
  */
 export interface StoryEntry<P = unknown> {
   id: string;

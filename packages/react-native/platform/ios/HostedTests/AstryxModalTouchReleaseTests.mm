@@ -267,7 +267,7 @@ static const CGPoint kRowPoint = {102, 471};
 
 - (void)testAWindowReopenedBeforeItsWaitingCloseRanTakesItsTouches
 {
-  // Review dc2682a0: closed while a sheet above leaves (its touches let through), shown again before the chain settles.
+  // Closed while a sheet above leaves (its touches let through), shown again before the chain settles.
   // Whatever UIKit then does with the waiting close, the window that ends up on screen takes the tap, never the page
   // under a visible sheet, and nothing is left over.
   RCTModalHostViewComponentView *host = [self shownHost:AstryxModalHostView.class];

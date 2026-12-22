@@ -4,7 +4,7 @@
 // first render already has real numbers — no zero-inset first frame that jumps when its first onInsetsChange arrives.
 // Absent when there is no key window yet.
 //
-// The answer is LIVE, not a launch-time snapshot: a provider mounted after a rotation, in a sheet or in a Preview project
+// The answer is LIVE, not a launch-time snapshot: a provider mounted after a rotation, in a sheet or in a namespaced runtime
 // must start from today's numbers. One process-wide record (`gMetrics`) is kept current on the main queue — by every
 // AstryxSafeAreaProviderView when it measures (AstryxSafeAreaRecordWindow), and by this module on key-window,
 // orientation and activation changes — and getConstants returns it from any thread under a lock, without a main-queue

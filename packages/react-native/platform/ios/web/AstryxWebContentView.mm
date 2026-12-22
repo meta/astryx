@@ -12,8 +12,8 @@
 //   (onWebContentHeight). The postMessage command calls the bootstrap's `__astryxDeliver` with a JSON string literal.
 // - Navigation (WKNavigationDelegate): a main-frame navigation a person starts (link, form) to an origin that is not
 //   allowed, any non-web scheme, and any target="_blank" link open outside the view (onWebOpenExternal); the rest load
-//   in place. In the app's runtime: UIApplication openURL. In a Preview project's runtime: the project's Linking gate
-//   (the Preview package's link handler, registered with AstryxPlatformRegistry) — http(s), mailto, tel, sms, each after the person confirms; any
+//   in place. In the app's runtime: UIApplication openURL. In a namespaced runtime: the project's Linking gate
+//   (the embedder's link handler, registered with AstryxPlatformRegistry) — http(s), mailto, tel, sms, each after the person confirms; any
 //   other scheme (another app's, this app's own deep links) is dropped, and onWebOpenExternal fires only for a link
 //   that opened.
 // - External links (version 3): `externalNavigation` `report` or `block` keeps every link the view would open outside
@@ -30,10 +30,10 @@
 //   checked by the platform's one cookie rule, network/AstryxCookieRules.h);
 //   `pinnedOrigin`/`pinnedPathPrefix` cancel any main-frame navigation outside them (links, scripts, redirects,
 //   history) and send it to onWebNavigationBlocked; the page itself must be under the pin.
-// - Client certificates (the registered client certificate provider; none: no certificate): a Preview project's view
+// - Client certificates (the registered client certificate provider; none: no certificate): a namespaced runtime's view
 //   answers with its certificate for the challenged host; the app's own view (the app runtime presents certificates, no
-//   live project host) only when the protection space is its pinned origin (Android's do the same, without the
-//   Preview-host guard). The open package's app runtime presents none.
+//   live embedder) only when the protection space is its pinned origin (Android's do the same, without the
+//   Project-host guard). The open package's app runtime presents none.
 // - Hardening (AstryxWebHardening.mm, src/web/hardening.ts): WebKit's peer connection (WebRTC), media device and DNS
 //   prefetching switches off where this WebKit has them and the app opted in, and a document-start script in every frame that removes
 //   RTCPeerConnection and its family and turns DNS prefetching off; media capture permission is always denied and media
@@ -42,10 +42,10 @@
 //   `__astryxApply`, the root's CSS color-scheme; `textScale` sets -webkit-text-size-adjust (WebKit does not follow
 //   Dynamic Type on its own).
 // - Progress from estimatedProgress (KVO); load start, finish and failure (cancellations excluded) as events.
-// - Data store per runtime: a web view a Preview project's runtime mounted uses the project's own persistent
+// - Data store per runtime: a web view a namespaced runtime mounted uses the project's own persistent
 //   WKWebsiteDataStore (iOS 17+: dataStoreForIdentifier with AstryxWebsiteDataStoreIdentifier; earlier: a
 //   non-persistent store), so cookies, local storage and caches never mix with the app's or another project's. The
-//   runtime is found from its component view registry (the Preview package's namespaceForView resolver), not the view hierarchy,
+//   runtime is found from its component view registry (the embedder's namespaceForView resolver), not the view hierarchy,
 //   so a web view in a Modal or a presented sheet counts too. The WKWebView is created in the first props update, once
 //   that is known, and before anything loads; a recycled view whose runtime differs gets a new one.
 // - Revision 4 (W2): `sessionId` applies a session registered with AstryxWebSessions (its cookies, ephemeral store and
@@ -80,11 +80,11 @@
 // - Revision 10 (link menu; src/web/linkMenu.ts has the rules, AstryxWebLinkMenu reads them): `linkMenu` is the app's
 //   actions as JSON. Link previews are on in every view (with them off WebKit's long-press highlight keeps UIKit's back
 //   swipes from following the finger; docs/architecture/web-link-menu.md), so WebKit asks contextMenuConfigurationForElement
-//   for every long-pressed link or image. While `linkMenu` holds a well-formed action (and the view is not a Preview
-//   project's by the shared fail-closed rule AstryxViewBelongsToProject, read at every long press), it answers a menu of
+//   for every long-pressed link or image. While `linkMenu` holds a well-formed action (and the view is not a namespaced
+//   runtime's by the shared fail-closed rule AstryxViewBelongsToProject, read at every long press), it answers a menu of
 //   the actions fitting the long-pressed link (http, https, mailto, tel, sms only), titled with the link or untitled, with
 //   no preview provider: nothing loads the link's page. A chosen action sends onWebLinkMenuAction (`id`, `href`); a commit
-//   on the lifted link opens nothing. Every other element (no link menu, a Preview project's view, a link no action fits,
+//   on the lifted link opens nothing. Every other element (no link menu, a namespaced runtime's view, a link no action fits,
 //   an image) gets a configuration with an empty menu and no preview — never nil (WebKit's default menu and a live
 //   preview) and never a configuration without an action provider (WebKit's suggested image actions). A long press on
 //   text selects it.
@@ -112,7 +112,7 @@
 #import <WebKit/WebKit.h>
 #import <os/log.h>
 
-/** The Preview project namespace this view belongs to (the Preview package's resolver in core's registry), or nil. */
+/** The runtime namespace this view belongs to (the namespace resolver in core's registry), or nil. */
 static NSString *_Nullable AstryxProjectNamespaceOfView(UIView *view)
 {
   AstryxNamespaceForView resolve = AstryxPlatformRegistry.shared.namespaceForView;
@@ -171,28 +171,22 @@ static NSString *_Nullable OriginOf(NSURL *_Nullable url);
 @interface AstryxWebContentView () <WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler>
 @end
 
-/** The runtime namespace this view belongs to (a Preview project's), from the Preview package's resolver; nil = the app. */
+/** The runtime namespace this view belongs to (a namespaced runtime's), from the namespace resolver; nil = the app. */
 static NSString *_Nullable AstryxWebViewNamespace(UIView *view)
 {
   AstryxNamespaceForView resolve = AstryxPlatformRegistry.shared.namespaceForView;
   return resolve != nil ? resolve(view) : nil;
 }
 
-/** Whether a project host is alive in this process (the Preview package's answer; no Preview package, none). Main thread. */
-static BOOL AstryxWebViewPreviewHostsLive(void)
-{
-  AstryxPreviewHostsLiveCheck live = AstryxPlatformRegistry.shared.previewHostsLive;
-  return live != nil && live();
-}
 
 /**
- * Whose client certificate a web view presents: its Preview project's namespace; else `app` only when the app declared the
- * app runtime's certificate and no project host is alive (the standalone app); else none (the host app's own web views).
+ * Whose client certificate a web view presents: its namespaced runtime's namespace; else `app` only when the app declared the
+ * app runtime's certificate and no embedder is alive (the standalone app); else none (the app's own web views).
  */
-static NSString *_Nullable AstryxWebViewIdentityNamespace(NSString *_Nullable projectNamespace, BOOL appRuntimeIdentity, BOOL previewHostsLive)
+static NSString *_Nullable AstryxWebViewIdentityNamespace(NSString *_Nullable projectNamespace, BOOL appRuntimeIdentity, BOOL embeddersLive)
 {
   if (projectNamespace != nil) return projectNamespace;
-  if (appRuntimeIdentity && !previewHostsLive) return @"app";
+  if (appRuntimeIdentity && !embeddersLive) return @"app";
   return nil;
 }
 
@@ -681,7 +675,7 @@ static NSString *_Nullable OriginOf(NSURL *_Nullable url)
   BOOL badAgent = agent.length > 0 && !AstryxUserAgentText(agent);
   _applicationName = badName ? nil : (appName.length > 0 ? appName : nil);
   _customUserAgent = badAgent ? nil : (agent.length > 0 ? agent : nil);
-  // Revision 10: the link menu. A Preview project's view never offers it (the security review has not admitted projects);
+  // Revision 10: the link menu. A namespaced runtime's view never offers it (the security review has not admitted projects);
   // at props time a view may not be in its window yet, so the project test runs where the menu is used
   // (contextMenuConfigurationForElement), failing closed (AstryxViewBelongsToProject).
   NSString *linkMenuSource = _pLinkMenu ?: @"";
@@ -818,10 +812,10 @@ static NSString *_Nullable OriginOf(NSURL *_Nullable url)
       [made addObject:made1];
     }
   }
-  // W2b: `web-view` is in the Preview baseline; under the app's `block` override a project's page never loads.
+  // W2b: `web-view` is in the project baseline; under the app's `block` override a project's page never loads.
   NSString *projectNamespace = AstryxProjectNamespaceOfView(self.registryView);
   if (projectNamespace != nil && AstryxCapabilityBlocked(@"web-view", projectNamespace)) {
-    [self reportError:url.length > 0 ? url : base reason:"not-allowed" message:@"Web views are not allowed for this Preview project."];
+    [self reportError:url.length > 0 ? url : base reason:"not-allowed" message:@"Web views are not allowed for this runtime."];
     return;
   }
   __weak __typeof(self) weakSelf = self;
@@ -877,7 +871,7 @@ static NSString *_Nullable OriginOf(NSURL *_Nullable url)
   }
   NSString *projectNamespace = AstryxProjectNamespaceOfView(self.registryView);
   if (projectNamespace != nil && AstryxCapabilityBlocked(@"web-view", projectNamespace)) {
-    [self reportError:pageText reason:"not-allowed" message:@"Web views are not allowed for this Preview project."];
+    [self reportError:pageText reason:"not-allowed" message:@"Web views are not allowed for this runtime."];
     return;
   }
   _homeOrigin = origin;
@@ -1067,14 +1061,14 @@ static NSString *_Nullable OriginOfSecurityOrigin(WKSecurityOrigin *origin)
   if ([_externalNavigation isEqualToString:@"block"]) return;
   NSString *ns = AstryxWebViewNamespace(self.registryView) ?: _dataNamespace;
   if (ns != nil) {
-    // A Preview project's page: the project's Linking gate (scheme allow-list, then the person confirms); anything else
+    // A namespaced runtime's page: the project's Linking gate (scheme allow-list, then the person confirms); anything else
     // is dropped. onWebOpenExternal only for a link that opened.
     __weak AstryxWebContentView *weakSelf = self;
     NSString *absolute = url.absoluteString ?: @"";
     NSString *scheme = url.scheme.lowercaseString ?: @"";
     AstryxExternalLinkHandler openLink = AstryxPlatformRegistry.shared.externalLinkHandler;
     if (openLink == nil) {
-      // No Preview package to run the project's Linking gate (should not happen in a project runtime): fail closed.
+      // No embedder package to run the project's Linking gate (should not happen in a project runtime): fail closed.
       os_log_info(AstryxWebLog(), "project link dropped: no link handler");
       return;
     }
@@ -1204,8 +1198,8 @@ static UIContextMenuConfiguration *AstryxInertContextMenu(void)
  * actions of `linkMenu` that fit it (AstryxWebLinkMenu), in order, titled with the link or untitled; choosing one sends
  * onWebLinkMenuAction (`id`, `href`) and opens nothing. Never a preview: the configuration's preview provider is nil, so
  * UIKit lifts the link's own highlight and nothing loads the link's page (the Swift viewer's HostedViewerBody does the
- * same). Anything else — no link menu, a Preview project's view (AstryxViewBelongsToProject: the resolver, else a project
- * window, boundary or project host — fail closed), an element that is not a link (an image), a scheme
+ * same). Anything else — no link menu, a namespaced runtime's view (AstryxViewBelongsToProject: the resolver, else a project
+ * window, boundary or embedder — fail closed), an element that is not a link (an image), a scheme
  * outside the list, or a link no action fits — gets the inert configuration: no menu, no preview, nothing loaded.
  * Previews are on in every view (the creation path), so WebKit asks this for every long-pressed link or image.
  */
@@ -1268,10 +1262,10 @@ static UIContextMenuConfiguration *AstryxInertContextMenu(void)
 }
 
 /**
- * A server's TLS client-certificate request: in a Preview project's web view, the project's certificate for that host
+ * A server's TLS client-certificate request: in a namespaced runtime's web view, the project's certificate for that host
  * (read through core's AstryxPlatformRegistry client certificate provider; the same key and chain its fetch presents).
  * In the app's own runtime, the `app` certificate for that host — only when the app runtime presents certificates
- * (never in the open package) and no project host is alive in the process (so a project's web view whose
+ * (never in the open package) and no embedder is alive in the process (so a project's web view whose
  * runtime lookup missed never gets the app's certificate), and only for the view's pinned origin (`session.pin`):
  * WebKit asks for subresource and iframe loads too, so content the page names on another host the app has a
  * certificate for gets nothing; a view with no pin presents nothing. No provider: none. Otherwise none. Server trust and every
@@ -1283,7 +1277,8 @@ static UIContextMenuConfiguration *AstryxInertContextMenu(void)
 {
   // Revision 8: a bundle view presents no identity to anyone (its origin reaches no server; defence in depth).
   BOOL appPresents = NO;
-  NSString *ns = _bundleName != nil ? nil : AstryxWebViewIdentityNamespace(_dataNamespace, appPresents, AstryxWebViewPreviewHostsLive());
+  BOOL embeddersLive = NO;
+  NSString *ns = _bundleName != nil ? nil : AstryxWebViewIdentityNamespace(_dataNamespace, appPresents, embeddersLive);
   if (ns == nil || ![challenge.protectionSpace.authenticationMethod isEqualToString:NSURLAuthenticationMethodClientCertificate]) {
     completionHandler(NSURLSessionAuthChallengePerformDefaultHandling, nil);
     return;

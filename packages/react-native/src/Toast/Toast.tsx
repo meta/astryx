@@ -23,7 +23,7 @@
  *   the card's message element is named the same way (an element body gets a hidden leading type word) — core's viewport announces each toast; a toast is an event, not page content.
  */
 import React from 'react';
-import {Animated, View} from 'react-native';
+import {Animated, View, useAnimatedValue} from 'react-native';
 import type {GestureResponderEvent, LayoutChangeEvent} from 'react-native';
 import type {RNBaseProps} from '../contract/base';
 import {usePresence} from '../Dialog/internal/presence';
@@ -57,12 +57,14 @@ import {SPRING_REST_UNITLESS} from '../theme/springs';
 import {useSpring} from '../theme/useSpring';
 import {useAstryx} from '../theme/useAstryx';
 import {VisuallyHidden} from '../VisuallyHidden/VisuallyHidden';
-import {toastStore} from './internal/region';
+import {ToastBody, toastStore} from './internal/region';
 import {toastCanHandle, toastLeaves, toastOwns} from './internal/swipe';
 import {TOAST_CONTRACT, type ToastCoreProps} from './Toast.contract';
 import {TOAST_SWIPE, useToastStyles} from './Toast.styles';
 import {useInspectable} from '../platform/inspect/InspectProvider';
 import {inspectRefFor} from '../platform/inspect/registry';
+import {reportUnknownProps} from '../../platform/src/warnings';
+import {screenReaderElementProps} from '../internal/screenReaderElement';
 
 export type ToastProps = ToastCoreProps & RNBaseProps;
 
@@ -93,12 +95,16 @@ export function Toast({
   id,
   isHidden,
   backGesture,
+  ...unread
 }: ToastProps): React.JSX.Element | null {
   const inspectBase = {
     ...(id !== undefined ? {id} : null),
     ...(isHidden !== undefined ? {isHidden} : null),
   };
   useInspectable('Toast', inspectBase);
+  if (__DEV__) {
+    reportUnknownProps('Toast', unread);
+  }
   const styles = useToastStyles();
   const a = useAstryx();
   const strings = useStrings();
@@ -205,10 +211,10 @@ export function Toast({
     layer && (config.position === 'topEnd' || config.position === 'topStart')
       ? -1
       : 1;
-  const swipeX = React.useRef(new Animated.Value(0)).current;
-  const swipeY = React.useRef(new Animated.Value(0)).current;
-  const swipeProgress = React.useRef(new Animated.Value(0)).current;
-  const swipeFade = React.useRef(new Animated.Value(1)).current;
+  const swipeX = useAnimatedValue(0);
+  const swipeY = useAnimatedValue(0);
+  const swipeProgress = useAnimatedValue(0);
+  const swipeFade = useAnimatedValue(1);
   const size = React.useRef({width: 0, height: 0});
   // The drag, in page coordinates from the touch start (no PanResponder gesture state), with the velocity of the last
   // 100 ms (internal/velocity): a flick is how the finger left, not the drag's average.
@@ -592,10 +598,10 @@ export function Toast({
               style={styles.card.drag}
               {...(id !== undefined ? {testID: `${id}-drag`} : null)}>
               <MediaTheme mode={side}>
-                <View style={styles.card.body}>
+                <ToastBody>
                   {words !== undefined ? (
                     <View
-                      accessible
+                      {...screenReaderElementProps()}
                       accessibilityRole="text"
                       accessibilityLabel={spoken}
                       {...(id !== undefined
@@ -612,7 +618,7 @@ export function Toast({
                       {body}
                     </>
                   )}
-                </View>
+                </ToastBody>
                 <View style={styles.card.end}>
                   {endContent}
                   <IconButton
@@ -628,10 +634,10 @@ export function Toast({
             </NativeDrag>
           ) : (
             <MediaTheme mode={side}>
-              <View style={styles.card.body}>
+              <ToastBody>
                 {words !== undefined ? (
                   <View
-                    accessible
+                    {...screenReaderElementProps()}
                     accessibilityRole="text"
                     accessibilityLabel={spoken}
                     {...(id !== undefined ? {testID: `${id}-message`} : null)}>
@@ -646,7 +652,7 @@ export function Toast({
                     {body}
                   </>
                 )}
-              </View>
+              </ToastBody>
               <View style={styles.card.end}>
                 {endContent}
                 <IconButton

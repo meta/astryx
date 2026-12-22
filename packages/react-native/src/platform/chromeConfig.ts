@@ -178,7 +178,7 @@ interface SystemBarItemBase {
 /**
  * A bar item as the system bars take it: exactly the Astryx router's `BarItem` (its stack host contract,
  * `navigation/stack/options.ts`: headerLeftItems / headerRightItems / toolbarItems), mirrored here so the library root
- * stays router-free (L1b's contract, feat/natstack-l1b-chrome 6c775ebd). The library's drawn items (`BarButtonItem`) map onto it one to one: `onClick` → `onPress`,
+ * stays router-free. The library's drawn items (`BarButtonItem`) map onto it one to one: `onClick` → `onPress`,
  * `prominent` → `variant: 'prominent'`, `isSelected` / `isDisabled` → `selected` / `disabled`, a `'dot'` badge →
  * `badgeIndicator`, a spacer → `spacing` (a numeric width has no system form: a fixed space).
  */
@@ -229,8 +229,8 @@ function systemIcon(icon: IconName): {sf?: string; glyph: string} {
 /**
  * A DropdownMenu's options as a system menu: action rows with ids, sections and divider-separated runs as inline
  * sections, nested items as submenus; a choice calls the option's `onClick`. A row's id is the option's `id`, else its
- * position (`#` and its index, a nested option's indexes joined by `.`: the `#` keeps a positional id apart from an
- * app's own): pass `id` on options whose list reorders or filters, so a choice reaches the right one. The system menu
+ * position: `#` and its index, with a nested option's indexes joined by a dot. The `#` keeps a positional id apart from
+ * an app's own. Pass `id` on options whose list reorders or filters. The system menu
  * does not carry a section's `selection` (radio groups read as checkable rows), an `href` (a row with only a link
  * chooses nothing), a `glyph` (emoji) or `endContent`, or a row `layout`.
  */

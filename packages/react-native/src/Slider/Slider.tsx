@@ -66,6 +66,7 @@ import {useAstryxContextValue} from '../theme/internal/state';
 import {SliderPresentationContext} from './internal/presentation';
 import {isAndroid} from '../platform/constants';
 import {withInspectRef} from '../platform/inspect/registry';
+import {reportUnknownProps} from '../../platform/src/warnings';
 
 export type SliderProps = SliderCoreProps & RNBaseProps;
 
@@ -163,12 +164,16 @@ export function Slider({
   labelTooltip,
   id,
   isHidden,
+  ...unread
 }: SliderProps): React.JSX.Element {
   const inspectBase = {
     ...(id !== undefined ? {id} : null),
     ...(isHidden !== undefined ? {isHidden} : null),
   };
   useInspectable('Slider', inspectBase);
+  if (__DEV__) {
+    reportUnknownProps('Slider', unread);
+  }
   const a = useAstryx();
   const s = useSliderStyles();
   const strings = useStrings();

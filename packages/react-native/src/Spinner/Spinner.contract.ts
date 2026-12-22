@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // The component's contract: core's documentation (packages/core/src/Spinner/Spinner.doc.mjs) with this library's additions (./Spinner.additions.ts).
-// upstream commit 01b75141fcfb7a0e3c8dfa4dcc8c66b5eba38746 (core 0.7.17)
+// Written against core 0.7.17.
 // web-only, not offered here:
 //   aria-label (HTML attribute)
 //   xstyle (web styling input)

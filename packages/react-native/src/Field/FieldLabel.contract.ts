@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // The component's contract: core's documentation (packages/core/src/Field/FieldLabel.doc.mjs) with this library's additions (./FieldLabel.additions.ts).
-// upstream commit 01b75141fcfb7a0e3c8dfa4dcc8c66b5eba38746 (core 0.7.17)
+// Written against core 0.7.17.
 // web-only, not offered here:
 //   inputID (HTML label `for` association: an RN label cannot point at its control; the control points at the label (accessibilityLabelledBy = labelID))
 //   isGroupLabel (HTML element choice (label versus span); RN draws both with one Text element)

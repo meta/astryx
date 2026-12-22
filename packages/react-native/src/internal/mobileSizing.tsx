@@ -2,8 +2,9 @@
 
 /**
  * The bars' side of the theme's platform rules (docs/architecture/proposals/neutral-mobile-sizing.md). On iOS and
- * Android, Neutral's control heights and text roles follow the platform (the `{when: {platform}}` adaptations the theme
- * generator resolves from scripts/theme/platform-rules.mjs); the header and the tab bar keep the theme's shared phone
+ * Android, Neutral's control heights are sm/md/lg 28/36/44, Button's md is 34.333 on iOS (40 on Android), and its text
+ * roles take the theme's touch values at every width (the `{when: {platform}}` adaptations the theme generator resolves from
+ * scripts/theme/platform-rules.mjs); the header and the tab bar keep the theme's shared phone
  * values either way. The drawn AppHeader, the stack's search row and the tab bars' bottom accessories render inside
  * `CoreSizeScope`, so what a bar holds (its titles, an app's buttons and search field in it) draws at the theme's phone
  * sizes and type without the platform rule, at every width (a wide iPad's bars keep the phone values too).

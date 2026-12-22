@@ -127,7 +127,7 @@ internal object PublicApiSurface {
         |# `public` Kotlin declaration under android/src/*/java and every `public` top-level Java type, one per line as `<kind>
         |# <qualified name>  # why it is public`, sorted. PublicApiSurfaceTest fails when the sources and this list differ. Regenerate, keeping the reasons:
         |#   ./gradlew :astryxdesign_react-native:testDebugUnitTest --tests '*PublicApiSurfaceTest*' -PastryxWritePublicApi=true
-        |# A new line is API under the package's 0.x rule (it keeps working for one minor, with notice, before it goes), so it is reviewed as one.
+        |# A new line is public API, so it is reviewed as one (the package is in lab: its API may change in any release).
         |""".trimMargin()
     val body = declared.keys.sorted().joinToString("\n") { symbol ->
       val reason = previous[symbol].orEmpty()

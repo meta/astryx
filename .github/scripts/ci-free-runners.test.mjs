@@ -1,16 +1,18 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * @file Contract: every workflow job runs on a free GitHub-hosted runner.
+ * @file Contract: every workflow job runs on a standard GitHub-hosted runner.
  * @input Every workflow under .github/workflows
- * @output Each job's runner labels against the free standard set
+ * @output Each job's runner labels against the standard set
  * @position Node contract for the repository's Actions spend
  *
- * This repository is public, so GitHub's standard hosted runners cost nothing:
+ * GitHub's standard hosted runners cost less than its larger runners:
  * `ubuntu-latest` has the same four vCPUs and 16 GB as the paid
- * `4-core-ubuntu`, and `ubuntu-24.04-arm` has four vCPUs. Paid larger-runner
- * labels billed every minute and exhausted the yearly Actions budget, so a job
- * may use one only with a measured need recorded in PAID_ALLOWED below.
+ * `4-core-ubuntu`, and `ubuntu-24.04-arm` has four vCPUs. A short job on
+ * `ubuntu-latest` still costs about three times one on `ubuntu-slim`. Paid
+ * larger-runner labels billed every minute and exhausted the yearly Actions
+ * budget, so a job may use one only with a measured need recorded in
+ * PAID_ALLOWED below.
  */
 
 import fs from 'node:fs';
@@ -31,7 +33,7 @@ const workflows = fs
     yaml.parse(fs.readFileSync(path.join(dir, name), 'utf8')),
   ]);
 
-/** Standard hosted runners: free on a public repository. */
+/** Standard hosted runners: the set a job uses unless PAID_ALLOWED names it. */
 const FREE = STANDARD_RUNNERS;
 
 /**
@@ -144,20 +146,17 @@ describe('runner labels', () => {
     ).toEqual(['${{ matrix.os }}']);
   });
 
-  it.each(workflows)(
-    '%s runs every job on a free standard runner',
-    (name, wf) => {
-      for (const [id, job] of Object.entries(wf.jobs ?? {})) {
-        if (job.uses) continue; // a reusable workflow call names no runner
-        const key = `${name}/${id}`;
-        if (key in PAID_ALLOWED) continue;
-        if (name === 'ci.yml' && RELEASE_CHECK_JOBS.includes(id)) continue;
-        for (const label of labelsOf(job)) {
-          expect(FREE.has(label), `${key} runs on ${label}`).toBe(true);
-        }
+  it.each(workflows)('%s runs every job on a standard runner', (name, wf) => {
+    for (const [id, job] of Object.entries(wf.jobs ?? {})) {
+      if (job.uses) continue; // a reusable workflow call names no runner
+      const key = `${name}/${id}`;
+      if (key in PAID_ALLOWED) continue;
+      if (name === 'ci.yml' && RELEASE_CHECK_JOBS.includes(id)) continue;
+      for (const label of labelsOf(job)) {
+        expect(FREE.has(label), `${key} runs on ${label}`).toBe(true);
       }
-    },
-  );
+    }
+  });
 
   it('puts a release-check job on the paid pool only for a dispatched release gate, keeping its architecture', () => {
     const ci = Object.fromEntries(workflows)['ci.yml'];

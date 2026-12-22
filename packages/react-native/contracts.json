@@ -1187,6 +1187,27 @@
       "specHash": "sha256:9c8369e3ee0d072c761eb375640e2f4598a719e42438db8bf92d66827a0f57f4",
       "typesHash": "sha256:03a7ea9ac6eadb2a71d85278dc0a52726e43b029f4d1522575353e9ba2884c88"
     },
+    "view:AstryxInertView": {
+      "capability": "core",
+      "commands": [],
+      "events": [],
+      "host": false,
+      "kind": "view",
+      "name": "AstryxInertView",
+      "platforms": [
+        "android"
+      ],
+      "props": [
+        "inert"
+      ],
+      "revision": 1,
+      "revisions": {
+        "android": 1
+      },
+      "spec": "platform/src/specs/AstryxInertViewNativeComponent.ts",
+      "specHash": "sha256:d0afd5950aff8d6cb0e9b51d7bbc74359eb73b864ea95cf9c705cfe1417fbbef",
+      "typesHash": "sha256:411ba54039bbd752b5a2f91901e892f4fb2505d29494db953323c0fe400fafd2"
+    },
     "view:AstryxKeyboardDock": {
       "capability": "core",
       "commands": [],
@@ -1905,8 +1926,8 @@
         "ios": 1
       },
       "spec": "platform/src/specs/navigation/AstryxStackScreenNativeComponent.ts",
-      "specHash": "sha256:68fee6d1e8d0e0f7602202c5d651e70d2c3a394fb84b4425219cb21603bd976d",
-      "typesHash": "sha256:8d89e575b2f3d014c9e45265855e333625ff08c8e8debdccb8ca694a3c102420"
+      "specHash": "sha256:2ae772abba1e97308d4113569e74793c508234fba4d7862c9d04897b2c4e14f4",
+      "typesHash": "sha256:961040c419811c77be90111eea888c50f8ca8ef0637e32fd2d5354ba28c847e6"
     },
     "view:AstryxSwipeRow": {
       "capability": "controls",
@@ -2353,7 +2374,7 @@
   "normalizer": "platform/contracts/normalize.mjs",
   "package": {
     "name": "@astryxdesign/react-native",
-    "version": "0.7.25"
+    "version": "0.7.26"
   },
   "revisionEpoch": 1,
   "schemaVersion": 1

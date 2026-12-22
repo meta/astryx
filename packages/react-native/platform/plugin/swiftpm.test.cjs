@@ -3,7 +3,7 @@
 // The Swift Package Manager linker (plugin/swiftpm.js): the capability products it puts on the app target, that it is
 // idempotent and replacing (the set becomes the list), that it reuses React Native's package reference to the same
 // path, and that a bare project without React Native's SwiftPM marker is refused. The pbxproj toolkit is React Native's
-// (scripts/spm/spm-pbxproj), resolved from the doc app's node_modules. Run: node --test platform/plugin/.
+// (scripts/spm/spm-pbxproj), resolved from the example app's node_modules. Run: node --test platform/plugin/.
 'use strict';
 
 const test = require('node:test');
@@ -119,10 +119,10 @@ const body = (text, uuid) => {
 };
 
 test('links one product per capability, through a package reference to the autolinker path', {skip}, () => {
-  const out = applySwiftPackageProducts(PBXPROJ, ['camera', 'controls'], toolkit);
+  const out = applySwiftPackageProducts(PBXPROJ, ['camera', 'pdf'], toolkit);
   assert.match(section(out, 'XCLocalSwiftPackageReference'), new RegExp(`relativePath = ${PACKAGE_PATH};`));
   assert.equal((section(out, 'XCLocalSwiftPackageReference').match(/isa = XCLocalSwiftPackageReference/g) ?? []).length, 2, 'React Native\'s reference stays, one of ours is added');
-  for (const name of ['AstryxPlatform-Camera', 'AstryxPlatform-Controls']) {
+  for (const name of ['AstryxPlatform-Camera', 'AstryxPlatform-Pdf']) {
     assert.match(section(out, 'XCSwiftPackageProductDependency'), new RegExp(`productName = "${name}";`));
     assert.match(section(out, 'PBXBuildFile'), new RegExp(`/\\* ${name} in Frameworks \\*/ = \\{isa = PBXBuildFile; productRef = [0-9A-F]{24} /\\* ${name} \\*/; ?\\};`));
     assert.match(body(out, '13B07F861A680F5B00A75B9A'), new RegExp(`packageProductDependencies = \\([^)]*/\\* ${name} \\*/`), 'on the app target');
@@ -136,10 +136,10 @@ test('links one product per capability, through a package reference to the autol
 });
 
 test('is idempotent, and replacing: the set of this package\'s products becomes the list', {skip}, () => {
-  const once = applySwiftPackageProducts(PBXPROJ, ['camera', 'controls'], toolkit);
-  assert.equal(applySwiftPackageProducts(once, ['controls', 'camera'], toolkit), once, 'the same list again changes nothing');
+  const once = applySwiftPackageProducts(PBXPROJ, ['camera', 'pdf'], toolkit);
+  assert.equal(applySwiftPackageProducts(once, ['pdf', 'camera'], toolkit), once, 'the same list again changes nothing');
   const next = applySwiftPackageProducts(once, ['web'], toolkit);
-  assert.doesNotMatch(next, /AstryxPlatform-Camera|AstryxPlatform-Controls/, 'dropped capabilities leave every section and list');
+  assert.doesNotMatch(next, /AstryxPlatform-Camera|AstryxPlatform-Pdf/, 'dropped capabilities leave every section and list');
   assert.match(next, /productName = "AstryxPlatform-Web";/);
   assert.equal((next.match(/isa = XCLocalSwiftPackageReference/g) ?? []).length, 2, 'the package reference is kept');
   const none = applySwiftPackageProducts(next, [], toolkit);

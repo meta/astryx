@@ -328,7 +328,7 @@ static BOOL AstryxNoCommittedEntry(NSURL *directory)
   XCTAssertNotEqual(app, NSURLSession.sharedSession);
   XCTAssertTrue([app.configuration.URLCache isKindOfClass:AstryxGatedURLCache.class]);
   XCTAssertNotEqual(app.configuration.URLCache, NSURLCache.sharedURLCache);
-  NSURLCache *project = AstryxSessionConfigurationForNamespace(@"preview-0123456789abcdef").URLCache;
+  NSURLCache *project = AstryxSessionConfigurationForNamespace(@"ns-0123456789abcdef").URLCache;
   XCTAssertNotEqual(project, cache);
   XCTAssertNotEqual(project, NSURLCache.sharedURLCache);
   // A session the app makes itself: the shared cache, as iOS makes it.

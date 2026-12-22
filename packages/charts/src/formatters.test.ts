@@ -371,3 +371,248 @@ describe('fullNumber()', () => {
     expect(typeof typeOnly).toBe('function');
   });
 });
+
+// The ES2022 lib types lack `signDisplay: 'negative'` (ES2023).
+const negativeSignOnly = {
+  signDisplay: 'negative',
+} as unknown as Intl.NumberFormatOptions;
+
+function intlWithoutNegativeZero(
+  locale: Locale,
+  value: number,
+  options?: Intl.NumberFormatOptions,
+): string {
+  return new Intl.NumberFormat(locale, {
+    ...options,
+    ...negativeSignOnly,
+  }).format(value);
+}
+
+const compactOptions = {notation: 'compact', maximumFractionDigits: 1} as const;
+const percentOptions = {style: 'percent', maximumFractionDigits: 1} as const;
+
+describe('a value that reads as zero', () => {
+  it.each([
+    ['compactNumber', -0.04, '0', '-0.1'],
+    ['percent', -0.00004, '0%', '-0.1%'],
+    ['fullNumber()', -0.0004, '0', '-0.001'],
+  ] as const)(
+    '%s writes %d as %s and keeps the sign once a digit shows',
+    (name, roundsToZero, zeroText, signedText) => {
+      const format = {
+        compactNumber: (v: number) => compactNumber(v, 'en-US'),
+        percent: (v: number) => percent(v, 'en-US'),
+        'fullNumber()': (v: number) => fullNumber()(v, 'en-US'),
+      }[name];
+      const nearestSigned = {
+        compactNumber: -0.05,
+        percent: -0.0005,
+        'fullNumber()': -0.0005,
+      }[name];
+      expect(format(roundsToZero)).toBe(zeroText);
+      expect(format(-0)).toBe(zeroText);
+      expect(format(nearestSigned)).toBe(signedText);
+      expect(format(0)).toBe(zeroText);
+    },
+  );
+
+  it.each(['en-US', 'de-DE', 'ar-EG'] as const)(
+    'matches Intl signDisplay negative in %s',
+    locale => {
+      for (const value of [-0, -0.0004, -0.04, -0.05, -1234.5, 0, 1234.5]) {
+        expect(compactNumber(value, locale)).toBe(
+          intlWithoutNegativeZero(locale, value, compactOptions),
+        );
+        expect(percent(value / 100, locale)).toBe(
+          intlWithoutNegativeZero(locale, value / 100, percentOptions),
+        );
+        expect(fullNumber()(value, locale)).toBe(
+          intlWithoutNegativeZero(locale, value),
+        );
+        expect(fullNumber({minimumFractionDigits: 2})(value, locale)).toBe(
+          intlWithoutNegativeZero(locale, value, {minimumFractionDigits: 2}),
+        );
+      }
+      expect(compactNumber(-0.04, locale)).not.toMatch(/[-\u2212]/);
+      expect(fullNumber()(-0.0004, locale)).not.toMatch(/[-\u2212]/);
+    },
+  );
+
+  it('keeps the minimum fraction digits of fullNumber()', () => {
+    const format = fullNumber({minimumFractionDigits: 2});
+    expect(format(-0.0004, 'en-US')).toBe('0.00');
+    expect(format(-0.0005, 'en-US')).toBe('-0.001');
+  });
+
+  it('puts no sign before the currency symbol', () => {
+    expect(currency('$', 'en-US')(-0.0001)).toBe('$0');
+    expect(currency('$')(-0.0001, 'en-US')).toBe('$0');
+    expect(currency('$', 'en-US')(-0)).toBe('$0');
+    expect(currency('€', 'de-DE')(-0.0004)).toBe(
+      `€${new Intl.NumberFormat('de-DE').format(0)}`,
+    );
+    expect(currency('$', 'ar-EG')(-0.0001)).toBe(
+      `$${new Intl.NumberFormat('ar-EG').format(0)}`,
+    );
+    expect(currency('$', 'en-US')(-0.001)).toBe('-$0.001');
+    expect(currency('$', 'en-US')(-0.0005)).toBe('-$0.001');
+    expect(currency('$', 'en-US')(0)).toBe('$0');
+    expect(currency('$', 'en-US')(-6200)).toBe(
+      `-$${compactIntl('en-US', 6200)}`,
+    );
+  });
+});
+
+describe('currency() with compact: false', () => {
+  it('writes the full amount after the symbol with en-US grouping', () => {
+    const format = currency('$', {compact: false});
+    expect(format(1234567, 'en-US')).toBe('$1,234,567');
+    expect(format(1234.5, 'en-US')).toBe('$1,234.5');
+    expect(format(-1234.5, 'en-US')).toBe('-$1,234.5');
+    expect(format(999.9996, 'en-US')).toBe('$1,000');
+    expect(format(12.5, 'en-US')).toBe('$12.5');
+    expect(format(-0.0001, 'en-US')).toBe('$0');
+    expect(format(0, 'en-US')).toBe('$0');
+  });
+
+  it.each(['de-DE', 'fr-FR'] as const)(
+    'writes the amount as fullNumber() writes it in %s',
+    locale => {
+      const format = currency('€', {compact: false});
+      for (const value of [1234567, 1234.5678, 0.5]) {
+        expect(format(value, locale)).toBe(`€${fullIntl(locale, value)}`);
+        expect(format(-value, locale)).toBe(`-€${fullIntl(locale, value)}`);
+      }
+    },
+  );
+
+  it.each([
+    [{minimumFractionDigits: 2}, 1234.5, '$1,234.50'],
+    [{minimumFractionDigits: 2}, 1234.5678, '$1,234.568'],
+    [{maximumFractionDigits: 0}, 1234.5678, '$1,235'],
+    [
+      {minimumFractionDigits: 2, maximumFractionDigits: 2},
+      1234567,
+      '$1,234,567.00',
+    ],
+  ] as const)(
+    'rounds the amount with %o: %d reads %s',
+    (options, value, text) => {
+      const format = currency('$', {compact: false, ...options});
+      expect(format(value, 'en-US')).toBe(text);
+      expect(format(value, 'en-US')).toBe(
+        `$${fullIntl('en-US', value, options)}`,
+      );
+    },
+  );
+
+  it.each([
+    {minimumFractionDigits: 3, maximumFractionDigits: 1},
+    {maximumFractionDigits: 101},
+    {minimumFractionDigits: -1},
+  ])('rejects %o at the factory call', options => {
+    expect(() => currency('$', {compact: false, ...options})).toThrow(
+      RangeError,
+    );
+  });
+
+  it('keeps the compact default without the option', () => {
+    const compact = `$${compactIntl('en-US', 1234567)}`;
+    expect(compact).toBe('$1.2M');
+    expect(currency('$')(1234567, 'en-US')).toBe(compact);
+    expect(currency('$', {})(1234567, 'en-US')).toBe(compact);
+    expect(currency('$', {compact: true})(1234567, 'en-US')).toBe(compact);
+    expect(currency('$', 'en-US')(1234567)).toBe(compact);
+    expect(currency('$', {compact: true})(12.5, 'en-US')).toBe('$12.5');
+  });
+
+  it('defers empty values and passes other values through', () => {
+    const format = currency('$', {compact: false});
+    expect(format(null, 'en-US')).toBeUndefined();
+    expect(format(undefined, 'en-US')).toBeUndefined();
+    expect(format(Number.NaN, 'en-US')).toBe('NaN');
+    expect(format('n/a', 'en-US')).toBe('n/a');
+    expect(format('1234567', 'en-US')).toBe('$1,234,567');
+  });
+
+  it('types the options', () => {
+    expectTypeOf(currency('$', {compact: false})).toExtend<ChartValueFormat>();
+    expectTypeOf(
+      currency('$', {compact: false})(1, 'en'),
+    ).toEqualTypeOf<string>();
+    const wide = true as boolean;
+    expectTypeOf(currency('$', {compact: wide})).toExtend<ChartValueFormat>();
+    // Never called: these lines only check types.
+    const typeOnly = () => {
+      // @ts-expect-error fraction digits apply only to the full amount
+      currency('$', {minimumFractionDigits: 2});
+      // @ts-expect-error fraction digits apply only to the full amount
+      currency('$', {compact: true, maximumFractionDigits: 0});
+      // @ts-expect-error fraction digits apply only to the full amount
+      currency('$', {compact: wide, minimumFractionDigits: 2});
+      const prebuilt = {compact: true as const, minimumFractionDigits: 2};
+      // @ts-expect-error fraction digits apply only to the full amount
+      currency('$', prebuilt);
+      // @ts-expect-error only the fraction-digit options are accepted
+      currency('$', {compact: false, notation: 'compact'});
+    };
+    expect(typeof typeOnly).toBe('function');
+  });
+});
+
+describe('a blank string or a boolean in the number built-ins', () => {
+  const numberBuiltIns: ReadonlyArray<[string, ChartValueFormat]> = [
+    ['compactNumber', compactNumber],
+    ['percent', percent],
+    ["currency('$')", currency('$')],
+    ['fullNumber()', fullNumber()],
+  ];
+  const missing = ['', ' ', '\t', '\u00a0', true, false] as const;
+
+  it.each(numberBuiltIns)(
+    '%s returns undefined for each one',
+    (_name, format) => {
+      for (const value of missing) {
+        expect(format(value, 'en-US', 'gregory')).toBeUndefined();
+      }
+    },
+  );
+
+  it('keeps formatting zero, numeric text, boxed values and arrays', () => {
+    expect(compactNumber(0, 'en-US')).toBe('0');
+    expect(compactNumber('0', 'en-US')).toBe('0');
+    expect(compactNumber('1234', 'en-US')).toBe('1.2K');
+    expect(percent('0.5', 'en-US')).toBe('50%');
+    expect(currency('$')('12', 'en-US')).toBe('$12');
+    expect(fullNumber()(new Boolean(true), 'en-US')).toBe('1');
+    expect(fullNumber()([5], 'en-US')).toBe('5');
+    expect(compactNumber('n/a', 'en-US')).toBe('n/a');
+  });
+
+  it('converts a BigInt with Number(), so digits past the safe range round', () => {
+    expect(fullNumber()(12345678901234567890n, 'en-US')).toBe(
+      '12,345,678,901,234,567,000',
+    );
+    expect(fullNumber()(1234n, 'en-US')).toBe('1,234');
+  });
+
+  it('leaves the date built-ins unchanged', () => {
+    expect(shortDate('', 'en-US')).toBe('');
+    expect(monthYear('', 'en-US')).toBe('');
+    expect(shortDate(true, 'en-US')).toBe('true');
+    expect(monthYear(false, 'en-US')).toBe('false');
+  });
+
+  it('types a boolean as undefined and text as string or undefined', () => {
+    const text: string = '';
+    expectTypeOf(compactNumber(true, 'en')).toEqualTypeOf<undefined>();
+    expectTypeOf(percent(false, 'en')).toEqualTypeOf<undefined>();
+    expectTypeOf(currency('$')(true)).toEqualTypeOf<undefined>();
+    expectTypeOf(fullNumber()(false, 'en')).toEqualTypeOf<undefined>();
+    expectTypeOf(compactNumber(text, 'en')).toEqualTypeOf<string | undefined>();
+    expectTypeOf(fullNumber()(text, 'en')).toEqualTypeOf<string | undefined>();
+    expectTypeOf(compactNumber(1n, 'en')).toEqualTypeOf<string>();
+    expectTypeOf(compactNumber(new Date(), 'en')).toEqualTypeOf<string>();
+    expectTypeOf(shortDate(text, 'en')).toEqualTypeOf<string>();
+  });
+});

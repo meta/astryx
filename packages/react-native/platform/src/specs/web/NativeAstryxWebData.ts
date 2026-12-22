@@ -3,7 +3,7 @@
 /**
  * Codegen spec for the runtime's shared web data (ios/web/AstryxWebData.mm; android/…/web/AstryxWebDataModule.kt;
  * docs/architecture/web-storage-policy.md): what the runtime's web views keep in their shared store — the app's default
- * store, or a Preview project's own — and how long it lives. `clear` empties it now: every cookie, web storage (Local
+ * store, or a namespaced runtime's own — and how long it lives. `clear` empties it now: every cookie, web storage (Local
  * Storage, IndexedDB, the Cache API, service worker registrations), the HTTP cache and, for the app's runtime on
  * Android, HTTP-auth credentials, on the main thread; live views keep running over the emptied store; ephemeral views (a store of their
  * own) are not touched. `setPolicy` with `clearsWhenLastViewCloses` makes the native side count the runtime's mounted
@@ -18,15 +18,15 @@
  * left there before version 2 (storage, cache, Android HTTP-auth entries) — never its cookies. Version 1 emptied the
  * default store whole, which signed a cookie-based `fetch` session out. Where the device cannot keep the stores apart
  * (Android without MULTI_PROFILE, iOS before 17; AstryxWebViewInfo's `pageProfile` constant is false) the pages run in
- * the default store with no page storage and the clear spares its cookies (the fallback, logged once). A Preview
- * project's store is the project's own, which its `fetch` shares by design.
+ * the default store with no page storage and the clear spares its cookies (the fallback, logged once). A namespaced
+ * runtime's store is the project's own, which its `fetch` shares by design.
  *
  * Version 3 (docs/architecture/http-cache-policy.md): in the app's runtime the explicit `clear` (sign-out) also empties the
  * runtime's network caches — the HTTP cache React Native's fetch, XMLHttpRequest and image downloads share (iOS the app
  * runtime's own URL cache, AstryxFiles' downloads too; Android React Native's OkHttp cache) and the image caches (iOS
  * React Native's decoded-image memory cache; Android Fresco's memory caches and its main and small-image disk caches) —
  * off the main thread, bounded at 5 s, and answers what it emptied (`isHttpCacheCleared`, `isImageCacheCleared`). The
- * policy's automatic clear stays the store's alone; a Preview project's runtime answers neither key (its caches go with
+ * policy's automatic clear stays the store's alone; a namespaced runtime answers neither key (its caches go with
  * its data, `clearProjectData`).
  *
  * Owner: @astryxdesign/react-native. Platforms: iOS, Android. Since: 2026-11-10. Stability:
@@ -56,7 +56,7 @@ export type WebDataResult = {
   reason: string;
   message: string;
   /**
-   * Version 3, `clear` in the app's runtime (absent from `setPolicy`, from a Preview project's runtime and from an older
+   * Version 3, `clear` in the app's runtime (absent from `setPolicy`, from a namespaced runtime and from an older
    * binary): the runtime's network HTTP cache — what React Native's fetch, XMLHttpRequest and image downloads share; iOS
    * the app runtime's own URL cache (AstryxFiles' downloads too), Android React Native's OkHttp cache — holds nothing afterwards,
    * memory and disk. False: a step failed, or was still running at the clear's bound (5 s).

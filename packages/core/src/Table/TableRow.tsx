@@ -11,6 +11,7 @@
  *
  * SYNC: When modified, update:
  * - /packages/core/src/Table/Table.doc.mjs
+ * - /packages/core/src/Table/TableRow.doc.mjs
  * - /packages/core/src/Table/index.ts
  * - /packages/cli/assets/templates/blocks/components/Table/ (showcase blocks)
  */

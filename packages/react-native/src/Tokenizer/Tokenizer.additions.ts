@@ -47,7 +47,7 @@ export const additions: RNAdditions = {
   /** `search(query, context)` and `bootstrap()` return promises; no portable record carries a function that returns a value. */
   typeImports: {TokenizerSearchSource: 'Tokenizer/TokenizerSearchSource'},
   /**
-   * `presentation` is core's stable prop with core's default, 'adaptive' (main d34fe915): the sheet on a compact touch
+   * `presentation` is core's stable prop with core's default, 'adaptive': the sheet on a compact touch
    * screen, the anchored menu with a mouse or trackpad pointer or on a wide window.
    */
 };

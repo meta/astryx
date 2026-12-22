@@ -19,6 +19,7 @@
  */
 import React, {useLayoutEffect, useState} from 'react';
 import {CoreSizeScope} from '../../internal/mobileSizing';
+import {SystemAccessorySlot} from '../chrome/dockedBar';
 import {StyleSheet} from 'react-native';
 import {isIOS} from '../../platform/constants';
 import type {NativeSyntheticEvent} from 'react-native';
@@ -316,10 +317,13 @@ export function TabsHostView({
             setPlacement(event.nativeEvent.placement)
           }>
           <ThemeValueScope value={chromeValue}>
-            {/* What the bar holds keeps the theme's sizes and type without the platform layers (internal/mobileSizing). */}
-            <CoreSizeScope>
-              {focusedOptions.bottomAccessory({placement})}
-            </CoreSizeScope>
+            {/* The platform sizes this slot; its measured height lets content report when it does not fit. */}
+            <SystemAccessorySlot>
+              {/* What the bar holds keeps the theme's sizes and type without the platform layers (internal/mobileSizing). */}
+              <CoreSizeScope>
+                {focusedOptions.bottomAccessory({placement})}
+              </CoreSizeScope>
+            </SystemAccessorySlot>
           </ThemeValueScope>
         </Accessory>
       ) : null}

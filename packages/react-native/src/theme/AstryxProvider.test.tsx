@@ -102,16 +102,15 @@ describe('AstryxProvider', () => {
   it('applies the coarse-pointer adaptation below its width (16 px body on a phone, DECISIONS B1), then the platform layer', () => {
     const rule = neutralTheme.adaptations[0];
     expect(rule?.when).toEqual({pointer: 'coarse', widthBelow: 1024});
-    // Under Jest's default platform (iOS) the iOS layer holds; without the platform layers, core's coarse-pointer rule alone.
-    expect(tokensFor(neutralTheme, 'light', null, 390).font.body.size).toBe(
-      Platform.OS === 'ios' ? 17 : 16,
-    );
+    // Under Jest's default platform (iOS) the iOS layer holds too, with the same touch body; without the platform layers,
+    // core's coarse-pointer rule alone.
+    expect(tokensFor(neutralTheme, 'light', null, 390).font.body.size).toBe(16);
     const core = withoutPlatformAdaptations(neutralTheme);
     expect(tokensFor(core, 'light', null, 390).font.body.size).toBe(16);
     expect(tokensFor(core, 'light', null, 1366).font.body.size).toBe(14);
-    // The iOS layer holds at every width (UIKit's body is 17 on a phone and a tablet).
+    // The iOS layer holds at every width: a wide tablet keeps the touch body (the desktop's is 14).
     expect(tokensFor(neutralTheme, 'light', null, 1366).font.body.size).toBe(
-      17,
+      Platform.OS === 'ios' ? 16 : 14,
     );
     expect(adaptationHolds({pointer: 'fine'}, 390)).toBe(false);
   });

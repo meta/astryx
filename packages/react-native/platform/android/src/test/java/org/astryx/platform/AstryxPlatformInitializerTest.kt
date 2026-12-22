@@ -45,14 +45,14 @@ class AstryxPlatformInitializerTest {
   }
 
   @Test
-  fun theManifestDeclaresItNotExportedBeforeThePreviewInitializer() {
+  fun theManifestDeclaresItNotExportedBeforeTheEmbedderInitializer() {
     val manifest = File("src/main/AndroidManifest.xml").readText()
     val provider = Regex("""<provider\s+android:name="org\.astryx\.platform\.AstryxPlatformInitializer"[^>]*>""").find(manifest)?.value
     assertTrue("core declares AstryxPlatformInitializer", provider != null)
     assertTrue(provider!!.contains("""android:exported="false""""))
     assertTrue(provider.contains("""android:authorities="${'$'}{applicationId}."""))
     val order = Regex("""android:initOrder="(\d+)"""").find(provider)?.groupValues?.get(1)?.toInt()
-    // The Preview package's AstryxPreviewInitializer (its image client needs the rule) declares 50: higher runs first.
-    assertTrue("initOrder $order runs before the Preview initializer's 50", order != null && order > 50)
+    // The embedder package's initializer (its image client needs the rule) declares 50: higher runs first.
+    assertTrue("initOrder $order runs before the embedder's initializer's 50", order != null && order > 50)
   }
 }

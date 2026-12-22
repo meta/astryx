@@ -41,11 +41,7 @@ const END = [
     key="more"
     items={SORT}
     renderTrigger={trigger => (
-      <IconButton
-        icon="moreHorizontal"
-        label="More"
-        onClick={trigger.onClick}
-      />
+      <IconButton icon="moreHorizontal" label="More" {...trigger} />
     )}
   />,
 ];
@@ -297,7 +293,7 @@ export const examples = defineExamples<AppHeaderProps>({
         '  titleDisplayMode="large"',
         '  endContent={<>',
         '    <IconButton icon="checkDouble" label="Select" onClick={select} />',
-        '    <DropdownMenu items={sortOptions} renderTrigger={trigger => <IconButton icon="moreHorizontal" label="More" onClick={trigger.onClick} />} />',
+        '    <DropdownMenu items={sortOptions} renderTrigger={trigger => <IconButton icon="moreHorizontal" label="More" {...trigger} />} />',
         '  </>}',
         '  search={<SearchInput label="Search files" placeholder="Search files" value={query} onChange={setQuery} />}',
         '/>',
@@ -359,7 +355,7 @@ export const examples = defineExamples<AppHeaderProps>({
         '<ChromeScrollProvider source={scroll}>',
         '  <Animated.FlatList {...scroll.scrollProps} contentContainerStyle={{paddingTop: clear}} … />',
         '  <AppHeader title="Library" titleDisplayMode="large" endContent={buttons} collapseWith={scroll} onHeightChange={setClear} />',
-        '  <TabBar label="Tabs" items={tabs} selectedKey={tab} onSelect={setTab} minimize="onScrollDown" />',
+        '  <TabBar label="Tabs" value={tab} onChange={setTab} minimize="onScrollDown">{tabs}</TabBar>',
         '</ChromeScrollProvider>',
       ].join('\n'),
       render: props => <Screen {...props} withTabBar />,

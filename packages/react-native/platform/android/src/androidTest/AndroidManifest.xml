@@ -3,8 +3,9 @@
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
-    <!-- The instrumentation tests' own host activity (a window for a WebView to lay out in). Test APK only. -->
-    <application>
+    <!-- The instrumentation tests' own host activity (a window for a WebView to lay out in). Test APK only. Right-to-left
+         layouts resolve as in a React Native app, which declares RTL support (ForwardFocusOrderTabTest's direction cases). -->
+    <application android:supportsRtl="true">
         <activity android:name="org.astryx.platform.web.AstryxWebTestActivity" android:exported="false" android:theme="@style/Theme.AppCompat.Light.NoActionBar" />
     </application>
 </manifest>

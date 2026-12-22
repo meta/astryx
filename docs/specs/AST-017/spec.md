@@ -121,6 +121,19 @@ affects_consumer_docs: [release-process, templates]
 }
 ```
 
+<!-- path-applicability:v1 -->
+
+```json
+{
+  "paths": [
+    "packages/core/src/gestures/GestureHost.ts",
+    "packages/core/src/hooks/useRenamedProp.ts",
+    "packages/core/src/utils/presentation.ts",
+    "packages/core/src/utils/selectionLock.ts"
+  ]
+}
+```
+
 ## Intent
 
 Give contributors, reviewers, and release owners one durable contract for evolving

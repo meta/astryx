@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // The library's theme data (scripts/theme/themes.config.mjs names the themes).
-// Source: @astryxdesign/core 0.7.25, @astryxdesign/theme-neutral 0.7.25, @astryxdesign/theme-stone 0.7.25, @astryxdesign/theme-matcha 0.7.25, @astryxdesign/theme-gothic 0.7.25, @astryxdesign/theme-chocolate 0.7.25, @astryxdesign/theme-butter 0.7.25, @astryxdesign/theme-y2k 0.7.25 (build-time devDependencies of the repository's doc app).
+// Source: @astryxdesign/core 0.7.25, @astryxdesign/theme-neutral 0.7.25, @astryxdesign/theme-stone 0.7.25, @astryxdesign/theme-matcha 0.7.25, @astryxdesign/theme-gothic 0.7.25, @astryxdesign/theme-chocolate 0.7.25, @astryxdesign/theme-butter 0.7.25, @astryxdesign/theme-y2k 0.7.25 (build-time devDependencies).
 import type {BoxShadowValue} from 'react-native';
 import type {
   ComponentOverrideReport,
@@ -235,6 +235,8 @@ export interface SizeTokens {
   readonly elementLg: number;
   readonly elementMd: number;
   readonly elementSm: number;
+  /** Button's own md height (`--size-button-md`), set by a platform rule (Neutral on iOS); unset, Button md is `elementMd` (40 on Android). */
+  readonly buttonMd?: number;
 }
 
 /** Shadows: React Native `boxShadow` layers (New Architecture). */

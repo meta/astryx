@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// JVM test: two React Native hosts in one process (the app's and a Preview project's) and the per-host rule every
+// JVM test: two React Native hosts in one process (the app's and a namespaced runtime's) and the per-host rule every
 // process-wide table of the platform follows — key by host (AstryxRuntime.hostOf) or by the host's namespace
 // (StorageNamespace), never by a JavaScript-chosen id alone. The hosts are TwoHosts' fixture contexts.
 package org.astryx.platform
@@ -40,7 +40,7 @@ class AstryxRuntimeTwoHostsTest {
 
   @Test
   fun eachHostKeepsItsOwnNamespaceAndAViewContextFindsItsHosts() {
-    val project = "preview-0123456789abcdef"
+    val project = "ns-0123456789abcdef"
     StorageNamespace.register(hosts.app, StorageNamespace.APP)
     StorageNamespace.register(hosts.project, project)
     assertEquals(StorageNamespace.APP, StorageNamespace.of(hosts.app))
@@ -61,7 +61,7 @@ class AstryxRuntimeTwoHostsTest {
     assertNotEquals(StorageNamespace.APP, namespace)
     assertEquals(namespace, StorageNamespace.of(hosts.viewContext(stranger)))
     // Registering the project later never changes the app's answer.
-    StorageNamespace.register(hosts.project, "preview-fedcba9876543210")
+    StorageNamespace.register(hosts.project, "ns-fedcba9876543210")
     assertEquals(StorageNamespace.APP, StorageNamespace.of(hosts.app))
   }
 }

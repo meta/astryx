@@ -301,7 +301,7 @@ export type {
   PresentationKind,
   SheetOptions,
 } from './presentationHost';
-// The inspector's internals: the registry, measurement and the Astryx Preview bridge.
+// The inspector's internals: the registry, measurement and the embedder bridge.
 export {
   carryInspect,
   createInspectRegistry,
@@ -310,12 +310,6 @@ export {
   inspectTag,
   withInspectRef,
 } from './inspect/registry';
-export {
-  INSPECT_BRIDGE_MODULE,
-  INSPECT_BRIDGE_VERSION,
-  INSPECT_HOST_GLOBAL,
-  parseInspectBridgeMessage,
-} from './inspect/previewBridge';
 export {InspectSuppress, useInspectable} from './inspect/InspectProvider';
 export {
   isHostHidden,
@@ -326,7 +320,6 @@ export {
 export type {
   HiddenCache,
   InspectBounds,
-  InspectBridgeMessage,
   MeasureOptions,
   InspectHost,
   InspectPropValue,

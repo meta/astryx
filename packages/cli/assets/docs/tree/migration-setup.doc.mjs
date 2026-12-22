@@ -158,6 +158,9 @@ import {AppRoot} from './AppRoot';`,
 @import "@astryxdesign/core/astryx.css";
 @import "@astryxdesign/theme-neutral/theme.css";
 
+:where(html:not([data-theme])) { color-scheme: light; } /* drop if the app's own colors follow the OS */
+.dark { color-scheme: dark; } /* keep if the app puts a .dark class on <html> */
+
 @layer tw-preflight {
   @tailwind base; /* layered: astryx-theme now wins over preflight */
 }

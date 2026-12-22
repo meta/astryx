@@ -52,7 +52,7 @@ test('an unknown value is invalid without reaching the module, and the choice st
   expect(AstryxAppearance.getOverride()).toBe('dark');
 });
 
-test("a native refusal keeps the module's reason (a Preview project's runtime: not-allowed) and leaves the choice", async () => {
+test("a native refusal keeps the module's reason (a namespaced runtime: not-allowed) and leaves the choice", async () => {
   use({
     appearance: {
       getConstants: () => ({version: 1, initialOverride: 'system'}),

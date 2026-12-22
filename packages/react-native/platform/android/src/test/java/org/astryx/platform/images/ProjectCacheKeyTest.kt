@@ -4,7 +4,7 @@
 // generations: an app key never equals a project key for the same image, two projects never share one, the disk
 // cache's name (uriString) differs, a project's purge matches only its own keys, and removing a project's data moves its
 // keys to a new generation (persisted), so its old disk entries can never be read again. Which caller is a project, and
-// the purge reaching Fresco's caches, are emulator evidence (README "Auth in Preview projects" § Android, Images).
+// the purge reaching Fresco's caches, are emulator evidence (README "Auth in namespaced runtimes" § Android, Images).
 package org.astryx.platform.images
 
 import com.facebook.cache.common.SimpleCacheKey
@@ -16,8 +16,8 @@ import org.junit.Test
 
 class ProjectCacheKeyTest {
   private val url = "http://127.0.0.1:8095/icon.png"
-  private val a = "preview-aaaaaaaaaaaaaaaa"
-  private val b = "preview-bbbbbbbbbbbbbbbb"
+  private val a = "ns-aaaaaaaaaaaaaaaa"
+  private val b = "ns-bbbbbbbbbbbbbbbb"
 
   @Test
   fun appAndProjectKeysForOneImageNeverMatch() {

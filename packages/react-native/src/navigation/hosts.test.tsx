@@ -67,7 +67,10 @@ import {
 import {FootBarReportContext} from '../TabBar/internal/footBarReport';
 import type {Insets4} from '../platform/insets';
 import {useScreenContentStyle} from './chrome/screen';
-import {resetHostUnavailableLogForTesting} from './core/hostsUnavailable';
+import {
+  resetHostUnavailableLogForTesting,
+  unavailableHostMessage,
+} from './core/hostsUnavailable';
 import {
   SafeAreaInsetsContext,
   useSafeAreaInsets,
@@ -84,6 +87,7 @@ import {WindowWithoutClaim} from '../internal/modalWindow';
 import {useAstryx} from '../theme/useAstryx';
 import {AstryxProvider} from '../theme/AstryxProvider';
 import {gothicTheme, neutralTheme} from '../theme/generated/themes';
+import {setNamespacedRuntimeForTesting} from '../../platform/src/hostPrelude';
 
 // Under Jest the navigators name the Jest stand-ins; the cases that read an app build's messages step outside it.
 const JEST_WORKER = process.env.JEST_WORKER_ID;
@@ -197,7 +201,7 @@ describe('capability rule', () => {
     }
   });
 
-  it('in an Android Preview project without the native hosts, createStack and system tabs show an in-app message naming what is missing (and a development error), never a blank or a crash', () => {
+  it('in an Android namespaced runtime without the native hosts, createStack and system tabs show an in-app message naming what is missing (and a development error), never a blank or a crash', () => {
     hosts.restore();
     resetHostUnavailableLogForTesting();
     const os = Platform.OS;
@@ -205,8 +209,7 @@ describe('capability rule', () => {
       value: 'android',
       configurable: true,
     });
-    const scope = globalThis as {__astryxPreviewProject?: unknown};
-    scope.__astryxPreviewProject = true;
+    setNamespacedRuntimeForTesting(true);
     const error = jest.spyOn(console, 'error').mockImplementation(() => {});
     try {
       let stack: ReactTestRenderer | undefined;
@@ -226,7 +229,7 @@ describe('capability rule', () => {
       );
       expect(stackMessage).toHaveLength(1);
       expect(JSON.stringify(stack!.toJSON())).toContain(
-        "The Astryx router's stack isn't available in Android Preview yet.",
+        unavailableHostMessage('stack'),
       );
       expect(stackMessage[0]!.props.accessibilityRole).toBe('alert');
       // The theme's page fill and primary text (no fixed light colours), in dark mode too.
@@ -263,17 +266,13 @@ describe('capability rule', () => {
         );
       });
       expect(JSON.stringify(tabs!.toJSON())).toContain(
-        "The Astryx router's tab bar isn't available in Android Preview yet.",
+        unavailableHostMessage('tabs'),
       );
       expect(error).toHaveBeenCalledWith(
-        expect.stringContaining(
-          "The Astryx router's stack isn't available in Android Preview yet.",
-        ),
+        expect.stringContaining(unavailableHostMessage('stack')),
       );
       expect(error).toHaveBeenCalledWith(
-        expect.stringContaining(
-          "The Astryx router's tab bar isn't available in Android Preview yet.",
-        ),
+        expect.stringContaining(unavailableHostMessage('tabs')),
       );
       // Drawn tabs need no host: they still render their screens.
       let drawn: ReactTestRenderer | undefined;
@@ -287,10 +286,10 @@ describe('capability rule', () => {
         );
       });
       expect(JSON.stringify(drawn!.toJSON())).not.toContain(
-        'available in Android Preview',
+        unavailableHostMessage('tabs'),
       );
     } finally {
-      delete scope.__astryxPreviewProject;
+      setNamespacedRuntimeForTesting(false);
       Object.defineProperty(Platform, 'OS', {value: os, configurable: true});
       error.mockRestore();
     }
@@ -1234,7 +1233,7 @@ describe('tabs over the host', () => {
     expect(seen['IHome.tabBar']).toBe(0);
   });
 
-  // The Android emulator (bridge, 497e32a5): inside the gallery's modal the tabs' frame ends above the navigation bar, so
+  // The Android emulator: inside the gallery's modal the tabs' frame ends above the navigation bar, so
   // the nested stack's host reports bottom 0 while the bar pads its foot by the 48 the content's window reads; an
   // addition (0 + 109 − 48) left the last row 127 px under the bar. The bar's full height is the floor.
   it('a frame ending above the system bar (host bottom 0) still clears the whole drawn bar', () => {
@@ -2088,7 +2087,7 @@ describe('scroll target', () => {
     }
   });
 
-  it('Android: with no native bottom bar the window inset stays unpadded, and an in-flow accessory over a native bar keeps its padding (unchanged)', () => {
+  it('Android: with no native bottom bar the navigation bar is padded (gesture and 3-button, never twice on an edge the host pads), and an in-flow accessory keeps the scroll view above it', () => {
     function InFlow() {
       useReportChromeInsetWithOptions('bottom', 56, {ridesKeyboard: true});
       return null;
@@ -2112,17 +2111,49 @@ describe('scroll target', () => {
         return value;
       };
       const window = {top: 24, right: 0, bottom: 24, left: 0};
-      // A stack screen with no bottom bar: the host reports the navigation bar alone; nothing pads it.
+      // A stack screen with no bottom bar: the host reports the navigation bar alone. Android has no automatic adjustment,
+      // so the content pads it, or the last row stops under the navigation bar (gesture 24 dp, 3-button 48 dp).
+      for (const navigationBar of [24, 48]) {
+        expect(
+          read(
+            <InsetsProvider insets={{...window, bottom: navigationBar}}>
+              <ScreenInsetsProvider
+                base={{top: 88, right: 0, bottom: navigationBar, left: 0}}
+                nativeBars>
+                <ScreenScroll testID="no-bar" />
+              </ScreenInsetsProvider>
+            </InsetsProvider>,
+            'no-bar',
+          ),
+        ).toBe(navigationBar);
+      }
+      // The host pads the bottom natively (`safeAreaEdges`): the content is inside that padding, so nothing more.
+      expect(
+        read(
+          <InsetsProvider insets={{...window, bottom: 48}}>
+            <ScreenInsetsProvider
+              base={{top: 88, right: 0, bottom: 48, left: 0}}
+              paddedEdges={['bottom']}
+              nativeBars>
+              <ScreenScroll testID="padded" />
+            </ScreenInsetsProvider>
+          </InsetsProvider>,
+          'padded',
+        ),
+      ).toBe(0);
+      // An in-flow accessory on a screen with no bottom bar: it rests above the window inset, so the scroll view already
+      // ends above the navigation bar (unchanged).
       expect(
         read(
           <InsetsProvider insets={window}>
             <ScreenInsetsProvider
               base={{top: 88, right: 0, bottom: 24, left: 0}}
               nativeBars>
-              <ScreenScroll testID="no-bar" />
+              <InFlow />
+              <ScreenScroll testID="in-flow-no-bar" />
             </ScreenInsetsProvider>
           </InsetsProvider>,
-          'no-bar',
+          'in-flow-no-bar',
         ),
       ).toBe(0);
       // An in-flow accessory (a composer) over a native tab bar: it rests above the window inset and the bar, so the
@@ -2219,24 +2250,34 @@ describe('scroll target', () => {
       contentStyle = useScreenContentStyle({paddingBottom: 8});
       return null;
     }
+    // `androidScroll`: Android pads the window's bottom inset (34) under floating chrome too (no automatic adjustment;
+    // the chrome reports what it covers beyond the screen's base), unless in-flow chrome below the scroll view already
+    // keeps it above the window's inset.
     const cases: Array<{
       label: string;
       parts: React.ReactNode;
       scroll: number;
+      androidScroll: number;
     }> = [
-      {label: 'in-flow only', parts: <InFlow />, scroll: 0},
-      {label: 'floating only', parts: <Floating />, scroll: 60},
+      {label: 'in-flow only', parts: <InFlow />, scroll: 0, androidScroll: 0},
+      {
+        label: 'floating only',
+        parts: <Floating />,
+        scroll: 60,
+        androidScroll: 94,
+      },
       {
         label: 'both',
         parts: [<InFlow key="i" />, <Floating key="f" />],
         scroll: 60,
+        androidScroll: 60,
       },
     ];
     for (const os of ['ios', 'android'] as const) {
       const original = Platform.OS;
       Object.defineProperty(Platform, 'OS', {value: os, configurable: true});
       try {
-        for (const {label, parts, scroll} of cases) {
+        for (const {label, parts, scroll, androidScroll} of cases) {
           seenInsets.length = 0;
           const testID = `inflow-${os}-${label}`;
           const tree = mountLoose(
@@ -2265,11 +2306,11 @@ describe('scroll target', () => {
             ]);
             expect([label, padding]).toEqual([label, undefined]);
           } else {
-            expect([label, padding ?? 0]).toEqual([label, scroll]);
+            expect([label, padding ?? 0]).toEqual([label, androidScroll]);
             expect([
               label,
               (contentStyle as {paddingBottom?: number}).paddingBottom,
-            ]).toEqual([label, 8 + scroll]);
+            ]).toEqual([label, 8 + androidScroll]);
           }
           // Floating surfaces (toasts, overlays) still clear every bottom chrome.
           const inFlow = label === 'floating only' ? 0 : 56;
@@ -2448,7 +2489,7 @@ describe('native icons (platform-aware)', () => {
     });
   });
 
-  // Visual QA (Android, Preview's address sheet): `{sf: 'xmark', glyph: 'close'}` drew nothing (an invisible Cancel) and
+  // Visual QA (Android, the app's address sheet): `{sf: 'xmark', glyph: 'close'}` drew nothing (an invisible Cancel) and
   // `{sf: 'checkmark', glyph: 'check'}` fell back to its "OPEN" text: `sf` returned the icon untouched off iOS.
   it('Android: an icon given with an SF Symbol still draws its glyph; an SF Symbol alone maps to its built-in glyph', () => {
     const glyph = {shapes: [{path: [0, 4, 4, 1, 20, 20], stroke: true}]};

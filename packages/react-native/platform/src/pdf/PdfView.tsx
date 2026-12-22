@@ -12,7 +12,7 @@
  * `goToPage({pageIndex, isAnimated})` and `resetZoom({isAnimated})`. Events: `onLoad({pageCount})`,
  * `onPageChange({pageIndex, pageCount})` (0-based), `onScaleChange({scale})` (a multiple
  * of the fitted scale), `onError(failure)` — an `AstryxFailure` (src/result.ts) with `missing-file`, `unreadable`,
- * `locked`, a common reason as the native side reported it (`not-allowed`: a Preview project may not read the file;
+ * `locked`, a common reason as the native side reported it (`not-allowed`: a namespaced runtime may not read the file;
  * `error`), or the absent view's: `not-linked` (the app did not opt the pdf capability in) or `no-native-view` (web, Jest)
  * — `fallback` is drawn (nothing by default) and the error reported once.
  *
@@ -56,6 +56,7 @@ import type {
   PdfScaleEvent,
 } from '../specs/pdf/AstryxPdfViewNativeComponent';
 import {pdfHandles} from './handles';
+import {reportUnknownProps} from '../warnings';
 
 /** The view revision that answers the find commands (the spec's version history). */
 export const PDF_FIND_REVISION = 2;
@@ -138,6 +139,9 @@ export function pdfSourceUri(source: PdfSource): string {
 
 export const PdfView = React.forwardRef<PdfViewHandle, PdfViewProps>(
   function AstryxPdfView(props, ref) {
+    if (__DEV__) {
+      reportUnknownProps('PdfView', props);
+    }
     const {
       source,
       initialPageIndex: givenPageIndex,

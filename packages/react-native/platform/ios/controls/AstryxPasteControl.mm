@@ -2,7 +2,7 @@
 
 // AstryxPasteControl: the Fabric component of the system paste control (UIPasteControl, iOS 16+) for the library's
 // PasteButton. The UIKit work lives in AstryxPasteControlSurfaceView (no React Native types: the control and its
-// configuration, the private paste target, loading what was pasted, the Preview boundary and the fitting-size measure),
+// configuration, the private paste target, loading what was pasted, the project boundary and the fitting-size measure),
 // which is this view's content. This view hands it every prop, React Native's colours as UIColors, and turns its events
 // into the component's: it drops a fitting size it already sent (sent again for a new event emitter or a recycled view).
 // Its testID goes on the UIPasteControl, the accessible element.

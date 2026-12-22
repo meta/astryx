@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * LayerProvider's internal contexts (not exported from the package; the Tooltip folder imports them).
+ * LayerProvider's internal contexts (not exported from the package; other folders import them).
  * - LayerContext: present/dismiss plus `subscribeTouch`, which tells a tap-opened surface that a new touch
  *   started anywhere under the root, so it can close (touch platforms have no "click outside"), and
  *   `holdDismissShield`, which a surface that closes on an outside tap holds while it is open: the provider then lays a
@@ -19,8 +19,11 @@
  *   natively presented modal route, a modal sheet's window). That provider registers with the one under it while it is
  *   up, and a toast raised under it shows in it (`topmost`): the page beneath is covered, so a toast there would be
  *   invisible. Popovers and menus stay in their trigger's layer. A provider resets it for its own subtree.
+ * - AnnounceWindow and writeAssertive: each window's assertive announcement region on Android (below; src/internal/a11y
+ *   writes to it).
  */
 import React from 'react';
+import {Platform, StyleSheet, View} from 'react-native';
 import type {GestureResponderEvent} from 'react-native';
 import {isIOS} from '../../platform/constants';
 import type {Insets4} from '../../platform/insets';
@@ -82,7 +85,7 @@ export interface LayerFrame {
   /**
    * The native part of `chrome` (a system navigation bar, a system tab bar; iOS). Absent when no native bar reported.
    * `top` is the part of the top native bar's window band that reaches into the host below `safe.y` (as `clear` is
-   * clipped), so a host offset in the window (a sheet's layers, a Preview surface) gets its own bar's band, not the
+   * clipped), so a host offset in the window (a sheet's layers, a namespaced runtime's surface) gets its own bar's band, not the
    * window's.
    */
   readonly nativeBars?: Insets4;
@@ -337,3 +340,191 @@ LayerToastContext.displayName = 'AstryxLayerToastContext';
 export function useLayerToastConfig(): ResolvedToastConfig {
   return React.useContext(LayerToastContext);
 }
+
+// The assertive announcement channel on Android. React Native's Android announcement drops the queue option, so
+// TalkBack queues it. A change in an assertive live region stops TalkBack's current speech instead. Each window has one
+// region. The windows are the root LayerProvider, a presented surface's LayerProvider, ModalWindow, and on Android
+// Lightbox and the AppShell drawer. A LayerProvider nested in a page has none. The deepest window takes the words;
+// between windows at one depth, the one mounted last does.
+
+const ANNOUNCE_CLEAR_DELAY_MS = 2000;
+
+const AnnounceDepthContext = React.createContext(0);
+AnnounceDepthContext.displayName = 'AstryxAnnounceDepthContext';
+
+interface AnnounceRegionEntry {
+  readonly depth: number;
+  readonly order: number;
+  readonly clear: () => void;
+  readonly put: (text: string) => void;
+}
+
+const announceRegions = new Set<AnnounceRegionEntry>();
+let announceMountOrder = 0;
+let announcePending: string[] = [];
+let announceFrame: number | null = null;
+let announceClearTimer: ReturnType<typeof setTimeout> | null = null;
+let announceWritten: AnnounceRegionEntry | null = null;
+
+function topAnnounceRegion(): AnnounceRegionEntry | null {
+  let best: AnnounceRegionEntry | null = null;
+  for (const region of announceRegions) {
+    if (
+      best === null ||
+      region.depth > best.depth ||
+      (region.depth === best.depth && region.order > best.order)
+    ) {
+      best = region;
+    }
+  }
+  return best;
+}
+
+function scheduleAnnounceClear(): void {
+  if (announceClearTimer !== null) {
+    clearTimeout(announceClearTimer);
+  }
+  // Empties the region after the last message, so a later swipe through the screen does not find old words.
+  announceClearTimer = setTimeout(() => {
+    announceClearTimer = null;
+    announceWritten?.clear();
+    announceWritten = null;
+  }, ANNOUNCE_CLEAR_DELAY_MS);
+}
+
+/**
+ * Puts `message` in the top window's assertive region (Android). Returns false when no region is mounted, so the
+ * caller speaks it another way.
+ */
+export function writeAssertive(message: string): boolean {
+  const target = topAnnounceRegion();
+  if (target === null) {
+    return false;
+  }
+  if (!announcePending.includes(message)) {
+    announcePending.push(message);
+  }
+  if (announceFrame === null) {
+    // Clear now and write on the next frame, in the other slot: the same words again are then a change that TalkBack
+    // reads.
+    if (announceWritten !== null && announceWritten !== target) {
+      announceWritten.clear();
+    }
+    target.clear();
+    announceWritten = target;
+    announceFrame = requestAnimationFrame(() => {
+      announceFrame = null;
+      const text = announcePending.join(' ');
+      announcePending = [];
+      const region = topAnnounceRegion();
+      if (region !== null) {
+        region.put(text);
+        announceWritten = region;
+      }
+    });
+  }
+  scheduleAnnounceClear();
+  return true;
+}
+
+interface AnnounceSlots {
+  readonly words: readonly [string, string];
+  readonly last: 0 | 1;
+}
+
+const EMPTY_SLOTS: AnnounceSlots = {words: ['', ''], last: 1};
+
+function AnnounceRegion({depth}: {depth: number}): React.JSX.Element {
+  const [slots, setSlots] = React.useState(EMPTY_SLOTS);
+  React.useEffect(() => {
+    announceMountOrder += 1;
+    const region: AnnounceRegionEntry = {
+      depth,
+      order: announceMountOrder,
+      clear: () =>
+        setSlots(current =>
+          current.words[0] === '' && current.words[1] === ''
+            ? current
+            : {words: ['', ''], last: current.last},
+        ),
+      put: text =>
+        setSlots(current =>
+          current.last === 0
+            ? {words: ['', text], last: 1}
+            : {words: [text, ''], last: 0},
+        ),
+    };
+    announceRegions.add(region);
+    return () => {
+      announceRegions.delete(region);
+      if (announceWritten === region) {
+        announceWritten = null;
+      }
+    };
+  }, [depth]);
+  // Two slots, written in turn. A message goes into the slot that the message before it emptied. So the same words
+  // again are still a change, even when the clear and the write reach the native view together.
+  return React.createElement(
+    View,
+    {
+      collapsable: false,
+      pointerEvents: 'none',
+      style: announceStyles.region,
+      testID: 'astryx-announce-assertive',
+    },
+    announceSlot(slots.words[0], 0),
+    announceSlot(slots.words[1], 1),
+  );
+}
+
+// TalkBack reads a live region's children only when they are visible, so the words are the slot's own label. The
+// label is an empty string, never undefined: a removed label stays on the native view, so a clear never reached it.
+// `collapsable={false}` keeps a View with no paint in the native tree.
+function announceSlot(words: string, index: 0 | 1): React.JSX.Element {
+  return React.createElement(View, {
+    key: index,
+    accessibilityLabel: words,
+    accessibilityLiveRegion: 'assertive',
+    collapsable: false,
+    style: announceStyles.region,
+    testID: 'astryx-announce-assertive-slot',
+  });
+}
+
+/**
+ * A window's content, and on Android the window's assertive announcement region after it, one window deeper.
+ * With `isWindow={false}`, it passes through when a window region is above it. A LayerProvider that is not a window
+ * root uses that, so a provider nested in a page never takes the page's messages.
+ */
+export function AnnounceWindow({
+  children,
+  isWindow = true,
+}: {
+  children: React.ReactNode;
+  isWindow?: boolean;
+}): React.JSX.Element {
+  const outer = React.useContext(AnnounceDepthContext);
+  const isAndroid = Platform.select({android: true, default: false});
+  // One element shape either way, so a provider that stops being a window (a closing sheet) keeps its content mounted.
+  const hasRegion = isWindow || outer === 0;
+  const depth = hasRegion ? outer + 1 : outer;
+  return React.createElement(
+    AnnounceDepthContext.Provider,
+    {value: depth},
+    children,
+    hasRegion && isAndroid
+      ? React.createElement(AnnounceRegion, {depth})
+      : null,
+  );
+}
+
+// One point at the parent's top start corner: TalkBack reads a live region only while it is on screen.
+const announceStyles = StyleSheet.create({
+  region: {
+    position: 'absolute',
+    top: 0,
+    start: 0,
+    width: 1,
+    height: 1,
+  },
+});

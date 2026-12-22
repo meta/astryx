@@ -883,7 +883,7 @@ export function useTriggerMenu(
   );
 
   // Keep the highlighted option visible during keyboard navigation; hover
-  // highlights never scroll (#6077). Both sides live in useHighlightedOptionScroll.
+  // highlights never scroll. Both sides live in useHighlightedOptionScroll.
   const highlightOnHover = useHighlightedOptionScroll({
     isOpen: popover.isOpen,
     highlightedIndex: state.highlightedIndex,
@@ -900,7 +900,7 @@ export function useTriggerMenu(
   // stays a plain textbox. aria-multiline runs the other way — ARIA 1.2
   // supports it on textbox but not on combobox — so it rides the textbox
   // branch. Emitting it on the combobox branch is a critical
-  // aria-allowed-attr violation (#4681).
+  // aria-allowed-attr violation.
   const hasTriggers = (triggers?.length ?? 0) > 0;
   const ariaProps: UseTriggerMenuReturn['ariaProps'] = !hasTriggers
     ? {role: 'textbox', 'aria-multiline': 'true'}

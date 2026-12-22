@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // The component's contract: core's documentation (packages/core/src/ContextMenu/ContextMenu.doc.mjs) with this library's additions (./ContextMenu.additions.ts).
-// upstream commit 01b75141fcfb7a0e3c8dfa4dcc8c66b5eba38746 (core 0.7.17)
+// Written against core 0.7.17.
 // web-only, not offered here:
 //   menuWidth (a union of different kinds has no Swift or Kotlin form)
 //   triggerXstyle (web styling input)
@@ -65,7 +65,7 @@ export interface ContextMenuCoreProps extends AstryxSharedBaseProps {
 
 /** ContextMenu ios contract: offered only in the ios view. */
 export interface ContextMenuIOSProps {
-  /** The card the iOS system context menu lifts above its rows while it is open (UIKit's custom preview; the platform package's system menu, revision 2, `systemMenu.preview`), drawn in the theme's light or dark mode. Shown only when the system menu presents and only in the app's own runtime (a Preview project gets none); the drawn menu (Android, a menu the system cannot carry) has no preview. Width at most the window's less 32 pt, height at most 0.6 of it. Without it the system lifts the touched area itself. */
+  /** The card the iOS system context menu lifts above its rows while it is open (UIKit's custom preview; the platform package's system menu, revision 2, `systemMenu.preview`), drawn in the theme's light or dark mode. Shown only when the system menu presents and only in the app's own runtime (a namespaced runtime gets none); the drawn menu (Android, a menu the system cannot carry) has no preview. Width at most the window's less 32 pt, height at most 0.6 of it. Without it the system lifts the touched area itself. */
   preview?: React.ReactNode;
 }
 

@@ -1,11 +1,11 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * The library's own examples that own a vertical list sit inside a host page's vertical scroller (the doc app's page, a
+ * The library's own examples that own a vertical list sit inside a host page's vertical scroller (the example app's page, a
  * Storybook canvas). On Android a vertical scroll view nested in another vertical scroller gets no drag unless it opts
  * into nested scrolling: the page takes the drag, the example's list never scrolls and its header never collapses or
  * floats. Each such example's scroll view sets `nestedScrollEnabled` (Android-only; iOS ignores it); a List in data
- * mode that is its own scroller sets it itself. Drawn the way the doc app's Storybook draws a story (a cell of the
+ * mode that is its own scroller sets it itself. Drawn the way the example app's Storybook draws a story (a cell of the
  * page's vertical FlatList, in a horizontal stage), each example still draws a vertical scroll view of its own: a
  * FlatList nested in the page's FlatList would otherwise join it and draw as a plain View that cannot scroll.
  */

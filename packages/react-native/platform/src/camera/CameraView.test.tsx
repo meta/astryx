@@ -35,7 +35,7 @@ const simulatedScale = CameraSimulation.scale;
 type CameraError = AstryxFailure<CameraReason>;
 
 // The preset's UIManager.hasViewManagerConfig is already a mock (spyOn would return it and restore nothing), so the
-// registry is swapped and put back by hand, as the project host's test does.
+// registry is swapped and put back by hand, as the embedder's test does.
 const manager = UIManager as {hasViewManagerConfig: (name: string) => boolean};
 const original = manager.hasViewManagerConfig;
 const mounted: renderer.ReactTestRenderer[] = [];
@@ -427,7 +427,7 @@ describe('with the permissions module', () => {
     expect(statuses).toEqual(['simulated']);
   });
 
-  test('a Preview project the app did not let use the camera (not-allowed): denied, never the native view', async () => {
+  test('a namespaced runtime the app did not let use the camera (not-allowed): denied, never the native view', async () => {
     platform = mockPlatform({
       permissions: {
         get: async () => ({

@@ -11,6 +11,7 @@
 #import "AstryxNativeButtonView.h"
 
 #import "AstryxControlShape.h"
+#import "AstryxPixelRounding.h"
 #import "AstryxSeamColor.h"
 
 @interface AstryxTrackingButton : UIButton
@@ -308,8 +309,11 @@ struct AstryxNativeButtonApplied {
 - (CGSize)fittingSize
 {
   UITraitCollection *traits = _button.traitCollection;
-  NSString *key = [NSString stringWithFormat:@"%@|%@|%ld", _sizeKey ?: @"", traits.preferredContentSizeCategory,
-                                             (long)traits.legibilityWeight];
+  // Rounded up to the device pixel (AstryxPixelRounding.h), so the key carries the scale.
+  // (No scale yet, before the view reaches a screen: whole points.)
+  CGFloat scale = traits.displayScale > 0 ? traits.displayScale : self.window.windowScene.screen.scale;
+  NSString *key = [NSString stringWithFormat:@"%@|%@|%ld|%g", _sizeKey ?: @"", traits.preferredContentSizeCategory,
+                                             (long)traits.legibilityWeight, (double)scale];
   static NSCache<NSString *, NSValue *> *cache;
   static dispatch_once_t once;
   dispatch_once(&once, ^{
@@ -319,7 +323,7 @@ struct AstryxNativeButtonApplied {
   if (known != nil) return known.CGSizeValue;
   _sizeMeasures += 1;
   CGSize size = [_button sizeThatFits:CGSizeMake(CGFLOAT_MAX, CGFLOAT_MAX)];
-  size = CGSizeMake(ceil(size.width), ceil(size.height));
+  size = CGSizeMake(AstryxCeilToPixel(size.width, scale), AstryxCeilToPixel(size.height, scale));
   [cache setObject:[NSValue valueWithCGSize:size] forKey:key];
   return size;
 }
@@ -344,7 +348,10 @@ struct AstryxNativeButtonApplied {
 - (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection
 {
   [super traitCollectionDidChange:previousTraitCollection];
-  if (previousTraitCollection.preferredContentSizeCategory == self.traitCollection.preferredContentSizeCategory) return;
+  // The text size and the display scale (the pixel the fitting size rounds to, e.g. on reaching a screen) change it.
+  if (previousTraitCollection.preferredContentSizeCategory == self.traitCollection.preferredContentSizeCategory &&
+      previousTraitCollection.displayScale == self.traitCollection.displayScale)
+    return;
   // This view hears of the new text size before its UIButton has re-sized its font, so measuring now reports the old
   // size. Measure on the next main-queue turn, after the button has adjusted.
   __weak __typeof(self) weakSelf = self;

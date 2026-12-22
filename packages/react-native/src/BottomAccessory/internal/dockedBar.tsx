@@ -34,6 +34,13 @@ import {
 
 export type DockedBarProps = DockedBarCoreProps & RNBaseProps;
 
+/**
+ * True inside the drawn tabs' accessory slot. The slot is a row. A `regular` or `inline` bar there fills the slot's
+ * width. A row sizes a child that does not grow from its content. Content laid out with `flex: 1` adds no width to
+ * that content. The system tab accessory and the floating bar do not set it.
+ */
+export const DockedBarFillsSlotContext = React.createContext(false);
+
 /** The router's docked band (`useDockedBar`, `DockedBarBand`). */
 export function DockedBarView({
   children,
@@ -47,6 +54,7 @@ export function DockedBarView({
   const paint = useSurfaceMaterial();
   const baseProps = baseTargetProps(base);
   const isFloating = placement === 'floating';
+  const fillsSlot = React.useContext(DockedBarFillsSlotContext) && !isFloating;
   // The iOS floating bar is a controls-layer surface: material paint. Android's band and the system accessory are not.
   const isMaterial = isFloating && Platform.select({ios: true, default: false});
   const latest = React.useRef(onHeightChange);
@@ -64,6 +72,7 @@ export function DockedBarView({
       onLayout={onLayout}
       style={[
         isFloating ? s.floating : s[placement],
+        fillsSlot && s.fillSlot,
         isMaterial && paint === 'opaque' && s.opaque,
         baseProps.style,
       ]}>

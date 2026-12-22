@@ -2,7 +2,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // The showcase templates of `astryx-react-native create --template <name>`: platform/shell/templates/create/<name>/,
-// GENERATED from the doc app's showcase source (its src/showcase/apps/<app>), never copied by hand.
+// GENERATED from the example app's showcase source (its src/showcase/apps/<app>), never copied by hand.
 // `--check` fails when a committed template differs from what this writes (a source change not regenerated, or a hand
 // edit), so the templates follow the app. A template folder is written whole: its App.tsx and README.md
 // (scripts/create-templates/_showcase/, filled from the spec), the showcase app's files under src/showcase/apps/<app>/,
@@ -16,7 +16,10 @@
 //   through them must be a root export in public-exports.json — else generation fails, naming the gap (make it public
 //   if it belongs in the API, or give the template a stand-in module for that file);
 // - a relative import must land on a file the template writes;
-// - any other bare import must be react, react-native or the package itself.
+// - any other bare import must be react, react-native or the package itself;
+// - nothing the library tags `@internal` in its JSDoc (internalApi: this checkout's sources and the version the example
+//   app pins) is imported or passed as an option (internalUses). The app's src/nav passes the composed header's
+//   @internal options, so every template takes its own nav (SHARED_STAND_INS: scripts/create-templates/_shared/).
 // A source comment that names the source tree, its tools or its process is dropped (dropDeniedComments); the output is
 // then scanned for such names anywhere (a template ships in the public tarball) and for `{{word}}`, which create would
 // read as a placeholder.
@@ -76,7 +79,7 @@ export function shippedDocRules(file = path.resolve(PACKAGE_ROOT, '..', '..', 's
   });
 }
 const SHIPPED_DOC_DENY = shippedDocRules();
-// The doc app's folder name never reaches a template.
+// The example app's folder name never reaches a template.
 const DOC_APP_NAME = docAppFolder() && path.basename(docAppFolder());
 export const TEMPLATE_DENY = [...(DOC_APP_NAME ? [new RegExp(`\\b${DOC_APP_NAME.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`)] : []), /\bdocs\/showcase\b/, /\bpackages\/react-native\b/, /\bsrc\/internal\b/, /\brn-library\.md\b/, /\bStage\b/, /\bowner \d\d-\d\d\b/, /\bbuild \d{2,}\b/, /\bdoc site\b/i];
 const appRequire = createRequire(path.join(PACKAGE_ROOT, 'package.json'));
@@ -94,7 +97,7 @@ function ts() {
 
 /**
  * `text` with every `if`/`else`, loop and `do` body that is a single statement wrapped in braces (ESLint `curly`,
- * option `all`): the doc app writes short bodies on one line, and a created app is linted with braces required.
+ * option `all`): the example app writes short bodies on one line, and a created app is linted with braces required.
  * Prettier then lays the braces out. An `else if` keeps its form.
  */
 export function bracedBodies(text, fileName) {
@@ -239,7 +242,19 @@ export const SPECS = {
     title: 'Maps',
     summary: 'a stylised full-bleed map (no map service) with one sheet over it for search, results, a place card and directions, floating map controls, pins that follow the sheet, a route preview and a navigating view',
     components: '`RadioList`, `Popover`, `MaterialBackdrop`, `PlaceholderArt`',
-    extract: TONES,
+    // Maps reads only where the host's floating control rests (useHostControl), none of the scroll-room helpers.
+    extract: {
+      ...TONES,
+      'hostControl.ts': {
+        imports: ["import React from 'react';"],
+        take: [
+          {file: 'hostControl.ts', name: 'HostControlFrame'},
+          {file: 'hostControl.ts', name: 'HostControl'},
+          {file: 'hostControl.ts', name: 'HostControlContext'},
+          {file: 'hostControl.ts', name: 'useHostControl'},
+        ],
+      },
+    },
   },
   music: {
     app: 'music',
@@ -280,6 +295,16 @@ export const SPECS = {
   },
 };
 
+/**
+ * App files every template replaces with its own module (src-relative; the module is scripts/create-templates/_shared/<path>):
+ * the app's navigation surface (src/nav) passes the composed header's options the router keeps @internal (its large
+ * title by default, a title menu, bar items), which a created app must not rely on; the template's nav exports the same
+ * names (generate-create-templates.test.mjs compares them) with the router's public options only. Its stack options give
+ * a stack's first screen (a tab's root page) a large title and a pushed screen an inline title through the composed
+ * header's public options (scripts/create-templates-titles.test.tsx).
+ */
+export const SHARED_STAND_INS = ['nav/index.ts'];
+
 /** The root names public-exports.json records (the committed snapshot `npm run generate` keeps current), minus the ones it records as leaving in a coming minor. */
 function rootExports() {
   const snapshot = JSON.parse(fs.readFileSync(path.join(PACKAGE_ROOT, 'public-exports.json'), 'utf8'));
@@ -305,7 +330,8 @@ export function extractDeclaration(text, name, where) {
   const start = lines.findIndex(line => new RegExp(`^export (?:type|interface|function|const) ${name}\\b`).test(line));
   if (start < 0) throw new Error(`${where}: no top-level \`export … ${name}\` to extract`);
   let end = start;
-  if (/^export type /.test(lines[start]) && lines[start].trimEnd().endsWith(';')) end = start;
+  // A one-line type or const (`export const Context = React.createContext<T | null>(null);`) is that line.
+  if (/^export (?:type|const) /.test(lines[start]) && lines[start].trimEnd().endsWith(';')) end = start;
   else {
     end = lines.findIndex((line, index) => index > start && /^}/.test(line));
     if (end < 0) throw new Error(`${where}: \`${name}\` has no closing brace at column 0`);
@@ -399,6 +425,172 @@ export function scanFile(relative, text, written) {
   return problems;
 }
 
+/**
+ * Where the library's @internal API is read: this checkout's package sources (`src/`, `platform/src/`) and, when the
+ * example app has it installed, the package version the app pins (its `node_modules`: the published canary a created
+ * app installs). Each is `{label, dir}`.
+ */
+export function internalApiRoots() {
+  const roots = [{label: `${PACKAGE} (this checkout)`, dir: PACKAGE_ROOT}];
+  const pinned = path.join(APP_SRC, '..', 'node_modules', ...PACKAGE.split('/'));
+  if (fs.existsSync(path.join(pinned, 'package.json')) && fs.realpathSync(pinned) !== fs.realpathSync(PACKAGE_ROOT)) {
+    const {version} = JSON.parse(fs.readFileSync(path.join(pinned, 'package.json'), 'utf8'));
+    roots.push({label: `${PACKAGE}@${version}`, dir: pinned});
+  }
+  return roots;
+}
+
+/** Whether the JSDoc right above `node` (its last leading `/** … *\/` comment) carries an `@internal` tag. */
+function taggedInternal(node, text) {
+  const ranges = (ts().getLeadingCommentRanges(text, node.getFullStart()) ?? []).filter(range => text.startsWith('/**', range.pos));
+  const doc = ranges.at(-1);
+  return doc !== undefined && /(?:^|[\s*])@internal\b/.test(text.slice(doc.pos, doc.end));
+}
+
+/**
+ * The library's @internal API, read from its own JSDoc `@internal` tags (never a hand-kept list): `names`, the exported
+ * declarations tagged @internal (a template may not import them), and `members`, the members of an @internal type or
+ * interface and the members tagged @internal in any exported type (a template may not set or read them, e.g. a router
+ * option the package keeps off its public options). Each maps the name to where it is declared. Test files are skipped.
+ */
+export function internalApi(roots = internalApiRoots()) {
+  const t = ts();
+  const names = new Map();
+  const members = new Map();
+  const typeMembers = type => {
+    if (t.isTypeLiteralNode(type)) return [...type.members];
+    if (t.isIntersectionTypeNode(type) || t.isUnionTypeNode(type)) return type.types.flatMap(typeMembers);
+    if (t.isParenthesizedTypeNode(type)) return typeMembers(type.type);
+    return [];
+  };
+  const memberName = member => (member.name && (t.isIdentifier(member.name) || t.isStringLiteral(member.name)) ? member.name.text : undefined);
+  for (const {label, dir} of roots) {
+    for (const sub of ['src', path.join('platform', 'src')]) {
+      for (const relative of walk(path.join(dir, sub))) {
+        if (!/\.tsx?$/.test(relative) || /(?:^|\/)(?:__tests__|__mocks__)\//.test(relative) || /\.test\.tsx?$/.test(relative)) continue;
+        const file = path.join(dir, sub, relative);
+        const text = fs.readFileSync(file, 'utf8');
+        if (!text.includes('@internal')) continue;
+        const where = `${label} ${path.posix.join(sub.split(path.sep).join('/'), relative)}`;
+        const source = t.createSourceFile(file, text, t.ScriptTarget.Latest, true, file.endsWith('.tsx') ? t.ScriptKind.TSX : t.ScriptKind.TS);
+        for (const statement of source.statements) {
+          if (!statement.modifiers?.some(modifier => modifier.kind === t.SyntaxKind.ExportKeyword)) continue;
+          const internal = taggedInternal(statement, text);
+          const declared = t.isVariableStatement(statement) ? statement.declarationList.declarations.map(declaration => (t.isIdentifier(declaration.name) ? declaration.name.text : undefined)) : [statement.name?.text];
+          if (internal) for (const name of declared.filter(Boolean)) if (!names.has(name)) names.set(name, where);
+          const own = t.isInterfaceDeclaration(statement) ? [...statement.members] : t.isTypeAliasDeclaration(statement) ? typeMembers(statement.type) : [];
+          for (const member of own) {
+            const name = memberName(member);
+            if (name && (internal || taggedInternal(member, text)) && !members.has(name)) members.set(name, `${where} (${declared[0]})`);
+          }
+        }
+      }
+    }
+  }
+  return {names, members};
+}
+
+/**
+ * Where a template file uses the library's @internal API (`api`: internalApi()). The scan is syntactic. It reads these
+ * forms, and no others:
+ * - an @internal export named in an import or an export from the package (any entry);
+ * - an @internal export read through a namespace import of the package: a property read (`entry.name`), an element
+ *   access (`entry['name']`), a key destructured in a declaration, a parameter default or an assignment
+ *   (`{name} = entry`), a qualified type name (`entry.Name`, `typeof entry.name`) or an indexed access type
+ *   (`(typeof entry)['name']`). The namespace may sit in parentheses or behind `as`, `satisfies` or `!`;
+ * - an @internal member named as a key: an object literal's property, shorthand, method or accessor, a class
+ *   property, method or accessor, a constructor parameter property, a type member, a JSX prop, a property read, an
+ *   element access, a destructured key or an indexed access type.
+ * A name is an identifier, a string literal, or a computed key or index that is a string literal. A name built at
+ * run time is not read.
+ */
+export function internalUses(relative, text, api) {
+  if (!/\.tsx?$/.test(relative)) return [];
+  const t = ts();
+  const source = t.createSourceFile(relative, text, t.ScriptTarget.Latest, true, relative.endsWith('.tsx') ? t.ScriptKind.TSX : t.ScriptKind.TS);
+  const problems = [];
+  const report = (node, what, name, where) => problems.push(`${relative}:${source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1}: ${what} ${name} is @internal (${where}); a created app uses the public API only`);
+  // The literal name a key, an index or a literal type spells, or undefined when the name is built at run time.
+  const nameOf = node => {
+    if (!node) return undefined;
+    if (t.isComputedPropertyName(node)) return nameOf(node.expression);
+    if (t.isLiteralTypeNode(node)) return nameOf(node.literal);
+    if (t.isParenthesizedExpression(node)) return nameOf(node.expression);
+    return t.isIdentifier(node) || t.isStringLiteral(node) || t.isNoSubstitutionTemplateLiteral(node) ? node.text : undefined;
+  };
+  const member = node => {
+    const name = nameOf(node);
+    if (name !== undefined && api.members.has(name)) report(node, 'option', name, api.members.get(name));
+  };
+  // The package's entries imported as a namespace (`import * as entry from '@astryxdesign/react-native'`): a name read
+  // on one names an export, so it is checked against the @internal exports as a named import is.
+  const namespaces = new Map();
+  const isPackage = spec => spec === PACKAGE || spec.startsWith(`${PACKAGE}/`);
+  for (const statement of source.statements) {
+    const bindings = t.isImportDeclaration(statement) && t.isStringLiteral(statement.moduleSpecifier) && isPackage(statement.moduleSpecifier.text) ? statement.importClause?.namedBindings : undefined;
+    if (bindings && t.isNamespaceImport(bindings)) namespaces.set(bindings.name.text, statement.moduleSpecifier.text);
+  }
+  // The entry a value expression or a type names when it is a namespace import, seen through parentheses, casts and `!`.
+  const namespaceOf = node => {
+    while (node && (t.isParenthesizedExpression(node) || t.isAsExpression(node) || t.isSatisfiesExpression(node) || t.isNonNullExpression(node) || t.isTypeAssertionExpression(node))) node = node.expression;
+    return node && t.isIdentifier(node) ? namespaces.get(node.text) : undefined;
+  };
+  const typeNamespaceOf = node => {
+    while (node && t.isParenthesizedTypeNode(node)) node = node.type;
+    return node && t.isTypeQueryNode(node) && t.isIdentifier(node.exprName) ? namespaces.get(node.exprName.text) : undefined;
+  };
+  // A name read on `entry` (a namespace import) is an export; on anything else it is a member.
+  const read = (entry, nameNode) => {
+    if (entry === undefined) return member(nameNode);
+    const name = nameOf(nameNode);
+    if (name !== undefined && api.names.has(name)) report(nameNode, `'${entry}' export`, name, api.names.get(name));
+  };
+  // The namespace an object literal destructures from, when it is the target of `({name} = entry)`.
+  const assignedFrom = literal => {
+    const parent = literal?.parent;
+    return parent && t.isBinaryExpression(parent) && parent.left === literal && parent.operatorToken.kind === t.SyntaxKind.EqualsToken ? namespaceOf(parent.right) : undefined;
+  };
+  const visit = node => {
+    if ((t.isImportDeclaration(node) || t.isExportDeclaration(node)) && node.moduleSpecifier && t.isStringLiteral(node.moduleSpecifier)) {
+      const spec = node.moduleSpecifier.text;
+      if (isPackage(spec)) {
+        const bindings = t.isImportDeclaration(node) ? node.importClause?.namedBindings : node.exportClause;
+        for (const element of bindings && 'elements' in bindings ? bindings.elements : []) {
+          const name = (element.propertyName ?? element.name).text;
+          if (api.names.has(name)) report(element, `'${spec}' export`, name, api.names.get(name));
+        }
+      }
+    } else if (t.isPropertyAssignment(node) || t.isShorthandPropertyAssignment(node) || t.isMethodDeclaration(node) || t.isGetAccessorDeclaration(node) || t.isSetAccessorDeclaration(node)) {
+      read(t.isObjectLiteralExpression(node.parent) ? assignedFrom(node.parent) : undefined, node.name);
+    } else if (t.isPropertySignature(node) || t.isMethodSignature(node) || t.isPropertyDeclaration(node)) {
+      member(node.name);
+    } else if (t.isParameter(node) && t.isConstructorDeclaration(node.parent) && t.isIdentifier(node.name) && node.modifiers?.some(modifier => t.isParameterPropertyModifier(modifier.kind))) {
+      // A constructor parameter with `public`, `private`, `protected` or `readonly` declares a class member.
+      member(node.name);
+    } else if (t.isJsxAttribute(node)) {
+      // A JSX prop is an option the element's props type declares, as an object literal's key is.
+      if (t.isIdentifier(node.name)) member(node.name);
+    } else if (t.isPropertyAccessExpression(node)) {
+      read(namespaceOf(node.expression), node.name);
+    } else if (t.isElementAccessExpression(node)) {
+      read(namespaceOf(node.expression), node.argumentExpression);
+    } else if (t.isBindingElement(node) && t.isObjectBindingPattern(node.parent)) {
+      // The pattern's owner: a variable, a parameter or an outer binding element, destructuring its initializer.
+      const owner = node.parent.parent;
+      const entry = (t.isVariableDeclaration(owner) || t.isParameter(owner) || t.isBindingElement(owner)) && owner.initializer ? namespaceOf(owner.initializer) : undefined;
+      read(entry, node.propertyName ?? node.name);
+    } else if (t.isQualifiedName(node)) {
+      // A type read through a namespace import (`entry.Name`, `typeof entry.name`).
+      if (t.isIdentifier(node.left) && namespaces.has(node.left.text)) read(namespaces.get(node.left.text), node.right);
+    } else if (t.isIndexedAccessTypeNode(node)) {
+      read(typeNamespaceOf(node.objectType), node.indexType);
+    }
+    t.forEachChild(node, visit);
+  };
+  visit(source);
+  return problems;
+}
+
 /** Files that are bytes, copied as they are (never scanned or rewritten). */
 const BINARY_FILE = /\.(?:png|jpe?g|gif|webp|ttf|otf)$/i;
 /** App-folder files a template does not take: the app's own notes and its maintenance scripts (Node, not the app). */
@@ -463,7 +655,11 @@ function cutTemplate(name, spec, root) {
     }
     const appRelative = path.relative(appDir, file).split(path.sep).join('/');
     let text;
-    if (standIns.has(appRelative)) {
+    if (SHARED_STAND_INS.includes(relative)) {
+      const own = path.join(INPUTS, '_shared', relative);
+      if (!fs.existsSync(own)) throw new Error(`${relative}: a shared stand-in, but scripts/create-templates/_shared/${relative} is missing`);
+      text = fs.readFileSync(own, 'utf8');
+    } else if (standIns.has(appRelative)) {
       const own = path.join(standInsDir, appRelative);
       if (!fs.existsSync(own)) throw new Error(`${relative}: listed as a stand-in, but scripts/create-templates/${name}/stand-ins/${appRelative} is missing`);
       text = fs.readFileSync(own, 'utf8');
@@ -517,25 +713,25 @@ function cutTemplate(name, spec, root) {
 
 /**
  * The files of each named template: `Map<name, Map<relative path, string | Buffer>>`. The copies are written as the
- * repository's Prettier formats them at their place under templates/create (the showcase sources keep the doc app's own
+ * repository's Prettier formats them at their place under templates/create (the showcase sources keep the example app's own
  * style), all in one batch, and the scan reads the text that ships.
  */
-export function generateTemplates(names = Object.keys(SPECS), {root = rootExports(), specs = SPECS} = {}) {
+export function generateTemplates(names = Object.keys(SPECS), {root = rootExports(), specs = SPECS, internal = internalApi()} = {}) {
   const cut = names.map(name => [name, cutTemplate(name, specs[name], root)]);
   const texts = cut.flatMap(([name, out]) => [...out].filter(([, text]) => typeof text === 'string').map(([relative, text]) => ({name, relative, file: path.join(TEMPLATES_DIR, name, relative), text})));
   for (const entry of texts) if (/\.tsx?$/.test(entry.relative)) entry.text = bracedBodies(entry.text, entry.relative);
   formatSources(texts).forEach((text, index) => cut.find(([name]) => name === texts[index].name)[1].set(texts[index].relative, text));
   return new Map(cut.map(([name, out]) => {
     const written = new Set(out.keys());
-    const problems = [...out].filter(([, text]) => typeof text === 'string').flatMap(([relative, text]) => scanFile(relative, text, written));
+    const problems = [...out].filter(([, text]) => typeof text === 'string').flatMap(([relative, text]) => [...scanFile(relative, text, written), ...internalUses(relative, text, internal)]);
     if (problems.length) throw new Error(`template ${name}:\n  ${problems.join('\n  ')}`);
     return [name, new Map([...out].sort(([a], [b]) => (a < b ? -1 : 1)))];
   }));
 }
 
 /** The files of one template: `Map<relative path, string | Buffer>`. */
-export function generateTemplate(name, spec = SPECS[name], {root = rootExports()} = {}) {
-  return generateTemplates([name], {root, specs: {[name]: spec}}).get(name);
+export function generateTemplate(name, spec = SPECS[name], {root = rootExports(), internal = internalApi()} = {}) {
+  return generateTemplates([name], {root, specs: {[name]: spec}, internal}).get(name);
 }
 
 /**
@@ -555,9 +751,9 @@ export function showcaseIndex(names = Object.keys(SPECS)) {
 function main(argv) {
   const check = argv.includes('--check');
   const quiet = argv.includes('--quiet');
-  // The templates are cut from the doc app's showcase: a checkout without the doc app keeps them as shipped.
+  // The templates are cut from the example app's showcase: a checkout without the example app keeps them as shipped.
   if (check && !fs.existsSync(SHOWCASE)) {
-    if (!quiet) console.log('create-templates: skipped (no doc app showcase in this checkout; the templates are kept as shipped)');
+    if (!quiet) console.log('create-templates: skipped (no example app showcase in this checkout; the templates are kept as shipped)');
     return 0;
   }
   const stale = [];

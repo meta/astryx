@@ -4,7 +4,9 @@
  * @file privateAttributes/focusOwner.stylex.ts
  * @input focus ring tokens
  * @output focusWithinOwner, the ring a wrapper draws only while its primary
- *   control has keyboard focus, and focusOwnerProps, which mark that control.
+ *   control has keyboard focus; focusVisibleOrWithinOwner, the same ring for a
+ *   wrapper that also takes focus itself; and focusOwnerProps, which mark that
+ *   control.
  *   focusOwnerGroupProps mark, with the same attribute, a layout cell that
  *   holds the control one level down
  * @position Owner module of the private focus-owner attribute: the only file
@@ -55,6 +57,31 @@ const styles = stylex.create({
       [OWNER_FOCUSED]: focusVars['--focus-outline-offset'],
     },
   },
+  // The same ring for a wrapper that takes focus itself, such as a link-root
+  // row. It rings while it has keyboard focus or while its marked control has
+  // it.
+  focusVisibleOrWithinOwner: {
+    outlineWidth: {
+      default: '0',
+      ':focus-visible': focusVars['--focus-outline-width'],
+      [OWNER_FOCUSED]: focusVars['--focus-outline-width'],
+    },
+    outlineStyle: {
+      default: 'none',
+      ':focus-visible': focusVars['--focus-outline-style'],
+      [OWNER_FOCUSED]: focusVars['--focus-outline-style'],
+    },
+    outlineColor: {
+      default: null,
+      ':focus-visible': focusVars['--focus-outline-color'],
+      [OWNER_FOCUSED]: focusVars['--focus-outline-color'],
+    },
+    outlineOffset: {
+      default: '0',
+      ':focus-visible': focusVars['--focus-outline-offset'],
+      [OWNER_FOCUSED]: focusVars['--focus-outline-offset'],
+    },
+  },
   // The same ring, drawn as an overlay pseudo-element above the wrapper's
   // content and inset by the ring's width, for a marked control whose own
   // painting would cover a ring on the wrapper: a scroller with an edge-fade
@@ -92,6 +119,12 @@ const styles = stylex.create({
 
 /** The wrapper's focus ring. */
 export const focusWithinOwner = styles.focusWithinOwner;
+
+/**
+ * The wrapper's focus ring, also drawn while the wrapper itself has keyboard
+ * focus.
+ */
+export const focusVisibleOrWithinOwner = styles.focusVisibleOrWithinOwner;
 
 /** The wrapper's focus ring, drawn above the wrapper's content. */
 export const focusWithinOwnerOverlay = styles.focusWithinOwnerOverlay;

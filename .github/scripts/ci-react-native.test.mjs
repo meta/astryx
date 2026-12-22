@@ -4,10 +4,11 @@
  * @file Routing contract for the React Native lane.
  *
  * `test` requires the three React Native jobs. react-native-runner, a
- * seconds-long job on a free slim runner, decides which legs a change needs;
+ * seconds-long job on ubuntu-latest (4-core-ubuntu on a release merge-back),
+ * decides which legs a change needs;
  * each leg then always reports, the way test-native-swift does: it fails when
  * the runner could not be decided, takes its real runner only when its leg
- * applies, and otherwise passes on a slim runner without work. A path-skipped
+ * applies, and otherwise passes on ubuntu-latest without work. A path-skipped
  * leg therefore counts as passing, and a failing leg fails the join.
  */
 
@@ -64,6 +65,7 @@ describe('React Native routing', () => {
       RELEASE_BUMP: 'false',
       RELEASE_BUMP_RESULT: 'skipped',
       TEST_UI_RESULT: 'success',
+      REPO_CHECKS_RESULT: 'success',
       TEST_NODE_RESULT: 'success',
       NODE_BROWSER_CONTRACTS_RESULT: 'success',
       SWIZZLE_PROOF_SCOPE_RESULT: 'success',
@@ -172,7 +174,7 @@ describe('React Native routing', () => {
       ]);
       expect(job.if).toMatch(/^\$\{\{ \(github\.event_name != 'pull_request'/);
       expect(ungated(job.if)).toBe(
-        "github.event_name != 'workflow_dispatch' && always() && !cancelled()",
+        "!cancelled() && (github.event_name != 'workflow_dispatch' && always() && !cancelled())",
       );
       expect(job['runs-on']).toBe(
         runsOn === 'ubuntu-latest'
@@ -285,7 +287,7 @@ describe('React Native routing', () => {
     expect(android.indexOf('wrapper.jar.sha256')).toBeGreaterThan(-1);
     expect(android.indexOf('distributionSha256Sum')).toBeGreaterThan(-1);
     expect(android.indexOf('wrapper.jar.sha256')).toBeLessThan(
-      android.indexOf('./gradlew'),
+      android.indexOf('sh ./gradlew'),
     );
   });
 });

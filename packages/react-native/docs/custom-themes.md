@@ -5,7 +5,7 @@ its own: take a built-in theme, change what it needs, and apply it at the root o
 theme object, the helpers that build one, runtime token changes, themes from an Astryx web app, component overrides,
 light and dark, and how far a theme reaches the system's own chrome.
 
-The live catalog shows one: the doc app's Theme page, example "Custom theme" (a coral accent, rounder corners and a
+The live catalog shows one: the example app's Theme page, example "Custom theme" (a coral accent, rounder corners and a
 primary-button override on a small screen with a header, a sheet and a tab bar, in light and dark).
 
 Contents: [1. The theme object](#1-the-theme-object) · [2. Define a theme](#2-define-a-theme) ·
@@ -293,7 +293,8 @@ export function OutlinedCards(): React.JSX.Element {
   is narrower) and `platform` (`'ios'`, `'android'` or `'web'`: the Astryx surface the bundle runs on; Safari on an
   iPhone is `'web'`). A later layer wins on the tokens both set, so put a platform layer after a width layer it refines.
   A platform layer holds at every width: give it every value the platform needs, including any a width-bound layer sets
-  that should stay on a wide tablet (Neutral's iOS and Android layers carry its phone display roles and type scale).
+  that should stay on a wide tablet (Neutral's iOS and Android layers carry its phone display roles, type scale and text
+  roles, its control heights sm/md/lg 28/36/44, and on iOS Button's md height `size.buttonMd`, 34.333).
   The library's header and tab bar draw without platform layers (`CoreSizeScope`), at the phone values, at every width.
   A rule may also carry `components` (the theme's `components` shape); React Native accepts it but does not apply it
   yet, and in development the provider warns once per theme and rule while such a rule holds.
@@ -330,7 +331,7 @@ The per-view list, token by token, is the "Theme tokens that reach the native co
 - **Themes are objects, not CSS.** `theme` takes a `ThemeDefinition`. The web package's runtime `defineTheme()`
   objects, its built CSS and its stylesheets are not read; `tokenOverridesFromCssVariables` (section 5) carries colour,
   radius, spacing and size values only.
-- **Fonts in Preview.** A project opened in the host app's Preview can use only the families in
+- **Fonts in an embedder.** A project opened in an embedder can use only the families in
   `ASTRYX_HOST_FONTS`; it cannot register its own typeface there (a theme naming another family draws the next one in
   its list, else the system face). A standalone build registers its own fonts (section 2).
 - **Component overrides** apply to the drawn components in `COMPONENT_OVERRIDE_TARGETS` only. The built-in themes'

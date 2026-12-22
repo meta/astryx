@@ -12,6 +12,9 @@
 //   `textAlign: 'left' | 'right'` (logical edges only), `SafeAreaView`, `useColorScheme`, `Platform.OS`,
 //   `I18nManager`, `InteractionManager` (removed from React Native core), `AccessibilityInfo.` (except src/internal/a11y.ts), and no `onPress` in an exported *Props type except
 //   beside `onClick` in the same type (a pressable takes `onClick` or `onPress`, the same press).
+// Everywhere in src outside tests: a library Pressable whose inline `onPress` takes its event names its own
+//   `onAccessibilityTap`. On iOS the Pressable answers an assistive activation with `onPress` and an event that has no
+//   position, so a press that reads a position answers the activation itself.
 // Words (wave-4 merge; outside src/i18n, tests, examples, typecheck files and generated contracts): no batch-local words
 //   file (`words.ts`, or a top-level `*_WORDS`/`*_STRINGS`/`*_LABELS` constant) — words go in src/i18n/strings.ts —
 //   and no English literal in a spoken position: an `accessibilityLabel`/`accessibilityHint`/`aria-label`/
@@ -22,10 +25,6 @@
 // in tests; `@react-native/virtualized-lists` in src/Chat/internal/ownScroller.tsx and its test, React
 // Native's own list package for the nesting reset) or relative paths that stay inside src/ (test files may also import `react-test-renderer`, Node built-ins
 // and the package's test/ helpers).
-// Preview runtime (`./preview`, src/preview): self-contained, so it can move to the Astryx host or a CLI without touching
-// the rest of the package. Nothing outside src/preview imports it, and its files import only react, react-native, the
-// platform's runtime-shim installers (platform/src/crypto/crypto, platform/src/network/fetch) and, as a type, the theme's
-// `FontRegistry` (src/theme/fonts). Not held to the text rules (its mismatch screen uses core views only, no theme).
 // N1 (below): every value export of `./navigation` (src/navigation/index.ts) is named in at least one test.
 // slice-in-loop (check-slice-in-loop.mjs, Hermes slice audit): no copy of the rest of a string per loop pass or
 // recursive call in the library, platform and app sources (Hermes copies a slice; V8 does not); `// slice-ok: <reason>` escapes.
@@ -45,11 +44,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const PACKAGE_ROOT = path.resolve(here, '..');
 const ts = createRequire(path.join(PACKAGE_ROOT, 'package.json'))('typescript');
 
-export const EXEMPT_FOLDERS = ['theme', 'styles', 'icons', 'platform', 'navigation-legacy', 'preview', 'shell'];
-/** What src/preview may import from the rest of the package (relative to the package root): the shim installers. */
-export const PREVIEW_IMPORTS = ['platform/src/crypto/crypto', 'platform/src/network/fetch'];
-/** What src/preview may import as a type only (relative to the package root): the font registry's type. */
-export const PREVIEW_TYPE_IMPORTS = ['src/theme/fonts'];
+export const EXEMPT_FOLDERS = ['theme', 'styles', 'icons', 'platform', 'navigation-legacy', 'shell'];
 /** The packages only src/navigation-legacy may import besides the library's own (React Navigation, screens, safe-area, liquid-glass). */
 export const NAVIGATION_PACKAGES = /^(@react-navigation\/(native|native-stack|bottom-tabs|elements|core)|react-native-screens|react-native-safe-area-context|@callstack\/liquid-glass)(\/|$)/;
 /** A hand-written theme's token tables (`src/themes/<name>/<name>Theme.ts`, iOS Default): theme definitions are where values live. */
@@ -70,8 +65,9 @@ const ACCESSIBILITY_INFO_ALLOWED = ['internal/a11y.ts'];
 // …and the safe-area compatibility entry, which re-exports the platform's SafeAreaView under react-native-safe-area-context's name.
 const SAFE_AREA_VIEW_ALLOWED = ['index.ts', 'safe-area-context/index.tsx'];
 // The app's own maxFontSizeMultiplier (never one of the library's): Text takes it as a prop or from SurroundingText, passes it
-// on and keeps the Android line height to it (theme/typography.ts lineHeightForMaxFontScale). Only these files name it.
-const MAX_FONT_SIZE_MULTIPLIER_ALLOWED = ['Text/Text.tsx', 'Text/Text.additions.ts', 'Text/Text.contract.ts', 'internal/surroundingText.tsx'];
+// on and keeps the Android line height to it (theme/typography.ts lineHeightForMaxFontScale). Only these files name it
+// (Text's doc lists the prop).
+const MAX_FONT_SIZE_MULTIPLIER_ALLOWED = ['Text/Text.tsx', 'Text/Text.additions.ts', 'Text/Text.contract.ts', 'Text/Text.doc.mjs', 'internal/surroundingText.tsx'];
 
 const TEXT_RULES = [
   ['literal colour', /#[0-9a-fA-F]{3,4}\b|#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{8}\b|\b(?:rgba?|hsla?)\s*\(/],
@@ -190,7 +186,7 @@ function importProblem(specifier, file, root, test) {
     // contracts and the hosts; never the reverse. A capability's folder (platform/src/<capability>/) only in
     // tests: the library's code reaches it through the platform's loader, `AstryxPlatform.capability(name)`, which
     // answers `not-linked` for a capability whose native code the app did not opt in.
-    const capability = /^platform\/src\/(camera|media|web|pdf|photos|controls|preview)(\/|$)/.exec(relative);
+    const capability = /^platform\/src\/(camera|media|web|pdf|photos|controls)(\/|$)/.exec(relative);
     // A capability folder's shared part (types, names, constants: the platform capability check's SHARED list) is core's.
     if (capability && /^platform\/src\/[a-z]+\/(types|names|constants|codes)(\.tsx?)?$/.test(relative)) return null;
     if (capability) return test ? null : `imports the ${capability[1]} capability directly (${relative}; load it with AstryxPlatform.capability(name))`;
@@ -208,31 +204,6 @@ function importProblem(specifier, file, root, test) {
   return `imports package "${specifier}" (only react, react-native and relative imports are allowed)`;
 }
 
-/** True when the import or re-export holding `specifier` brings in types only (`import type`, or only `type` names). */
-function isTypeOnly(specifier) {
-  const statement = specifier.parent;
-  if (ts.isImportDeclaration(statement)) {
-    const clause = statement.importClause;
-    if (!clause) return false; // a side-effect import
-    if (clause.isTypeOnly) return true;
-    const bindings = clause.namedBindings;
-    return !clause.name && !!bindings && ts.isNamedImports(bindings) && bindings.elements.length > 0 && bindings.elements.every(element => element.isTypeOnly);
-  }
-  if (ts.isExportDeclaration(statement)) return statement.isTypeOnly || (!!statement.exportClause && ts.isNamedExports(statement.exportClause) && statement.exportClause.elements.every(element => element.isTypeOnly));
-  return false;
-}
-
-/** The Preview runtime's self-containment (see the file comment): a problem for one module specifier, or null. */
-export function previewImportProblem(specifier, file, root, test) {
-  if (test || !specifier.text.startsWith('.')) return null;
-  const inPreview = posix(path.relative(path.join(root, 'src'), file)).startsWith('preview/');
-  const relative = posix(path.relative(root, path.resolve(path.dirname(file), specifier.text))).replace(/\.(tsx?|jsx?)$/, '');
-  const targetsPreview = relative === 'src/preview' || relative.startsWith('src/preview/');
-  if (!inPreview) return targetsPreview ? 'imports src/preview (the Preview runtime is self-contained: only the `./preview` entry reaches it)' : null;
-  if (targetsPreview || PREVIEW_IMPORTS.includes(relative)) return null;
-  if (PREVIEW_TYPE_IMPORTS.includes(relative)) return isTypeOnly(specifier) ? null : `imports ${relative} as a value (src/preview takes only its types)`;
-  return `imports ${relative} (src/preview is self-contained: react, react-native, ${PREVIEW_IMPORTS.join(', ')} and the types of ${PREVIEW_TYPE_IMPORTS.join(', ')} only)`;
-}
 
 /**
  * `onPress` in an exported *Props type without `onClick` beside it (the same interface or type literal). A pressable
@@ -254,6 +225,25 @@ export function onPressInPublicProps(source) {
     };
     visit(statement);
   }
+  return lines;
+}
+
+/** Lines of a `*Pressable` element whose inline `onPress` function takes a parameter and that names no `onAccessibilityTap`. */
+export function pressEventReadFindings(source) {
+  const lines = [];
+  const visit = node => {
+    if ((ts.isJsxSelfClosingElement(node) || ts.isJsxOpeningElement(node)) && /Pressable$/.test(node.tagName.getText(source))) {
+      const attributes = node.attributes.properties;
+      const onPress = attributes.find(attribute => ts.isJsxAttribute(attribute) && attribute.name.getText(source) === 'onPress');
+      const handler = onPress?.initializer && ts.isJsxExpression(onPress.initializer) ? onPress.initializer.expression : undefined;
+      const readsEvent = handler !== undefined && (ts.isArrowFunction(handler) || ts.isFunctionExpression(handler)) && handler.parameters.length > 0;
+      if (readsEvent && !attributes.some(attribute => attribute.getText(source).includes('onAccessibilityTap'))) {
+        lines.push(source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1);
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
   return lines;
 }
 
@@ -484,12 +474,13 @@ export function checkSourceRules(root = PACKAGE_ROOT) {
     for (const node of moduleSpecifiers(source)) {
       const problem = importProblem(node.text, file, root, test);
       if (problem) findings.push(`src/${relative}:${source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1}: ${problem}`);
-      const preview = previewImportProblem(node, file, root, test);
-      if (preview) findings.push(`src/${relative}:${source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1}: ${preview}`);
     }
     // platform/shrinkToFit.ts sets React Native's shrink prop (banned in components): only Text may use it.
     for (const node of moduleSpecifiers(source)) {
       if (/(^|\/)platform\/shrinkToFit$/.test(node.text) && relative !== 'Text/Text.tsx' && !test) findings.push(`src/${relative}:${source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1}: platform/shrinkToFit is Text's only (hasShrinkToFit)`);
+    }
+    if (tsx && !test) {
+      for (const line of pressEventReadFindings(source)) findings.push(`src/${relative}:${line}: a Pressable whose onPress reads its event names no onAccessibilityTap (an iOS assistive activation has no position)`);
     }
     // Test files drive fakes (AccessibilityInfo) and hold fixture strings; they get the import rule only.
     if (EXEMPT_FOLDERS.includes(folder) || THEME_DEFINITION_FILE.test(relative) || test) return;
@@ -605,24 +596,23 @@ export function checkSeamImports(repoRoot, roots, names) {
 export const SEAM_CONSUMERS = ['apps', 'packages/react-native/platform/src', 'samples'];
 
 // ---------------------------------------------------------------------------------------------------------------
-// Shims (there is no `./polyfills` entry): our own sources — the library (its Preview runtime, src/preview,
-// which installs them, included), the platform, the Preview wrapper package and the doc app — never rely
+// Shims (there is no `./polyfills` entry): our own sources — the library (its namespaced runtime, which
+// installs them, included), the platform, the embedder's wrapper package and the example app — never rely
 // on the runtime shims an app may or may not install: no `globalThis.crypto`
 // (or a bare `crypto.getRandomValues` / `crypto.randomUUID` / `crypto.subtle`) and no fetch `redirect: 'error' |
 // 'manual'`. Call AstryxCrypto, or check the response yourself. The installers themselves (platform/src/crypto/crypto.ts,
-// platform/src/network/fetch.ts, and the project host prelude the host app evaluates in a project's runtime,
-// platform/src/preview/prelude: its plain-JavaScript source and the generated module that embeds its text) and tests are
+// platform/src/network/fetch.ts) and tests are
 // exempt.
 
 export const SHIM_RULES = [
   ['relies on the crypto global (call AstryxCrypto)', /\b(?:globalThis|global|window|self)\s*\.\s*crypto\b|(?<![.\w$])crypto\s*\.\s*(?:getRandomValues|randomUUID|subtle)\b/],
   ["relies on fetch's redirect mode (React Native's fetch follows; check the response)", /\bredirect\s*:\s*['"`](?:error|manual)['"`]/],
 ];
-const SHIM_INSTALLERS = /(^|\/)platform\/src\/(?:crypto\/crypto\.ts|network\/fetch\.ts|preview\/prelude\/(?:[\w-]+-prelude\.js|prelude\.generated\.ts))$/;
+const SHIM_INSTALLERS = /(^|\/)platform\/src\/(?:crypto\/crypto\.ts|network\/fetch\.ts)$/;
 /**
- * Our sources the shim rule reads (repository-relative; src/preview is under the library's src), plus the roots a
+ * Our sources the shim rule reads (repository-relative), plus the roots a
  * repository lists for it in `scripts/source-rule-roots.json` (`shimSources`), where that file exists: other packages
- * of the repository that run in a project's runtime.
+ * of the repository that run in a namespaced runtime.
  */
 export const SHIM_SOURCES = ['packages/react-native/src', 'packages/react-native/platform/src', ...repositoryRoots('shimSources'), ...docAppPaths('src')];
 

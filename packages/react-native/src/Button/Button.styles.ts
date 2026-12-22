@@ -28,8 +28,9 @@ export const BUTTON_SPINNER_SIZE: Readonly<
 > = {sm: 'md', md: 'md', lg: 'lg'};
 
 /**
- * Android's default (md) button height: Material 3's 40 dp common button (core's md token is 32, iOS keeps it; the
- * Android floor grows with the text size as the token does). Its touch target still pads to 48 dp (useHitSlop).
+ * Android's default (md) button height when the theme sets no Button md height of its own (`size.buttonMd`): Material
+ * 3's 40 dp common button (core's md token is 32, iOS keeps it; the Android floor grows with the text size as the token
+ * does). Its touch target still pads to 48 dp (useHitSlop).
  */
 export const ANDROID_MD_BUTTON_HEIGHT = 40;
 
@@ -75,9 +76,15 @@ export const useButtonStyles = createStyles(a => {
         gap: space.s2,
       },
     } satisfies Record<ButtonSize, ViewStyle>,
-    /** md on Android (ANDROID_MD_BUTTON_HEIGHT). */
+    // Only Button reads these two: ToggleButton, menu triggers and IconButton keep the md element height.
+    mdButton: {
+      minHeight: a.scaled(size.buttonMd ?? size.elementMd),
+      paddingHorizontal: space.s3,
+      paddingVertical: space.s0_5,
+      gap: space.s2,
+    } satisfies ViewStyle,
     mdAndroid: {
-      minHeight: a.scaled(ANDROID_MD_BUTTON_HEIGHT),
+      minHeight: a.scaled(size.buttonMd ?? ANDROID_MD_BUTTON_HEIGHT),
       paddingHorizontal: space.s3,
       paddingVertical: space.s0_5,
       gap: space.s2,

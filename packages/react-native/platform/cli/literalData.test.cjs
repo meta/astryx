@@ -24,11 +24,11 @@ test('JSON and the formatted layout of one table read as the same value', () => 
     "  'on': true,",
     '  quote: \'it\\\'s "x"\\n\',',
     '} as const;',
-    "export const PREVIEW_BUILTIN_APP_KEYS = ['LogBox'] as const;",
+    "export const BUILTIN_APP_KEYS = ['LogBox'] as const;",
   ].join('\n');
   assert.deepEqual(constantLiteral(json, 'ASTRYX_HOST'), TABLE);
   assert.deepEqual(constantLiteral(formatted, 'ASTRYX_HOST'), TABLE);
-  assert.deepEqual(constantLiteral(formatted, 'PREVIEW_BUILTIN_APP_KEYS'), ['LogBox']);
+  assert.deepEqual(constantLiteral(formatted, 'BUILTIN_APP_KEYS'), ['LogBox']);
   assert.equal(constantLiteral(formatted, 'MISSING'), undefined);
   assert.deepEqual(constantLiteral('const T: Readonly<Record<string, number>> = {a: -1.5, b: 0x10};', 'T'), {a: -1.5, b: 16});
 });

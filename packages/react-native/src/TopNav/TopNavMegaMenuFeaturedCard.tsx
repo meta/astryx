@@ -22,6 +22,7 @@ import {useMegaMenu} from './internal/context';
 import type {TopNavMegaMenuFeaturedCardCoreProps} from './TopNavMegaMenuFeaturedCard.contract';
 import {useTopNavMegaMenuFeaturedCardStyles} from './TopNavMegaMenuFeaturedCard.styles';
 import {useInspectable} from '../platform/inspect/InspectProvider';
+import {screenReaderElementProps} from '../internal/screenReaderElement';
 
 export type TopNavMegaMenuFeaturedCardProps =
   TopNavMegaMenuFeaturedCardCoreProps & RNBaseProps;
@@ -54,7 +55,7 @@ export function TopNavMegaMenuFeaturedCard({
           style={s.image}
           {...(hasAlt
             ? {
-                accessible: true,
+                ...screenReaderElementProps(),
                 accessibilityRole: 'image' as const,
                 accessibilityLabel: imageAlt,
               }

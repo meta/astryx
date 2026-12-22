@@ -26,6 +26,10 @@ import {Pressable, usePressFeedback} from '@astryxdesign/react-native';
 import {createStyles} from '@astryxdesign/react-native/styles';
 import {useMiniClearance, useNotify} from '../chrome';
 import {
+  useHostControlBottomClearance,
+  withHostClearance,
+} from '../../../hostControl';
+import {
   ageLabel,
   channel,
   compactCount,
@@ -102,7 +106,7 @@ function ChannelRow({item}: {item: Video}): React.JSX.Element {
         android_ripple={feedback.androidRipple}>
         {pressState => (
           <>
-            <Avatar name={ch.name} size="md" tooltip={false} />
+            <Avatar name={ch.name} alt="" size="md" tooltip={false} />
             <View style={s.channelWords}>
               <Text type="body" weight="semibold" maxLines={1}>
                 {ch.name}
@@ -221,7 +225,7 @@ function CommentsPreview({item}: {item: Video}): React.JSX.Element {
           </View>
           {top ? (
             <View style={s.commentRow}>
-              <Avatar name={top.name} size={24} tooltip={false} />
+              <Avatar name={top.name} alt="" size={24} tooltip={false} />
               <View style={s.channelWords}>
                 <Text type="supporting" maxLines={2}>
                   {top.text}
@@ -257,6 +261,8 @@ export function WatchScreen({
   const playback = usePlayback();
   const nav = useVideoNav();
   const {clearance} = useMiniClearance();
+  // Up next's last row scrolls clear of the Showcase's floating tools button too (a plain scroll view: no inset adjustment).
+  const toolsClearance = useHostControlBottomClearance({insetAdjusted: false});
   const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const videoId = route.params.videoId;
   const item = video(videoId);
@@ -288,7 +294,10 @@ export function WatchScreen({
         style={s.root}
         contentContainerStyle={[
           s.body,
-          {paddingBottom: insets.bottom + clearance},
+          withHostClearance(
+            {paddingBottom: insets.bottom + clearance},
+            toolsClearance,
+          ),
         ]}
         testID="video-watch-scroll">
         <View style={s.gutter}>

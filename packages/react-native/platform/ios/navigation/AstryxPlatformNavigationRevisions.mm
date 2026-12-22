@@ -30,6 +30,8 @@
   // A screen's own light/dark (`appearance`) and the tab bar following the selected stack's top screen (AstryxScreenAppearance).
   [AstryxPlatformRegistry.shared addFeature:@"screen-appearance" forContract:@"AstryxStackScreen"];
   [AstryxPlatformRegistry.shared addFeature:@"screen-appearance" forContract:@"AstryxTabsHost"];
+  // The native search field takes the theme's colours (`headerSearchBarOptions` textColor/placeholderColor/tintColor/fieldColor).
+  [AstryxPlatformRegistry.shared addFeature:@"search-field-colors" forContract:@"AstryxStackScreen"];
 }
 
 @end

@@ -1,8 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // readBundledAsset over a mocked AstryxFiles module, script URL and fetch: one test per route (an asset number, an
-// Android Release resource name, file://, asset://, http(s) from the runtime's own server), the refusals, the Preview
-// boundary (a project's runtime: another server's http is refused here; the host app's assets are refused natively and
+// Android Release resource name, file://, asset://, http(s) from the runtime's own server), the refusals, the project
+// boundary (a namespaced runtime: another server's http is refused here; the app's assets are refused natively and
 // the native refusal surfaces as `not-allowed`), encodings, and older binaries. The native halves are
 // ios/Tests/AstryxBundledAssetTests.mm and android/…/storage/BundledAssetRouteTest.kt.
 import {Image} from 'react-native';
@@ -84,7 +84,7 @@ afterEach(() => {
 
 test('an asset number resolves through Image.resolveAssetSource and an iOS Release file:// URL is read natively', async () => {
   resolvesTo(
-    'file:///var/containers/Bundle/Application/X/App.app/assets/src/preview/bundled/boundary-probe.jsbundle',
+    'file:///var/containers/Bundle/Application/X/App.app/assets/src/projects/bundled/boundary-probe.jsbundle',
   );
   setBundledAssetScriptURLForTesting(
     'file:///var/containers/Bundle/Application/X/App.app/main.jsbundle',
@@ -99,19 +99,19 @@ test('an asset number resolves through Image.resolveAssetSource and an iOS Relea
   await expect(readBundledAsset(42)).resolves.toBe('bundle text');
   expect(resolveSpy).toHaveBeenCalledWith(42);
   expect(read).toHaveBeenCalledWith({
-    uri: 'file:///var/containers/Bundle/Application/X/App.app/assets/src/preview/bundled/boundary-probe.jsbundle',
+    uri: 'file:///var/containers/Bundle/Application/X/App.app/assets/src/projects/bundled/boundary-probe.jsbundle',
     encoding: 'utf8',
   });
   expect(fetchSpy).not.toHaveBeenCalled();
 });
 
 test('an Android Release resource name (not a URL) is read natively by name', async () => {
-  resolvesTo('src_preview_bundled_boundaryprobe');
+  resolvesTo('src_projects_bundled_boundaryprobe');
   setBundledAssetScriptURLForTesting('assets://index.android.bundle');
   const read = nativeFiles(() => ({status: 'ok', data: 'probe', size: 5}));
   await expect(readBundledAsset(7)).resolves.toBe('probe');
   expect(read).toHaveBeenCalledWith({
-    uri: 'src_preview_bundled_boundaryprobe',
+    uri: 'src_projects_bundled_boundaryprobe',
     encoding: 'utf8',
   });
 });
@@ -139,7 +139,7 @@ test('an asset:// or file:///android_asset/ source and base64 go to the native r
 
 test("http(s) from the runtime's own server (Metro in Debug) is fetched; native is not called", async () => {
   resolvesTo(
-    'http://localhost:8081/assets/src/preview/bundled/boundary-probe.jsbundle?platform=ios&hash=1',
+    'http://localhost:8081/assets/src/projects/bundled/boundary-probe.jsbundle?platform=ios&hash=1',
   );
   setBundledAssetScriptURLForTesting(
     'http://localhost:8081/index.bundle?platform=ios&dev=true',
@@ -170,7 +170,7 @@ test('http(s) from any other server is refused (a Release app has a file script;
     (await rejection(readBundledAsset({uri: 'https://example.com/a.json'})))
       .code,
   ).toBe('not-allowed');
-  // A Preview project served from its own server: its assets yes, the app's Metro or another host no.
+  // A namespaced runtime served from its own server: its assets yes, the app's Metro or another host no.
   setBundledAssetScriptURLForTesting(
     'https://project.example:8443/index.bundle?platform=android',
   );
@@ -198,8 +198,8 @@ test('http(s) from any other server is refused (a Release app has a file script;
   expect(httpOrigin('http://a.example:80/x')).toBe('http://a.example');
 });
 
-test("a Preview project's read of the host app's asset is refused natively and surfaces as not-allowed", async () => {
-  // The project's runtime has the project's own namespace natively; the host package's file and a res/raw name come back refused.
+test("a namespaced runtime's read of the app's asset is refused natively and surfaces as not-allowed", async () => {
+  // The namespaced runtime has the project's own namespace natively; the host package's file and a res/raw name come back refused.
   setBundledAssetScriptURLForTesting(
     'file:///Caches/AstryxFiles/app/astryx-bundled-boundary-probe.jsbundle',
   );

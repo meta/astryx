@@ -7,7 +7,7 @@
 // `overflowText`: supporting, textSecondary, space.s1 inline), and the suggestion menu: core's popover surface
 // (`color.backgroundPopover`, `radius.container`, `shadow.low`, no border) around BaseTypeahead's `space.s1` dropdown
 // padding; its empty words take BaseTypeahead's `emptyState` (`space.s3` padding, supporting, textSecondary).
-// The touch sheet's field (sheet presentation, core main d34fe915) is the same box holding one press target: its
+// The touch sheet's field (sheet presentation, as core's TokenizerBottomSheet) is the same box holding one press target: its
 // display-only tokens wrap in the token flow, as the inline field's do (core: the field wraps its tokens); the placeholder
 // is body text in `color.textSecondary` (`color.textDisabled` while disabled); endContent keeps the box's end lane.
 import {shadowStyle} from '../platform/shadowStyle';

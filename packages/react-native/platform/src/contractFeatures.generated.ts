@@ -26,7 +26,7 @@ export type ContractFeatures = {
   readonly AstryxPermissions: 'microphone';
   readonly AstryxPhotoLibrary: 'albums' | 'asset-info';
   readonly AstryxStackHost: 'pop-start';
-  readonly AstryxStackScreen: 'screen-appearance';
+  readonly AstryxStackScreen: 'screen-appearance' | 'search-field-colors';
   readonly AstryxTabsHost: 'screen-appearance';
   readonly AstryxVideoView: 'fullscreen-request' | 'linear-playback';
 };
@@ -59,6 +59,7 @@ export type ContractFeature =
   | 'AstryxPhotoLibrary.asset-info'
   | 'AstryxStackHost.pop-start'
   | 'AstryxStackScreen.screen-appearance'
+  | 'AstryxStackScreen.search-field-colors'
   | 'AstryxTabsHost.screen-appearance'
   | 'AstryxVideoView.fullscreen-request'
   | 'AstryxVideoView.linear-playback';
@@ -88,6 +89,7 @@ export const CONTRACT_FEATURES: readonly ContractFeature[] = [
   'AstryxPhotoLibrary.asset-info',
   'AstryxStackHost.pop-start',
   'AstryxStackScreen.screen-appearance',
+  'AstryxStackScreen.search-field-colors',
   'AstryxTabsHost.screen-appearance',
   'AstryxVideoView.fullscreen-request',
   'AstryxVideoView.linear-playback',

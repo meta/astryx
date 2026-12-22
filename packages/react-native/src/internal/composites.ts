@@ -3,7 +3,7 @@
 /**
  * @file src/internal/composites.ts
  * @input None (re-exports)
- * @output The pieces of kept components that composites outside the package build on (the doc app's media
+ * @output The pieces of kept components that composites outside the package build on (the example app's media
  *   scrubber, rate menu, split view and drag-and-drop components): the Slider presentation a composite asks for, the
  *   dropdown menu's button root and styles, the back-dismiss hook, the hit-slop layout and the native drag-and-drop
  *   views. Reached through the `./internal` entry (no compatibility promise).
