@@ -30,6 +30,7 @@ verified_by:
     packages/core/src/Indicator/RadioIndicator.circle.source-build.test.mjs,
     packages/core/src/RadioList/__tests__/RadioGroup.a11y.test.tsx,
     packages/core/src/RadioList/__tests__/RadioGroup.a11y.chromium.spec.ts,
+    packages/core/src/RadioList/__tests__/RadioGroup.inventory.a11y.chromium.spec.ts,
     apps/storybook/rtl-audit/targets.json,
     packages/core/src/Indicator/touchTarget.test.tsx,
     packages/core/src/Indicator/__tests__/TouchTargets.interaction.browser.spec.ts,
