@@ -57,11 +57,6 @@ import {
   inputWrapperStyles,
 } from '../Field/inputStyles.stylex';
 import {usePopover} from '../Popover/usePopover';
-import {Popover} from '../Popover/Popover';
-import {Button} from '../Button/Button';
-import {DEFAULT_WIDTH_BREAKPOINTS} from '../theme/breakpoints';
-import {useThemeDefinition} from '../theme/useTheme';
-import {observeResize} from '../utils/sharedResizeObserver';
 import {useTooltip} from '../Tooltip/useTooltip';
 import {layerViewportInset} from '../Layer/layerViewportInset.stylex';
 import {useAnnounce} from '../hooks/useAnnounce';
@@ -173,47 +168,6 @@ const OPERATOR_VALUE_TYPE_TO_ICON: Record<string, IconName> = {
 // =============================================================================
 // Token value rendering
 // =============================================================================
-
-const compactStyles = stylex.create({
-  allocation: {inlineSize: '100%', minInlineSize: 0},
-  triggerRow: {
-    display: 'flex',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: spacingVars['--spacing-2'],
-  },
-  panel: {
-    display: 'flex',
-    flexDirection: 'column',
-    maxBlockSize: 'min(60dvh, 28rem)',
-  },
-  header: {
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacingVars['--spacing-2'],
-    padding: spacingVars['--spacing-3'],
-  },
-  heading: {fontWeight: fontWeightVars['--font-weight-semibold']},
-  actions: {display: 'flex', flexShrink: 0, gap: spacingVars['--spacing-1']},
-  rows: {
-    overflowY: 'auto',
-    minBlockSize: 0,
-    margin: 0,
-    padding: spacingVars['--spacing-2'],
-    listStyle: 'none',
-  },
-  row: {
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacingVars['--spacing-2'],
-    padding: spacingVars['--spacing-2'],
-    overflowWrap: 'anywhere',
-  },
-  values: {display: 'flex', flexDirection: 'column', flex: 1, minInlineSize: 0},
-  value: {fontWeight: fontWeightVars['--font-weight-semibold']},
-});
 
 const tokenValueStyles = stylex.create({
   value: {
@@ -526,9 +480,10 @@ export interface PowerSearchProps extends Omit<
    * - `'adaptive'`: the bottom sheet on compact coarse-pointer screens,
    *   otherwise the popover — the same resolution Selector uses. The server
    *   render and the hydrating render are the popover.
-   * - `'width-adaptive'`: below the theme's `md` breakpoint measured on the
-   *   allocated field width, a Filters button opens an anchored, non-modal
-   *   popover; otherwise the inline field is shown.
+   *
+   * - `'width-adaptive'` (draft): below the theme's `md` breakpoint measured
+   *   on the control's allocation, a Filters button opens a non-modal popover
+   *   below it. Otherwise the inline field is shown.
    *
    * In the sheet presentation `menuWidth` and `tokenOverflowBehavior` have
    * no surface to act on and warn in development. Pass `'popover'` to keep
@@ -643,7 +598,7 @@ function commitsWithoutEditor(
  * };
  * ```
  */
-export function PowerSearch({
+function PowerSearchField({
   config: configProp,
   filters,
   onChange,
@@ -679,7 +634,9 @@ export function PowerSearch({
   components: componentOverrides,
   presentation = 'adaptive',
   ...rest
-}: PowerSearchProps) {
+}: Omit<PowerSearchProps, 'presentation'> & {
+  presentation?: AdaptivePresentation;
+}) {
   if (process.env.NODE_ENV !== 'production' && configProp == null) {
     throw devPropError(
       'PowerSearch',
@@ -721,32 +678,7 @@ export function PowerSearch({
     popoverSaveButtonLabelFromProps ?? t('@astryx.powersearch.editor.apply');
   const tokenizerRef = useRef<TokenizerHandle>(null);
 
-  const isWidthAdaptive = presentation === 'width-adaptive';
-  const compactThreshold =
-    useThemeDefinition(isWidthAdaptive)?.__adaptations?.widthBreakpoints?.md ??
-    DEFAULT_WIDTH_BREAKPOINTS.md;
-  const [isNarrow, setIsNarrow] = useState(false);
-  const [isCompactOpen, setIsCompactOpen] = useState(false);
-  const [isPickingField, setIsPickingField] = useState(false);
-  const isCompact = isWidthAdaptive && (isNarrow || isCompactOpen);
-  const watchAllocation = useCallback(
-    (node: HTMLDivElement | null) => {
-      if (node == null) {
-        return;
-      }
-      return observeResize(node, entry => {
-        const inlineSize =
-          entry.contentBoxSize?.[0]?.inlineSize ??
-          entry.contentRect?.width ??
-          node.clientWidth;
-        setIsNarrow(inlineSize > 0 && inlineSize < compactThreshold);
-      });
-    },
-    [compactThreshold],
-  );
-  const resolvedPresentation = useAdaptivePresentation(
-    isWidthAdaptive ? 'popover' : presentation,
-  );
+  const resolvedPresentation = useAdaptivePresentation(presentation);
   const [isSheetOpen, setIsSheetOpen] = useState(false);
   // Latched for the flow's lifetime: the flow stays presented after it closes
   // until the sheets have run their exit and handed focus back to the trigger.
@@ -770,19 +702,19 @@ export function PowerSearch({
   // instead. A field that never swaps keeps `autoFocus` on every render, so a
   // Dialog that keeps it mounted still finds its `data-autofocus` on open.
   const [autoFocusState, setAutoFocusState] = useState({
-    presentation: isSheetPresentation || isCompact,
+    presentation: isSheetPresentation,
     isFirstControl: true,
   });
-  if (autoFocusState.presentation !== (isSheetPresentation || isCompact)) {
+  if (autoFocusState.presentation !== isSheetPresentation) {
     setAutoFocusState({
-      presentation: isSheetPresentation || isCompact,
+      presentation: isSheetPresentation,
       isFirstControl: false,
     });
   }
   const autoFocusOnMount =
     hasAutoFocus &&
     autoFocusState.isFirstControl &&
-    autoFocusState.presentation === (isSheetPresentation || isCompact);
+    autoFocusState.presentation === isSheetPresentation;
   // A focus the swap moves continues the same visit to the field: the
   // control that held focus is gone (no blur fires for a removed element), so
   // the caller is told of neither a blur nor a new focus.
@@ -959,22 +891,21 @@ export function PowerSearch({
         return;
       }
       const trigger = triggerRef.current;
-      const isTriggerRoot = trigger != null && node.contains(trigger);
-      const isSheetRoot = isTriggerRoot && !isWidthAdaptive;
+      const isSheetRoot = trigger != null && node.contains(trigger);
       // The sheet presentation preloads the flow's chunk, so the first press
       // opens without waiting for the network; nothing renders.
       if (isSheetRoot) {
         // A failed preload is silent: the press asks for the flow again.
         loadPowerSearchBottomSheet().catch(() => {});
       }
-      if (isTriggerRoot && isPopoverOpenRef.current) {
+      if (isSheetRoot && isPopoverOpenRef.current) {
         isPopoverOpenRef.current = false;
         hidePopover();
       }
       const takesFocus = isFocusPendingHandOffRef.current;
       isFocusPendingHandOffRef.current = false;
       if (takesFocus && isFocusDetached(node.ownerDocument)) {
-        focusAfterSwap(isTriggerRoot ? trigger : tokenizerRef.current);
+        focusAfterSwap(isSheetRoot ? trigger : tokenizerRef.current);
       }
       return () => {
         if (
@@ -985,17 +916,14 @@ export function PowerSearch({
         }
       };
     },
-    [focusAfterSwap, hidePopover, isWidthAdaptive],
+    [focusAfterSwap, hidePopover],
   );
 
   // Wrapper that manages layer visibility and tokenizer focus alongside state
   const setPopoverState = useCallback(
     (state: PopoverState) => {
-      setPopoverStateRaw(state);
-      if (isCompact) {
-        return;
-      }
       isPopoverOpenRef.current = state.type !== 'idle';
+      setPopoverStateRaw(state);
       if (state.type !== 'idle') {
         // Schedule after the current frame so React can render the popover
         // content and the typeahead's synchronous focus() has completed
@@ -1008,21 +936,21 @@ export function PowerSearch({
         tokenizerRef.current?.focus();
       }
     },
-    [isCompact, popover],
+    [popover],
   );
 
   // Expose imperative handle; in the sheet presentation the trigger is the
   // field's focusable control.
   useImperativeHandle(handleRef, () => ({
     focusTypeahead() {
-      if (isSheetPresentation || isCompact) {
+      if (isSheetPresentation) {
         triggerRef.current?.focus();
       } else {
         tokenizerRef.current?.focus();
       }
     },
     blurTypeahead() {
-      if (isSheetPresentation || isCompact) {
+      if (isSheetPresentation) {
         triggerRef.current?.blur();
       } else {
         tokenizerRef.current?.blur();
@@ -1871,219 +1799,7 @@ export function PowerSearch({
     );
   }
 
-  if (isCompact) {
-    const panelLabel = t('@astryx.powersearch.sheet.filtersTitle');
-    const compactTriggerText =
-      filters.length === 0
-        ? panelLabel
-        : t('@astryx.powersearch.compact.countedFilters', {
-            count: filters.length,
-          });
-    const canEdit = !isReadOnly && !isDisabled;
-    const hasEditable = canEdit && filters.some(filter => !filter.isReadOnly);
-    const setOpen = (open: boolean) => {
-      setIsCompactOpen(open && !isDisabled);
-      if (!open) {
-        setPopoverStateRaw({type: 'idle'});
-        setIsPickingField(false);
-      }
-    };
-    const clear = () => {
-      const index = filters.findIndex(filter => !filter.isReadOnly);
-      if (index >= 0) {
-        onChange(
-          filters.filter(filter => filter.isReadOnly),
-          'remove',
-          index,
-        );
-      }
-    };
-    const chooseField = (field: string) => {
-      const operator = config.getDefaultOperator(field);
-      if (operator == null) {
-        return;
-      }
-      setIsPickingField(false);
-      if (commitsWithoutEditor(operator, componentOverrides)) {
-        onChange(
-          [...filters, {field, operator: operator.key, value: {type: 'empty'}}],
-          'add',
-          filters.length,
-        );
-        return;
-      }
-      setPopoverState({
-        type: 'adding',
-        partialFilter: {field, operator: operator.key},
-      });
-    };
-    return (
-      <div ref={watchAllocation} {...stylex.props(compactStyles.allocation)}>
-        <div key="compact" ref={rootRef} {...themeProps('power-search')}>
-          <div {...stylex.props(compactStyles.triggerRow)}>
-            <Popover
-              label={panelLabel}
-              presentation="popover"
-              placement="below"
-              alignment="start"
-              width="min(24rem, calc(100vw - 2rem))"
-              padding={0}
-              isModal={false}
-              isEnabled={!isDisabled}
-              isOpen={isCompactOpen && !isDisabled}
-              onOpenChange={setOpen}
-              content={
-                <div {...stylex.props(compactStyles.panel)}>
-                  {(canEdit ? popoverContent : null) ?? (
-                    <>
-                      <div {...stylex.props(compactStyles.header)}>
-                        <span {...stylex.props(compactStyles.heading)}>
-                          {isPickingField
-                            ? t('@astryx.powersearch.sheet.addFilter')
-                            : panelLabel}
-                        </span>
-                        <div {...stylex.props(compactStyles.actions)}>
-                          {isPickingField ? (
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              label={t('@astryx.powersearch.editor.cancel')}
-                              onClick={() => setIsPickingField(false)}
-                            />
-                          ) : (
-                            <>
-                              {hasClear && hasEditable && (
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  label={t(
-                                    '@astryx.powersearch.sheet.clearAll',
-                                  )}
-                                  onClick={clear}
-                                />
-                              )}
-                              {canEdit && (
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  label={t(
-                                    '@astryx.powersearch.sheet.addFilter',
-                                  )}
-                                  onClick={() => setIsPickingField(true)}
-                                />
-                              )}
-                            </>
-                          )}
-                        </div>
-                      </div>
-                      <ul {...stylex.props(compactStyles.rows)}>
-                        {isPickingField ? (
-                          config.getVisibleFields().map(field => (
-                            <li key={field.key}>
-                              <Button
-                                variant="ghost"
-                                label={field.label}
-                                onClick={() => chooseField(field.key)}
-                              />
-                            </li>
-                          ))
-                        ) : filters.length === 0 ? (
-                          <li {...stylex.props(compactStyles.row)}>
-                            {t('@astryx.powersearch.sheet.noFilters')}
-                          </li>
-                        ) : (
-                          filters.map((filter, index) => {
-                            const {
-                              label: filterLabel,
-                              value,
-                              full,
-                            } = tokenText(filter);
-                            const canEditRow = canEdit && !filter.isReadOnly;
-                            return (
-                              <li
-                                // eslint-disable-next-line @eslint-react/no-array-index-key -- Filter rows have no IDs and identical filters are valid.
-                                key={`${filter.field}-${filter.operator}-${index}`}
-                                {...stylex.props(compactStyles.row)}>
-                                <span {...stylex.props(compactStyles.values)}>
-                                  <span>{filterLabel}</span>
-                                  {isRenderable(value) && (
-                                    <span
-                                      {...stylex.props(compactStyles.value)}>
-                                      {value}
-                                    </span>
-                                  )}
-                                </span>
-                                {canEditRow && (
-                                  <span
-                                    {...stylex.props(compactStyles.actions)}>
-                                    <Button
-                                      variant="ghost"
-                                      size="sm"
-                                      label={t(
-                                        '@astryx.powersearch.compact.editFilter',
-                                        {filter: full},
-                                      )}
-                                      icon={<Icon icon="wrench" size="sm" />}
-                                      isIconOnly
-                                      onClick={() => handleTokenClick(index)}
-                                    />
-                                    <Button
-                                      variant="ghost"
-                                      size="sm"
-                                      icon={<Icon icon="close" size="sm" />}
-                                      isIconOnly
-                                      label={t(
-                                        '@astryx.powersearch.sheet.removeFilter',
-                                        {
-                                          field:
-                                            config.getField(filter.field)
-                                              ?.label ?? filter.field,
-                                        },
-                                      )}
-                                      onClick={() =>
-                                        onChange(
-                                          filters.filter((_, i) => i !== index),
-                                          'remove',
-                                          index,
-                                        )
-                                      }
-                                    />
-                                  </span>
-                                )}
-                              </li>
-                            );
-                          })
-                        )}
-                      </ul>
-                    </>
-                  )}
-                </div>
-              }>
-              <Button
-                ref={triggerRef}
-                label={compactTriggerText}
-                icon={<Icon icon="funnel" size="sm" />}
-                aria-label={t('@astryx.powersearch.compact.triggerName', {
-                  label,
-                  trigger: compactTriggerText,
-                })}
-                tooltip={showsDisabledMessage ? disabledMessage : undefined}
-                size={size}
-                isDisabled={isDisabled}
-                onFocus={handleFieldFocus}
-                onBlur={handleFieldBlur}
-                {...dataAttributes}
-                data-testid={testId}
-              />
-            </Popover>
-            {combinedEndContent}
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  const inlineField = (
+  return (
     <>
       <div key="popover" ref={rootRef} {...themeProps('power-search')}>
         {/* The field's Clear all announces PowerSearch's own words
@@ -2134,12 +1850,22 @@ export function PowerSearch({
       })}
     </>
   );
-  return isWidthAdaptive ? (
-    <div ref={watchAllocation} {...stylex.props(compactStyles.allocation)}>
-      {inlineField}
-    </div>
+}
+
+const LazyWidthAdaptivePowerSearch = lazySurface(async () =>
+  import('./WidthAdaptivePowerSearch').then(module => ({
+    default: module.WidthAdaptivePowerSearch,
+  })),
+);
+
+export function PowerSearch({presentation, ...props}: PowerSearchProps) {
+  return presentation === 'width-adaptive' ? (
+    <LazySurfaceBoundary
+      fallback={<PowerSearchField {...props} presentation="popover" />}>
+      <LazyWidthAdaptivePowerSearch {...props} InlineField={PowerSearchField} />
+    </LazySurfaceBoundary>
   ) : (
-    inlineField
+    <PowerSearchField {...props} presentation={presentation} />
   );
 }
 
