@@ -421,7 +421,7 @@ cannot see), and revealing every return target (WebKit's region jump).
 
 ### DEC-4 — Page shortcuts stand down while a layer is open
 
-**Decider:** `<owner>`, `<date>`
+**Decider:** `cixzhang`, `2026-12-21`
 
 A person working in a dialog, a menu, or a popover acts in it. A page shortcut
 that fires behind it, such as `mod+k` opening a command palette or `/` moving
