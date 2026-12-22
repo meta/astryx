@@ -424,7 +424,7 @@ function useSwitchDrag({
  * - The thumb lands on the theme's fast timing, as a tap moves it. Under Reduce Motion it lands at once.
  * - A release on the other end commits once. A parent that keeps its value gets the thumb back (snapTo).
  * - A value change from the parent moves the thumb natively (the view's rest index).
- * - Taps stay with the track's responder; the view cancels that touch when it takes a drag.
+ * - Taps go to a layer inside the view. The view cancels that touch when it takes a drag.
  */
 function useNativeSwitchDrag({
   isEnabled,
