@@ -2023,14 +2023,14 @@ export function PowerSearch({
                                         '@astryx.powersearch.compact.editFilter',
                                         {filter: full},
                                       )}
-                                      icon="wrench"
+                                      icon={<Icon icon="wrench" size="sm" />}
                                       isIconOnly
                                       onClick={() => handleTokenClick(index)}
                                     />
                                     <Button
                                       variant="ghost"
                                       size="sm"
-                                      icon="close"
+                                      icon={<Icon icon="close" size="sm" />}
                                       isIconOnly
                                       label={t(
                                         '@astryx.powersearch.sheet.removeFilter',
@@ -2062,7 +2062,7 @@ export function PowerSearch({
               <Button
                 ref={triggerRef}
                 label={compactTriggerText}
-                icon="funnel"
+                icon={<Icon icon="funnel" size="sm" />}
                 aria-label={t('@astryx.powersearch.compact.triggerName', {
                   label,
                   trigger: compactTriggerText,
