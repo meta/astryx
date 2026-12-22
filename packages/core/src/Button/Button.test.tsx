@@ -1079,6 +1079,19 @@ describe('Button', () => {
       expect(style.maxWidth).toBe('100%');
     });
 
+    it('adds safe rel tokens when a link opens in a new tab', () => {
+      render(
+        <Button
+          label="Open release notes"
+          href="https://example.com/release-notes"
+          target="_blank"
+        />,
+      );
+      expect(
+        screen.getByRole('link', {name: 'Open release notes'}),
+      ).toHaveAttribute('rel', 'noopener noreferrer');
+    });
+
     it('shrinks inside a ButtonGroup like a standalone button', () => {
       render(
         <ButtonGroup label="Draft actions">
@@ -1350,7 +1363,7 @@ describe('Button', () => {
     expect(link).toHaveAttribute('data-destination', '#docs');
     expect(link).toHaveAttribute('href', '#docs');
     expect(link).toHaveAttribute('target', '_blank');
-    expect(link).toHaveAttribute('rel', 'external');
+    expect(link).toHaveAttribute('rel', 'external noopener noreferrer');
   });
 
   it('withholds disabled activation callbacks but preserves focus and non-activation key handling', () => {
