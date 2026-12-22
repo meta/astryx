@@ -200,7 +200,7 @@ function unreadableTheme(repoRoot, name, built, error, rebuilt) {
 
 /**
  * @param {string} repoRoot
- * @returns {{excludeStories: Record<string, string>, viewport: {width: number, height: number}, settleMs: number, scoutConcurrency: number, captureConcurrency: number, compareConcurrency: number, threshold: number, maxDiffPixels: number, defaultTheme: string, probeTheme: string, baselineThemes: string[], stableStoryPackages: string[], stableStoryGroups: string[], prVisualShotLimit: number, visualPlanSafetyLimit: number, tiers: string[]}}
+ * @returns {{excludeStories: Record<string, string>, viewport: {width: number, height: number}, settleMs: number, scoutConcurrency: number, captureConcurrency: number, compareConcurrency: number, threshold: number, storyThresholds: Record<string, number>, maxDiffPixels: number, defaultTheme: string, probeTheme: string, baselineThemes: string[], stableStoryPackages: string[], stableStoryGroups: string[], prVisualShotLimit: number, visualPlanSafetyLimit: number, tiers: string[]}}
  */
 export function loadConfig(repoRoot) {
   const defaults = {
@@ -211,6 +211,7 @@ export function loadConfig(repoRoot) {
     captureConcurrency: 2,
     compareConcurrency: 2,
     threshold: 0.1,
+    storyThresholds: {},
     maxDiffPixels: 0,
     defaultTheme: 'neutral',
     probeTheme: 'probe',

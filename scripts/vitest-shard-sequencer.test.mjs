@@ -4,18 +4,26 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import yaml from 'yaml';
 import DurationShardSequencer, {
   DURATIONS,
+  UI_DURATIONS,
+  UI_FIRST_LEG_RESERVE_ENV,
+  UI_PER_FILE_SECONDS,
   mergeRecord,
   partitionByDuration,
+  partitionUiByDuration,
   readDurations,
+  readUiDurations,
   countedTestFiles,
   nodeLegLogs,
   recordDurations,
   idleSwizzleSlices,
   durationsFile,
+  uiFileCost,
+  uiFirstLegReserve,
 } from './vitest-shard-sequencer.mjs';
-import {splitByDuration} from './lib/duration-split.mjs';
+import {slowestFirst, splitByDuration} from './lib/duration-split.mjs';
 import {
   PER_FILE_SECONDS,
   drawsInRealChrome,
@@ -156,14 +164,14 @@ describe('duration-balanced Node legs', () => {
     expect(splitByDuration(files, 2, cost)).toEqual(legs);
   });
 
-  it('splits only the node project; other projects keep Vitest’s split', async () => {
+  it('splits the node project by its record; a project with no record keeps Vitest’s split', async () => {
     const spec = (project, file) => ({
       project: {name: project},
       moduleId: path.join(ROOT, file),
     });
     const node = slowest.slice(0, 12).map(file => spec('node', file));
-    const ui = Array.from({length: 9}, (_, i) =>
-      spec('ui', `packages/core/src/X${i}/X${i}.test.tsx`),
+    const perf = Array.from({length: 9}, (_, i) =>
+      spec('perf', `packages/core/src/X${i}/X${i}.perf.test.tsx`),
     );
     const count = 3;
     const legs = [];
@@ -171,11 +179,11 @@ describe('duration-balanced Node legs', () => {
       const sequencer = new DurationShardSequencer({
         config: {root: ROOT, shard: {index, count}},
       });
-      legs.push(await sequencer.shard([...ui, ...node]));
+      legs.push(await sequencer.shard([...perf, ...node]));
     }
     const ids = legs.flat().map(item => item.moduleId);
     expect(ids.sort()).toEqual(
-      [...ui, ...node].map(item => item.moduleId).sort(),
+      [...perf, ...node].map(item => item.moduleId).sort(),
     );
     const files = node.map(item => path.relative(ROOT, item.moduleId));
     const expected = partitionByDuration(files, count, recorded, {
@@ -188,7 +196,7 @@ describe('duration-balanced Node legs', () => {
           .map(item => path.relative(ROOT, item.moduleId))
           .sort(),
       ).toEqual(expected[index]);
-      expect(leg.filter(item => item.project.name === 'ui')).toHaveLength(3);
+      expect(leg.filter(item => item.project.name === 'perf')).toHaveLength(3);
     }
   });
 
@@ -236,7 +244,7 @@ describe('duration-balanced Node legs', () => {
     });
     const fast = slowest.slice(-3).map(file => spec('node', file));
     const slow = slowest.slice(0, 3).map(file => spec('node', file));
-    const ui = [spec('ui', 'packages/core/src/A/A.test.tsx')];
+    const ui = [spec('perf', 'packages/core/src/A/A.perf.test.tsx')];
     const sequencer = new DurationShardSequencer({
       config: {root: ROOT, shard: {index: 1, count: 1}},
       cache: {
@@ -249,7 +257,7 @@ describe('duration-balanced Node legs', () => {
     );
     const nodeOrder = order.filter(file => !file.startsWith('packages/core/'));
     expect(nodeOrder.slice(0, 3)).toEqual(slowest.slice(0, 3));
-    expect(order).toContain('packages/core/src/A/A.test.tsx');
+    expect(order).toContain('packages/core/src/A/A.perf.test.tsx');
     expect(order).toHaveLength(7);
   });
 
@@ -476,5 +484,241 @@ describe('duration-balanced Node legs', () => {
     const log =
       'test-node (1/5)\tstep\t2026-11-11T07:54:35.11Z ^[[32m✓^[[39m ^[[30m^[[46m node ^[[49m^[[39m packages/cli/a.test.mjs ^[[2m(12 tests)^[[22m^[[33m 542123^[[2mms^[[22m^[[39m';
     expect(recordDurations(log)).toEqual({'packages/cli/a.test.mjs': 542.1});
+  });
+});
+
+describe('duration-balanced UI legs', () => {
+  const uiRecorded = readUiDurations();
+  const uiFiles = Object.keys(uiRecorded).sort();
+  const uiSlowest = slowestFirst(uiFiles, file => uiRecorded[file]);
+  const workflow = yaml.parse(
+    fs.readFileSync(path.join(ROOT, '.github/workflows/ci.yml'), 'utf8'),
+  );
+  const testUi = workflow.jobs['test-ui'];
+  const legCount = testUi.strategy.matrix.shard.length;
+  const suiteStep = testUi.steps.find(
+    step => step.name === 'Run this shard of the UI tests',
+  );
+  const ciReserve = Number(suiteStep.env[UI_FIRST_LEG_RESERVE_ENV]);
+
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('records a time for the whole UI suite', () => {
+    expect(path.relative(ROOT, UI_DURATIONS)).toBe(
+      'scripts/vitest-ui-durations.json',
+    );
+    expect(uiFiles.length).toBeGreaterThan(1000);
+    for (const file of uiFiles) {
+      expect(uiRecorded[file], file).toBeGreaterThanOrEqual(0);
+      expect(path.isAbsolute(file), file).toBe(false);
+    }
+    // The slowest files still exist, so the split they steer is real.
+    for (const file of uiSlowest.slice(0, 6))
+      expect(fs.existsSync(path.join(ROOT, file)), file).toBe(true);
+  });
+
+  it.each([
+    [4, 0],
+    [5, 0],
+    [6, 0],
+    [legCount, ciReserve],
+  ])(
+    'runs every UI file in exactly one of %i legs (first-leg reserve %i), the same split in any order',
+    (count, firstLegReserve) => {
+      const legs = partitionUiByDuration(uiFiles, count, uiRecorded, {
+        firstLegReserve,
+      });
+      expect(legs).toHaveLength(count);
+      expect(legs.flat().sort()).toEqual(uiFiles);
+      expect(new Set(legs.flat()).size).toBe(uiFiles.length);
+      expect(
+        partitionUiByDuration([...uiFiles].reverse(), count, uiRecorded, {
+          firstLegReserve,
+        }),
+      ).toEqual(legs);
+    },
+  );
+
+  it('books the first leg its reserve before any file, so it takes less test time', () => {
+    const cost = uiFileCost(uiFiles, uiRecorded);
+    const load = leg => leg.reduce((sum, file) => sum + cost(file), 0);
+    const plain = partitionUiByDuration(uiFiles, legCount, uiRecorded);
+    const reserved = partitionUiByDuration(uiFiles, legCount, uiRecorded, {
+      firstLegReserve: ciReserve,
+    });
+    expect(load(reserved[0])).toBeLessThan(load(plain[0]) - ciReserve / 2);
+    expect(reserved.flat().sort()).toEqual(uiFiles);
+  });
+
+  it('counts a UI file with no recorded time as the ninetieth percentile, plus its import', () => {
+    const seconds = {'a.test.tsx': 10, 'b.test.tsx': 6, 'c.test.tsx': 1};
+    const files = ['a.test.tsx', 'b.test.tsx', 'c.test.tsx', 'new.test.tsx'];
+    const cost = uiFileCost(files, seconds);
+    expect(cost('new.test.tsx')).toBe(10 + UI_PER_FILE_SECONDS);
+    expect(cost('c.test.tsx')).toBe(1 + UI_PER_FILE_SECONDS);
+    expect(partitionUiByDuration(files, 2, seconds)).toEqual([
+      ['a.test.tsx', 'b.test.tsx'],
+      ['c.test.tsx', 'new.test.tsx'],
+    ]);
+  });
+
+  it('reads the first-leg reserve from the environment, 0 when unset or not a positive number', () => {
+    expect(uiFirstLegReserve({})).toBe(0);
+    expect(uiFirstLegReserve({[UI_FIRST_LEG_RESERVE_ENV]: '490'})).toBe(490);
+    expect(uiFirstLegReserve({[UI_FIRST_LEG_RESERVE_ENV]: 'x'})).toBe(0);
+    expect(uiFirstLegReserve({[UI_FIRST_LEG_RESERVE_ENV]: '-5'})).toBe(0);
+  });
+
+  it('runs every Node, UI and other spec in exactly one leg, and splits the UI files as partitionUiByDuration does', async () => {
+    vi.stubEnv(UI_FIRST_LEG_RESERVE_ENV, String(ciReserve));
+    const spec = (project, file) => ({
+      project: {name: project},
+      moduleId: path.join(ROOT, file),
+    });
+    const added = 'packages/core/src/BrandNew/BrandNew.test.tsx';
+    expect(uiRecorded[added]).toBeUndefined();
+    const uiPicked = [
+      ...uiSlowest.slice(0, 30),
+      ...uiSlowest.slice(-30),
+      added,
+    ];
+    const ui = uiPicked.map(file => spec('ui', file));
+    const node = slowest.slice(0, 10).map(file => spec('node', file));
+    const perf = Array.from({length: 4}, (_, i) =>
+      spec('perf', `packages/core/src/P${i}/P${i}.perf.test.tsx`),
+    );
+    const all = [...perf, ...ui, ...node];
+    const legs = [];
+    for (let index = 1; index <= legCount; index += 1) {
+      const sequencer = new DurationShardSequencer({
+        config: {root: ROOT, shard: {index, count: legCount}},
+      });
+      legs.push(await sequencer.shard(all));
+    }
+    const ids = legs.flat().map(item => item.moduleId);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect([...ids].sort()).toEqual(all.map(item => item.moduleId).sort());
+    const expected = partitionUiByDuration(uiPicked, legCount, uiRecorded, {
+      firstLegReserve: ciReserve,
+    });
+    for (const [index, leg] of legs.entries()) {
+      expect(
+        leg
+          .filter(item => item.project.name === 'ui')
+          .map(item => path.relative(ROOT, item.moduleId))
+          .sort(),
+      ).toEqual(expected[index]);
+    }
+    expect(
+      legs.filter(leg =>
+        leg.some(item => item.moduleId === path.join(ROOT, added)),
+      ),
+    ).toHaveLength(1);
+  });
+
+  it("starts each leg's slowest recorded UI file first, in the places Vitest gave UI files", async () => {
+    const spec = (project, file) => ({
+      project: {
+        name: project,
+        config: {sequence: {groupOrder: 0}, isolate: true},
+      },
+      moduleId: path.join(ROOT, file),
+    });
+    const fast = uiSlowest.slice(-3).map(file => spec('ui', file));
+    const slow = uiSlowest.slice(0, 3).map(file => spec('ui', file));
+    const perf = [spec('perf', 'packages/core/src/A/A.perf.test.tsx')];
+    const sequencer = new DurationShardSequencer({
+      config: {root: ROOT, shard: {index: 1, count: 1}},
+      cache: {
+        getFileTestResults: () => undefined,
+        getFileStats: () => undefined,
+      },
+    });
+    const order = (await sequencer.sort([...fast, ...perf, ...slow])).map(
+      item => path.relative(ROOT, item.moduleId),
+    );
+    const uiOrder = order.filter(file => !file.endsWith('.perf.test.tsx'));
+    expect(uiOrder.slice(0, 3)).toEqual(uiSlowest.slice(0, 3));
+    expect(order).toContain('packages/core/src/A/A.perf.test.tsx');
+    expect(order).toHaveLength(7);
+  });
+
+  // The measured shape of a pull request's UI leg on the four-core runner
+  // (Vitest starts three workers): about 50 s before Vitest starts and after
+  // it ends, and for leg 1 the isolated benchmark, 17 to 31 s more; the model
+  // books the most. The repository checks run in repo-checks, not in a leg.
+  // The model, three workers taking the slowest file first, matched the four
+  // measured legs of the record's run within 0.2 minutes. Thirteen minutes
+  // leaves room for a slower runner inside the fifteen-minute budget.
+  const WORKERS = 3;
+  const LEG_SETUP_SECONDS = 50;
+  const FIRST_LEG_EXTRA_SECONDS = 31;
+  const LEG_MINUTES_TARGET = 13;
+
+  it("keeps every PR UI leg within thirteen minutes on the recorded suite, at ci.yml's leg count and reserve", () => {
+    const cost = uiFileCost(uiFiles, uiRecorded);
+    const legs = partitionUiByDuration(uiFiles, legCount, uiRecorded, {
+      firstLegReserve: ciReserve,
+    });
+    const minutes = legs.map((leg, index) => {
+      const workers = Array(WORKERS).fill(0);
+      for (const file of slowestFirst(leg, cost)) {
+        const free = workers.indexOf(Math.min(...workers));
+        workers[free] += cost(file);
+      }
+      const extra = index === 0 ? FIRST_LEG_EXTRA_SECONDS : 0;
+      return (Math.max(...workers) + LEG_SETUP_SECONDS + extra) / 60;
+    });
+    expect(Math.max(...minutes), minutes.join(', ')).toBeLessThanOrEqual(
+      LEG_MINUTES_TARGET,
+    );
+    expect(testUi['timeout-minutes']).toBe(15);
+  });
+
+  it('records seconds per file from UI leg log lines, and nothing from other jobs or projects', () => {
+    const log = [
+      '2026-12-19T21:16:24.52Z  ✓  ui  packages/core/src/A/A.test.tsx (12 tests) 4321ms',
+      'test-ui (2/5)\tstep\t2026-12-19T21:16:24.52Z  ✓  ui  packages/lab/src/B/B.test.tsx (3 tests) 1.5s',
+      'test-node (2/5)\tstep\t2026-12-19T21:16:24.52Z  ✓  ui  packages/core/src/C/C.test.tsx (3 tests) 2s',
+      ' ✓  node  scripts/d.test.mjs (3 tests) 900ms',
+      ' ↓  ui  packages/core/src/E/E.test.tsx (2 tests | 2 skipped)',
+    ].join('\n');
+    expect(recordDurations(log, {project: 'ui'})).toEqual({
+      'packages/core/src/A/A.test.tsx': 4.3,
+      'packages/lab/src/B/B.test.tsx': 1.5,
+      'packages/core/src/E/E.test.tsx': 0,
+    });
+  });
+
+  it("counts the files of a leg's own project's run, not of a later run of another project", () => {
+    const run = ' RUN  v4.1.12 /home/runner/work/astryx/astryx';
+    const log = [
+      run,
+      ' ✓  ui  packages/core/src/A/A.test.tsx (1 test) 5ms',
+      ' Test Files  7 passed (7)',
+      run,
+      ' ✓  perf  packages/core/src/B/B.perf.test.ts (1 test) 5ms',
+      ' Test Files  1 passed (1)',
+    ].join('\n');
+    expect(countedTestFiles(log)).toBe(1);
+    expect(countedTestFiles(log, {project: 'ui'})).toBe(7);
+    expect(countedTestFiles(log, {project: 'perf'})).toBe(1);
+    // A UI run that stopped before its summary counts nothing.
+    const cut = [
+      run,
+      ' ✓  ui  packages/core/src/A/A.test.tsx (1 test) 5ms',
+      run,
+      ' Test Files  1 passed (1)',
+    ].join('\n');
+    expect(countedTestFiles(cut, {project: 'ui'})).toBe(null);
+    // A log that names no file of the project reads its last summary.
+    expect(countedTestFiles(log, {project: 'node'})).toBe(1);
+  });
+
+  it('documents how to regenerate the UI record', () => {
+    const {$comment} = JSON.parse(fs.readFileSync(UI_DURATIONS, 'utf8'));
+    expect($comment).toContain(
+      'node scripts/vitest-shard-sequencer.mjs record --ui',
+    );
   });
 });
