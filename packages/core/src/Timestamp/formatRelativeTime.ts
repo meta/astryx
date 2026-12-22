@@ -99,9 +99,10 @@ export function formatRelativeTime(
 
   // Intl uses positive values for the future and negative values for the past.
   let value = diffSeconds < 0 ? count : -count;
-  // Past days count local calendar days, not 24-hour blocks. On a 25-hour day
-  // an instant from earlier today can be over 24 hours old. It stays in hours.
-  if (style === 'long' && unit === 'day' && value < 0) {
+  // Past days count local calendar days, not 24-hour blocks, in both styles.
+  // On a 25-hour day an instant from earlier today can be over 24 hours old.
+  // It stays in hours.
+  if (unit === 'day' && value < 0) {
     const calendarDays = plainDateDiffDays(
       plainDateFromDate(date),
       plainDateFromDate(now),

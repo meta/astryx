@@ -332,10 +332,18 @@ describe('Timestamp', () => {
         'long',
       ),
     ).toBe('3 days ago');
-    // The compact form stays numeric.
+    // The compact form counts the same calendar days and stays numeric.
     expect(
       formatRelativeTime(
         new Date(2026, 11, 12, 11, 45, 38),
+        now,
+        'en-US',
+        'narrow',
+      ),
+    ).toBe('2d ago');
+    expect(
+      formatRelativeTime(
+        new Date(2026, 11, 13, 10, 41, 55),
         now,
         'en-US',
         'narrow',
@@ -402,6 +410,11 @@ describe('Timestamp', () => {
       // Mar 1 to Mar 31 is 30 days and no whole month; Mar 1 to Apr 1 is one.
       expect(relative(at(2026, 3, 1), at(2026, 3, 31), 'long')).toBe(
         '30 days ago',
+      );
+      // The short form counts the same calendar days, across the 8 Mar
+      // daylight-saving change in zones that have one.
+      expect(relative(at(2026, 3, 1), at(2026, 3, 31), 'narrow')).toBe(
+        '30d ago',
       );
       expect(relative(at(2026, 3, 1), at(2026, 4, 1), 'long')).toBe(
         '1 month ago',
