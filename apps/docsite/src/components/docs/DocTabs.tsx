@@ -5,9 +5,9 @@
 /**
  * @file The tab plumbing that the tabbed doc pages share.
  * @input A page's tabs (from docTabs.mjs) and its sections.
- * @output The URL's tab and fragment, each tab's sections, a tab change that
- *   writes `?tab=` to the URL, and the tab list with a hidden panel for each
- *   inactive tab.
+ * @output The URL's tab and fragment, each tab's sections, the tabs that hold
+ *   a section, a tab change that writes `?tab=` to the URL, and the tab list
+ *   with a hidden panel for each inactive tab.
  * @position Used by FoundationsDocView and LayoutInteractionsDocView.
  */
 
@@ -15,7 +15,7 @@ import {useSyncExternalStore} from 'react';
 import {usePathname, useRouter, useSearchParams} from 'next/navigation';
 import {Tab, TabList} from '@astryxdesign/core/TabList';
 import type {DocSection} from '../../generated/docsRegistry';
-import {sectionsByTab} from '../../lib/docTabs.mjs';
+import {presentTabs, sectionsByTab} from '../../lib/docTabs.mjs';
 import {buildOutline} from './docOutline';
 
 type DocTab<T extends string> = {readonly id: T; readonly label: string};
@@ -67,11 +67,17 @@ export function useDocTabs<T extends string>(
     params.set('tab', value);
     router.replace(`${pathname}?${params.toString()}`, {scroll: false});
   };
+  const tabSections = sectionsByTab(tabs, sections);
+  const shownTabs = presentTabs(tabs, tabSections);
   return {
     hash,
     requested,
-    requestedTab: tabs.find(item => item.id === requested)?.id,
-    tabSections: sectionsByTab(tabs, sections),
+    /** The URL's tab, when the page shows it. */
+    requestedTab: shownTabs.find(item => item.id === requested)?.id,
+    /** The first tab the page shows: the tab when the URL names none it shows. */
+    defaultTab: shownTabs[0].id,
+    shownTabs,
+    tabSections,
     selectTab,
   };
 }

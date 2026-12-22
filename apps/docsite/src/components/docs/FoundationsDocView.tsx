@@ -5,7 +5,11 @@
 import {Suspense, useEffect} from 'react';
 import {Text} from '@astryxdesign/core/Text';
 import type {DocSection} from '../../generated/docsRegistry';
-import {CHART_STYLING_TABS as tabs, sectionsByTab} from '../../lib/docTabs.mjs';
+import {
+  CHART_STYLING_TABS as tabs,
+  presentTabs,
+  sectionsByTab,
+} from '../../lib/docTabs.mjs';
 import {buildOutline} from './docOutline';
 import {anchoredTabOf, DocTabList, docTabPanel, useDocTabs} from './DocTabs';
 import {FoundationsColorSets} from './FoundationsColorSets';
@@ -38,6 +42,8 @@ function FoundationsTabs({
     hash: savedHash,
     requested,
     requestedTab,
+    defaultTab,
+    shownTabs,
     tabSections,
     selectTab,
   } = useDocTabs(tabs, sections);
@@ -65,13 +71,13 @@ function FoundationsTabs({
     )
       ? stylingHash
       : (legacyHash ?? savedHash);
-  const anchoredTab = anchoredTabOf(tabs, tabSections, hash);
+  const anchoredTab = anchoredTabOf(shownTabs, tabSections, hash);
   const tab =
     (requested === 'tokens' && anchoredTab === 'guidelines'
       ? anchoredTab
       : requestedTab) ??
     anchoredTab ??
-    'guidelines';
+    defaultTab;
   useEffect(() => {
     if (hash && anchoredTab === tab) {
       document.getElementById(hash)?.scrollIntoView();
@@ -88,7 +94,7 @@ function FoundationsTabs({
       richProse={tab !== 'tokens'}
       navigation={
         <DocTabList
-          tabs={tabs}
+          tabs={shownTabs}
           value={tab}
           onChange={selectTab}
           label={title}
@@ -106,7 +112,8 @@ function FoundationsTabs({
 }
 
 export function FoundationsDocView(props: FoundationsDocViewProps) {
-  const fallbackSections = sectionsByTab(tabs, props.sections).guidelines;
+  const split = sectionsByTab(tabs, props.sections);
+  const fallbackSections = split[presentTabs(tabs, split)[0].id];
   return (
     <Suspense
       fallback={

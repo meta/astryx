@@ -6,6 +6,7 @@ import {Suspense} from 'react';
 import type {DocSection} from '../../generated/docsRegistry';
 import {
   LAYOUT_INTERACTIONS_TABS as tabs,
+  presentTabs,
   sectionsByTab,
 } from '../../lib/docTabs.mjs';
 import {anchoredTabOf, DocTabList, docTabPanel, useDocTabs} from './DocTabs';
@@ -27,12 +28,10 @@ function LayoutInteractionsTabs({
   description,
   sections,
 }: LayoutInteractionsDocViewProps) {
-  const {hash, requestedTab, tabSections, selectTab} = useDocTabs(
-    tabs,
-    sections,
-  );
+  const {hash, requestedTab, defaultTab, shownTabs, tabSections, selectTab} =
+    useDocTabs(tabs, sections);
   const tab =
-    requestedTab ?? anchoredTabOf(tabs, tabSections, hash) ?? 'guidelines';
+    requestedTab ?? anchoredTabOf(shownTabs, tabSections, hash) ?? defaultTab;
 
   return (
     <ReferenceDocView
@@ -46,7 +45,7 @@ function LayoutInteractionsTabs({
       hasTabs
       navigation={
         <DocTabList
-          tabs={tabs}
+          tabs={shownTabs}
           value={tab}
           onChange={selectTab}
           label={title}
@@ -61,7 +60,9 @@ function LayoutInteractionsTabs({
 export function LayoutInteractionsDocView(
   props: LayoutInteractionsDocViewProps,
 ) {
-  const fallbackSections = sectionsByTab(tabs, props.sections).guidelines;
+  const split = sectionsByTab(tabs, props.sections);
+  const fallbackTab = presentTabs(tabs, split)[0].id;
+  const fallbackSections = split[fallbackTab];
   return (
     <Suspense
       fallback={
@@ -69,7 +70,7 @@ export function LayoutInteractionsDocView(
           {...props}
           sections={fallbackSections}
 
-          hiddenHeadingId={hiddenHeadings.guidelines}
+          hiddenHeadingId={hiddenHeadings[fallbackTab]}
           emphasizeSubheadings
           richProse
         />
