@@ -13,7 +13,6 @@ export default {
   aspectRatio: 16 / 9,
   componentsUsed: [
     'CommentComposer',
-    'CommentComposerFooter',
     'CommentComposerEmojiButton',
     'EmojiPicker',
     'VStack',

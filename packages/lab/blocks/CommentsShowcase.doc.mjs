@@ -11,7 +11,6 @@ export default {
   alsoExampleFor: [
     'CommentThread',
     'CommentEvent',
-    'CommentComposerFooter',
     'CommentComposerEmojiButton',
     'useCommentThread',
     'useCommentComposer',
@@ -25,7 +24,6 @@ export default {
     'Comment',
     'CommentEvent',
     'CommentComposer',
-    'CommentComposerFooter',
     'CommentComposerEmojiButton',
     'EmojiPicker',
     'ChatTypingIndicator',

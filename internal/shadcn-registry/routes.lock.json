@@ -640,11 +640,6 @@
       "aliases": []
     },
     {
-      "name": "component-lab-comment-composer-footer",
-      "path": "components/lab/comment-composer-footer",
-      "aliases": []
-    },
-    {
       "name": "component-lab-comment-event",
       "path": "components/lab/comment-event",
       "aliases": []

@@ -5,7 +5,9 @@
 /**
  * @file ChatTypingIndicator.tsx
  * @input Uses React, i18n (useTranslator/useLocale), StyleX (keyframes), theme tokens
- * @output Exports ChatTypingIndicator component and ChatTypingIndicatorProps
+ * @output Exports ChatTypingIndicator component and ChatTypingIndicatorProps,
+ *   and, for the parts that announce typing themselves, typingLabel and
+ *   TypingAnnouncedByOwnerContext
  * @position Animated "X is typing…" hint above a chat composer
  *
  * Three staggered bouncing dots (stylex.keyframes, reduced-motion safe)
@@ -21,7 +23,7 @@
  * - /apps/storybook/stories/ChatAdditions.stories.tsx (examples)
  */
 
-import {useEffect, useMemo, useRef} from 'react';
+import {use, useEffect, useMemo, useRef} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {
   colorVars,
@@ -37,6 +39,7 @@ import {useAnnounce} from '@astryxdesign/core/hooks';
 import {themeProps} from '@astryxdesign/core/utils';
 import {useLocale, useTranslator} from '@astryxdesign/core/i18n';
 import type {TranslatorFn} from '@astryxdesign/core/i18n';
+import {createSharedContext} from '@astryxdesign/core/internal/shared-context';
 
 export interface ChatTypingIndicatorProps extends BaseProps<HTMLDivElement> {
   /** Ref forwarded to the root element */
@@ -112,7 +115,7 @@ const styles = stylex.create({
  * overflow phrase, which is then joined the same way — so the conjunction, the
  * separator, and their order all follow the locale instead of this file.
  */
-function typingLabel(
+export function typingLabel(
   names: string[] | undefined,
   t: TranslatorFn,
   listFormat: Intl.ListFormat,
@@ -142,6 +145,17 @@ function typingLabel(
  */
 const LIVE_CONTAINER_SELECTOR =
   '[role="log"], [role="status"], [role="alert"], [aria-live="polite"], [aria-live="assertive"]';
+
+/**
+ * True inside a part that announces who is typing itself, such as a comment
+ * thread, so the indicator placed in it does not say the same words again.
+ * Internal: not exported from the package.
+ */
+export const TypingAnnouncedByOwnerContext = createSharedContext<boolean>(
+  'LabTypingAnnouncedByOwnerContext',
+  1,
+  false,
+);
 
 // =============================================================================
 // Component
@@ -180,6 +194,7 @@ export function ChatTypingIndicator({
   const rootRef = useRef<HTMLDivElement>(null);
   const mergedRef = useMemo(() => mergeRefs(rootRef, ref), [ref]);
   const announce = useAnnounce();
+  const isAnnouncedByOwner = use(TypingAnnouncedByOwnerContext);
   // The label last announced, so a rerender or a StrictMode effect replay does
   // not repeat it; cleared when nobody is typing, so the same people starting
   // again is a new occasion (spec:AST-086 FR6).
@@ -195,10 +210,10 @@ export function ChatTypingIndicator({
     announcedLabelRef.current = label;
     const isInsideLiveContainer =
       rootRef.current?.parentElement?.closest(LIVE_CONTAINER_SELECTOR) != null;
-    if (!isInsideLiveContainer) {
+    if (!isInsideLiveContainer && !isAnnouncedByOwner) {
       announce(label, 'polite');
     }
-  }, [announce, label]);
+  }, [announce, isAnnouncedByOwner, label]);
 
   return (
     <div

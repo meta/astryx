@@ -15,7 +15,6 @@ export default {
     'Card',
     'CommentList',
     'CommentComposer',
-    'CommentComposerFooter',
     'CommentComposerEmojiButton',
     'EmojiPicker',
     'HStack',

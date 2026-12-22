@@ -19,8 +19,8 @@ import {
   Comment,
   CommentComposer,
   CommentComposerEmojiButton,
-  CommentComposerFooter,
   CommentEvent,
+  CommentLayout,
   CommentList,
   CommentThread,
   DEFAULT_COMMENT_REACTIONS,
@@ -150,11 +150,9 @@ function Picker() {
 
 function EmojiFooter() {
   return (
-    <CommentComposerFooter>
-      <CommentComposerEmojiButton>
-        <Picker />
-      </CommentComposerEmojiButton>
-    </CommentComposerFooter>
+    <CommentComposerEmojiButton>
+      <Picker />
+    </CommentComposerEmojiButton>
   );
 }
 
@@ -353,74 +351,73 @@ export default function CommentsShowcase() {
 
   return (
     <VStack width="100%" height="100%">
-      <CommentList
-        comments={comments}
-        events={EVENTS}
-        currentUser={VIEWER}
-        selectedThreadId={selectedThreadId}
-        onSelectedThreadChange={setSelectedThreadId}
-        density="compact"
-        hasOlderComments={hasOlderComments}
-        onLoadOlder={() => {
-          setComments(current => [
+      <CommentLayout
+        composer={<CommentComposer footerActions={<EmojiFooter />} />}>
+        <CommentList
+          comments={comments}
+          events={EVENTS}
+          currentUser={VIEWER}
+          selectedThreadId={selectedThreadId}
+          onSelectedThreadChange={setSelectedThreadId}
+          density="compact"
+          hasOlderComments={hasOlderComments}
+          onLoadOlder={() => {
+            setComments(current => [
+              {
+                id: 'older',
+                author: NOAH,
+                body: 'Earlier context loads above the threads.',
+                createdAt: '2026-09-30T17:45:00Z',
+              },
+              ...current,
+            ]);
+            setHasOlderComments(false);
+          }}
+          agentCommands={[
             {
-              id: 'older',
-              author: NOAH,
-              body: 'Earlier context loads above the threads.',
-              createdAt: '2026-09-30T17:45:00Z',
+              command: 'ask',
+              name: 'Release Assistant',
+              description: 'Ask about the rollout',
             },
-            ...current,
-          ]);
-          setHasOlderComments(false);
-        }}
-        agentCommands={[
-          {
-            command: 'ask',
-            name: 'Release Assistant',
-            description: 'Ask about the rollout',
-          },
-        ]}
-        onUploadImages={async files =>
-          files.map(file => ({url: URL.createObjectURL(file), alt: file.name}))
-        }
-        onSubmit={post}
-        onSaveEdit={saveEdit}
-        onDelete={remove}
-        onReact={react}
-        onResolveThread={id => setResolved(id, true)}
-        onReopenThread={id => setResolved(id, false)}
-        onRetryComment={commentId =>
-          setComments(current =>
-            updateComment(current, commentId, comment => ({
-              ...comment,
-              status: 'sent',
-              errorMessage: undefined,
-            })),
-          )
-        }
-        loadVersions={loadVersions}
-        composer={
-          <CommentComposer>
-            <EmojiFooter />
-          </CommentComposer>
-        }>
-        {timeline.map(entry =>
-          entry.kind === 'event' ? (
-            <CommentEvent key={entry.event.id} event={entry.event} />
-          ) : (
-            <CommentThread key={entry.thread.id} comment={entry.thread}>
-              <Comment comment={entry.thread} />
-              {entry.thread.replies?.map(reply => (
-                <Comment key={reply.id} comment={reply} />
-              ))}
-              <TypingLine />
-              <CommentComposer>
-                <EmojiFooter />
-              </CommentComposer>
-            </CommentThread>
-          ),
-        )}
-      </CommentList>
+          ]}
+          onUploadImages={async files =>
+            files.map(file => ({
+              url: URL.createObjectURL(file),
+              alt: file.name,
+            }))
+          }
+          onSubmit={post}
+          onSaveEdit={saveEdit}
+          onDelete={remove}
+          onReact={react}
+          onResolveThread={id => setResolved(id, true)}
+          onReopenThread={id => setResolved(id, false)}
+          onRetryComment={commentId =>
+            setComments(current =>
+              updateComment(current, commentId, comment => ({
+                ...comment,
+                status: 'sent',
+                errorMessage: undefined,
+              })),
+            )
+          }
+          loadVersions={loadVersions}>
+          {timeline.map(entry =>
+            entry.kind === 'event' ? (
+              <CommentEvent key={entry.event.id} event={entry.event} />
+            ) : (
+              <CommentThread key={entry.thread.id} comment={entry.thread}>
+                <Comment comment={entry.thread} />
+                {entry.thread.replies?.map(reply => (
+                  <Comment key={reply.id} comment={reply} />
+                ))}
+                <TypingLine />
+                <CommentComposer footerActions={<EmojiFooter />} />
+              </CommentThread>
+            ),
+          )}
+        </CommentList>
+      </CommentLayout>
     </VStack>
   );
 }

@@ -13,7 +13,7 @@ export const docs = {
     'A comment composer: an input that grows to five lines, with typeahead triggers and pasted or dropped images, above its footer and Post. Standalone it is controlled: your app owns the draft. Inside a CommentList or CommentsProvider it writes new comments, and inside a CommentThread the thread’s replies.',
   usage: {
     description:
-      'A comment composer writes a new comment. Pass it to a CommentList as `composer`, place it in a CommentThread for replies, or use it on its own where comments start elsewhere, such as a new margin comment on a text selection. Add an emoji button and your own controls by composing a CommentComposerFooter.',
+      'A comment composer writes a new comment. Pass it to a CommentList as `composer`, place it in a CommentThread for replies, or use it on its own where comments start elsewhere, such as a new margin comment on a text selection. Add an emoji button and your own controls with `footerActions`.',
     anatomy: [
       {
         name: 'Quoted passage',
@@ -31,7 +31,7 @@ export const docs = {
         name: 'Footer',
         required: true,
         description:
-          'A CommentComposerFooter: Attach images (with `onUploadImages`), then what you place in it, such as a CommentComposerEmojiButton and your own controls; Post sits at the end.',
+          'Attach images (with `onUploadImages`), then your `footerActions`, such as a CommentComposerEmojiButton and your own controls; Post sits at the end.',
       },
     ],
     bestPractices: [
@@ -140,10 +140,10 @@ export const docs = {
       description: 'Agents the comment can address: typing `/` lists them.',
     },
     {
-      name: 'children',
+      name: 'footerActions',
       type: 'ReactNode',
       description:
-        'The composer’s footer, usually a CommentComposerFooter with an emoji button or your own controls. Without it, the footer holds the attach button alone.',
+        'Your own controls in the footer, after the attach button, such as a CommentComposerEmojiButton or a choice the host reads when the comment posts. Keep them short: the footer does not wrap.',
     },
   ],
   examples: [
@@ -153,7 +153,6 @@ export const docs = {
 import {
   CommentComposer,
   CommentComposerEmojiButton,
-  CommentComposerFooter,
   EmojiPicker,
   useCommentComposer,
 } from '@astryxdesign/lab';
@@ -172,13 +171,13 @@ export default function Example() {
       onSubmit={body => {
         post(body);
         setDraft('');
-      }}>
-      <CommentComposerFooter>
+      }}
+      footerActions={
         <CommentComposerEmojiButton>
           <Picker />
         </CommentComposerEmojiButton>
-      </CommentComposerFooter>
-    </CommentComposer>
+      }
+    />
   );
 }`,
     },

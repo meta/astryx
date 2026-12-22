@@ -37,6 +37,7 @@ import {Comment} from './Comment';
 import {CommentActions} from './CommentActions';
 import {CommentComposer} from './CommentComposer';
 import {CommentList} from './CommentList';
+import {CommentLayout} from './CommentLayout';
 import {CommentsProvider} from './CommentsProvider';
 import {CommentThread} from './CommentThread';
 import {useCommentHistory} from './useCommentHistory';
@@ -45,7 +46,6 @@ import {useCommentThread} from './useCommentThread';
 import {CommentEvent} from './CommentEvent';
 import {CommentHistoryVersion} from './CommentHistoryVersion';
 import {CommentQuote} from './CommentQuote';
-import {CommentComposerFooter} from './CommentComposerFooter';
 import {useCommentComposer} from './useCommentComposer';
 
 const VIEWER: CommentUser = {id: 'avery', name: 'Avery Kim'};
@@ -196,7 +196,6 @@ describe('the family exports its parts and hooks', () => {
       'CommentEvent',
       'CommentHistoryVersion',
       'CommentAvatarColumn',
-      'CommentComposerFooter',
       'CommentComposerEmojiButton',
       'useCommentThread',
       'useCommentComposer',
@@ -251,9 +250,11 @@ describe('Comment on its own', () => {
 describe('every comment is a distinctly named article', () => {
   it('names comments by author and minute in a thread and in the list', async () => {
     render(
-      <CommentList comments={[THREAD]} selectedThreadId="root">
-        <CommentThread comment={THREAD} />
-      </CommentList>,
+      <CommentLayout>
+        <CommentList comments={[THREAD]} selectedThreadId="root">
+          <CommentThread comment={THREAD} />
+        </CommentList>
+      </CommentLayout>,
     );
     await settle();
     const replies = screen
@@ -405,11 +406,9 @@ describe('a product piece is a child of its part', () => {
   it('places a product control in the composer footer (composerControls)', () => {
     render(
       <CommentsProvider onSubmit={vi.fn()}>
-        <CommentComposer>
-          <CommentComposerFooter>
-            <button type="button">Pin to moment</button>
-          </CommentComposerFooter>
-        </CommentComposer>
+        <CommentComposer
+          footerActions={<button type="button">Pin to moment</button>}
+        />
       </CommentsProvider>,
     );
     expect(screen.getByRole('button', {name: 'Pin to moment'})).toBeTruthy();
@@ -447,15 +446,17 @@ describe('a product piece is a child of its part', () => {
 
   it('docks the composer, or leaves it out (composerPosition)', () => {
     const {rerender} = render(
-      <CommentList
-        comments={[THREAD]}
-        onSubmit={vi.fn()}
-        composer={<CommentComposer />}
-      />,
+      <CommentLayout composer={<CommentComposer />}>
+        <CommentList comments={[THREAD]} onSubmit={vi.fn()} />
+      </CommentLayout>,
     );
     const textbox = screen.getByRole('textbox', {name: 'Write a comment…'});
     expect(textbox.closest('[role="log"]')).toBeNull();
-    rerender(<CommentList comments={[THREAD]} onSubmit={vi.fn()} />);
+    rerender(
+      <CommentLayout>
+        <CommentList comments={[THREAD]} onSubmit={vi.fn()} />
+      </CommentLayout>,
+    );
     expect(
       screen.queryByRole('textbox', {name: 'Write a comment…'}),
     ).toBeNull();
@@ -465,7 +466,7 @@ describe('a product piece is a child of its part', () => {
     render(
       <CommentsProvider onSubmit={vi.fn()}>
         <CommentComposer />
-        <CommentList comments={[THREAD]} layout="embedded" />
+        <CommentList comments={[THREAD]} />
       </CommentsProvider>,
     );
     const textbox = screen.getByRole('textbox', {name: 'Write a comment…'});
@@ -477,7 +478,7 @@ describe('a product piece is a child of its part', () => {
 
   it('shows the product’s empty content as the list’s child (emptyState)', () => {
     render(
-      <CommentList comments={[]} layout="embedded">
+      <CommentList comments={[]}>
         <Text>Nothing to review</Text>
       </CommentList>,
     );
@@ -488,7 +489,7 @@ describe('a product piece is a child of its part', () => {
   it('draws an activity row as CommentEvent’s child (renderEvent)', () => {
     const event = {id: 'status', label: 'Status changed', createdAt: 1};
     render(
-      <CommentList layout="embedded">
+      <CommentList>
         <CommentEvent event={event}>
           <Text>A product row</Text>
         </CommentEvent>

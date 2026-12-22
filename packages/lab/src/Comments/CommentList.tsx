@@ -8,9 +8,9 @@
  *   EmptyState, and the Comments family's provider, thread and event parts
  * @output Exports CommentList and CommentListProps
  * @position The comments on one item: its threads and activity events in
- *   time order, in a labelled log region, with the composer for new
- *   comments. A pane that fills its container and scrolls, or an embedded
- *   block at its content's height.
+ *   time order. Inside a CommentLayout, a pane in a labelled log region that
+ *   fills its container and scrolls, with the layout's composer docked; on
+ *   its own, an embedded block at its content's height.
  *
  * SYNC: When modified, update these files to stay in sync:
  * - /packages/lab/src/Comments/index.ts (exports)
@@ -19,6 +19,7 @@
  */
 
 import {
+  use,
   useCallback,
   useMemo,
   useRef,
@@ -50,6 +51,7 @@ import {
 import {CommentsDialogsOutlet, CommentsScopeBoundary} from './CommentsProvider';
 import {useCommentsContext} from './CommentsScope';
 import {CommentListContext, useCommentSurface} from './commentSurface';
+import {CommentLayoutContext} from './CommentLayout';
 import {useStatusAnnouncement} from '../useStatusAnnouncement';
 import {timelineTime} from './utils';
 import type {
@@ -85,23 +87,20 @@ export interface CommentListProps
    */
   children?: ReactNode;
   /**
-   * The composer for new comments, usually a `CommentComposer`. A pane docks
-   * it below the scrolling threads; an embedded list shows it after them.
+   * Shown when the list holds no comment or activity, is not loading, and has
+   * no older comments to load. Wins over a surrounding `CommentLayout`'s.
+   * Defaults to the family's empty state.
    */
-  composer?: ReactNode;
+  emptyState?: ReactNode;
   /** Accessible name of the list's region. Defaults to the localized
    *  "Comments". */
   label?: string;
-  /** @default 'balanced' */
-  density?: 'compact' | 'balanced';
   /**
-   * `pane` fills its container and scrolls, with the composer docked at the
-   * bottom: a comments panel. `embedded` takes its content's height inside
-   * a host surface such as a Card or Popover: no scroll area or dock, and on
-   * a card no rule above the first thread or below the last.
-   * @default 'pane'
+   * Spacing between threads. Inside a `CommentLayout`, defaults to the
+   * layout's.
+   * @default 'balanced'
    */
-  layout?: 'pane' | 'embedded';
+  density?: 'compact' | 'balanced';
   /**
    * The selected thread's id, for hosts that sync selection with a document:
    * highlight the selected thread's passage, or select a thread from its
@@ -172,10 +171,9 @@ function CommentListView({
   comments,
   events,
   children,
-  composer,
+  emptyState: emptyStateProp,
   label: labelProp,
-  density,
-  layout,
+  density: densityProp,
   isLoading,
   loadError,
   onRetryLoad,
@@ -189,10 +187,9 @@ function CommentListView({
   comments: readonly CommentThreadData[];
   events: readonly CommentActivityEvent[];
   children?: ReactNode;
-  composer?: ReactNode;
+  emptyState?: ReactNode;
   label?: string;
-  density: 'compact' | 'balanced';
-  layout: 'pane' | 'embedded';
+  density?: 'compact' | 'balanced';
   isLoading: boolean;
   loadError?: string;
   onRetryLoad?: () => void | Promise<void>;
@@ -206,6 +203,13 @@ function CommentListView({
   const t = useTranslator();
   const scope = useCommentsContext();
   const surface = useCommentSurface();
+  // Inside a CommentLayout the list is a pane; on its own, an embedded list
+  // that takes its content's height, with no live log or dock.
+  const layoutSlots = use(CommentLayoutContext);
+  const isEmbedded = layoutSlots == null;
+  const composer = layoutSlots?.composer;
+  const density = densityProp ?? layoutSlots?.density ?? 'balanced';
+  const layout = isEmbedded ? 'embedded' : 'pane';
   const label = labelProp ?? t('@astryx.comments.label');
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [olderError, setOlderError] = useState<string>();
@@ -301,7 +305,6 @@ function CommentListView({
       ? composer
       : null;
 
-  const isEmbedded = layout === 'embedded';
   const isCardSurface = surface === 'card';
   // A pane bleeds a card's Sections to the panel edge through the message
   // list's padding; an embedded list has no list padding to cross.
@@ -345,7 +348,7 @@ function CommentListView({
           />
         ),
       );
-  const emptyState = (
+  const emptyState = emptyStateProp ?? layoutSlots?.emptyState ?? (
     <EmptyState
       title={t('@astryx.comments.emptyTitle')}
       description={
@@ -510,7 +513,6 @@ function CommentListView({
  *   currentUser={viewer}
  *   onSubmit={post}
  *   onReact={toggleReaction}
- *   composer={<CommentComposer />}
  * />
  * ```
  */
@@ -518,10 +520,9 @@ export function CommentList({
   comments = NO_COMMENTS,
   events = NO_EVENTS,
   children,
-  composer,
+  emptyState,
   label,
-  density = 'balanced',
-  layout = 'pane',
+  density,
   selectedThreadId,
   onSelectedThreadChange,
   isLoading = false,
@@ -597,10 +598,9 @@ export function CommentList({
       <CommentListView
         comments={comments}
         events={events}
-        composer={composer}
+        emptyState={emptyState}
         label={label}
         density={density}
-        layout={layout}
         isLoading={isLoading}
         loadError={loadError}
         onRetryLoad={onRetryLoad}

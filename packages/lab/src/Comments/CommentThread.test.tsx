@@ -43,7 +43,6 @@ import {
 } from './useCommentThreadDismissal';
 import type {CommentThreadData, CommentUser} from './types';
 import {CommentComposerEmojiButton} from './CommentComposerEmojiButton';
-import {CommentComposerFooter} from './CommentComposerFooter';
 import {useCommentComposer} from './useCommentComposer';
 
 /** The product's picker in the composer's emoji button. */
@@ -636,13 +635,13 @@ describe('CommentThread dismissal', () => {
       children: (
         <>
           <Comment comment={THREAD} />
-          <CommentComposer>
-            <CommentComposerFooter>
+          <CommentComposer
+            footerActions={
               <CommentComposerEmojiButton>
                 <Picker />
               </CommentComposerEmojiButton>
-            </CommentComposerFooter>
-          </CommentComposer>
+            }
+          />
         </>
       ),
     });
@@ -681,13 +680,13 @@ describe('CommentThread dismissal', () => {
       children: (
         <>
           <Comment comment={THREAD} />
-          <CommentComposer>
-            <CommentComposerFooter>
+          <CommentComposer
+            footerActions={
               <CommentComposerEmojiButton>
                 <Picker />
               </CommentComposerEmojiButton>
-            </CommentComposerFooter>
-          </CommentComposer>
+            }
+          />
         </>
       ),
     });

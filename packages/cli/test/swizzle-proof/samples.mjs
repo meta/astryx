@@ -590,21 +590,19 @@ export const samples = {
         isCurrent: true,
       },
     }),
-  lab__CommentComposerFooter: ({C, React, mod, Pkg}) =>
-    React.createElement(
-      mod.CommentComposer ?? Pkg.CommentComposer,
-      {value: '', onChange: noop, onSubmit: noop},
-      React.createElement(C),
-    ),
   lab__CommentComposerEmojiButton: ({C, React, mod, Pkg}) =>
     React.createElement(
       mod.CommentComposer ?? Pkg.CommentComposer,
-      {value: '', onChange: noop, onSubmit: noop},
-      React.createElement(
-        mod.CommentComposerFooter ?? Pkg.CommentComposerFooter,
-        null,
-        React.createElement(C, null, React.createElement('span', null, '🎉')),
-      ),
+      {
+        value: '',
+        onChange: noop,
+        onSubmit: noop,
+        footerActions: React.createElement(
+          C,
+          null,
+          React.createElement('span', null, '🎉'),
+        ),
+      },
     ),
   lab__useCommentThread: ({React, mod, Pkg}) => {
     function Sample() {

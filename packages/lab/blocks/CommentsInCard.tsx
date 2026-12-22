@@ -14,7 +14,7 @@ import {Card} from '@astryxdesign/core/Card';
 import {
   CommentComposer,
   CommentComposerEmojiButton,
-  CommentComposerFooter,
+  CommentLayout,
   CommentList,
   EmojiPicker,
   useCommentComposer,
@@ -75,22 +75,24 @@ export default function CommentsInCard() {
 
   return (
     <Card padding={0} width={380} height={460}>
-      <CommentList
-        label="Rollout plan"
-        comments={comments}
-        currentUser={VIEWER}
-        density="compact"
-        onSubmit={post}
+      <CommentLayout
         composer={
-          <CommentComposer>
-            <CommentComposerFooter>
+          <CommentComposer
+            footerActions={
               <CommentComposerEmojiButton>
                 <Picker />
               </CommentComposerEmojiButton>
-            </CommentComposerFooter>
-          </CommentComposer>
-        }
-      />
+            }
+          />
+        }>
+        <CommentList
+          label="Rollout plan"
+          comments={comments}
+          currentUser={VIEWER}
+          density="compact"
+          onSubmit={post}
+        />
+      </CommentLayout>
     </Card>
   );
 }

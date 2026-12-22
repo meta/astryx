@@ -28,6 +28,7 @@ import {
   useCallback,
   useRef,
   useState,
+  useMemo,
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
 import type {BaseProps} from '@astryxdesign/core';
@@ -37,7 +38,7 @@ import {
   useClickableContainer,
   useContainerReveal,
 } from '@astryxdesign/core/hooks';
-import {useTranslator} from '@astryxdesign/core/i18n';
+import {useLocale, useTranslator} from '@astryxdesign/core/i18n';
 import {LayerDepthProvider} from '@astryxdesign/core/Layer';
 import {VStack} from '@astryxdesign/core/Layout';
 import {Section} from '@astryxdesign/core/Section';
@@ -70,6 +71,11 @@ import type {
   CommentUser,
 } from './types';
 import {NO_REPLIES} from './useCommentThread';
+import {
+  TypingAnnouncedByOwnerContext,
+  typingLabel,
+} from '../Chat/ChatTypingIndicator';
+import {useStatusAnnouncement} from '../useStatusAnnouncement';
 
 export type ThreadDivider = 'top' | 'bottom';
 
@@ -310,6 +316,7 @@ function CommentThreadView({
   rootProps: Omit<BaseProps<HTMLElement>, 'onChange' | 'onSubmit'>;
 }) {
   const t = useTranslator();
+  const locale = useLocale();
   const scope = useCommentsContext();
   const announce = useAnnounce();
   const surface = useCommentSurface();
@@ -395,6 +402,27 @@ function CommentThreadView({
       scope.cancelReply();
     }
   };
+  const typingUsers = uniqueCommentUsers(comment.typingUsers ?? []).filter(
+    user => user.id !== currentUser?.id,
+  );
+  // The thread owns its typing announcement, while it is open: a typing line
+  // placed in it says nothing itself, and a log around the thread delivers
+  // the line instead.
+  const typingListFormat = useMemo(
+    () => new Intl.ListFormat(locale, {style: 'long', type: 'conjunction'}),
+    [locale],
+  );
+  useStatusAnnouncement(
+    isOpen
+      ? typingLabel(
+          typingUsers.map(user => user.name),
+          t,
+          typingListFormat,
+        )
+      : null,
+    'polite',
+    {ref: rootRef},
+  );
   const threadContext: CommentThreadContextValue = {
     thread: comment,
     isOpen,
@@ -409,9 +437,7 @@ function CommentThreadView({
         changeThreadSelection(!areRepliesVisible, activationSourceOf(event));
       }
     },
-    typingUsers: uniqueCommentUsers(comment.typingUsers ?? []).filter(
-      user => user.id !== currentUser?.id,
-    ),
+    typingUsers,
   };
   const rows = (
     <VStack
@@ -435,20 +461,22 @@ function CommentThreadView({
     rootProps;
   const content = (
     <CommentThreadContext value={threadContext}>
-      <ThreadSurface
-        surface={surface === 'card' ? 'section' : 'card'}
-        dividers={surface === 'card' ? dividers : []}
-        label={t('@astryx.comments.threadLabel', {name: comment.author.name})}
-        isSelectable={canSelectThread}
-        isSelected={isOpen}
-        isFilled={isOpen || comment.isHighlighted === true}
-        onChange={changeThreadSelection}
-        threadId={comment.id}
-        // The whole surface drives the reveal, so actions stay visible while
-        // the pointer is anywhere on the thread, its replies and composer too.
-        revealProps={getContainerProps()}>
-        {rows}
-      </ThreadSurface>
+      <TypingAnnouncedByOwnerContext value>
+        <ThreadSurface
+          surface={surface === 'card' ? 'section' : 'card'}
+          dividers={surface === 'card' ? dividers : []}
+          label={t('@astryx.comments.threadLabel', {name: comment.author.name})}
+          isSelectable={canSelectThread}
+          isSelected={isOpen}
+          isFilled={isOpen || comment.isHighlighted === true}
+          onChange={changeThreadSelection}
+          threadId={comment.id}
+          // The whole surface drives the reveal, so actions stay visible while
+          // the pointer is anywhere on the thread, its replies and composer too.
+          revealProps={getContainerProps()}>
+          {rows}
+        </ThreadSurface>
+      </TypingAnnouncedByOwnerContext>
       <CommentsDialogsOutlet />
     </CommentThreadContext>
   );

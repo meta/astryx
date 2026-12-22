@@ -13,7 +13,7 @@ export const docs = {
     'The Add emoji button of a comment composer: it opens your emoji picker in a popover above it and inserts the picked emoji at the viewer’s caret.',
   usage: {
     description:
-      'Place it in a CommentComposerFooter with your picker as its child. Insert the pick with `useCommentComposer().insertText`, which also closes the popover. The popover is a fixed width with no padding, so the picker brings its own.',
+      'Pass it as a CommentComposer’s `footerActions`, with your picker as its child. Insert the pick with `useCommentComposer().insertText`, which also closes the popover. The popover is a fixed width with no padding, so the picker brings its own.',
   },
   props: [
     {

@@ -21,6 +21,7 @@ vi.mock('./CommentHistoryDialog', async importOriginal => {
 });
 
 import {CommentList} from './CommentList';
+import {CommentLayout} from './CommentLayout';
 import type {CommentThreadData, CommentUser} from './types';
 
 beforeAll(() => {
@@ -63,7 +64,9 @@ describe('edit history loading (AST-145 FR7)', () => {
     ]);
     render(
       <Sized>
-        <CommentList comments={COMMENTS} loadVersions={loadVersions} />
+        <CommentLayout>
+          <CommentList comments={COMMENTS} loadVersions={loadVersions} />
+        </CommentLayout>
       </Sized>,
     );
     await act(() => new Promise<void>(resolve => setTimeout(resolve, 0)));

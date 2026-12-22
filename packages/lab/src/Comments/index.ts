@@ -11,6 +11,8 @@
 
 export {CommentsProvider} from './CommentsProvider';
 export {CommentList} from './CommentList';
+export {CommentLayout} from './CommentLayout';
+export type {CommentLayoutProps} from './CommentLayout';
 export type {CommentListProps} from './CommentList';
 export {CommentThread} from './CommentThread';
 export type {CommentThreadProps} from './CommentThread';
@@ -30,8 +32,6 @@ export {CommentAvatarColumn} from './CommentAvatarColumn';
 export type {CommentAvatarColumnProps} from './CommentAvatarColumn';
 export {CommentComposer} from './CommentComposer';
 export type {CommentComposerProps} from './CommentComposer';
-export {CommentComposerFooter} from './CommentComposerFooter';
-export type {CommentComposerFooterProps} from './CommentComposerFooter';
 export {CommentComposerEmojiButton} from './CommentComposerEmojiButton';
 export type {CommentComposerEmojiButtonProps} from './CommentComposerEmojiButton';
 export {useCommentComposer} from './useCommentComposer';

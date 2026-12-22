@@ -86,7 +86,7 @@ export const docs = {
         name: 'Composer',
         required: false,
         description:
-          'The CommentComposer you pass as `composer`: a pane docks it below the threads, and an embedded list shows it after them.',
+          'The CommentComposer you pass as a CommentLayout’s `composer`, docked below the threads. An embedded list has none of its own: place a CommentComposer where you want it, in the same CommentsProvider.',
       },
     ],
     bestPractices: [
@@ -98,7 +98,7 @@ export const docs = {
       {
         guidance: true,
         description:
-          'Match the surface: give a pane a definite height, and use `layout="embedded"` inside a card or popover. Inside a Card, Dialog, BottomSheet, or Popover, threads become divider-bounded Sections so cards never nest.',
+          'Match the surface: put a pane in a CommentLayout with a definite height, and use a CommentList alone inside a card or popover. Inside a Card, Dialog, BottomSheet, or Popover, threads become divider-bounded Sections so cards never nest.',
       },
       {
         guidance: true,
@@ -216,10 +216,10 @@ export const docs = {
             'The list’s content, in place of a CommentThread for each thread and a CommentEvent for each event: your threads, with the pieces you place in them, your activity rows, and your own content when there are no threads.',
         },
         {
-          name: 'composer',
+          name: 'emptyState',
           type: 'ReactNode',
           description:
-            'The composer for new comments, usually a CommentComposer: a pane docks it below the scrolling threads, and an embedded list shows it after them. Without it, the list has no new-comment composer.',
+            'Shown when the list holds no comment or activity, is not loading, and has no older comments to load. Wins over a surrounding CommentLayout’s; defaults to the family’s empty state.',
         },
         {
           name: 'currentUser',
@@ -244,14 +244,8 @@ export const docs = {
           name: 'density',
           type: "'compact' | 'balanced'",
           default: "'balanced'",
-          description: 'Spacing between threads and around the list.',
-        },
-        {
-          name: 'layout',
-          type: "'pane' | 'embedded'",
-          default: "'pane'",
           description:
-            '`pane` fills its container and scrolls, with the composer docked. `embedded` takes its content’s height inside a host surface: no scroll area or dock, and on a card parent no outer rules.',
+            'Spacing between threads and around the list. Inside a CommentLayout, defaults to the layout’s.',
         },
         {
           name: 'composerPlaceholder',
@@ -420,6 +414,7 @@ export const docs = {
         },
       ],
     },
+    {name: 'CommentLayout'},
     {name: 'CommentsProvider'},
     {name: 'CommentThread'},
     {name: 'Comment'},
@@ -429,7 +424,6 @@ export const docs = {
     {name: 'CommentHistoryVersion'},
     {name: 'CommentAvatarColumn'},
     {name: 'CommentComposer'},
-    {name: 'CommentComposerFooter'},
     {name: 'CommentComposerEmojiButton'},
   ],
   playground: {
@@ -475,7 +469,12 @@ export const docs = {
       label: 'Comments panel',
       code: `import {useState} from 'react';
 import {VStack} from '@astryxdesign/core/Layout';
-import {CommentComposer, CommentList, type CommentThreadData} from '@astryxdesign/lab';
+import {
+  CommentComposer,
+  CommentLayout,
+  CommentList,
+  type CommentThreadData,
+} from '@astryxdesign/lab';
 
 const viewer = {id: 'avery', name: 'Avery Kim'};
 
@@ -507,13 +506,14 @@ export default function Example() {
   };
   return (
     <VStack width={560} height={420}>
-      <CommentList
-        comments={comments}
-        currentUser={viewer}
-        density="compact"
-        onSubmit={post}
-        composer={<CommentComposer />}
-      />
+      <CommentLayout composer={<CommentComposer />}>
+        <CommentList
+          comments={comments}
+          currentUser={viewer}
+          density="compact"
+          onSubmit={post}
+        />
+      </CommentLayout>
     </VStack>
   );
 }`,
@@ -521,43 +521,46 @@ export default function Example() {
     {
       label: 'Inside a card',
       code: `import {Card} from '@astryxdesign/core/Card';
-import {CommentComposer, CommentList} from '@astryxdesign/lab';
+import {CommentComposer, CommentLayout, CommentList} from '@astryxdesign/lab';
 
 <Card padding={0} width={360} height={440}>
-  <CommentList
-    comments={comments}
-    currentUser={viewer}
-    density="compact"
-    onSubmit={post}
-    composer={<CommentComposer />}
-  />
+  <CommentLayout composer={<CommentComposer />}>
+    <CommentList
+      comments={comments}
+      currentUser={viewer}
+      density="compact"
+      onSubmit={post}
+    />
+  </CommentLayout>
 </Card>`,
     },
     {
       label: 'Inline comments',
-      code: `import {CommentComposer, CommentList} from '@astryxdesign/lab';
+      code: `import {CommentComposer, CommentLayout, CommentList} from '@astryxdesign/lab';
 
-<CommentList
-  comments={[
-    {
-      id: 'inline',
-      author: {id: 'maya', name: 'Maya Chen'},
-      body: 'Should this say three days?',
-      createdAt: '2026-09-30T19:00:00Z',
-      anchor: {quote: 'The final cohort completes rollout in two days.'},
-    },
-  ]}
-  currentUser={viewer}
-  selectedThreadId={selectedThreadId}
-  onSelectedThreadChange={setSelectedThreadId}
-  onSubmit={post}
+<CommentLayout
   composer={
     <CommentComposer
       anchor={selection}
       onAnchorDismiss={() => setSelection(undefined)}
     />
-  }
-/>`,
+  }>
+  <CommentList
+    comments={[
+      {
+        id: 'inline',
+        author: {id: 'maya', name: 'Maya Chen'},
+        body: 'Should this say three days?',
+        createdAt: '2026-09-30T19:00:00Z',
+        anchor: {quote: 'The final cohort completes rollout in two days.'},
+      },
+    ]}
+    currentUser={viewer}
+    selectedThreadId={selectedThreadId}
+    onSelectedThreadChange={setSelectedThreadId}
+    onSubmit={post}
+  />
+</CommentLayout>`,
     },
     {
       label: 'Live collaboration state',
@@ -565,6 +568,7 @@ import {CommentComposer, CommentList} from '@astryxdesign/lab';
   ChatTypingIndicator,
   Comment,
   CommentComposer,
+  CommentLayout,
   CommentList,
   CommentThread,
   useCommentThread,
@@ -578,44 +582,54 @@ function TypingLine() {
   ) : null;
 }
 
-<CommentList
-  comments={threads}
-  currentUser={viewer}
-  onSubmit={post}
-  onComposerDraftChange={(value, context) =>
-    publishTyping({context, isTyping: value.trim() !== ''})
-  }
-  composer={<CommentComposer />}>
-  {threads.map((thread: CommentThreadData) => (
-    <CommentThread
-      key={thread.id}
-      comment={{...thread, typingUsers: typingUsersByThread[thread.id] ?? []}}>
-      <Comment comment={thread} />
-      {thread.replies?.map(reply => (
-        <Comment key={reply.id} comment={reply} />
-      ))}
-      <TypingLine />
-      <CommentComposer />
-    </CommentThread>
-  ))}
-</CommentList>`,
+<CommentLayout composer={<CommentComposer />}>
+  <CommentList
+    comments={threads}
+    currentUser={viewer}
+    onSubmit={post}
+    onComposerDraftChange={(value, context) =>
+      publishTyping({context, isTyping: value.trim() !== ''})
+    }>
+    {threads.map((thread: CommentThreadData) => (
+      <CommentThread
+        key={thread.id}
+        comment={{
+          ...thread,
+          typingUsers: typingUsersByThread[thread.id] ?? [],
+        }}>
+        <Comment comment={thread} />
+        {thread.replies?.map(reply => (
+          <Comment key={reply.id} comment={reply} />
+        ))}
+        <TypingLine />
+        <CommentComposer />
+      </CommentThread>
+    ))}
+  </CommentList>
+</CommentLayout>`,
     },
     {
       label: 'Resolved threads',
       code: `import {
   CommentComposer,
+  CommentLayout,
   CommentList,
   type CommentThreadData,
 } from '@astryxdesign/lab';
 
-<CommentList
-  comments={showResolved ? comments : comments.filter((c: CommentThreadData) => !c.isResolved)}
-  currentUser={viewer}
-  onSubmit={post}
-  onResolveThread={id => setResolved(id, true)}
-  onReopenThread={id => setResolved(id, false)}
-  composer={<CommentComposer />}
-/>`,
+<CommentLayout composer={<CommentComposer />}>
+  <CommentList
+    comments={
+      showResolved
+        ? comments
+        : comments.filter((c: CommentThreadData) => !c.isResolved)
+    }
+    currentUser={viewer}
+    onSubmit={post}
+    onResolveThread={id => setResolved(id, true)}
+    onReopenThread={id => setResolved(id, false)}
+  />
+</CommentLayout>`,
     },
   ],
 };

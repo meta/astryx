@@ -41,7 +41,6 @@ import {InternationalizationProvider} from '@astryxdesign/core/i18n';
 import {EmojiPicker} from '../EmojiPicker/EmojiPicker';
 import {CommentComposer, CommentComposerBase} from './CommentComposer';
 import {CommentComposerEmojiButton} from './CommentComposerEmojiButton';
-import {CommentComposerFooter} from './CommentComposerFooter';
 import {useCommentComposer} from './useCommentComposer';
 
 /** The product's picker in the composer's emoji button. */
@@ -51,11 +50,9 @@ function Picker() {
 }
 
 const EMOJI_FOOTER = (
-  <CommentComposerFooter>
-    <CommentComposerEmojiButton>
-      <Picker />
-    </CommentComposerEmojiButton>
-  </CommentComposerFooter>
+  <CommentComposerEmojiButton>
+    <Picker />
+  </CommentComposerEmojiButton>
 );
 
 const originalMatches = HTMLElement.prototype.matches;
@@ -233,9 +230,9 @@ describe('CommentComposer', () => {
         value="Draft"
         onChange={() => {}}
         onSubmit={onSubmit}
-        isSubmitting>
-        {EMOJI_FOOTER}
-      </CommentComposer>,
+        isSubmitting
+        footerActions={EMOJI_FOOTER}
+      />,
     );
     expect(
       screen.getByRole('textbox', {name: 'Write a comment…'}),
@@ -266,9 +263,9 @@ describe('CommentComposer', () => {
           <CommentComposer
             value={value}
             onChange={setValue}
-            onSubmit={() => {}}>
-            {EMOJI_FOOTER}
-          </CommentComposer>
+            onSubmit={() => {}}
+            footerActions={EMOJI_FOOTER}
+          />
         </>
       );
     }
@@ -564,11 +561,12 @@ describe('CommentComposer', () => {
 
   it('shows an emoji button only when one is composed, and places controls in the footer', () => {
     render(
-      <CommentComposer value="" onChange={() => {}} onSubmit={() => {}}>
-        <CommentComposerFooter>
-          <button type="button">Pin to moment</button>
-        </CommentComposerFooter>
-      </CommentComposer>,
+      <CommentComposer
+        value=""
+        onChange={() => {}}
+        onSubmit={() => {}}
+        footerActions={<button type="button">Pin to moment</button>}
+      />,
     );
     expect(screen.queryByRole('button', {name: 'Add emoji'})).toBeNull();
     expect(screen.getByRole('button', {name: 'Pin to moment'})).toBeTruthy();

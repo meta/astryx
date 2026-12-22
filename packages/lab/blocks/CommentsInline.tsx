@@ -27,7 +27,7 @@ import {
 import {
   CommentComposer,
   CommentComposerEmojiButton,
-  CommentComposerFooter,
+  CommentLayout,
   CommentList,
   EmojiPicker,
   useCommentComposer,
@@ -272,44 +272,47 @@ export default function CommentsInline() {
       </Card>
 
       <Card width={360} height={620} padding={0}>
-        <CommentList
-          label="Comments on Launch plan"
-          comments={comments}
-          currentUser={VIEWER}
-          density="compact"
-          selectedThreadId={selectedThreadId}
-          onSelectedThreadChange={setSelectedThreadId}
-          onSubmit={post}
+        <CommentLayout
           composer={
             <CommentComposer
               anchor={composerAnchor}
-              onAnchorDismiss={() => setComposerAnchor(undefined)}>
-              <CommentComposerFooter>
+              onAnchorDismiss={() => setComposerAnchor(undefined)}
+              footerActions={
                 <CommentComposerEmojiButton>
                   <Picker />
                 </CommentComposerEmojiButton>
-              </CommentComposerFooter>
-            </CommentComposer>
-          }
-          onResolveThread={commentId =>
-            setComments(current =>
-              updateComment(current, commentId, comment => ({
-                ...comment,
-                isResolved: true,
-                resolvedBy: VIEWER,
-              })),
-            )
-          }
-          onReopenThread={commentId =>
-            setComments(current =>
-              updateComment(current, commentId, comment => ({
-                ...comment,
-                isResolved: false,
-                resolvedBy: undefined,
-              })),
-            )
-          }
-        />
+              }
+            />
+          }>
+          <CommentList
+            label="Comments on Launch plan"
+            comments={comments}
+            currentUser={VIEWER}
+            density="compact"
+            selectedThreadId={selectedThreadId}
+            onSelectedThreadChange={setSelectedThreadId}
+            onSubmit={post}
+
+            onResolveThread={commentId =>
+              setComments(current =>
+                updateComment(current, commentId, comment => ({
+                  ...comment,
+                  isResolved: true,
+                  resolvedBy: VIEWER,
+                })),
+              )
+            }
+            onReopenThread={commentId =>
+              setComments(current =>
+                updateComment(current, commentId, comment => ({
+                  ...comment,
+                  isResolved: false,
+                  resolvedBy: undefined,
+                })),
+              )
+            }
+          />
+        </CommentLayout>
       </Card>
     </HStack>
   );

@@ -396,10 +396,6 @@
     "reason": "CommentAvatarColumn is a fixed inline-size column that centers its child; a flex row places it at the inline start under CSS direction. It adds no glyph, physical offset, or keyboard behavior."
   },
   {
-    "component": "lab/CommentComposerFooter",
-    "reason": "CommentComposerFooter is a flex row of controls at the inline start of a comment composer's footer, before the core ChatSendButton at the inline end; flex order and gaps follow CSS direction. The attach glyph is non-directional."
-  },
-  {
     "component": "lab/CommentComposerEmojiButton",
     "reason": "CommentComposerEmojiButton is one icon button with a non-directional glyph that opens a core Popover above it; the Popover's placement mirrors through the core layer runtime, which the core audit covers."
   },

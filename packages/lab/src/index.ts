@@ -38,6 +38,8 @@ export {
 // composer, with the provider that holds their behavior
 export {
   CommentsProvider,
+  CommentLayout,
+  type CommentLayoutProps,
   CommentList,
   type CommentListProps,
   CommentThread,
@@ -60,8 +62,6 @@ export {
   type CommentComposerProps,
   CommentComposerEmojiButton,
   type CommentComposerEmojiButtonProps,
-  CommentComposerFooter,
-  type CommentComposerFooterProps,
   useCommentComposer,
   type UseCommentComposerReturn,
   useCommentHistory,

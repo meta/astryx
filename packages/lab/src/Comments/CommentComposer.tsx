@@ -6,9 +6,8 @@
  * @file CommentComposer.tsx
  * @input Uses React, StyleX, ChatComposer, ChatComposerInput, ChatSendButton,
  *   Popover, IconButton, Card, EmojiPicker, Typeahead's static source
- * @output Exports CommentComposer, CommentComposerFooter,
- *   CommentComposerEmojiButton, useCommentComposer and their types, and the
- *   internal CommentComposerBase the family's threads and comments use
+ * @output Exports CommentComposer and its props, and the internal
+ *   CommentComposerBase the family's threads and comments use
  * @position A comment's two-row composer: the input (growing to five lines,
  *   with typeahead triggers and pasted or dropped images) above its footer
  *   and Post. Standalone it is controlled; inside a CommentsProvider it is
@@ -17,7 +16,6 @@
  * SYNC: When modified, update these files to stay in sync:
  * - /packages/lab/src/Comments/index.ts (exports)
  * - /packages/lab/src/Comments/CommentComposer.doc.mjs
- * - /packages/lab/src/Comments/CommentComposerFooter.doc.mjs
  * - /packages/lab/src/Comments/CommentComposerEmojiButton.doc.mjs
  */
 
@@ -78,7 +76,7 @@ import type {
   CommentUploadedImage,
 } from './types';
 import {ComposerContext, type ComposerScope} from './useCommentComposer';
-import {CommentComposerFooter} from './CommentComposerFooter';
+import {CommentIcon} from './icons';
 
 const styles = stylex.create({
   // Concentric with the composer: its container radius less its compact
@@ -211,8 +209,8 @@ export interface CommentComposerBaseProps {
     readonly CommentUploadedImage[] | Promise<readonly CommentUploadedImage[]>;
   triggers: readonly ChatComposerTrigger[];
   agentCommands: readonly CommentAgentCommand[];
-  /** The footer's content; the default footer holds the attach button. */
-  children?: ReactNode;
+  /** The product's controls in the footer, after the attach button. */
+  footerActions?: ReactNode;
   /** Focuses the input whenever it changes, e.g. when Reply opens it. */
   focusKey?: string;
   /** Reports an upload in flight, so a thread can hold its other actions. */
@@ -225,7 +223,7 @@ export interface CommentComposerBaseProps {
 export function CommentComposerBase({
   anchor,
   agentCommands,
-  children,
+  footerActions,
   context,
   contextLabel,
   error,
@@ -609,7 +607,18 @@ export function CommentComposerBase({
                     }}
                   />
                 )}
-                {children ?? <CommentComposerFooter />}
+                {onUploadImages != null && (
+                  <IconButton
+                    label={t('@astryx.commentComposer.attachImages')}
+                    tooltip={t('@astryx.commentComposer.attachImages')}
+                    variant="ghost"
+                    size="sm"
+                    icon={<CommentIcon name="attach" color="inherit" />}
+                    isDisabled={isBusy}
+                    onClick={() => imageInputRef.current?.click()}
+                  />
+                )}
+                {footerActions}
               </>
             }
             sendButton={
@@ -681,10 +690,11 @@ export interface CommentComposerProps extends Omit<
   /** Agents the comment can address: typing `/` lists them. */
   agentCommands?: readonly CommentAgentCommand[];
   /**
-   * The composer's footer, usually a `CommentComposerFooter` with your own
-   * controls. Without it, the footer holds the attach button alone.
+   * Your own controls in the footer, after the attach button, such as an emoji
+   * button or a choice the host reads when the comment posts. Keep them short:
+   * the footer does not wrap.
    */
-  children?: ReactNode;
+  footerActions?: ReactNode;
 }
 
 function useMountedAnchorFocusKey(anchor: CommentAnchor | undefined) {
@@ -728,7 +738,7 @@ export function CommentComposer({
   onUploadImages,
   triggers,
   agentCommands,
-  children,
+  footerActions,
   ref,
   ...rootProps
 }: CommentComposerProps) {
@@ -759,9 +769,9 @@ export function CommentComposer({
         agentCommands={agentCommands ?? NO_AGENT_COMMANDS}
         focusKey={focusKey}
         rootRef={ref}
-        rootProps={rootProps}>
-        {children}
-      </CommentComposerBase>
+        rootProps={rootProps}
+        footerActions={footerActions}
+      />
     );
   }
 
@@ -835,9 +845,9 @@ export function CommentComposer({
                 : files => scope.onUploadImages?.(files, replyContext) ?? []
             }
             rootRef={ref}
-            rootProps={rootProps}>
-            {children}
-          </CommentComposerBase>
+            rootProps={rootProps}
+            footerActions={footerActions}
+          />
         </StackItem>
       </HStack>
     );
@@ -875,9 +885,9 @@ export function CommentComposer({
           : files => scope.onUploadImages?.(files, commentContext) ?? []
       }
       rootRef={ref}
-      rootProps={rootProps}>
-      {children}
-    </CommentComposerBase>
+      rootProps={rootProps}
+      footerActions={footerActions}
+    />
   );
 }
 

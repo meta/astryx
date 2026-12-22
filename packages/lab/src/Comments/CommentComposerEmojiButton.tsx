@@ -39,7 +39,7 @@ export interface CommentComposerEmojiButtonProps {
 /**
  * The Add emoji button of a comment composer: it opens your emoji picker in
  * a popover above it, and inserts the picked emoji at the viewer's caret.
- * Place it in a `CommentComposerFooter`.
+ * Pass it as a `CommentComposer`'s `footerActions`.
  *
  * @example
  * ```

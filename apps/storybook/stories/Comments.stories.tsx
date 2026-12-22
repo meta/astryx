@@ -13,8 +13,9 @@ import {
   CommentAvatarColumn,
   CommentComposer,
   CommentComposerEmojiButton,
-  CommentComposerFooter,
+  CommentLayout,
   CommentList,
+  CommentsProvider,
   CommentThread,
   EmojiPicker,
   useCommentComposer,
@@ -84,13 +85,13 @@ function Picker() {
 
 /** The new-comment composer with the emoji picker composed in its footer. */
 const COMPOSER = (
-  <CommentComposer>
-    <CommentComposerFooter>
+  <CommentComposer
+    footerActions={
       <CommentComposerEmojiButton>
         <Picker />
       </CommentComposerEmojiButton>
-    </CommentComposerFooter>
-  </CommentComposer>
+    }
+  />
 );
 
 function TypingLine() {
@@ -113,13 +114,14 @@ export const Panel: Story = {
 export const InsideACard: Story = {
   render: () => (
     <Card padding={0} width={380} height={440}>
-      <CommentList
-        comments={COMMENTS}
-        currentUser={VIEWER}
-        density="compact"
-        onSubmit={() => {}}
-        composer={COMPOSER}
-      />
+      <CommentLayout composer={COMPOSER}>
+        <CommentList
+          comments={COMMENTS}
+          currentUser={VIEWER}
+          density="compact"
+          onSubmit={() => {}}
+        />
+      </CommentLayout>
     </Card>
   ),
 };
@@ -128,7 +130,9 @@ export const InsideACard: Story = {
 export const ReadOnly: Story = {
   render: () => (
     <VStack width={560} height={320}>
-      <CommentList comments={COMMENTS} mode="read-only" density="compact" />
+      <CommentLayout>
+        <CommentList comments={COMMENTS} mode="read-only" density="compact" />
+      </CommentLayout>
     </VStack>
   ),
 };
@@ -136,14 +140,15 @@ export const ReadOnly: Story = {
 export const Loading: Story = {
   render: () => (
     <VStack width={560} height={420}>
-      <CommentList
-        comments={[]}
-        isLoading
-        currentUser={VIEWER}
-        density="compact"
-        onSubmit={() => {}}
-        composer={COMPOSER}
-      />
+      <CommentLayout composer={COMPOSER}>
+        <CommentList
+          comments={[]}
+          isLoading
+          currentUser={VIEWER}
+          density="compact"
+          onSubmit={() => {}}
+        />
+      </CommentLayout>
     </VStack>
   ),
 };
@@ -151,12 +156,9 @@ export const Loading: Story = {
 export const Empty: Story = {
   render: () => (
     <VStack width={560} height={320}>
-      <CommentList
-        comments={[]}
-        currentUser={VIEWER}
-        onSubmit={() => {}}
-        composer={COMPOSER}
-      />
+      <CommentLayout composer={COMPOSER}>
+        <CommentList comments={[]} currentUser={VIEWER} onSubmit={() => {}} />
+      </CommentLayout>
     </VStack>
   ),
 };
@@ -266,17 +268,18 @@ export const Composer: Story = {
 export const LoadError: Story = {
   render: () => (
     <VStack width={560} height={360}>
-      <CommentList
-        comments={COMMENTS}
-        currentUser={VIEWER}
-        loadError="Check your connection and try again."
-        onRetryLoad={() => new Promise(resolve => setTimeout(resolve, 800))}
-        hasOlderComments
-        onLoadOlder={() => Promise.reject(new Error('offline'))}
-        density="compact"
-        onSubmit={() => {}}
-        composer={COMPOSER}
-      />
+      <CommentLayout composer={COMPOSER}>
+        <CommentList
+          comments={COMMENTS}
+          currentUser={VIEWER}
+          loadError="Check your connection and try again."
+          onRetryLoad={() => new Promise(resolve => setTimeout(resolve, 800))}
+          hasOlderComments
+          onLoadOlder={() => Promise.reject(new Error('offline'))}
+          density="compact"
+          onSubmit={() => {}}
+        />
+      </CommentLayout>
     </VStack>
   ),
 };
@@ -290,35 +293,36 @@ const LONG_NAME: CommentUser = {
 export const LongContent: Story = {
   render: () => (
     <VStack width={420} height={560}>
-      <CommentList
-        comments={[
-          {
-            id: 'long-root',
-            author: LONG_NAME,
-            body: 'Supercalifragilisticexpialidocious-configuration-flag-name-that-never-breaks is still on in the canary. The rollout notes say the final cohort completes in two days, but the dashboard shows three, and the guardrail metrics have not settled for the last two regions, so I would hold the next step until the on-call confirms the numbers and the review queue is clear.',
-            createdAt: '2026-09-30T19:00:00Z',
-            isEdited: true,
-            anchor: {
-              quote:
-                'The final cohort completes rollout in two days, after the guardrail metrics settle in every region and the review queue is clear.',
-            },
-            replies: [
-              {
-                id: 'long-reply',
-                author: VIEWER,
-                body: 'https://example.com/a/very/long/link/that/keeps/going/and/going/without/any/spaces/at/all',
-                createdAt: '2026-09-30T19:10:00Z',
+      <CommentLayout composer={COMPOSER}>
+        <CommentList
+          comments={[
+            {
+              id: 'long-root',
+              author: LONG_NAME,
+              body: 'Supercalifragilisticexpialidocious-configuration-flag-name-that-never-breaks is still on in the canary. The rollout notes say the final cohort completes in two days, but the dashboard shows three, and the guardrail metrics have not settled for the last two regions, so I would hold the next step until the on-call confirms the numbers and the review queue is clear.',
+              createdAt: '2026-09-30T19:00:00Z',
+              isEdited: true,
+              anchor: {
+                quote:
+                  'The final cohort completes rollout in two days, after the guardrail metrics settle in every region and the review queue is clear.',
               },
-            ],
-          },
-        ]}
-        currentUser={VIEWER}
-        density="compact"
-        selectedThreadId="long-root"
-        onSelectedThreadChange={() => {}}
-        onSubmit={() => {}}
-        composer={COMPOSER}
-      />
+              replies: [
+                {
+                  id: 'long-reply',
+                  author: VIEWER,
+                  body: 'https://example.com/a/very/long/link/that/keeps/going/and/going/without/any/spaces/at/all',
+                  createdAt: '2026-09-30T19:10:00Z',
+                },
+              ],
+            },
+          ]}
+          currentUser={VIEWER}
+          density="compact"
+          selectedThreadId="long-root"
+          onSelectedThreadChange={() => {}}
+          onSubmit={() => {}}
+        />
+      </CommentLayout>
     </VStack>
   ),
 };
@@ -327,17 +331,19 @@ export const LongContent: Story = {
 export const Narrow: Story = {
   render: () => (
     <VStack width={320} height={520}>
-      <CommentList
-        comments={COMMENTS}
-        currentUser={VIEWER}
-        density="compact"
-        onSubmit={() => {}}
-        composer={COMPOSER}
-        onReact={() => {}}
-        onResolveThread={() => {}}
-        onSaveEdit={() => {}}
-        onDelete={() => {}}
-      />
+      <CommentLayout composer={COMPOSER}>
+        <CommentList
+          comments={COMMENTS}
+          currentUser={VIEWER}
+          density="compact"
+          onSubmit={() => {}}
+
+          onReact={() => {}}
+          onResolveThread={() => {}}
+          onSaveEdit={() => {}}
+          onDelete={() => {}}
+        />
+      </CommentLayout>
     </VStack>
   ),
 };
@@ -346,14 +352,16 @@ export const Narrow: Story = {
 export const SavingAnEdit: Story = {
   render: () => (
     <VStack width={480} height={520}>
-      <CommentList
-        comments={COMMENTS}
-        currentUser={VIEWER}
-        onSubmit={() => {}}
-        composer={COMPOSER}
-        onSaveEdit={() => new Promise<void>(() => {})}
-        onDelete={() => {}}
-      />
+      <CommentLayout composer={COMPOSER}>
+        <CommentList
+          comments={COMMENTS}
+          currentUser={VIEWER}
+          onSubmit={() => {}}
+
+          onSaveEdit={() => new Promise<void>(() => {})}
+          onDelete={() => {}}
+        />
+      </CommentLayout>
     </VStack>
   ),
 };
@@ -366,14 +374,10 @@ export const EmbeddedInAPopover: Story = {
       width={380}
       padding={0}
       content={
-        <CommentList
-          comments={COMMENTS}
-          currentUser={VIEWER}
-          layout="embedded"
-          density="compact"
-          onSubmit={() => {}}
-          composer={COMPOSER}
-        />
+        <CommentsProvider currentUser={VIEWER} onSubmit={() => {}}>
+          <CommentList comments={COMMENTS} density="compact" />
+          {COMPOSER}
+        </CommentsProvider>
       }>
       <Button label="Show comments" />
     </Popover>

@@ -13,7 +13,6 @@ export default {
   componentsUsed: [
     'CommentList',
     'CommentComposer',
-    'CommentComposerFooter',
     'CommentComposerEmojiButton',
     'EmojiPicker',
     'Card',
