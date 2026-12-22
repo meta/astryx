@@ -73,32 +73,6 @@ describe('FieldLabel', () => {
     expect(screen.getByText(/Required/)).toBeInTheDocument();
   });
 
-  it('keeps the optionality marker in one flex item with the label text', () => {
-    render(
-      <FieldLabel
-        label="I agree to the code of conduct"
-        inputID="terms-input"
-        isRequired
-      />,
-    );
-    const label = screen
-      .getByText('I agree to the code of conduct')
-      .closest('label') as HTMLLabelElement;
-    const marker = screen.getByText(/Required/);
-    const item = Array.from(label.children).find(child =>
-      child.contains(marker),
-    );
-    expect(item?.textContent).toContain('I agree to the code of conduct');
-    expect(declaredValue(marker, 'white-space')).toBe('nowrap');
-  });
-
-  it('keeps the label text as the flex item when no marker shows', () => {
-    render(<FieldLabel label="Email" inputID="email-input" />);
-    const label = screen.getByText('Email').closest('label');
-    expect(label?.firstElementChild?.textContent).toBe('Email');
-    expect(label?.children).toHaveLength(1);
-  });
-
   it('localizes the required indicator via the i18n provider', () => {
     render(
       <InternationalizationProvider

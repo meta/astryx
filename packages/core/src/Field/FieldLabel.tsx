@@ -309,11 +309,14 @@ export function FieldLabel({
       {labelIcon && renderIconSlot(labelIcon, {size: 'sm', color: 'inherit'})}
       {statusText ? (
         // The label is a flex row. The text and the marker share one flex
-        // item, so the marker follows the last word when the text wraps.
+        // item, so the marker follows the last word when the text wraps. The
+        // space before the marker stays outside its hidden part, so the
+        // accessible name keeps a space between the label and the marker.
         <span>
           {labelText}
           <span {...stylex.props(styles.optionalRequired)}>
-            <span aria-hidden="true"> ∙ </span>
+            {' '}
+            <span aria-hidden="true">∙ </span>
             {statusText}
           </span>
         </span>
