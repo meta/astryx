@@ -16,3 +16,18 @@ static inline double AstryxDragDismissVelocity(double pointsPerSecond)
 {
   return std::isfinite(pointsPerSecond) ? pointsPerSecond / 1000.0 : 0.0;
 }
+
+/** What a prop update does to the view (dragSnap.ts dragSnapIdleUpdate). */
+typedef enum { AstryxDragIdleNone = 0, AstryxDragIdleRetarget, AstryxDragIdleMove, AstryxDragIdleAnchor } AstryxDragIdleUpdateKind;
+
+static inline AstryxDragIdleUpdateKind AstryxDragIdleUpdate(bool dragging, bool moving, bool ownTimedMove, long goalIndex,
+                                                            bool dismissHeld, bool anchored, long wanted, long restIndex,
+                                                            bool offRest, bool hasTimedMove)
+{
+  if (moving && ownTimedMove && !dragging && wanted != goalIndex) return AstryxDragIdleRetarget;
+  if (dragging || moving || dismissHeld) return AstryxDragIdleNone;
+  if (!anchored || wanted != restIndex || offRest) {
+    return anchored && hasTimedMove && wanted != restIndex ? AstryxDragIdleMove : AstryxDragIdleAnchor;
+  }
+  return AstryxDragIdleNone;
+}

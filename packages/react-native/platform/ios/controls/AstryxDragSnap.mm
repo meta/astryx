@@ -402,20 +402,28 @@ typedef struct {
 - (void)finalizeUpdates:(RNComponentViewUpdateMask)updateMask
 {
   [super finalizeUpdates:updateMask];
-  // Rest on `restIndex` (anchored without motion) while idle, and follow detents that moved.
-  if (_dragDriver != nil || _moving) return;
-  if (_dismissHold) return;
   NSInteger wanted = MAX(0, MIN((NSInteger)_detents.size() - 1, _restIndexProp));
   // A one-axis view's frames are on that axis from the start: a command or an index change before any drag moves it there.
   if (_dragDriver == nil) {
     if (_axisMode == 1) _axisX = YES;
     else if (_axisMode == 0) _axisX = NO;
   }
-  if (!_anchored || wanted != _restIndex || fabs(_position - [self detent:wanted]) > 0.01) {
-    _anchored = YES;
-    _restIndex = wanted;
-    _position = [self detent:wanted];
-    [self emitFrame];
+  // dragSnapIdleUpdate: after a dismissal the view holds (the component's exit runs on the values it drives) until the
+  // next drag or command; otherwise it rests on its index (anchored without motion). This view has no timed moves.
+  switch (AstryxDragIdleUpdate(_dragDriver != nil, _moving, false, _goalIndex, _dismissHold, _anchored, wanted, _restIndex,
+                               fabs(_position - [self detent:wanted]) > 0.01, false)) {
+    case AstryxDragIdleRetarget:
+    case AstryxDragIdleMove:
+      [self moveToIndex:wanted chosen:NO];
+      return;
+    case AstryxDragIdleAnchor:
+      _anchored = YES;
+      _restIndex = wanted;
+      _position = [self detent:wanted];
+      [self emitFrame];
+      return;
+    case AstryxDragIdleNone:
+      return;
   }
 }
 

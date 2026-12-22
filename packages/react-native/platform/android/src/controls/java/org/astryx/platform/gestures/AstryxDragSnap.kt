@@ -139,6 +139,34 @@ internal class RestResend(private val frames: Int = REST_RESEND_FRAMES) {
  * from the tracker's dp/s; one it could not measure (not finite) is 0, so the component's exit starts from rest.
  */
 internal object DragRelease {
+  /** What a prop update does to the view (dragSnap.ts dragSnapIdleUpdate). */
+  enum class IdleUpdate {
+    NONE,
+    RETARGET,
+    MOVE,
+    ANCHOR,
+  }
+
+  fun idleUpdate(
+      dragging: Boolean,
+      moving: Boolean,
+      ownTimedMove: Boolean,
+      goalIndex: Int,
+      dismissHeld: Boolean,
+      anchored: Boolean,
+      wanted: Int,
+      restIndex: Int,
+      offRest: Boolean,
+      hasTimedMove: Boolean,
+  ): IdleUpdate {
+    if (moving && ownTimedMove && !dragging && wanted != goalIndex) return IdleUpdate.RETARGET
+    if (dragging || moving || dismissHeld) return IdleUpdate.NONE
+    if (!anchored || wanted != restIndex || offRest) {
+      return if (anchored && hasTimedMove && wanted != restIndex) IdleUpdate.MOVE else IdleUpdate.ANCHOR
+    }
+    return IdleUpdate.NONE
+  }
+
   fun dismissVelocity(dpPerSecond: Double): Double = if (dpPerSecond.isFinite()) dpPerSecond / 1000.0 else 0.0
 }
 
@@ -1060,14 +1088,31 @@ public class AstryxDragSnapView(private val reactContext: ThemedReactContext) : 
     if (!dragging && !nestedDragging) {
       if (axisMode == "horizontal") axis = 'x' else if (axisMode == "vertical") axis = 'y'
     }
-    if (dragging || nestedDragging || moving) return
-    if (dismissHold) return
-    if (!anchored || wanted != restIndex || abs(position - detent(wanted)) > 0.01) {
-      anchored = true
-      restIndex = wanted
-      position = detent(wanted)
-      emitFrame()
-      resendRest()
+    // dragSnapIdleUpdate: after a dismissal the view holds (the component's exit runs on the values it drives) until the
+    // next drag or command; otherwise it anchors on a changed index. This view has no timed moves (no retarget or move).
+    when (
+        DragRelease.idleUpdate(
+            dragging = dragging || nestedDragging,
+            moving = moving,
+            ownTimedMove = false,
+            goalIndex = targetIndex,
+            dismissHeld = dismissHold,
+            anchored = anchored,
+            wanted = wanted,
+            restIndex = restIndex,
+            offRest = abs(position - detent(wanted)) > 0.01,
+            hasTimedMove = false,
+        )) {
+      DragRelease.IdleUpdate.RETARGET,
+      DragRelease.IdleUpdate.MOVE -> moveTo(wanted, false)
+      DragRelease.IdleUpdate.ANCHOR -> {
+        anchored = true
+        restIndex = wanted
+        position = detent(wanted)
+        emitFrame()
+        resendRest()
+      }
+      DragRelease.IdleUpdate.NONE -> Unit
     }
   }
 
