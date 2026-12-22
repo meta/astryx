@@ -2,6 +2,97 @@
 
 ## Unreleased
 
+- **The drawn Switch's track colour fades between off and on when its value changes** (the theme's fast duration and
+  standard easing, as core's track transition), natively; it never follows a finger moving the thumb, a rejected
+  drag leaves it as it was, and under Reduce Motion it changes at once. The checked state still changes at once with the
+  value. The system switch is unchanged.
+- **The drawn Switch's thumb drag runs on the native drag-and-snap view** (no JavaScript per move): the thumb follows
+  the finger and lands natively, by the same rule (at or past the midpoint, or a flick toward an end at 0.125 dp/ms) and
+  on the theme's fast duration and standard easing, as a tap moves it. The drag now commits (`onChange` and the toggle
+  haptic) when the thumb lands rather than at release; a tap or a row press during the landing waits for it and toggles
+  from the drag's value. The disabled reason and accessibility are unchanged. Without the native view, or on a binary
+  without its three features below, the drawn drag stays. `DragSnapView` gains three named contract features (the
+  contract stays at revision 1; an older binary ignores them): `metrics.stepFlickVelocity` / `stepFlickMinTravel`
+  (`AstryxDragSnap.step-flick`: a release that fast settles on the first detent beyond it in the fling's direction),
+  `metrics.move` (`AstryxDragSnap.timed-move`: the view's own moves, and with `isSettle` its releases, on a timed
+  cubic-bezier curve; a new rest index during such a move retargets it) and `metrics.nearestTie`
+  (`AstryxDragSnap.nearest-tie`: a release exactly between two detents settles on the higher one). A one-axis view's
+  frames are on its axis before any drag, and a finger held still for more than 40 ms before lifting carries no flick
+  on either platform, the drawn drag's rule (iOS used the pan's last speed), so such a release lands by position. No
+  app change is needed.
+- **`DragSnapView` holds after a dismissal**: until the next drag or a `snapTo` / `placeAt` command, a prop change no
+  longer puts the view back on its rest index (nor sends that frame), so a component's exit on the values the view
+  drives runs to its end (named contract feature `AstryxDragSnap.dismiss-hold`; the contract stays at revision 1).
+- **`DragSnapView`'s `onDismiss` carries the release `velocity`** (dp/ms along the locked axis, + down / + right), so
+  a component's exit can continue at the finger's speed: iOS and Android send it (named contract feature
+  `AstryxDragSnap.dismiss-velocity`; the contract stays at revision 1); a binary without it reads as 0. Toast's swipe on
+  the native view now leaves the way it was thrown at that speed (a spring from the release velocity on the theme's
+  `quick` spring, instead of a fixed-length slide from rest), and CommandPalette's phone sheet swipe runs on the native
+  view too: the handle strip follows the finger and settles back on the UI thread (it jumped back before), and a
+  dismissal carries the panel down at the finger's speed with the scrim fading alongside. The palette now calls
+  `onOpenChange(false)` once the panel has left, not at the release. Without the native view (the platform layer turned
+  off) both keep their drawn swipe unchanged. No app change is needed.
+- **Android: a key-opened `ContextMenu` keeps the keyboard focus while it is open, and Tab closes it.** With a menu the
+  Menu key or Shift+F10 opened, Up on its first row moved the keyboard focus to the screen under it while the menu
+  stayed open. Up on the first row and Down on the last now move to the other end, as the web menu's arrow keys wrap,
+  held keys included, also after the focus left the menu and came back. Left and Right no longer move the focus out of
+  the open menu (they do not open or close a sub-menu level). Tab and Shift+Tab on a row close the whole menu, a drilled-in
+  sub-menu included, and move the focus on from the control the menu opened from, as on the web: Tab to the control
+  after it, Shift+Tab to the one before it. No app change is needed.
+- **Scroll edge fades follow the offset on the UI thread: `DropdownMenu` rows, the capped `Popover` body and the
+  `TopNav` item strip.** Each fade's opacity is derived natively from the scroll offset, so the fades render nothing and
+  run no JavaScript while the content scrolls. The fades look as before at rest; near the end (or the start, for the
+  strip's start fade) each now thins over its own size instead of popping off. Right to left, the strip's fades sit at
+  the same edges as before on iOS and Android (checked on an iOS Simulator with React Native's default and C++
+  Animated backends, and on an Android emulator). `BottomSheet` no
+  longer sets state from its content's scroll events: with the native drag view the content's scroll view has no
+  JavaScript scroll handler, and the drawn (test-only) drag sets its content-at-top flag when a scroll ends. No app change is needed.
+- **`ChatMessageList`: a focus scroll that leaves an older row short of the end stops following, so a re-measure no
+  longer hides that row.** A focus scroll that brought an older row into view near the end left the list counted at the
+  latest (within its 24-point distance), so the list's next pin took the row back under the header, and the next focus
+  change scrolled it out again: the thread moved when a message menu closed. With the focus on a row that is not the
+  newest, only the very end is at the latest now, as a keyboard walk up the thread stops following, and the focus scroll
+  just before the focus enters the list counts; a drag or fling with the focus on an older row rests at the latest only
+  at the very end too. The scroll-to-latest button shows as soon as the focus enters an older row short of the end. With
+  the list at the very end, it keeps following. Focus on the newest row still turns following on. No app change is
+  needed.
+- **`check:motion-render`**: motion values stay out of render. `check:source` now refuses, in library and platform
+  components: an animated value read (`__getValue()`, `_value`) or any `addListener(` in render: a component or hook
+  body (a Capitalized function, a `use…` hook, a class's `render()`, an unnamed default export), or a callback that
+  runs during render (a `useMemo` / `useState` initializer, an array `.map`, an immediately invoked function) (on the
+  native driver a value's JavaScript reading is stale until a listener is attached, and a subscription made in render
+  leaks); a `new Animated.Value|ValueXY|Color` in render outside a lazy initializer (a ref guard, `??=` on a ref, a
+  `useMemo` / `useState` initializer; or React Native's `useAnimatedValue`); and an animated value the same file makes
+  (`new Animated.*`, `useAnimatedValue`, Animated math or `interpolate`, bound by `const` directly, through a
+  `useMemo` / `useState` initializer or a lazily set ref) in a style key that React Native's native driver does not
+  animate (width, height, margin, padding, position, flex, border widths, font metrics), in an inline style or a
+  `const` style of the same file, on an `Animated.*` element or a component this file makes with
+  `createAnimatedComponent`. Not seen: a value from props or from another module's hook, an animated component made in
+  another module, a spread (`{...pos.getLayout()}`) or a style a call returns. The key list is React Native 0.88's,
+  with a test that fails when it drifts. Each rule has its own allowlist
+  (`scripts/motion-render-read|motion-render-create|motion-layout-slot-allowlist.json`, a reason per entry, stale
+  entries fail); all three start empty. The 28 library sites that built a new `Animated.Value` on every render
+  (`useRef(new Animated.Value(x)).current`) now use `useAnimatedValue`, with no change in behaviour.
+- **Android: the drawn tab bar settles shown or away when a scroll comes to rest part-way.** With `minimize`, the bar
+  (and a bottom accessory above it, such as a mini player) slides with the content's scroll. A scroll that is not a
+  drag (the keyboard focus revealing a control, a programmatic scroll) moved it too and could stop with the bar half
+  away, the accessory partly under the system navigation bar. Now, when the scroll comes to rest with the bar part-way
+  (a scroll that is not a drag, or a drag let go mid-travel, after any momentum), and when the bar starts following a
+  list that already rests part-way, the bar settles shown or away on the native driver: it follows the last movement,
+  down hides and up shows, or the nearer end for a movement within the slop. A chrome scroll source's `scrollProps`
+  and `boundsProps` now also carry the scroll view's touch, drag and momentum handlers (`onTouchStart`, `onTouchEnd`,
+  `onTouchCancel`, `onScrollBeginDrag`, `onScrollEndDrag`, `onMomentumScrollBegin`, `onMomentumScrollEnd`), which tell
+  when a finger holds the list: Android's scroll view can scroll a drag without a drag report, so a finger on the
+  content counts too. While a finger drags a scroll view that passes them on, the bar follows it as before, but a
+  finger held still for longer than a second settles the bar once (it follows the finger again as soon as the finger
+  moves). A scroll view fed through `scrollViewRef` that does not spread them comes to rest on a 120 ms pause, so a
+  finger held still that long mid-drag settles the bar under it. An app that passes its own handler of one of these
+  names beside the spread props calls the source's handler from its own; a missing end report only delays each settle
+  (to a second of stillness). iOS minimizes in steps and never stopped part-way. Apps that spread the source's props
+  and pass no touch, drag or momentum handler of their own need no change. The touch, drag and momentum handlers take
+  React Native's event, as ScrollView's do (`NativeSyntheticEvent<NativeScrollEvent>`, or `GestureResponderEvent` for
+  the touch reports), so a scroll view's own handler calls the source's with its event
+  (`scroll.onScrollEndDrag?.(event)`).
 - **Android: Shift+Tab entering a stack screen's scroll view takes its last mounted view again.** Shift+Tab from a
   control after the scroll view (a tab bar, a floating button, or the wrap from the window's first control) took the
   last view on screen, so the views below the screen were left out of the Shift+Tab walk (a watch page's "Up next"

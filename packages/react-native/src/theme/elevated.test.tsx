@@ -28,7 +28,10 @@ import {ALL_ASTRYX_THEMES} from './generated/themes';
 import {tokensFor} from './internal/state';
 import {neutralTheme} from './generated/neutralTheme';
 
-jest.mock('../internal/nativeDriver', () => ({USE_NATIVE_DRIVER: false}));
+jest.mock('../internal/nativeDriver', () => ({
+  ...jest.requireActual('../internal/nativeDriver'),
+  USE_NATIVE_DRIVER: false,
+}));
 
 const neutralDark = tokensFor(neutralTheme, 'dark', null, 390);
 const lightnessGap = (x: string, y: string) =>

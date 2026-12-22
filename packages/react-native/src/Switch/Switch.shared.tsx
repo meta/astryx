@@ -15,7 +15,12 @@
  *   Switch.android.tsx (labelPosition/labelSpacing from the caller) and the shared-view Switch.tsx (core defaults).
  */
 import React from 'react';
-import {Animated, Switch as RNSwitch, View} from 'react-native';
+import {
+  Animated,
+  Switch as RNSwitch,
+  View,
+  useAnimatedValue,
+} from 'react-native';
 import {Pressable} from '../platform/Pressable';
 import type {
   AccessibilityActionEvent,
@@ -61,6 +66,22 @@ import {
   useSwitchStyles,
 } from './Switch.styles';
 import {useAstryx} from '../theme/useAstryx';
+import {
+  dragSnapReleaseVelocity,
+  useNativeDragSnap,
+} from '../platform/gestures/dragSnap';
+import {hasContractFeature} from '../../platform/src/revisionEpoch';
+import {
+  interpolate,
+  interpolateColor,
+  useDerivedMotion,
+  useMotionDrag,
+  useMotionStyle,
+  useMotionTarget,
+  useMotionTransitions,
+  useMotionValue,
+  type MotionDragSpec,
+} from '../internal/motion/motion';
 import {useComponentOverrides} from '../theme/componentOverrides';
 import {contrastOf} from '../theme/contrast';
 import {useAstryxContextValue} from '../theme/internal/state';
@@ -76,6 +97,14 @@ const DECORATIVE = {
   importantForAccessibility: 'no-hide-descendants',
 } as const;
 
+/** The native drag view inside the track: the track's whole face (its inset included), the thumb laid out at its start. */
+const nativeThumbLane = {
+  alignSelf: 'stretch',
+  flexGrow: 1,
+  flexDirection: 'row',
+  alignItems: 'center',
+} as const;
+
 /**
  * The drawn thumb's motion, race-free: the thumb stays laid out at the track's start (its on-state box), and one value
  * drives its translate and scale on the native driver (switchThumbRest: off scaled to core's off size at the start, on
@@ -84,9 +113,14 @@ const DECORATIVE = {
  * The same value follows a finger dragging the thumb (useSwitchDrag): `progress` is the value, `settle(isOn)` slides it
  * to an end from wherever it is.
  */
-function useThumbMotion(isOn: boolean, size: 'sm' | 'md', isRTL: boolean) {
+function useThumbMotion(
+  isOn: boolean,
+  size: 'sm' | 'md',
+  isRTL: boolean,
+  isActive: boolean,
+) {
   const motion = useMotion();
-  const progress = React.useRef(new Animated.Value(isOn ? 1 : 0)).current;
+  const progress = useAnimatedValue(isOn ? 1 : 0);
   const previous = React.useRef(isOn);
   const settle = React.useCallback(
     (to: boolean) => {
@@ -109,8 +143,13 @@ function useThumbMotion(isOn: boolean, size: 'sm' | 'md', isRTL: boolean) {
       return;
     }
     previous.current = isOn;
-    settle(isOn);
-  }, [isOn, settle]);
+    // Inactive (the native drag view moves the thumb): the value follows quietly, for a later switch back.
+    if (isActive) {
+      settle(isOn);
+    } else {
+      progress.setValue(isOn ? 1 : 0);
+    }
+  }, [isOn, settle, isActive, progress]);
   const transform = React.useMemo(() => {
     // Toward the end is +x in left-to-right layouts; right-to-left mirrors it.
     const towardEnd = isRTL ? -1 : 1;
@@ -308,10 +347,12 @@ function useSwitchDrag({
         }
         return;
       }
-      const stopped = at - t.movedAt > SWITCH_DRAG.stoppedMs;
       const next = switchDragRelease({
         progress: t.last,
-        velocity: stopped ? 0 : velocity.velocity().vx * towardEnd(),
+        velocity: dragSnapReleaseVelocity(
+          velocity.velocity().vx * towardEnd(),
+          at - t.movedAt,
+        ),
       });
       if (next === l.isOn) {
         l.settle(l.isOn);
@@ -374,7 +415,228 @@ function useSwitchDrag({
       ...owner.touchProps,
     };
   }, [registry, self, owner.touchProps, progress, velocity]);
-  return {Frame: owner.Frame, frameProps: owner.frameProps, handlers};
+  return {
+    AnimatedFrame: owner.AnimatedFrame,
+    frameProps: owner.frameProps,
+    handlers,
+  };
+}
+
+/**
+ * The drawn thumb's drag on the native drag-and-snap view: no move reaches JavaScript.
+ * - A release past the midpoint lands on that end; at the midpoint the switch turns on. So does a flick toward an end
+ *   (`SWITCH_DRAG.flickVelocity`). A finger that stopped before it lifted makes no flick.
+ * - The thumb lands on the theme's fast timing, as a tap moves it. Under Reduce Motion it lands at once.
+ * - A release on the other end commits once. A parent that keeps its value gets the thumb back (snapTo).
+ * - A value change from the parent moves the thumb natively (the view's rest index).
+ * - Taps go to a layer inside the view. The view cancels that touch when it takes a drag.
+ */
+function useNativeSwitchDrag({
+  isEnabled,
+  isOn,
+  isRTL,
+  isBackSwipeAllowed,
+  size,
+  lock,
+  toggle,
+  haptics,
+}: Omit<SwitchDragInput, 'progress' | 'settle'>) {
+  const owner = useDragOwner({
+    owns: switchOwns({isEnabled}),
+    enabled: isEnabled,
+    backGesture: isBackSwipeAllowed ? 'always' : undefined,
+  });
+  const transitions = useMotionTransitions();
+  const travel = switchThumbTravel(size);
+  // Right to left, the on end is leftward: detents ascend, so on is the first.
+  const onIndex = isRTL ? 0 : 1;
+  const restOf = (on: boolean) => (on ? onIndex : 1 - onIndex);
+  const position = useMotionValue(isOn ? (isRTL ? -travel : travel) : 0);
+  const live = React.useRef({isEnabled, isOn, lock, toggle, haptics, onIndex});
+  live.current = {isEnabled, isOn, lock, toggle, haptics, onIndex};
+  // A commit re-renders (`commits`); the layout effect then puts the thumb back when the parent kept its value.
+  const [commits, setCommits] = React.useState(0);
+  // A released drag's landing: the drag commits when the thumb lands, so a tap meanwhile waits for that value.
+  const release = React.useRef({dragging: false, settling: false, taps: 0});
+  const landed = React.useRef<number | null>(null);
+  const expected = React.useRef<boolean | null>(null);
+  const commit = React.useCallback((next: boolean, source: 'row' | 'drag') => {
+    expected.current = next;
+    live.current.toggle(next, source);
+    setCommits(count => count + 1);
+  }, []);
+  const spec = React.useMemo<MotionDragSpec>(
+    () => ({
+      axis: 'x',
+      claim: lock,
+      detents: isRTL ? [-travel, 0] : [0, travel],
+      rest: isOn ? onIndex : 1 - onIndex,
+      x: {before: 'held', after: 'held'},
+      // On is the higher detent left to right, the lower right to left: the midpoint turns the switch on both ways.
+      release: {
+        flick: {velocity: SWITCH_DRAG.flickVelocity},
+        tie: isRTL ? 'lower' : 'higher',
+      },
+      isEnabled,
+      settle: transitions.spring('snappy', {overshootClamping: true}),
+      move: transitions.timing('fast'),
+      isMoveSettle: true,
+    }),
+    [lock, isRTL, travel, isOn, onIndex, isEnabled, transitions],
+  );
+  const drag = useMotionDrag(
+    spec,
+    {x: position},
+    {
+      onStateChange: ({state}) => {
+        if (state === 'dragging') {
+          live.current.haptics.prepare('toggle');
+          release.current = {dragging: true, settling: false, taps: 0};
+        } else if (state === 'settling' && release.current.dragging) {
+          release.current = {dragging: false, settling: true, taps: 0};
+        }
+      },
+      onSnap: ({index, isChosen}) => {
+        // Every landing ends a release (a cancelled drag settles back unchosen): later taps are taps again.
+        const {taps} = release.current;
+        release.current = {dragging: false, settling: false, taps: 0};
+        if (!isChosen) {
+          return;
+        }
+        // The view now rests on the landed end; after the commits' re-render it goes where the value says.
+        landed.current = index;
+        const next = index === live.current.onIndex;
+        if (next !== live.current.isOn) {
+          commit(next, 'drag');
+        }
+        // Taps (and row presses) while the released thumb was landing count from the value the drag committed.
+        for (let tap = 0; tap < taps; tap++) {
+          commit(!(expected.current ?? live.current.isOn), 'row');
+        }
+        if (expected.current === null) {
+          landed.current = null;
+        }
+      },
+    },
+  );
+  React.useLayoutEffect(() => {
+    if (expected.current === null) {
+      return;
+    }
+    expected.current = null;
+    // A drag left the view resting on the end it landed on; the value's end may differ (a parent that kept its value, a
+    // tap during the landing). Without a landing the view follows its rest prop itself.
+    const viewRest = landed.current;
+    landed.current = null;
+    if (viewRest !== null && viewRest !== restOf(isOn)) {
+      drag.snapTo({index: restOf(isOn)});
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [commits, isOn, drag]);
+  // The thumb: the same rest transform as the drawn thumb, from the view's position.
+  const progress = useDerivedMotion(
+    () =>
+      interpolate(
+        position,
+        isRTL
+          ? {inputRange: [-travel, 0], outputRange: [1, 0]}
+          : {inputRange: [0, travel], outputRange: [0, 1]},
+      ),
+    [position, isRTL, travel],
+  );
+  const towardEnd = isRTL ? -1 : 1;
+  const off = switchThumbRest(size, false);
+  const on = switchThumbRest(size, true);
+  const translateX = useDerivedMotion(
+    () =>
+      interpolate(progress, {
+        inputRange: [0, 1],
+        outputRange: [off.translateX * towardEnd, on.translateX * towardEnd],
+      }),
+    [progress, off.translateX, on.translateX, towardEnd],
+  );
+  const scale = useDerivedMotion(
+    () =>
+      interpolate(progress, {
+        inputRange: [0, 1],
+        outputRange: [off.scale, on.scale],
+      }),
+    [progress, off.scale, on.scale],
+  );
+  const thumbStyle = useMotionStyle(
+    () => ({transform: [{translateX}, {scale}]}),
+    [translateX, scale],
+  );
+  // The track's taps: a touch that stays within the slop and is not taken by anyone else (the view takes a drag and
+  // cancels React Native's touch; a scroll view takes a vertical one) toggles on release. No move writes anything.
+  const touch = React.useRef<{
+    key: GestureTouchKey;
+    x0: number;
+    y0: number;
+    axis: SwitchDragAxis;
+  } | null>(null);
+  // A tap on the track or a press on the row: while a released thumb lands it waits for the drag's value; two before a
+  // re-render toggle twice.
+  const press = React.useCallback(() => {
+    if (release.current.settling) {
+      release.current.taps += 1;
+      return;
+    }
+    commit(!(expected.current ?? live.current.isOn), 'row');
+  }, [commit]);
+  const {registry} = owner;
+  const handlers = React.useMemo(
+    () => ({
+      onStartShouldSetResponder: (event: GestureResponderEvent) =>
+        live.current.isEnabled && (event.nativeEvent.touches?.length ?? 1) <= 1,
+      onResponderGrant: (event: GestureResponderEvent) => {
+        touch.current = {
+          key: touchKey(event),
+          x0: event.nativeEvent.pageX,
+          y0: event.nativeEvent.pageY,
+          axis: 'pending',
+        };
+        return false;
+      },
+      onResponderMove: (event: GestureResponderEvent) => {
+        const t = touch.current;
+        if (t !== null && t.axis === 'pending') {
+          t.axis = switchDragAxis(
+            event.nativeEvent.pageX - t.x0,
+            event.nativeEvent.pageY - t.y0,
+            live.current.lock,
+          );
+        }
+      },
+      onResponderRelease: () => {
+        const t = touch.current;
+        touch.current = null;
+        if (
+          t !== null &&
+          t.axis === 'pending' &&
+          (registry?.claimant(t.key) ?? null) === null
+        ) {
+          press();
+        }
+      },
+      onResponderTerminate: () => {
+        touch.current = null;
+      },
+      onResponderTerminationRequest: () => true,
+    }),
+    [registry, press],
+  );
+  return {
+    Frame: owner.AnimatedFrame,
+    // The track takes no JavaScript responder: on Android the responder view intercepts the touch from its children, which
+    // would cancel the native view's drag. The tap layer inside the view takes it (and blocks nothing: its grant returns
+    // false), so the view still claims a drag from its intercept.
+    frameProps: {...owner.frameProps, ...owner.touchProps},
+    tapHandlers: handlers,
+    viewProps: drag.viewProps,
+    thumbStyle,
+    press,
+  };
 }
 
 export function SwitchBody(props: SwitchBodyProps): React.JSX.Element {
@@ -423,7 +685,16 @@ export function SwitchBody(props: SwitchBodyProps): React.JSX.Element {
   // never under the provider's isPlatformEnabled={false}, and only where the theme's corners are a pill.
   const isNativeAsked = usePresentation('Switch') === 'native';
   const keepsSystemControl = isNativeAsked && switchKeepsSystemControl(a, size);
-  const thumb = useThumbMotion(value, size, a.isRTL);
+  // The native drag needs the view's step flick, timed moves and midpoint tie; an older binary keeps the responder drag.
+  const NativeDragView = useNativeDragSnap();
+  const NativeDrag =
+    NativeDragView !== null &&
+    hasContractFeature('AstryxDragSnap', 'step-flick') &&
+    hasContractFeature('AstryxDragSnap', 'timed-move') &&
+    hasContractFeature('AstryxDragSnap', 'nearest-tie')
+      ? NativeDragView
+      : null;
+  const thumb = useThumbMotion(value, size, a.isRTL, NativeDrag === null);
   // `toggle` haptic (capabilities/hapticMap): the token-drawn switch always plays it (a tap or a drag's commit); the
   // system switch plays its own when its thumb is flicked (research §4.1 [I], to confirm on a device), so here only a
   // tap on the row (which flips the system switch programmatically, silently) plays it. A screen reader's activate
@@ -445,9 +716,20 @@ export function SwitchBody(props: SwitchBodyProps): React.JSX.Element {
     }
     onChange?.(next);
   };
-  // The drawn thumb's drag (and the tap on the track), the track being the gesture's touch frame (platform/dragOwner).
+  // The drawn thumb's drag (and the tap on the track), the track being the gesture's touch frame (platform/dragOwner):
+  // on the platform's drag-and-snap view when it is here (no move reaches JavaScript), else the responder drag below.
+  const nativeDrag = useNativeSwitchDrag({
+    isEnabled: !isBlocked && !keepsSystemControl && NativeDrag !== null,
+    isOn: value,
+    isRTL: a.isRTL,
+    isBackSwipeAllowed,
+    size,
+    lock: a.tokens.space.s2,
+    toggle,
+    haptics,
+  });
   const drag = useSwitchDrag({
-    isEnabled: !isBlocked && !keepsSystemControl,
+    isEnabled: !isBlocked && !keepsSystemControl && NativeDrag === null,
     isOn: value,
     isRTL: a.isRTL,
     isBackSwipeAllowed,
@@ -458,7 +740,11 @@ export function SwitchBody(props: SwitchBodyProps): React.JSX.Element {
     toggle,
     haptics,
   });
-  const Track = drag.Frame;
+  const Track = NativeDrag !== null ? nativeDrag.Frame : drag.AnimatedFrame;
+  const trackBinding =
+    NativeDrag !== null
+      ? nativeDrag.frameProps
+      : {...drag.frameProps, ...drag.handlers};
   // FormLayout `defaultOptionality: 'required'` makes every field not marked optional required (core).
   const optionality = useFormOptionality(isRequired, isOptional);
   const a11y = fieldAccessibility(strings, {
@@ -513,6 +799,62 @@ export function SwitchBody(props: SwitchBodyProps): React.JSX.Element {
   const systemTrack = whiteThumbVanishes
     ? {false: track.false, true: undefined}
     : track;
+  // The drawn track's colour: a short fade between off and on when the value changes (the theme's fast duration and
+  // standard easing, as core's track transition), never while a finger moves the thumb; at once under Reduce Motion.
+  const transitions = useMotionTransitions();
+  const checked = useMotionTarget(value ? 1 : 0, transitions.timing('fast'));
+  // Colours given as strings fade (every token colour is one); any other colour value switches at once.
+  const offTint = typeof track.false === 'string' ? track.false : null;
+  const onTint = typeof track.true === 'string' ? track.true : null;
+  const trackTint = useDerivedMotion(
+    () =>
+      interpolateColor(checked, {
+        inputRange: [0, 1],
+        // Unused unless both are strings (below); a missing one stands in from the other, then the theme's accent token.
+        outputRange: [
+          offTint ?? onTint ?? a.tokens.color.accent,
+          onTint ?? offTint ?? a.tokens.color.accent,
+        ],
+      }),
+    [checked, offTint, onTint],
+  );
+  const fadingTint = useMotionStyle(
+    () => ({backgroundColor: trackTint}),
+    [trackTint],
+  );
+  const staticTint =
+    offTint !== null && onTint !== null
+      ? null
+      : value
+        ? track.true
+        : track.false;
+  // One style object per input across renders: on Android a re-render puts a natively animated prop back to its stale
+  // JavaScript value (the thumb's position is written by the native view only), so a value change must not rebuild it.
+  const trackStyle = React.useMemo(
+    () => [
+      s.tokenTrack.box,
+      s.tokenTrack[size],
+      staticTint === null ? fadingTint : {backgroundColor: staticTint},
+    ],
+    [s, size, staticTint, fadingTint],
+  );
+  const laneStyle = React.useMemo(
+    () => [nativeThumbLane, {margin: -SWITCH_TRACK_DP[size].inset}],
+    [size],
+  );
+  const tapLayerStyle = React.useMemo(
+    () => [nativeThumbLane, {padding: SWITCH_TRACK_DP[size].inset}],
+    [size],
+  );
+  const nativeThumbStyle = React.useMemo(
+    () => [
+      s.tokenThumb.box,
+      s.tokenThumb[size],
+      s.thumb,
+      nativeDrag.thumbStyle,
+    ],
+    [s, size, nativeDrag.thumbStyle],
+  );
 
   return (
     <FieldShell
@@ -535,7 +877,9 @@ export function SwitchBody(props: SwitchBodyProps): React.JSX.Element {
         accessible={false}
         focusable={false}
         hitSlop={hitSlop}
-        onPress={() => toggle(!value, 'row')}
+        onPress={() =>
+          NativeDrag !== null ? nativeDrag.press() : toggle(!value, 'row')
+        }
         onLongPress={trigger.onLongPress}
         onPressOut={trigger.onPressOut}
         style={[
@@ -588,8 +932,7 @@ export function SwitchBody(props: SwitchBodyProps): React.JSX.Element {
             // touch (a tap toggles, a drag moves the thumb; useSwitchDrag), padded to the touch floor; the rest of the row
             // keeps the row press. Disabled or loading it takes nothing and the row press handles the touch.
             <Track
-              {...drag.frameProps}
-              {...drag.handlers}
+              {...trackBinding}
               hitSlop={hitSlopFor(
                 SWITCH_TRACK_DP[size].width,
                 SWITCH_TRACK_DP[size].height,
@@ -616,19 +959,27 @@ export function SwitchBody(props: SwitchBodyProps): React.JSX.Element {
               {...(baseProps.testID !== undefined
                 ? {testID: `${baseProps.testID}-track`}
                 : null)}
-              style={[
-                s.tokenTrack.box,
-                s.tokenTrack[size],
-                {backgroundColor: value ? track.true : track.false},
-              ]}>
-              <Animated.View
-                style={[
-                  s.tokenThumb.box,
-                  s.tokenThumb[size],
-                  s.thumb,
-                  {transform: thumb.transform},
-                ]}
-              />
+              style={trackStyle}>
+              {NativeDrag !== null ? (
+                <NativeDrag
+                  {...nativeDrag.viewProps}
+                  style={laneStyle}
+                  accessible={false}
+                  importantForAccessibility="no-hide-descendants">
+                  <View {...nativeDrag.tapHandlers} style={tapLayerStyle}>
+                    <Animated.View style={nativeThumbStyle} />
+                  </View>
+                </NativeDrag>
+              ) : (
+                <Animated.View
+                  style={[
+                    s.tokenThumb.box,
+                    s.tokenThumb[size],
+                    s.thumb,
+                    {transform: thumb.transform},
+                  ]}
+                />
+              )}
             </Track>
           )}
         </View>

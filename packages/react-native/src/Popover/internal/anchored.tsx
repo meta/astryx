@@ -28,7 +28,7 @@
  *   it appears at once, unscaled (useMotion).
  */
 import React from 'react';
-import {Animated, StyleSheet, View} from 'react-native';
+import {Animated, StyleSheet, View, useAnimatedValue} from 'react-native';
 import type {
   HostInstance,
   LayoutChangeEvent,
@@ -99,6 +99,8 @@ export interface FloatingSurfaceProps {
   a11y: SurfaceA11y;
   onTouchStart: () => void;
   testID?: string | undefined;
+  /** The native view id of the surface (a menu's surfaces carry the menu's id: DropdownMenu/internal/menuLayerOwner). */
+  nativeID?: string | undefined;
   /** Called once the surface has measured itself and is drawn in place (it is invisible while measuring). */
   onPlaced?: (() => void) | undefined;
   /**
@@ -148,6 +150,7 @@ export function FloatingSurface({
   a11y,
   onTouchStart,
   testID,
+  nativeID,
   onPlaced,
   onLaidOut,
   appear,
@@ -165,7 +168,7 @@ export function FloatingSurface({
   const paintStyle = useOverlayPaintStyle(paint);
   const motion = useMotion();
   const animates = appear !== undefined && !motion.reduced;
-  const progress = React.useRef(new Animated.Value(animates ? 0 : 1)).current;
+  const progress = useAnimatedValue(animates ? 0 : 1);
   const frame = useLayerFrame();
   const [size, setSize] = React.useState<{
     width: number;
@@ -423,6 +426,7 @@ export function FloatingSurface({
       <Animated.View
         {...a11y}
         {...(testID !== undefined ? {testID} : null)}
+        {...(nativeID !== undefined ? {nativeID} : null)}
         onLayout={onLayout}
         onTouchStart={onTouchStart}
         style={[...style, grow, isHeld ? HELD : null]}>
@@ -434,6 +438,7 @@ export function FloatingSurface({
     <View
       {...a11y}
       {...(testID !== undefined ? {testID} : null)}
+      {...(nativeID !== undefined ? {nativeID} : null)}
       onLayout={onLayout}
       onTouchStart={onTouchStart}
       style={[...style, isHeld ? HELD : null]}>
