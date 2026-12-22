@@ -340,21 +340,10 @@ column are one block.
 
 When a citation is the file's only link to a record or a claim, link the file
 from a record first, then remove the citation: the source-comments rule says
-which field to use. A claim citation that `pnpm check:knowledge` cannot resolve
-yet stays in the baseline until it can.
+which field to use.
 
 The repo config turns it on for `packages/*/src`, outside tests, stories and
-test helpers, at the strict-mode severity (an error in CI). Sites that existed
-when the rule arrived are listed by file in
-`no-comment-provenance.baseline.json`, once per site; never add one.
-`node internal/eslint-plugin-astryx/no-comment-provenance.baseline.mjs`
-rewrites the list from the source and prunes entries whose site is gone.
-`--check` fails on a site the list does not hold; an entry whose site is gone
-passes until a rewrite prunes it. With `--base <commit>`, as a pull request's
-lint runs it, `--check` also fails on a site a changed file adds against that
-commit, so an entry allows only a site the commit had. The list names files by
-path, so a renamed file's sites are no longer allowed: remove its citations
-when you rename it.
+test helpers, at the strict-mode severity (an error in CI), for every site.
 
 ### `@astryx/no-core-internal-import`
 
