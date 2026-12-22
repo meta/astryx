@@ -100,12 +100,12 @@ describe('pointerGestureHandlers', () => {
     });
     h.down(event('touch'));
     h.up();
-    expect(onKeptChange).toHaveBeenLastCalledWith(true);
+    expect(onKeptChange).toHaveBeenLastCalledWith(true, expect.any(Function));
     selected = true;
     h.down(event('touch'));
     h.up();
     expect(clear).toHaveBeenCalledTimes(1);
-    expect(onKeptChange).toHaveBeenLastCalledWith(false);
+    expect(onKeptChange).toHaveBeenLastCalledWith(false, expect.any(Function));
 
     selected = false;
     h.down(event('pen'));
@@ -176,6 +176,29 @@ describe('pointerGestureHandlers', () => {
     h.up();
     document.body.dispatchEvent(new Event('pointerdown', {bubbles: true}));
     expect(clear).toHaveBeenCalledTimes(2);
+  });
+
+  it("ends a kept selection on a press on a shadow host's own box", () => {
+    for (const mode of ['open', 'closed'] as const) {
+      const outer = document.createElement('div');
+      document.body.appendChild(outer);
+      hosts.push(outer);
+      const root = outer.attachShadow({mode});
+      const host = document.createElement('div');
+      root.appendChild(host);
+      const clear = vi.fn();
+      const h = pointerGestureHandlers(createPointerGestureState(), {
+        select: vi.fn(),
+        clear,
+        host: () => host,
+      });
+      h.down(event('touch'));
+      h.up();
+      outer.dispatchEvent(
+        new Event('pointerdown', {bubbles: true, composed: true}),
+      );
+      expect(clear).toHaveBeenCalledTimes(1);
+    }
   });
 
   it('listens on the host document, such as an iframe', () => {

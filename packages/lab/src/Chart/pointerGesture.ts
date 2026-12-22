@@ -67,7 +67,8 @@ export function suspendPointerGesture(state: PointerGestureState): void {
  * press lands on the current selection. `host` is the element whose presses
  * the chart handles itself; a press anywhere else in its document dismisses a
  * kept selection. `onKeptChange` reports when a selection becomes kept or
- * ends, so the caller can join the shared Escape stack while one is kept.
+ * ends, with the function that ends it, so the caller can join the shared
+ * Escape stack while one is kept.
  */
 export function pointerGestureHandlers<E extends GesturePointerEvent>(
   state: PointerGestureState,
@@ -84,7 +85,7 @@ export function pointerGestureHandlers<E extends GesturePointerEvent>(
     host: () => Element | null;
     canStart?: (e: E) => boolean;
     isSelected?: (e: E) => boolean;
-    onKeptChange?: (kept: boolean) => void;
+    onKeptChange?: (kept: boolean, dismiss: () => void) => void;
   },
 ): PointerGestureHandlers<E> {
   const suspend = () => suspendPointerGesture(state);
@@ -97,7 +98,7 @@ export function pointerGestureHandlers<E extends GesturePointerEvent>(
     state.toggleOnUp = false;
     clear();
     if (wasKept) {
-      onKeptChange(false);
+      onKeptChange(false, dismiss);
     }
   };
 
@@ -123,8 +124,18 @@ export function pointerGestureHandlers<E extends GesturePointerEvent>(
       node = innerHost;
     }
     levels.unshift({target: doc, innerHost});
-    const judges = levels.map(({target, innerHost: inner}) => {
+    // A root marks each press it sees. A press on a shadow host's own box
+    // never reaches its root, so the host ends the selection for an unmarked
+    // press after the root had its turn.
+    const listeners: {
+      target: Node;
+      type: 'capture' | 'bubble';
+      fn: (e: Event) => void;
+    }[] = [];
+    for (const {target, innerHost: inner} of levels) {
+      const seen = new WeakSet<Event>();
       const judge = (e: Event) => {
+        seen.add(e);
         const current = host();
         const path = e.composedPath();
         if (current && path.includes(current)) {
@@ -137,14 +148,24 @@ export function pointerGestureHandlers<E extends GesturePointerEvent>(
         dismiss();
       };
       target.addEventListener('pointerdown', judge, true);
-      return {target, judge};
-    });
+      listeners.push({target, type: 'capture', fn: judge});
+      if (target !== doc) {
+        const shadowHost = (target as ShadowRoot).host;
+        const onHost = (e: Event) => {
+          if (!seen.has(e)) {
+            dismiss();
+          }
+        };
+        shadowHost.addEventListener('pointerdown', onHost);
+        listeners.push({target: shadowHost, type: 'bubble', fn: onHost});
+      }
+    }
     // The card has fixed coordinates, so any scroll leaves it misplaced.
     const onScroll = () => dismiss();
     view.addEventListener('scroll', onScroll, true);
     state.detach = () => {
-      for (const {target, judge} of judges) {
-        target.removeEventListener('pointerdown', judge, true);
+      for (const {target, type, fn} of listeners) {
+        target.removeEventListener('pointerdown', fn, type === 'capture');
       }
       view.removeEventListener('scroll', onScroll, true);
       state.detach = null;
@@ -163,7 +184,7 @@ export function pointerGestureHandlers<E extends GesturePointerEvent>(
     kept = {state, dismiss};
     attach();
     if (!wasKept) {
-      onKeptChange(true);
+      onKeptChange(true, dismiss);
     }
   };
 
@@ -192,7 +213,7 @@ export function pointerGestureHandlers<E extends GesturePointerEvent>(
         if (state.kept) {
           suspend();
           state.kept = false;
-          onKeptChange(false);
+          onKeptChange(false, dismiss);
         }
         select(e);
         return;

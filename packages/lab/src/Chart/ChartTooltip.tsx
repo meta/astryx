@@ -137,6 +137,7 @@ export function ChartTooltip({
   const setHoveredCell = cells?.setHoveredCell;
   const tooltipCountRef = cells?.tooltipCountRef;
   const claimScrub = cells?.claimSidewaysScrub;
+  const keptCellDismissRef = cells?.keptCellDismissRef;
   const t = useTranslator();
 
   const [hoverState, setHoverState] = useState<{
@@ -311,10 +312,15 @@ export function ChartTooltip({
           cell.row === hoveredCell.row
         );
       }
-      if (!snap || !hoverState) {
+      if (!hoverState) {
         return false;
       }
-      return findNearest(p.px, p.py)?.index === hoverState.index;
+      // Without snapping, the kept point is free; the same column is the
+      // one nearest to it.
+      const kept = snap
+        ? hoverState.index
+        : findNearest(hoverState.point.px, hoverState.point.py)?.index;
+      return kept != null && findNearest(p.px, p.py)?.index === kept;
     },
     [pointerToData, cellSource, hoveredCell, snap, hoverState, findNearest],
   );
@@ -328,10 +334,15 @@ export function ChartTooltip({
           clear: clearTooltip,
           host: () => captureRef.current,
           isSelected,
-          onKeptChange: setTouchKept,
+          onKeptChange: (kept, dismiss) => {
+            setTouchKept(kept);
+            if (keptCellDismissRef) {
+              keptCellDismissRef.current = kept && cellSource ? dismiss : null;
+            }
+          },
         },
       ),
-    [updateTooltip, clearTooltip, isSelected],
+    [updateTooltip, clearTooltip, isSelected, keptCellDismissRef, cellSource],
   );
 
   // A kept touch card joins the shared Escape stack, so one Escape closes
@@ -362,11 +373,14 @@ export function ChartTooltip({
           gestureRef.current.kept = false;
           setHoveredCell?.(() => null);
           setTouchKept(false);
+          if (keptCellDismissRef) {
+            keptCellDismissRef.current = null;
+          }
         }
         captureRef.current = null;
       };
     },
-    [tooltipCountRef, claimScrub, setHoveredCell],
+    [tooltipCountRef, claimScrub, setHoveredCell, keptCellDismissRef],
   );
 
   const fmtX =

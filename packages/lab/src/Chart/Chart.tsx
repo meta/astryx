@@ -164,6 +164,7 @@ export function Chart({
   const [cellSource, setCellSource] = useState<ChartCellSource | null>(null);
   const [hoveredCell, setHoveredCell] = useState<ChartCellPair | null>(null);
   const tooltipCountRef = useRef(0);
+  const keptCellDismissRef = useRef<(() => void) | null>(null);
   const [scrubClaims, setScrubClaims] = useState(0);
   const claimSidewaysScrub = useCallback(() => {
     setScrubClaims(n => n + 1);
@@ -177,6 +178,7 @@ export function Chart({
       setSource: setCellSource,
       setHoveredCell,
       claimSidewaysScrub,
+      keptCellDismissRef,
     }),
     [cellSource, hoveredCell, claimSidewaysScrub],
   );

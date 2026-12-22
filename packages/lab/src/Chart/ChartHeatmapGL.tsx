@@ -125,6 +125,7 @@ export function ChartHeatmapGL({
   const setHoveredCell = cells?.setHoveredCell;
   const tooltipCountRef = cells?.tooltipCountRef;
   const claimScrub = cells?.claimSidewaysScrub;
+  const keptCellDismissRef = cells?.keptCellDismissRef;
   // A touch or pen gesture outlives a data or layout change, which attaches
   // the marker again; ChartTooltip keeps its gesture the same way.
   const gestureRef = useRef<PointerGestureState>(createPointerGestureState());
@@ -328,6 +329,13 @@ export function ChartHeatmapGL({
         if (gestureRef.current.kept) {
           setHoveredCell(() => null);
         }
+        // A re-attach in the same commit sets markerRef again. Otherwise the
+        // heatmap is gone, and a tooltip's kept cell goes with it.
+        queueMicrotask(() => {
+          if (!markerRef.current) {
+            keptCellDismissRef?.current?.();
+          }
+        });
         svg.removeEventListener('pointerdown', onDown);
         svg.removeEventListener('pointermove', onMove);
         svg.removeEventListener('pointerup', onUp);
@@ -342,6 +350,7 @@ export function ChartHeatmapGL({
       setHoveredCell,
       tooltipCountRef,
       claimScrub,
+      keptCellDismissRef,
       cellSource,
       width,
       height,

@@ -732,6 +732,71 @@ describe('ChartTooltip over a heatmap', () => {
     ).not.toBeNull();
   });
 
+  it('ends a kept crosshair on a second tap with snapping off', () => {
+    const {container} = render(
+      <Chart
+        data={[
+          {col: 'A', v: 1},
+          {col: 'B', v: 3},
+        ]}
+        xKey="col"
+        yKeys={['v']}>
+        <ChartTooltip snap={false} />
+      </Chart>,
+    );
+    reportWidth(464);
+    const capture = container.querySelector('svg > g > g > rect') as Element;
+    const lines = () => container.querySelectorAll('svg line').length;
+    const before = lines();
+    tap(capture, 100, 100);
+    expect(lines()).toBeGreaterThan(before);
+    tap(capture, 100, 100);
+    expect(lines()).toBe(before);
+  });
+
+  it('ends a kept card when its heatmap is removed, so Escape reaches the outer layer', async () => {
+    const outerDismiss = vi.fn();
+    function Outer({children}: {children: React.ReactNode}) {
+      useLayerDismissal({isActive: true, onDismiss: outerDismiss});
+      return <>{children}</>;
+    }
+    const withHeatmap = (show: boolean) => (
+      <Outer>
+        <Chart data={DATA} xKey="col" yKeys={['v']}>
+          {show && (
+            <ChartHeatmapGL
+              xKey="col"
+              yKey="team"
+              valueKey="v"
+              colorRange={['#000000', '#ffffff']}
+              domain={[0, 4]}
+            />
+          )}
+          <ChartTooltip />
+        </Chart>
+      </Outer>
+    );
+    const view = render(withHeatmap(true));
+    reportWidth(464);
+    const {px, py} = centerOf(drawnBoxes()[2]);
+    const capture = () =>
+      view.container.querySelector('svg > g > g > rect') as Element;
+    tap(capture(), px, py);
+    expect(tints(view.container)).toHaveLength(1);
+
+    view.rerender(withHeatmap(false));
+    await act(async () => {
+      await Promise.resolve();
+    });
+    act(() => {
+      fireEvent.keyDown(document, {key: 'Escape'});
+    });
+    expect(outerDismiss).toHaveBeenCalledTimes(1);
+
+    view.rerender(withHeatmap(true));
+    expect(tints(view.container)).toHaveLength(0);
+  });
+
   it('keeps the crosshair and dot on a chart without a heatmap', () => {
     const {container} = render(
       <Chart
