@@ -422,7 +422,8 @@ they are separately named.
   reads approvals. While a pull request needs code review, the code half of
   `review-required` stays pending until a review decides the head. An approval that counts passes it. An engineering
   owner's request for changes at that exact head fails it, and so does the
-  review app's for an author with write access where its verdict counts (not in React Native lab, and not for a pull
+  review app's for an author with write access where its verdict counts (not in React Native lab, not for a design
+  owner's code in a package other than Core, Lab and the themes or an added, removed or renamed token (DEC-36), and not for a pull
   request whose files cannot be read in full), until an
   approval that counts
   outranks it (DEC-35). A dismissal leaves it pending, and a push to a new head
@@ -893,7 +894,8 @@ read change (FR14).
 
 FR15 gap: the review gate does not apply DEC-36 yet. A design owner's pull
 request clears without the review app's approval, and a design owner's change to
-code in a package other than Core, Lab and the themes clears without code review.
+code in a package other than Core, Lab and the themes, or an added, removed or
+renamed token, clears without an engineering owner's review.
 
 The nightly perf lane is the one scheduled measurement outside them (FR18).
 The daily minimum-Node run and the daily platform-only run, which runs path-safety's Windows drive-path case and the SF Symbols macOS case on their own runners (as DEC-24's weekly WebKit run does for WebKit), are scheduled test runs outside them.
@@ -1807,7 +1809,9 @@ it: a rejected head shows as
 rejected, not as a head still waiting for a reviewer. Only a review that can
 clear the gate can fail it: an engineering owner's, or the review app's for an
 author with write access where its verdict counts: not in React Native lab,
-and not for a pull request whose files cannot be read in full (FR15). An engineering owner's approval of the same
+not for a design owner's code in a package other than Core, Lab and the themes
+or an added, removed or renamed token (DEC-36), and not for a pull request
+whose files cannot be read in full (FR15). An engineering owner's approval of the same
 head still outranks the review app's request for changes. A dismissal
 withdraws a verdict and leaves the gate pending. A push to a new head waits
 again, because a review counts only at the head it names.
@@ -1824,8 +1828,10 @@ The review gate (FR15) clears a design owner's pull request without code review
 only when the review app has approved its exact head, or when every changed path
 is in a safe space (`packages/lab/`, `apps/sandbox/`, `apps/storybook/`). A
 design owner's change to code in a package other than Core, Lab and the themes,
-except templates under `packages/cli/assets/templates/`, needs code review
-(`architecture:knowledge-contracts` DEC-30).
+except templates under `packages/cli/assets/templates/`, and a design owner's
+added, removed or renamed token, need an engineering owner's approval; the
+review app's approval does not clear them (`architecture:knowledge-contracts`
+DEC-30).
 
 ## Open questions
 

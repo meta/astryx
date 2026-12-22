@@ -1269,7 +1269,7 @@ unset `REVIEW_APP`, an unreadable permission, or any lower permission leaves the
 app's reviews without effect. The status is published by the workflow's own
 identity, never by a person's account.
 
-In React Native lab (DEC-25), only an ENGOWNER approval clears the gate.
+In React Native lab (DEC-25), only an ENGOWNER approval clears the gate. For a design owner's code in a package other than Core, Lab and the themes, or an added, removed or renamed token (DEC-30), only an ENGOWNER approval clears the gate.
 
 Rejected: counting any app approval on the pull request, because an approval of
 an earlier head or one followed by a request for changes would keep the gate
