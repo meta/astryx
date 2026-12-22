@@ -20,6 +20,7 @@ import {
   changeText,
   findAllByRole,
   findByTestID,
+  pointWithMouse,
   press,
   queryByTestID,
 } from '../../test/tree';
@@ -54,8 +55,10 @@ const focusedLabels = () =>
     }>
   ).map(node => node.props?.accessibilityLabel);
 
+// The typed field (a mouse or trackpad seen on the field); touch is fieldOpensPicker.test.tsx.
 function renderDate(node: React.ReactElement) {
   const tree = renderWithTheme(node);
+  pointWithMouse(tree.root);
   return {tree, input: () => findByTestID(tree.root, 'd')};
 }
 
@@ -194,7 +197,7 @@ describe('DateInput', () => {
     expect(onChange).toHaveBeenLastCalledWith('2026-03-15');
   });
 
-  it('the calendar button opens a bottom sheet; picking a day commits, closes it, and focus goes to the day then back to the button', () => {
+  it('typed field (presentation bottom-sheet): the calendar button opens a bottom sheet; picking a day commits, closes it, and focus goes to the day then back to the button', () => {
     const onChange = jest.fn();
     let tree: renderer.ReactTestRenderer | undefined;
     act(() => {
@@ -205,11 +208,13 @@ describe('DateInput', () => {
             label="Due"
             value="2026-03-21"
             onChange={onChange}
+            presentation="bottom-sheet"
           />,
         ),
       );
     });
     const root = tree!.root;
+    pointWithMouse(root);
     expect(
       root.findAll(
         node =>

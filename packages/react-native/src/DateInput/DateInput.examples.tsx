@@ -60,7 +60,7 @@ export const examples = defineExamples<DateInputProps>({
     },
     {
       kind: 'missing',
-      text: 'Typed dates read the locale’s numeric order, month names in the locale or English, and ISO; other spellings revert on blur. An entry outside min/max reverts instead of showing a message.',
+      text: 'On touch the Astryx field is one press target (the calendar glyph and the date, role button) that opens the calendar from a tap anywhere on it, with no virtual keyboard; a date is typed once a mouse or trackpad is used on the field (core types on every pointer). Typed dates read the locale’s numeric order, month names in the locale or English, and ISO; other spellings revert on blur. An entry outside min/max reverts instead of showing a message.',
     },
     {
       kind: 'platform',
@@ -68,11 +68,11 @@ export const examples = defineExamples<DateInputProps>({
     },
     {
       kind: 'missing',
-      text: 'Tapping the label does not focus the field (React Native has no label-for relation); a tap anywhere on the box does.',
+      text: 'Tapping the label does not open or focus the field (React Native has no label-for relation); a tap anywhere on the box does.',
     },
     {
       kind: 'missing',
-      text: 'The calendar button is named “Choose date,” followed by the field’s label, in English until the strings catalog has the words; the month actions use Intl.RelativeTimeFormat and are English where the engine lacks it.',
+      text: 'The typed field’s calendar button is named “Choose date,” followed by the field’s label, in English until the strings catalog has the words; the month actions use Intl.RelativeTimeFormat and are English where the engine lacks it.',
     },
   ],
   nativeAdditions: ['native OS picker'],
