@@ -418,6 +418,9 @@ function PaletteSheet({
   // A dismissing drag freezes the view's props until the palette opens again (the view also holds after a dismissal).
   const [isLeaving, setLeaving] = React.useState(false);
   const leavingLine = React.useRef(0);
+  // The scrim fades natively with the panel's exit (the palette closes only after it, so its window's fade comes late).
+  const scrimFade = useMotionValue(1);
+  const scrimStyle = useMotionStyle(() => ({opacity: scrimFade}), [scrimFade]);
   const dragSpec = React.useMemo<MotionDragSpec>(
     () => ({
       axis: 'y',
@@ -461,6 +464,7 @@ function PaletteSheet({
         closeOnce();
         return;
       }
+      animate(scrimFade, 0, transitions.timing('exit'));
       animate(
         dragY,
         panelHeight.current,
@@ -471,15 +475,16 @@ function PaletteSheet({
         closeOnce,
       );
     },
-    [dragY, transitions],
+    [dragY, scrimFade, transitions],
   );
   // An opening starts with the panel in place, whatever the last drag left (a dismissal carried it down).
   React.useLayoutEffect(() => {
     if (isOpen) {
       animate(dragY, 0, JUMP);
+      animate(scrimFade, 1, JUMP);
       setLeaving(false);
     }
-  }, [isOpen, dragY]);
+  }, [isOpen, dragY, scrimFade]);
   const nativeDrag = useMotionDrag(
     dragSpec,
     {y: dragY},
@@ -675,6 +680,7 @@ function PaletteSheet({
       animation="fade"
       onEscape={close}
       onBackdrop={close}
+      {...(NativeDrag !== null ? {scrimStyle} : null)}
       padInsets={false}
       contentStyle={
         liftsNatively

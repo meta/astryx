@@ -174,6 +174,25 @@ describe('CommandPalette sheet swipe on the native drag-and-snap view', () => {
     expect(drag(tree)!.props.isEnabled).toBe(true);
   });
 
+  it('the scrim fades natively with the panel’s exit (the theme’s exit timing), before the palette closes', () => {
+    const timing = jest.spyOn(Animated, 'timing');
+    const {tree, onOpen} = mount('native');
+    const scrim = findByTestID(tree.root, 'p-modal-scrim');
+    const scrimStyle = scrim.props.style;
+    act(() =>
+      drag(tree)!.props.onDismiss({axis: 'y', direction: 1, velocity: 1.1}),
+    );
+    expect(timing).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({toValue: 0, useNativeDriver: true}),
+    );
+    expect(onOpen).not.toHaveBeenCalled();
+    // The scrim's style is the same object: nothing re-rendered it.
+    expect(findByTestID(tree.root, 'p-modal-scrim').props.style).toBe(
+      scrimStyle,
+    );
+  });
+
   it('a short release settles back natively and closes nothing', () => {
     const {tree, onOpen} = mount('native');
     act(() => drag(tree)!.props.onSnap({index: 0, isChosen: true}));
