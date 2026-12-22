@@ -10,10 +10,10 @@ export const docs = {
   category: 'Chat',
   keywords: ['comment box', 'comment input', 'reply box', 'composer'],
   description:
-    'A comment composer: an input that grows to five lines, with typeahead triggers and pasted or dropped images, above attach and emoji buttons and Post. Controlled: your app owns the draft.',
+    'A comment composer: an input that grows to five lines, with typeahead triggers and pasted or dropped images, above its footer and Post. Standalone it is controlled: your app owns the draft. Inside a CommentList or CommentsProvider it writes new comments, and inside a CommentThread the thread’s replies.',
   usage: {
     description:
-      'A comment composer writes a new comment. Use it where comments start outside a Comments panel, such as a new margin comment on a text selection. Comments and CommentThread use it for new comments, replies, and edits.',
+      'A comment composer writes a new comment. Pass it to a CommentLayout as `composer`, place it in a CommentThread for replies, or use it on its own where comments start elsewhere, such as a new margin comment on a text selection. Add an emoji button and your own controls with `footerActions`.',
     anatomy: [
       {
         name: 'Quoted passage',
@@ -31,7 +31,7 @@ export const docs = {
         name: 'Footer',
         required: true,
         description:
-          'Attach images (with `onUploadImages`), Add emoji, your `controls`, then Post at the end.',
+          'Attach images (with `onUploadImages`), then your `footerActions`, such as a CommentComposerEmojiButton and your own controls; Post sits at the end.',
       },
     ],
     bestPractices: [
@@ -61,20 +61,18 @@ export const docs = {
     {
       name: 'value',
       type: 'string',
-      required: true,
-      description: 'The draft, controlled.',
+      description:
+        'The draft, controlled, with `onChange` and `onSubmit`. Omit it inside a CommentList or CommentsProvider, which owns the new-comment draft, or inside a CommentThread, which owns the reply draft.',
     },
     {
       name: 'onChange',
       type: '(value: string) => void',
-      required: true,
       description:
         'Called with the new draft as the viewer types, picks an emoji, or uploads an image.',
     },
     {
       name: 'onSubmit',
       type: '(value: string) => void',
-      required: true,
       description:
         'Posts the draft from Enter or Post. Empty drafts never post.',
     },
@@ -142,22 +140,27 @@ export const docs = {
       description: 'Agents the comment can address: typing `/` lists them.',
     },
     {
-      name: 'hasEmojiPicker',
-      type: 'boolean',
-      default: 'true',
-      description: 'Whether the Add emoji button shows.',
-    },
-    {
-      name: 'controls',
+      name: 'footerActions',
       type: 'ReactNode',
-      description: 'Product-owned controls after the attach and emoji buttons.',
+      description:
+        'Your own controls in the footer, after the attach button, such as a CommentComposerEmojiButton or a choice the host reads when the comment posts. Keep them short: the footer does not wrap.',
     },
   ],
   examples: [
     {
       label: 'New comment',
       code: `import {useState} from 'react';
-import {CommentComposer} from '@astryxdesign/lab';
+import {
+  CommentComposer,
+  CommentComposerEmojiButton,
+  EmojiPicker,
+  useCommentComposer,
+} from '@astryxdesign/lab';
+
+function Picker() {
+  const {insertText} = useCommentComposer();
+  return <EmojiPicker onSelect={insertText} />;
+}
 
 export default function Example() {
   const [draft, setDraft] = useState('');
@@ -169,6 +172,11 @@ export default function Example() {
         post(body);
         setDraft('');
       }}
+      footerActions={
+        <CommentComposerEmojiButton>
+          <Picker />
+        </CommentComposerEmojiButton>
+      }
     />
   );
 }`,

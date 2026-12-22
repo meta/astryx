@@ -3,19 +3,30 @@
 'use client';
 
 /**
- * @input Controlled comments, events, and every Comments callback
- * @output A working Comments panel: threads with replies, reactions,
- *   edit history, inline comments, controlled typing and hidden seen metadata,
- *   a non-interrupting unread-reply reveal, an agent's reply in progress, a
- *   failed comment, activity events, and earlier comments to load
- * @position Lab Comments's docsite showcase and copyable CLI block
+ * @input Controlled comments, events, and every CommentList callback
+ * @output A working comment list composed from parts: threads with replies,
+ *   reactions, edit history, inline comments, a typing line, an emoji picker
+ *   in the new-comment and reply composers, a non-interrupting unread-reply reveal, an agent's
+ *   reply in progress, a failed comment, activity events, and earlier
+ *   comments to load
+ * @position Lab CommentList's docsite showcase and copyable CLI block
  */
 
 import {useRef, useState} from 'react';
 import {VStack} from '@astryxdesign/core/Layout';
 import {
+  ChatTypingIndicator,
+  Comment,
+  CommentComposer,
+  CommentComposerEmojiButton,
+  CommentEvent,
+  CommentLayout,
+  CommentList,
+  CommentThread,
   DEFAULT_COMMENT_REACTIONS,
-  Comments,
+  EmojiPicker,
+  useCommentComposer,
+  useCommentThread,
   type CommentData,
   type CommentReactionOption,
   type CommentThreadData,
@@ -57,22 +68,13 @@ const INITIAL_COMMENTS: readonly CommentThreadData[] = [
     isEdited: true,
     isUnread: true,
     typingUsers: [NOAH],
-    seenBy: [NOAH],
-    previousVersions: [
-      {
-        id: 'plan-v1',
-        body: 'The revised rollout plan is ready for review.',
-        editedAt: '2026-09-30T18:10:00Z',
-        author: MAYA,
-      },
-    ],
     reactions: [
       {
         key: 'like',
-        label: '👍',
-        description: 'Like',
+        emoji: '👍',
+        label: 'Like',
         count: 2,
-        reactedByViewer: true,
+        isSelected: true,
         actors: [VIEWER, NOAH],
       },
     ],
@@ -127,6 +129,44 @@ const INITIAL_COMMENTS: readonly CommentThreadData[] = [
   },
 ];
 
+/** Earlier versions of each edited comment, newest first, kept by the host. */
+const INITIAL_EARLIER_VERSIONS: Readonly<
+  Record<string, readonly CommentVersion[]>
+> = {
+  plan: [
+    {
+      id: 'plan-v1',
+      body: 'The revised rollout plan is ready for review.',
+      editedAt: '2026-09-30T18:10:00Z',
+      author: MAYA,
+    },
+  ],
+};
+
+function Picker() {
+  const {insertText} = useCommentComposer();
+  return <EmojiPicker onSelect={insertText} />;
+}
+
+function EmojiFooter() {
+  return (
+    <CommentComposerEmojiButton>
+      <Picker />
+    </CommentComposerEmojiButton>
+  );
+}
+
+function TypingLine() {
+  const {isOpen, typingUsers} = useCommentThread();
+  return isOpen && typingUsers.length > 0 ? (
+    <ChatTypingIndicator names={typingUsers.map(user => user.name)} />
+  ) : null;
+}
+
+function createdAtOf(entry: {createdAt: string | number}): number {
+  return new Date(entry.createdAt).getTime();
+}
+
 function updateComment(
   comments: readonly CommentThreadData[],
   id: string,
@@ -168,6 +208,12 @@ export default function CommentsShowcase() {
     'plan',
   );
   const [hasOlderComments, setHasOlderComments] = useState(true);
+  const [earlierVersions, setEarlierVersions] = useState(
+    INITIAL_EARLIER_VERSIONS,
+  );
+  const [editedAt, setEditedAt] = useState<Readonly<Record<string, string>>>(
+    {},
+  );
   const nextId = useRef(1);
 
   const post = (body: string, parentCommentId?: string) => {
@@ -188,23 +234,33 @@ export default function CommentsShowcase() {
     );
   };
 
-  const saveEdit = (commentId: string, body: string) =>
+  const saveEdit = (commentId: string, body: string) => {
+    const edited = findComment(comments, commentId);
+    if (edited == null) {
+      return;
+    }
+    const now = new Date().toISOString();
+    setEarlierVersions(current => ({
+      ...current,
+      [commentId]: [
+        {
+          id: `${commentId}-${Date.now()}`,
+          body: edited.body,
+          editedAt: editedAt[commentId] ?? edited.createdAt,
+          author: edited.author,
+        },
+        ...(current[commentId] ?? []),
+      ],
+    }));
+    setEditedAt(current => ({...current, [commentId]: now}));
     setComments(current =>
       updateComment(current, commentId, comment => ({
         ...comment,
         body,
         isEdited: true,
-        previousVersions: [
-          {
-            id: `${comment.id}-${Date.now()}`,
-            body: comment.body,
-            editedAt: new Date().toISOString(),
-            author: comment.author,
-          },
-          ...(comment.previousVersions ?? []),
-        ],
       })),
     );
+  };
 
   const remove = (commentId: string) =>
     setComments(current =>
@@ -236,16 +292,15 @@ export default function CommentsShowcase() {
           existing == null
             ? [
                 ...(comment.reactions ?? []),
-                {...option, count: 1, reactedByViewer: true, actors: [VIEWER]},
+                {...option, count: 1, isSelected: true, actors: [VIEWER]},
               ]
             : (comment.reactions ?? [])
                 .map(reaction =>
                   reaction.key === key
                     ? {
                         ...reaction,
-                        count:
-                          reaction.count + (reaction.reactedByViewer ? -1 : 1),
-                        reactedByViewer: !reaction.reactedByViewer,
+                        count: reaction.count + (reaction.isSelected ? -1 : 1),
+                        isSelected: !reaction.isSelected,
                       }
                     : reaction,
                 )
@@ -268,9 +323,7 @@ export default function CommentsShowcase() {
       ),
     );
 
-  const loadVersions = async (
-    commentId: string,
-  ): Promise<readonly CommentVersion[]> => {
+  const loadVersions = (commentId: string): readonly CommentVersion[] => {
     const comment = findComment(comments, commentId);
     if (comment == null) {
       return [];
@@ -279,63 +332,92 @@ export default function CommentsShowcase() {
       {
         id: `${comment.id}-current`,
         body: comment.body,
-        editedAt: comment.updatedAt ?? comment.createdAt,
+        editedAt: editedAt[commentId] ?? comment.createdAt,
         author: comment.author,
         isCurrent: true,
       },
-      ...(comment.previousVersions ?? []),
+      ...(earlierVersions[commentId] ?? []),
     ];
   };
 
+  const timeline = [
+    ...comments.map(thread => ({kind: 'thread' as const, thread})),
+    ...EVENTS.map(event => ({kind: 'event' as const, event})),
+  ].sort(
+    (first, second) =>
+      createdAtOf(first.kind === 'thread' ? first.thread : first.event) -
+      createdAtOf(second.kind === 'thread' ? second.thread : second.event),
+  );
+
   return (
     <VStack width="100%" height="100%">
-      <Comments
-        comments={comments}
-        events={EVENTS}
-        currentUser={VIEWER}
-        selectedThreadId={selectedThreadId}
-        onSelectedThreadChange={setSelectedThreadId}
-        density="compact"
-        hasOlderComments={hasOlderComments}
-        onLoadOlder={() => {
-          setComments(current => [
+      <CommentLayout
+        composer={<CommentComposer footerActions={<EmojiFooter />} />}>
+        <CommentList
+          comments={comments}
+          events={EVENTS}
+          currentUser={VIEWER}
+          selectedThreadId={selectedThreadId}
+          onSelectedThreadChange={setSelectedThreadId}
+          density="compact"
+          hasOlderComments={hasOlderComments}
+          onLoadOlder={() => {
+            setComments(current => [
+              {
+                id: 'older',
+                author: NOAH,
+                body: 'Earlier context loads above the threads.',
+                createdAt: '2026-09-30T17:45:00Z',
+              },
+              ...current,
+            ]);
+            setHasOlderComments(false);
+          }}
+          agentCommands={[
             {
-              id: 'older',
-              author: NOAH,
-              body: 'Earlier context loads above the threads.',
-              createdAt: '2026-09-30T17:45:00Z',
+              command: 'ask',
+              name: 'Release Assistant',
+              description: 'Ask about the rollout',
             },
-            ...current,
-          ]);
-          setHasOlderComments(false);
-        }}
-        agentCommands={[
-          {
-            command: 'ask',
-            name: 'Release Assistant',
-            description: 'Ask about the rollout',
-          },
-        ]}
-        onUploadImages={async files =>
-          files.map(file => ({url: URL.createObjectURL(file), alt: file.name}))
-        }
-        onSubmit={post}
-        onSaveEdit={saveEdit}
-        onDelete={remove}
-        onReact={react}
-        onResolveThread={id => setResolved(id, true)}
-        onReopenThread={id => setResolved(id, false)}
-        onRetryComment={commentId =>
-          setComments(current =>
-            updateComment(current, commentId, comment => ({
-              ...comment,
-              status: 'sent',
-              errorMessage: undefined,
-            })),
-          )
-        }
-        loadVersions={loadVersions}
-      />
+          ]}
+          onUploadImages={async files =>
+            files.map(file => ({
+              url: URL.createObjectURL(file),
+              alt: file.name,
+            }))
+          }
+          onSubmit={post}
+          onSaveEdit={saveEdit}
+          onDelete={remove}
+          onReact={react}
+          onResolveThread={id => setResolved(id, true)}
+          onReopenThread={id => setResolved(id, false)}
+          onRetryComment={commentId =>
+            setComments(current =>
+              updateComment(current, commentId, comment => ({
+                ...comment,
+                status: 'sent',
+                errorMessage: undefined,
+              })),
+            )
+          }
+          loadVersions={loadVersions}>
+          {timeline.map(entry =>
+            entry.kind === 'event' ? (
+              <CommentEvent key={entry.event.id} event={entry.event} />
+            ) : (
+              <CommentThread key={entry.thread.id} comment={entry.thread}>
+                <Comment comment={entry.thread} />
+                {entry.thread.replies?.map(reply => (
+                  <Comment key={reply.id} comment={reply} />
+                ))}
+                <TypingLine />
+                <CommentComposer footerActions={<EmojiFooter />} />
+              </CommentThread>
+            ),
+          )}
+        </CommentList>
+      </CommentLayout>
     </VStack>
   );
 }

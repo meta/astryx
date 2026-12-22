@@ -5,21 +5,22 @@
 /**
  * @file CommentParts.tsx
  * @input Uses React, StyleX, theme tokens, and Astryx primitives (Avatar,
- *   Badge, Banner, Blockquote, Button, Card, Dialog, EmptyState, Item, Link,
- *   Section, Skeleton, Text, Thumbnail, Timestamp, Tooltip), plus Lab's
- *   loading-message and shared status-announcement helpers
- * @output Exports the presentational parts of a comment row: author name and
- *   avatar, metadata, quoted passages, progress, clamped body, error banner,
- *   reply rail, activity event row, edit history dialog, and loading skeletons
- * @position Internal building blocks of the Comments family
+ *   Badge, Banner, Blockquote, Button, Card, Item, Link, Section, Skeleton,
+ *   Text, Thumbnail, Timestamp, Tooltip), plus Lab's shared
+ *   status-announcement helper
+ * @output Exports the public parts CommentQuote, CommentEvent,
+ *   CommentHistoryVersion and CommentAvatarColumn, and the internal pieces of
+ *   a comment: author name and avatar, metadata, progress, clamped body, error
+ *   banner, reply rail, and loading skeletons
+ * @position Building blocks of the Comments family
  */
 
 import {
-  useRef,
-  useState,
   type CSSProperties,
   type ReactNode,
   type Ref,
+  useRef,
+  useState,
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {Avatar} from '@astryxdesign/core/Avatar';
@@ -29,22 +30,12 @@ import {Blockquote} from '@astryxdesign/core/Blockquote';
 import {Button} from '@astryxdesign/core/Button';
 import {Card} from '@astryxdesign/core/Card';
 import {Center} from '@astryxdesign/core/Center';
-import {Dialog, DialogHeader} from '@astryxdesign/core/Dialog';
-import {EmptyState} from '@astryxdesign/core/EmptyState';
-import {Item} from '@astryxdesign/core/Item';
-import {
-  HStack,
-  Layout,
-  LayoutContent,
-  StackItem,
-  VStack,
-} from '@astryxdesign/core/Layout';
+import {HStack, StackItem, VStack} from '@astryxdesign/core/Layout';
 import {Link} from '@astryxdesign/core/Link';
 import {Section} from '@astryxdesign/core/Section';
 import {Skeleton} from '@astryxdesign/core/Skeleton';
 import {Text} from '@astryxdesign/core/Text';
 import {Thumbnail} from '@astryxdesign/core/Thumbnail';
-import {Timestamp} from '@astryxdesign/core/Timestamp';
 import {Tooltip} from '@astryxdesign/core/Tooltip';
 import {VisuallyHidden} from '@astryxdesign/core/VisuallyHidden';
 import {useTranslator} from '@astryxdesign/core/i18n';
@@ -56,17 +47,11 @@ import {
   radiusVars,
   spacingVars,
 } from '@astryxdesign/core/theme/tokens.stylex';
-import {CommentIcon} from './icons';
-import {eventAnchorId, type AnyComment} from './utils';
 import type {
-  CommentAnchor,
   CommentHighlightColor,
   CommentProgress,
   CommentUser,
-  CommentVersion,
-  CommentActivityEvent,
 } from './types';
-import {LoadingMessage} from '../internal/LoadingMessage';
 import {useStatusAnnouncement} from '../useStatusAnnouncement';
 
 /** The 28px avatar column every comment row, reply, and event aligns to. */
@@ -451,45 +436,6 @@ export function QuotedPassage({
   );
 }
 
-/** The passage an inline comment discusses, quoted under its author's name. */
-export function CommentAnchorQuote({
-  anchor,
-  highlightColor,
-  isResolved,
-}: {
-  anchor: CommentAnchor;
-  highlightColor: CommentHighlightColor;
-  /** A resolved thread's passage leaves the host's highlights. */
-  isResolved: boolean;
-}) {
-  const t = useTranslator();
-  const isOrphaned = anchor.status === 'orphaned';
-  return (
-    <HStack
-      gap={2}
-      align="center"
-      width="100%"
-      xstyle={partStyles.threadQuote}
-      style={isResolved ? RESOLVED_TEXT_STYLE : undefined}
-      data-comment-anchor={isOrphaned ? 'orphaned' : 'anchored'}>
-      <StackItem size={isOrphaned ? undefined : 'fill'}>
-        <QuotedPassage
-          quote={anchor.quote}
-          highlightColor={
-            !isOrphaned && !isResolved ? highlightColor : undefined
-          }
-        />
-      </StackItem>
-      {/* The passage was edited away; the quote is what the comment saw. */}
-      {isOrphaned && (
-        <StackItem size="static">
-          <Badge variant="neutral" label={t('@astryx.comments.outdated')} />
-        </StackItem>
-      )}
-    </HStack>
-  );
-}
-
 /** A comment its author is still writing: what it is doing, and where to watch. */
 export function CommentProgressStatus({progress}: {progress: CommentProgress}) {
   const labelRef = useRef<HTMLElement>(null);
@@ -654,184 +600,12 @@ export function CommentAvatarFrame({user}: {user: CommentUser}) {
   );
 }
 
-/** Runs beneath Dialog so useAnnounce reaches its modal scope. */
-function BusyStatus({isBusy, message}: {isBusy: boolean; message: string}) {
-  useStatusAnnouncement(isBusy ? message : null, 'polite', {
-    skipPageLoad: true,
-  });
-  return null;
-}
-
 /** The empty 28px avatar column, for rows without an avatar. */
 export function AvatarSpacer() {
   return (
     <Center xstyle={partStyles.avatarSpacer} aria-hidden="true">
       {null}
     </Center>
-  );
-}
-
-export function ActivityEventRow({
-  event,
-  renderEvent,
-}: {
-  event: CommentActivityEvent;
-  renderEvent?: (event: CommentActivityEvent) => ReactNode;
-}) {
-  const anchorId = eventAnchorId(event.id);
-  const href = event.href ?? `#${anchorId}`;
-  if (renderEvent != null) {
-    return (
-      <VStack id={anchorId} width="100%" data-comments-event-id={event.id}>
-        {renderEvent(event)}
-      </VStack>
-    );
-  }
-  return (
-    <Item
-      id={anchorId}
-      data-comments-event-id={event.id}
-      density="compact"
-      align="start"
-      xstyle={partStyles.eventRow}
-      startContent={
-        <Center xstyle={partStyles.avatarSpacer} aria-hidden="true">
-          <CommentIcon name="event" size="md" />
-        </Center>
-      }
-      label={event.label}
-      description={
-        event.actor != null || event.description != null ? (
-          <HStack gap={1} align="center" wrap="wrap">
-            {event.actor != null && <AuthorName author={event.actor} />}
-            {event.description != null && (
-              <Text type="supporting" color="secondary">
-                {event.description}
-              </Text>
-            )}
-          </HStack>
-        ) : undefined
-      }
-      endContent={
-        <Link href={href} type="supporting" color="secondary">
-          <Timestamp
-            value={event.createdAt}
-            format="relative_short"
-            type="inherit"
-            color="inherit"
-            isLive
-          />
-        </Link>
-      }
-    />
-  );
-}
-
-export type HistoryState = {
-  comment: AnyComment;
-  versions: readonly CommentVersion[];
-  isLoading: boolean;
-  error?: string;
-};
-
-export function HistoryDialog({
-  history,
-  onClose,
-  renderVersionBody,
-}: {
-  history: HistoryState | null;
-  onClose: () => void;
-  renderVersionBody: (version: CommentVersion) => ReactNode;
-}) {
-  const t = useTranslator();
-  if (history == null) {
-    return null;
-  }
-  return (
-    <Dialog isOpen onOpenChange={open => !open && onClose()} purpose="info">
-      <Layout
-        height="auto"
-        header={
-          <DialogHeader
-            title={t('@astryx.comments.historyTitle')}
-            subtitle={t('@astryx.comments.historySubtitle', {
-              name: history.comment.author.name,
-            })}
-            onOpenChange={open => !open && onClose()}
-            hasDivider
-          />
-        }
-        content={
-          <LayoutContent>
-            {/* Keep the announcement owner beneath Dialog: the shared channel
-                routes its busy start into this modal. */}
-            <BusyStatus
-              isBusy={history.isLoading}
-              message={t('@astryx.comments.historyLoading')}
-            />
-            {/* The shared channel is not available while a native modal is
-                open (spec:AST-086). A persistent alert slot inside the dialog
-                delivers the failure. The slot mounts empty, and the Banner
-                renders into it (FR3). */}
-            <div role="alert">
-              {!history.isLoading && history.error != null && (
-                <Banner
-                  status="error"
-                  title={t('@astryx.comments.historyFailed')}
-                  description={history.error}
-                  container="section"
-                />
-              )}
-            </div>
-            {history.isLoading ? (
-              <LoadingMessage
-                size="lg"
-                label={t('@astryx.comments.historyLoading')}
-              />
-            ) : history.error != null ? null : history.versions.length === 0 ? (
-              <EmptyState
-                title={t('@astryx.comments.historyEmptyTitle')}
-                description={t('@astryx.comments.historyEmptyDescription')}
-                isCompact
-              />
-            ) : (
-              <VStack gap={3}>
-                {history.versions.map(version => (
-                  <Section
-                    key={version.id}
-                    variant={
-                      version.isCurrent === true ? 'muted' : 'transparent'
-                    }
-                    padding={2}>
-                    <VStack gap={1.5}>
-                      <HStack gap={1} align="center" wrap="wrap">
-                        <Timestamp
-                          value={version.editedAt}
-                          format="date_time"
-                        />
-                        {version.author != null && (
-                          <Text type="supporting" color="secondary">
-                            {t('@astryx.comments.versionAuthor', {
-                              name: version.author.name,
-                            })}
-                          </Text>
-                        )}
-                        {version.isCurrent === true && (
-                          <Text type="supporting" weight="semibold">
-                            {t('@astryx.comments.currentVersion')}
-                          </Text>
-                        )}
-                      </HStack>
-                      {renderVersionBody(version)}
-                    </VStack>
-                  </Section>
-                ))}
-              </VStack>
-            )}
-          </LayoutContent>
-        }
-      />
-    </Dialog>
   );
 }
 

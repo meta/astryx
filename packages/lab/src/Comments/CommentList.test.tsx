@@ -100,13 +100,16 @@ vi.mock('@astryxdesign/core/OverflowList', async () => {
   };
 });
 
-import {Comments} from './Comments';
-import type {
-  CommentComposerRenderProps,
-  CommentData,
-  CommentThreadData,
-  CommentUser,
-} from './types';
+import {Card} from '@astryxdesign/core/Card';
+import {ChatTypingIndicator} from '../Chat/ChatTypingIndicator';
+import {Comment} from './Comment';
+import {CommentComposer} from './CommentComposer';
+import {CommentList} from './CommentList';
+import {CommentsProvider} from './CommentsProvider';
+import {CommentLayout} from './CommentLayout';
+import {CommentThread} from './CommentThread';
+import type {CommentThreadData, CommentUser} from './types';
+import {useCommentThread} from './useCommentThread';
 
 const VIEWER: CommentUser = {id: 'avery', name: 'Avery Kim'};
 const OTHER: CommentUser = {id: 'maya', name: 'Maya Chen'};
@@ -124,21 +127,13 @@ const COMMENTS: readonly CommentThreadData[] = [
     body: 'The final states are **ready** for review.',
     createdAt: '2026-09-30T19:00:00Z',
     isEdited: true,
-    previousVersions: [
-      {
-        id: 'root-1-v1',
-        body: 'Earlier wording',
-        editedAt: '2026-09-30T18:00:00Z',
-        author: VIEWER,
-      },
-    ],
     reactions: [
       {
         key: 'like',
-        label: '👍',
-        description: 'Like',
+        emoji: '👍',
+        label: 'Like',
         count: 2,
-        reactedByViewer: true,
+        isSelected: true,
         actors: [VIEWER, OTHER],
       },
     ],
@@ -162,42 +157,42 @@ function bannerByData(attribute: string): HTMLElement {
   return banner;
 }
 
-/** A plain composer standing in for the contenteditable one. */
-function TestComposer(props: CommentComposerRenderProps) {
-  return (
-    <section
-      aria-label={props.contextLabel ?? 'New comment'}
-      data-placeholder={props.placeholder}>
-      <output>{props.value}</output>
-      <button
-        type="button"
-        onClick={() =>
-          props.onChange(
-            props.context.kind === 'reply'
-              ? `${props.value}Reply body`
-              : props.context.kind === 'edit'
-                ? 'Edited comment body'
-                : 'New comment body',
-          )
-        }>
-        Set draft
-      </button>
-      <button type="button" onClick={() => props.onSubmit(props.value)}>
-        Submit composer
-      </button>
-      {props.error != null && <p role="alert">{props.error}</p>}
-      {props.onCancel != null && (
-        <button type="button" onClick={props.onCancel}>
-          Cancel composer
-        </button>
-      )}
-    </section>
-  );
+const NEW_COMMENT = 'Write a comment…';
+
+/** A composer's input, by its name: the composer's placeholder. */
+function textbox(name: string): HTMLElement {
+  return screen.getByRole('textbox', {name});
 }
 
-const renderComposer = (props: CommentComposerRenderProps) => (
-  <TestComposer {...props} />
-);
+function composerOf(name: string): HTMLElement {
+  const root = textbox(name).closest<HTMLElement>('.astryx-comment-composer');
+  if (root == null) {
+    throw new Error(`Composer not found: ${name}`);
+  }
+  return root;
+}
+
+/** Types a whole draft into a composer, as the contenteditable reports it. */
+async function typeInto(name: string, text: string) {
+  const input = textbox(name);
+  await act(async () => {
+    input.textContent = text;
+    fireEvent.input(input);
+    await Promise.resolve();
+  });
+}
+
+async function postFrom(name: string) {
+  await click(within(composerOf(name)).getByRole('button', {name: 'Send'}));
+}
+
+/** A typing line placed in a thread, from the people `useCommentThread` gives. */
+function TypingLine() {
+  const {isOpen, typingUsers} = useCommentThread();
+  return isOpen && typingUsers.length > 0 ? (
+    <ChatTypingIndicator names={typingUsers.map(user => user.name)} />
+  ) : null;
+}
 
 function articleByAuthor(name: string): HTMLElement {
   const article = Array.from(document.querySelectorAll('article')).find(
@@ -338,7 +333,9 @@ describe('Comments rendering', () => {
   it('renders threads, Markdown bodies, reactions, and a collapsed reply', () => {
     render(
       <Sized>
-        <Comments comments={COMMENTS} currentUser={VIEWER} />
+        <CommentLayout>
+          <CommentList comments={COMMENTS} currentUser={VIEWER} />
+        </CommentLayout>
       </Sized>,
     );
 
@@ -356,7 +353,9 @@ describe('Comments rendering', () => {
   it('renders the empty state when there is nothing to show', () => {
     render(
       <Sized>
-        <Comments comments={[]} currentUser={VIEWER} onSubmit={vi.fn()} />
+        <CommentLayout composer={<CommentComposer />}>
+          <CommentList comments={[]} currentUser={VIEWER} onSubmit={vi.fn()} />
+        </CommentLayout>
       </Sized>,
     );
     expect(screen.getByText('No comments yet')).toBeTruthy();
@@ -365,32 +364,89 @@ describe('Comments rendering', () => {
     ).toBeTruthy();
   });
 
+  it('shows the layout’s empty state, and a list’s own over it (AST-145 DEC-9)', () => {
+    const {rerender} = render(
+      <Sized>
+        <CommentLayout emptyState={<p>Layout empty</p>}>
+          <CommentList comments={[]} currentUser={VIEWER} />
+        </CommentLayout>
+      </Sized>,
+    );
+    expect(screen.getByText('Layout empty')).toBeTruthy();
+    rerender(
+      <Sized>
+        <CommentLayout emptyState={<p>Layout empty</p>}>
+          <CommentList
+            comments={[]}
+            currentUser={VIEWER}
+            emptyState={<p>List empty</p>}
+          />
+        </CommentLayout>
+      </Sized>,
+    );
+    expect(screen.getByText('List empty')).toBeTruthy();
+    expect(screen.queryByText('Layout empty')).toBeNull();
+  });
+
+  it('is a pane with a docked composer inside CommentLayout, and embedded alone (AST-145 DEC-9)', () => {
+    const {container, rerender} = render(
+      <Sized>
+        <CommentLayout composer={<CommentComposer />}>
+          <CommentList
+            comments={COMMENTS}
+            currentUser={VIEWER}
+            onSubmit={vi.fn()}
+          />
+        </CommentLayout>
+      </Sized>,
+    );
+    const pane = container.querySelector('section[aria-label="Comments"]');
+    expect(pane?.getAttribute('data-layout')).toBe('pane');
+    expect(screen.getByRole('log')).toBeTruthy();
+    expect(screen.getByRole('textbox', {name: NEW_COMMENT})).toBeTruthy();
+    rerender(
+      <Sized>
+        <CommentList
+          comments={COMMENTS}
+          currentUser={VIEWER}
+          onSubmit={vi.fn()}
+        />
+      </Sized>,
+    );
+    const embedded = container.querySelector('section[aria-label="Comments"]');
+    expect(embedded?.getAttribute('data-layout')).toBe('embedded');
+    expect(screen.queryByRole('log')).toBeNull();
+    expect(screen.queryByRole('textbox', {name: NEW_COMMENT})).toBeNull();
+  });
+
   it('interleaves activity events with threads by time', () => {
     render(
       <Sized>
-        <Comments
-          comments={[
-            {
-              id: 'early',
-              author: OTHER,
-              body: 'First',
-              createdAt: '2026-09-30T19:00:00Z',
-            },
-            {
-              id: 'late',
-              author: VIEWER,
-              body: 'Third',
-              createdAt: '2026-09-30T19:20:00Z',
-            },
-          ]}
-          events={[
-            {
-              id: 'status',
-              label: 'Status changed to Ready for review',
-              createdAt: '2026-09-30T19:10:00Z',
-            },
-          ]}
-        />
+        <CommentLayout>
+          <CommentList
+            comments={[
+              {
+                id: 'early',
+                author: OTHER,
+                body: 'First',
+                createdAt: '2026-09-30T19:00:00Z',
+              },
+              {
+                id: 'late',
+                author: VIEWER,
+                body: 'Third',
+                createdAt: '2026-09-30T19:20:00Z',
+              },
+            ]}
+            events={[
+              {
+                id: 'status',
+                label: 'Status changed to Ready for review',
+                createdAt: '2026-09-30T19:10:00Z',
+              },
+            ]}
+          />
+        </CommentLayout>
       </Sized>,
     );
     const order = Array.from(
@@ -406,23 +462,25 @@ describe('Comments rendering', () => {
   it('marks agents with a badge and shows a comment still being written as its progress', () => {
     render(
       <Sized>
-        <Comments
-          comments={[
-            {
-              id: 'agent-root',
-              author: AGENT,
-              body: '',
-              createdAt: '2026-09-30T19:00:00Z',
-              progress: {
-                label: 'Checking the rollout…',
-                link: {label: 'Open session', href: '#session'},
+        <CommentLayout composer={<CommentComposer />}>
+          <CommentList
+            comments={[
+              {
+                id: 'agent-root',
+                author: AGENT,
+                body: '',
+                createdAt: '2026-09-30T19:00:00Z',
+                progress: {
+                  label: 'Checking the rollout…',
+                  link: {label: 'Open session', href: '#session'},
+                },
               },
-            },
-          ]}
-          currentUser={VIEWER}
-          onSubmit={vi.fn()}
-          onReact={vi.fn()}
-        />
+            ]}
+            currentUser={VIEWER}
+            onSubmit={vi.fn()}
+            onReact={vi.fn()}
+          />
+        </CommentLayout>
       </Sized>,
     );
     const article = articleByAuthor('Release Assistant');
@@ -444,7 +502,11 @@ describe('Comments rendering', () => {
   it('removes the fading New badge from layout when its animation ends', () => {
     render(
       <Sized>
-        <Comments comments={[{...COMMENTS[0], isUnread: true, replies: []}]} />
+        <CommentLayout>
+          <CommentList
+            comments={[{...COMMENTS[0], isUnread: true, replies: []}]}
+          />
+        </CommentLayout>
       </Sized>,
     );
     const badge = document.querySelector('[data-comment-unread-badge="true"]');
@@ -459,39 +521,35 @@ describe('Comments rendering', () => {
     const onSelectedThreadChange = vi.fn();
     render(
       <Sized>
-        <Comments
-          comments={[
-            {
-              ...COMMENTS[0],
-              replies: [
-                {
-                  id: 'unread-reply',
-                  author: OTHER,
-                  body: 'A new unseen reply.',
-                  createdAt: '2026-09-30T19:10:00Z',
-                  isUnread: true,
-                },
-              ],
-            },
-          ]}
-          currentUser={VIEWER}
-          composerPosition="none"
-          onSubmit={vi.fn()}
-          onSelectedThreadChange={onSelectedThreadChange}
-        />
+        <CommentLayout>
+          <CommentList
+            comments={[
+              {
+                ...COMMENTS[0],
+                replies: [
+                  {
+                    id: 'unread-reply',
+                    author: OTHER,
+                    body: 'A new unseen reply.',
+                    createdAt: '2026-09-30T19:10:00Z',
+                    isUnread: true,
+                  },
+                ],
+              },
+            ]}
+            currentUser={VIEWER}
+            onSubmit={vi.fn()}
+            onSelectedThreadChange={onSelectedThreadChange}
+          />
+        </CommentLayout>
       </Sized>,
     );
 
     expect(threadSurface('root-1').getAttribute('data-selected')).toBe('false');
-    const reveal = document.querySelector(
-      '[data-unread-replies-revealed="true"]',
-    );
-    expect(reveal).not.toBeNull();
-    expect(
-      within(reveal as HTMLElement).getByText('A new unseen reply.'),
-    ).toBeTruthy();
-    expect(within(reveal as HTMLElement).getByText('New')).toBeTruthy();
-    expect(screen.queryByRole('button', {name: 'Hide replies'})).toBeNull();
+    const reveal = articleByAuthor('Maya Chen');
+    expect(within(reveal).getByText('A new unseen reply.')).toBeTruthy();
+    expect(within(reveal).getByText('New')).toBeTruthy();
+    expect(screen.queryByText('Hide replies')).toBeNull();
     expect(document.querySelector('[data-reply-composer]')).toBeNull();
     expect(onSelectedThreadChange).not.toHaveBeenCalled();
     expect(document.activeElement).toBe(document.body);
@@ -500,15 +558,17 @@ describe('Comments rendering', () => {
   it('shows read-only reactions but no control that changes data', () => {
     render(
       <Sized>
-        <Comments
-          comments={COMMENTS}
-          currentUser={VIEWER}
-          mode="read-only"
-          onSubmit={vi.fn()}
-          onReact={vi.fn()}
-          onSaveEdit={vi.fn()}
-          onDelete={vi.fn()}
-        />
+        <CommentLayout composer={<CommentComposer />}>
+          <CommentList
+            comments={COMMENTS}
+            currentUser={VIEWER}
+            mode="read-only"
+            onSubmit={vi.fn()}
+            onReact={vi.fn()}
+            onSaveEdit={vi.fn()}
+            onDelete={vi.fn()}
+          />
+        </CommentLayout>
       </Sized>,
     );
     const article = articleByAuthor('Avery Kim');
@@ -527,15 +587,17 @@ describe('Comments rendering', () => {
   it('keeps reply and react in non-editable mode, without edit or delete', () => {
     render(
       <Sized>
-        <Comments
-          comments={COMMENTS}
-          currentUser={VIEWER}
-          mode="non-editable"
-          onSubmit={vi.fn()}
-          onReact={vi.fn()}
-          onSaveEdit={vi.fn()}
-          onDelete={vi.fn()}
-        />
+        <CommentLayout composer={<CommentComposer />}>
+          <CommentList
+            comments={COMMENTS}
+            currentUser={VIEWER}
+            mode="non-editable"
+            onSubmit={vi.fn()}
+            onReact={vi.fn()}
+            onSaveEdit={vi.fn()}
+            onDelete={vi.fn()}
+          />
+        </CommentLayout>
       </Sized>,
     );
     const article = articleByAuthor('Avery Kim');
@@ -550,25 +612,11 @@ describe('Comments rendering', () => {
     ).toBeNull();
   });
 
-  it('uses divider-bounded Sections inside a card parent', () => {
-    render(
-      <Sized>
-        <Comments comments={COMMENTS} container="card" />
-      </Sized>,
-    );
-    expect(threadSurface('root-1').getAttribute('data-thread-surface')).toBe(
-      'section',
-    );
-  });
-
   it('renders embedded at content height, without the chat layout', () => {
     render(
-      <Comments
-        comments={COMMENTS}
-        container="card"
-        layout="embedded"
-        composerPosition="none"
-      />,
+      <Card padding={0}>
+        <CommentList comments={COMMENTS} />
+      </Card>,
     );
     const region = screen.getByRole('region', {name: 'Comments'});
     expect(region.getAttribute('data-layout')).toBe('embedded');
@@ -578,12 +626,14 @@ describe('Comments rendering', () => {
   it('shows the loading shape while loading', () => {
     render(
       <Sized>
-        <Comments
-          comments={[]}
-          isLoading
-          currentUser={VIEWER}
-          onSubmit={vi.fn()}
-        />
+        <CommentLayout composer={<CommentComposer />}>
+          <CommentList
+            comments={[]}
+            isLoading
+            currentUser={VIEWER}
+            onSubmit={vi.fn()}
+          />
+        </CommentLayout>
       </Sized>,
     );
     expect(screen.getByText('Loading comments')).toBeTruthy();
@@ -594,46 +644,109 @@ describe('Comments rendering', () => {
 });
 
 describe('Comments live collaboration seams', () => {
-  it('shows typing only after the thread opens and keeps seen-by metadata hidden by default', async () => {
-    const seenBy = [OTHER, AGENT] as const;
-    const renderBody = vi.fn((comment: CommentData) => (
-      <span>{comment.body}</span>
-    ));
+  it('shows a typing line composed into a thread once it opens, without the viewer or repeats', async () => {
+    const thread: CommentThreadData = {
+      ...COMMENTS[0],
+      replies: [],
+      typingUsers: [VIEWER, OTHER, OTHER, AGENT],
+    };
     render(
       <Sized>
-        <Comments
-          comments={[
-            {
-              ...COMMENTS[0],
-              replies: [],
-              typingUsers: [VIEWER, OTHER, OTHER, AGENT],
-              seenBy,
-            },
-          ]}
-          currentUser={VIEWER}
-          renderBody={renderBody}
-        />
+        <CommentLayout>
+          <CommentList comments={[thread]} currentUser={VIEWER}>
+            <CommentThread comment={thread}>
+              <Comment comment={thread} />
+              <TypingLine />
+            </CommentThread>
+          </CommentList>
+        </CommentLayout>
       </Sized>,
     );
 
     expect(
       screen.queryByText('Maya Chen and Release Assistant are typing…'),
     ).toBeNull();
-    expect(screen.queryByText('Seen by')).toBeNull();
-    expect(document.querySelector('[data-comment-seen-by]')).toBeNull();
-    expect(renderBody).toHaveBeenCalledWith(expect.objectContaining({seenBy}));
 
     await click(screen.getByRole('button', {name: 'Thread by Avery Kim'}));
     const typingStatus = screen
       .getByText('Maya Chen and Release Assistant are typing…')
-      .closest('.astryx-chat-typing-indicator');
+      .closest<HTMLElement>('.astryx-chat-typing-indicator');
     expect(typingStatus).not.toBeNull();
     expect(typingStatus).not.toHaveAttribute('role');
+    // The thread lines the dots up with the avatars; nothing passes a width.
     expect(
-      (typingStatus as HTMLElement).style.getPropertyValue(
+      (typingStatus?.parentElement as HTMLElement).style.getPropertyValue(
         '--astryx-chat-typing-indicator-dots-column-width',
       ),
     ).not.toBe('');
+    // The list's log delivers the line; nothing announces it again.
+    expect(typingStatus?.closest('[role="log"]')).not.toBeNull();
+    expect(announce).not.toHaveBeenCalledWith(
+      'Maya Chen and Release Assistant are typing…',
+      expect.anything(),
+    );
+  });
+
+  it.each([
+    ['a standalone thread', false],
+    ['a thread in an embedded list', true],
+  ] as const)(
+    'announces who is typing once in %s while it is open (AST-145 FR10)',
+    async (_name, inList) => {
+      const thread: CommentThreadData = {
+        ...COMMENTS[0],
+        replies: [],
+        typingUsers: [VIEWER, OTHER],
+      };
+      const threadElement = (
+        <CommentThread comment={thread}>
+          <Comment comment={thread} />
+          <TypingLine />
+        </CommentThread>
+      );
+      render(
+        <Sized>
+          {inList ? (
+            <CommentList comments={[thread]} currentUser={VIEWER}>
+              {threadElement}
+            </CommentList>
+          ) : (
+            <CommentsProvider currentUser={VIEWER}>
+              {threadElement}
+            </CommentsProvider>
+          )}
+        </Sized>,
+      );
+      const typingCalls = () =>
+        announce.mock.calls.filter(([message]) =>
+          /is typing/.test(String(message)),
+        );
+      expect(typingCalls()).toEqual([]);
+      await click(screen.getByRole('button', {name: 'Thread by Avery Kim'}));
+      await flush();
+      expect(screen.getByText('Maya Chen is typing…')).toBeTruthy();
+      expect(typingCalls()).toEqual([['Maya Chen is typing…', 'polite']]);
+    },
+  );
+
+  it('announces who is typing in an open thread with no typing line composed', async () => {
+    const thread: CommentThreadData = {
+      ...COMMENTS[0],
+      replies: [],
+      typingUsers: [OTHER],
+    };
+    render(
+      <Sized>
+        <CommentsProvider currentUser={VIEWER}>
+          <CommentThread comment={thread}>
+            <Comment comment={thread} />
+          </CommentThread>
+        </CommentsProvider>
+      </Sized>,
+    );
+    await click(screen.getByRole('button', {name: 'Thread by Avery Kim'}));
+    await flush();
+    expect(announce).toHaveBeenCalledWith('Maya Chen is typing…', 'polite');
   });
 
   it('reports a new-comment draft with its anchor and clears it after posting', async () => {
@@ -642,24 +755,23 @@ describe('Comments live collaboration seams', () => {
     const anchor = {quote: 'The rollout completes on Friday.'};
     render(
       <Sized>
-        <Comments
-          comments={COMMENTS}
-          currentUser={VIEWER}
-          composerAnchor={anchor}
-          onSubmit={onSubmit}
-          onComposerDraftChange={onComposerDraftChange}
-          renderComposer={renderComposer}
-        />
+        <CommentLayout composer={<CommentComposer anchor={anchor} />}>
+          <CommentList
+            comments={COMMENTS}
+            currentUser={VIEWER}
+            onSubmit={onSubmit}
+            onComposerDraftChange={onComposerDraftChange}
+          />
+        </CommentLayout>
       </Sized>,
     );
 
-    const composer = screen.getByRole('region', {name: 'New comment'});
-    await click(within(composer).getByText('Set draft'));
+    await typeInto(NEW_COMMENT, 'New comment body');
     expect(onComposerDraftChange).toHaveBeenLastCalledWith('New comment body', {
       kind: 'comment',
       anchor,
     });
-    await click(within(composer).getByText('Submit composer'));
+    await postFrom(NEW_COMMENT);
     await flush();
     expect(onComposerDraftChange).toHaveBeenLastCalledWith('', {
       kind: 'comment',
@@ -671,19 +783,19 @@ describe('Comments live collaboration seams', () => {
     const onComposerDraftChange = vi.fn();
     render(
       <Sized>
-        <Comments
-          comments={COMMENTS}
-          currentUser={VIEWER}
-          onSubmit={vi.fn().mockRejectedValue(new Error('offline'))}
-          onComposerDraftChange={onComposerDraftChange}
-          renderComposer={renderComposer}
-        />
+        <CommentLayout composer={<CommentComposer />}>
+          <CommentList
+            comments={COMMENTS}
+            currentUser={VIEWER}
+            onSubmit={vi.fn().mockRejectedValue(new Error('offline'))}
+            onComposerDraftChange={onComposerDraftChange}
+          />
+        </CommentLayout>
       </Sized>,
     );
 
-    const composer = screen.getByRole('region', {name: 'New comment'});
-    await click(within(composer).getByText('Set draft'));
-    await click(within(composer).getByText('Submit composer'));
+    await typeInto(NEW_COMMENT, 'New comment body');
+    await postFrom(NEW_COMMENT);
     await flush();
     expect(onComposerDraftChange).toHaveBeenLastCalledWith('New comment body', {
       kind: 'comment',
@@ -698,41 +810,42 @@ describe('Comments threads', () => {
   it('opens a pressed thread into its reply composer and shows its replies', async () => {
     render(
       <Sized>
-        <Comments
-          comments={COMMENTS}
-          currentUser={VIEWER}
-          onSubmit={vi.fn()}
-          renderComposer={renderComposer}
-        />
+        <CommentLayout composer={<CommentComposer />}>
+          <CommentList
+            comments={COMMENTS}
+            currentUser={VIEWER}
+            onSubmit={vi.fn()}
+          />
+        </CommentLayout>
       </Sized>,
     );
     await click(screen.getByRole('button', {name: 'Thread by Avery Kim'}));
     expect(threadSurface('root-1').getAttribute('data-selected')).toBe('true');
     expect(screen.getByText('A one-level reply')).toBeTruthy();
-    expect(
-      screen.getByRole('region', {name: 'Replying to Avery Kim'}),
-    ).toHaveAttribute('data-placeholder', 'Reply to Avery Kim…');
+    expect(textbox('Reply to Avery Kim…')).toBeTruthy();
   });
 
   it('keeps one thread selected at a time', async () => {
     render(
       <Sized>
-        <Comments
-          comments={[
-            {
-              id: 'a',
-              author: OTHER,
-              body: 'First',
-              createdAt: '2026-09-30T19:00:00Z',
-            },
-            {
-              id: 'b',
-              author: VIEWER,
-              body: 'Second',
-              createdAt: '2026-09-30T19:05:00Z',
-            },
-          ]}
-        />
+        <CommentLayout>
+          <CommentList
+            comments={[
+              {
+                id: 'a',
+                author: OTHER,
+                body: 'First',
+                createdAt: '2026-09-30T19:00:00Z',
+              },
+              {
+                id: 'b',
+                author: VIEWER,
+                body: 'Second',
+                createdAt: '2026-09-30T19:05:00Z',
+              },
+            ]}
+          />
+        </CommentLayout>
       </Sized>,
     );
     await click(screen.getByRole('button', {name: 'Thread by Maya Chen'}));
@@ -747,24 +860,22 @@ describe('Comments threads', () => {
     const onComposerDraftChange = vi.fn();
     render(
       <Sized>
-        <Comments
-          comments={COMMENTS}
-          currentUser={VIEWER}
-          onSubmit={onSubmit}
-          onComposerDraftChange={onComposerDraftChange}
-          getReplyMention={author => `@${author.id} `}
-          renderComposer={renderComposer}
-        />
+        <CommentLayout composer={<CommentComposer />}>
+          <CommentList
+            comments={COMMENTS}
+            currentUser={VIEWER}
+            onSubmit={onSubmit}
+            onComposerDraftChange={onComposerDraftChange}
+            getReplyMention={author => `@${author.id} `}
+          />
+        </CommentLayout>
       </Sized>,
     );
     await click(screen.getByText('View 1 reply'));
     await click(
       within(articleByAuthor('Maya Chen')).getByRole('button', {name: 'Reply'}),
     );
-    const composer = screen.getByRole('region', {
-      name: 'Replying to Maya Chen',
-    });
-    expect(composer.querySelector('output')?.textContent).toBe('@maya ');
+    expect(textbox('Reply to Maya Chen…').textContent).toBe('@maya ');
     const replyContext = {
       kind: 'reply' as const,
       parentCommentId: 'root-1',
@@ -774,17 +885,17 @@ describe('Comments threads', () => {
       '@maya ',
       replyContext,
     );
-    await click(within(composer).getByText('Set draft'));
+    await typeInto('Reply to Maya Chen…', '@maya Reply body');
     expect(onComposerDraftChange).toHaveBeenLastCalledWith(
       '@maya Reply body',
       replyContext,
     );
-    await click(within(composer).getByText('Submit composer'));
+    await postFrom('Reply to Maya Chen…');
     await flush();
     expect(onSubmit).toHaveBeenCalledWith('@maya Reply body', 'root-1');
     expect(onComposerDraftChange).toHaveBeenLastCalledWith('', replyContext);
     expect(
-      screen.queryByRole('region', {name: 'Replying to Maya Chen'}),
+      screen.queryByRole('textbox', {name: 'Reply to Maya Chen…'}),
     ).toBeNull();
   });
 
@@ -792,42 +903,40 @@ describe('Comments threads', () => {
     const onSubmit = vi.fn().mockResolvedValue(undefined);
     render(
       <Sized>
-        <Comments
-          comments={COMMENTS}
-          currentUser={VIEWER}
-          onSubmit={onSubmit}
-          renderComposer={renderComposer}
-        />
+        <CommentLayout composer={<CommentComposer />}>
+          <CommentList
+            comments={COMMENTS}
+            currentUser={VIEWER}
+            onSubmit={onSubmit}
+          />
+        </CommentLayout>
       </Sized>,
     );
-    const composer = screen.getByRole('region', {name: 'New comment'});
-    await click(within(composer).getByText('Set draft'));
-    await click(within(composer).getByText('Submit composer'));
+    await typeInto(NEW_COMMENT, 'New comment body');
+    await postFrom(NEW_COMMENT);
     await flush();
     expect(onSubmit).toHaveBeenCalledWith('New comment body', undefined);
-    expect(composer.querySelector('output')?.textContent).toBe('');
+    expect(textbox(NEW_COMMENT).textContent).toBe('');
   });
 
   it('restores a rejected draft and shows a generic error', async () => {
     const onSubmit = vi.fn().mockRejectedValue(new Error('backend detail'));
     render(
       <Sized>
-        <Comments
-          comments={COMMENTS}
-          currentUser={VIEWER}
-          onSubmit={onSubmit}
-          renderComposer={renderComposer}
-        />
+        <CommentLayout composer={<CommentComposer />}>
+          <CommentList
+            comments={COMMENTS}
+            currentUser={VIEWER}
+            onSubmit={onSubmit}
+          />
+        </CommentLayout>
       </Sized>,
     );
-    const composer = screen.getByRole('region', {name: 'New comment'});
-    await click(within(composer).getByText('Set draft'));
-    await click(within(composer).getByText('Submit composer'));
+    await typeInto(NEW_COMMENT, 'New comment body');
+    await postFrom(NEW_COMMENT);
     await flush();
-    expect(composer.querySelector('output')?.textContent).toBe(
-      'New comment body',
-    );
-    expect(within(composer).getByRole('alert').textContent).toBe(
+    expect(textbox(NEW_COMMENT).textContent).toBe('New comment body');
+    expect(bannerByData('data-composer-error').textContent).toContain(
       "Your comment couldn't be posted.",
     );
     expect(document.body.textContent).not.toContain('backend detail');
@@ -838,14 +947,15 @@ describe('Comments threads', () => {
     const onComposerDraftChange = vi.fn();
     render(
       <Sized>
-        <Comments
-          comments={COMMENTS}
-          currentUser={VIEWER}
-          onSaveEdit={onSaveEdit}
-          onComposerDraftChange={onComposerDraftChange}
-          onDelete={vi.fn()}
-          renderComposer={renderComposer}
-        />
+        <CommentLayout>
+          <CommentList
+            comments={COMMENTS}
+            currentUser={VIEWER}
+            onSaveEdit={onSaveEdit}
+            onComposerDraftChange={onComposerDraftChange}
+            onDelete={vi.fn()}
+          />
+        </CommentLayout>
       </Sized>,
     );
     await click(
@@ -855,33 +965,34 @@ describe('Comments threads', () => {
     );
     await flush();
     await click(menuItem('Edit'));
-    const editor = screen.getByRole('region', {name: 'Editing comment'});
     const editContext = {kind: 'edit' as const, commentId: 'root-1'};
     expect(onComposerDraftChange).toHaveBeenLastCalledWith(
       COMMENTS[0].body,
       editContext,
     );
-    await click(within(editor).getByText('Set draft'));
+    await typeInto('Edit comment', 'Edited comment body');
     expect(onComposerDraftChange).toHaveBeenLastCalledWith(
       'Edited comment body',
       editContext,
     );
-    await click(within(editor).getByText('Submit composer'));
+    await postFrom('Edit comment');
     await flush();
     expect(onSaveEdit).toHaveBeenCalledWith('root-1', 'Edited comment body');
     expect(onComposerDraftChange).toHaveBeenLastCalledWith('', editContext);
-    expect(screen.queryByRole('region', {name: 'Editing comment'})).toBeNull();
+    expect(screen.queryByRole('textbox', {name: 'Edit comment'})).toBeNull();
   });
 
   it('confirms a deletion before calling the host', async () => {
     const onDelete = vi.fn().mockResolvedValue(undefined);
     render(
       <Sized>
-        <Comments
-          comments={COMMENTS}
-          currentUser={VIEWER}
-          onDelete={onDelete}
-        />
+        <CommentLayout>
+          <CommentList
+            comments={COMMENTS}
+            currentUser={VIEWER}
+            onDelete={onDelete}
+          />
+        </CommentLayout>
       </Sized>,
     );
     await click(
@@ -904,11 +1015,124 @@ describe('Comments threads', () => {
     expect(onDelete).toHaveBeenCalledWith('root-1');
   });
 
+  it('moves focus to the next thread after a delete with no list around the threads', async () => {
+    const second: CommentThreadData = {
+      id: 'root-2',
+      author: VIEWER,
+      body: 'A second thread',
+      createdAt: '2026-09-30T20:00:00Z',
+    };
+    function Host() {
+      const [threads, setThreads] = useState<readonly CommentThreadData[]>([
+        {...COMMENTS[0], replies: []},
+        second,
+      ]);
+      return (
+        <CommentsProvider
+          currentUser={VIEWER}
+          onDelete={async id => {
+            setThreads(current => current.filter(thread => thread.id !== id));
+          }}>
+          {threads.map(thread => (
+            <CommentThread key={thread.id} comment={thread} />
+          ))}
+        </CommentsProvider>
+      );
+    }
+    render(<Host />);
+    await click(
+      screen.getAllByRole('button', {
+        name: "Actions for Avery Kim's comment",
+      })[0],
+    );
+    await flush();
+    await click(menuItem('Delete'));
+    const dialog = document.querySelector('dialog[open]');
+    if (!(dialog instanceof HTMLDialogElement)) {
+      throw new Error('Delete confirmation not found');
+    }
+    await click(within(dialog).getByRole('button', {name: 'Delete'}));
+    await flush();
+    await flush();
+    expect(document.activeElement?.id).toBe('comment-root-2');
+  });
+
+  it('keeps the timeline when its children render nothing, an empty string and an empty fragment included', () => {
+    render(
+      <Sized>
+        <CommentLayout>
+          <CommentList comments={COMMENTS} currentUser={VIEWER}>
+            {COMMENTS.length === 0 && <p>Nothing here yet</p>}
+            {null}
+            {''}
+            <>{false}</>
+          </CommentList>
+        </CommentLayout>
+      </Sized>,
+    );
+    expect(articleByAuthor('Avery Kim')).toBeInTheDocument();
+    expect(screen.queryByText('Nothing here yet')).toBeNull();
+    expect(screen.queryByText('No comments yet')).toBeNull();
+  });
+
+  it('moves focus to the next thread after a thread is deleted', async () => {
+    const second: CommentThreadData = {
+      id: 'root-2',
+      author: VIEWER,
+      body: 'A second thread',
+      createdAt: '2026-09-30T20:00:00Z',
+    };
+    function Host() {
+      const [threads, setThreads] = useState<readonly CommentThreadData[]>([
+        {...COMMENTS[0], replies: []},
+        second,
+      ]);
+      return (
+        <CommentLayout>
+          <CommentList
+            comments={threads}
+            currentUser={VIEWER}
+            onDelete={async id => {
+              setThreads(current => current.filter(thread => thread.id !== id));
+            }}
+          />
+        </CommentLayout>
+      );
+    }
+    render(
+      <Sized>
+        <Host />
+      </Sized>,
+    );
+    await click(
+      within(screen.getAllByRole('article', {name: /Avery Kim/})[0]).getByRole(
+        'button',
+        {name: "Actions for Avery Kim's comment"},
+      ),
+    );
+    await flush();
+    await click(menuItem('Delete'));
+    const dialog = document.querySelector('dialog[open]');
+    if (!(dialog instanceof HTMLDialogElement)) {
+      throw new Error('Delete confirmation not found');
+    }
+    await click(within(dialog).getByRole('button', {name: 'Delete'}));
+    await flush();
+    await flush();
+    expect(document.activeElement?.id).toBe('comment-root-2');
+  });
+
   it('toggles a reaction and picks a new one from Add reaction', async () => {
     const onReact = vi.fn().mockResolvedValue(undefined);
     render(
       <Sized>
-        <Comments comments={COMMENTS} currentUser={VIEWER} onReact={onReact} />
+        <CommentLayout>
+          <CommentList
+            comments={COMMENTS}
+            currentUser={VIEWER}
+            onReact={onReact}
+          />
+        </CommentLayout>
       </Sized>,
     );
     const article = articleByAuthor('Avery Kim');
@@ -922,7 +1146,7 @@ describe('Comments threads', () => {
     expect(onReact).toHaveBeenLastCalledWith(
       'root-1',
       'celebrate',
-      expect.objectContaining({key: 'celebrate', label: '🎉'}),
+      expect.objectContaining({key: 'celebrate', emoji: '🎉'}),
     );
   });
 
@@ -933,7 +1157,13 @@ describe('Comments threads', () => {
       .mockResolvedValue(undefined);
     render(
       <Sized>
-        <Comments comments={COMMENTS} currentUser={VIEWER} onReact={onReact} />
+        <CommentLayout>
+          <CommentList
+            comments={COMMENTS}
+            currentUser={VIEWER}
+            onReact={onReact}
+          />
+        </CommentLayout>
       </Sized>,
     );
     await click(
@@ -954,10 +1184,12 @@ describe('Comments threads', () => {
   it('copies a link to the comment', async () => {
     render(
       <Sized>
-        <Comments
-          comments={[{...COMMENTS[0], replies: []}]}
-          currentUser={OTHER}
-        />
+        <CommentLayout>
+          <CommentList
+            comments={[{...COMMENTS[0], replies: []}]}
+            currentUser={OTHER}
+          />
+        </CommentLayout>
       </Sized>,
     );
     await click(screen.getByRole('button', {name: 'Copy comment link'}));
@@ -974,10 +1206,12 @@ describe('Comments threads', () => {
     writeText.mockRejectedValueOnce(new Error('clipboard denied'));
     render(
       <Sized>
-        <Comments
-          comments={[{...COMMENTS[0], replies: []}]}
-          currentUser={OTHER}
-        />
+        <CommentLayout>
+          <CommentList
+            comments={[{...COMMENTS[0], replies: []}]}
+            currentUser={OTHER}
+          />
+        </CommentLayout>
       </Sized>,
     );
     await click(screen.getByRole('button', {name: 'Copy comment link'}));
@@ -1001,10 +1235,12 @@ describe('Comments threads', () => {
       writeText.mockRejectedValueOnce(new Error('clipboard denied'));
       const {unmount} = render(
         <Sized>
-          <Comments
-            comments={[{...COMMENTS[0], replies: []}]}
-            currentUser={OTHER}
-          />
+          <CommentLayout>
+            <CommentList
+              comments={[{...COMMENTS[0], replies: []}]}
+              currentUser={OTHER}
+            />
+          </CommentLayout>
         </Sized>,
       );
       await click(screen.getByRole('button', {name: 'Copy comment link'}));
@@ -1038,10 +1274,12 @@ describe('Comments threads', () => {
     try {
       render(
         <Sized>
-          <Comments
-            comments={[{...COMMENTS[0], replies: []}]}
-            currentUser={OTHER}
-          />
+          <CommentLayout>
+            <CommentList
+              comments={[{...COMMENTS[0], replies: []}]}
+              currentUser={OTHER}
+            />
+          </CommentLayout>
         </Sized>,
       );
       await click(copyButton('Copy comment link'));
@@ -1068,12 +1306,13 @@ describe('Comments threads', () => {
     const onSubmit = vi.fn();
     render(
       <Sized>
-        <Comments
-          comments={[{...COMMENTS[0], replies: []}]}
-          currentUser={OTHER}
-          onSubmit={onSubmit}
-          renderComposer={renderComposer}
-        />
+        <CommentLayout composer={<CommentComposer />}>
+          <CommentList
+            comments={[{...COMMENTS[0], replies: []}]}
+            currentUser={OTHER}
+            onSubmit={onSubmit}
+          />
+        </CommentLayout>
       </Sized>,
     );
     await flush();
@@ -1105,10 +1344,14 @@ describe('Comments threads', () => {
     ]);
     render(
       <Sized>
-        <Comments comments={COMMENTS} loadVersions={loadVersions} />
+        <CommentLayout>
+          <CommentList comments={COMMENTS} loadVersions={loadVersions} />
+        </CommentLayout>
       </Sized>,
     );
     await click(screen.getByRole('button', {name: 'View edit history'}));
+    // The dialog's code loads when a history first opens.
+    await screen.findByRole('dialog');
     await flush();
     expect(loadVersions).toHaveBeenCalledWith('root-1');
     expect(document.body.textContent).toContain('Previous wording');
@@ -1119,10 +1362,14 @@ describe('Comments threads', () => {
     const loadVersions = vi.fn(() => new Promise<never>(() => {}));
     render(
       <Sized>
-        <Comments comments={COMMENTS} loadVersions={loadVersions} />
+        <CommentLayout>
+          <CommentList comments={COMMENTS} loadVersions={loadVersions} />
+        </CommentLayout>
       </Sized>,
     );
     await click(screen.getByRole('button', {name: 'View edit history'}));
+    // The dialog's code loads when a history first opens.
+    await screen.findByRole('dialog');
     await flush();
     const dialog = screen.getByRole('dialog');
     const region = await waitFor(() => {
@@ -1142,20 +1389,22 @@ describe('Comments threads', () => {
     const onRetryComment = vi.fn().mockResolvedValue(undefined);
     render(
       <Sized>
-        <Comments
-          comments={[
-            {
-              id: 'failed',
-              author: VIEWER,
-              body: 'Kept text',
-              createdAt: '2026-09-30T19:00:00Z',
-              status: 'error',
-              errorMessage: "Couldn't post this comment.",
-            },
-          ]}
-          currentUser={VIEWER}
-          onRetryComment={onRetryComment}
-        />
+        <CommentLayout>
+          <CommentList
+            comments={[
+              {
+                id: 'failed',
+                author: VIEWER,
+                body: 'Kept text',
+                createdAt: '2026-09-30T19:00:00Z',
+                status: 'error',
+                errorMessage: "Couldn't post this comment.",
+              },
+            ]}
+            currentUser={VIEWER}
+            onRetryComment={onRetryComment}
+          />
+        </CommentLayout>
       </Sized>,
     );
     const banner = bannerByData('data-comment-delivery-error');
@@ -1173,11 +1422,13 @@ describe('Comments threads', () => {
       .mockResolvedValue(undefined);
     render(
       <Sized>
-        <Comments
-          comments={COMMENTS}
-          hasOlderComments
-          onLoadOlder={onLoadOlder}
-        />
+        <CommentLayout>
+          <CommentList
+            comments={COMMENTS}
+            hasOlderComments
+            onLoadOlder={onLoadOlder}
+          />
+        </CommentLayout>
       </Sized>,
     );
     await click(screen.getByRole('button', {name: 'Load earlier comments'}));
@@ -1200,27 +1451,29 @@ describe('Comments resolved and inline threads', () => {
     const onReopenThread = vi.fn().mockResolvedValue(undefined);
     render(
       <Sized>
-        <Comments
-          comments={[
-            {
-              id: 'open',
-              author: OTHER,
-              body: 'Open thread',
-              createdAt: '2026-09-30T19:00:00Z',
-            },
-            {
-              id: 'done',
-              author: OTHER,
-              body: 'Resolved thread',
-              createdAt: '2026-09-30T19:05:00Z',
-              isResolved: true,
-              resolvedBy: VIEWER,
-            },
-          ]}
-          currentUser={VIEWER}
-          onResolveThread={onResolveThread}
-          onReopenThread={onReopenThread}
-        />
+        <CommentLayout>
+          <CommentList
+            comments={[
+              {
+                id: 'open',
+                author: OTHER,
+                body: 'Open thread',
+                createdAt: '2026-09-30T19:00:00Z',
+              },
+              {
+                id: 'done',
+                author: OTHER,
+                body: 'Resolved thread',
+                createdAt: '2026-09-30T19:05:00Z',
+                isResolved: true,
+                resolvedBy: VIEWER,
+              },
+            ]}
+            currentUser={VIEWER}
+            onResolveThread={onResolveThread}
+            onReopenThread={onReopenThread}
+          />
+        </CommentLayout>
       </Sized>,
     );
     await click(
@@ -1241,20 +1494,22 @@ describe('Comments resolved and inline threads', () => {
       const [isResolved, setIsResolved] = useState(false);
       return (
         <Sized>
-          <Comments
-            comments={[
-              {
-                id: 'open',
-                author: OTHER,
-                body: 'Open thread',
-                createdAt: '2026-09-30T19:00:00Z',
-                isResolved,
-              },
-            ]}
-            currentUser={VIEWER}
-            onResolveThread={() => setIsResolved(true)}
-            onReopenThread={() => setIsResolved(false)}
-          />
+          <CommentLayout>
+            <CommentList
+              comments={[
+                {
+                  id: 'open',
+                  author: OTHER,
+                  body: 'Open thread',
+                  createdAt: '2026-09-30T19:00:00Z',
+                  isResolved,
+                },
+              ]}
+              currentUser={VIEWER}
+              onResolveThread={() => setIsResolved(true)}
+              onReopenThread={() => setIsResolved(false)}
+            />
+          </CommentLayout>
         </Sized>
       );
     }
@@ -1283,20 +1538,22 @@ describe('Comments resolved and inline threads', () => {
       const [isResolved, setIsResolved] = useState(false);
       return (
         <Sized>
-          <Comments
-            comments={[
-              {
-                id: 'open',
-                author: OTHER,
-                body: 'Open thread',
-                createdAt: '2026-09-30T19:00:00Z',
-                isResolved,
-              },
-            ]}
-            currentUser={VIEWER}
-            onResolveThread={() => setIsResolved(true)}
-            onReopenThread={() => setIsResolved(false)}
-          />
+          <CommentLayout>
+            <CommentList
+              comments={[
+                {
+                  id: 'open',
+                  author: OTHER,
+                  body: 'Open thread',
+                  createdAt: '2026-09-30T19:00:00Z',
+                  isResolved,
+                },
+              ]}
+              currentUser={VIEWER}
+              onResolveThread={() => setIsResolved(true)}
+              onReopenThread={() => setIsResolved(false)}
+            />
+          </CommentLayout>
         </Sized>
       );
     }
@@ -1323,20 +1580,22 @@ describe('Comments resolved and inline threads', () => {
       const [isResolved, setIsResolved] = useState(true);
       return (
         <Sized>
-          <Comments
-            comments={[
-              {
-                id: 'open',
-                author: OTHER,
-                body: 'Open thread',
-                createdAt: '2026-09-30T19:00:00Z',
-                isResolved,
-              },
-            ]}
-            currentUser={VIEWER}
-            onResolveThread={() => setIsResolved(true)}
-            onReopenThread={() => setIsResolved(false)}
-          />
+          <CommentLayout>
+            <CommentList
+              comments={[
+                {
+                  id: 'open',
+                  author: OTHER,
+                  body: 'Open thread',
+                  createdAt: '2026-09-30T19:00:00Z',
+                  isResolved,
+                },
+              ]}
+              currentUser={VIEWER}
+              onResolveThread={() => setIsResolved(true)}
+              onReopenThread={() => setIsResolved(false)}
+            />
+          </CommentLayout>
         </Sized>
       );
     }
@@ -1368,23 +1627,25 @@ describe('Comments resolved and inline threads', () => {
       const [isResolved, setIsResolved] = useState(true);
       return (
         <Sized>
-          <Comments
-            comments={[
-              {
-                id: 'open',
-                author: OTHER,
-                body: 'Open thread',
-                createdAt: '2026-09-30T19:00:00Z',
-                isResolved,
-              },
-            ]}
-            currentUser={VIEWER}
-            onResolveThread={() => setIsResolved(true)}
-            onReopenThread={() => {
-              overflowControl.collapsed = new Set();
-              setIsResolved(false);
-            }}
-          />
+          <CommentLayout>
+            <CommentList
+              comments={[
+                {
+                  id: 'open',
+                  author: OTHER,
+                  body: 'Open thread',
+                  createdAt: '2026-09-30T19:00:00Z',
+                  isResolved,
+                },
+              ]}
+              currentUser={VIEWER}
+              onResolveThread={() => setIsResolved(true)}
+              onReopenThread={() => {
+                overflowControl.collapsed = new Set();
+                setIsResolved(false);
+              }}
+            />
+          </CommentLayout>
         </Sized>
       );
     }
@@ -1413,20 +1674,22 @@ describe('Comments resolved and inline threads', () => {
       const [isResolved, setIsResolved] = useState(true);
       return (
         <Sized>
-          <Comments
-            comments={[
-              {
-                id: 'open',
-                author: OTHER,
-                body: 'Open thread',
-                createdAt: '2026-09-30T19:00:00Z',
-                isResolved,
-              },
-            ]}
-            currentUser={VIEWER}
-            onResolveThread={() => setIsResolved(true)}
-            onReopenThread={() => setIsResolved(false)}
-          />
+          <CommentLayout>
+            <CommentList
+              comments={[
+                {
+                  id: 'open',
+                  author: OTHER,
+                  body: 'Open thread',
+                  createdAt: '2026-09-30T19:00:00Z',
+                  isResolved,
+                },
+              ]}
+              currentUser={VIEWER}
+              onResolveThread={() => setIsResolved(true)}
+              onReopenThread={() => setIsResolved(false)}
+            />
+          </CommentLayout>
         </Sized>
       );
     }
@@ -1449,20 +1712,22 @@ describe('Comments resolved and inline threads', () => {
       const [isResolved, setIsResolved] = useState(false);
       return (
         <Sized>
-          <Comments
-            comments={[
-              {
-                id: 'open',
-                author: OTHER,
-                body: 'Open thread',
-                createdAt: '2026-09-30T19:00:00Z',
-                isResolved,
-              },
-            ]}
-            currentUser={VIEWER}
-            onResolveThread={() => setIsResolved(true)}
-            onReopenThread={() => setIsResolved(false)}
-          />
+          <CommentLayout>
+            <CommentList
+              comments={[
+                {
+                  id: 'open',
+                  author: OTHER,
+                  body: 'Open thread',
+                  createdAt: '2026-09-30T19:00:00Z',
+                  isResolved,
+                },
+              ]}
+              currentUser={VIEWER}
+              onResolveThread={() => setIsResolved(true)}
+              onReopenThread={() => setIsResolved(false)}
+            />
+          </CommentLayout>
         </Sized>
       );
     }
@@ -1495,20 +1760,22 @@ describe('Comments resolved and inline threads', () => {
       resolve = () => setIsResolved(true);
       return (
         <Sized>
-          <Comments
-            comments={[
-              {
-                id: 'open',
-                author: OTHER,
-                body: 'Open thread',
-                createdAt: '2026-09-30T19:00:00Z',
-                isResolved,
-              },
-            ]}
-            currentUser={VIEWER}
-            onResolveThread={() => {}}
-            onReopenThread={() => {}}
-          />
+          <CommentLayout>
+            <CommentList
+              comments={[
+                {
+                  id: 'open',
+                  author: OTHER,
+                  body: 'Open thread',
+                  createdAt: '2026-09-30T19:00:00Z',
+                  isResolved,
+                },
+              ]}
+              currentUser={VIEWER}
+              onResolveThread={() => {}}
+              onReopenThread={() => {}}
+            />
+          </CommentLayout>
         </Sized>
       );
     }
@@ -1528,27 +1795,29 @@ describe('Comments resolved and inline threads', () => {
       const [isResolved, setIsResolved] = useState(false);
       return (
         <Sized>
-          <Comments
-            comments={[
-              {
-                id: 'open',
-                author: OTHER,
-                body: 'Open thread',
-                createdAt: '2026-09-30T19:00:00Z',
-                isResolved,
-              },
-            ]}
-            currentUser={VIEWER}
-            onResolveThread={() =>
-              new Promise<void>(resolve => {
-                finishResolve = () => {
-                  setIsResolved(true);
-                  resolve();
-                };
-              })
-            }
-            onReopenThread={() => {}}
-          />
+          <CommentLayout>
+            <CommentList
+              comments={[
+                {
+                  id: 'open',
+                  author: OTHER,
+                  body: 'Open thread',
+                  createdAt: '2026-09-30T19:00:00Z',
+                  isResolved,
+                },
+              ]}
+              currentUser={VIEWER}
+              onResolveThread={() =>
+                new Promise<void>(resolve => {
+                  finishResolve = () => {
+                    setIsResolved(true);
+                    resolve();
+                  };
+                })
+              }
+              onReopenThread={() => {}}
+            />
+          </CommentLayout>
           <button type="button">Elsewhere</button>
         </Sized>
       );
@@ -1571,25 +1840,27 @@ describe('Comments resolved and inline threads', () => {
   it('quotes anchored passages and marks orphaned ones Outdated', () => {
     render(
       <Sized>
-        <Comments
-          highlightColor="blue"
-          comments={[
-            {
-              id: 'inline',
-              author: OTHER,
-              body: 'Should this say three days?',
-              createdAt: '2026-09-30T19:00:00Z',
-              anchor: {quote: 'The rollout completes in two days.'},
-            },
-            {
-              id: 'orphaned',
-              author: VIEWER,
-              body: 'Typo.',
-              createdAt: '2026-09-30T19:05:00Z',
-              anchor: {quote: 'Teh query runs hourly.', status: 'orphaned'},
-            },
-          ]}
-        />
+        <CommentLayout>
+          <CommentList
+            highlightColor="blue"
+            comments={[
+              {
+                id: 'inline',
+                author: OTHER,
+                body: 'Should this say three days?',
+                createdAt: '2026-09-30T19:00:00Z',
+                anchor: {quote: 'The rollout completes in two days.'},
+              },
+              {
+                id: 'orphaned',
+                author: VIEWER,
+                body: 'Typo.',
+                createdAt: '2026-09-30T19:05:00Z',
+                anchor: {quote: 'Teh query runs hourly.', status: 'orphaned'},
+              },
+            ]}
+          />
+        </CommentLayout>
       </Sized>,
     );
     const inline = threadSurface('inline');
@@ -1614,14 +1885,15 @@ describe('Comments resolved and inline threads', () => {
             Select from document
           </button>
           <output data-testid="selected">{selected ?? 'none'}</output>
-          <Comments
-            comments={COMMENTS}
-            currentUser={VIEWER}
-            selectedThreadId={selected}
-            onSelectedThreadChange={setSelected}
-            onSubmit={vi.fn()}
-            renderComposer={renderComposer}
-          />
+          <CommentLayout composer={<CommentComposer />}>
+            <CommentList
+              comments={COMMENTS}
+              currentUser={VIEWER}
+              selectedThreadId={selected}
+              onSelectedThreadChange={setSelected}
+              onSubmit={vi.fn()}
+            />
+          </CommentLayout>
         </Sized>
       );
     }
@@ -1638,13 +1910,15 @@ describe('Comments resolved and inline threads', () => {
     const onDismiss = vi.fn();
     render(
       <Sized>
-        <Comments
-          comments={[]}
-          currentUser={VIEWER}
-          onSubmit={vi.fn()}
-          composerAnchor={{quote: 'Guardrail alerts page within five minutes.'}}
-          onComposerAnchorDismiss={onDismiss}
-        />
+        <CommentLayout
+          composer={
+            <CommentComposer
+              anchor={{quote: 'Guardrail alerts page within five minutes.'}}
+              onAnchorDismiss={onDismiss}
+            />
+          }>
+          <CommentList comments={[]} currentUser={VIEWER} onSubmit={vi.fn()} />
+        </CommentLayout>
       </Sized>,
     );
     const quote = document.querySelector('[data-composer-anchor="quote"]');
@@ -1670,14 +1944,15 @@ describe('Comments keyboard and focus', () => {
   it('opens a thread selected at mount without taking focus', async () => {
     render(
       <Sized>
-        <Comments
-          comments={COMMENTS}
-          currentUser={VIEWER}
-          onSubmit={vi.fn()}
-          selectedThreadId="root-1"
-          onSelectedThreadChange={vi.fn()}
-          renderComposer={renderComposer}
-        />
+        <CommentLayout composer={<CommentComposer />}>
+          <CommentList
+            comments={COMMENTS}
+            currentUser={VIEWER}
+            onSubmit={vi.fn()}
+            selectedThreadId="root-1"
+            onSelectedThreadChange={vi.fn()}
+          />
+        </CommentLayout>
       </Sized>,
     );
     await nextFrame();
@@ -1690,12 +1965,13 @@ describe('Comments keyboard and focus', () => {
     const user = userEvent.setup();
     render(
       <Sized>
-        <Comments
-          comments={COMMENTS}
-          currentUser={VIEWER}
-          onSubmit={vi.fn()}
-          renderComposer={renderComposer}
-        />
+        <CommentLayout composer={<CommentComposer />}>
+          <CommentList
+            comments={COMMENTS}
+            currentUser={VIEWER}
+            onSubmit={vi.fn()}
+          />
+        </CommentLayout>
       </Sized>,
     );
     const toggle = screen.getByRole('button', {name: 'Thread by Avery Kim'});
@@ -1711,13 +1987,14 @@ describe('Comments keyboard and focus', () => {
     const user = userEvent.setup();
     render(
       <Sized>
-        <Comments
-          comments={COMMENTS}
-          currentUser={VIEWER}
-          onSaveEdit={vi.fn()}
-          onDelete={vi.fn()}
-          renderComposer={renderComposer}
-        />
+        <CommentLayout>
+          <CommentList
+            comments={COMMENTS}
+            currentUser={VIEWER}
+            onSaveEdit={vi.fn()}
+            onDelete={vi.fn()}
+          />
+        </CommentLayout>
       </Sized>,
     );
     const actions = within(articleByAuthor('Avery Kim')).getByRole('button', {
@@ -1726,10 +2003,9 @@ describe('Comments keyboard and focus', () => {
     await click(actions);
     await flush();
     await click(menuItem('Edit'));
-    const editor = screen.getByRole('region', {name: 'Editing comment'});
-    await user.click(within(editor).getByText('Cancel composer'));
+    await user.click(within(composerOf('Edit comment')).getByText('Cancel'));
     await nextFrame();
-    expect(screen.queryByRole('region', {name: 'Editing comment'})).toBeNull();
+    expect(screen.queryByRole('textbox', {name: 'Edit comment'})).toBeNull();
     // The header remounts after the edit; its new actions button has focus.
     expect(
       within(articleByAuthor('Avery Kim')).getByRole('button', {
@@ -1742,8 +2018,7 @@ describe('Comments keyboard and focus', () => {
     const onDelete = vi.fn().mockRejectedValue(new Error('offline'));
     render(
       <Sized>
-        <Comments
-          layout="embedded"
+        <CommentList
           comments={COMMENTS}
           currentUser={OTHER}
           onDelete={onDelete}
@@ -1783,8 +2058,7 @@ describe('Comments keyboard and focus', () => {
     });
     render(
       <Sized>
-        <Comments
-          layout="embedded"
+        <CommentList
           comments={COMMENTS}
           currentUser={OTHER}
           onDelete={onDelete}
@@ -1822,8 +2096,7 @@ describe('Comments keyboard and focus', () => {
     const onDelete = vi.fn().mockRejectedValue(new Error('offline'));
     render(
       <Sized>
-        <Comments
-          layout="embedded"
+        <CommentList
           comments={[
             {
               id: 'failed',
@@ -1872,13 +2145,15 @@ describe('Comments keyboard and focus', () => {
       .mockResolvedValue(undefined);
     render(
       <Sized>
-        <Comments
-          comments={COMMENTS}
-          currentUser={OTHER}
-          onDelete={onDelete}
-          selectedThreadId="root-1"
-          onSelectedThreadChange={vi.fn()}
-        />
+        <CommentLayout>
+          <CommentList
+            comments={COMMENTS}
+            currentUser={OTHER}
+            onDelete={onDelete}
+            selectedThreadId="root-1"
+            onSelectedThreadChange={vi.fn()}
+          />
+        </CommentLayout>
       </Sized>,
     );
     const openDialog = async () => {
@@ -1920,11 +2195,13 @@ describe('Comments keyboard and focus', () => {
       .mockResolvedValue(undefined);
     render(
       <Sized>
-        <Comments
-          comments={COMMENTS}
-          hasOlderComments
-          onLoadOlder={onLoadOlder}
-        />
+        <CommentLayout>
+          <CommentList
+            comments={COMMENTS}
+            hasOlderComments
+            onLoadOlder={onLoadOlder}
+          />
+        </CommentLayout>
       </Sized>,
     );
     screen.getByRole('button', {name: 'Load earlier comments'}).focus();
@@ -1959,7 +2236,9 @@ describe('Comments status announcements (spec:AST-086)', () => {
   it('announces a load failure once, assertively, and the Banner has no live role', async () => {
     const {rerender} = render(
       <Sized>
-        <Comments comments={[]} loadError="Server unreachable" />
+        <CommentLayout>
+          <CommentList comments={[]} loadError="Server unreachable" />
+        </CommentLayout>
       </Sized>,
     );
     await flush();
@@ -1976,7 +2255,9 @@ describe('Comments status announcements (spec:AST-086)', () => {
 
     rerender(
       <Sized>
-        <Comments comments={[]} loadError="Server unreachable" />
+        <CommentLayout>
+          <CommentList comments={[]} loadError="Server unreachable" />
+        </CommentLayout>
       </Sized>,
     );
     await flush();
@@ -1986,7 +2267,9 @@ describe('Comments status announcements (spec:AST-086)', () => {
   it('leaves an in-timeline failure to the chat log', async () => {
     render(
       <Sized>
-        <Comments comments={[FAILED_COMMENT]} currentUser={VIEWER} />
+        <CommentLayout>
+          <CommentList comments={[FAILED_COMMENT]} currentUser={VIEWER} />
+        </CommentLayout>
       </Sized>,
     );
     const banner = bannerByData('data-comment-delivery-error');
@@ -1997,11 +2280,7 @@ describe('Comments status announcements (spec:AST-086)', () => {
   it('announces a failure itself when no chat log wraps it', async () => {
     render(
       <Sized>
-        <Comments
-          layout="embedded"
-          comments={[FAILED_COMMENT]}
-          currentUser={VIEWER}
-        />
+        <CommentList comments={[FAILED_COMMENT]} currentUser={VIEWER} />
       </Sized>,
     );
     const banner = bannerByData('data-comment-delivery-error');
@@ -2015,8 +2294,7 @@ describe('Comments status announcements (spec:AST-086)', () => {
     const onRetryComment = vi.fn().mockRejectedValue(new Error('offline'));
     render(
       <Sized>
-        <Comments
-          layout="embedded"
+        <CommentList
           comments={[FAILED_COMMENT]}
           currentUser={VIEWER}
           onRetryComment={onRetryComment}
@@ -2048,18 +2326,14 @@ describe('Comments status announcements (spec:AST-086)', () => {
     const onSubmit = vi.fn(() => new Promise<void>(r => (finishPost = r)));
     render(
       <Sized>
-        <Comments
-          layout="embedded"
-          comments={[FAILED_COMMENT]}
-          currentUser={VIEWER}
-          onSubmit={onSubmit}
-          renderComposer={renderComposer}
-        />
+        <CommentsProvider currentUser={VIEWER} onSubmit={onSubmit}>
+          <CommentList comments={[FAILED_COMMENT]} />
+          <CommentComposer />
+        </CommentsProvider>
       </Sized>,
     );
-    const composer = screen.getByRole('region', {name: 'New comment'});
-    await click(within(composer).getByText('Set draft'));
-    await click(within(composer).getByText('Submit composer'));
+    await typeInto(NEW_COMMENT, 'New comment body');
+    await postFrom(NEW_COMMENT);
     await act(async () => finishPost());
     await flush();
     expect(announce.mock.calls).toEqual([
@@ -2070,8 +2344,7 @@ describe('Comments status announcements (spec:AST-086)', () => {
   it('announces a comment still being written, politely, outside a chat log', async () => {
     render(
       <Sized>
-        <Comments
-          layout="embedded"
+        <CommentList
           comments={[
             {
               id: 'agent',
@@ -2096,10 +2369,14 @@ describe('Comments status announcements (spec:AST-086)', () => {
     );
     render(
       <Sized>
-        <Comments comments={COMMENTS} loadVersions={loadVersions} />
+        <CommentLayout>
+          <CommentList comments={COMMENTS} loadVersions={loadVersions} />
+        </CommentLayout>
       </Sized>,
     );
     await click(screen.getByRole('button', {name: 'View edit history'}));
+    // The dialog's code loads when a history first opens.
+    await screen.findByRole('dialog');
     await flush();
     // While the history loads, the slot is already mounted, and empty.
     const slot = document.querySelector<HTMLElement>('dialog [role="alert"]');

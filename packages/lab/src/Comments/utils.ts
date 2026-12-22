@@ -6,10 +6,11 @@
  * @output Exports the Comments family's pure helpers: element ids, Markdown
  *   serialization of images, draft appends, timeline ordering, and focus
  *   bookkeeping
- * @position Internal helpers shared by Comments, CommentThread, and
- *   CommentComposer; not exported from the package
+ * @position Internal helpers shared by the Comments family's parts; not
+ *   exported from the package
  */
 
+import {Fragment, isValidElement, type ReactNode} from 'react';
 import type {
   CommentData,
   CommentThreadData,
@@ -27,6 +28,11 @@ export function commentAnchorId(commentId: string): string {
 /** The element id of a thread's reply composer. */
 export function replyComposerId(parentId: string): string {
   return `${commentAnchorId(parentId)}-reply-composer`;
+}
+
+/** The thread surface an element sits in, or null outside any thread. */
+export function threadSurfaceOf(element: Element | null): HTMLElement | null {
+  return element?.closest<HTMLElement>('[data-thread-id]') ?? null;
 }
 
 /** The element id of an activity event row. */
@@ -111,4 +117,25 @@ export function activationSourceOf(event?: {
   detail?: number;
 }): ActivationSource {
   return (event?.detail ?? 1) > 0 ? 'pointer' : 'keyboard';
+}
+
+/**
+ * Whether `children` renders anything: not nothing, not a boolean, not an empty
+ * string, and not an array or fragment of those. `{note && <Row />}` with an empty note is
+ * empty, so the part keeps its default content.
+ */
+export function hasContent(children: ReactNode): boolean {
+  if (children == null || typeof children === 'boolean' || children === '') {
+    return false;
+  }
+  if (Array.isArray(children)) {
+    return children.some(hasContent);
+  }
+  if (
+    isValidElement<{children?: ReactNode}>(children) &&
+    children.type === Fragment
+  ) {
+    return hasContent(children.props.children);
+  }
+  return true;
 }

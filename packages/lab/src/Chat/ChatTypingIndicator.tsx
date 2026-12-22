@@ -21,7 +21,7 @@
  * - /apps/storybook/stories/ChatAdditions.stories.tsx (examples)
  */
 
-import {useEffect, useMemo, useRef} from 'react';
+import {use, useEffect, useMemo, useRef} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {
   colorVars,
@@ -36,7 +36,7 @@ import {mergeProps, mergeRefs} from '@astryxdesign/core/utils';
 import {useAnnounce} from '@astryxdesign/core/hooks';
 import {themeProps} from '@astryxdesign/core/utils';
 import {useLocale, useTranslator} from '@astryxdesign/core/i18n';
-import type {TranslatorFn} from '@astryxdesign/core/i18n';
+import {TypingAnnouncedByOwnerContext, typingLabel} from './typingLabel';
 
 export interface ChatTypingIndicatorProps extends BaseProps<HTMLDivElement> {
   /** Ref forwarded to the root element */
@@ -104,38 +104,6 @@ const styles = stylex.create({
 });
 
 /**
- * Builds the status sentence for the people currently typing.
- *
- * Every phrase comes from the translation catalog, and the names themselves are
- * joined by `Intl.ListFormat` for the active locale rather than an English
- * "and". Three or more people collapse to the first name plus a translated
- * overflow phrase, which is then joined the same way — so the conjunction, the
- * separator, and their order all follow the locale instead of this file.
- */
-function typingLabel(
-  names: string[] | undefined,
-  t: TranslatorFn,
-  listFormat: Intl.ListFormat,
-): string | null {
-  if (names == null || names.length === 0) {
-    return null;
-  }
-  if (names.length === 1) {
-    return t('@astryx.chatTypingIndicator.one', {name: names[0]});
-  }
-  const parts =
-    names.length === 2
-      ? [names[0], names[1]]
-      : [
-          names[0],
-          t('@astryx.chatTypingIndicator.others', {count: names.length - 1}),
-        ];
-  return t('@astryx.chatTypingIndicator.many', {
-    names: listFormat.format(parts),
-  });
-}
-
-/**
  * An enclosing live container (a chat transcript's role="log", or any element
  * the page made live) already delivers content added inside it, so the
  * indicator must not announce the same words again (spec:AST-086 FR4).
@@ -180,6 +148,7 @@ export function ChatTypingIndicator({
   const rootRef = useRef<HTMLDivElement>(null);
   const mergedRef = useMemo(() => mergeRefs(rootRef, ref), [ref]);
   const announce = useAnnounce();
+  const isAnnouncedByOwner = use(TypingAnnouncedByOwnerContext);
   // The label last announced, so a rerender or a StrictMode effect replay does
   // not repeat it; cleared when nobody is typing, so the same people starting
   // again is a new occasion (spec:AST-086 FR6).
@@ -195,10 +164,10 @@ export function ChatTypingIndicator({
     announcedLabelRef.current = label;
     const isInsideLiveContainer =
       rootRef.current?.parentElement?.closest(LIVE_CONTAINER_SELECTOR) != null;
-    if (!isInsideLiveContainer) {
+    if (!isInsideLiveContainer && !isAnnouncedByOwner) {
       announce(label, 'polite');
     }
-  }, [announce, label]);
+  }, [announce, isAnnouncedByOwner, label]);
 
   return (
     <div

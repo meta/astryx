@@ -11,7 +11,17 @@
 import {useState} from 'react';
 import {VStack} from '@astryxdesign/core/Layout';
 import {Text} from '@astryxdesign/core/Text';
-import {CommentComposer} from '@astryxdesign/lab';
+import {
+  CommentComposer,
+  CommentComposerEmojiButton,
+  EmojiPicker,
+  useCommentComposer,
+} from '@astryxdesign/lab';
+
+function Picker() {
+  const {insertText} = useCommentComposer();
+  return <EmojiPicker onSelect={insertText} />;
+}
 
 export default function CommentComposerShowcase() {
   const [draft, setDraft] = useState('');
@@ -39,6 +49,11 @@ export default function CommentComposerShowcase() {
         }}
         anchor={{quote: 'Guardrail alerts page the release oncall.'}}
         onAnchorDismiss={() => {}}
+        footerActions={
+          <CommentComposerEmojiButton>
+            <Picker />
+          </CommentComposerEmojiButton>
+        }
       />
     </VStack>
   );

@@ -6,38 +6,40 @@
  * @file CommentsContext.tsx
  * @input Uses React state, React DOM flushSync, AlertDialog, Dialog, Markdown
  *   body, and useAnnounce
- * @output Exports the Comments family's shared context, the controller hook
- *   that owns its interaction state (selection, reply and edit targets, draft
- *   lifecycle reporting, pending actions, failures, focus hand-offs, delete
+ * @output Exports the controller hook that owns the Comments family's
+ *   interaction state (selection, the new-comment, reply and
+ *   edit drafts, pending actions, failures, focus hand-offs, delete
  *   confirmation, and edit history), the dialogs it opens, and its announcer
- * @position Internal state layer shared by Comments and a standalone
- *   CommentThread; comment rows read it instead of taking dozens of props
+ * @position Internal state layer behind CommentsProvider; every part reads it
  */
 
 import {
-  createContext,
   useCallback,
-  useContext,
   useEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
   type RefObject,
 } from 'react';
 import {flushSync} from 'react-dom';
-import type {ChatComposerTrigger} from '@astryxdesign/core/Chat';
-import type {MarkdownInlinePlugin} from '@astryxdesign/core/Markdown';
-import type {MarkdownPluginEntry} from '@astryxdesign/core/Markdown/plugins';
 import {AlertDialog} from '@astryxdesign/core/AlertDialog';
 import {useAnnounce} from '@astryxdesign/core/hooks';
 import {useTranslator} from '@astryxdesign/core/i18n';
-import {CommentMarkdown} from './CommentMarkdown';
 import {commentMoreMenuTrigger, visibleCommentAction} from './CommentActions';
-import {HistoryDialog, type HistoryState} from './CommentParts';
+import type {HistoryState} from './CommentHistoryDialog';
+import {createModuleLoader} from '@astryxdesign/core/internal/module-loader';
+import type {
+  ActionFailure,
+  CommentsContextValue,
+  EditTarget,
+  ReplyTarget,
+} from './CommentsScope';
 import {
   commentAnchorId,
   replyComposerId,
   shouldRestoreFocusFrom,
+  threadSurfaceOf,
   type AnyComment,
 } from './utils';
 import {
@@ -45,25 +47,11 @@ import {
   type CommentAgentCommand,
   type CommentComposerContext,
   type CommentHighlightColor,
-  type CommentImageUploader,
   type CommentMode,
   type CommentReactionOption,
-  type CommentThreadData,
-  type CommentThreadSharedProps,
-  type CommentUser,
+  type CommentsProviderProps,
+  type CommentVersion,
 } from './types';
-
-/** The thread a reply composer is open in, and the comment it answers. */
-export type ReplyTarget = {
-  parentId: string;
-  comment: AnyComment;
-  /** Set when the composer should take focus; each request has its own. */
-  focusRequestId?: number;
-  /** The mention the draft was seeded with, which the viewer did not type. */
-  seed?: string;
-};
-
-export type EditTarget = {comment: AnyComment; value: string};
 
 function replyComposerContext(target: ReplyTarget): CommentComposerContext {
   return {
@@ -77,14 +65,6 @@ function editComposerContext(comment: AnyComment): CommentComposerContext {
   return {kind: 'edit', commentId: comment.id};
 }
 
-/** A failed comment action and how to run it again. */
-export type ActionFailure = {
-  message: string;
-  retry?: () => void;
-  /** Already spoken by whoever raised it, so the row's Banner stays silent. */
-  isAnnounced?: boolean;
-};
-
 type FocusTarget = 'reply' | 'actions' | 'history' | 'article' | 'thread';
 
 /** Focus the control that replaces an interaction target after its state commits. */
@@ -92,9 +72,10 @@ function focusCommentTarget(
   commentId: string | null,
   target: FocusTarget,
   rootRef: RefObject<HTMLElement | null>,
+  fallback: HTMLElement | null = null,
 ): void {
   if (target === 'thread' || commentId == null) {
-    rootRef.current?.focus();
+    (rootRef.current ?? fallback)?.focus();
     return;
   }
   const article = document.getElementById(commentAnchorId(commentId));
@@ -118,115 +99,138 @@ function commitAndFocus(
   commentId: string | null,
   target: FocusTarget,
   rootRef: RefObject<HTMLElement | null>,
+  fallback?: HTMLElement | null,
 ): void {
   flushSync(update);
-  focusCommentTarget(commentId, target, rootRef);
+  focusCommentTarget(commentId, target, rootRef, fallback);
+}
+
+/**
+ * The thread that takes focus once `target` is deleted, read from the page
+ * before the deletion: a reply's own thread, else the next thread in the same
+ * list, else the previous one. Any arrangement of the parts gets the same
+ * hand-off. `fallback` is the focusable region around the thread.
+ */
+function focusTargetAfterDelete(
+  target: AnyComment,
+  threadRoots: ReadonlySet<HTMLElement>,
+): {
+  commentId: string | null;
+  fallback: HTMLElement | null;
+} {
+  const surface = threadSurfaceOf(
+    document.getElementById(commentAnchorId(target.id)),
+  );
+  // The thread's own root leaves with the thread; the list region around it
+  // stays, so the neighbor search and the fallback start there.
+  const threadRoot =
+    surface?.parentElement?.closest<HTMLElement>('[tabindex="-1"]') ?? null;
+  const listRegion =
+    threadRoot?.parentElement?.closest<HTMLElement>('[tabindex="-1"]') ?? null;
+  const fallback = listRegion ?? threadRoot;
+  const threadId = surface?.getAttribute('data-thread-id') ?? null;
+  if (surface == null || threadId == null) {
+    return {commentId: null, fallback};
+  }
+  if (threadId !== target.id) {
+    return {commentId: threadId, fallback};
+  }
+  // In a list, its threads; with no list, the threads of this scope, in
+  // document order.
+  const threads =
+    listRegion != null
+      ? Array.from(listRegion.querySelectorAll<HTMLElement>('[data-thread-id]'))
+      : Array.from(threadRoots)
+          .filter(root => root.isConnected)
+          .sort((first, second) =>
+            first.compareDocumentPosition(second) &
+            Node.DOCUMENT_POSITION_FOLLOWING
+              ? -1
+              : 1,
+          )
+          .map(root => root.querySelector<HTMLElement>('[data-thread-id]'))
+          .filter(thread => thread != null);
+  const index = threads.indexOf(surface);
+  const neighbor = threads[index + 1] ?? threads[index - 1] ?? null;
+  return {
+    commentId: neighbor?.getAttribute('data-thread-id') ?? null,
+    fallback,
+  };
 }
 
 type MaybePromise = void | Promise<void>;
 
+// The history dialog loads when a history opens, so a page that opens no
+// history loads none of its code.
+const historyDialog = createModuleLoader(
+  async () => import('./CommentHistoryDialog'),
+);
+const loadedHistoryDialog = () => historyDialog.loaded()?.HistoryDialog ?? null;
+const noHistoryDialog = () => null;
+
 const NO_AGENT_COMMANDS: readonly CommentAgentCommand[] = [];
 
-export interface CommentsContextValue {
-  currentUser?: CommentUser;
-  mode: CommentMode;
-  container: 'section' | 'card';
-  /** The host's placeholder, or nothing for the localized defaults. */
-  composerPlaceholder: string | undefined;
-  reactionOptions: readonly CommentReactionOption[];
-  highlightColor: CommentHighlightColor;
-  agentCommands: readonly CommentAgentCommand[];
-  composerTriggers?: readonly ChatComposerTrigger[];
-  markdownPlugins?: readonly MarkdownPluginEntry[];
-  markdownInlinePlugins?: readonly MarkdownInlinePlugin[];
-  hasEmojiPicker: boolean;
-  onUploadImages?: CommentImageUploader;
-  renderAnchor?: CommentThreadSharedProps['renderAnchor'];
-  renderBody?: CommentThreadSharedProps['renderBody'];
-  renderAdditionalActions?: CommentThreadSharedProps['renderAdditionalActions'];
-  renderComposer?: CommentThreadSharedProps['renderComposer'];
-  /** Which actions the host handles. */
-  can: {
-    submit: boolean;
-    saveEdit: boolean;
-    delete: boolean;
-    react: boolean;
-    retry: boolean;
-    loadVersions: boolean;
-    resolve: boolean;
-    reopen: boolean;
-  };
-  selectedThreadId: string | null;
-  replyTarget: ReplyTarget | null;
-  replyDraft: string;
-  replyError?: string;
-  editTarget: EditTarget | null;
-  pendingActionIds: ReadonlySet<string>;
-  actionErrors: Readonly<Record<string, ActionFailure>>;
-  isSubmitting: boolean;
-  isComposerActionPending: boolean;
-  selectThread: (threadId: string | null) => void;
-  startReply: (
-    parentId: string,
-    target: AnyComment,
-    options?: {focus?: boolean},
-  ) => void;
-  changeReplyDraft: (value: string) => void;
-  submitReply: (parentId: string, value: string) => void;
-  cancelReply: (restoreFocus?: boolean) => void;
-  startEdit: (comment: AnyComment) => void;
-  changeEdit: (comment: AnyComment, value: string) => void;
-  saveEdit: (comment: AnyComment, value: string) => void;
-  cancelEdit: (restoreFocus?: boolean) => void;
-  react: (
-    comment: AnyComment,
-    key: string,
-    option?: CommentReactionOption,
-  ) => void;
-  resolve: (comment: AnyComment) => void;
-  reopen: (comment: AnyComment) => void;
-  retry: (comment: AnyComment) => void;
-  requestDelete: (comment: AnyComment) => void;
-  openHistory: (comment: AnyComment) => void;
-  composerActionPendingChange: (isPending: boolean) => void;
-}
-
-const CommentsContext = createContext<CommentsContextValue | null>(null);
-
-export const CommentsContextProvider = CommentsContext.Provider;
-
-/** The nearest Comments or standalone CommentThread scope. */
-export function useCommentsContext(): CommentsContextValue {
-  const context = useContext(CommentsContext);
-  if (context == null) {
-    throw new Error(
-      'Comment rows render inside a Comments panel or a CommentThread.',
-    );
-  }
-  return context;
-}
-
-export interface CommentsControllerOptions extends CommentThreadSharedProps {
-  /** Controlled selection by thread id; `undefined` lets the scope own it. */
-  selectedThreadId?: string | null;
-  onSelectedThreadChange?: (threadId: string | null) => void;
-  /** Threads in display order, to find who takes focus after a deletion. */
-  roots: readonly CommentThreadData[];
+export interface CommentsControllerOptions extends Omit<
+  CommentsProviderProps,
+  'children'
+> {
   /** Takes focus when nothing nearer can, such as after the last deletion. */
-  rootRef: RefObject<HTMLElement | null>;
+  rootRef?: RefObject<HTMLElement | null>;
 }
 
 export type SubmitResult = 'posted' | 'failed' | 'skipped';
 
+/** The behavior a part may pass to override its provider's. */
+export type ScopeBehavior = Omit<
+  Pick<
+    CommentsControllerOptions,
+    | 'currentUser'
+    | 'mode'
+    | 'composerPlaceholder'
+    | 'highlightColor'
+    | 'reactionOptions'
+    | 'agentCommands'
+    | 'composerTriggers'
+    | 'markdownPlugins'
+    | 'markdownInlinePlugins'
+    | 'getReplyMention'
+    | 'onSubmit'
+    | 'onSaveEdit'
+    | 'onDelete'
+    | 'onReact'
+    | 'onRetryComment'
+    | 'onResolveThread'
+    | 'onReopenThread'
+    | 'loadVersions'
+    | 'onUploadImages'
+    | 'isSubmitting'
+  >,
+  'mode' | 'reactionOptions' | 'highlightColor' | 'agentCommands'
+> & {
+  mode: CommentMode;
+  reactionOptions: readonly CommentReactionOption[];
+  highlightColor: CommentHighlightColor;
+  agentCommands: readonly CommentAgentCommand[];
+};
+
+/** Only the behavior a part actually passed, so the provider's fills the rest. */
+export function definedBehavior(
+  part: Partial<ScopeBehavior>,
+): Partial<ScopeBehavior> {
+  return Object.fromEntries(
+    Object.entries(part).filter(([, value]) => value !== undefined),
+  ) as Partial<ScopeBehavior>;
+}
+
+const NO_ROOT: RefObject<HTMLElement | null> = {current: null};
+
 /**
- * The interaction state behind a Comments panel or a standalone CommentThread.
- * The host owns the data and every mutation; this owns what the viewer is
- * doing with it.
+ * The interaction state behind a CommentsProvider. The host owns the data and
+ * every mutation; this owns what the viewer is doing with it.
  */
 export function useCommentsController({
   currentUser,
   mode = 'interactive',
-  container = 'section',
   composerPlaceholder,
   highlightColor = 'yellow',
   reactionOptions = DEFAULT_COMMENT_REACTIONS,
@@ -235,7 +239,6 @@ export function useCommentsController({
   markdownPlugins,
   markdownInlinePlugins,
   getReplyMention,
-  hasEmojiPicker = true,
   isSubmitting = false,
   onComposerDraftChange,
   onSubmit,
@@ -247,15 +250,9 @@ export function useCommentsController({
   onReopenThread,
   loadVersions,
   onUploadImages,
-  renderAnchor,
-  renderBody,
-  renderVersionBody,
-  renderAdditionalActions,
-  renderComposer,
   selectedThreadId: selectedThreadIdProp,
   onSelectedThreadChange,
-  roots,
-  rootRef,
+  rootRef = NO_ROOT,
 }: CommentsControllerOptions) {
   const [uncontrolledSelectedThreadId, setUncontrolledSelectedThreadId] =
     useState<string | null>(null);
@@ -266,6 +263,11 @@ export function useCommentsController({
   // The last selection made by this surface. A different controlled value came
   // from the host and may need to synchronize the browser scroll position.
   const viewerSelectionRef = useRef<string | null>(selectedThreadId ?? null);
+  const [commentDraft, setCommentDraft] = useState('');
+  // The draft as the viewer last typed it, read when a post settles: text
+  // typed while the post was in flight stays in the draft.
+  const commentDraftRef = useRef('');
+  const [commentError, setCommentError] = useState<string>();
   const [replyTarget, setReplyTarget] = useState<ReplyTarget | null>(null);
   const [replyDraft, setReplyDraft] = useState('');
   const [replyError, setReplyError] = useState<string>();
@@ -280,8 +282,23 @@ export function useCommentsController({
     Record<string, ActionFailure>
   >({});
   const [deleteTarget, setDeleteTarget] = useState<AnyComment | null>(null);
+  // The delete action of the part that asked to delete, read when the
+  // viewer confirms.
+  const deleteHandlerRef = useRef<ScopeBehavior['onDelete']>(undefined);
+  const threadRootsRef = useRef(new Set<HTMLElement>());
+  const registerThreadRoot = useCallback((element: HTMLElement) => {
+    threadRootsRef.current.add(element);
+    return () => {
+      threadRootsRef.current.delete(element);
+    };
+  }, []);
   const [deleteError, setDeleteError] = useState<string>();
   const [history, setHistory] = useState<HistoryState | null>(null);
+  const HistoryDialog = useSyncExternalStore(
+    historyDialog.subscribe,
+    loadedHistoryDialog,
+    noHistoryDialog,
+  );
   const replyFocusRequestRef = useRef(0);
   const announce = useAnnounce();
   const t = useTranslator();
@@ -383,109 +400,378 @@ export function useCommentsController({
     }
   };
 
-  /** Posts a comment, or a reply when `parentId` names its thread. */
-  const submit = async (
-    content: string,
-    parentId?: string,
-  ): Promise<SubmitResult> => {
-    if (onSubmit == null || content.trim() === '') {
-      return 'skipped';
-    }
-    const submitted = content.trim();
-    const submittedReplyTarget = parentId != null ? replyTarget : null;
-    setLocalSubmitPending(true);
-    if (parentId != null) {
-      setReplyError(undefined);
-    }
-    try {
-      await onSubmit(submitted, parentId);
+  const ownBehavior: ScopeBehavior = {
+    currentUser,
+    mode,
+    composerPlaceholder,
+    highlightColor,
+    reactionOptions,
+    agentCommands,
+    composerTriggers,
+    markdownPlugins,
+    markdownInlinePlugins,
+    getReplyMention,
+    onSubmit,
+    onSaveEdit,
+    onDelete,
+    onReact,
+    onRetryComment,
+    onResolveThread,
+    onReopenThread,
+    loadVersions,
+    onUploadImages,
+    isSubmitting,
+  };
+  // The scope a part inside the provider sees: the provider's shared state,
+  // with the part's own behavior props over the provider's.
+  const valueFor = (b: ScopeBehavior): CommentsContextValue => {
+    /** Posts a comment, or a reply when `parentId` names its thread. */
+    const submit = async (
+      content: string,
+      parentId?: string,
+    ): Promise<SubmitResult> => {
+      const onSubmit = b.onSubmit;
+      if (onSubmit == null || content.trim() === '') {
+        return 'skipped';
+      }
+      const submitted = content.trim();
+      const submittedReplyTarget = parentId != null ? replyTarget : null;
+      setLocalSubmitPending(true);
       if (parentId != null) {
+        setReplyError(undefined);
+      }
+      try {
+        await onSubmit(submitted, parentId);
+        if (parentId != null) {
+          const restoreFocus = shouldRestoreFocusFrom(
+            document.getElementById(replyComposerId(parentId)),
+          );
+          if (restoreFocus) {
+            commitAndFocus(
+              () => clearReplyDraft(submittedReplyTarget),
+              parentId,
+              'reply',
+              rootRef,
+            );
+          } else {
+            clearReplyDraft(submittedReplyTarget);
+          }
+        }
+        return 'posted';
+      } catch {
+        if (parentId != null) {
+          setReplyDraft(submitted);
+          if (submittedReplyTarget != null) {
+            reportDraftChange(
+              submitted,
+              replyComposerContext(submittedReplyTarget),
+            );
+          }
+          setReplyError(t('@astryx.comments.replyFailed'));
+        }
+        return 'failed';
+      } finally {
+        setLocalSubmitPending(false);
+      }
+    };
+
+    const saveEdit = async (comment: AnyComment, content: string) => {
+      const onSaveEdit = b.onSaveEdit;
+      if (onSaveEdit == null || content.trim() === '') {
+        return;
+      }
+      const saved = content.trim();
+      const succeeded = await runCommentAction(
+        comment.id,
+        () => onSaveEdit(comment.id, saved),
+        t('@astryx.comments.editFailed'),
+        () => void saveEdit(comment, saved),
+      );
+      if (succeeded) {
         const restoreFocus = shouldRestoreFocusFrom(
-          document.getElementById(replyComposerId(parentId)),
+          document.getElementById(commentAnchorId(comment.id)),
         );
         if (restoreFocus) {
           commitAndFocus(
-            () => clearReplyDraft(submittedReplyTarget),
-            parentId,
-            'reply',
+            () => clearEditDraft({comment, value: saved}),
+            comment.id,
+            'actions',
             rootRef,
           );
         } else {
-          clearReplyDraft(submittedReplyTarget);
+          clearEditDraft({comment, value: saved});
         }
-      }
-      return 'posted';
-    } catch {
-      if (parentId != null) {
-        setReplyDraft(submitted);
-        if (submittedReplyTarget != null) {
-          reportDraftChange(
-            submitted,
-            replyComposerContext(submittedReplyTarget),
-          );
-        }
-        setReplyError(t('@astryx.comments.replyFailed'));
-      }
-      return 'failed';
-    } finally {
-      setLocalSubmitPending(false);
-    }
-  };
-
-  const saveEdit = async (comment: AnyComment, content: string) => {
-    if (onSaveEdit == null || content.trim() === '') {
-      return;
-    }
-    const saved = content.trim();
-    const succeeded = await runCommentAction(
-      comment.id,
-      () => onSaveEdit(comment.id, saved),
-      t('@astryx.comments.editFailed'),
-      () => void saveEdit(comment, saved),
-    );
-    if (succeeded) {
-      const restoreFocus = shouldRestoreFocusFrom(
-        document.getElementById(commentAnchorId(comment.id)),
-      );
-      if (restoreFocus) {
-        commitAndFocus(
-          () => clearEditDraft({comment, value: saved}),
-          comment.id,
-          'actions',
-          rootRef,
-        );
       } else {
-        clearEditDraft({comment, value: saved});
+        setEditTarget({comment, value: saved});
+        reportDraftChange(saved, editComposerContext(comment));
       }
-    } else {
-      setEditTarget({comment, value: saved});
-      reportDraftChange(saved, editComposerContext(comment));
-    }
-  };
+    };
 
-  /** The neighbor that takes focus once `target` is deleted: a reply's
-   *  thread, else the next thread, else the previous one. */
-  const focusTargetAfterDelete = (target: AnyComment): string | null => {
-    const index = roots.findIndex(root => root.id === target.id);
-    if (index === -1) {
-      return (
-        roots.find(root => root.replies?.some(reply => reply.id === target.id))
-          ?.id ?? null
-      );
-    }
-    return roots[index + 1]?.id ?? roots[index - 1]?.id ?? null;
+    const openHistory = async (comment: AnyComment) => {
+      const loadVersions = b.loadVersions;
+      if (loadVersions == null) {
+        return;
+      }
+      // The dialog's code loads beside the versions. A failed load closes the
+      // history and says so; the next open asks again.
+      void historyDialog.tryLoad().then(isLoaded => {
+        if (!isLoaded) {
+          setHistory(current =>
+            current?.comment.id === comment.id ? null : current,
+          );
+          announce(t('@astryx.comments.historyLoadFailed'), 'assertive');
+        }
+      });
+      const failed = () =>
+        setHistory(current =>
+          current?.comment.id === comment.id
+            ? {
+                ...current,
+                isLoading: false,
+                error: t('@astryx.comments.historyLoadFailed'),
+              }
+            : current,
+        );
+      let loaded:
+        readonly CommentVersion[] | Promise<readonly CommentVersion[]>;
+      try {
+        loaded = loadVersions(comment.id);
+      } catch {
+        setHistory({comment, versions: [], isLoading: true});
+        failed();
+        return;
+      }
+      // A host that already holds the versions returns them at once, so the
+      // dialog opens with them and shows no loading state.
+      if (!('then' in loaded)) {
+        setHistory({comment, versions: loaded, isLoading: false});
+        return;
+      }
+      setHistory({comment, versions: [], isLoading: true});
+      try {
+        const versions = await loaded;
+        setHistory(current =>
+          current?.comment.id === comment.id
+            ? {...current, versions, isLoading: false}
+            : current,
+        );
+      } catch {
+        failed();
+      }
+    };
+
+    const submitComment = async (
+      content: string,
+      context: CommentComposerContext,
+    ) => {
+      const submitted = content.trim();
+      setCommentError(undefined);
+      const result = await submit(content);
+      if (result === 'posted') {
+        if (commentDraftRef.current.trim() === submitted) {
+          commentDraftRef.current = '';
+          setCommentDraft('');
+          reportDraftChange('', context);
+        }
+      } else if (result === 'failed') {
+        commentDraftRef.current = submitted;
+        setCommentDraft(submitted);
+        reportDraftChange(submitted, context);
+        setCommentError(t('@astryx.comments.postFailed'));
+      }
+    };
+
+    const selectThread = (threadId: string | null) => {
+      setSelectedThreadId(threadId);
+      if (replyTarget != null && replyTarget.parentId !== threadId) {
+        clearReplyDraft();
+      }
+    };
+
+    return {
+      currentUser: b.currentUser,
+      mode: b.mode,
+      composerPlaceholder: b.composerPlaceholder,
+      reactionOptions: b.reactionOptions,
+      highlightColor: b.highlightColor,
+      agentCommands: b.agentCommands,
+      composerTriggers: b.composerTriggers,
+      markdownPlugins: b.markdownPlugins,
+      markdownInlinePlugins: b.markdownInlinePlugins,
+      onUploadImages: b.onUploadImages,
+      can: {
+        submit: b.onSubmit != null,
+        saveEdit: b.onSaveEdit != null,
+        delete: b.onDelete != null,
+        react: b.onReact != null,
+        retry: b.onRetryComment != null,
+        loadVersions: b.loadVersions != null,
+        resolve: b.onResolveThread != null,
+        reopen: b.onReopenThread != null,
+      },
+      selectedThreadId,
+      commentDraft,
+      commentError,
+      replyTarget,
+      replyDraft,
+      replyError,
+      editTarget,
+      history,
+      pendingActionIds,
+      actionErrors,
+      isSubmitting: b.isSubmitting === true || localSubmitPending,
+      isComposerActionPending: pendingComposerActionCount > 0,
+      selectThread,
+      changeCommentDraft: (value, context) => {
+        commentDraftRef.current = value;
+        setCommentDraft(value);
+        setCommentError(undefined);
+        reportDraftChange(value, context);
+      },
+      submitComment: (value, context) => void submitComment(value, context),
+      startReply: (parentId, target, options) => {
+        setSelectedThreadId(parentId);
+        if (editTarget != null) {
+          clearEditDraft();
+        }
+        const isNewTarget =
+          replyTarget?.parentId !== parentId ||
+          replyTarget.comment.id !== target.id;
+        const seededMention =
+          parentId === target.id || target.author.kind === 'agent'
+            ? ''
+            : (b.getReplyMention?.(target.author) ?? '');
+        const nextTarget: ReplyTarget = {
+          parentId,
+          comment: target,
+          focusRequestId:
+            options?.focus === true
+              ? ++replyFocusRequestRef.current
+              : undefined,
+          seed: isNewTarget ? seededMention : replyTarget?.seed,
+        };
+        if (isNewTarget) {
+          if (replyTarget != null) {
+            clearReplyDraft();
+          }
+          setReplyDraft(seededMention);
+          if (seededMention !== '') {
+            reportDraftChange(seededMention, replyComposerContext(nextTarget));
+          }
+        }
+        setReplyError(undefined);
+        setReplyTarget(nextTarget);
+      },
+      changeReplyDraft: value => {
+        setReplyDraft(value);
+        setReplyError(undefined);
+        if (replyTarget != null) {
+          reportDraftChange(value, replyComposerContext(replyTarget));
+        }
+      },
+      submitReply: (parentId, value) => void submit(value, parentId),
+      cancelReply: restoreFocus => {
+        const parentId = replyTarget?.parentId;
+        if (restoreFocus === true && parentId != null) {
+          commitAndFocus(clearReplyDraft, parentId, 'reply', rootRef);
+        } else {
+          clearReplyDraft();
+        }
+      },
+      startEdit: comment => {
+        if (replyTarget != null) {
+          clearReplyDraft();
+        }
+        if (editTarget != null && editTarget.comment.id !== comment.id) {
+          clearEditDraft();
+        }
+        clearActionError(comment.id);
+        setEditTarget({comment, value: comment.body});
+        if (editTarget?.comment.id !== comment.id) {
+          reportDraftChange(comment.body, editComposerContext(comment));
+        }
+      },
+      changeEdit: (comment, value) => {
+        setEditTarget({comment, value});
+        clearActionError(comment.id);
+        reportDraftChange(value, editComposerContext(comment));
+      },
+      saveEdit: (comment, value) => void saveEdit(comment, value),
+      cancelEdit: restoreFocus => {
+        const editedId = editTarget?.comment.id;
+        if (restoreFocus === true && editedId != null) {
+          commitAndFocus(clearEditDraft, editedId, 'actions', rootRef);
+        } else {
+          clearEditDraft();
+        }
+      },
+      react: (comment, key, option) => {
+        const onReact = b.onReact;
+        if (onReact == null) {
+          return;
+        }
+        void runCommentAction(
+          comment.id,
+          () => onReact(comment.id, key, option),
+          t('@astryx.comments.reactionFailed'),
+        );
+      },
+      resolve: comment => {
+        const onResolveThread = b.onResolveThread;
+        if (onResolveThread == null) {
+          return;
+        }
+        void runCommentAction(
+          comment.id,
+          () => onResolveThread(comment.id),
+          t('@astryx.comments.resolveFailed'),
+        );
+      },
+      reopen: comment => {
+        const onReopenThread = b.onReopenThread;
+        if (onReopenThread == null) {
+          return;
+        }
+        void runCommentAction(
+          comment.id,
+          () => onReopenThread(comment.id),
+          t('@astryx.comments.reopenFailed'),
+        );
+      },
+      retry: comment => {
+        const onRetryComment = b.onRetryComment;
+        if (onRetryComment == null) {
+          return;
+        }
+        void runCommentAction(
+          comment.id,
+          () => onRetryComment(comment.id),
+          t('@astryx.comments.retryFailed'),
+        );
+      },
+      requestDelete: comment => {
+        deleteHandlerRef.current = b.onDelete;
+        setDeleteTarget(comment);
+      },
+      withPartBehavior: part => valueFor({...b, ...definedBehavior(part)}),
+      openHistory: comment => void openHistory(comment),
+      closeHistory,
+      composerActionPendingChange,
+      registerThreadRoot,
+    };
   };
 
   const confirmDelete = async () => {
-    if (deleteTarget == null || onDelete == null) {
+    const deleteHandler = deleteHandlerRef.current ?? onDelete;
+    if (deleteTarget == null || deleteHandler == null) {
       return;
     }
     const target = deleteTarget;
-    const neighborId = focusTargetAfterDelete(target);
+    const neighbor = focusTargetAfterDelete(target, threadRootsRef.current);
     setDeleteError(undefined);
     const succeeded = await runCommentAction(
       target.id,
-      () => onDelete(target.id),
+      () => deleteHandler(target.id),
       t('@astryx.comments.deleteFailed'),
       // Retrying a delete asks for confirmation again.
       () => setDeleteTarget(target),
@@ -496,9 +782,10 @@ export function useCommentsController({
     if (succeeded) {
       commitAndFocus(
         () => setDeleteTarget(null),
-        neighborId,
-        neighborId == null ? 'thread' : 'article',
+        neighbor.commentId,
+        neighbor.commentId == null ? 'thread' : 'article',
         rootRef,
+        neighbor.fallback,
       );
     } else {
       // Announced from the failure itself, once, as the dialog's text changes.
@@ -508,197 +795,16 @@ export function useCommentsController({
     }
   };
 
-  const openHistory = async (comment: AnyComment) => {
-    setHistory({
-      comment,
-      versions: comment.previousVersions ?? [],
-      isLoading: loadVersions != null,
-    });
-    if (loadVersions == null) {
-      return;
-    }
-    try {
-      const versions = await loadVersions(comment.id);
-      setHistory(current =>
-        current?.comment.id === comment.id
-          ? {...current, versions, isLoading: false}
-          : current,
-      );
-    } catch {
-      setHistory(current =>
-        current?.comment.id === comment.id
-          ? {
-              ...current,
-              isLoading: false,
-              error: t('@astryx.comments.historyLoadFailed'),
-            }
-          : current,
-      );
+  const closeHistory = () => {
+    const commentId = history?.comment.id;
+    if (commentId != null) {
+      commitAndFocus(() => setHistory(null), commentId, 'history', rootRef);
+    } else {
+      setHistory(null);
     }
   };
 
-  const selectThread = (threadId: string | null) => {
-    setSelectedThreadId(threadId);
-    if (replyTarget != null && replyTarget.parentId !== threadId) {
-      clearReplyDraft();
-    }
-  };
-
-  const value: CommentsContextValue = {
-    currentUser,
-    mode,
-    container,
-    composerPlaceholder,
-    reactionOptions,
-    highlightColor,
-    agentCommands,
-    composerTriggers,
-    markdownPlugins,
-    markdownInlinePlugins,
-    hasEmojiPicker,
-    onUploadImages,
-    renderAnchor,
-    renderBody,
-    renderAdditionalActions,
-    renderComposer,
-    can: {
-      submit: onSubmit != null,
-      saveEdit: onSaveEdit != null,
-      delete: onDelete != null,
-      react: onReact != null,
-      retry: onRetryComment != null,
-      loadVersions: loadVersions != null,
-      resolve: onResolveThread != null,
-      reopen: onReopenThread != null,
-    },
-    selectedThreadId,
-    replyTarget,
-    replyDraft,
-    replyError,
-    editTarget,
-    pendingActionIds,
-    actionErrors,
-    isSubmitting: isSubmitting || localSubmitPending,
-    isComposerActionPending: pendingComposerActionCount > 0,
-    selectThread,
-    startReply: (parentId, target, options) => {
-      setSelectedThreadId(parentId);
-      if (editTarget != null) {
-        clearEditDraft();
-      }
-      const isNewTarget =
-        replyTarget?.parentId !== parentId ||
-        replyTarget.comment.id !== target.id;
-      const seededMention =
-        parentId === target.id || target.author.kind === 'agent'
-          ? ''
-          : (getReplyMention?.(target.author) ?? '');
-      const nextTarget: ReplyTarget = {
-        parentId,
-        comment: target,
-        focusRequestId:
-          options?.focus === true ? ++replyFocusRequestRef.current : undefined,
-        seed: isNewTarget ? seededMention : replyTarget?.seed,
-      };
-      if (isNewTarget) {
-        if (replyTarget != null) {
-          clearReplyDraft();
-        }
-        setReplyDraft(seededMention);
-        if (seededMention !== '') {
-          reportDraftChange(seededMention, replyComposerContext(nextTarget));
-        }
-      }
-      setReplyError(undefined);
-      setReplyTarget(nextTarget);
-    },
-    changeReplyDraft: value => {
-      setReplyDraft(value);
-      setReplyError(undefined);
-      if (replyTarget != null) {
-        reportDraftChange(value, replyComposerContext(replyTarget));
-      }
-    },
-    submitReply: (parentId, value) => void submit(value, parentId),
-    cancelReply: restoreFocus => {
-      const parentId = replyTarget?.parentId;
-      if (restoreFocus === true && parentId != null) {
-        commitAndFocus(clearReplyDraft, parentId, 'reply', rootRef);
-      } else {
-        clearReplyDraft();
-      }
-    },
-    startEdit: comment => {
-      if (replyTarget != null) {
-        clearReplyDraft();
-      }
-      if (editTarget != null && editTarget.comment.id !== comment.id) {
-        clearEditDraft();
-      }
-      clearActionError(comment.id);
-      setEditTarget({comment, value: comment.body});
-      if (editTarget?.comment.id !== comment.id) {
-        reportDraftChange(comment.body, editComposerContext(comment));
-      }
-    },
-    changeEdit: (comment, value) => {
-      setEditTarget({comment, value});
-      clearActionError(comment.id);
-      reportDraftChange(value, editComposerContext(comment));
-    },
-    saveEdit: (comment, value) => void saveEdit(comment, value),
-    cancelEdit: restoreFocus => {
-      const editedId = editTarget?.comment.id;
-      if (restoreFocus === true && editedId != null) {
-        commitAndFocus(clearEditDraft, editedId, 'actions', rootRef);
-      } else {
-        clearEditDraft();
-      }
-    },
-    react: (comment, key, option) => {
-      if (onReact == null) {
-        return;
-      }
-      void runCommentAction(
-        comment.id,
-        () => onReact(comment.id, key, option),
-        t('@astryx.comments.reactionFailed'),
-      );
-    },
-    resolve: comment => {
-      if (onResolveThread == null) {
-        return;
-      }
-      void runCommentAction(
-        comment.id,
-        () => onResolveThread(comment.id),
-        t('@astryx.comments.resolveFailed'),
-      );
-    },
-    reopen: comment => {
-      if (onReopenThread == null) {
-        return;
-      }
-      void runCommentAction(
-        comment.id,
-        () => onReopenThread(comment.id),
-        t('@astryx.comments.reopenFailed'),
-      );
-    },
-    retry: comment => {
-      if (onRetryComment == null) {
-        return;
-      }
-      void runCommentAction(
-        comment.id,
-        () => onRetryComment(comment.id),
-        t('@astryx.comments.retryFailed'),
-      );
-    },
-    requestDelete: setDeleteTarget,
-    openHistory: comment => void openHistory(comment),
-    composerActionPendingChange,
-  };
+  const value = valueFor(ownBehavior);
 
   const dialogs: ReactNode = (
     <>
@@ -733,35 +839,11 @@ export function useCommentsController({
           onAction={() => void confirmDelete()}
         />
       )}
-      <HistoryDialog
-        history={history}
-        onClose={() => {
-          const commentId = history?.comment.id;
-          if (commentId != null) {
-            commitAndFocus(
-              () => setHistory(null),
-              commentId,
-              'history',
-              rootRef,
-            );
-          } else {
-            setHistory(null);
-          }
-        }}
-        renderVersionBody={
-          renderVersionBody ??
-          (version => (
-            <CommentMarkdown
-              body={version.body}
-              agentCommands={agentCommands}
-              plugins={markdownPlugins}
-              inlinePlugins={markdownInlinePlugins}
-            />
-          ))
-        }
-      />
+      {HistoryDialog != null && (
+        <HistoryDialog history={history} onClose={closeHistory} />
+      )}
     </>
   );
 
-  return {value, dialogs, submit, announce};
+  return {value, dialogs, announce};
 }
