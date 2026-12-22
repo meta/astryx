@@ -4,17 +4,26 @@
  * @file src/DateInput/internal/DateSegment.tsx
  * @input The resolved state of one date field: its accessible name/hint, value (ISO date), bounds, calendar settings,
  *   display format, placeholder, size, status, disabled/loading, clear, the RN TextInput ref and base props
- * @output The bordered control box with a leading calendar toggle (a bare glyph with a hit slop, core's anatomy) and an
- *   RN TextInput (type a date); the toggle opens the calendar in a BottomSheet, or (`surface="popover"`, a fine pointer
- *   or `presentation="popover"`) in a Popover anchored to it; the text field is also an adjustable element (swipe up/down: a day; custom actions: a month)
+ * @output On touch (`pointer="coarse"`, every phone): the bordered control box holding one press target
+ *   (PickerTrigger: the calendar glyph and the formatted date or placeholder; role button, the spoken date as its
+ *   value, the expanded state, the same day and month adjust actions) and the clear button. A tap anywhere on the box
+ *   (the words, the glyph or the blank part) opens the calendar once, in a BottomSheet or (`surface="popover"`) in a
+ *   Popover anchored to the whole box; no TextInput, so no virtual keyboard. Enter or Space on a hardware keyboard and a
+ *   screen reader's activation open it the same way. Clear returns focus to the field.
+ *   With a mouse or trackpad (`pointer="fine"`, seen on the field): the typed field, as core draws it: a leading calendar
+ *   toggle (a bare glyph with a hit slop) and an RN TextInput (type a date); the toggle opens the calendar in a
+ *   BottomSheet, or in a Popover anchored to the whole field in a layer; the text field is also an adjustable element (swipe up/down: a day;
+ *   custom actions: a month).
  * @position DateInput draws one inside its field shell; DateTimeInput draws one beside its time segment.
  *   Typing is never intercepted: the draft commits on blur or Enter when it reads as a date inside min/max (locale
- *   order, month names, ISO; `intl.ts`), an empty draft clears (`''`), anything else reverts.
+ *   order, month names, ISO; `intl.ts`), an empty draft clears (`''`), anything else reverts. A field that turns from
+ *   touch to the typed field (the first mouse or trackpad press on it) focuses its input.
  *   Focus: the sheet's calendar takes screen-reader focus on its selected day when it opens; focus returns to the
- *   calendar button when it closes (the events are sent; what VoiceOver/TalkBack do is not measured).
+ *   press target that opened it (the field on touch, the calendar button when typed) when it closes (the events are
+ *   sent; what VoiceOver/TalkBack do is not measured).
  */
 import React from 'react';
-import {TextInput as RNTextInput} from 'react-native';
+import {TextInput as RNTextInput, View} from 'react-native';
 import type {
   AccessibilityActionEvent,
   HostInstance,
@@ -44,11 +53,18 @@ import {FieldGlyphButton} from '../../Field/internal/FieldGlyphButton';
 import {useEditableTextName} from '../../Field/internal/textFieldName';
 import type {FieldStatusValue} from '../../Field/internal/fieldA11y';
 import {useStrings} from '../../i18n/strings';
-import {composeLabel, useAccessibilityFocusReturn} from '../../internal/a11y';
+import {
+  composeLabel,
+  setAccessibilityFocus,
+  useAccessibilityFocusReturn,
+} from '../../internal/a11y';
 import type {BaseTargetProps} from '../../internal/base';
 import {useFormInteraction} from '../../internal/interaction';
 import {Popover} from '../../Popover/Popover';
-import {DATE_TOGGLE_ICON} from '../DateInput.styles';
+import {PopoverAnchorContext} from '../../Popover/internal/anchored';
+import {PickerTrigger} from '../../Calendar/internal/PickerTrigger';
+import type {PointerKind} from '../../Calendar/internal/presentation';
+import {DATE_TOGGLE_ICON, useDateInputStyles} from '../DateInput.styles';
 
 export interface DateSegmentProps {
   readonly component: string;
@@ -75,10 +91,12 @@ export interface DateSegmentProps {
   readonly inputRef: React.RefObject<TextInputInstance | null>;
   readonly control: BaseTargetProps;
   readonly onFocusChange?: ((isFocused: boolean) => void) | undefined;
-  /** The Astryx surface the calendar opens in (useDatePresentation): the bottom sheet, or a popover anchored to the toggle. */
+  /** The Astryx surface the calendar opens in (useDatePresentation): the bottom sheet, or a popover anchored to the field. */
   readonly surface?: 'bottom-sheet' | 'popover';
   readonly onPointerDown?:
     ((event: {nativeEvent: {pointerType?: string}}) => void) | undefined;
+  /** The pointer seen on the field (usePointerKind): touch draws the press target, a mouse or trackpad the typed field. */
+  readonly pointer?: PointerKind;
 }
 
 export function DateSegment(props: DateSegmentProps): React.JSX.Element {
@@ -108,15 +126,20 @@ export function DateSegment(props: DateSegmentProps): React.JSX.Element {
     onFocusChange,
     surface = 'bottom-sheet',
     onPointerDown,
+    pointer = 'coarse',
   } = props;
+  const isTyped = pointer === 'fine';
   const s = useFieldStyles();
   const named = useEditableTextName(accessibilityLabel);
   const strings = useStrings();
   const locale = strings.locale;
   const form = useFormInteraction();
   const [draft, setDraft] = React.useState<string | null>(null);
-  const [isOpen, setOpen] = React.useState(false);
+  const [isOpen, setOpenState] = React.useState(false);
   const toggle = React.useRef<HostInstance>(null);
+  // The control box: the popover's anchor (core anchors the calendar to the field, never over its text).
+  const box = React.useRef<HostInstance>(null);
+  const own = useDateInputStyles();
   const reportToggle = React.useCallback((node: HostInstance | null) => {
     toggle.current = node;
   }, []);
@@ -127,6 +150,33 @@ export function DateSegment(props: DateSegmentProps): React.JSX.Element {
   const editable = !isDisabled && !isLoading;
   const shown = isValue ? formatDate(value, locale, format) : '';
   const words = relativeWords(strings);
+
+  // Touch: the open picker is the field's focus for an InputGroup's ring (the typed field reports its input's focus).
+  const setOpen = (next: boolean) => {
+    setOpenState(next);
+    if (!isTyped && next !== isOpen) {
+      onFocusChange?.(next);
+    }
+  };
+  // The first mouse or trackpad press turns the touch field into the typed one; that press meant the field, so the
+  // typed input takes focus as it mounts.
+  const focusWhenTyped = React.useRef(false);
+  const pointerDown = (event: {nativeEvent: {pointerType?: string}}) => {
+    if (!isTyped && editable && event.nativeEvent.pointerType === 'mouse') {
+      focusWhenTyped.current = true;
+    }
+    onPointerDown?.(event);
+  };
+  const setInput = React.useCallback(
+    (node: TextInputInstance | null) => {
+      inputRef.current = node;
+      if (node !== null && focusWhenTyped.current) {
+        focusWhenTyped.current = false;
+        node.focus();
+      }
+    },
+    [inputRef],
+  );
 
   const commit = (next: string) => {
     if (next !== value) {
@@ -227,31 +277,112 @@ export function DateSegment(props: DateSegmentProps): React.JSX.Element {
       {...(max !== undefined ? {max} : null)}
       numberOfMonths={numberOfMonths}
       weekStartsOn={weekStartsOn}
+      // The popover sizes to the month it shows (four to six week rows); the sheet keeps six, so it never changes height.
+      hasVariableRowCount={surface === 'popover'}
+      hasArrowSlopInset={surface === 'popover'}
       isAutoFocus
     />
   ) : null;
   const start =
     surface === 'popover' ? (
-      <Popover
-        label={label}
-        presentation="popover"
-        placement="below"
-        alignment="start"
-        isOpen={isOpen && editable}
-        onOpenChange={next => setOpen(next && editable)}
-        isEnabled={editable}
-        content={calendar}>
-        {toggleButton}
-      </Popover>
+      // The Popover's wrapper hugs the top of its parent. This slot centres the glyph in the field row. The surface
+      // anchors to the whole field.
+      <View style={own.popoverToggle}>
+        <PopoverAnchorContext.Provider value={box}>
+          <Popover
+            label={label}
+            presentation="popover"
+            placement="below"
+            alignment="start"
+            isOpen={isOpen && editable}
+            onOpenChange={next => setOpen(next && editable)}
+            isEnabled={editable}
+            content={calendar}>
+            {toggleButton}
+          </Popover>
+        </PopoverAnchorContext.Provider>
+      </View>
     ) : (
       toggleButton
     );
+
+  const sheet =
+    surface === 'bottom-sheet' ? (
+      <BottomSheet
+        label={label}
+        isOpen={isOpen && editable}
+        onOpenChange={setOpen}
+        height="hug">
+        {calendar}
+      </BottomSheet>
+    ) : null;
+
+  if (!isTyped) {
+    const field = (
+      <PickerTrigger
+        component={component}
+        icon={DATE_TOGGLE_ICON}
+        words={shown}
+        placeholder={placeholder}
+        size={size}
+        status={status}
+        statusVariant={statusVariant}
+        isGrouped={isGrouped}
+        isDisabled={isDisabled}
+        disabledMessage={disabledMessage}
+        isLoading={isLoading}
+        isOpen={isOpen && editable}
+        // The popover has no modal cover without a layer host: a second tap on the field closes it there.
+        onOpen={() => setOpen(surface === 'popover' ? !isOpen : true)}
+        hasClear={hasClear}
+        clearLabel={composeLabel(strings, [strings.clear, label])}
+        onClear={() => {
+          form.markInteracted();
+          commit('');
+          // The clear button leaves with the value: focus goes back to the field, as the typed field's input takes it.
+          setTimeout(() => setAccessibilityFocus(toggle.current), 0);
+        }}
+        accessibilityLabel={accessibilityLabel}
+        accessibilityHint={accessibilityHint}
+        accessibilityValueText={isValue ? formatDayLabel(value, locale) : ''}
+        accessibilityActions={actions}
+        onAccessibilityAction={onAccessibilityAction}
+        onPointerDown={pointerDown}
+        reportRef={reportToggle}
+        targetProps={control}
+      />
+    );
+    return (
+      <>
+        {surface === 'popover' ? (
+          // Opened from the field's own press (touch, keyboard and screen reader alike), so the popover's tap-on-wrapper
+          // opener stays off; the whole box is its anchor.
+          <Popover
+            label={label}
+            presentation="popover"
+            placement="below"
+            alignment="start"
+            triggerWidth="fill"
+            isOpen={isOpen && editable}
+            onOpenChange={next => setOpen(next && editable)}
+            isEnabled={false}
+            content={calendar}>
+            {field}
+          </Popover>
+        ) : (
+          field
+        )}
+        {sheet}
+      </>
+    );
+  }
 
   return (
     <>
       <ControlBox
         component={component}
         size={size}
+        boxRef={box}
         isGrouped={isGrouped}
         isFocused={draft !== null}
         isDisabled={isDisabled}
@@ -260,11 +391,11 @@ export function DateSegment(props: DateSegmentProps): React.JSX.Element {
         statusVariant={statusVariant}
         disabledMessage={disabledMessage}
         onBoxTap={() => inputRef.current?.focus()}
-        onPointerDown={onPointerDown}
+        onPointerDown={pointerDown}
         start={start}
         end={end}>
         <RNTextInput
-          ref={inputRef}
+          ref={setInput}
           {...control}
           accessible
           style={[s.input, isDisabled && s.inputDisabled, control.style]}
@@ -307,15 +438,7 @@ export function DateSegment(props: DateSegmentProps): React.JSX.Element {
         />
         {named.element}
       </ControlBox>
-      {surface === 'bottom-sheet' ? (
-        <BottomSheet
-          label={label}
-          isOpen={isOpen && editable}
-          onOpenChange={setOpen}
-          height="hug">
-          {calendar}
-        </BottomSheet>
-      ) : null}
+      {sheet}
     </>
   );
 }
