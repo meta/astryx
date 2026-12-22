@@ -10,8 +10,10 @@
  * is one exact internal subpath; the repo config gives packages/charts
  * `@astryxdesign/core/internal/calendar-system`,
  * `@astryxdesign/core/internal/shared-context`,
- * `@astryxdesign/core/internal/committed-ref` and
- * `@astryxdesign/core/internal/text-direction`, and no other.
+ * `@astryxdesign/core/internal/committed-ref`,
+ * `@astryxdesign/core/internal/text-direction`,
+ * `@astryxdesign/core/internal/line-clamp` and
+ * `@astryxdesign/core/internal/characters`, and no other.
  *
  * Reported, by `import`, `export … from`, `import()`, `require()` and
  * `typeof import()` (a dynamic import or require named by a string or by a

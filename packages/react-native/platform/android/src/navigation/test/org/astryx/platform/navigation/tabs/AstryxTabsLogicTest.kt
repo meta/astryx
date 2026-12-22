@@ -255,6 +255,52 @@ class AstryxTabsLogicTest {
     // A repeated dispatch of the same insets: no extra pass.
     assertFalse(AstryxTabsLogic.navPaddingChanged(EdgesPx(0, 0, 0, 63), EdgesPx(0, 0, 0, 63)))
   }
+
+  @Test
+  fun aDockedImeTakesTheBarOnceItsShowSettlesAndGivesItBackAsItsHideStarts() {
+    // A show's start (the IME rising over the bar): the bar stays; it goes when the show ends.
+    assertFalse(AstryxTabsLogic.imeCoversBarAfter(current = false, imeBottomPx = 840, settled = false))
+    assertTrue(AstryxTabsLogic.imeCoversBarAfter(current = false, imeBottomPx = 840, settled = true))
+    // The IME changes height while up (the suggestion strip): still covered.
+    assertTrue(AstryxTabsLogic.imeCoversBarAfter(current = true, imeBottomPx = 960, settled = false))
+    assertTrue(AstryxTabsLogic.imeCoversBarAfter(current = true, imeBottomPx = 960, settled = true))
+    // A hide's start (end state: no IME): the bar is back before the IME uncovers it.
+    assertFalse(AstryxTabsLogic.imeCoversBarAfter(current = true, imeBottomPx = 0, settled = false))
+    assertFalse(AstryxTabsLogic.imeCoversBarAfter(current = true, imeBottomPx = 0, settled = true))
+  }
+
+  @Test
+  fun aHardwareKeyboardWithNoOnScreenImeKeepsTheBar() {
+    // No bottom IME inset (a hardware keyboard with the on-screen IME off, or a floating IME) never covers the bar.
+    assertFalse(AstryxTabsLogic.imeCoversBarAfter(current = false, imeBottomPx = 0, settled = true))
+    assertFalse(AstryxTabsLogic.imeRemovesBar(TabBarKind.BAR, imeCoversBar = false))
+  }
+
+  @Test
+  fun aDockedImeRemovesTheBarButNotTheRailAndTheContentInsetsDropTheBar() {
+    assertTrue(AstryxTabsLogic.imeRemovesBar(TabBarKind.BAR, imeCoversBar = true))
+    assertFalse(AstryxTabsLogic.imeRemovesBar(TabBarKind.RAIL, imeCoversBar = true))
+    // The IME-up layout: the bar (and its accessory) out, the content keeps only the system inset at the bottom.
+    val system = TabInsets(24f, 0f, 48f, 0f)
+    assertEquals(TabInsets(24f, 0f, 48f, 0f), AstryxTabsLogic.contentInsets(system, TabBarKind.BAR, true, 128f, 0f, false))
+  }
+
+  @Test
+  fun aDockedImeRemovesTheAccessoryBesideTheRailTooAndTheContentInsetsDropIt() {
+    // The rail stays, but the bottom accessory docks at the window's bottom edge, under the IME: it leaves with the IME.
+    assertFalse(AstryxTabsLogic.imeRemovesBar(TabBarKind.RAIL, imeCoversBar = true))
+    assertTrue(AstryxTabsLogic.imeRemovesAccessory(imeCoversBar = true))
+    assertFalse(AstryxTabsLogic.imeRemovesAccessory(imeCoversBar = false))
+    val system = TabInsets(24f, 0f, 48f, 0f)
+    val withAccessory = AstryxTabsLogic.contentInsets(system, TabBarKind.RAIL, false, 0f, 56f, false)
+    val imeUp = AstryxTabsLogic.contentInsets(system, TabBarKind.RAIL, false, 0f, 0f, false)
+    assertEquals(48f + 56f, withAccessory.bottom)
+    // The IME-up layout beside the rail: only the system inset at the bottom; the rail's side is unchanged.
+    assertEquals(48f, imeUp.bottom)
+    assertEquals(withAccessory.left, imeUp.left)
+    assertEquals(withAccessory.right, imeUp.right)
+  }
+
 }
 
 class AstryxBarHideOnScrollTest {

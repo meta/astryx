@@ -18,7 +18,8 @@ neutral yellow "waiting" signal, not a red failure).
 - **The review app's own pull requests** need a trainer pass: an engineering
   owner's approval of the exact head. The app cannot approve its own work.
 - **Code review is the only hard gate.** It shows up as the `review-required`
-  status: `pending` (🟡, blocks the merge) or `success` (🟢).
+  status: `pending` (🟡, blocks the merge), `failure` (🔴, a request for
+  changes at the head blocks the merge), or `success` (🟢).
 - **Design review is advisory** — it labels the PR and requests design owners,
   but does not block the merge.
 - An entitled owner's **approval clears the gate automatically** (no manual step).
@@ -41,8 +42,8 @@ neutral yellow "waiting" signal, not a red failure).
   latest approval from the review app named in the `REVIEW_APP` repository
   variable on the exact current head clears the gate outside React Native lab,
   where only an engineering owner's approval clears it. A later request for
-  changes or dismissal from the app, a new commit, or an engineering owner's
-  request for changes on that head makes it pending again. Authors without write
+  changes from the app, or an engineering owner's request for changes on that
+  head, fails it; a dismissal or a new commit makes it pending again. Authors without write
   access, including fork contributors, still need an engineering owner's
   approval. If `REVIEW_APP` is unset or the permission cannot be read, the app's
   reviews have no effect.
@@ -114,8 +115,14 @@ canary staging, so new components there are expected and never gate.
 
 - a new package (`packages/<name>/package.json` added)
 - a new component/module in a published `src/` (not lab)
-- a runtime change under `packages/core/src/**` (incl. styling `.tsx`; excludes
-  tests/docs/stories) — core has high blast radius
+- a runtime change under `packages/core/src/**` (incl. styling `.tsx`) — core
+  has high blast radius. Files that no product code imports are not a runtime
+  change: a file name that contains `.test.` or `.test-`; a file name whose
+  last part before its `.ts` or `.tsx` extension is `-testing`, `.testing`,
+  `.spec`, `.fixture`, `.bench`, `.stories`, `.example` or `.examples`; and
+  files under `__tests__/`, `__fixtures__/`, `__mocks__/`, `__snapshots__/`,
+  `example/` or `examples/`. Other names, such as `Foo.spec.d.ts` or
+  `Item.fixture.data.ts`, still count
 - a public API surface change (a `src/**/index.ts(x)` barrel or a
   `package.json`)
 - any change in React Native lab (below), a bot's included
@@ -145,7 +152,8 @@ internal contributors' PRs. Owners still self-serve their own domain.
 ```
 ① PR opened / updated  ──pull_request_target──►  review-signal.yml : flag
      the review app (REVIEW_APP)? → pending until an eng owner approves the exact head
-       (the trainer pass), then "Cleared by code-owner approval.", stop
+       (the trainer pass), failure on an eng owner's request for changes at it,
+       then "Cleared by code-owner approval.", stop
      other bot, outside React Native lab? → status success, exempt, stop
      resolve author bucket (DESIGNOWNERS → ENGOWNERS → contributor)
      detect high-risk / design from changed paths (lab filtered out)
@@ -159,7 +167,7 @@ internal contributors' PRs. Owners still self-serve their own domain.
        → labels: needs:code-review · needs:design-review (advisory) · community
        → request reviewers: CODEOWNERS (code) · DESIGNOWNERS (design)
        → if code-gated: disable auto-merge
-       → set commit status "review-required": pending 🟡 (blocks) | success 🟢
+       → set commit status "review-required": pending 🟡 (blocks) | failure 🔴 (changes requested at the head) | success 🟢
        → neutralize any stale action_required "review-required" check run
 
 ② approval  ──pull_request_review──►  review-signal runs a tiny "anchor" job
@@ -171,12 +179,14 @@ internal contributors' PRs. Owners still self-serve their own domain.
      entitled CODEOWNER approved, or REVIEW_APP approved a write-access author
      whose PR stays outside React Native lab (file list read in full)?
        → drop needs:code-review · status → success 🟢 · neutralize stale check
-     effective changes requested / dismissed (owner, or the app for a
-     write-access author), or an app-cleared gate no longer qualifies?
+     effective changes requested (owner, or the app for a write-access
+     author)?
+       → status → failure 🔴 · restore needs:code-review
+     dismissed, or an app-cleared gate no longer qualifies?
        → status → pending 🟡 · restore needs:code-review
 
 ③ branch protection on main
-     required status context "review-required": pending blocks, success allows
+     required status context "review-required": pending or failure blocks, success allows
      ⇒ blocks non-admin merges until the status is success
 ```
 

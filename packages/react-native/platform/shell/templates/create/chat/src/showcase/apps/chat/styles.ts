@@ -90,6 +90,8 @@ export const useChatStyles = createStyles(a => {
       backgroundColor: c.accent,
     },
     rowEnd: {alignItems: 'flex-end', gap: space.s1},
+    /** The time line: a row aligned on the baseline, so the time shares the name's (body text) baseline. */
+    rowEndTime: {flexDirection: 'row', alignItems: 'baseline'},
     rowEndLine: {flexDirection: 'row', alignItems: 'center', gap: space.s1},
     emptyWrap: {paddingHorizontal: space.s4, paddingTop: space.s10},
     // Thread

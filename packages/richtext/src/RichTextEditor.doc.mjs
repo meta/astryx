@@ -85,7 +85,7 @@ export const docs = {
       name: 'isDisabled',
       type: 'boolean',
       description:
-        'Whether the editor is disabled: non-editable, dimmed, out of the tab order, and announced as disabled. Its links do not navigate and are not tab stops. Wins when isReadOnly is also set. Takes effect when changed after mount.',
+        'Whether the editor is disabled: non-editable, dimmed, and announced as disabled. It stays in the tab order, so people can find it and hear why it takes no input. Its links do not navigate and are not tab stops. Wins when isReadOnly is also set. Takes effect when changed after mount.',
       default: 'false',
     },
     {
@@ -121,15 +121,15 @@ export const docs = {
     },
     {
       name: 'plugins',
-      type: 'ReactNode',
+      type: 'ReactNode | RichTextEditorPlugins',
       description:
-        'Additional Lexical plugins rendered inside the composer. Compose mentions, autolink, and other editor behavior on top of the base editor.',
+        "Additional Lexical plugins rendered inside the composer. Compose mentions, autolink, and other editor behavior on top of the base editor. Pass an object of named plugins to replace a built-in plugin: an entry keyed history (undo history), list, link, markdownShortcuts, table or tabIndentation takes the place of that built-in (only a React element is an entry: an absent, null, false or other value keeps it, and an empty fragment (<></>) entry leaves it out; a markdownShortcuts entry also replaces the list-item shortcuts), for example Lexical's HistoryPlugin with your own delay, or RichTextEditorTablePlugin with hasCellMerge. Every other entry renders after the built-in plugins, in the object's key order.",
     },
     {
       name: 'hasMarkdownShortcuts',
       type: 'boolean',
       description:
-        'Enable Markdown shortcut typing (e.g. "# " for a heading). Uses the transformers prop (by default the Astryx set described there). The same markers work at the start of a list item: "- ", "1. ", or "[ ] " switches its list between bullets, numbers, and tasks (so "- [ ] " typed in a paragraph makes a task item), and "# " or "> " takes a top-level item out of its list as a heading or a quote, the rest of the list continuing after it. Each change is one undo step, back to the marker as typed.',
+        'Deprecated: shortcuts are on by default; to replace them pass a markdownShortcuts entry in named plugins, and to turn them off pass an empty fragment entry: plugins={{markdownShortcuts: <></>}}. Still works as released, and a markdownShortcuts entry wins when both are set. Enable Markdown shortcut typing (e.g. "# " for a heading). Uses the transformers prop (by default the Astryx set described there). The same markers work at the start of a list item: "- ", "1. ", or "[ ] " switches its list between bullets, numbers, and tasks (so "- [ ] " typed in a paragraph makes a task item), and "# " or "> " takes a top-level item out of its list as a heading or a quote, the rest of the list continuing after it. Each change is one undo step, back to the marker as typed.',
       default: 'true',
     },
     {
@@ -148,7 +148,7 @@ export const docs = {
       name: 'transformers',
       type: 'ReadonlyArray<Transformer>',
       description:
-        'Markdown transformers: the single source of truth for markdown behaviour. The default is the Astryx set, not the @lexical/markdown TRANSFORMERS array: thematic breaks, task list items, ~~~ code fences, the standard TRANSFORMERS changed to keep the source form of lists, links, code, quotes and headings (each nested list is written at the content column of the item above it, so it reads back nested), hard line breaks (a line break typed with Shift+Enter exports as a backslash before the line ending, so it reads back as a line break), and GFM tables. A custom array replaces the whole default: passing @lexical/markdown TRANSFORMERS drops tables, task lists and thematic breaks. The array drives shortcut typing and getMarkdown(); pass the same array to markdownToEditorStateJSON and editorStateJSONToMarkdown so a document converts the same way everywhere. Pass a custom array to support additional node types (e.g. transformers layered in via the nodes extension point). Shortcut typing is only applied when hasMarkdownShortcuts is true.',
+        'Markdown transformers: the single source of truth for markdown behaviour. The default is the Astryx set, not the @lexical/markdown TRANSFORMERS array: thematic breaks, task list items, ~~~ code fences, the standard TRANSFORMERS changed to keep the source form of lists, links, code, quotes and headings (each nested list is written at the content column of the item above it, so it reads back nested), hard line breaks (a line break typed with Shift+Enter exports as a backslash before the line ending, so it reads back as a line break), and GFM tables. A custom array replaces the whole default: passing @lexical/markdown TRANSFORMERS drops tables, task lists and thematic breaks. The array drives shortcut typing and getMarkdown(); pass the same array to markdownToEditorStateJSON and editorStateJSONToMarkdown so a document converts the same way everywhere. Pass a custom array to support additional node types (e.g. transformers layered in via the nodes extension point). Shortcut typing uses it while the built-in Markdown shortcuts are on.',
       default: 'the Astryx default set (see description)',
     },
     {

@@ -30,6 +30,10 @@ import React, {
 import * as stylex from '@stylexjs/stylex';
 import type {BaseProps} from '../BaseProps';
 import {
+  fieldBoxProps,
+  fieldEditorProps,
+} from '../privateAttributes/focusOwner.stylex';
+import {
   Tokenizer,
   type TokenizerHandle,
   type TokenizerOverflowBehavior,
@@ -175,9 +179,8 @@ const popoverLayerStyles = stylex.create({
   layer: {
     width: 'anchor-size(width)',
     // Floor for comfortable editing, clamped by the layer runtime's viewport
-    // cap (spec:AST-059 FR7) rather than by the room beside the anchor; the
-    // runtime flips or slides the editor into view when it does not fit there
-    // (#4761).
+    // cap rather than by the room beside the anchor; the runtime flips or
+    // slides the editor into view when it does not fit there.
     minWidth: stylex.firstThatWorks(
       `min(400px, ${layerViewportInset.maxInlineSize})`,
       `min(400px, ${layerViewportInset.maxInlineSizeFallback})`,
@@ -1669,6 +1672,7 @@ export function PowerSearch({
           className={className}
           style={style}>
           <div
+            {...fieldBoxProps}
             ref={disabledMessageTooltip.ref}
             onClick={handleTriggerWrapperClick}
             onFocus={handleTriggerFocusWithin}
@@ -1709,6 +1713,7 @@ export function PowerSearch({
                 </React.Fragment>
               ))}
               <button
+                {...fieldEditorProps}
                 {...dataAttributes}
                 type="button"
                 id={triggerId}

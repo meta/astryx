@@ -15,7 +15,13 @@
  * (centred on it, kept inside the track's width) and is part of the bar's value words for screen readers.
  */
 import React from 'react';
-import {Animated, Easing, Text as RNText, View} from 'react-native';
+import {
+  Animated,
+  Easing,
+  Text as RNText,
+  View,
+  useAnimatedValue,
+} from 'react-native';
 import type {LayoutChangeEvent} from 'react-native';
 import type {RNBaseProps} from '../contract/base';
 import {composeLabel} from '../internal/a11y';
@@ -38,6 +44,7 @@ import {
   useComponentOverrides,
 } from '../theme/componentOverrides';
 import {useInspectable} from '../platform/inspect/InspectProvider';
+import {screenReaderElementProps} from '../internal/screenReaderElement';
 
 export type ProgressBarProps = ProgressBarCoreProps & RNBaseProps;
 
@@ -95,7 +102,7 @@ export function ProgressBar({
     (event: LayoutChangeEvent) => setTrackWidth(event.nativeEvent.layout.width),
     [],
   );
-  const motion = React.useRef(new Animated.Value(0)).current;
+  const motion = useAnimatedValue(0);
   const slow = a.tokens.motion.slow;
   React.useEffect(() => {
     motion.setValue(0);
@@ -200,7 +207,7 @@ export function ProgressBar({
 
   return (
     <View
-      accessible
+      {...screenReaderElementProps()}
       accessibilityRole="progressbar"
       accessibilityLabel={composeLabel(strings, [label])}
       accessibilityValue={

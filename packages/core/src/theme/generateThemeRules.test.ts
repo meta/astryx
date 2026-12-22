@@ -425,6 +425,84 @@ describe('generateThemeRules', () => {
     expect(outsideFineArm).not.toContain('.astryx-button:active');
   });
 
+  // Theme hover follows the device: a theme's `:hover` rules apply only where
+  // the primary input can hover, so a tap on a touch screen leaves no hover
+  // style behind. Every key that contains `:hover` takes the guard, the way
+  // every themed `:active` takes the press model.
+  describe('themed :hover applies only where the primary input can hover', () => {
+    /** The CSS with every `@media (hover: hover) { … }` block removed. */
+    function outsideHoverMedia(css: string): string {
+      let out = '';
+      let i = 0;
+      const open = '@media (hover: hover) {';
+      while (i < css.length) {
+        const at = css.indexOf(open, i);
+        if (at === -1) {
+          out += css.slice(i);
+          break;
+        }
+        out += css.slice(i, at);
+        let depth = 1;
+        let j = at + open.length;
+        while (j < css.length && depth > 0) {
+          if (css[j] === '{') {
+            depth++;
+          } else if (css[j] === '}') {
+            depth--;
+          }
+          j++;
+        }
+        i = j;
+      }
+      return out;
+    }
+
+    function themeCss(pseudo: string, component = 'button'): string {
+      return generateThemeRules(
+        defineTheme({
+          name: `hover-media-${component}`,
+          components: {
+            [component]: {base: {[pseudo]: {backgroundColor: 'rebeccapurple'}}},
+          },
+        }),
+      ).join('\n');
+    }
+
+    it.each([
+      [':hover'],
+      [':focus-visible:hover'],
+      [':hover:where(:not([data-selected="selected"]))'],
+      [':hover::before'],
+    ])('guards %s with @media (hover: hover)', pseudo => {
+      const css = themeCss(pseudo);
+      expect(css).toContain('@media (hover: hover)');
+      expect(css).toContain('background-color: rebeccapurple');
+      expect(outsideHoverMedia(css)).not.toContain(':hover');
+    });
+
+    it('nests the press model inside the hover query for a key with both', () => {
+      const css = themeCss(':hover:active');
+      expect(outsideHoverMedia(css)).not.toContain(':hover');
+      expect(css).toMatch(
+        /@media \(hover: hover\) \{\s*@media not all and \(pointer: coarse\)/,
+      );
+    });
+
+    it('leaves keys without :hover unguarded', () => {
+      const css = themeCss(':focus-visible');
+      expect(css).not.toContain('@media (hover: hover)');
+      expect(css).toContain('.astryx-button:focus-visible');
+    });
+
+    it('applies to every component target, not a chosen list', () => {
+      for (const component of ['button', 'calendar-day', 'card']) {
+        const css = themeCss(':hover', component);
+        expect(css).toContain(`.astryx-${component}:hover`);
+        expect(outsideHoverMedia(css)).not.toContain(':hover');
+      }
+    });
+  });
+
   // The press controller marks Switch's row, which wraps the themed
   // `astryx-switch`, so the coarse arm reaches a mark around the element.
   it('reaches a press marked on a wrapper or inside the themed element under a coarse pointer', () => {
@@ -494,13 +572,16 @@ describe('generateThemeRules', () => {
     const hoverRules = generateThemeRules(hoverTheme);
     const hoverRule = hoverRules.find(rule => rule.includes(':hover'));
     expect(hoverRule).toBeDefined();
+    expect(hoverRule).toMatch(/^\s*@media \(hover: hover\)/);
     expect(hoverRule).toContain(
       '.astryx-button:hover:where(:not(:disabled,[aria-disabled="true"]))',
     );
     // Every selector in a comma-separated list carries its own guard —
     // a trailing pseudo does not distribute over a selector list. (Counted,
     // not split: the guard contains a comma of its own.)
-    const selectorText = String(hoverRule).split('{')[0];
+    const selectorText = String(hoverRule)
+      .replace(/^\s*@media \(hover: hover\) \{\s*/, '')
+      .split('{')[0];
     const hovers = selectorText.match(/:hover/g) || [];
     const guards = selectorText.match(/:where\(:not\(:disabled/g) || [];
     expect(hovers.length).toBeGreaterThan(0);

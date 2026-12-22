@@ -18,13 +18,12 @@
  * Initial focus is applied after showModal; an explicit descendant request
  * takes priority over a header's default title request.
  *
- * Under reduced motion the entrance never travels or scales
- * (docs/design/reduced-motion.md): on every pointer the dialog fades in
- * where it lands, in 200 ms or less.
+ * Under reduced motion the entrance never travels or scales: on every pointer
+ * the dialog fades in where it lands, in 200 ms or less.
  *
- * Initial focus and the focus returned on close follow the last input
- * (docs/architecture/interaction-modality.md INV1): the shared focus indicator
- * is hidden after a pointer press and shown after a key press.
+ * Initial focus and the focus returned on close follow the last input. The
+ * shared focus indicator hides after a pointer press and shows after a key
+ * press.
  *
  * SYNC: When modified, update these files to stay in sync:
  * - /packages/core/src/Dialog/Dialog.doc.mjs (props table, features, implementation notes)
@@ -49,6 +48,7 @@ import {useIsHydrating} from '../hooks/useIsHydrating';
 import {useSettledOpen} from '../hooks/useSettledOpen';
 import type {BaseProps} from '../BaseProps';
 import * as stylex from '@stylexjs/stylex';
+import {unfoldedDuoInset} from '../Layer/unfoldedDuoInset.stylex';
 import {useScrollLock} from '../hooks/useScrollLock';
 import {layerTextReset} from '../Layer/layerTextReset.stylex';
 import {layerStructureReset} from '../Layer/layerStructureReset.stylex';
@@ -185,7 +185,7 @@ const enterFullscreen = stylex.keyframes({
   to: {opacity: 1},
 });
 
-const dialogFullscreenSafeAreaBlockStartPadding = `var(--astryx-dialog-padding-block-start, var(--astryx-dialog-padding, max(${spacingVars['--spacing-4']}, env(safe-area-inset-top, 0px))))`;
+const dialogFullscreenSafeAreaBlockStartPadding = `var(--astryx-dialog-padding-block-start, var(--astryx-dialog-padding, max(${spacingVars['--spacing-4']}, ${unfoldedDuoInset.topInset})))`;
 const dialogFullscreenSafeAreaBlockEndPadding = `var(--astryx-dialog-padding-block-end, var(--astryx-dialog-padding, max(${spacingVars['--spacing-4']}, env(safe-area-inset-bottom, 0px))))`;
 const dialogFullscreenSafeAreaInlineStartPaddingLtr = `var(--astryx-dialog-padding-inline-start, var(--astryx-dialog-padding-inline, var(--astryx-dialog-padding, max(${spacingVars['--spacing-4']}, env(safe-area-inset-left, 0px)))))`;
 const dialogFullscreenSafeAreaInlineStartPaddingRtl = `var(--astryx-dialog-padding-inline-start, var(--astryx-dialog-padding-inline, var(--astryx-dialog-padding, max(${spacingVars['--spacing-4']}, env(safe-area-inset-right, 0px)))))`;
@@ -246,8 +246,7 @@ const styles = stylex.create({
     opacity: 0,
     // Under reduced motion on every pointer the entrance is the shared
     // reduced-motion cross-fade, 200 ms on easeInOut whatever the theme's
-    // duration (design:reduced-motion DR2, DR4). Moves to
-    // reducedMotionFadeConsts once that is on main.
+    // duration.
     // A theme that reduces motion for everyone shows the dialog at once.
     animationDuration: {
       default: `calc(${durationVars['--duration-medium-max']} * ${reducedMotionTransform.factor})`,
@@ -267,14 +266,13 @@ const styles = stylex.create({
     display: 'flex',
     opacity: 1,
     // Under `prefers-reduced-motion: reduce` the dialog never travels or
-    // scales in (design:reduced-motion DR1): it fades in where it lands on
-    // every pointer (DR2, DR3).
+    // scales in: on every pointer it fades in where it lands.
     animationName: {
       default: enterDirectional,
       '@media (prefers-reduced-motion: reduce)': enterFullscreen,
     },
   },
-  // A dialog present on page load opens where it rests (spec:AST-013 FR13).
+  // A dialog present on page load opens where it rests.
   openSettled: {
     animationName: 'none',
   },
@@ -303,6 +301,10 @@ const styles = stylex.create({
     },
   },
   fullscreenSafeArea: {
+    '--_is-unfolded-duo': {
+      default: null,
+      [unfoldedDuoInset.query]: '1',
+    },
     paddingBlockStart: dialogFullscreenSafeAreaBlockStartPadding,
     paddingBlockEnd: dialogFullscreenSafeAreaBlockEndPadding,
     paddingInlineStart: {
@@ -553,7 +555,7 @@ export function Dialog({
   const isHydrating = useIsHydrating();
   const isOpen = isOpenProp && (isInline || !isHydrating);
   // A dialog open on the server was present on page load, so it opens settled,
-  // with no entry motion; its later opens animate as usual (spec:AST-013 FR13).
+  // with no entry motion; its later opens animate as usual.
   const [settledOpen] = useSettledOpen(isOpenProp && !isInline, isOpen, false);
   const opensSettled = settledOpen && isOpen;
   // When no explicit padding prop, use theme default (--astryx-dialog-padding)

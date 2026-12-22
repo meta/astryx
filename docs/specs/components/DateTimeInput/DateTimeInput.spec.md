@@ -30,7 +30,8 @@ verified_by:
     scripts/check-knowledge.mjs,
   ]
 modules: []
-families: [family:input-fields, family:overlay-dismissal]
+families:
+  [family:input-fields, family:overlay-dismissal, family:input-fields/FR10]
 design_specs: []
 architecture:
   [
@@ -50,6 +51,11 @@ system_specs:
     spec:AST-111,
     spec:AST-117,
     spec:AST-118,
+    spec:AST-085/FR1,
+    spec:AST-086/FR8,
+    spec:AST-043/FR1,
+    spec:AST-043/FR3,
+    spec:AST-043/FR2,
   ]
 ---
 

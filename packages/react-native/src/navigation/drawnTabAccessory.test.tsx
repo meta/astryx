@@ -107,7 +107,7 @@ describe('drawn tabs: the bottom accessory', () => {
     });
   }
 
-  it('the surface paints on iOS (glass capsule, 48 tall) and on Android (Material 3 surface card)', () => {
+  it('the surface paints on iOS (glass capsule, at least 48 tall) and on Android (Material 3 surface card, at least 56)', () => {
     for (const os of ['ios', 'android'] as const) {
       withOS(os, () => {
         const tree = mount(tabs({}));
@@ -118,11 +118,11 @@ describe('drawn tabs: the bottom accessory', () => {
         ) as Record<string, unknown>;
         expect(style.paddingHorizontal).toBe(0);
         if (os === 'android') {
-          expect(style.height).toBe(56);
+          expect(style.minHeight).toBe(56);
           expect(style.backgroundColor).toBeDefined();
           expect(style.borderRadius).toBeGreaterThan(0);
         } else {
-          expect(style.height).toBe(48);
+          expect(style.minHeight).toBe(48);
         }
         act(() => tree.unmount());
       });

@@ -28,6 +28,7 @@ design_specs: []
 architecture:
   [
     architecture:component-theming-surface,
+    architecture:interaction-modality/INV1,
     architecture:layer-runtime,
     architecture:public-component-api,
   ]
@@ -36,12 +37,25 @@ system_specs:
   [
     spec:AST-001,
     spec:AST-011/DEC-1,
+    spec:AST-011/FR4,
     spec:AST-055,
     spec:AST-056,
+    spec:AST-056/AR1,
     spec:AST-058,
+    spec:AST-058/AR2,
+    spec:AST-058/DEC-5,
+    spec:AST-058/FR2,
+    spec:AST-058/FR4,
+    spec:AST-058/FR5,
     spec:AST-079/DEC-1,
     spec:AST-085,
+    spec:AST-085/FR1,
+    spec:AST-085/FR2,
+    spec:AST-085/FR3,
     spec:AST-086,
+    spec:AST-086/FR8,
+    spec:AST-086/FR9,
+    spec:AST-086/FR13,
     spec:AST-102,
   ]
 ---

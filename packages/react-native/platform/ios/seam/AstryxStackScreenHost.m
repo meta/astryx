@@ -85,7 +85,7 @@ NS_ASSUME_NONNULL_BEGIN
 @end
 
 @implementation AstryxStackScreenSeamHeaderSearchBarOptions
-- (instancetype)initWithEnabled:(BOOL)enabled placement:(AstryxStackScreenSeamHeaderSearchBarOptionsPlacement)placement integratedAsButton:(BOOL)integratedAsButton placeholder:(NSString * _Nullable)placeholder autoCapitalize:(AstryxStackScreenSeamHeaderSearchBarOptionsAutoCapitalize)autoCapitalize hidesWhenScrolling:(BOOL)hidesWhenScrolling obscuresBackground:(BOOL)obscuresBackground text:(NSString * _Nullable)text cancelButtonText:(NSString * _Nullable)cancelButtonText autoFocus:(BOOL)autoFocus scopeTitles:(NSArray<NSString *> *)scopeTitles selectedScopeIndex:(int32_t)selectedScopeIndex textRevision:(int32_t)textRevision
+- (instancetype)initWithEnabled:(BOOL)enabled placement:(AstryxStackScreenSeamHeaderSearchBarOptionsPlacement)placement integratedAsButton:(BOOL)integratedAsButton placeholder:(NSString * _Nullable)placeholder autoCapitalize:(AstryxStackScreenSeamHeaderSearchBarOptionsAutoCapitalize)autoCapitalize hidesWhenScrolling:(BOOL)hidesWhenScrolling obscuresBackground:(BOOL)obscuresBackground text:(NSString * _Nullable)text cancelButtonText:(NSString * _Nullable)cancelButtonText autoFocus:(BOOL)autoFocus scopeTitles:(NSArray<NSString *> *)scopeTitles selectedScopeIndex:(int32_t)selectedScopeIndex textRevision:(int32_t)textRevision textColor:(AstryxSeamOptionalColor)textColor placeholderColor:(AstryxSeamOptionalColor)placeholderColor tintColor:(AstryxSeamOptionalColor)tintColor fieldColor:(AstryxSeamOptionalColor)fieldColor
 {
   if ((self = [super init])) {
     _enabled = enabled;
@@ -101,6 +101,10 @@ NS_ASSUME_NONNULL_BEGIN
     _scopeTitles = [scopeTitles copy];
     _selectedScopeIndex = selectedScopeIndex;
     _textRevision = textRevision;
+    _textColor = textColor;
+    _placeholderColor = placeholderColor;
+    _tintColor = tintColor;
+    _fieldColor = fieldColor;
   }
   return self;
 }

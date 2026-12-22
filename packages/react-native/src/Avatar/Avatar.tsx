@@ -23,6 +23,7 @@ import {composeLabel, useTargetAudit} from '../internal/a11y';
 import {baseTargetProps} from '../internal/base';
 import {usePosition} from '../internal/composition';
 import {isAcceptedHref} from '../internal/href';
+import {screenReaderElementProps} from '../internal/screenReaderElement';
 import {ItemLineMarkContext} from '../internal/itemLineMark';
 import {useOpenURL} from '../internal/link';
 import {useTooltipTrigger} from '../internal/tooltip';
@@ -223,7 +224,7 @@ export function Avatar({
       <View
         {...(label
           ? {
-              accessible: true,
+              ...screenReaderElementProps(),
               accessibilityRole: 'image' as const,
               accessibilityLabel: label,
             }

@@ -36,6 +36,7 @@ system_specs:
     spec:AST-017/FR26,
     spec:AST-017/FR28,
     spec:AST-017/FR29,
+    spec:AST-013/FR13,
   ]
 ---
 

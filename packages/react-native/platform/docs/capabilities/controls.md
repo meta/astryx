@@ -2,12 +2,12 @@
 
 Lab code: not Astryx native support or device qualification.
 
-The native button, text field and date pickers behind the library's presentation seam, and the swipe row, drag snap and zoom pager. Part of `@astryxdesign/react-native` (native capabilities opted in per app).
+The native button, text field and date pickers behind the library's presentation seam, and the swipe row, drag snap and zoom pager. Part of core in `@astryxdesign/react-native`: linked in every app.
 
 ## Use
 
-- JavaScript: `import … from '@astryxdesign/react-native/controls'` (its types are also on the root entry). Every capability's JavaScript ships; without the native code its objects and views answer `not-linked`.
-- Opt the native code in — Expo: list `"controls"` in the config plugin's `capabilities`; without Expo: `astryx_capabilities(%w[controls])` in the Podfile (subspec `AstryxPlatform/Controls`; with React Native's Swift Package Manager integration, product `AstryxPlatform-Controls` through `platform/plugin/swiftpm.js`) and `controls` in `astryxCapabilities` (android/gradle.properties).
+- JavaScript: `import … from '@astryxdesign/react-native/controls'` (its types are also on the root entry). A native binary built before the package linked controls with core answers `not-linked` until the app's native code is rebuilt.
+- Native code: linked with core in every app, with nothing to opt in — on iOS inside `AstryxPlatform/Core` (Swift Package Manager: the `AstryxPlatform` product), on Android in the platform module's always-built sources.
 - Native sources: `ios/controls/`, `android/src/controls/`; specs: `src/specs/controls/`; host declarations: `declarations/controls.json`. Privacy manifest: its native code calls no required-reason API, so the capability ships no `PrivacyInfo.xcprivacy` and its declaration's `ios.privacy.accessedApiTypes` is `[]` (README "Privacy manifest"; `npm run platform:check:privacy` holds it to the sources).
 - Motion on iOS: the swipe row's, drag snap's and zoom pager's settles run on a `CADisplayLink` under the platform's frame-rate policy (`ios/AstryxDisplayLinkPolicy.h`: up to 120 Hz on a ProMotion display, 60 under Low Power Mode; the core README's "Frame rate of platform-driven motion").
 

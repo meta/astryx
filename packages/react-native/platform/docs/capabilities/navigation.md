@@ -4,8 +4,7 @@ The native hosts the Astryx router's navigators render through: a stack on iOS (
 a UINavigationController with the system navigation bar and back gestures) and tabs on iOS
 (`AstryxTabsHost`/`AstryxTabScreen`/`AstryxTabAccessory`, a UITabBarController with the system tab bar); on Android the
 same components over a FragmentManager back stack with a Material 3 app bar (the stack) and a Material 3 navigation bar
-or rail (the tabs) — docs/navigation/android-status.md at the repository root has their status and evidence. Part of `@astryxdesign/react-native`'s platform layer (one package, native capabilities opted
-in per app).
+or rail (the tabs) — docs/navigation/android-status.md at the repository root has their status and evidence. Part of core in `@astryxdesign/react-native`'s platform layer: linked in every app.
 
 ## Use
 
@@ -13,9 +12,9 @@ in per app).
   app import; the `./navigation` subpath is the library's router itself. `isStackHostAvailable()` is true only when both stack views are registered;
   `stackHostViews()` returns them (or null); `isTabsHostAvailable()`/`tabsHostViews()` the same for the tabs host. Names and the capability hint are on `/host`; the test seam
   (`setNavigationHostViewsForTesting`) on `/testing`.
-- Opt the native code in — Expo: list `"navigation"` in the config plugin's `capabilities`; without Expo:
-  `astryx_capabilities(%w[navigation])` in the Podfile (subspec `AstryxPlatform/Navigation`; with React Native's Swift Package Manager integration, product `AstryxPlatform-Navigation` through `platform/plugin/swiftpm.js`) and `navigation`
-  in `astryxCapabilities` (android/gradle.properties; Android registers the stack and tabs hosts, see below).
+- Native code: linked with core in every app, with nothing to opt in — on iOS inside `AstryxPlatform/Core` (Swift
+  Package Manager: the `AstryxPlatform` product), on Android in the platform module's always-built sources (Android
+  registers the stack and tabs hosts, see below).
 - Native sources: `ios/navigation/`, `android/src/navigation/`; specs: `src/specs/navigation/`; host declarations:
   `declarations/navigation.json`. Privacy manifest: its native code calls no required-reason API, so the capability ships no `PrivacyInfo.xcprivacy` and its declaration's `ios.privacy.accessedApiTypes` is `[]` (README "Privacy manifest"; `npm run platform:check:privacy` holds it to the sources).
 

@@ -29,6 +29,10 @@ import {
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {inputRowSizeStyles} from '../Field/inputStyles.stylex';
+import {
+  fieldBoxProps,
+  fieldEditorProps,
+} from '../privateAttributes/focusOwner.stylex';
 import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
 import {
   isExistingISODate,
@@ -615,8 +619,8 @@ export function DateRangeInput({
   const isBusy = isLoading || optimisticValue !== value;
   const isEffectivelyDisabled = isDisabled || isBusy;
 
-  // A disabled or busy field never renders native `disabled` (spec:AST-085
-  // FR1): its buttons stay focusable via aria-disabled, and activation is
+  // A disabled or busy field never renders native `disabled`: its buttons
+  // stay focusable via aria-disabled, and activation is
   // blocked by the isEffectivelyDisabled guard in handleToggle. The
   // disabled-reason tooltip's listeners attach to the trigger container. Only
   // the persistent isDisabled state (not the transient busy state) surfaces a
@@ -831,8 +835,7 @@ export function DateRangeInput({
   );
 
   const triggerRef = useRef<HTMLButtonElement>(null);
-  // The busy Spinner is decorative; this control announces its busy start
-  // (spec:AST-086 FR8).
+  // The busy Spinner is decorative; this control announces its busy start.
   useBusyAnnouncement(isBusy, t('@astryx.spinner.loading'), triggerRef);
   const triggerButtonRef = useMergedRefs<HTMLButtonElement>(triggerRef, ref);
 
@@ -880,6 +883,7 @@ export function DateRangeInput({
       labelTooltip={labelTooltip}
       width={width}>
       <div
+        {...fieldBoxProps}
         ref={el => {
           fieldRef.current = el;
           popover.triggerRef(el);
@@ -941,12 +945,13 @@ export function DateRangeInput({
           />
         </button>
         <button
+          {...fieldEditorProps}
           {...controlProps}
           ref={triggerButtonRef}
           id={id}
           type="button"
           // The browser still dispatches a click on an aria-disabled button,
-          // so a caller's onClick is skipped too (spec:AST-085 FR2).
+          // so a caller's onClick is skipped too.
           onClick={
             isEffectivelyDisabled
               ? undefined

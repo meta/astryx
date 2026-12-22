@@ -29,10 +29,11 @@ import {
   radiusVars,
   typeScaleVars,
 } from '../theme/tokens.stylex';
-// TODO(#264): Lazy-load usePopover so the popover/layer bundle is not
-// eagerly imported when `menu` is not provided. See Text for an example
-// of lazy loading layer resources.
+// TODO: Lazy-load usePopover so the popover/layer bundle is not eagerly
+// imported when `menu` is not provided. See Text for an example of lazy loading
+// layer resources.
 import {usePopoverInternal} from '../Popover/usePopover';
+import {holdMenuTouchOutside} from '../Layer/inputHold';
 import {Link} from '../Link';
 import {Icon} from '../Icon';
 import {Tooltip} from '../Tooltip';
@@ -42,6 +43,7 @@ import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
 import {usePressFeedback} from '../hooks/usePressFeedback';
 import {useSideNavCollapse} from './SideNavCollapseContext';
 import {useLinkComponent} from '../Link/useLinkComponent';
+import {InteractiveHostContext} from '../internal/interactiveHost';
 import {Text} from '../Text/Text';
 import type {LinkComponentType} from '../Link/types';
 import {mergeProps} from '../utils';
@@ -486,6 +488,7 @@ export function SideNavHeading({
   const popover = usePopoverInternal({
     // The menu, not the layer, owns what a touch outside that pans does.
     ownsOutsidePan: true,
+    touchOutsideHold: holdMenuTouchOutside,
     dialogLabel: t('@astryx.sideNav.heading.dialogLabel'),
     // The popup exposes its own role="menu" semantics; a role="dialog"
     // aria-modal wrapper would announce "dialog, Navigation menu" around a
@@ -516,9 +519,8 @@ export function SideNavHeading({
   });
 
   // A press that slides across the menu's items acts on the item it lifts on,
-  // the highlight following the pointer (`family:action-groups` FR1-FR3,
-  // FR5); a mouse released outside closes it. Only the role="menu" region is
-  // tracked, not the heading button above it.
+  // the highlight following the pointer; a mouse released outside closes it.
+  // Only the role="menu" region is tracked, not the heading button above it.
   const headingMenuRef = useRef<HTMLDivElement>(null);
   const headingMenuPress = useMenuPress({
     menuRef: headingMenuRef,
@@ -607,13 +609,17 @@ export function SideNavHeading({
   );
 
   // In collapsed mode: hide if no icon, show icon-only if has icon. Icon
-  // presence follows `isRenderable` (`architecture:react-component-runtime`
-  // INV16), so `0` is an icon like any other content.
+  // presence follows `isRenderable`, so `0` is an icon like any other content.
   if (isCollapsed && !isRenderable(icon)) {
     return null;
   }
   if (isCollapsed) {
     const collapsedIcon = <span {...stylex.props(styles.icon)}>{icon}</span>;
+    const collapsedIconInControl = (
+      <InteractiveHostContext value={true}>
+        {collapsedIcon}
+      </InteractiveHostContext>
+    );
 
     let collapsedElement: ReactNode;
 
@@ -640,7 +646,7 @@ export function SideNavHeading({
             className,
             style,
           )}>
-          {collapsedIcon}
+          {collapsedIconInControl}
         </LinkComponent>
       );
     } else if (menu) {
@@ -673,7 +679,7 @@ export function SideNavHeading({
               className,
               style,
             )}>
-            {collapsedIcon}
+            {collapsedIconInControl}
           </button>
           {popover.render(
             <div
@@ -685,36 +691,39 @@ export function SideNavHeading({
                 {...focusOutlineProps.focusVisible(styles.popoverHeading)}
                 // A close affordance, not the trigger: dismiss only.
                 onClick={closeMenu}>
-                {isRenderable(icon) && (
-                  <span {...stylex.props(styles.icon)}>{icon}</span>
-                )}
-                <span {...stylex.props(styles.textContainer)}>
-                  {superheading && (
-                    <span {...stylex.props(styles.superheading)}>
-                      {superheading}
-                    </span>
+                <InteractiveHostContext value={true}>
+                  {isRenderable(icon) && (
+                    <span {...stylex.props(styles.icon)}>{icon}</span>
                   )}
-                  <span {...stylex.props(styles.headingRow)}>
-                    <span
-                      {...stylex.props(
-                        styles.heading,
-                        !!(superheading || subheading) && styles.headingCompact,
-                      )}>
-                      {heading}
+                  <span {...stylex.props(styles.textContainer)}>
+                    {superheading && (
+                      <span {...stylex.props(styles.superheading)}>
+                        {superheading}
+                      </span>
+                    )}
+                    <span {...stylex.props(styles.headingRow)}>
+                      <span
+                        {...stylex.props(
+                          styles.heading,
+                          !!(superheading || subheading) &&
+                            styles.headingCompact,
+                        )}>
+                        {heading}
+                      </span>
+                      <Icon
+                        icon="chevronDown"
+                        size="sm"
+                        color="secondary"
+                        xstyle={styles.popoverChevron}
+                      />
                     </span>
-                    <Icon
-                      icon="chevronDown"
-                      size="sm"
-                      color="secondary"
-                      xstyle={styles.popoverChevron}
-                    />
+                    {subheading && (
+                      <span {...stylex.props(styles.subheading)}>
+                        {subheading}
+                      </span>
+                    )}
                   </span>
-                  {subheading && (
-                    <span {...stylex.props(styles.subheading)}>
-                      {subheading}
-                    </span>
-                  )}
-                </span>
+                </InteractiveHostContext>
               </button>
               {/* The menu role is scoped to the actual menu items so the
                   heading button above stays a valid sibling, not an invalid
@@ -823,7 +832,9 @@ export function SideNavHeading({
                 styles.heading,
                 styles.headingLink,
               )}>
-              {heading}
+              <InteractiveHostContext value={true}>
+                {heading}
+              </InteractiveHostContext>
             </LinkComponent>
           ) : (
             <span
@@ -871,16 +882,20 @@ export function SideNavHeading({
           closeMenu();
         }
       }}>
-      {isRenderable(icon) && <span {...stylex.props(styles.icon)}>{icon}</span>}
-      {renderTextContent(
-        <Icon
-          icon="chevronDown"
-          size="sm"
-          color="secondary"
-          xstyle={styles.popoverChevron}
-        />,
-        {linksLines: false},
-      )}
+      <InteractiveHostContext value={true}>
+        {isRenderable(icon) && (
+          <span {...stylex.props(styles.icon)}>{icon}</span>
+        )}
+        {renderTextContent(
+          <Icon
+            icon="chevronDown"
+            size="sm"
+            color="secondary"
+            xstyle={styles.popoverChevron}
+          />,
+          {linksLines: false},
+        )}
+      </InteractiveHostContext>
     </button>
   );
 
@@ -906,10 +921,12 @@ export function SideNavHeading({
             styles.menuTrigger,
           )}
           {...(props as React.AnchorHTMLAttributes<HTMLAnchorElement>)}>
-          {isRenderable(icon) && (
-            <span {...stylex.props(styles.icon)}>{icon}</span>
-          )}
-          {renderTextContent()}
+          <InteractiveHostContext value={true}>
+            {isRenderable(icon) && (
+              <span {...stylex.props(styles.icon)}>{icon}</span>
+            )}
+            {renderTextContent()}
+          </InteractiveHostContext>
         </LinkComponent>
         {headerEndContentElement}
       </div>
@@ -934,12 +951,14 @@ export function SideNavHeading({
           style,
         )}
         {...(props as React.AnchorHTMLAttributes<HTMLAnchorElement>)}>
-        {isRenderable(icon) && (
-          <span {...stylex.props(styles.icon)}>{icon}</span>
-        )}
-        {renderTextContent()}
-        {headerEndContentElement}
-        {chevronElement}
+        <InteractiveHostContext value={true}>
+          {isRenderable(icon) && (
+            <span {...stylex.props(styles.icon)}>{icon}</span>
+          )}
+          {renderTextContent()}
+          {headerEndContentElement}
+          {chevronElement}
+        </InteractiveHostContext>
       </LinkComponent>
     );
   }
@@ -1048,7 +1067,9 @@ export function SideNavHeading({
                 href={headingHref}
                 aria-label={heading}
                 {...focusOutlineProps.focusVisible(styles.icon)}>
-                {icon}
+                <InteractiveHostContext value={true}>
+                  {icon}
+                </InteractiveHostContext>
               </LinkComponent>
             ) : (
               <span {...stylex.props(styles.icon)}>{icon}</span>
@@ -1137,7 +1158,9 @@ export function SideNavHeading({
               href={headingHref}
               aria-label={heading}
               {...focusOutlineProps.focusVisible(styles.icon)}>
-              {icon}
+              <InteractiveHostContext value={true}>
+                {icon}
+              </InteractiveHostContext>
             </LinkComponent>
           ) : (
             <span {...stylex.props(styles.icon)}>{icon}</span>

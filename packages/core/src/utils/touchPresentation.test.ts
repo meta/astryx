@@ -37,6 +37,7 @@ import {
   IOS_TOUCH_STYLE_KEYS,
   TOUCH_QUERY,
   readTouchPresentation,
+  useCompactDefinition,
   useTouchPresentation,
 } from './touchPresentation';
 import {touchKeys} from './touchPresentation.stylex';
@@ -484,6 +485,32 @@ describe('touch presentation', () => {
     expect(themed.result.current).toBe('bottom-sheet');
     const touch = renderHook(() => useTouchPresentation(), {wrapper});
     expect(touch.result.current.isCompact).toBe(true);
+  });
+
+  /** A theme whose md point is 1000, around what renders under it. */
+  const wideMdWrapper = ({children}: {children: ReactNode}) =>
+    createElement(
+      Theme,
+      {
+        theme: defineTheme({
+          name: 'wide-md-compact-definition',
+          adaptations: {widthBreakpoints: {md: 1000, lg: 1100}},
+        }),
+      } as ComponentProps<typeof Theme>,
+      children,
+    );
+
+  it('gives the default compact definition, reading no theme, when not enabled', () => {
+    const {result} = renderHook(() => useCompactDefinition(false), {
+      wrapper: wideMdWrapper,
+    });
+    expect(result.current).toBe(DEFAULT_COMPACT_DEFINITION);
+    // Enabled, the same theme moves the definition.
+    const enabled = renderHook(() => useCompactDefinition(true), {
+      wrapper: wideMdWrapper,
+    });
+    expect(enabled.result.current).not.toBe(DEFAULT_COMPACT_DEFINITION);
+    expect(enabled.result.current.query).toContain('1000');
   });
 
   it('is the query the adaptive popover-or-sheet presentation reads', () => {

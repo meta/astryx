@@ -7,6 +7,9 @@
 // pill with the accessory circle beside it) or system (spanning the width); badges; `minimize` with the screen's scroll
 // (iOS 26's tabBarMinimizeBehavior, drawn: the pill shrinks to the selected tab and the bottom accessory moves inline;
 // Android hides the bar on scroll); a `bottomAccessory` (iOS 26's UITabAccessory). Core TabList's vocabulary names the parts (a tab list, tabs, the selected one).
+// Android: in a tab navigator, the bar and its docked accessory hide while a docked on-screen keyboard is up.
+// They leave touch, the accessibility tree and keyboard focus. The tab screens' bottom inset drops them.
+// They come back as the keyboard hides. A hardware or floating keyboard keeps the bar.
 // web-only, not offered here: TabBarItem panelId (no panel element to point at on a phone screen), aria-label and
 //   aria-labelledby (label names the tab list), TabBarMoreList (the More list is the app's screen)
 // diverges from upstream: onLongPress, layout, minimize, accessory (an IconButton),
@@ -161,8 +164,12 @@ export interface TabBarCoreProps extends AstryxSharedBaseProps {
   bottomAccessory?: React.ReactNode;
   /**
    * Minimize with the screen's scroll (`useChromeScroll`), `onScrollDown`: iOS shrinks the pill to the selected tab (a press on it
-   * expands the bar), the bottom accessory moving inline; Android slides the bar away (back on the way up). Never while a
-   * screen reader runs. Default `never`.
+   * expands the bar), the bottom accessory moving inline; Android slides the bar away (back on the way up), and a scroll
+   * that comes to rest with the bar part-way (one that is not a drag, such as a focus reveal, or a drag let go mid-travel)
+   * settles it shown or away, following the last movement. Rest is read from the touch, drag and momentum handlers in
+   * the scroll source's `scrollProps` (or `boundsProps`): a finger held still for more than a second mid-drag settles
+   * the bar once, and on a scroll view without the handlers a finger held still for 120 ms does. Never while a screen
+   * reader runs. Default `never`.
    */
   minimize?: TabBarMinimize;
   /** The scroll source to follow. Default: the screen's (`useChromeScroll()`: the nearest ChromeScrollProvider's). */

@@ -81,7 +81,7 @@ const styles = stylex.create({
     borderRadius: radiusVars['--radius-element'],
     fontSize: typeScaleVars['--text-label-size'],
     lineHeight: typeScaleVars['--text-label-leading'],
-    fontWeight: fontWeightVars['--font-weight-medium'],
+    fontWeight: fontWeightVars['--font-weight-normal'],
     color: colorVars['--color-text-secondary'],
     textDecoration: 'none',
     cursor: {
@@ -127,9 +127,8 @@ const styles = stylex.create({
     transform: 'rotate(180deg)',
   },
   // Animation styles applied to the layer's popover element. Under
-  // `prefers-reduced-motion: reduce` the panel never rises (design:reduced-motion
-  // DR1): it cross-fades on every pointer, 200 ms on easeInOut whatever the
-  // theme's duration (DR2, DR3, DR4).
+  // `prefers-reduced-motion: reduce` the panel never rises: on every pointer
+  // it cross-fades, 200 ms on easeInOut whatever the theme's duration.
   panelAnimation: {
     opacity: {
       default: 0,
