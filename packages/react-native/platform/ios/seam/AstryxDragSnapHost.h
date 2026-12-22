@@ -102,7 +102,7 @@ NS_INLINE AstryxDragSnapSeamDragAxis AstryxDragSnapSeamDragAxisFromWire(NSString
 - (void)onDragFrame:(double)x y:(double)y progress:(double)progress;
 - (void)onDragStateChange:(NSString *)state axis:(NSString *)axis;
 - (void)onDragSnap:(int32_t)index chosen:(BOOL)chosen;
-- (void)onDragDismiss:(NSString *)axis direction:(int32_t)direction;
+- (void)onDragDismiss:(NSString *)axis direction:(int32_t)direction velocity:(double)velocity;
 - (void)onDragDismissAttempt;
 - (void)onDragThreshold:(int32_t)target axis:(NSString *)axis;
 @end

@@ -964,8 +964,8 @@
         "ios": 1
       },
       "spec": "platform/src/specs/controls/AstryxDragSnapNativeComponent.ts",
-      "specHash": "sha256:853a8561a20bde3111711d1b6c886dafe6b356c0fa6276065d6e495f131cdeb9",
-      "typesHash": "sha256:02cea5f3dc6966db20837ced66ac1760ab283ac832b04a8afc2cd95675aa7263"
+      "specHash": "sha256:0498c8d1900ef4589a6f5dd31db370c1d5b07f5d14b01d2a1914ea59d2abb2f5",
+      "typesHash": "sha256:d1a58d24ff764d4d490159fbf0a0fe940a78702df5d5f00ed19fcbe31d7ddd17"
     },
     "view:AstryxDropZone": {
       "capability": "core",
