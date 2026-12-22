@@ -125,6 +125,16 @@ export function changedFolderMembers(sources, repoRoot = process.cwd()) {
   return members;
 }
 
+/**
+ * Folders whose parts have no stories of their own: each part renders only
+ * inside the named component's stories, so a change to a part audits those.
+ */
+export const PART_HOSTS = Object.freeze({
+  'lab/Radial': 'lab/RadialChart',
+  'lab/Sankey': 'lab/SankeyChart',
+  'lab/ThreeD': 'lab/ThreeDChart',
+});
+
 export function resolvePrA11yComponents(
   analysis,
   repoRoot = process.cwd(),
@@ -169,14 +179,23 @@ export function resolvePrA11yComponents(
   )) {
     routes ??= readPrA11yRoutes(repoRoot);
     const umbrella = `${packageName}/${directory}`;
-    if (componentRoutesForFilters(routes, [owner]).length > 0) {
+    const routed = filter =>
+      componentRoutesForFilters(routes, [filter]).length > 0;
+    if (routed(owner)) {
       owners.add(owner);
-    } else if (componentRoutesForFilters(routes, [umbrella]).length > 0) {
+      continue;
+    }
+    if (routed(umbrella)) {
       // Some grouped exports are exercised only by their family's stories.
       owners.add(umbrella);
-    } else {
-      throw new Error(`No scoped Storybook route for ${owner} or ${umbrella}`);
+      continue;
     }
+    const host = PART_HOSTS[umbrella];
+    if (host && routed(host)) {
+      owners.add(host);
+      continue;
+    }
+    throw new Error(`No scoped Storybook route for ${owner} or ${umbrella}`);
   }
   return [...owners].sort();
 }

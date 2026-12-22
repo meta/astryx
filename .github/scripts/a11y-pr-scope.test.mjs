@@ -181,8 +181,61 @@ describe('fast PR accessibility scope', () => {
     ]);
     expect(() =>
       resolvePrA11yComponents(source, process.cwd(), routes.slice(1)),
-    ).toThrow('No scoped Storybook route for core/NavHeadingMenu or core/NavMenu');
+    ).toThrow(
+      'No scoped Storybook route for core/NavHeadingMenu or core/NavMenu',
+    );
   });
+
+  it.each([
+    [
+      'lab/Sankey',
+      'lab-sankeychart--default',
+      'Lab/SankeyChart',
+      'lab/SankeyChart',
+    ],
+    [
+      'lab/Radial',
+      'lab-radialchart--default',
+      'Lab/RadialChart',
+      'lab/RadialChart',
+    ],
+    [
+      'lab/ThreeD',
+      'lab-threedchart--default',
+      'Lab/ThreeDChart',
+      'lab/ThreeDChart',
+    ],
+  ])(
+    'routes the parts of %s through the chart stories that render them',
+    (source, storyId, title, chart) => {
+      const routes = buildStoryComponentRoutes({
+        stories: [
+          {id: storyId, title},
+          {id: 'core-button--default', title: 'Core/Button'},
+        ],
+        publicComponentsByPackage: {
+          lab: [chart.split('/')[1]],
+          core: ['Button'],
+        },
+      });
+      const result = resolvePrA11yComponents(
+        analysis({unresolvedComponentSources: [source]}),
+        process.cwd(),
+        routes,
+      );
+      expect(result).toEqual([chart]);
+      expect(storyIdsForComponentFilters(routes, result)).toEqual([storyId]);
+      // Red arm: with no route for the chart either, the scope still fails
+      // closed instead of auditing nothing.
+      expect(() =>
+        resolvePrA11yComponents(
+          analysis({unresolvedComponentSources: [source]}),
+          process.cwd(),
+          routes.filter(route => route.id !== storyId),
+        ),
+      ).toThrow('No scoped Storybook route');
+    },
+  );
 
   it.each([
     {modifiedComponentOwners: []},
