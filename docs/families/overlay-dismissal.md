@@ -429,8 +429,9 @@ focus to the page's search, takes the person out of the surface they are using
 and opens something they cannot see. The family already sends Escape, platform
 close requests, and outside presses to the topmost member (FR2, FR3, FR11), so
 shortcuts registered through `useHotkeys` follow the same topmost rule (FR12),
-with no new prop. Tooltip and HoverCard do not hold page shortcuts, because a
-person reads them while still working in the page.
+with no new prop. A Tooltip, and a HoverCard shown by hover or by focus on its
+trigger, hold no page shortcut other than an Escape the stack routes to them,
+because a person reads them while still working in the page.
 
 Rejected: standing down only while a modal member is open, which lets an open
 menu or popover pass `mod+k` to the page behind it. Rejected: a per-shortcut
