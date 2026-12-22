@@ -23,7 +23,11 @@ modules: []
 families: []
 design_specs: []
 architecture:
-  [architecture:component-theming-surface, architecture:public-component-api]
+  [
+    architecture:component-theming-surface,
+    architecture:public-component-api,
+    architecture:theme-tokens/INV11,
+  ]
 contributing: []
 system_specs: []
 ---

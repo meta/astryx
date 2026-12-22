@@ -69,6 +69,23 @@ describe('integration authoring CLI', () => {
     expect(receipt.data.files).toEqual(plan.data.files);
   });
 
+  it('says in text that it declared a root it wrote, and that a dry run would declare it', async () => {
+    const planned = await runCli(
+      ['integration', 'add', 'theme', 'ocean', '--dry-run'],
+      tmpDir,
+    );
+    expect(planned.status).toBe(0);
+    expect(planned.stdout).toContain(
+      'Declare theme root ./themes in astryx.integration.mjs.',
+    );
+
+    const written = await runCli(['integration', 'add', 'theme', 'ocean'], tmpDir);
+    expect(written.status).toBe(0);
+    expect(written.stdout).toContain(
+      'Declared theme root ./themes in astryx.integration.mjs.',
+    );
+  });
+
   it('makes generated contributions visible without publishing or a config', async () => {
     for (const args of [
       ['component', 'AcmeWidget'],
@@ -335,7 +352,27 @@ describe('integration authoring CLI', () => {
     expect(result.status).not.toBe(0);
     expect(parseEnvelope(result.stdout)).toMatchObject({
       code: 'ERR_INVALID_ARGUMENT',
-      error: 'Option "to" does not apply to integration kind "component".',
+      error: 'Option "--to" does not apply to integration kind "component".',
+    });
+  });
+
+  it('names --type when refusing it on another kind', async () => {
+    const result = await runCli(
+      [
+        'integration',
+        'add',
+        'component',
+        'AcmeWidget',
+        '--type',
+        'page',
+        '--json',
+      ],
+      tmpDir,
+    );
+    expect(result.status).not.toBe(0);
+    expect(parseEnvelope(result.stdout)).toMatchObject({
+      code: 'ERR_INVALID_ARGUMENT',
+      error: 'Option "--type" does not apply to integration kind "component".',
     });
   });
 });

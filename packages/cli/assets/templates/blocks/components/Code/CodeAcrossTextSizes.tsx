@@ -11,16 +11,16 @@ export default function CodeAcrossTextSizes() {
   return (
     <VStack gap={3}>
       <Heading level={3}>
-        Heading with <Code>inline code</Code>
+        Heading with <Code size="inherit">inline code</Code>
       </Heading>
       <Text type="body">
-        Body text with <Code>inline code</Code>
+        Body text with <Code size="inherit">inline code</Code>
       </Text>
       <Text type="supporting">
-        Supporting text with <Code>inline code</Code>
+        Supporting text with <Code size="inherit">inline code</Code>
       </Text>
       <Text type="label">
-        Label text with <Code>inline code</Code>
+        Label text with <Code size="inherit">inline code</Code>
       </Text>
     </VStack>
   );

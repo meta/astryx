@@ -185,8 +185,9 @@ export function estimateSeconds(
 }
 
 /**
- * Reads a spec's test count from the repository at `source`'s HEAD. A spec
- * that cannot be read stops the leg: one leg guessing while another reads
+ * Reads a spec's test count from the checkout at `source`. The scope checkout
+ * holds every interaction spec, so a read never fetches over the network. A
+ * spec that cannot be read stops the leg: one leg guessing while another reads
  * would count different legs and leave a share of the proofs to no leg.
  */
 export function testsReader(source) {
@@ -194,13 +195,10 @@ export function testsReader(source) {
     if (!source) return 0;
     let text;
     try {
-      text = execFileSync('git', ['-C', source, 'show', `HEAD:${file}`], {
-        encoding: 'utf8',
-        stdio: ['ignore', 'pipe', 'pipe'],
-      });
+      text = fs.readFileSync(path.join(source, file), 'utf8');
     } catch (error) {
       throw new Error(
-        `cannot read ${file} from ${source} to count its tests: ${String(error.stderr ?? error.message).trim()}`,
+        `cannot read ${file} from ${source} to count its tests: ${error.message}`,
       );
     }
     return countTests(text);
@@ -685,7 +683,7 @@ function legs(args) {
   };
   if (!key || !Number.isInteger(leg) || leg < 1)
     throw new Error(
-      'usage: legs --key <times key> --leg <i> --listed <file> [--source <git dir>] [--tests-out <file>] --setup-seconds <s> --max-seconds <s> --max-legs <n> [--fallback-key <times key>] [--durations <file>] [--changed <file>] [-- <filters...>]',
+      'usage: legs --key <times key> --leg <i> --listed <file> [--source <checkout folder>] [--tests-out <file>] --setup-seconds <s> --max-seconds <s> --max-legs <n> [--fallback-key <times key>] [--durations <file>] [--changed <file>] [-- <filters...>]',
     );
   const specs = file =>
     fs.readFileSync(file, 'utf8').split('\n').filter(isInteractionSpec);
@@ -892,7 +890,8 @@ function record(args) {
 
 if (
   process.argv[1] &&
-  path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
+  fs.existsSync(process.argv[1]) &&
+  fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
   const [command, ...args] = process.argv.slice(2);
   try {

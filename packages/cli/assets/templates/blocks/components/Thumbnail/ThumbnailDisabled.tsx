@@ -27,7 +27,7 @@ export default function ThumbnailDisabled() {
             onRemove={() => {}}
           />
           <Thumbnail
-            label="document.pdf"
+            label="scan.png"
             showRemoveOn="always"
             onRemove={() => {}}
           />
@@ -45,7 +45,7 @@ export default function ThumbnailDisabled() {
             onRemove={() => {}}
             isDisabled
           />
-          <Thumbnail label="document.pdf" onRemove={() => {}} isDisabled />
+          <Thumbnail label="scan.png" onRemove={() => {}} isDisabled />
         </Stack>
       </Stack>
     </Stack>

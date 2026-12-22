@@ -22,6 +22,14 @@ affects_consumer_docs: []
 
 # Selector empty indicator-space collapse system spec
 
+<!-- path-applicability:v1 -->
+
+```json
+{
+  "paths": ["packages/core/src/Selector/Selector.tsx"]
+}
+```
+
 ## Intent
 
 Give unselected options the width currently consumed by an empty selection-mark

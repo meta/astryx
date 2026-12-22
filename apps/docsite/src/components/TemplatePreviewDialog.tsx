@@ -167,6 +167,11 @@ const styles = stylex.create({
 
 type CopiedCommand = 'astryx' | null;
 
+/** The command the dialog shows and copies: it writes the template's page into the app. */
+export function templateCommand(slug: string): string {
+  return `npx @astryxdesign/cli template ${slug} ./src/app/${slug}`;
+}
+
 interface TemplatePreviewHeaderProps {
   item: TemplatePreviewItem;
   isFullscreen: boolean;
@@ -234,10 +239,7 @@ function TemplatePreviewFooter({
         <Text type="supporting" color="secondary" xstyle={styles.commandLabel}>
           Astryx CLI
         </Text>
-        <Code
-          xstyle={
-            styles.commandCode
-          }>{`npx @astryxdesign/cli template ${item.slug}`}</Code>
+        <Code xstyle={styles.commandCode}>{templateCommand(item.slug)}</Code>
         <Button
           variant="ghost"
           isIconOnly
@@ -386,7 +388,7 @@ export function TemplatePreviewDialog({
     return null;
   }
 
-  const astryxCommand = `npx @astryxdesign/cli template ${current.slug} ./src/app/${current.slug}`;
+  const astryxCommand = templateCommand(current.slug);
   const handleCopyCmd = useCallback(() => {
     navigator.clipboard.writeText(astryxCommand).then(() => {
       setCopiedCommand('astryx');
