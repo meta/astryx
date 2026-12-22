@@ -23,11 +23,11 @@
 // activity (AstryxDialogBack.MainWindowEscape) and in a Modal's window (AstryxDialogBack).
 //
 // Keys inside the open menu: the menu is a layer in the screen's window, so the window's focus search from its end rows
-// finds the screen under it. Up on the first row goes to the last row, and Down on the last row goes to the first. The
-// web menu's arrow keys wrap the same way, and they stay in the focused row's level. Left and Right no longer move the
-// focus out of the menu: a move out stays put, and they open or close no sub-menu level. They may enter a flyout this
-// menu opened, which carries the menu's id (MENU_LAYER_ID_PREFIX); a toast or another layer never counts. A move that
-// stays in the menu is the window's own. A held arrow repeats the same moves. The rule holds while the menu is open,
+// finds the screen under it. Up and Down stay in the focused row's level: Up on its first row goes to its last row,
+// Down on its last row to its first, as the web menu's arrow keys wrap, and a move between two rows of that level is
+// the window's own. Left and Right no longer move the focus out of the menu: a move out stays put, and they open or
+// close no sub-menu level. They may enter a flyout this menu opened, which carries the menu's id
+// (MENU_LAYER_ID_PREFIX); a toast or another layer never counts. A held arrow repeats the same moves. The rule holds while the menu is open,
 // also after the focus left the menu (a touch) and came back. Tab and Shift+Tab on a row close the whole menu, as on
 // the web: one Back press per level, so the focus goes back to the control. Unlike the web, that Tab does not also move
 // on to the next control; the next Tab does.
@@ -118,8 +118,9 @@ internal object ContextMenuKey {
     private var keptAt = NONE
 
     /**
-     * An arrow or Tab press with the focus in the open menu whose next focus lies outside it: the focus moves to the
-     * menu's other end instead (see the file comment). True when it is consumed. Runs before the window's other key
+     * An arrow or Tab press with the focus in the open menu (see the file comment): an Up or Down whose next focus lies
+     * outside the focused row's level goes to that level's other end, a Left or Right whose next focus is not in the
+     * menu stays put, and a Tab or Shift+Tab closes the menu. True when it is consumed. Runs before the window's other key
      * handling (ForwardFocusOrder's Tab order), which would otherwise move the focus out first.
      */
     fun keepInMenu(root: View, event: KeyEvent): Boolean {
