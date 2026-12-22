@@ -188,11 +188,12 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
     enabledCount = isEnabled ? enabling.count + 1 : enabling.count;
     setEnabling({isEnabled, count: enabledCount});
   }
-  // Until the layer module loads, the trigger refs change when these change,
-  // so the ref callback that attaches the trigger applies them. When it has
-  // loaded, the refs change once more and hand the trigger to the layer.
-  const recorderHoldsMouseMoves =
-    !isLayerLoaded && isEnabled && isOpen === undefined;
+  // Until the layer has the trigger, the trigger refs change when these
+  // change, so the ref callback that attaches the trigger applies them. When
+  // the layer module has loaded, the refs change once more and hand the
+  // trigger to the layer once it mounts. A trigger whose layer has not
+  // mounted keeps the recorder, which needs the window's mouse moves held.
+  const recorderHoldsMouseMoves = isEnabled && isOpen === undefined;
   // A Core component passes an interaction only to a tooltip it mounts for
   // that interaction.
   const recorderStartsLoad =
@@ -292,8 +293,9 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
       // that frame's animation frame callbacks. So until the first animation
       // frame of an intent, a scroll event can also report a scroll from
       // before the intent. Such an event drops the intent only when the
-      // trigger has moved since the intent. A focus on a trigger out of view
-      // scrolls it into view, so such a focus skips these early events.
+      // trigger has moved since the intent. An intent on a trigger out of view
+      // skips these early events, because a focus scrolls its trigger into
+      // view.
       let stopScrollWatch: (() => void) | null = null;
       let isScrollWatchArmed = false;
       let armFrame: number | null = null;
@@ -301,11 +303,18 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
       // Where the trigger is on the page, or null when it is not in view.
       const placeOf = () => {
         const rect = el.getBoundingClientRect();
-        const isAt = (x: number, y: number) =>
-          el.contains(el.ownerDocument.elementFromPoint(x, y));
-        return isAt(rect.left + 1, rect.top + 1) &&
-          isAt(rect.right - 1, rect.bottom - 1)
-          ? `${rect.x} ${rect.y} ${view?.scrollX} ${view?.scrollY}`
+        return view != null &&
+          rect.top >= 0 &&
+          rect.left >= 0 &&
+          rect.bottom <= view.innerHeight &&
+          rect.right <= view.innerWidth &&
+          el.contains(
+            el.ownerDocument.elementFromPoint(
+              rect.left + rect.width / 2,
+              rect.top + rect.height / 2,
+            ),
+          )
+          ? `${rect.x} ${rect.y} ${view.scrollX} ${view.scrollY}`
           : null;
       };
       const onScroll = () => {

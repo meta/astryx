@@ -314,6 +314,28 @@ describe('useTooltip — first load', () => {
     expect(openTooltip()).toBeNull();
   });
 
+  it('drops a held keyboard focus on a rounded trigger when the page scrolls in the frame of the focus', async () => {
+    // A rounded corner is outside the trigger's hit area: the points at its
+    // corners hit the element behind it, and only its centre hits it.
+    rtl.render(<Harness />);
+    const button = trigger();
+    const parent = button.parentElement as HTMLElement;
+    markFocusVisible(button);
+    vi.spyOn(button, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(10, 10, 80, 24),
+    );
+    vi.mocked(document.elementFromPoint).mockImplementation((x, y) =>
+      x === 50 && y === 22 ? button : parent,
+    );
+    rtl.act(() => {
+      button.focus();
+    });
+    setPageScroll(0, 40);
+    rtl.fireEvent.scroll(document);
+    await settleLoad();
+    expect(openTooltip()).toBeNull();
+  });
+
   it('drops a held hover when the page scrolls in the frame of its first move', async () => {
     const onShow = vi.fn();
     rtl.render(<Harness onShow={onShow} />);
