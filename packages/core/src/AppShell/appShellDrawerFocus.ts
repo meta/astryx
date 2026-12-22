@@ -30,4 +30,3 @@ export const AppShellDrawerFocusContext =
     1,
     null,
   );
-AppShellDrawerFocusContext.displayName = 'AppShellDrawerFocusContext';

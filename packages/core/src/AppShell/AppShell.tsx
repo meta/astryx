@@ -26,7 +26,6 @@ import {
   useDeferredValue,
   useEffect,
   useId,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -129,43 +128,14 @@ import {
 } from '../i18n/useComponentTranslator';
 import english from '../i18n/generated-english/AppShell/AppShell.generated';
 import {ActivityWrapper, HasActivity} from './appShellActivity';
-import {
-  readScrollOffsets,
-  scrollToOffsets,
-  type ScrollOffsets,
-} from '../motion/scrollOffsets';
+import {useHiddenRegionMotion} from './useHiddenRegionMotion';
+import {readScrollOffsets, type ScrollOffsets} from '../motion/scrollOffsets';
 import {useReducesMotion} from '../privateAttributes/reducedMotion.stylex';
 
-registerEnglishFallback(english);
+// Bundlers replace this value at build time.
+declare const process: {readonly env: {readonly NODE_ENV?: string}};
 
-/**
- * Calls `pause` once every motion running on `elements` has ended, or at
- * once when none runs. Returns a cancel for a change that comes first.
- */
-function pauseAfterMotion(
-  elements: ReadonlyArray<HTMLElement | null>,
-  pause: () => void,
-): () => void {
-  if (!HasActivity) {
-    return () => {};
-  }
-  const running = elements.flatMap(element => element?.getAnimations?.() ?? []);
-  if (running.length === 0) {
-    pause();
-    return () => {};
-  }
-  let isCancelled = false;
-  void Promise.allSettled(
-    running.map(async animation => animation.finished),
-  ).then(() => {
-    if (!isCancelled) {
-      pause();
-    }
-  });
-  return () => {
-    isCancelled = true;
-  };
-}
+registerEnglishFallback(english);
 
 // =============================================================================
 // Constants
@@ -752,15 +722,18 @@ export function AppShell({
   const hasBanner = isRenderable(banner);
   const hasTopNav = isRenderable(topNav);
   const hasSideNav = isRenderable(sideNav);
-  hiddenRegions?.forEach(region => {
-    if (region !== 'topNav' && region !== 'sideNav') {
-      warnOnce(
-        `AppShell.hiddenRegions.${String(region)}`,
-        'AppShell',
-        `hiddenRegions ignores "${String(region)}": only 'topNav' and 'sideNav' can be hidden.`,
-      );
-    }
-  });
+  // The message exists only in development, so production carries no text.
+  if (process.env.NODE_ENV !== 'production') {
+    hiddenRegions?.forEach(region => {
+      if (region !== 'topNav' && region !== 'sideNav') {
+        warnOnce(
+          `AppShell.hiddenRegions.${String(region)}`,
+          'AppShell',
+          `hiddenRegions ignores "${String(region)}": only 'topNav' and 'sideNav' can be hidden.`,
+        );
+      }
+    });
+  }
   const isTopNavHidden =
     hasTopNav && hiddenRegions?.includes('topNav') === true;
   const isSideNavHidden =
@@ -805,13 +778,12 @@ export function AppShell({
   // The drawer stays shut until the app opens it again. Revealing the
   // region does not reopen it. Hiding never writes the app's open state.
   const [isDrawerHeldShut, setIsDrawerHeldShut] = useState(false);
-  const hiddenKey = `${isTopNavHidden ? 'topNav' : ''}|${isSideNavHidden ? 'sideNav' : ''}`;
-  const [seenHiddenKey, setSeenHiddenKey] = useState(hiddenKey);
-  if (hiddenKey !== seenHiddenKey) {
-    setSeenHiddenKey(hiddenKey);
-    const isNewlyHidden =
-      (isTopNavHidden && !seenHiddenKey.includes('topNav')) ||
-      (isSideNavHidden && !seenHiddenKey.includes('sideNav'));
+  // One bit per hidden region: 1 for the top nav, 2 for the side nav.
+  const hiddenBits = (isTopNavHidden ? 1 : 0) | (isSideNavHidden ? 2 : 0);
+  const [seenHiddenBits, setSeenHiddenBits] = useState(hiddenBits);
+  if (hiddenBits !== seenHiddenBits) {
+    setSeenHiddenBits(hiddenBits);
+    const isNewlyHidden = (hiddenBits & ~seenHiddenBits) !== 0;
     if (isNewlyHidden && isMobileNavOpenRequested && !isDrawerHeldShut) {
       setIsDrawerHeldShut(true);
     }
@@ -1455,31 +1427,22 @@ export function AppShell({
     },
     [noteSideNavFocus, sideNavEdge, mobileBarEdge],
   );
-  useLayoutEffect(() => {
-    topNavEdge.animate();
-    if (!isTopNavHidden) {
-      // The reveal has started. Put back the offsets read before the hide,
-      // because the pause dropped them.
-      scrollToOffsets(topNavScrollRef.current);
-      topNavScrollRef.current = [];
-      return;
-    }
-    return pauseAfterMotion([topNavRegionRef.current], () =>
-      setIsTopNavPaused(true),
-    );
-  }, [isTopNavHidden, topNavEdge]);
-  useLayoutEffect(() => {
-    sideNavEdge.animate();
-    mobileBarEdge.animate();
-    if (!isSideNavHidden) {
-      scrollToOffsets(sideNavScrollRef.current);
-      sideNavScrollRef.current = [];
-      return;
-    }
-    return pauseAfterMotion([railRef.current, mobileBarRef.current], () =>
-      setIsSideNavPaused(true),
-    );
-  }, [isSideNavHidden, sideNavEdge, mobileBarEdge]);
+  useHiddenRegionMotion(
+    isTopNavHidden,
+    topNavScrollRef,
+    setIsTopNavPaused,
+    topNavEdge,
+    topNavRegionRef,
+  );
+  useHiddenRegionMotion(
+    isSideNavHidden,
+    sideNavScrollRef,
+    setIsSideNavPaused,
+    sideNavEdge,
+    railRef,
+    mobileBarEdge,
+    mobileBarRef,
+  );
 
   // Build sideNav content
   //

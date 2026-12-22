@@ -16,7 +16,7 @@
  * - /packages/cli/assets/templates/blocks/components/TopNav/ (showcase blocks)
  */
 
-import {use, useMemo, type ReactNode} from 'react';
+import {use, type ReactNode} from 'react';
 import {
   AppShellDrawerFocusContext,
   type AppShellDrawerFocus,
@@ -263,26 +263,26 @@ export function TopNav({
   const hasStartContent = isRenderable(resolvedStartContent);
   const hasMobileContent = isRenderable(mobileContent);
   const hasCollapsibleContent = hasStartContent || hasCenterContent;
-  const isOwnContentHidden = mobile?.isOwnContentHidden === true;
+  const isOwnContentHidden = !!mobile?.isOwnContentHidden;
+  const isContentHidden = !!mobile?.isContentHidden;
   // Show the mobile toggle only for drawer content still visible: its own
   // items, or the SideNav passed in through context, unless hidden.
-  const hasMobileDrawerContent =
-    (hasCollapsibleContent && !isOwnContentHidden) ||
-    (hasMobileContent && mobile?.isContentHidden !== true);
+  const showsOwnItems = hasCollapsibleContent && !isOwnContentHidden;
+  const showsMobileContent = hasMobileContent && !isContentHidden;
+  const hasMobileDrawerContent = showsOwnItems || showsMobileContent;
   // A drawer with nothing visible closes, and its menu button is gone, so
   // focus goes to main.
   const drawerFocus = use(AppShellDrawerFocusContext);
-  const ownDrawerFocus = useMemo<AppShellDrawerFocus | null>(
-    () =>
-      drawerFocus == null
-        ? null
-        : {
-            main: drawerFocus.main,
-            isDrawerEmpty: () =>
-              !hasMobileDrawerContent || drawerFocus.isDrawerEmpty(),
-          },
-    [drawerFocus, hasMobileDrawerContent],
-  );
+  // MobileNav reads this through a committed ref, so a new object on each
+  // render re-runs nothing.
+  const ownDrawerFocus: AppShellDrawerFocus | null =
+    drawerFocus == null
+      ? null
+      : {
+          ...drawerFocus,
+          isDrawerEmpty: () =>
+            !hasMobileDrawerContent || drawerFocus.isDrawerEmpty(),
+        };
 
   // =========================================================================
   // Mobile bar mode — heading + endContent + toggle, hide nav items.
@@ -331,7 +331,7 @@ export function TopNav({
       <AppShellDrawerFocusContext value={ownDrawerFocus}>
         <MobileNavDrawer
           header={isOwnContentHidden ? undefined : heading}
-          isOpen={hasMobileDrawerContent ? undefined : false}>
+          isOpen={hasMobileDrawerContent && undefined}>
           {hasCollapsibleContent && (
             <div
               {...stylex.props(
@@ -345,12 +345,9 @@ export function TopNav({
               </ActivityWrapper>
             </div>
           )}
-          {hasCollapsibleContent &&
-            hasMobileContent &&
-            !isOwnContentHidden &&
-            mobile?.isContentHidden !== true && (
-              <Divider xstyle={styles.drawerDivider} />
-            )}
+          {showsOwnItems && showsMobileContent && (
+            <Divider xstyle={styles.drawerDivider} />
+          )}
           {hasMobileContent && (
             <div {...stylex.props(styles.drawerExtraContent)}>
               {mobileContent}

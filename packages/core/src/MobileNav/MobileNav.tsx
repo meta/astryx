@@ -396,23 +396,20 @@ function closeAndRestoreFocus(
   dialog.close();
   const opener = openerRef.current;
   openerRef.current = null;
-  const hasRealOpener = opener != null && opener !== document.body;
+  const isConnected =
+    opener != null && opener !== document.body && opener.isConnected;
   // Inside AppShell, a drawer that has nothing left to show also removes its
   // menu button, so with no connected opener focus goes to main. A visible
   // opener, such as an app's own button for its own drawer, gets focus back.
   // An opener that is still connected but hidden, such as the menu button of
   // a navigation region the app hid, cannot take focus either.
-  const isEmptiedByHiding =
-    (!hasRealOpener || !opener.isConnected) &&
-    shellFocus?.isDrawerEmpty() === true;
-  const isHidden =
-    hasRealOpener &&
-    opener.isConnected &&
-    (opener.closest('[inert]') != null ||
-      (typeof opener.checkVisibility === 'function' &&
-        !opener.checkVisibility({visibilityProperty: true})));
-  if (!isEmptiedByHiding && !isHidden) {
-    if (!hasRealOpener || !opener.isConnected) {
+  if (
+    isConnected
+      ? opener.closest('[inert]') == null &&
+        opener.checkVisibility?.({visibilityProperty: true}) !== false
+      : shellFocus?.isDrawerEmpty() !== true
+  ) {
+    if (!isConnected) {
       return;
     }
     opener.focus();
