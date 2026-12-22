@@ -2,6 +2,9 @@
 
 import type {Meta, StoryObj} from '@storybook/react';
 import {StatusDot} from '@astryxdesign/core/StatusDot';
+import {Button} from '@astryxdesign/core/Button';
+import {Item} from '@astryxdesign/core/Item';
+import {Link} from '@astryxdesign/core/Link';
 
 const meta: Meta<typeof StatusDot> = {
   title: 'Core/StatusDot',
@@ -23,7 +26,7 @@ const meta: Meta<typeof StatusDot> = {
     },
     tooltip: {
       control: 'text',
-      description: 'Tooltip text on hover',
+      description: 'Tooltip text: hover, focus, or tap when standalone',
     },
   },
 };
@@ -133,6 +136,43 @@ export const WithIcon: Story = {
       <StatusDot variant="success" label="Verified" icon={<DiamondIcon />} />
       <StatusDot variant="accent" label="Featured" icon={<DiamondIcon />} />
       <span style={{fontSize: '11px'}}>icon carries the status as a shape</span>
+    </div>
+  ),
+};
+
+/**
+ * Inside a button, link, or menu item, the dot adds no tab stop, its tooltip
+ * shows on hover, and its tooltip text joins the control's accessible name.
+ */
+export const InsideAControl: Story = {
+  render: () => (
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '16px',
+        alignItems: 'flex-start',
+        width: '280px',
+      }}>
+      <Button
+        label="Ana"
+        onClick={() => {}}
+        endContent={
+          <StatusDot variant="warning" label="Busy" tooltip="In a meeting" />
+        }
+      />
+      <div role="menu" aria-label="People" style={{width: '100%'}}>
+        <Item
+          role="menuitem"
+          label="Ben"
+          endContent={
+            <StatusDot variant="success" label="Online" tooltip="Online" />
+          }
+        />
+      </div>
+      <Link href="#cleo">
+        Cleo <StatusDot variant="error" label="Offline" tooltip="Back Monday" />
+      </Link>
     </div>
   ),
 };

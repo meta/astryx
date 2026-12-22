@@ -1129,6 +1129,20 @@ const KIND_OPTIONS = {
 };
 
 /**
+ * The command-line flag each kind-specific option is passed with, so a
+ * refusal names what the caller typed (`--type`, not `templateType`).
+ * @type {Record<string, string>}
+ */
+const OPTION_FLAGS = {
+  templateType: '--type',
+  to: '--to',
+  from: '--from',
+  replaces: '--replaces',
+  extends: '--extends',
+  parent: '--parent',
+};
+
+/**
  * Refuse options that belong to another contribution kind. Ignoring one is a
  * silent success: the command exits zero while not doing what the caller asked.
  * @param {keyof typeof KIND_OPTIONS} kind
@@ -1138,8 +1152,11 @@ function validateKindOptions(kind, options) {
   const allowed = KIND_OPTIONS[kind];
   for (const [key, value] of Object.entries(options)) {
     if (value !== undefined && !allowed.has(key)) {
+      const flag = Object.prototype.hasOwnProperty.call(OPTION_FLAGS, key)
+        ? OPTION_FLAGS[key]
+        : key;
       throw new AstryxError(
-        `Option "${key}" does not apply to integration kind "${kind}".`,
+        `Option "${flag}" does not apply to integration kind "${kind}".`,
         undefined,
         ERROR_CODES.ERR_INVALID_ARGUMENT,
       );

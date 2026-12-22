@@ -188,6 +188,11 @@ export interface PagerOptions {
    */
   onSettle?: (index: number, previous: number) => void;
   /**
+   * The pan changed state, after the pager moved the track for it, so
+   * `presentation()` reads the position this move wrote.
+   */
+  onPan?: (recognizer: PanGestureRecognizer) => void;
+  /**
    * With `pages: 'children'`: a measure found different pages (how many, or
    * where they rest) after the viewport or the track resized or the options
    * changed. Not called for the measure an attach makes: read `pageCount`
@@ -1256,6 +1261,11 @@ export function createPager(
   }
 
   function onPan(recognizer: PanGestureRecognizer): void {
+    followPan(recognizer);
+    options.onPan?.(recognizer);
+  }
+
+  function followPan(recognizer: PanGestureRecognizer): void {
     const state = recognizer.state;
     if (state === 'began') {
       // Read before measure(), which can retarget the settle on a resize.
@@ -1748,6 +1758,7 @@ export function usePager({
         }
       },
       onSettle: (i, previous) => latestRef.current.onSettle?.(i, previous),
+      onPan: recognizer => latestRef.current.onPan?.(recognizer),
       onPagesChange: pageCount => latestRef.current.onPagesChange?.(pageCount),
       shouldBeginPan: direction =>
         latestRef.current.shouldBeginPan?.(direction) ?? true,

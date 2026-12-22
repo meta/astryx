@@ -20,8 +20,8 @@
 import {use, useCallback, useEffect, useMemo, useRef} from 'react';
 import type {FocusEvent, ReactNode, RefObject} from 'react';
 import * as stylex from '@stylexjs/stylex';
-import {Button} from '../Button';
-import {Icon} from '../Icon';
+import {Button} from '../Button/Button';
+import {Icon} from '../Icon/Icon';
 import {
   colorVars,
   spacingVars,
@@ -32,12 +32,11 @@ import {
   typographyVars,
   typeScaleDefaults,
 } from '../theme/tokens.stylex';
-import {mergeProps} from '../utils';
+import {mergeProps} from '../utils/mergeProps';
 import {INTERACTIVE_SELECTORS} from '../hooks/useClickableContainer';
 import {useAnnounceRenderedText} from '../hooks/useAnnounceRenderedText';
 import type {AnnounceFn} from '../hooks/useAnnounce';
-import {useTheme} from '../theme';
-import {ThemeContext, useThemeDefinition} from '../theme/useTheme';
+import {ThemeContext, useTheme, useThemeDefinition} from '../theme/useTheme';
 import {useIsHydrating} from '../hooks/useIsHydrating';
 import {resolveThemeTokens} from '../theme/tokens';
 import {invertedSideIn} from '../theme/invertedSurfaceSide';

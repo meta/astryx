@@ -149,10 +149,18 @@ import {
   readTextFile,
   doctorStylesheetImports,
   doctorStylesheetAtRules,
+  doctorElementPropValues,
+  doctorHtmlSetsScheme,
+  doctorNotPageCode,
+  doctorPageColorSignals,
   builtProjectRoot,
   readSkillPlaces,
 } from './_adapter.mjs';
-import {checkBuilt, linksCoreStylesheet} from './built-checks.mjs';
+import {
+  checkBuilt,
+  linksCoreStylesheet,
+  stylesheetLinkHrefs,
+} from './built-checks.mjs';
 import {coreOnlyDocNames} from '../../foundation/bases/core-docs.mjs';
 import {coreBase} from '../../foundation/bases/core.mjs';
 import {
@@ -579,37 +587,63 @@ function sourceBuildOf(root) {
 }
 
 /**
- * The first project file that loads Core's component styles: a stylesheet
- * that `@import`s them, a module that imports them, or a page that links
- * them. Each is read as a syntax tree or its tags, so comments never count.
+ * The first project file that loads one of Core's stylesheets (its component
+ * styles unless `spec` names another): a stylesheet that `@import`s it, a
+ * module that imports it, or a page that `links` it. Each is read as a
+ * syntax tree or its tags, so comments never count. A file `skip` names
+ * never counts. With `markup`, an `.astro` or `.mdx` page that imports it
+ * or links it counts too.
  * @param {string} root
+ * @param {string} [spec]
+ * @param {(page: string) => boolean} [links]
+ * @param {{skip?: (file: string) => boolean, markup?: boolean}} [options]
  * @returns {{file: string | null, unparsed: number}}
  */
-function coreStylesheetLoad(root) {
+function coreStylesheetLoad(
+  root,
+  spec = CORE_STYLESHEET,
+  links = linksCoreStylesheet,
+  {skip = () => false, markup = false} = {},
+) {
   let unparsed = 0;
   for (const file of listProjectSourceFiles(root, '', {
     stylesheets: true,
     pages: true,
+    markup,
   })) {
+    if (skip(file)) continue;
     let source;
     try {
       source = readTextFile(file);
     } catch {
       continue;
     }
-    if (!source.includes('astryx.css')) continue;
+    if (!source.includes(path.posix.basename(spec))) continue;
     if (file.endsWith('.css')) {
-      if (doctorStylesheetImports(source).has(CORE_STYLESHEET)) {
+      if (doctorStylesheetImports(source).has(spec)) {
         return {file, unparsed};
       }
       continue;
     }
     if (/\.html?$/u.test(file)) {
-      if (linksCoreStylesheet(source)) return {file, unparsed};
+      if (links(source)) return {file, unparsed};
+      continue;
+    }
+    if (/\.(?:astro|mdx)$/u.test(file)) {
+      const page = pageText(file, source);
+      const text = page.markup.replace(
+        /<!--[\s\S]*?-->|\/\*[\s\S]*?\*\//gu,
+        ' ',
+      );
+      const imported = new RegExp(
+        `^\\s*import\\s+(?:[^'"\\n]*\\s+from\\s+)?['"]${spec.replace(/[./]/gu, '\\$&')}['"]`,
+        'mu',
+      );
+      if (links(text) || imported.test(page.imports)) return {file, unparsed};
       continue;
     }
     try {
-      if (moduleSpecifiers(source).has(CORE_STYLESHEET)) {
+      if (moduleSpecifiers(source).has(spec)) {
         return {file, unparsed};
       }
     } catch {
@@ -656,6 +690,289 @@ export function checkCoreStylesheets(ctx) {
     status: 'warn',
     message: `Found nothing in project source, stylesheets or pages that imports or links ${CORE_STYLESHEET}, Core's component styles. Without them, Astryx components render unstyled.${unparsed ? ` ${unparsed} source file(s) that name it could not be parsed.` : ''}`,
     fix: "Import Core's stylesheets once, in the app's global stylesheet: `@import '@astryxdesign/core/reset.css';` then `@import '@astryxdesign/core/astryx.css';`. Or import both in the app's entry module, reset.css first.",
+  };
+}
+
+const RESET_STYLESHEET = '@astryxdesign/core/reset.css';
+
+/**
+ * A page's link to Core's reset, from a package CDN or an installed copy.
+ * Core ships the file in `src/`.
+ */
+const RESET_STYLESHEET_HREF =
+  /@astryxdesign\/core(?:@[^/"'\s]+)?\/(?:(?:src|dist)\/)?reset\.css(?:[?#"'\s]|$)/u;
+
+/**
+ * Markup that gives `<html>` a fixed scheme: a `data-theme` of `light` or
+ * `dark` (which reset.css maps), or a value the app's code picks; or an
+ * inline `color-scheme` of `light` or `dark`. The `data-theme` value is
+ * captured, because the reset matches it in lowercase only.
+ */
+const HTML_DATA_THEME =
+  /<html\b[^>]*\b(?:data-theme\s*=\s*(?:(?<q>["'])(?<theme>light|dark)\k<q>|\{\s*(?:(?<q2>["'`])(?<theme2>light|dark)\k<q2>\s*\}|[^"'`\s}]))|style\s*=[^>]*color-?scheme["']?\s*:\s*["']?(?:only\s+)?(?:light|dark)(?:\s+only)?\s*(?:["';}]|$))/giu;
+
+/**
+ * Whether page markup gives `<html>` a fixed scheme (see HTML_DATA_THEME).
+ * @param {string} markup
+ */
+function markupFixesScheme(markup) {
+  for (const match of markup.matchAll(HTML_DATA_THEME)) {
+    const theme = match.groups?.theme ?? match.groups?.theme2;
+    if (theme === undefined || theme === 'light' || theme === 'dark') {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Markdown text without its fenced code blocks, as CommonMark reads them: a
+ * fence opens with three or more backticks or tildes at any indent (a
+ * backtick run followed by another backtick on its line is a code span, not
+ * a fence), and closes with a run of the same character at least as long,
+ * or at the end.
+ * @param {string} source
+ */
+function withoutFences(source) {
+  /** @type {string[]} */
+  const kept = [];
+  /** @type {string | null} */
+  let fence = null;
+  for (const line of source.split(/\r?\n/u)) {
+    const opener = /^[ \t]*(`{3,}|~{3,})(.*)$/u.exec(line);
+    const run = opener?.[1];
+    if (fence === null) {
+      if (run && !(run[0] === '`' && opener[2].includes('`'))) fence = run;
+      else kept.push(line);
+    } else if (
+      run &&
+      run[0] === fence[0] &&
+      run.length >= fence.length &&
+      line.trim() === run
+    ) {
+      fence = null;
+    }
+  }
+  return kept.join('\n');
+}
+
+/**
+ * The text of an `.astro` or `.mdx` page that is the page itself: an Astro
+ * page's frontmatter and markup, an MDX page without its fenced code
+ * samples (at any indent, as in a list item) and inline code.
+ * @param {string} file
+ * @param {string} source
+ * @returns {{imports: string, markup: string}}
+ */
+function pageText(file, source) {
+  if (file.endsWith('.astro')) {
+    const front = /^---\r?\n([\s\S]*?)\r?\n---/u.exec(source);
+    return {
+      imports: front ? front[1] : '',
+      markup: front ? source.slice(front[0].length) : source,
+    };
+  }
+  const text = withoutFences(source).replace(/`[^`\n]*`/gu, ' ');
+  return {imports: text, markup: text};
+}
+
+/** next-themes, whose provider writes the resolved scheme to `<html>`. */
+const NEXT_THEMES = new Set(['next-themes']);
+
+/**
+ * Whether a project file is no page of the app: test, story or fixture code,
+ * Storybook's own config, whose `Theme` and stylesheets style stories, or
+ * build output (`out/`, `storybook-static/`, `.output/`, `.vercel/`), which
+ * holds Core's compiled stylesheets.
+ * @param {string} root
+ * @param {string} file
+ */
+function notAppPage(root, file) {
+  const relative = path.relative(root, file).split(path.sep).join('/');
+  return (
+    doctorNotPageCode(relative) ||
+    /(?:^|\/)(?:\.storybook|storybook-static|out|\.output|\.vercel)\//u.test(
+      relative,
+    )
+  );
+}
+
+/** The modules Core's `Theme` provider is imported from. */
+const THEME_SOURCES = new Set([
+  '@astryxdesign/core',
+  '@astryxdesign/core/theme',
+]);
+
+/**
+ * The first project file whose markup sets the page's scheme: an `<html>`
+ * element with a `data-theme` that reset.css maps to `color-scheme` or an
+ * inline `color-scheme`, a next-themes `ThemeProvider` that writes the
+ * scheme to `<html>` (unless `enableColorScheme={false}`), or the
+ * outermost Core `Theme` of a module with `mode` `light`, `dark` or a value
+ * the app's state picks. Only the root `Theme` sets `data-theme` on
+ * `<html>`, and it finds out it is the root when it runs, so a `Theme`
+ * inside another `Theme` of the same module never counts. Comments, test,
+ * story and fixture files, and Storybook's config never count. Modules, and
+ * MDX pages that parse as JSX, are read as JSX trees; `.html`, `.astro` and
+ * `.mdx` pages are also matched as text for `<html>`.
+ * @param {string} root
+ * @returns {string | null}
+ */
+function markupSchemeFile(root) {
+  for (const file of listProjectSourceFiles(root, '', {
+    pages: true,
+    markup: true,
+  })) {
+    if (notAppPage(root, file)) continue;
+    let source;
+    try {
+      source = readTextFile(file);
+    } catch {
+      continue;
+    }
+    if (/\.(?:html?|astro|mdx)$/u.test(file)) {
+      const page = /\.(?:astro|mdx)$/u.test(file)
+        ? pageText(file, source).markup
+        : source;
+      const markup = page.replace(
+        /<!--[\s\S]*?-->|\/\*[\s\S]*?\*\/|(^|[^:])\/\/[^\n]*/gu,
+        '$1 ',
+      );
+      if (
+        /data-theme|color-?scheme/iu.test(source) &&
+        markupFixesScheme(markup)
+      ) {
+        return file;
+      }
+      if (!file.endsWith('.mdx')) continue;
+    }
+    if (
+      /data-theme|color-?scheme/iu.test(source) &&
+      doctorHtmlSetsScheme(file)
+    ) {
+      return file;
+    }
+    if (
+      source.includes('next-themes') &&
+      doctorElementPropValues(file, {
+        sources: NEXT_THEMES,
+        name: 'ThemeProvider',
+        prop: 'enableColorScheme',
+      }).some(value => value !== false)
+    ) {
+      return file;
+    }
+    if (
+      !source.includes('@astryxdesign/core') ||
+      !source.includes('Theme') ||
+      !source.includes('mode')
+    ) {
+      continue;
+    }
+    const modes = doctorElementPropValues(file, {
+      sources: THEME_SOURCES,
+      name: 'Theme',
+      prop: 'mode',
+      outermost: true,
+    });
+    if (
+      modes.some(mode => mode === true || mode === 'light' || mode === 'dark')
+    ) {
+      return file;
+    }
+  }
+  return null;
+}
+
+/**
+ * The page's color scheme matches the colors the app paints. Core's reset
+ * sets `color-scheme: light dark`, so the page follows the OS light/dark
+ * setting: in OS dark mode, text with no color of its own turns light. An
+ * app whose own colors are fixed light ones, or switch on a dark class,
+ * then shows light text on light surfaces. Read from the project's own
+ * stylesheets and the stylesheets they import (never Astryx's or
+ * Tailwind's), and from its markup; never run.
+ * @param {DoctorContext} ctx
+ * @returns {DoctorCheck | null}
+ */
+export function checkPageColorScheme(ctx) {
+  if (!ctx.coreDir) return null;
+  const root = projectRootOf(ctx);
+  const {file: reset} = coreStylesheetLoad(
+    root,
+    RESET_STYLESHEET,
+    page =>
+      stylesheetLinkHrefs(page).some(href => RESET_STYLESHEET_HREF.test(href)),
+    {skip: file => notAppPage(root, file), markup: true},
+  );
+  if (!reset) return null;
+  const id = 'page-color-scheme';
+  const label = "Page color scheme matches the app's colors";
+  const shown = (/** @type {string} */ file) => {
+    const at = file.lastIndexOf(`${path.sep}node_modules${path.sep}`);
+    return at === -1
+      ? path.relative(root, file) || file
+      : file
+          .slice(at + '/node_modules/'.length)
+          .split(path.sep)
+          .join('/');
+  };
+  const where = (/** @type {{file: string, line: number}} */ place) =>
+    `${shown(place.file)}:${place.line}`;
+  const loads = `${shown(reset)} loads ${RESET_STYLESHEET}, which makes the page follow the OS light/dark setting.`;
+  const signals = doctorPageColorSignals(
+    listProjectSourceFiles(root, '', {stylesheets: true}).filter(
+      file => file.endsWith('.css') && !notAppPage(root, file),
+    ),
+  );
+  if (signals.scheme) {
+    return {
+      id,
+      label,
+      status: 'pass',
+      message: `${where(signals.scheme)} sets the page's color-scheme.`,
+    };
+  }
+  const markup = markupSchemeFile(root);
+  if (markup) {
+    return {
+      id,
+      label,
+      status: 'pass',
+      message: `${shown(markup)} sets the page's scheme in its markup.`,
+    };
+  }
+  if (signals.darkClass) {
+    return {
+      id,
+      label,
+      status: 'warn',
+      message: `${loads} The app's colors switch on a dark class (${where(signals.darkClass)}), so in OS dark mode its text can turn light on its light surfaces.`,
+      fix: "Add `:where(html:not([data-theme])) { color-scheme: light; } .dark { color-scheme: dark; }` after the imports, using the app's own dark class on <html>, or render the root Theme with the app's mode.",
+    };
+  }
+  if (signals.followsOs) {
+    return {
+      id,
+      label,
+      status: 'pass',
+      message: `${loads} The app's own colors follow it too (${where(signals.followsOs)}).`,
+    };
+  }
+  if (signals.lightSurface) {
+    return {
+      id,
+      label,
+      status: 'warn',
+      message: `${loads} The app paints fixed light colors (${where(signals.lightSurface)}), so in OS dark mode its text can turn light on them.`,
+      fix: 'Add `:where(html:not([data-theme])) { color-scheme: light; }` after the imports, or render the root Theme with `mode="light"`. To support dark mode instead, give those colors dark values with light-dark().',
+    };
+  }
+  return {
+    id,
+    label,
+    status: 'pass',
+    message: `${loads} The app's stylesheets paint no fixed light colors of their own.`,
   };
 }
 
@@ -1353,7 +1670,7 @@ export function checkSkillPlaces(ctx) {
       ...base,
       status: 'warn',
       message: `Not checked: ${report.linkedOut.join(' ')}`,
-      fix: `Make each folder a real folder inside the project, or choose another place with ${init('--to <places>')}.`,
+      fix: `Make each folder a real folder inside the project that Astryx can open, or choose another place with ${init('--to <places>')}.`,
     };
   }
   const missing = report.files.filter(file => file.state === 'absent');
@@ -3303,6 +3620,7 @@ export const SYNC_CHECKS = [
   checkNodeVersion,
   checkCoreInstalled,
   checkCoreStylesheets,
+  checkPageColorScheme,
   checkBaseInstalled,
   checkVersionAlignment,
   checkImplicitIntegrations,
@@ -3334,6 +3652,7 @@ export const SYNC_CHECKS = [
 const CORE_CHECKS = new Set([
   checkCoreInstalled,
   checkCoreStylesheets,
+  checkPageColorScheme,
   checkVersionAlignment,
   checkPeerDeps,
 ]);

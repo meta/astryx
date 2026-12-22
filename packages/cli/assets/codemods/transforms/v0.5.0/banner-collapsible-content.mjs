@@ -22,9 +22,10 @@
  *   defaultIsExpanded={false}    → (removed — it is the default)
  *   defaultIsExpanded={expr}     → collapsible={{defaultIsOpen: expr}}
  *
- * Only elements named `Banner` are touched, and only when the file imports that
- * name from `@astryxdesign/core`: `defaultIsExpanded` is also a ChatToolCalls
- * prop, which this migration must leave alone.
+ * Only JSX tags that resolve to Core's Banner use this migration.
+ * ChatToolCalls and local components can also take `defaultIsExpanded`.
+ * In a TypeScript namespace, skip a name that also occurs as an identifier
+ * outside JSX tags in a declaration of that namespace.
  *
  * Scope: JSX attributes only. `defaultIsExpanded` inside a props object (a
  * Storybook `args`, a spread built up in a variable) is left alone rather than
@@ -32,6 +33,8 @@
  * prop from the type makes those sites a type error, which is loud enough to
  * find them.
  */
+
+import {transformProp} from '../../transform-prop.mjs';
 
 export const meta = {
   title: "Rename Banner's `defaultIsExpanded` to the `collapsible` config",
@@ -47,38 +50,11 @@ export const meta = {
 
 const OLD_PROP = 'defaultIsExpanded';
 const NEW_PROP = 'collapsible';
-const COMPONENT = 'Banner';
-
-/**
- * Does this file use the core `Banner`?
- *
- * `defaultIsExpanded` is a ChatToolCalls prop too, and a local component may
- * well be called Banner, so an unqualified element-name match is not enough.
- *
- * @param {any} j
- * @param {any} root
- * @returns {boolean}
- */
-function importsCoreBanner(j, root) {
-  let found = false;
-  root.find(j.ImportDeclaration).forEach((/** @type {any} */ path) => {
-    const source = path.node.source?.value;
-    if (typeof source !== 'string' || !source.startsWith('@astryxdesign/core')) {
-      return;
-    }
-    for (const spec of path.node.specifiers ?? []) {
-      if (
-        (spec.type === 'ImportSpecifier' && spec.imported?.name === COMPONENT) ||
-        (spec.local?.name === COMPONENT &&
-          (spec.type === 'ImportDefaultSpecifier' ||
-            spec.type === 'ImportSpecifier'))
-      ) {
-        found = true;
-      }
-    }
-  });
-  return found;
-}
+const BANNER = {
+  matchesImport: (/** @type {string} */ source) =>
+    source === '@astryxdesign/core' || source === '@astryxdesign/core/Banner',
+  components: new Map([['Banner', new Set([OLD_PROP])]]),
+};
 
 /**
  * @param {import('../../../../authoring/codemod/type').AstryxCodemodFile} file
@@ -94,10 +70,6 @@ export default function transformer(file, api) {
   const j = api.jscodeshift;
   const root = j(file.source);
 
-  if (!importsCoreBanner(j, root)) {
-    return undefined;
-  }
-
   let hasChanges = false;
 
   /** `collapsible={{defaultIsOpen: <expr>}}` */
@@ -111,19 +83,25 @@ export default function transformer(file, api) {
       ),
     );
 
-  root.find(j.JSXOpeningElement).forEach((/** @type {any} */ path) => {
-    const name = path.node.name;
-    if (name?.type !== 'JSXIdentifier' || name.name !== COMPONENT) {
-      return;
-    }
+  transformProp(root, j, BANNER, (propPath, {localName}) => {
+    const {name, attributes: attrs} = propPath.parent.node;
+    // JSX treats a bare lowercase tag as an intrinsic element.
+    if (name.type === 'JSXIdentifier' && /^[a-z]/.test(name.name)) return;
 
-    const attrs = path.node.attributes ?? [];
-    const oldIndex = attrs.findIndex(
-      (/** @type {any} */ a) =>
-        a.type === 'JSXAttribute' && a.name?.name === OLD_PROP,
-    );
-    if (oldIndex === -1) {
-      return;
+    // TypeScript merges namespace exports across blocks that the scope
+    // lookup sees separately.
+    for (let at = propPath.parent; at; at = at.parent) {
+      if (at.node.type !== 'TSModuleDeclaration') continue;
+      const namespace = root.find(j.TSModuleDeclaration, {
+        id: {name: at.node.id.name},
+      });
+      if (
+        namespace
+          .find(j.Identifier, {type: 'Identifier', name: localName})
+          .size()
+      ) {
+        return;
+      }
     }
 
     // Already migrated by hand, or a spread that may carry either prop:
@@ -139,7 +117,8 @@ export default function transformer(file, api) {
       return;
     }
 
-    const value = attrs[oldIndex].value;
+    const oldIndex = propPath.name;
+    const value = propPath.node.value;
 
     if (value == null) {
       // Bare `defaultIsExpanded` — starts open.
@@ -148,7 +127,8 @@ export default function transformer(file, api) {
       const expression = value.expression;
       const isBooleanLiteral =
         expression.type === 'BooleanLiteral' ||
-        (expression.type === 'Literal' && typeof expression.value === 'boolean');
+        (expression.type === 'Literal' &&
+          typeof expression.value === 'boolean');
       if (isBooleanLiteral && expression.value === false) {
         // Starting closed is the default now, so the prop simply goes.
         attrs.splice(oldIndex, 1);

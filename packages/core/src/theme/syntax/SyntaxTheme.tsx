@@ -7,8 +7,6 @@
  * @input SyntaxTheme from defineSyntaxTheme.ts
  * @output SyntaxTheme provider, useSyntaxTheme hook
  * @position Provider component; wraps code surfaces to apply syntax coloring
- *
- * @see https://github.com/meta/astryx/issues/1148
  */
 
 import React, {use, useMemo} from 'react';
