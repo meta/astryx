@@ -18,8 +18,6 @@
  * @position Core theme infrastructure — read by generateThemeRules at runtime
  */
 
-import {statusFieldFocusTreatment} from './statusFieldFocus';
-
 export interface DerivedVarEntry {
   /** The standard CSS property name (camelCase) that theme authors write. */
   property: string;
@@ -145,10 +143,7 @@ export const derivedVarRegistry: Record<string, DerivedVarEntry[]> = {
     {property: 'borderRadius', vars: ['--_dropdown-menu-radius']},
     {property: 'padding', vars: ['--_dropdown-menu-padding']},
   ],
-  field: [
-    {property: 'borderRadius', vars: ['--_field-radius']},
-    statusFieldFocusTreatment,
-  ],
+  field: [{property: 'borderRadius', vars: ['--_field-radius']}],
   'hover-card': [{property: 'borderRadius', vars: ['--_hovercard-radius']}],
   icon: [
     {property: 'width', vars: ['--_icon-width'], replaces: true},

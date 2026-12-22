@@ -40,20 +40,9 @@ export const docs = {
     vars: [
       {name: '--_field-radius', description: 'Border radius of input fields', default: 'var(--radius-element)', private: true},
       {name: '--_field-status-overlap', description: 'Amount an attached FieldStatus extends behind the lower half of the control. Set from the rendered control size.', default: 'calc(var(--size-element-md) / 2)', private: true},
-      {name: '--status-field-focus-color', default: 'initial', description: 'In defineTheme components, set this color on the field target to paint the focused border when a status icon or message remains. Use var(--color-accent) to match the plain field. Without a status cue, Core keeps the status border and shows an outside focus outline. Leave this color unset to keep the status border and inset focus shadow. Applies only to standalone enabled TextInput, TextArea and non-busy desktop typed DateInput with status.'},
     ],
     derived: [
       {property: 'borderRadius', vars: ['--_field-radius']},
-      {
-        property: '--status-field-focus-color',
-        vars: [
-          '--status-field-focus-color',
-          '--_status-field-focus-shadow',
-          '--_status-field-focus-outline-style',
-          '--_status-field-focus-forced-border',
-        ],
-        replaces: true,
-      },
     ],
   },
   description: 'Low-level form field wrapper for custom controls that need a label, description, and optional/required indicators.',

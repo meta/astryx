@@ -44,8 +44,6 @@ import {
   inputStatusHoverShadowStyles,
   inputStatusFocusWithinStyles,
 } from '../Field';
-import {statusTextEntryFocusStyles} from '../Field/statusTextEntryFocus.stylex';
-import {focusOwnerProps} from '../privateAttributes/focusOwner.stylex';
 import {Icon} from '../Icon';
 import {VisuallyHidden} from '../VisuallyHidden';
 import {useInputGroup} from '../InputGroup/InputGroupContext';
@@ -780,10 +778,6 @@ function PointerDateField({
       statusVariant,
       isInGroup: !!inputGroup,
     });
-  const statusFocus =
-    fieldStatus && !isEffectivelyDisabled && !inputGroup
-      ? statusTextEntryFocusStyles(fieldStatus, statusVariant)
-      : null;
 
   const {ariaLabelledBy, ariaDescribedBy} = getInputARIA(
     inputLabelID,
@@ -985,17 +979,11 @@ function PointerDateField({
           // FR6, family:buttons FR4).
           isDisabled && inputWrapperStyles.disabled,
           isEffectivelyDisabled && inputDisabledFocusStyles.inputFocusRing,
+          fieldStatus && inputStatusBorderStyles[fieldStatus.type],
           fieldStatus &&
-            !statusFocus &&
-            inputStatusBorderStyles[fieldStatus.type],
-          fieldStatus &&
-            !statusFocus &&
             !isEffectivelyDisabled &&
             inputStatusHoverShadowStyles[fieldStatus.type],
-          fieldStatus &&
-            !statusFocus &&
-            inputStatusFocusWithinStyles[fieldStatus.type],
-          statusFocus,
+          fieldStatus && inputStatusFocusWithinStyles[fieldStatus.type],
           inputGroup && groupStyles.inGroup,
           controlXstyle,
         ),
@@ -1039,7 +1027,6 @@ function PointerDateField({
       </button>
       <input
         {...controlProps}
-        {...(statusFocus && focusOwnerProps)}
         name={hiddenFormValue === null ? formControl.name : undefined}
         ref={useMergedRefs(ref, inputRef)}
         id={id}

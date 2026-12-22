@@ -22,11 +22,6 @@
 import * as stylex from '@stylexjs/stylex';
 import {focusVars} from '../theme/tokens.stylex';
 
-export const fieldFocusPaint = stylex.defineConsts({
-  forcedBorder: 'Highlight',
-  shadowGeometry: 'inset 0px 0px 0px 2px',
-});
-
 const FOCUS_OUTLINE_WIDTH = focusVars['--focus-outline-width'];
 const FOCUS_OUTLINE_STYLE = focusVars['--focus-outline-style'];
 const FOCUS_OUTLINE_COLOR = focusVars['--focus-outline-color'];

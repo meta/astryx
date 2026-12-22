@@ -40,8 +40,6 @@ import {
   inputStatusFocusWithinStyles,
 } from '../Field/inputStyles.stylex';
 import type {InputStatus} from '../Field/types';
-import {statusTextEntryFocusStyles} from '../Field/statusTextEntryFocus.stylex';
-import {focusOwnerProps} from '../privateAttributes/focusOwner.stylex';
 import {renderIconSlot, type IconType} from '../Icon/Icon';
 import {isRenderable} from '../utils/isRenderable';
 import {withholdCallerHandlers} from '../utils/disabledInteraction';
@@ -408,10 +406,6 @@ export function TextInput({
       statusVariant,
       isInGroup: !!inputGroup,
     });
-  const statusFocus =
-    status && !isDisabled && !inputGroup
-      ? statusTextEntryFocusStyles(status, statusVariant)
-      : null;
 
   // An error without a message gets hidden translated text in its place, so
   // assistive technology hears the error (WCAG 2.2 3.3.1). Inside an
@@ -514,13 +508,9 @@ export function TextInput({
           sizeStyles[size],
           isDisabled && inputWrapperStyles.disabled,
           isDisabled && inputDisabledFocusStyles.ring,
-          status && !statusFocus && inputStatusBorderStyles[status.type],
-          status &&
-            !statusFocus &&
-            !isDisabled &&
-            inputStatusHoverShadowStyles[status.type],
-          status && !statusFocus && inputStatusFocusWithinStyles[status.type],
-          statusFocus,
+          status && inputStatusBorderStyles[status.type],
+          status && !isDisabled && inputStatusHoverShadowStyles[status.type],
+          status && inputStatusFocusWithinStyles[status.type],
           inputGroup && groupStyles.inGroup,
           controlXstyle,
         ),
@@ -535,7 +525,6 @@ export function TextInput({
       {inputGroup && <VisuallyHidden id={inputLabelID}>{label}</VisuallyHidden>}
       <input
         {...fieldProps}
-        {...(statusFocus && focusOwnerProps)}
         ref={useMergedRefs(ref, inputRef)}
         id={id}
         name={isDisabled ? undefined : htmlName}

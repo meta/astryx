@@ -40,6 +40,7 @@ import {
   Field,
   inputWrapperStyles,
   inputStatusBorderStyles,
+  inputStatusHoverShadowStyles,
   inputStatusFocusWithinStyles,
 } from '../Field';
 import {Icon, renderIconSlot, type IconType} from '../Icon';
@@ -71,8 +72,6 @@ import {
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import {useBusyAnnouncement} from '../hooks/useBusyAnnouncement';
 import type {FieldStatusPlacement} from '../Field/fieldStatusPlacement';
-import {statusTextEntryFocusStyles} from '../Field/statusTextEntryFocus.stylex';
-import {focusOwnerProps} from '../privateAttributes/focusOwner.stylex';
 import {useMobileKeyboard} from '../keyboard/useMobileKeyboard';
 import {
   registerEnglishFallback,
@@ -509,10 +508,6 @@ export function TextArea({
       status,
       statusVariant,
     });
-  const statusFocus =
-    status && !isDisabled
-      ? statusTextEntryFocusStyles(status, statusVariant)
-      : null;
 
   // An error without a message gets hidden translated text in its place, so
   // assistive technology hears the error (WCAG 2.2 3.3.1).
@@ -659,9 +654,9 @@ export function TextArea({
             styles.wrapper,
             isDisabled && inputWrapperStyles.disabled,
             isDisabled && inputDisabledFocusStyles.ring,
-            status && !statusFocus && inputStatusBorderStyles[status.type],
-            status && !statusFocus && inputStatusFocusWithinStyles[status.type],
-            statusFocus,
+            status && inputStatusBorderStyles[status.type],
+            status && !isDisabled && inputStatusHoverShadowStyles[status.type],
+            status && inputStatusFocusWithinStyles[status.type],
             controlXstyle,
           ),
           controlClassName,
@@ -674,7 +669,6 @@ export function TextArea({
         )}
         <textarea
           {...fieldProps}
-          {...(statusFocus && focusOwnerProps)}
           ref={useMergedRefs(ref, textareaRef)}
           id={id}
           name={isDisabled ? undefined : htmlName}

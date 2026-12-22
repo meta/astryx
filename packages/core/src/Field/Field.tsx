@@ -23,7 +23,6 @@ import type {SizeValue} from '../utils/types';
 import {FieldLabel} from './FieldLabel';
 import {FieldStatus} from '../FieldStatus/FieldStatus';
 import {useFieldStatusAnnouncement} from '../FieldStatus/useFieldStatusAnnouncement';
-import {fieldStatusFocusDefaults} from '../privateAttributes/focusOwner.stylex';
 import {spacingVars, borderVars, sizeVars} from '../theme/tokens.stylex';
 import type {IconType} from '../Icon';
 import {mergeProps} from '../utils/mergeProps';
@@ -304,11 +303,7 @@ export function Field({
         {...props}
         {...mergeProps(
           themeProps('field', {layout: 'horizontal-labels'}),
-          stylex.props(
-            styles.horizontalLabels,
-            fieldStatusFocusDefaults,
-            xstyle,
-          ),
+          stylex.props(styles.horizontalLabels, xstyle),
           className,
           style,
         )}>
@@ -342,7 +337,6 @@ export function Field({
         themeProps('field'),
         stylex.props(
           styles.container,
-          fieldStatusFocusDefaults,
           !isLabelHidden && styles.containerGap,
           width != null && dynamicStyles.width(width),
           xstyle,
