@@ -8,14 +8,15 @@
  * @output Keyboard and pointer control across the full range
  * @position Scrollbar for a clipped Lab viewport
  */
-import {useRef, type RefObject} from 'react';
+import {useMemo, useRef, type RefObject} from 'react';
+import {useCommittedRef} from '@astryxdesign/core/internal/committed-ref';
 import * as stylex from '@stylexjs/stylex';
 import {
   colorVars,
   radiusVars,
   spacingVars,
 } from '@astryxdesign/core/theme/tokens.stylex';
-import {focusOutlineStyles} from '@astryxdesign/core/utils';
+import {focusOutlineStyles, mergeRefs} from '@astryxdesign/core/utils';
 import {
   endPosition,
   INITIAL_POSITION,
@@ -76,6 +77,9 @@ interface InfinityScrollbarProps {
   move: (delta: number) => boolean;
   /** Moves one item forwards (1) or backwards (-1) along the logical axis. */
   step: (direction: 1 | -1) => boolean;
+  onDragStart: () => void;
+  onDrag: (position: ScrollPosition) => boolean;
+  onDragEnd: () => void;
   readFraction: () => number;
 }
 
@@ -90,6 +94,9 @@ export function InfinityScrollbar({
   navigate,
   move,
   step,
+  onDragStart,
+  onDrag,
+  onDragEnd,
   readFraction,
 }: InfinityScrollbarProps) {
   const drag = useRef<{
@@ -98,6 +105,24 @@ export function InfinityScrollbar({
     fraction: number;
     sign: number;
   } | null>(null);
+  const endDrag = useCommittedRef(onDragEnd);
+  // A drag still held when the thumb unmounts ends with it. The merged ref
+  // keeps one identity across renders, so React detaches it only at unmount.
+  const attachThumb = useMemo(
+    () =>
+      mergeRefs<HTMLDivElement>(thumbRef, thumb => {
+        if (thumb == null) {
+          return;
+        }
+        return () => {
+          if (drag.current !== null) {
+            drag.current = null;
+            endDrag.current();
+          }
+        };
+      }),
+    [thumbRef, endDrag],
+  );
   const extent = geometry.viewportHeight;
   const vertical = orientation === 'vertical';
   const axisSign = () => (vertical ? 1 : readInlineSign());
@@ -128,7 +153,7 @@ export function InfinityScrollbar({
             : styles.horizontal(thumbHeight),
           focusOutlineStyles.focusVisible,
         )}
-        ref={thumbRef}
+        ref={attachThumb}
         role="scrollbar"
         tabIndex={0}
         aria-orientation={orientation}
@@ -183,6 +208,7 @@ export function InfinityScrollbar({
             fraction: readFraction(),
             sign: axisSign(),
           };
+          onDragStart();
         }}
         onPointerMove={event => {
           const active = drag.current;
@@ -190,7 +216,7 @@ export function InfinityScrollbar({
             return;
           }
           const coordinate = vertical ? event.clientY : event.clientX;
-          navigate(
+          onDrag(
             positionAtFraction(
               geometry,
               active.fraction +
@@ -201,6 +227,7 @@ export function InfinityScrollbar({
         onLostPointerCapture={event => {
           if (drag.current?.pointer === event.pointerId) {
             drag.current = null;
+            onDragEnd();
           }
         }}
       />

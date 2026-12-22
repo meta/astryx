@@ -4,7 +4,8 @@
  * @file setup.ts
  * @input Uses @testing-library/jest-dom/vitest
  * @output Extends Vitest expect with jest-dom matchers (toBeInTheDocument, etc.),
- *   jsdom polyfills, and keeps the group last-member rule out of jsdom's
+ *   jsdom polyfills (the Popover API stand-in tracks open state), and keeps
+ *   the group last-member rule out of jsdom's
  *   stylesheet. Waits for each file's pending `import()` calls before its
  *   environment closes
  * @position Test setup; loaded by vitest.config.ts before all tests
@@ -106,14 +107,188 @@ if (typeof window !== 'undefined' && !window.matchMedia) {
   };
 }
 
-// Polyfill for Popover API (not supported in jsdom)
-// This prevents errors when testing components that use XDSTooltip
+// Popover API stand-in. jsdom has no popover state, so `showPopover()`,
+// `hidePopover()` and `togglePopover()` record it in a test-only attribute,
+// and `matches`, `closest`, `querySelector` and `querySelectorAll` read
+// `:popover-open` as that attribute. The stand-in models only what this file
+// wraps; nothing else about popovers is modeled.
+const POPOVER_OPEN_ATTRIBUTE = 'data-jsdom-popover-open';
+// An escaped colon (`.a\:popover-open`) is part of a name, not the pseudo-class.
+const POPOVER_OPEN_PSEUDO_CLASS = /(?<!\\):popover-open(?![\w-])/g;
+// A quoted string in a selector, such as an attribute value, is left as is.
+const QUOTED_STRING = /("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')/;
+
+function readPopoverOpen(selector: string): string {
+  // The selector methods turn any argument into a string, as a browser does.
+  // A template literal converts as WebIDL does: a symbol throws a TypeError.
+  return `${selector}`
+    .split(QUOTED_STRING)
+    .map((part, index) =>
+      index % 2 === 1
+        ? part
+        : part.replace(
+            POPOVER_OPEN_PSEUDO_CLASS,
+            `[${POPOVER_OPEN_ATTRIBUTE}]`,
+          ),
+    )
+    .join('');
+}
+
+/** Set once any element gets a shadow root, so clearing walks open shadow roots. */
+let hasShadowRoots = false;
+
+/**
+ * Clears the open state of `node` and of every popover inside it, open
+ * shadow roots included. A closed shadow root is not reached.
+ */
+function clearPopoverOpen(node: Node | null): void {
+  if (
+    !(node instanceof Element) &&
+    !(node instanceof DocumentFragment) &&
+    !(node instanceof Document)
+  ) {
+    return;
+  }
+  if (node instanceof Element) {
+    node.removeAttribute(POPOVER_OPEN_ATTRIBUTE);
+  }
+  for (const open of node.querySelectorAll(`[${POPOVER_OPEN_ATTRIBUTE}]`)) {
+    open.removeAttribute(POPOVER_OPEN_ATTRIBUTE);
+  }
+  if (hasShadowRoots) {
+    const hosts = node instanceof Element ? [node] : [];
+    for (const element of [...hosts, ...node.querySelectorAll('*')]) {
+      if (element.shadowRoot != null) {
+        clearPopoverOpen(element.shadowRoot);
+      }
+    }
+  }
+}
+
+/**
+ * The nodes a call inserts: a fragment's children, which leave the fragment
+ * during the call, or the node itself.
+ */
+function insertedNodes(node: Node): Node[] {
+  return node instanceof DocumentFragment ? [...node.childNodes] : [node];
+}
+
 if (typeof HTMLElement.prototype.showPopover === 'undefined') {
-  HTMLElement.prototype.showPopover = function () {};
-  HTMLElement.prototype.hidePopover = function () {};
-  HTMLElement.prototype.togglePopover = function () {
-    return false;
+  HTMLElement.prototype.showPopover = function () {
+    this.setAttribute(POPOVER_OPEN_ATTRIBUTE, '');
   };
+  HTMLElement.prototype.hidePopover = function () {
+    this.removeAttribute(POPOVER_OPEN_ATTRIBUTE);
+  };
+  HTMLElement.prototype.togglePopover = function (
+    options?: boolean | {force?: boolean},
+  ) {
+    const force = typeof options === 'boolean' ? options : options?.force;
+    const isOpen = force ?? !this.hasAttribute(POPOVER_OPEN_ATTRIBUTE);
+    if (isOpen) {
+      this.showPopover();
+    } else {
+      this.hidePopover();
+    }
+    return isOpen;
+  };
+
+  // A browser hides a popover that leaves the document or moves, and never
+  // shows one outside the document. So once one of these five calls
+  // completes, each node it inserted or removed (for a fragment, the
+  // fragment's children), and every popover inside it, is not shown. A
+  // popover in a closed shadow root keeps its state.
+  const {attachShadow} = Element.prototype;
+  Element.prototype.attachShadow = function (init: ShadowRootInit) {
+    hasShadowRoots = true;
+    return attachShadow.call(this, init);
+  };
+  const {appendChild, insertBefore, removeChild, replaceChild} = Node.prototype;
+  Node.prototype.appendChild = function <T extends Node>(node: T): T {
+    const nodes = insertedNodes(node);
+    const inserted = appendChild.call(this, node) as T;
+    nodes.forEach(clearPopoverOpen);
+    return inserted;
+  };
+  Node.prototype.insertBefore = function <T extends Node>(
+    node: T,
+    child: Node | null,
+  ): T {
+    const nodes = insertedNodes(node);
+    const inserted = insertBefore.call(this, node, child) as T;
+    nodes.forEach(clearPopoverOpen);
+    return inserted;
+  };
+  Node.prototype.removeChild = function <T extends Node>(child: T): T {
+    const removed = removeChild.call(this, child) as T;
+    clearPopoverOpen(child);
+    return removed;
+  };
+  Node.prototype.replaceChild = function <T extends Node>(
+    node: Node,
+    child: T,
+  ): T {
+    const nodes = insertedNodes(node);
+    const replaced = replaceChild.call(this, node, child) as T;
+    nodes.forEach(clearPopoverOpen);
+    clearPopoverOpen(child);
+    return replaced;
+  };
+  const {remove} = Element.prototype;
+  Element.prototype.remove = function () {
+    const wasConnected = this.parentNode != null;
+    remove.call(this);
+    if (wasConnected) {
+      clearPopoverOpen(this);
+    }
+  };
+
+  // A `cloneNode` or `importNode` copy of a shown popover is not shown, as in
+  // a browser. Markup copied as text (`innerHTML`, `outerHTML`,
+  // `insertAdjacentHTML`) and a `Range` copy keep the test-only attribute.
+  const {cloneNode} = Node.prototype;
+  Node.prototype.cloneNode = function (deep?: boolean) {
+    const copy = cloneNode.call(this, deep);
+    clearPopoverOpen(copy);
+    return copy;
+  };
+  const {importNode} = Document.prototype;
+  Document.prototype.importNode = function <T extends Node>(
+    node: T,
+    options?: boolean | ImportNodeOptions,
+  ): T {
+    const copy = importNode.call(this, node, options) as T;
+    clearPopoverOpen(copy);
+    return copy;
+  };
+
+  // A call with no selector reaches jsdom unchanged, so it throws jsdom's own
+  // TypeError, as in a browser.
+  const readSelectorArguments = (args: string[]): string[] =>
+    args.length === 0 ? args : [readPopoverOpen(args[0])];
+  const {matches, closest} = Element.prototype;
+  Element.prototype.matches = function (this: Element, ...args: string[]) {
+    return matches.apply(this, readSelectorArguments(args) as [string]);
+  } as typeof Element.prototype.matches;
+  Element.prototype.closest = function (this: Element, ...args: string[]) {
+    return closest.apply(this, readSelectorArguments(args) as [string]);
+  } as typeof Element.prototype.closest;
+  for (const owner of [
+    Element.prototype,
+    Document.prototype,
+    DocumentFragment.prototype,
+  ]) {
+    const {querySelector, querySelectorAll} = owner;
+    owner.querySelector = function (this: ParentNode, ...args: string[]) {
+      return querySelector.apply(this, readSelectorArguments(args) as [string]);
+    } as typeof owner.querySelector;
+    owner.querySelectorAll = function (this: ParentNode, ...args: string[]) {
+      return querySelectorAll.apply(
+        this,
+        readSelectorArguments(args) as [string],
+      );
+    } as typeof owner.querySelectorAll;
+  }
 }
 
 // Polyfill for matchMedia (not supported in jsdom)

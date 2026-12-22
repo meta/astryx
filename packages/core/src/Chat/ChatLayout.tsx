@@ -17,7 +17,7 @@
  * (grow 1, shrink 0) to fill the space the dock doesn't need; the sticky
  * dock keeps its natural height in flow. Short content therefore fills
  * exactly 100% with no overflow, and long content grows past the root so
- * self-scroll mode scrolls (#2573). In external-scrollRef mode the dock
+ * self-scroll mode scrolls. In external-scrollRef mode the dock
  * is position: fixed (out of flow) and the message area fills the root.
  * There the message area's end padding also holds the dock's height, which
  * the pooled resize observer reports. So the newest message rests above the
@@ -131,7 +131,7 @@ const styles = stylex.create({
     // messageArea flexes to fill the leftover space instead of forcing
     // minHeight: 100% on its own. Without this, the in-flow sticky dock
     // adds its full height on top of the 100% message area and the root
-    // always overflows by exactly the dock height (#2573).
+    // always overflows by exactly the dock height.
     display: 'flex',
     flexDirection: 'column',
   },

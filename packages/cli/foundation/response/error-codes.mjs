@@ -216,7 +216,7 @@ export const ERROR_CODES = Object.freeze({
   ERR_FILE_NOT_FOUND: 'ERR_FILE_NOT_FOUND',
   /** Refused to overwrite an existing file. */
   ERR_FILE_EXISTS: 'ERR_FILE_EXISTS',
-  /** A path escaped its allowed root, or a name contained traversal markers. */
+  /** A path escaped its allowed root or its location cannot be checked, or a name contained traversal markers. */
   ERR_PATH_TRAVERSAL: 'ERR_PATH_TRAVERSAL',
   /** Writing output files failed (and was rolled back). */
   ERR_WRITE_FAILED: 'ERR_WRITE_FAILED',
@@ -317,8 +317,10 @@ export const ERROR_CODES = Object.freeze({
   ERR_RENDER_NO_DEFAULT_EXPORT: 'ERR_RENDER_NO_DEFAULT_EXPORT',
   /**
    * The page imports a package that is not installed where the page is, or
-   * the esbuild the CLI depends on to build the page's script is missing from
-   * the CLI's install. Nothing was written.
+   * the CLI's install is missing the esbuild-wasm it builds the page's script
+   * with and no native esbuild that the project or the CLI's folder resolves
+   * satisfies the CLI's esbuild-wasm range.
+   * Nothing was written.
    */
   ERR_RENDER_MISSING_DEPENDENCY: 'ERR_RENDER_MISSING_DEPENDENCY',
   /**
