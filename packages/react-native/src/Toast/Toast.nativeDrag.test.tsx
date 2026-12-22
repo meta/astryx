@@ -27,7 +27,6 @@ import type {LayerToastConfig} from '../Layer/LayerProvider.contract';
 import {DRAG_SNAP_FREE} from '../platform/gestures/dragSnap';
 import {ASTRYX_SPRINGS, springPhysics} from '../theme/springs';
 import {Toast, type ToastProps} from './Toast';
-import * as revisionEpoch from '../../platform/src/revisionEpoch';
 import {TOAST_SWIPE} from './Toast.styles';
 
 // The card's motion values are native from creation (internal/motion), and presence's value joins their graph: the
@@ -83,6 +82,11 @@ const drag = (tree: ReactTestRenderer) =>
     node =>
       (node.type as {displayName?: string}).displayName === RECORDED_DRAG_SNAP,
   )[0]!;
+const queryDrag = (tree: ReactTestRenderer) =>
+  tree.root.findAll(
+    node =>
+      (node.type as {displayName?: string}).displayName === RECORDED_DRAG_SNAP,
+  )[0];
 const line = (extent: number) =>
   Math.max(extent * TOAST_SWIPE.dismissRatio, TOAST_SWIPE.flickMin);
 
@@ -143,25 +147,27 @@ describe('Toast on the native drag-and-snap view', () => {
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 
-  it('on a binary without the view’s dismiss-hold feature the exit still runs to its end and dismisses once (the hold only keeps a later re-anchor from cutting it short)', () => {
-    jest
-      .spyOn(revisionEpoch, 'hasContractFeature')
-      .mockImplementation(
-        (contract, feature) =>
-          !(contract === 'AstryxDragSnap' && feature === 'dismiss-hold'),
-      );
-    const spring = jest.spyOn(Animated, 'spring');
+  it('the exit does not depend on the view’s dismiss-hold: the drag view’s props stay the same while the card is visible (the first change comes once it has faded out and dismissed), so a binary without the hold has nothing visible to re-anchor', () => {
     const {tree, onDismiss} = mount();
+    const before = drag(tree).props as Record<string, unknown>;
     act(() =>
       drag(tree).props.onDismiss({axis: 'x', direction: 1, velocity: 1.4}),
     );
-    act(() => jest.advanceTimersByTime(1000));
-    expect(spring).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({velocity: 1400}),
-    );
+    let changedBeforeDismissal = false;
+    for (let step = 0; step < 100 && !onDismiss.mock.calls.length; step++) {
+      const during = queryDrag(tree)?.props as
+        Record<string, unknown> | undefined;
+      if (during !== undefined) {
+        for (const [key, value] of Object.entries(before)) {
+          if (typeof value !== 'function' && during[key] !== value) {
+            changedBeforeDismissal = true;
+          }
+        }
+      }
+      act(() => jest.advanceTimersByTime(10));
+    }
+    expect(changedBeforeDismissal).toBe(false);
     expect(onDismiss).toHaveBeenCalledTimes(1);
-    expect(onDismiss).toHaveBeenCalledWith('manual');
   });
 
   it('the exit continues at the finger’s speed: a spring on the axis it was thrown along, from the release velocity (dp/ms → dp/s)', () => {

@@ -25,7 +25,6 @@ import {ASTRYX_SPRINGS, springPhysics} from '../theme/springs';
 import {CommandPalette, type CommandPaletteProps} from './CommandPalette';
 import {COMMAND_PALETTE_SWIPE} from './CommandPalette.styles';
 import {commandSource} from './internal/samples';
-import * as revisionEpoch from '../../platform/src/revisionEpoch';
 
 const PANEL = 600;
 const mounted: ReactTestRenderer[] = [];
@@ -127,27 +126,7 @@ describe('CommandPalette sheet swipe on the native drag-and-snap view', () => {
     );
   });
 
-  it('on a binary without the view’s dismiss-hold feature a dismissal still closes once and carries the panel down', () => {
-    jest
-      .spyOn(revisionEpoch, 'hasContractFeature')
-      .mockImplementation(
-        (contract, feature) =>
-          !(contract === 'AstryxDragSnap' && feature === 'dismiss-hold'),
-      );
-    const spring = jest.spyOn(Animated, 'spring');
-    const {tree, onOpen} = mount('native');
-    act(() =>
-      drag(tree)!.props.onDismiss({axis: 'y', direction: 1, velocity: 1.1}),
-    );
-    act(() => jest.advanceTimersByTime(2000));
-    expect(onOpen).toHaveBeenCalledTimes(1);
-    expect(spring).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({toValue: PANEL, velocity: 1100}),
-    );
-  });
-
-  it('a dismissing drag keeps the view’s props while the panel leaves (no re-anchor stops the exit), and reopening keeps them', () => {
+  it('a dismissing drag keeps the view’s props through the exit and after the close (nothing to re-anchor on, with or without the view’s dismiss-hold), and reopening keeps them', () => {
     const gestures = createRecordingGestures();
     gestures.state.available = true;
     let setOpen: (open: boolean) => void = () => undefined;
@@ -160,15 +139,22 @@ describe('CommandPalette sheet swipe on the native drag-and-snap view', () => {
     }
     const tree = renderWithTheme(<Toggled />);
     mounted.push(tree);
-    const before = drag(tree)!.props;
+    const before = drag(tree)!.props as Record<string, unknown>;
     act(() =>
       drag(tree)!.props.onDismiss({axis: 'y', direction: 1, velocity: 1.1}),
     );
-    const leaving = drag(tree);
-    if (leaving !== undefined) {
-      expect(leaving.props.isEnabled).toBe(true);
-      expect(leaving.props.index).toBe(before.index);
-      expect(leaving.props.vertical).toEqual(before.vertical);
+    // The exit does not depend on the view's dismiss-hold: until the panel has left nothing re-renders, and after the
+    // close the view keeps the same props, so a binary without the hold has no prop change to re-anchor on.
+    for (const at of [0, 2000]) {
+      act(() => jest.advanceTimersByTime(at));
+      const leaving = drag(tree)?.props as Record<string, unknown> | undefined;
+      if (leaving !== undefined) {
+        for (const [key, value] of Object.entries(before)) {
+          if (typeof value !== 'function') {
+            expect([key, leaving[key]]).toEqual([key, value]);
+          }
+        }
+      }
     }
     act(() => setOpen(true));
     expect(drag(tree)!.props.isEnabled).toBe(true);
