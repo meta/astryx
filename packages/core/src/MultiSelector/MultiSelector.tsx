@@ -32,6 +32,7 @@ import React, {
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {isolatedText, withTextDirection} from '../utils/textDirection';
+import {InteractiveHostContext} from '../internal/interactiveHost';
 import {isElement} from '../utils/nodeType';
 import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
 import {useTooltip} from '../Tooltip';
@@ -2281,8 +2282,9 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
         </div>
       );
 
+      // An option is the control, so a dot in it takes no focus stop.
       const content = (
-        <>
+        <InteractiveHostContext value={true}>
           {indicatorPosition === 'start' && checkbox}
           {renderOption && !isSelectAll && !isCreate ? (
             renderOption(item)
@@ -2292,7 +2294,7 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
             </span>
           )}
           {indicatorPosition === 'end' && checkbox}
-        </>
+        </InteractiveHostContext>
       );
       const toggle = () => {
         if (!item.disabled) {
@@ -2951,7 +2953,9 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
           // every way of opening it.
           aria-disabled={isDisabled ? 'true' : undefined}>
           <span {...stylex.props(styles.triggerContent)}>
-            {renderTriggerContent()}
+            <InteractiveHostContext value={true}>
+              {renderTriggerContent()}
+            </InteractiveHostContext>
           </span>
         </button>
         {/* A disabled selector submits no value. */}

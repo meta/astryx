@@ -2,6 +2,42 @@
 
 ## Unreleased
 
+- **`DragSnapView` holds after a dismissal**: until the next drag or a `snapTo` / `placeAt` command, a prop change no
+  longer puts the view back on its rest index (nor sends that frame), so a component's exit on the values the view
+  drives runs to its end (named contract feature `AstryxDragSnap.dismiss-hold`; the contract stays at revision 1).
+- **`DragSnapView`'s `onDismiss` carries the release `velocity`** (dp/ms along the locked axis, + down / + right), so
+  a component's exit can continue at the finger's speed: iOS and Android send it (named contract feature
+  `AstryxDragSnap.dismiss-velocity`; the contract stays at revision 1); a binary without it reads as 0. Toast's swipe on
+  the native view now leaves the way it was thrown at that speed (a spring from the release velocity on the theme's
+  `quick` spring, instead of a fixed-length slide from rest), and CommandPalette's phone sheet swipe runs on the native
+  view too: the handle strip follows the finger and settles back on the UI thread (it jumped back before), and a
+  dismissal carries the panel down at the finger's speed with the scrim fading alongside. The palette now calls
+  `onOpenChange(false)` once the panel has left, not at the release. Without the native view (the platform layer turned
+  off) both keep their drawn swipe unchanged. No app change is needed.
+- **Android: a key-opened `ContextMenu` keeps the keyboard focus while it is open, and Tab closes it.** With a menu the
+  Menu key or Shift+F10 opened, Up on its first row moved the keyboard focus to the screen under it while the menu
+  stayed open. Up on the first row and Down on the last now move to the other end, as the web menu's arrow keys wrap,
+  held keys included, also after the focus left the menu and came back. Left and Right no longer move the focus out of
+  the open menu (they do not open or close a sub-menu level). Tab and Shift+Tab on a row close the whole menu, a drilled-in
+  sub-menu included, and move the focus on from the control the menu opened from, as on the web: Tab to the control
+  after it, Shift+Tab to the one before it. No app change is needed.
+- **Scroll edge fades follow the offset on the UI thread: `DropdownMenu` rows, the capped `Popover` body and the
+  `TopNav` item strip.** Each fade's opacity is derived natively from the scroll offset, so the fades render nothing and
+  run no JavaScript while the content scrolls. The fades look as before at rest; near the end (or the start, for the
+  strip's start fade) each now thins over its own size instead of popping off. Right to left, the strip's fades sit at
+  the same edges as before on iOS and Android (checked on an iOS Simulator with React Native's default and C++
+  Animated backends, and on an Android emulator). `BottomSheet` no
+  longer sets state from its content's scroll events: with the native drag view the content's scroll view has no
+  JavaScript scroll handler, and the drawn (test-only) drag sets its content-at-top flag when a scroll ends. No app change is needed.
+- **`ChatMessageList`: a focus scroll that leaves an older row short of the end stops following, so a re-measure no
+  longer hides that row.** A focus scroll that brought an older row into view near the end left the list counted at the
+  latest (within its 24-point distance), so the list's next pin took the row back under the header, and the next focus
+  change scrolled it out again: the thread moved when a message menu closed. With the focus on a row that is not the
+  newest, only the very end is at the latest now, as a keyboard walk up the thread stops following, and the focus scroll
+  just before the focus enters the list counts; a drag or fling with the focus on an older row rests at the latest only
+  at the very end too. The scroll-to-latest button shows as soon as the focus enters an older row short of the end. With
+  the list at the very end, it keeps following. Focus on the newest row still turns following on. No app change is
+  needed.
 - **`check:motion-render`**: motion values stay out of render. `check:source` now refuses, in library and platform
   components: an animated value read (`__getValue()`, `_value`) or any `addListener(` in render: a component or hook
   body (a Capitalized function, a `use…` hook, a class's `render()`, an unnamed default export), or a callback that
