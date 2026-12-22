@@ -1148,13 +1148,12 @@ export function Popover({
       {isContentInSheet ? null : content}
     </div>
   );
-  // The sheet renders while it is the surface an opening would choose, from
-  // the trigger's first intent or the idle load on a compact touch screen
-  // (from render for a render-prop trigger), while it is open, and through
-  // its exit. It
-  // always light-dismisses: a tap outside it or a swipe down closes it,
-  // whatever `hasLightDismiss` says, so a finger always has a way out
-  // (DEC-8). Escape follows `hasEscapeDismiss`, and the fallback close stays
+  // The sheet renders from the trigger's first intent, or the idle load on a
+  // compact touch screen, while an opening would choose it. Under a
+  // render-prop trigger it renders from render. It stays while open and
+  // through its exit. It always light-dismisses: a tap outside it or a swipe
+  // down closes it, whatever `hasLightDismiss` says, so a finger always has a
+  // way out. Escape follows `hasEscapeDismiss`, and the fallback close stays
   // hidden until it is reached, as on the anchored surface.
   const sheet =
     isSheetMounted && (hasSheetIntent || isSheetMountedAtRest) ? (
