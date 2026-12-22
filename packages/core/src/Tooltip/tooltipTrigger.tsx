@@ -127,87 +127,6 @@ function attachTrigger(
   };
 }
 
-/** Each scroll container's offsets, by the target its scroll event names. */
-type ScrollOffsets = Map<EventTarget, readonly [number, number]>;
-
-function offsetsOf(target: EventTarget): readonly [number, number] | null {
-  if (target instanceof Element) {
-    return [target.scrollLeft, target.scrollTop];
-  }
-  const view = (target as Document).defaultView;
-  return view == null ? null : [view.scrollX, view.scrollY];
-}
-
-/** The offsets of the page and of each element around the trigger. */
-function readScrollOffsets(el: HTMLElement, view: Window): ScrollOffsets {
-  const offsets: ScrollOffsets = new Map();
-  for (let node = el.parentElement; node != null; node = node.parentElement) {
-    offsets.set(node, [node.scrollLeft, node.scrollTop]);
-  }
-  offsets.set(el.ownerDocument, [view.scrollX, view.scrollY]);
-  return offsets;
-}
-
-/**
- * Whether the scroll container that sent a scroll event moved after the
- * offsets were read. A container around no part of the trigger has no
- * offsets read, so its scroll counts.
- */
-function hasScrolledSince(
-  offsets: ScrollOffsets,
-  target: EventTarget | null,
-): boolean {
-  if (target == null) {
-    return true;
-  }
-  // The page's scroll event names the document, and reaches the window too.
-  const scroller = 'document' in target ? (target as Window).document : target;
-  const before = offsets.get(scroller);
-  const now = offsetsOf(scroller);
-  return (
-    before == null ||
-    now == null ||
-    before[0] !== now[0] ||
-    before[1] !== now[1]
-  );
-}
-
-/** Whether the element shows whole in the viewport and its scroll containers. */
-function isInView(el: HTMLElement): boolean {
-  const view = el.ownerDocument.defaultView;
-  if (view == null) {
-    return true;
-  }
-  const rect = el.getBoundingClientRect();
-  const isInside = (top: number, left: number, bottom: number, right: number) =>
-    rect.top >= top &&
-    rect.left >= left &&
-    rect.bottom <= bottom &&
-    rect.right <= right;
-  if (!isInside(0, 0, view.innerHeight, view.innerWidth)) {
-    return false;
-  }
-  for (let node = el.parentElement; node != null; node = node.parentElement) {
-    if (
-      node.scrollHeight > node.clientHeight ||
-      node.scrollWidth > node.clientWidth
-    ) {
-      const box = node.getBoundingClientRect();
-      if (
-        !isInside(
-          box.top + node.clientTop,
-          box.left + node.clientLeft,
-          box.top + node.clientTop + node.clientHeight,
-          box.left + node.clientLeft + node.clientWidth,
-        )
-      ) {
-        return false;
-      }
-    }
-  }
-  return true;
-}
-
 /**
  * Hook for tooltip behavior with hover/focus triggers.
  *
@@ -372,31 +291,36 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
       // A browser sends a scroll event in the frame after its scroll, before
       // that frame's animation frame callbacks. So until the first animation
       // frame of an intent, a scroll event can also report a scroll from
-      // before the intent. The scroll offsets read at the intent tell the two
-      // apart. The scroll that a focus does to show its element is not a
-      // scroll during the intent, so a focus that arrives out of view skips
-      // these early events.
+      // before the intent. Such an event drops the intent only when the
+      // trigger has moved since the intent. A focus on a trigger out of view
+      // scrolls it into view, so such a focus skips these early events.
       let stopScrollWatch: (() => void) | null = null;
       let isScrollWatchArmed = false;
       let armFrame: number | null = null;
-      let offsetsAtIntent: ScrollOffsets | null = null;
-      const onScroll = (event: Event) => {
+      let placeAtIntent: string | null = null;
+      // Where the trigger is on the page, or null when it is not in view.
+      const placeOf = () => {
+        const rect = el.getBoundingClientRect();
+        const isAt = (x: number, y: number) =>
+          el.contains(el.ownerDocument.elementFromPoint(x, y));
+        return isAt(rect.left + 1, rect.top + 1) &&
+          isAt(rect.right - 1, rect.bottom - 1)
+          ? `${rect.x} ${rect.y} ${view?.scrollX} ${view?.scrollY}`
+          : null;
+      };
+      const onScroll = () => {
         if (
           !isScrollWatchArmed &&
-          (offsetsAtIntent == null ||
-            !hasScrolledSince(offsetsAtIntent, event.target))
+          (placeAtIntent == null || placeAtIntent === placeOf())
         ) {
           return;
         }
         forget('hover');
         forget('focus');
       };
-      const watchScroll = (scrollView: Window, interest: TooltipIntent) => {
+      const watchScroll = (scrollView: Window) => {
         isScrollWatchArmed = false;
-        offsetsAtIntent =
-          interest === 'focus' && !isInView(el)
-            ? null
-            : readScrollOffsets(el, scrollView);
+        placeAtIntent = placeOf();
         if (armFrame != null) {
           scrollView.cancelAnimationFrame(armFrame);
         }
@@ -421,7 +345,7 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
             view != null &&
             latestRef.current.isEnabled
           ) {
-            watchScroll(view, interest);
+            watchScroll(view);
           }
         },
         forget,

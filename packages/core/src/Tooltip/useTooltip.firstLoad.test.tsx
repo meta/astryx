@@ -40,6 +40,8 @@ beforeEach(async () => {
     }
     return originalMatches.call(this, selector);
   };
+  // jsdom has no layout, so nothing is at a point unless a case says so.
+  document.elementFromPoint = vi.fn(() => null);
   vi.resetModules();
   rtl = await import('@testing-library/react');
   ({useTooltip, isTooltipLayerLoaded} = await import('./tooltipTrigger'));
@@ -155,15 +157,15 @@ function moveOff(element: HTMLElement): void {
   rtl.fireEvent.mouseLeave(element);
 }
 
+/** Makes `el` read as in view: it is at every point of the page. */
+function markInView(el: HTMLElement): void {
+  vi.mocked(document.elementFromPoint).mockReturnValue(el);
+}
+
 /** Sets the page's scroll offsets, which jsdom keeps at zero. */
 function setPageScroll(x: number, y: number): void {
   Object.defineProperty(window, 'scrollX', {configurable: true, value: x});
   Object.defineProperty(window, 'scrollY', {configurable: true, value: y});
-}
-
-/** Sets an element's vertical scroll offset, which jsdom keeps at zero. */
-function setScrollTop(el: HTMLElement, top: number): void {
-  Object.defineProperty(el, 'scrollTop', {configurable: true, value: top});
 }
 
 function tick(ms: number): void {
@@ -270,6 +272,7 @@ describe('useTooltip — first load', () => {
     rtl.render(<Harness />);
     const button = trigger();
     markFocusVisible(button);
+    markInView(button);
     rtl.act(() => {
       button.focus();
     });
@@ -283,6 +286,7 @@ describe('useTooltip — first load', () => {
     rtl.render(<Harness />);
     const button = trigger();
     markFocusVisible(button);
+    markInView(button);
     rtl.act(() => {
       button.focus();
     });
@@ -297,10 +301,14 @@ describe('useTooltip — first load', () => {
     const button = trigger();
     const container = button.parentElement as HTMLElement;
     markFocusVisible(button);
+    markInView(button);
     rtl.act(() => {
       button.focus();
     });
-    setScrollTop(container, 40);
+    // The container's scroll moves the trigger up.
+    vi.spyOn(button, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(0, -40, 80, 24),
+    );
     rtl.fireEvent.scroll(container);
     await settleLoad();
     expect(openTooltip()).toBeNull();
@@ -309,6 +317,7 @@ describe('useTooltip — first load', () => {
   it('drops a held hover when the page scrolls in the frame of its first move', async () => {
     const onShow = vi.fn();
     rtl.render(<Harness onShow={onShow} />);
+    markInView(trigger());
     rtl.fireEvent.mouseEnter(trigger());
     rtl.fireEvent.pointerMove(trigger(), {pointerType: 'mouse'});
     setPageScroll(0, 40);
@@ -322,6 +331,7 @@ describe('useTooltip — first load', () => {
   it('keeps a held hover when an early scroll event reports a scroll from before its first move', async () => {
     const onShow = vi.fn();
     rtl.render(<Harness onShow={onShow} />);
+    markInView(trigger());
     setPageScroll(0, 40);
     rtl.fireEvent.mouseEnter(trigger());
     rtl.fireEvent.pointerMove(trigger(), {pointerType: 'mouse'});
@@ -336,9 +346,7 @@ describe('useTooltip — first load', () => {
     rtl.render(<Harness />);
     const button = trigger();
     markFocusVisible(button);
-    vi.spyOn(button, 'getBoundingClientRect').mockReturnValue(
-      new DOMRect(0, window.innerHeight + 200, 80, 24),
-    );
+    // Nothing of the trigger is at a point on the page: it is out of view.
     rtl.act(() => {
       button.focus();
     });
