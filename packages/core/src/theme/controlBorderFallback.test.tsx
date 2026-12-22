@@ -459,10 +459,10 @@ describe('adaptation rules that can match together', () => {
     expect(ruleBlock(out, WIDE)).toContain(DERIVED);
   });
 
-  // The limit: rules are judged one at a time, so two rules that make the
-  // border refer to the control edge only together are not caught. Each one
-  // alone derives or writes nothing; where both match, the values loop.
-  it('judges a rule alone, so rules that reach the edge only together are not pinned', () => {
+  // Rules that make the border refer to the control edge only together: the
+  // rule whose border could reach it keeps the root's edge, even alone, so
+  // no combination loops.
+  it("keeps the root's edge in a rule whose border reads the edge only with another rule", () => {
     const out = componentCss({
       name: 'OverlapCombinedCycle',
       tokens: {'--color-border': '#D0D4D9'},
@@ -483,7 +483,8 @@ describe('adaptation rules that can match together', () => {
     });
     expect(out.split(':scope {')[1]?.split('}')[0]).toContain(DERIVED);
     expect(ruleBlock(out, CONTRAST)).not.toContain('--color-border-control:');
-    expect(ruleBlock(out, WIDE)).toContain(DERIVED);
+    expect(ruleBlock(out, WIDE)).toContain('--color-border-control: #D0D4D9;');
+    expect(ruleBlock(out, WIDE)).not.toContain(DERIVED);
   });
 
   it("keeps the root's edge in a rule that changes a token the border reads when another rule's border reads the edge", () => {
@@ -511,16 +512,46 @@ describe('adaptation rules that can match together', () => {
     expect(ruleBlock(out, CONTRAST)).toContain(
       '--color-border-control: #D0D4D9;',
     );
-    // Even where it matches alone, so no order of the two loops.
     expect(ruleBlock(out, WIDE)).toContain('--color-border-control: #D0D4D9;');
     expect(ruleBlock(out, WIDE)).not.toContain(DERIVED);
-    // Without the rule that reads the edge, it derives.
     const alone = componentCss({
       name: 'TokenRuleAlone',
       tokens,
       adaptations: {rules: [tokenRule]},
     });
     expect(ruleBlock(alone, WIDE)).toContain(DERIVED);
+  });
+
+  it("keeps the root's edge in a border rule that reads a token an edge-reaching rule sets", () => {
+    const out = componentCss({
+      name: 'OverlapBorderReadsToken',
+      tokens: {
+        '--color-border': 'var(--color-border-emphasized)',
+        '--color-border-emphasized': '#D0D4D9',
+      },
+      adaptations: {
+        rules: [
+          {
+            when: {contrast: 'more'},
+            value: {tokens: {'--color-border-emphasized': SELF_BORDER}},
+          },
+          {
+            when: {width: {from: 'md'}},
+            value: {
+              tokens: {
+                '--color-border':
+                  'color-mix(in srgb, var(--color-border-emphasized) 80%, black)',
+              },
+            },
+          },
+        ],
+      },
+    });
+    expect(ruleBlock(out, CONTRAST)).toContain(
+      '--color-border-control: #D0D4D9;',
+    );
+    expect(ruleBlock(out, WIDE)).toContain('--color-border-control: #D0D4D9;');
+    expect(ruleBlock(out, WIDE)).not.toContain(DERIVED);
   });
 
   it('derives in a rule before a later rule whose border reads the edge (seed and plain themes)', () => {

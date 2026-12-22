@@ -422,17 +422,17 @@ function referencedTokens(values: TokenValues, from: string): Set<string> {
 }
 
 /**
- * The control edge each adaptation rule writes, by rule index. Each rule is
- * judged alone over the theme root, never together with other rules. A rule
- * that sets the border, or a token the border reads, writes
- * `var(--color-border)`. It writes the theme root's edge as a plain value
- * instead (the root border's value with its references resolved, the seed's
- * computed edge, or `inherit` when the root has neither) when its own border
- * reaches the control edge, or when it changes the border only through a
- * token the border reads and another rule's border reaches the control edge:
- * a later alias there would loop wherever both match. Rules that reach the
- * control edge only together are a stated limit. A rule that sets its
- * own control edge, or a theme root that sets one, needs none.
+ * The control edge each adaptation rule writes, by rule index. A rule that
+ * sets the border, or a token the border reads, writes `var(--color-border)`,
+ * unless its border could reach the control edge through any value the theme
+ * root or any rule gives a token. Then it writes the theme root's edge as a
+ * plain value (the root border's value with its references resolved, the
+ * seed's computed edge, or `inherit` when the root has neither, or when that
+ * value could itself reach the control edge). Where rules
+ * match together, the edge in force is the latest one written, and its
+ * border and every token after it take one of those values, so no generated
+ * edge refers to itself. A rule that sets its own control edge, or a theme
+ * root that sets one, needs none.
  */
 export function controlEdgeRuleWrites(
   tokens: Record<string, string>,
@@ -460,10 +460,42 @@ export function controlEdgeRuleWrites(
     : rootEdge !== undefined
       ? stringifyTokenValue(rootEdge)
       : 'inherit';
-  const judged = rules.flatMap((rule, index) => {
-    const own = createTokenCascade(rule.tokens, rule.localTokens).values;
+  const ruleValues = rules.map(
+    rule => createTokenCascade(rule.tokens, rule.localTokens).values,
+  );
+  // Every value each token takes, at the root or in any rule.
+  const anyValues = new Map<string, string[]>();
+  for (const values of [rootValues, ...ruleValues]) {
+    for (const [token, value] of Object.entries(values)) {
+      anyValues.set(token, [
+        ...(anyValues.get(token) ?? []),
+        stringifyTokenValue(value),
+      ]);
+    }
+  }
+  const couldReachEdge = (borders: ReadonlyArray<string>): boolean => {
+    const seen = new Set<string>();
+    const stack = borders.flatMap(
+      value => analyzeDeclarationValue(value).references,
+    );
+    while (stack.length > 0) {
+      const token = stack.pop()!;
+      if (token === CONTROL_EDGE) {
+        return true;
+      }
+      if (seen.has(token)) {
+        continue;
+      }
+      seen.add(token);
+      for (const value of anyValues.get(token) ?? []) {
+        stack.push(...analyzeDeclarationValue(value).references);
+      }
+    }
+    return false;
+  };
+  ruleValues.forEach((own, index) => {
     if (own[CONTROL_EDGE] !== undefined) {
-      return [];
+      return;
     }
     const values = effectiveAdaptationTokenValues(
       tokens,
@@ -474,27 +506,22 @@ export function controlEdgeRuleWrites(
     );
     const chain = referencedTokens(values, '--color-border');
     if (!Object.keys(own).some(token => chain.has(token))) {
-      return [];
+      return;
     }
-    return [
-      {
-        index,
-        values,
-        setsBorder: own['--color-border'] !== undefined,
-        reaches: borderReachesControlEdge(values),
-      },
-    ];
-  });
-  const anyReaches = judged.some(({reaches}) => reaches);
-  for (const {index, values, setsBorder, reaches} of judged) {
-    if (!reaches && (setsBorder || !anyReaches)) {
+    const borders =
+      own['--color-border'] !== undefined
+        ? [stringifyTokenValue(own['--color-border'])]
+        : (anyValues.get('--color-border') ?? []);
+    if (!couldReachEdge(borders)) {
       writes.set(index, CONTROL_EDGE_ALIAS);
-      continue;
+      return;
     }
-    const pinCycles =
-      rootDerives &&
-      tokenValuesWouldHaveCycleWithValue(values, CONTROL_EDGE, rootEdgeValue);
-    writes.set(index, pinCycles ? 'inherit' : rootEdgeValue);
-  }
+    // The root's edge can still read a token a rule sets; then the rule
+    // inherits the edge instead.
+    writes.set(
+      index,
+      couldReachEdge([rootEdgeValue]) ? 'inherit' : rootEdgeValue,
+    );
+  });
   return writes;
 }
