@@ -47,8 +47,34 @@ async function openPresets(page: Page) {
   return presets;
 }
 
-/** Each chip's box and its label's box, in reading order. */
+/**
+ * Waits until the page's fonts have loaded and every finite animation and
+ * transition on the page has finished, such as the popover's entrance and a
+ * chip's hover cue, then for one more frame.
+ */
+async function settle(page: Page) {
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    const finite = document
+      .getAnimations()
+      .filter(
+        animation =>
+          animation.effect?.getComputedTiming().iterations !== Infinity,
+      );
+    await Promise.all(
+      finite.map(async animation => {
+        await animation.finished.catch(() => {});
+      }),
+    );
+    await new Promise(resolve =>
+      requestAnimationFrame(() => requestAnimationFrame(resolve)),
+    );
+  });
+}
+
+/** Each chip's box and its label's box, in reading order, once settled. */
 async function readChips(page: Page) {
+  await settle(page);
   return page
     .getByRole('group', PRESETS)
     .getByRole('button')
@@ -111,5 +137,18 @@ test('control, not product behavior: a bolder hovered label is caught by the sam
   await page.mouse.move(0, 0);
   const atRest = await readChips(page);
   await presets.getByRole('button', {name: 'Last 3 days'}).hover();
-  expect(await readChips(page)).not.toEqual(atRest);
+  const hovered = await readChips(page);
+  const index = atRest.findIndex(chip => chip.name === 'Last 3 days');
+  expect(index).toBeGreaterThanOrEqual(0);
+  const restChip = atRest[index];
+  const hoverChip = hovered[index];
+  // The hovered chip grows: its box or its label is wider.
+  expect(
+    hoverChip.width !== restChip.width ||
+      hoverChip.labelWidth !== restChip.labelWidth,
+  ).toBe(true);
+  // A later chip in the same row moves along.
+  const later = index + 1;
+  expect(atRest[later].top).toBe(restChip.top);
+  expect(hovered[later].left).not.toBe(atRest[later].left);
 });
