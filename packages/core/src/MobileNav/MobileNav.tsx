@@ -390,8 +390,9 @@ function resolveCloseDelay(dialog: HTMLDialogElement): number {
 function closeAndRestoreFocus(
   dialog: HTMLDialogElement,
   openerRef: RefObject<HTMLElement | null>,
-  shellFocus: AppShellDrawerFocus | null,
+  shellFocusRef: {readonly current: AppShellDrawerFocus | null},
 ): void {
+  const shellFocus = shellFocusRef.current;
   dialog.close();
   const opener = openerRef.current;
   openerRef.current = null;
@@ -673,7 +674,7 @@ export function MobileNav({
       releaseHoldRef.current?.();
       releaseHoldRef.current = null;
       closeTimeoutRef.current = setTimeout(() => {
-        closeAndRestoreFocus(dialog, triggerElementRef, shellFocusRef.current);
+        closeAndRestoreFocus(dialog, triggerElementRef, shellFocusRef);
         releasePresentation();
       }, resolveCloseDelay(dialog));
     } else {
@@ -713,13 +714,10 @@ export function MobileNav({
       releaseHoldRef.current?.();
       releaseHoldRef.current = null;
       if (dialog?.open) {
-        // A committed value, not a DOM node: teardown reads the latest one.
-        // eslint-disable-next-line @eslint-react/exhaustive-deps
-        closeAndRestoreFocus(dialog, triggerElementRef, shellFocusRef.current);
+        closeAndRestoreFocus(dialog, triggerElementRef, shellFocusRef);
       }
     };
-    // eslint-disable-next-line @eslint-react/exhaustive-deps -- unmount-only: shellFocusRef is a committed ref whose identity never changes
-  }, []);
+  }, [shellFocusRef]);
 
   const {shouldDismissOnCloseRequest} = useLayerDismissal({
     isActive: isOpen,
