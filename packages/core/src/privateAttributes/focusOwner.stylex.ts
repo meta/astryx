@@ -43,7 +43,9 @@ export const fieldEditorProps = {
 
 const FIELD_EDITOR = '[data-astryx-focus-owner="field-editor"]';
 // Any focus: a typed editor matches :focus on a click too.
-const EDITOR_FOCUSED = `:has(${FIELD_EDITOR}:focus)`;
+// The mark may sit on a wrapper whose own button takes focus, such as a
+// Typeahead's value token.
+const EDITOR_FOCUSED = `:has(${FIELD_EDITOR}:focus-within)`;
 // A field that marks no editor, such as a custom field built on the exported
 // status styles, keeps its focus paint for any focus inside it.
 const UNMARKED_FIELD_FOCUSED = `:focus-within:not(:has(${FIELD_EDITOR}))`;

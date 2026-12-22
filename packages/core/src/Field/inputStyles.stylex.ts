@@ -179,7 +179,7 @@ export const inputRowStepperSizeStyles = stylex.create({
  * Status border colors for input wrappers.
  * Keyed by InputStatusType. Under forced colors a focused field's border is
  * Highlight, as in the base style, for wrappers that apply no status focus
- * style of their own (Selector, MultiSelector).
+ * style of their own.
  */
 export const inputStatusBorderStyles = stylex.create({
   warning: {

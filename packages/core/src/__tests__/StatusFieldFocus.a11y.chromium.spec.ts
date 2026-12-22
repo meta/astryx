@@ -133,8 +133,10 @@ async function paintAtEachStop(
           'input:not([type="hidden"]), textarea, button',
         ),
       ].filter(element => element.tabIndex >= 0 && visible(element));
+      // A stop is an editor when it carries the mark or sits inside the
+      // marked element, as a Typeahead token's button does.
       const editorStops = new Set(
-        stops.filter(element => element.matches(editor)),
+        stops.filter(element => element.closest(editor) != null),
       );
       const ordered = [
         ...stops.filter(element => editorStops.has(element)),
@@ -143,10 +145,11 @@ async function paintAtEachStop(
       // Control run: put each editor stop's attribute back to what it was
       // before this change, to prove the check catches the bug.
       for (const element of editorStops) {
+        const marked = element.closest<HTMLElement>(editor);
         if (before === 'absent') {
-          element.removeAttribute('data-astryx-focus-owner');
+          marked?.removeAttribute('data-astryx-focus-owner');
         } else if (before === 'owner') {
-          element.setAttribute('data-astryx-focus-owner', '');
+          marked?.setAttribute('data-astryx-focus-owner', '');
         }
       }
       (document.activeElement as HTMLElement | null)?.blur();
