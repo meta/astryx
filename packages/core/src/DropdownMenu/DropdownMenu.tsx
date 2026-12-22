@@ -107,6 +107,7 @@ import {
 } from '../hooks/useAdaptivePresentation';
 import {matchesMediaQuery} from '../utils/coarsePointer';
 import {useCompactDefinition} from '../utils/touchPresentation';
+import {lazyLoadWhenIdle} from '../utils/lazySurface';
 // Loaded on demand: only the bottom-sheet presentation renders the sheet.
 import {
   MenuBottomSheet,
@@ -603,36 +604,6 @@ function resolveCustomTriggerMenuName(
     : triggerName;
 }
 
-/**
- * On a compact touch screen, a first tap opens the sheet, so the sheet loads
- * once the page has loaded and gone idle after mount, and that tap does not
- * wait for it. Popover keeps the same function: one shared helper needs an
- * owner decision. A failed idle load is silent: the next intent asks again.
- * @returns a function that cancels the idle load
- */
-function startSheetLoadWhenIdle(startSheetLoad: () => void): () => void {
-  let cancel = () => {};
-  const startWhenIdle = () => {
-    if (typeof window.requestIdleCallback === 'function') {
-      const handle = window.requestIdleCallback(startSheetLoad, {
-        timeout: 5000,
-      });
-      cancel = () => window.cancelIdleCallback(handle);
-    } else {
-      const handle = window.setTimeout(startSheetLoad, 1);
-      cancel = () => window.clearTimeout(handle);
-    }
-  };
-  // The page's own load goes first, so idle time starts after it.
-  if (document.readyState === 'complete') {
-    startWhenIdle();
-  } else {
-    window.addEventListener('load', startWhenIdle, {once: true});
-    cancel = () => window.removeEventListener('load', startWhenIdle);
-  }
-  return () => cancel();
-}
-
 function DropdownMenuBottomSheet({
   button: buttonFromProps,
   renderTrigger,
@@ -714,7 +685,7 @@ function DropdownMenuBottomSheet({
       cancelIdleSheetLoadRef.current?.();
       cancelIdleSheetLoadRef.current =
         trigger != null && matchesMediaQuery(window, compactTouchQuery)
-          ? startSheetLoadWhenIdle(startSheetLoad)
+          ? lazyLoadWhenIdle(startSheetLoad)
           : null;
     },
     [compactTouchQuery, startSheetLoad],

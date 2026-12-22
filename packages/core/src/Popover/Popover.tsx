@@ -55,6 +55,7 @@ import {useCompactDefinition} from '../utils/touchPresentation';
 import * as stylex from '@stylexjs/stylex';
 import {devWarn} from '../utils/devWarning';
 import {matchesMediaQuery, watchMediaQuery} from '../utils/coarsePointer';
+import {lazyLoadWhenIdle} from '../utils/lazySurface';
 import type {BaseProps} from '../BaseProps';
 import {FALLBACK_CLOSE_SELECTOR, usePopoverInternal} from './usePopover';
 import {usePresentationHold} from '../Layer/presentationHold';
@@ -93,37 +94,6 @@ const BUTTON_SELECTOR = 'button, [role="button"]';
 
 const subscribeToNothing = () => () => {};
 const notCompactTouch = () => false;
-
-/**
- * On a compact touch screen, a first tap opens the sheet, so the sheet loads
- * once the page has loaded and gone idle after mount, and that tap does not
- * wait for it. DropdownMenu keeps the same function: one shared helper needs
- * an owner decision. The trigger attaches after mount, never in the server or
- * hydrating render. A failed idle load is silent: the next intent asks again.
- * @returns a function that cancels the idle load
- */
-function startSheetLoadWhenIdle(startSheetLoad: () => void): () => void {
-  let cancel = () => {};
-  const startWhenIdle = () => {
-    if (typeof window.requestIdleCallback === 'function') {
-      const handle = window.requestIdleCallback(startSheetLoad, {
-        timeout: 5000,
-      });
-      cancel = () => window.cancelIdleCallback(handle);
-    } else {
-      const handle = window.setTimeout(startSheetLoad, 1);
-      cancel = () => window.clearTimeout(handle);
-    }
-  };
-  // The page's own load goes first, so idle time starts after it.
-  if (document.readyState === 'complete') {
-    startWhenIdle();
-  } else {
-    window.addEventListener('load', startWhenIdle, {once: true});
-    cancel = () => window.removeEventListener('load', startWhenIdle);
-  }
-  return () => cancel();
-}
 
 /**
  * The surface `presentation` resolves to now. `adaptive` takes the sheet on a
@@ -795,7 +765,8 @@ export function Popover({
   const isSheetMountedAtRest = typeof children === 'function';
   // The trigger can be the caller's element, which gets no pointer props, so
   // the intent listeners go on the element itself. A touch reports its own
-  // pointer down, which starts the load.
+  // pointer down, which starts the load. The trigger attaches after mount,
+  // never in the server or hydrating render, so the idle load starts here.
   const listenForSheetIntent = useCallback(
     (trigger: HTMLElement) => {
       const startOnPointerEnter = (event: PointerEvent) => {
@@ -813,7 +784,7 @@ export function Popover({
         (presentation === 'adaptive' ||
           matchesMediaQuery(window, compactTouchQuery));
       const cancelIdleLoad = isSheetOnCompactTouch
-        ? startSheetLoadWhenIdle(startSheetLoad)
+        ? lazyLoadWhenIdle(startSheetLoad)
         : () => {};
       return () => {
         cancelIdleLoad();
