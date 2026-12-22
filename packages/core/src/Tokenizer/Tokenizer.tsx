@@ -2471,6 +2471,9 @@ export function Tokenizer<T extends SearchableItem>({
           }
           aria-disabled={isDisabled || undefined}
           tabIndex={isFocusedWithin ? -1 : 0}
+          // The collapsed field's own tab stop is its editor; its tokens'
+          // Remove buttons show only their own focus.
+          {...fieldEditorProps}
           {...mergeProps(
             themeProps('tokenizer', {
               size,

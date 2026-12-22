@@ -62,6 +62,11 @@ const config: PowerSearchConfig = {
 };
 
 const statusProps = {status, statusVariant: 'tooltip'} as const;
+const FILTER = {
+  field: 'status',
+  operator: 'is',
+  value: {type: 'enum', value: 'open'},
+} as const;
 
 /** Each field, by the name the browser check reports. */
 const STATUS_FIELDS: Record<string, ReactElement> = {
@@ -116,6 +121,16 @@ const STATUS_FIELDS: Record<string, ReactElement> = {
       {...statusProps}
     />
   ),
+  'Selector empty': (
+    <Selector
+      label="Size"
+      options={['Small', 'Large']}
+      value={null}
+      onChange={noop}
+      hasClear
+      {...statusProps}
+    />
+  ),
   MultiSelector: (
     <MultiSelector
       label="Sizes"
@@ -123,6 +138,40 @@ const STATUS_FIELDS: Record<string, ReactElement> = {
       value={['Small', 'Large']}
       onChange={noop}
       hasClear
+      {...statusProps}
+    />
+  ),
+  'MultiSelector empty': (
+    <MultiSelector
+      label="Sizes"
+      options={['Small', 'Large']}
+      value={[]}
+      onChange={noop}
+      hasClear
+      {...statusProps}
+    />
+  ),
+  'Tokenizer empty': (
+    <Tokenizer
+      label="Fruits"
+      value={[]}
+      onChange={noop}
+      searchSource={source}
+      hasClear
+      {...statusProps}
+    />
+  ),
+  'Tokenizer collapsed': (
+    <Tokenizer
+      label="Fruits"
+      value={[
+        {id: 'a', label: 'Apple'},
+        {id: 'b', label: 'Banana'},
+        {id: 'c', label: 'Cherry'},
+      ]}
+      onChange={noop}
+      searchSource={source}
+      tokenOverflowBehavior="unfocusedLayer"
       {...statusProps}
     />
   ),
@@ -152,6 +201,25 @@ const STATUS_FIELDS: Record<string, ReactElement> = {
       config={config}
       filters={[]}
       onChange={noop}
+      {...statusProps}
+    />
+  ),
+  'PowerSearch with filter': (
+    <PowerSearch
+      label="Search"
+      config={config}
+      filters={[FILTER]}
+      onChange={noop}
+      {...statusProps}
+    />
+  ),
+  'PowerSearch collapsed': (
+    <PowerSearch
+      label="Search"
+      config={config}
+      filters={[FILTER, FILTER]}
+      onChange={noop}
+      tokenOverflowBehavior="unfocusedLayer"
       {...statusProps}
     />
   ),

@@ -2,7 +2,7 @@
 
 /**
  * @file privateAttributes/focusOwner.stylex.ts
- * @input focus ring tokens
+ * @input focus ring, color and shadow tokens
  * @output focusWithinOwner, the ring a wrapper draws only while its primary
  *   control has keyboard focus; focusVisibleOrWithinOwner, the same ring for a
  *   wrapper that also takes focus itself; and focusOwnerProps, which mark that
@@ -42,13 +42,14 @@ export const fieldEditorProps = {
 } as const;
 
 const FIELD_EDITOR = '[data-astryx-focus-owner="field-editor"]';
-// Any focus: a typed editor matches :focus on a click too.
-// The mark may sit on a wrapper whose own button takes focus, such as a
-// Typeahead's value token.
-const EDITOR_FOCUSED = `:has(${FIELD_EDITOR}:focus-within)`;
+// Any focus: a typed editor matches :focus on a click too. The mark may sit
+// on a wrapper whose own button takes focus, such as a Typeahead's value
+// token, or on the painted box itself when the box is the tab stop, such as a
+// collapsed Tokenizer.
+const EDITOR_FOCUSED = `:is(:has(${FIELD_EDITOR}:focus-within), ${FIELD_EDITOR}:focus)`;
 // A field that marks no editor, such as a custom field built on the exported
 // status styles, keeps its focus paint for any focus inside it.
-const UNMARKED_FIELD_FOCUSED = `:focus-within:not(:has(${FIELD_EDITOR}))`;
+const UNMARKED_FIELD_FOCUSED = `:focus-within:not(:has(${FIELD_EDITOR})):not(${FIELD_EDITOR})`;
 const STATUS_HOVER =
   ':hover:not(:focus-within):where(:not(:disabled,[aria-disabled="true"]))';
 const STATUS_FOCUS_RING =

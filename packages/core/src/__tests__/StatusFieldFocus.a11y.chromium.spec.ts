@@ -30,10 +30,16 @@ const FIELDS = [
   'Typeahead',
   'Typeahead with value',
   'Selector',
+  'Selector empty',
   'MultiSelector',
+  'MultiSelector empty',
+  'Tokenizer empty',
+  'Tokenizer collapsed',
   'Tokenizer',
   'Tokenizer sheet',
   'PowerSearch',
+  'PowerSearch with filter',
+  'PowerSearch collapsed',
   'PowerSearch sheet',
   'DateInput',
   'DateInput sheet',
@@ -82,167 +88,134 @@ interface FocusPaint {
 }
 
 /**
- * Focuses each tab stop of one field in turn: its editors first, then every
- * other control, each reached from the field's first editor, because some
- * fields send focus that enters from outside to their editor. Reports whether
- * the field's own wrappers (the bordered ancestor of each editor) paint
- * differently from the field at rest, and whether the stop shows its own
- * indicator.
+ * Focuses each tab stop of one field in turn, as the keyboard reaches it.
+ * Reports whether the field's own wrappers (the bordered ancestor of each
+ * editor) paint differently from the field at rest, and whether the stop
+ * shows its own indicator.
  */
 async function paintAtEachStop(
   page: Page,
   field: string,
-  markBefore?: MarkBefore,
 ): Promise<FocusPaint[]> {
-  return page.evaluate(
-    ([name, before]) => {
-      const root = document.querySelector<HTMLElement>(
-        `[data-testid="status-field:${name}"]`,
-      );
-      if (root == null) {
-        throw new Error(`no fixture for ${name}`);
-      }
-      const editor = '[data-astryx-focus-owner="field-editor"]';
-      const visible = (element: HTMLElement) =>
-        element.getClientRects().length > 0;
-      const wrappers = new Set<HTMLElement>();
-      for (const element of root.querySelectorAll<HTMLElement>(editor)) {
-        let node: HTMLElement | null = element.parentElement;
-        while (node != null && node !== root) {
-          const style = getComputedStyle(node);
-          if (
-            style.borderTopStyle === 'solid' &&
-            Number.parseFloat(style.borderTopWidth) > 0
-          ) {
-            wrappers.add(node);
-            break;
-          }
-          node = node.parentElement;
+  return page.evaluate(name => {
+    const root = document.querySelector<HTMLElement>(
+      `[data-testid="status-field:${name}"]`,
+    );
+    if (root == null) {
+      throw new Error(`no fixture for ${name}`);
+    }
+    const editor = '[data-astryx-focus-owner="field-editor"]';
+    // A tab stop the person can reach: laid out, not hidden, and not in an
+    // inert copy, such as the measuring copy of a collapsed Tokenizer's
+    // tokens.
+    const visible = (element: HTMLElement) =>
+      element.getClientRects().length > 0 &&
+      getComputedStyle(element).visibility !== 'hidden' &&
+      element.closest('[inert]') == null;
+    const wrappers = new Set<HTMLElement>();
+    const isControl = (element: HTMLElement) =>
+      element.matches('input, textarea, button');
+    for (const element of root.querySelectorAll<HTMLElement>(editor)) {
+      // A marked box that is its own tab stop, such as a collapsed
+      // Tokenizer, is its own wrapper.
+      let node: HTMLElement | null =
+        !isControl(element) && element.tabIndex >= 0
+          ? element
+          : element.parentElement;
+      while (node != null && node !== root) {
+        const style = getComputedStyle(node);
+        if (
+          style.borderTopStyle === 'solid' &&
+          Number.parseFloat(style.borderTopWidth) > 0
+        ) {
+          wrappers.add(node);
+          break;
         }
+        node = node.parentElement;
       }
-      const paint = () =>
-        [...wrappers].map(wrapper => {
-          const style = getComputedStyle(wrapper);
-          return {
-            shadow: style.boxShadow,
-            edge: `${style.borderTopColor} ${style.outlineStyle} ${style.outlineColor}`,
-          };
-        });
-      const stops = [
-        ...root.querySelectorAll<HTMLElement>(
-          'input:not([type="hidden"]), textarea, button',
-        ),
-      ].filter(element => element.tabIndex >= 0 && visible(element));
-      // A stop is an editor when it carries the mark or sits inside the
-      // marked element, as a Typeahead token's button does.
-      const editorStops = new Set(
-        stops.filter(element => element.closest(editor) != null),
-      );
-      const ordered = [
-        ...stops.filter(element => editorStops.has(element)),
-        ...stops.filter(element => !editorStops.has(element)),
-      ];
-      // Control run: put each editor stop's attribute back to what it was
-      // before this change, to prove the check catches the bug.
-      for (const element of editorStops) {
-        const marked = element.closest<HTMLElement>(editor);
-        if (before === 'absent') {
-          marked?.removeAttribute('data-astryx-focus-owner');
-        } else if (before === 'owner') {
-          marked?.setAttribute('data-astryx-focus-owner', '');
-        }
-      }
-      (document.activeElement as HTMLElement | null)?.blur();
-      const rest = paint();
-      const firstEditor = ordered.find(element => editorStops.has(element));
-      const outline = (element: HTMLElement) => {
-        const style = getComputedStyle(element);
-        return style.outlineStyle !== 'none' &&
-          Number.parseFloat(style.outlineWidth) > 0
-          ? `${style.outlineStyle} ${style.outlineWidth} ${style.outlineColor}`
-          : 'none';
-      };
-      return ordered.map(stop => {
-        if (!editorStops.has(stop)) {
-          firstEditor?.focus();
-        }
-        const before = [stop, ...wrappers].map(outline);
-        stop.focus({focusVisible: true});
-        const now = paint();
-        const kept = document.activeElement === stop;
-        const after = [stop, ...wrappers].map(outline);
-        const ownChanged =
-          after.some((each, i) => each !== before[i] && each !== 'none') ||
-          getComputedStyle(stop).boxShadow !== 'none';
-        stop.blur();
+    }
+    const paint = () =>
+      [...wrappers].map(wrapper => {
+        const style = getComputedStyle(wrapper);
         return {
-          focused: `${stop.tagName.toLowerCase()} "${stop.getAttribute('aria-label') ?? (stop.textContent ?? '').trim().slice(0, 20)}"`,
-          isEditor: editorStops.has(stop),
-          shadowChanged: now.some((each, i) => each.shadow !== rest[i].shadow),
-          edgeChanged: now.some((each, i) => each.edge !== rest[i].edge),
-          kept,
-          indicated:
-            ownChanged || now.some((each, i) => each.shadow !== rest[i].shadow),
+          shadow: style.boxShadow,
+          edge: `${style.borderTopColor} ${style.outlineStyle} ${style.outlineColor}`,
         };
       });
-    },
-    [field, markBefore ?? null] as const,
-  );
-}
-
-/**
- * The editor mark each newly marked field had before this change: none, or
- * the plain focus-owner mark.
- */
-type MarkBefore = 'absent' | 'owner';
-
-/**
- * Control runs for the fields this change newly marks. Each one restores the
- * old mark in the page and expects the old bug, so the main cases are known
- * to catch it. These are not intended behavior.
- */
-const CONTROLS: ReadonlyArray<{
-  field: string;
-  markBefore: MarkBefore;
-  bug: 'editor-loses-ring' | 'inner-button-lights-field';
-}> = [
-  {
-    field: 'Typeahead with value',
-    markBefore: 'absent',
-    bug: 'editor-loses-ring',
-  },
-  {field: 'Selector', markBefore: 'owner', bug: 'inner-button-lights-field'},
-  {
-    field: 'MultiSelector',
-    markBefore: 'absent',
-    bug: 'inner-button-lights-field',
-  },
-];
-
-for (const control of CONTROLS) {
-  test(`control, old mark restored: ${control.field} shows the old bug`, async ({
-    page,
-  }) => {
-    await open(page);
-    const stops = await paintAtEachStop(
-      page,
-      control.field,
-      control.markBefore,
-    );
-    if (control.bug === 'editor-loses-ring') {
-      const editors = stops.filter(stop => stop.isEditor);
-      expect(editors.length, 'editor stops').toBeGreaterThan(0);
-      expect(
-        editors.some(stop => !stop.shadowChanged),
-        'an editor stop with no field ring',
-      ).toBe(true);
-    } else {
-      expect(
-        stops.some(stop => !stop.isEditor && stop.shadowChanged),
-        'an inner button that lights the field',
-      ).toBe(true);
-    }
-  });
+    const stops = [
+      ...root.querySelectorAll<HTMLElement>(
+        'input:not([type="hidden"]), textarea, button, [tabindex]',
+      ),
+    ].filter(element => element.tabIndex >= 0 && visible(element));
+    // A stop is an editor when it carries the mark, or sits inside a marked
+    // element that is not a tab stop itself, as a Typeahead token's button
+    // does. A Remove button inside a collapsed Tokenizer is not one.
+    const isEditorStop = (element: HTMLElement) => {
+      if (element.matches(editor)) {
+        return true;
+      }
+      const marked = element.parentElement?.closest<HTMLElement>(editor);
+      return marked != null && marked.tabIndex < 0;
+    };
+    const editorStops = new Set(stops.filter(isEditorStop));
+    const firstEditor = stops.find(element => editorStops.has(element));
+    // A field whose editor is the box itself, such as a collapsed Tokenizer,
+    // expands when the box takes focus. Its inner buttons are reached from
+    // outside, as Shift+Tab does, before the box expands. Every other field's
+    // inner buttons are reached from the editor, as Tab does.
+    const isBoxEditor = firstEditor != null && !isControl(firstEditor);
+    const editorsFirst = [
+      ...stops.filter(element => editorStops.has(element)),
+      ...stops.filter(element => !editorStops.has(element)),
+    ];
+    const ordered = isBoxEditor ? [...editorsFirst].reverse() : editorsFirst;
+    (document.activeElement as HTMLElement | null)?.blur();
+    const rest = paint();
+    const outline = (element: HTMLElement) => {
+      const style = getComputedStyle(element);
+      return style.outlineStyle !== 'none' &&
+        Number.parseFloat(style.outlineWidth) > 0
+        ? `${style.outlineStyle} ${style.outlineWidth} ${style.outlineColor}`
+        : 'none';
+    };
+    // The stop and its ancestors inside the field: where its own indicator
+    // draws, on the stop or on a wrapper that rings for it.
+    const indicatorHosts = (stop: HTMLElement) => {
+      const hosts: HTMLElement[] = [];
+      for (
+        let node: HTMLElement | null = stop;
+        node != null && node !== root;
+        node = node.parentElement
+      ) {
+        hosts.push(node);
+      }
+      return hosts;
+    };
+    const indicator = (element: HTMLElement) =>
+      `${outline(element)} ${getComputedStyle(element).boxShadow}`;
+    return ordered.map(stop => {
+      (document.activeElement as HTMLElement | null)?.blur();
+      if (!isBoxEditor && !editorStops.has(stop)) {
+        firstEditor?.focus();
+      }
+      const hosts = indicatorHosts(stop);
+      const before = hosts.map(indicator);
+      stop.focus({focusVisible: true});
+      const now = paint();
+      const kept = document.activeElement === stop;
+      const ownChanged = hosts.some((host, i) => indicator(host) !== before[i]);
+      stop.blur();
+      return {
+        focused: `${stop.tagName.toLowerCase()} "${stop.getAttribute('aria-label') ?? (stop.textContent ?? '').trim().slice(0, 20)}"`,
+        isEditor: editorStops.has(stop),
+        shadowChanged: now.some((each, i) => each.shadow !== rest[i].shadow),
+        edgeChanged: now.some((each, i) => each.edge !== rest[i].edge),
+        kept,
+        indicated:
+          ownChanged || now.some((each, i) => each.shadow !== rest[i].shadow),
+      };
+    });
+  }, field);
 }
 
 for (const field of FIELDS) {

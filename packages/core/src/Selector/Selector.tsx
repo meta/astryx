@@ -112,7 +112,6 @@ import {themeProps} from '../utils/themeProps';
 import {focusOutlineStyles} from '../utils/focusOutline.stylex';
 import {
   fieldEditorProps,
-  focusOwnerProps,
   focusWithinOwner,
 } from '../privateAttributes/focusOwner.stylex';
 import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
@@ -2436,9 +2435,8 @@ export function Selector<T extends SelectorOptionType>(
         <button
           {...triggerSharedProps}
           ref={triggerButtonRef}
-          {...focusOwnerProps}
-          // The trigger holds the value, so it is the status field's editor;
-          // the same attribute also marks it as the wrapper's focus owner.
+          // The trigger holds the value: the status field's editor, and the
+          // wrapper's focus owner through the same attribute.
           {...fieldEditorProps}
           type="button"
           // The read-only trigger stays a combobox even when hasSearch is set:
