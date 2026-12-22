@@ -168,6 +168,11 @@ Consumer migration instructions belong in consumer docs and release notes.
   wraps only the menu content, never the popover's heading button.
 - **AR3 — Named trigger.** The chevron button has a translated name and exposes
   the popover's expanded state.
+- **AR4 — Arrow-key opening (named exception).** The menu-button adoption rule
+  (`spec:AST-020/FR15`) adopts Enter and Space. As a named exception under it,
+  ArrowDown on the chevron button opens the menu with focus on the first
+  enabled menu item, as DropdownMenu's trigger does (`component:DropdownMenu`
+  AR4, DEC-9) (DEC-1).
 
 ## Design relationships
 
@@ -197,6 +202,7 @@ is recorded.
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
 | FR1–FR3, AR1      | `TopNav.test.tsx` TopNavHeading render and logo-name tests                                                                                                                                                                                                                                                         | Each configuration                                                      | A wrong element or unnamed logo link fails.                                                                                         | `audit:TopNavHeading/behavior`      |
 | FR4, FR7, AR2–AR3 | `TopNav.test.tsx` menu popover semantics tests                                                                                                                                                                                                                                                                     | Whole trigger; links plus trigger                                       | A modal wrapper or misplaced menu role fails.                                                                                       | `audit:TopNavHeading/accessibility` |
+| AR4               | `TopNav.test.tsx` "opens and focuses the first item on ArrowDown from the menu button"                                                                                                                                                                                                                             | Chevron, ArrowDown                                                      | A closed menu or focus left on the trigger fails.                                                                                   | `audit:TopNavHeading/accessibility` |
 | FR5, FR8          | `TopNav.test.tsx` hover/click guard tests. Evidence gap: no test of FR5's first-open delay or the hand-off                                                                                                                                                                                                         | Hover-open, click, late click, Escape                                   | Losing the guard or focus return fails.                                                                                             | `audit:TopNavHeading/behavior`      |
 | FR10              | `TopNav.test.tsx` TopNavHeading menu-popover suite (touch and mouse slides)                                                                                                                                                                                                                                        | Touch and mouse slides across items                                     | Removing the adoption fails the slide tests.                                                                                        | —                                   |
 | FR12              | `TopNav.test.tsx` TopNavHeading case "carries mode=drawer as the phone menu's title, and no mode in the bar"                                                                                                                                                                                                       | Drawer and bar                                                          | A heading without the state in the menu fails.                                                                                      | `audit:TopNavHeading/behavior`      |
@@ -207,7 +213,17 @@ Read from source, with no focused test yet: that clicking the block itself opens
 
 ## Decision log
 
-No component-local decision is recorded.
+### DEC-1 — The chevron opens on ArrowDown
+
+**Reference:** `component:TopNavHeading/DEC-1`
+**Decider:** the approving engineering owner, at approval
+
+A keyboard user who reaches the chevron expects ArrowDown to open a menu
+button, as the APG Menu Button pattern and Astryx's own DropdownMenu trigger
+do. The chevron keeps Enter and Space and adds ArrowDown with focus on the
+first enabled item (AR4).
+
+Rejected: Enter and Space only, as the adoption rule's default.
 
 ## Open questions
 

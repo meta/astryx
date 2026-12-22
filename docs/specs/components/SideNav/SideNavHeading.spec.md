@@ -197,6 +197,12 @@ Consumer migration instructions belong in consumer docs and release notes.
   viewport, in neutral, chocolate, butter, stone and gothic, the suite link
   takes 15.5 to 17.5 px. Each 24 px circle meets the heading link (see
   Current-state impact).
+- **AR4 — Arrow-key opening (named exception).** The menu-button adoption rule
+  (`spec:AST-020/FR15`) adopts Enter and Space. As a named exception under it,
+  ArrowDown on the expanded chevron button opens the menu with focus on the
+  first enabled menu item, as DropdownMenu's trigger does
+  (`component:DropdownMenu` AR4, DEC-9) (DEC-2). The collapsed-rail menu
+  button does not take the key.
 
 ## Design relationships
 
@@ -226,6 +232,7 @@ map is recorded.
 | INV5         | `SideNavHeading.test.tsx` "DOM props"                                                                                                                                                                                                                                  | Each form, expanded and collapsed; the chevron button                                                                                                                                                                                                                  | A prop that misses the root (the link beside end content), or a caller handler that replaces or misses the menu's, fails.                                                                                                                                                                                   | `audit:SideNavHeading/api`           |
 | FR5          | `SideNav.test.tsx` SideNavHeading hover/click guard suite; `SideNavHeading.test.tsx` "first hover-open delay"; `SideNavHeadingHoverClick.interaction.browser.spec.ts` (clicks on the open panel after a hover-open). Evidence gap: the hand-off (INV11 gap)            | Hover, first-open delay, click, late click, Escape                                                                                                                                                                                                                     | Lost guard or focus return fails.                                                                                                                                                                                                                                                                           | `audit:SideNavHeading/behavior`      |
 | FR6, AR2     | `SideNav.test.tsx` menu popover semantics suite; `SideNavHeading.test.tsx` "open menu heading button"                                                                                                                                                                  | Whole trigger; mixed; collapsed                                                                                                                                                                                                                                        | A dialog wrapper or misplaced menu role fails.                                                                                                                                                                                                                                                              | `audit:SideNavHeading/accessibility` |
+| AR4          | `SideNav.test.tsx` "opens and focuses the first item on ArrowDown from the menu button"                                                                                                                                                                                | Expanded chevron, ArrowDown                                                                                                                                                                                                                                            | A closed menu or focus left on the trigger fails.                                                                                                                                                                                                                                                           | `audit:SideNavHeading/accessibility` |
 | FR8          | `SideNav.test.tsx` SideNavHeading collapsed suite                                                                                                                                                                                                                      | Link, menu, plain, no icon                                                                                                                                                                                                                                             | Missing name, tooltip, or invoker fails.                                                                                                                                                                                                                                                                    | `audit:SideNavHeading/behavior`      |
 | FR9          | `SideNav.test.tsx` focus ring suite                                                                                                                                                                                                                                    | Whole-heading link, collapsed link, menu trigger                                                                                                                                                                                                                       | A missing shared ring class fails.                                                                                                                                                                                                                                                                          | `audit:SideNavHeading/accessibility` |
 | FR10         | `SideNav.test.tsx` SideNavHeading menu-popover suite (touch and mouse slides)                                                                                                                                                                                          | Touch and mouse slides across items; a caller button and link; a release outside                                                                                                                                                                                       | Removing the adoption fails the slide tests.                                                                                                                                                                                                                                                                | —                                    |
@@ -259,6 +266,18 @@ between linked lines. A link that misses the target size is a recorded gap
 any line keeps this layout.
 
 Rejected: an 8 px gap between linked lines only, or in every configuration.
+
+### DEC-2 — The expanded chevron opens on ArrowDown
+
+**Reference:** `component:SideNavHeading/DEC-2`
+**Decider:** the approving engineering owner, at approval
+
+A keyboard user who reaches the chevron expects ArrowDown to open a menu
+button, as the APG Menu Button pattern and Astryx's own DropdownMenu trigger
+do. The chevron keeps Enter and Space and adds ArrowDown with focus on the
+first enabled item (AR4). The collapsed-rail button does not take the key.
+
+Rejected: Enter and Space only, as the adoption rule's default.
 
 ## Open questions
 
