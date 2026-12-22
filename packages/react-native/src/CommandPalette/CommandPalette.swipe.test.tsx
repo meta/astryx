@@ -111,6 +111,10 @@ describe('CommandPalette sheet swipe on the native drag-and-snap view', () => {
     act(() =>
       drag(tree)!.props.onDismiss({axis: 'y', direction: 1, velocity: 1.1}),
     );
+    // Nothing re-renders while the panel leaves (a commit would write its rest position for a frame): the palette
+    // closes once the exit has settled.
+    expect(onOpen).not.toHaveBeenCalled();
+    act(() => jest.advanceTimersByTime(2000));
     expect(onOpen).toHaveBeenCalledTimes(1);
     expect(onOpen).toHaveBeenCalledWith(false);
     expect(spring).toHaveBeenCalledWith(
@@ -135,6 +139,7 @@ describe('CommandPalette sheet swipe on the native drag-and-snap view', () => {
     act(() =>
       drag(tree)!.props.onDismiss({axis: 'y', direction: 1, velocity: 1.1}),
     );
+    act(() => jest.advanceTimersByTime(2000));
     expect(onOpen).toHaveBeenCalledTimes(1);
     expect(spring).toHaveBeenCalledWith(
       expect.anything(),

@@ -443,17 +443,33 @@ function PaletteSheet({
   );
   const onNativeDismiss = React.useCallback(
     ({velocity}: DragSnapDismissEvent) => {
-      // The panel keeps going down at the finger's speed while the palette closes. Under Reduce Motion it goes back in
-      // place and fades with the palette.
+      // The panel keeps going down at the finger's speed; the palette closes once it has left. Nothing re-renders
+      // meanwhile: a commit would write the panel's last JavaScript position (its rest) for a frame (seen on iOS).
+      // Under Reduce Motion it goes back in place and fades with the palette.
       leavingLine.current =
         panelHeight.current * COMMAND_PALETTE_SWIPE.dismissFraction;
-      setLeaving(true);
+      let closed = false;
+      const closeOnce = () => {
+        if (!closed) {
+          closed = true;
+          setLeaving(true);
+          latestClose.current();
+        }
+      };
+      if (transitions.reduced) {
+        animate(dragY, 0, transitions.spring('smooth'));
+        closeOnce();
+        return;
+      }
       animate(
         dragY,
-        transitions.reduced ? 0 : panelHeight.current,
-        transitions.spring('smooth', {velocity: velocity * 1000}),
+        panelHeight.current,
+        transitions.spring('smooth', {
+          velocity: velocity * 1000,
+          overshootClamping: true,
+        }),
+        closeOnce,
       );
-      latestClose.current();
     },
     [dragY, transitions],
   );
