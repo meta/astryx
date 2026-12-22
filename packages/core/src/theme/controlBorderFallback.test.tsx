@@ -408,3 +408,21 @@ describe('a border that reaches the control edge through other tokens', () => {
     ).toBe('#D0D4D9');
   });
 });
+
+// Non-CSS resolution drops a replaced input token only for the control edge.
+// Another token a base theme set still resolves to the base's value, as it
+// did before.
+it('keeps resolving other base-authored tokens as before', () => {
+  const base = defineTheme({
+    name: 'ScopeBase',
+    tokens: {'--color-accent': '#123456'},
+  });
+  const child = defineTheme({
+    name: 'ScopeChild',
+    extends: base,
+    color: {accent: '#0064E0'},
+  });
+  for (const mode of ['light', 'dark'] as const) {
+    expect(resolveThemeTokens(child, {mode})['--color-accent']).toBe('#123456');
+  }
+});
