@@ -154,6 +154,168 @@ const kinds = report =>
   report.findings.map(f => `${f.component}.${f.prop} ${f.kind}`);
 
 describe('comparePropTables', () => {
+  /**
+   * A package at packages/widgets whose config extends the root one, linked
+   * into an app's node_modules at `linkPath`.
+   * @param {string} linkPath relative to the fixture root
+   */
+  function linkedWidgets(linkPath) {
+    const real = path.join(pkg, 'packages', 'widgets');
+    fs.mkdirSync(path.join(real, 'components'), {recursive: true});
+    fs.writeFileSync(
+      path.join(real, 'tsconfig.json'),
+      JSON.stringify({extends: '../../tsconfig.json'}),
+    );
+    const linked = path.join(pkg, linkPath);
+    fs.mkdirSync(path.dirname(linked), {recursive: true});
+    fs.symlinkSync(
+      real,
+      linked,
+      process.platform === 'win32' ? 'junction' : 'dir',
+    );
+    /**
+     * @param {string} source the code of components/Plain.tsx
+     * @param {string} type the documented type of its `label` prop
+     */
+    const comparePlain = (source, type) => {
+      fs.writeFileSync(path.join(real, 'components', 'Plain.tsx'), source);
+      return comparePropTables(
+        [
+          {
+            name: 'Plain',
+            doc: 'components/Plain.doc.mjs',
+            props: [prop('label', type)],
+            sources: [path.join(linked, 'components', 'Plain.tsx')],
+          },
+        ],
+        {packageDir: linked, resolveFrom: [pkg]},
+      );
+    };
+    return {real, comparePlain};
+  }
+
+  /**
+   * Adds a path alias for packages/widgets/components to the root config.
+   * @param {object} [options] more compiler options
+   */
+  function aliasWidgets(options = {}) {
+    const config = JSON.parse(
+      fs.readFileSync(path.join(pkg, 'tsconfig.json'), 'utf8'),
+    );
+    fs.writeFileSync(
+      path.join(pkg, 'tsconfig.json'),
+      JSON.stringify({
+        compilerOptions: {
+          ...config.compilerOptions,
+          ...options,
+          paths: {'@widgets/*': ['./packages/widgets/components/*']},
+        },
+      }),
+    );
+    return config.compilerOptions;
+  }
+
+  it('compares a package linked into node_modules where it really is, so a relative `extends` that misses through the link resolves', async () => {
+    withTypeScript();
+    // Through node_modules/@acme/widgets, `../../tsconfig.json` is missing.
+    const {comparePlain} = linkedWidgets('apps/web/node_modules/@acme/widgets');
+
+    const report = await comparePlain(
+      'export function Plain(props: {label?: string}) { return null; }\n',
+      'string',
+    );
+
+    expect(report.unchecked).toEqual([]);
+    expect(report.components).toBe(1);
+    expect(report.findings).toEqual([]);
+  });
+
+  it("compares a linked package with its own config, not the app's config that its relative `extends` reaches through the link", async () => {
+    withTypeScript();
+    const {real, comparePlain} = linkedWidgets('apps/web/node_modules/widgets');
+    const appOptions = aliasWidgets();
+    // Through node_modules/widgets, `../../tsconfig.json` is the app's,
+    // which lacks the alias.
+    fs.writeFileSync(
+      path.join(pkg, 'apps', 'web', 'tsconfig.json'),
+      JSON.stringify({compilerOptions: appOptions}),
+    );
+    fs.writeFileSync(
+      path.join(real, 'components', 'types.ts'),
+      'export type PlainProps = {label?: string};\n',
+    );
+
+    const report = await comparePlain(
+      "import type {PlainProps} from '@widgets/types';\nexport function Plain(props: PlainProps) { return null; }\n",
+      'string',
+    );
+
+    expect(report.unchecked).toEqual([]);
+    expect(report.components).toBe(1);
+    expect(report.findings).toEqual([]);
+  });
+
+  it.each([true, false])(
+    'reads a linked package at one path, so a module its alias and a relative import both reach is one module (preserveSymlinks: %s)',
+    async preserveSymlinks => {
+      withTypeScript();
+      const {real, comparePlain} = linkedWidgets(
+        'apps/web/node_modules/@acme/widgets',
+      );
+      aliasWidgets({preserveSymlinks});
+      // A private member makes two copies of the class incompatible.
+      fs.writeFileSync(
+        path.join(real, 'components', 'tag.ts'),
+        'export class Tag { private brand = 1; }\n',
+      );
+
+      const report = await comparePlain(
+        "import type {Tag} from '@widgets/tag';\nimport type {Tag as Same} from './tag';\ntype Label = Tag extends Same ? string : number;\nexport function Plain(props: {label?: Label}) { return null; }\n",
+        'string',
+      );
+
+      expect(report.unchecked).toEqual([]);
+      expect(report.findings).toEqual([]);
+    },
+  );
+
+  it('compares a regular install inside a linked node_modules folder as installed, not as a linked package', async () => {
+    withTypeScript();
+    const real = path.join(pkg, 'store', 'modules', 'widgets');
+    fs.mkdirSync(path.join(real, 'components'), {recursive: true});
+    fs.writeFileSync(
+      path.join(real, 'components', 'Plain.tsx'),
+      'export function Plain(props: {label?: string}) { return null; }\n',
+    );
+    // Above the real folder: read only if the package were taken as linked.
+    fs.writeFileSync(
+      path.join(pkg, 'store', 'tsconfig.json'),
+      JSON.stringify({extends: './missing.json'}),
+    );
+    fs.mkdirSync(path.join(pkg, 'app'));
+    fs.symlinkSync(
+      path.join(pkg, 'store', 'modules'),
+      path.join(pkg, 'app', 'node_modules'),
+      process.platform === 'win32' ? 'junction' : 'dir',
+    );
+    const installed = path.join(pkg, 'app', 'node_modules', 'widgets');
+
+    const report = await comparePropTables(
+      [
+        {
+          name: 'Plain',
+          doc: 'components/Plain.doc.mjs',
+          props: [prop('label', 'string')],
+          sources: [path.join(installed, 'components', 'Plain.tsx')],
+        },
+      ],
+      {packageDir: installed, resolveFrom: [pkg]},
+    );
+
+    expect(report.unchecked).toEqual([]);
+    expect(report.components).toBe(1);
+  });
+
   it('judges the type of a prop a mapped type of the package builds, and says why one another package builds is not judged', async () => {
     withTypeScript();
     const sizes = path.join(pkg, 'node_modules', '@acme', 'sizes');

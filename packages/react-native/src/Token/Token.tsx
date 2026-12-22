@@ -41,6 +41,7 @@ import {useInspectable} from '../platform/inspect/InspectProvider';
 import {pressHandler} from '../internal/pressProps';
 import {ChipView} from './internal/chip';
 import {useChipGroup} from './internal/chipContext';
+import {screenReaderElementProps} from '../internal/screenReaderElement';
 
 /**
  * Token's selectable variants (the chips of a filter row, a suggestion or an action): set `variant`, `isSelected`,
@@ -219,7 +220,7 @@ function PlainToken({
     </Pressable>
   ) : (
     <View
-      accessible
+      {...screenReaderElementProps()}
       accessibilityRole="text"
       {...a11y}
       {...(isDisabled ? {accessibilityState: {disabled: true}} : null)}

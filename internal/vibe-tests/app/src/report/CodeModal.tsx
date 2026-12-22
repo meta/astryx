@@ -24,7 +24,11 @@ export function CodeModal({
   code,
 }: CodeModalProps) {
   const targetLabel =
-    target === 'astryx' ? 'Astryx' : target === 'baseline' ? 'Baseline' : 'HTML';
+    target === 'astryx'
+      ? 'Astryx'
+      : target === 'baseline'
+        ? 'Baseline'
+        : 'HTML';
   const lineCount = code.split('\n').length;
 
   return (

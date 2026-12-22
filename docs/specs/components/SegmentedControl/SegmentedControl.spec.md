@@ -33,6 +33,7 @@ verified_by:
     packages/core/src/motion/uikit/segmented.test.ts,
     packages/core/src/RadioList/__tests__/RadioGroup.a11y.test.tsx,
     packages/core/src/RadioList/__tests__/RadioGroup.a11y.chromium.spec.ts,
+    packages/core/src/RadioList/__tests__/RadioGroup.inventory.a11y.chromium.spec.ts,
     packages/core/src/theme/themingTargets.test.ts,
     scripts/check-knowledge.mjs,
   ]
@@ -61,6 +62,9 @@ system_specs:
     spec:AST-094/FR13,
     spec:AST-094/FR43,
     spec:AST-094/FR45,
+    spec:AST-085/FR1,
+    spec:AST-085/FR5,
+    spec:AST-085/FR2,
   ]
 ---
 

@@ -15,20 +15,22 @@ const {applyPodfileProperties, PRECOMPILED_MODULES} = require('./podfileProperti
 
 /** Expo SDK 58's template Podfile.properties.json (what `expo prebuild` writes). */
 const TEMPLATE = {'expo.jsEngine': 'hermes', EX_DEV_CLIENT_NETWORK_INSPECTOR: 'true'};
-const DEFAULTS = {ios: {prebuiltCore: false, hermes: 'tuned'}};
+const SOURCE = {ios: {prebuiltCore: false}};
 
-test('the core from source (the default): precompiled modules off, the rest unchanged', () => {
+test('the core from source (ios.prebuiltCore: false): precompiled modules off, the rest unchanged', () => {
   assert.equal(PRECOMPILED_MODULES, 'EXPO_USE_PRECOMPILED_MODULES');
-  const next = applyPodfileProperties(TEMPLATE, DEFAULTS);
+  const next = applyPodfileProperties(TEMPLATE, SOURCE);
   assert.deepEqual(next, {...TEMPLATE, EXPO_USE_PRECOMPILED_MODULES: 'false'});
   assert.deepEqual(TEMPLATE, {'expo.jsEngine': 'hermes', EX_DEV_CLIENT_NETWORK_INSPECTOR: 'true'}, 'the input is not changed');
-  assert.deepEqual(applyPodfileProperties(next, DEFAULTS), next, 'a second prebuild changes nothing');
-  assert.deepEqual(applyPodfileProperties(undefined, DEFAULTS), {EXPO_USE_PRECOMPILED_MODULES: 'false'});
+  assert.deepEqual(applyPodfileProperties(next, SOURCE), next, 'a second prebuild changes nothing');
+  assert.deepEqual(applyPodfileProperties(undefined, SOURCE), {EXPO_USE_PRECOMPILED_MODULES: 'false'});
 });
 
-test('the app\'s own value stands, and the prebuilt core writes nothing', () => {
-  for (const value of ['true', 'false']) assert.deepEqual(applyPodfileProperties({...TEMPLATE, EXPO_USE_PRECOMPILED_MODULES: value}, DEFAULTS), {...TEMPLATE, EXPO_USE_PRECOMPILED_MODULES: value});
-  assert.deepEqual(applyPodfileProperties(TEMPLATE, {ios: {prebuiltCore: true, hermes: 'tuned'}}), TEMPLATE);
+test('the app\'s own value stands; the prebuilt core and an unset choice (Expo\'s defaults) write nothing', () => {
+  for (const value of ['true', 'false']) assert.deepEqual(applyPodfileProperties({...TEMPLATE, EXPO_USE_PRECOMPILED_MODULES: value}, SOURCE), {...TEMPLATE, EXPO_USE_PRECOMPILED_MODULES: value});
+  assert.deepEqual(applyPodfileProperties(TEMPLATE, {ios: {prebuiltCore: true}}), TEMPLATE);
+  assert.deepEqual(applyPodfileProperties(TEMPLATE, {ios: {prebuiltCore: undefined}}), TEMPLATE);
+  assert.deepEqual(applyPodfileProperties(TEMPLATE, {}), TEMPLATE);
 });
 
 test('the plugin registers the mod; options with ios.prebuiltCore reach it', () => {
@@ -49,7 +51,8 @@ test('the plugin registers the mod; options with ios.prebuiltCore reach it', () 
       assert.equal(typeof mod, 'function', 'withPodfileProperties is registered');
       return mod({modResults: {...TEMPLATE}}).modResults;
     };
-    assert.equal(run({capabilities: ['navigation']})[PRECOMPILED_MODULES], 'false');
+    assert.equal(run({capabilities: ['navigation'], ios: {prebuiltCore: false}})[PRECOMPILED_MODULES], 'false');
+    assert.equal(run({capabilities: ['navigation']})[PRECOMPILED_MODULES], undefined, 'unset: Expo\'s defaults');
     assert.equal(run({capabilities: ['navigation'], ios: {prebuiltCore: true}})[PRECOMPILED_MODULES], undefined);
   } finally {
     fs.rmSync(root, {recursive: true, force: true});

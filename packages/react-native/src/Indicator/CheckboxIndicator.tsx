@@ -23,7 +23,7 @@ import {
   useCheckboxIndicatorStyles,
 } from './CheckboxIndicator.styles';
 import {DECORATIVE} from './internal/indicator';
-import {isRenderable} from './internal/isRenderable';
+import {isRenderable} from '../internal/isRenderable';
 import {useInspectable} from '../platform/inspect/InspectProvider';
 
 export type CheckboxIndicatorProps = CheckboxIndicatorCoreProps & RNBaseProps;

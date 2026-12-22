@@ -63,6 +63,7 @@ import {useVisuallyHiddenStyles} from '../VisuallyHidden/VisuallyHidden.styles';
 import {SurfaceName} from '../Dialog/internal/SurfaceName';
 import {
   FloatingSurface,
+  PopoverAnchorContext,
   useAnchor,
   useLayerPresentation,
   useOutsideDismiss,
@@ -78,7 +79,10 @@ import {POPOVER_CONTRACT, type PopoverCoreProps} from './Popover.contract';
 import {POPOVER_COMPACT, usePopoverStyles} from './Popover.styles';
 import {useInspectable} from '../platform/inspect/InspectProvider';
 import {withInspectRef} from '../platform/inspect/registry';
-import {activateTapProps} from '../internal/accessibility/activateTap';
+import {
+  activateTapProps,
+  CentreTapContext,
+} from '../internal/accessibility/activateTap';
 
 export type PopoverProps = PopoverCoreProps & RNBaseProps;
 
@@ -171,7 +175,9 @@ export function Popover({
   wasOpen.current = open;
   const isSheet = kind.current === 'sheet';
 
-  const anchor = useAnchor(open && !isSheet, layer);
+  // A field that owns this popover (a date field's calendar button) anchors it to the whole field in a layer.
+  const anchorTarget = React.useContext(PopoverAnchorContext);
+  const anchor = useAnchor(open && !isSheet, layer, anchorTarget);
   const {markInside} = useOutsideDismiss(
     open && !isSheet && hasLightDismiss,
     close,
@@ -325,7 +331,9 @@ export function Popover({
       // Opaque (no glass): on device its text read through the clear glass to the labels behind it. Glass returns once a
       // capture shows it readable over busy content.
       // Fits a side or is capped to the roomier one (its body scrolls, CappedBody), never clamped over its own trigger.
+      // The side holds while it stays open: content that grows is capped there rather than jumping across the trigger.
       capsContent
+      keepsSide
       testID={surfaceId}
       onTouchStart={markInside}
       onPlaced={onPlaced}
@@ -380,6 +388,8 @@ export function Popover({
     }
   };
 
+  // An opener-on-touch ancestor (a Popover around this) still needs the centre tap.
+  const keepsCentreTap = React.useContext(CentreTapContext);
   const base = baseTargetProps(inspectBase);
   return (
     <View
@@ -416,7 +426,11 @@ export function Popover({
               }
             : null)}>
           <AccessibilityFocusTargetContext.Provider value={reportChild}>
-            {children}
+            <CentreTapContext.Provider value={keepsCentreTap || isEnabled}>
+              <PopoverAnchorContext.Provider value={null}>
+                {children}
+              </PopoverAnchorContext.Provider>
+            </CentreTapContext.Provider>
           </AccessibilityFocusTargetContext.Provider>
         </View>
       </View>
@@ -439,7 +453,7 @@ export function Popover({
                     }
                   />
                 ),
-                hasCloseButton: false,
+                closeButton: 'hidden',
               }
             : null)}
           {...(surfaceId !== undefined ? {id: surfaceId} : null)}>

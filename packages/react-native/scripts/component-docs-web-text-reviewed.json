@@ -1,0 +1,2029 @@
+{
+  "$comment": "Hand reviews of the sentences the React Native component docs carry word for word from the web component's doc, keyed by component, then the exact sentence. digest: the generator's webTextDigest of the sentence, the text of the where lines, their line offset in the whole top-level declaration they sit in and that declaration, or the whole file outside any (component-docs-contract.mjs citedDigest); spacing and trailing commas do not count; a review with no where digests the sentence alone. A review never stays current when the code it cites changes; it also goes stale when anything else in that declaration changes or when lines are added or removed above the cited lines (its where moved; the update command proposes the new line only when exactly one place gives the digest, else it re-stamps at the old where, which a person then checks; when the file is gone or the lines are past its end, it lists the review, writes nothing and exits 1). A review stays current when an identical copy of its cited lines, at the same offset in an identical declaration, slides into its where: the cited text is unchanged. The docs test checks every review. verdict: 'native' (React Native does it; where names the code line), 'removed' (left out, with the reason) or 'rewritten' (a copy override rewrites it). After you change cited code, read the review again and run node scripts/component-docs.mjs --update-reviewed-digests. Unreviewed web sentences are left out and listed in component-docs-web-text-backlog.json.",
+  "components": {
+    "Avatar": {
+      "AvatarStatusDot reports its `label` to the avatar, which composes it into the accessible name (e.g. \"Jane Doe, Online\") so screen readers announce the status.": {
+        "digest": "f88daba7",
+        "verdict": "native",
+        "reason": "The reported label is composed into the accessible name.",
+        "where": "src/Avatar/Avatar.tsx:123"
+      },
+      "Corner content for status indicators.": {
+        "digest": "8d7e2402",
+        "verdict": "native",
+        "reason": "status is drawn in the corner slot, sized and placed by the slot context.",
+        "where": "src/Avatar/Avatar.tsx:105"
+      },
+      "Reporting goes through context, so it still works when the dot sits inside a wrapper component of your own.": {
+        "digest": "c10674e2",
+        "verdict": "native",
+        "reason": "report travels on the slot context, so a wrapper between them does not break it.",
+        "where": "src/Avatar/Avatar.tsx:106"
+      }
+    },
+    "Banner": {
+      "A persistent message at the top of a page or section.": {
+        "digest": "9ff11cee",
+        "verdict": "native",
+        "reason": "Banner is that message (its own summary).",
+        "where": "src/Banner/Banner.tsx:4"
+      }
+    },
+    "Button": {
+      "Accessible label.": {
+        "digest": "5fd61e46",
+        "verdict": "native",
+        "reason": "The label is the accessibility label.",
+        "where": "src/Button/internal/ButtonFrame.tsx:424"
+      },
+      "Add a tooltip for sighted users.": {
+        "digest": "2dc202b5",
+        "verdict": "removed",
+        "reason": "Here a tooltip is the accessibility hint; a long press shows it only while the button cannot act, so it is not a sighted-user affordance."
+      },
+      "Always provide a label for icon-only buttons so screen readers can announce what the button does.": {
+        "digest": "d43b2062",
+        "verdict": "native",
+        "reason": "The label is the accessibility label.",
+        "where": "src/Button/internal/ButtonFrame.tsx:424"
+      },
+      "At rest Button adds nothing there.": {
+        "digest": "9f13c82b",
+        "verdict": "removed",
+        "reason": "About core's web press layer, which this library does not draw."
+      },
+      "Buttons are for actions like saving, deleting, or submitting.": {
+        "digest": "c8732e5c",
+        "verdict": "native",
+        "reason": "Guidance holds.",
+        "where": "src/Button/internal/ButtonFrame.tsx:319"
+      },
+      "Disables the button.": {
+        "digest": "a7397c90",
+        "verdict": "native",
+        "reason": "isDisabled disables presses.",
+        "where": "src/Button/internal/ButtonFrame.tsx:228"
+      },
+      "For a dedicated icon-only button, use IconButton.": {
+        "digest": "c4bd6453",
+        "verdict": "native",
+        "reason": "IconButton is its own export.",
+        "where": "src/IconButton/IconButton.tsx:59"
+      },
+      "If it only takes the user to another page, use a link instead.": {
+        "digest": "8b8f489a",
+        "verdict": "native",
+        "reason": "Link and href exist here.",
+        "where": "src/Button/internal/ButtonFrame.tsx:319"
+      },
+      "Ignored inside a ButtonGroup, where elevation is owned by the group.": {
+        "digest": "0080baf2",
+        "verdict": "native",
+        "reason": "A group that owns elevation suppresses the member shadow.",
+        "where": "src/Button/internal/ButtonFrame.tsx:226"
+      },
+      "It is a separate component.": {
+        "digest": "2fdde70a",
+        "verdict": "native",
+        "reason": "IconButton is its own export.",
+        "where": "src/IconButton/IconButton.tsx:59"
+      },
+      "Place more than one primary button in the same view; this dilutes the visual hierarchy.": {
+        "digest": "cbbf1da7",
+        "verdict": "native",
+        "reason": "Guidance on the variant prop.",
+        "where": "src/Button/internal/ButtonFrame.tsx:446"
+      },
+      "Rendered as visible text by default.": {
+        "digest": "1e625b37",
+        "verdict": "native",
+        "reason": "The label is drawn as the button text.",
+        "where": "src/Button/internal/ButtonFrame.tsx:500"
+      },
+      "Reserve primary for the single most important action in the view.": {
+        "digest": "bb743b7a",
+        "verdict": "native",
+        "reason": "Guidance on the variant prop, which draws each fill.",
+        "where": "src/Button/internal/ButtonFrame.tsx:446"
+      },
+      "Resting shadow depth for floating buttons (e.g. a FAB).": {
+        "digest": "5f5454ef",
+        "verdict": "native",
+        "reason": "elevation draws the shadow token.",
+        "where": "src/Button/internal/ButtonFrame.tsx:448"
+      },
+      "Show a loading state for actions that take time, like saving or submitting, so the user knows it is working.": {
+        "digest": "b9f9b1c8",
+        "verdict": "native",
+        "reason": "isLoading draws the ring and sets busy.",
+        "where": "src/Button/internal/ButtonFrame.tsx:433"
+      },
+      "Shows a loading spinner and blocks re-activation while staying focusable.": {
+        "digest": "8f9f72c4",
+        "verdict": "native",
+        "reason": "Loading blocks presses (unless isInterruptible) and stays focusable.",
+        "where": "src/Button/internal/ButtonFrame.tsx:314"
+      },
+      "Size variant.": {
+        "digest": "794c4811",
+        "verdict": "native",
+        "reason": "size picks the height, padding and icon slot.",
+        "where": "src/Button/internal/ButtonFrame.tsx:471"
+      },
+      "Style a child element instead.": {
+        "digest": "74ba1953",
+        "verdict": "removed",
+        "reason": "About core's web press layer, which this library does not draw."
+      },
+      "The destination follows the shared navigation rule described on the Link `href` prop.": {
+        "digest": "59cfdfcb",
+        "verdict": "native",
+        "reason": "href goes through isAcceptedHref and the opener.",
+        "where": "src/Button/internal/ButtonFrame.tsx:319"
+      },
+      "Tooltip text.": {
+        "digest": "df333492",
+        "verdict": "native",
+        "reason": "tooltip is taken.",
+        "where": "src/Button/internal/ButtonFrame.tsx:236"
+      },
+      "Use a button for navigation.": {
+        "digest": "f610eefa",
+        "verdict": "native",
+        "reason": "With href the frame is a link (role link); guidance holds.",
+        "where": "src/Button/internal/ButtonFrame.tsx:319"
+      },
+      "Use it for form submissions, confirmations, navigation, or any interaction that needs a clear call to action.": {
+        "digest": "5e0584be",
+        "verdict": "native",
+        "reason": "A Pressable with role button (link with href): it serves any action.",
+        "where": "src/Button/Button.tsx:7"
+      },
+      "Use secondary or ghost for everything else based on emphasis.": {
+        "digest": "03f0a276",
+        "verdict": "native",
+        "reason": "Guidance on the variant prop, which draws each fill.",
+        "where": "src/Button/internal/ButtonFrame.tsx:446"
+      },
+      "Use the destructive variant without a confirmation step for irreversible actions like deleting data.": {
+        "digest": "c699436c",
+        "verdict": "native",
+        "reason": "Guidance on the variant prop.",
+        "where": "src/Button/internal/ButtonFrame.tsx:446"
+      },
+      "Visual style variant.": {
+        "digest": "3efc3320",
+        "verdict": "native",
+        "reason": "variant picks the fill and ink.",
+        "where": "src/Button/internal/ButtonFrame.tsx:446"
+      },
+      "Width of the button.": {
+        "digest": "5c5218d7",
+        "verdict": "native",
+        "reason": "width sets content or fill.",
+        "where": "src/Button/internal/ButtonFrame.tsx:376"
+      },
+      "`none` is the default flat button; `low`/`med`/`high` map to the shadow token scale.": {
+        "digest": "be68dd97",
+        "verdict": "native",
+        "reason": "Default none; low, med and high are shadow tokens.",
+        "where": "src/Button/Button.tsx:62"
+      }
+    },
+    "Card": {
+      "\"General Settings\", \"Notification Preferences\", form groups: these are page regions, use Section or heading + stack.": {
+        "digest": "a685f44a",
+        "verdict": "native",
+        "reason": "Section is exported.",
+        "where": "src/index.ts:784"
+      },
+      "A heading + Stack with proper spacing creates hierarchy without adding borders everywhere.": {
+        "digest": "17da6c3b",
+        "verdict": "native",
+        "reason": "Guidance.",
+        "where": "src/Card/Card.tsx:6"
+      },
+      "Ask \"could I reorder or remove this independently?\" If yes, it's a card.": {
+        "digest": "bd729675",
+        "verdict": "native",
+        "reason": "Guidance.",
+        "where": "src/Card/Card.tsx:6"
+      },
+      "Background color variant.": {
+        "digest": "631aabdd",
+        "verdict": "native",
+        "reason": "variant.",
+        "where": "src/Card/Card.tsx:27"
+      },
+      "Card is a bordered, elevated container for discrete, self-contained items: things you could reorder, remove, or interact with independently.": {
+        "digest": "86d79e69",
+        "verdict": "native",
+        "reason": "Border, fill and elevation.",
+        "where": "src/Card/Card.tsx:6"
+      },
+      "Cards are NOT the default layout tool.": {
+        "digest": "4cee5b50",
+        "verdict": "native",
+        "reason": "Guidance.",
+        "where": "src/Card/Card.tsx:6"
+      },
+      "Cards should be the exception, not the default.": {
+        "digest": "e9dd7080",
+        "verdict": "native",
+        "reason": "Guidance.",
+        "where": "src/Card/Card.tsx:6"
+      },
+      "Color cards are for categorization.": {
+        "digest": "6af5373f",
+        "verdict": "native",
+        "reason": "Guidance on variant.",
+        "where": "src/Card/Card.tsx:27"
+      },
+      "Content to render inside the card.": {
+        "digest": "6651ae8b",
+        "verdict": "native",
+        "reason": "children.",
+        "where": "src/Card/Card.tsx:5"
+      },
+      "Create identical card grids (icon + heading + text, repeated).": {
+        "digest": "f3d04633",
+        "verdict": "native",
+        "reason": "Guidance (a do-not).",
+        "where": "src/Card/Card.tsx:6"
+      },
+      "Default to cards for visual grouping.": {
+        "digest": "3685f687",
+        "verdict": "native",
+        "reason": "Guidance (a do-not).",
+        "where": "src/Card/Card.tsx:6"
+      },
+      "Each card represents one \"thing\" with clear interaction boundaries.": {
+        "digest": "aa9645ef",
+        "verdict": "native",
+        "reason": "Guidance.",
+        "where": "src/Card/Card.tsx:6"
+      },
+      "If no, it's just a section of the page: use a heading + Stack or Section.": {
+        "digest": "62d5be86",
+        "verdict": "native",
+        "reason": "Section is exported.",
+        "where": "src/index.ts:784"
+      },
+      "Internal padding using the spacing scale.": {
+        "digest": "d769fb99",
+        "verdict": "native",
+        "reason": "padding is a spacing step.",
+        "where": "src/Card/Card.tsx:32"
+      },
+      "Keep padding consistent across sibling cards so they align visually in a grid or list.": {
+        "digest": "8cd1a738",
+        "verdict": "native",
+        "reason": "padding.",
+        "where": "src/Card/Card.tsx:32"
+      },
+      "Let cards share a row or grid on a phone: a card shrinks to fit its track and clips content that cannot wrap at its edge.": {
+        "digest": "40002805",
+        "verdict": "native",
+        "reason": "flexShrink 1, minWidth 0 and overflow hidden.",
+        "where": "src/Card/Card.styles.ts:44"
+      },
+      "Most content groups don't need a container at all; spacing and alignment create visual grouping naturally.": {
+        "digest": "5c27cdeb",
+        "verdict": "native",
+        "reason": "Guidance.",
+        "where": "src/Card/Card.tsx:6"
+      },
+      "Nest cards inside other cards; flatten the hierarchy or use spacing and dividers instead.": {
+        "digest": "a80d47eb",
+        "verdict": "native",
+        "reason": "Guidance (a do-not).",
+        "where": "src/Card/Card.tsx:6"
+      },
+      "Not everything needs a container; try removing the card and see if the grouping is still clear from whitespace and typography.": {
+        "digest": "613b6732",
+        "verdict": "native",
+        "reason": "Guidance.",
+        "where": "src/Card/Card.tsx:6"
+      },
+      "Omit it and the card takes the theme's card padding rather than a step, so passing a step is a decision to override the theme, not a way to restate the default.": {
+        "digest": "d8debe38",
+        "verdict": "removed",
+        "reason": "This doc's differences: the default is step 4 under every theme (no theme card-padding token)."
+      },
+      "Only reach for a Card when items need clear interaction boundaries or visual comparison in a grid.": {
+        "digest": "597b8244",
+        "verdict": "native",
+        "reason": "Guidance.",
+        "where": "src/Card/Card.tsx:6"
+      },
+      "Pair a card with Layout when you need a structured header, scrollable content, and footer with actions.": {
+        "digest": "076ed3d3",
+        "verdict": "native",
+        "reason": "Layout is exported.",
+        "where": "src/index.ts:566"
+      },
+      "Raise a card only when it needs to float above surrounding content.": {
+        "digest": "c396fb9d",
+        "verdict": "native",
+        "reason": "Guidance.",
+        "where": "src/Card/Card.tsx:28"
+      },
+      "Resting shadow depth.": {
+        "digest": "47e2a89e",
+        "verdict": "native",
+        "reason": "elevation.",
+        "where": "src/Card/Card.tsx:28"
+      },
+      "Spacing and alignment alone create visual grouping.": {
+        "digest": "9680726f",
+        "verdict": "native",
+        "reason": "Guidance.",
+        "where": "src/Card/Card.tsx:6"
+      },
+      "Use cards for discrete items: a single user profile, a single notification, a single metric, a product in a grid.": {
+        "digest": "17fd2bf6",
+        "verdict": "native",
+        "reason": "Guidance.",
+        "where": "src/Card/Card.tsx:6"
+      },
+      "Use color variants for status; use Banner or Badge for that.": {
+        "digest": "a8231768",
+        "verdict": "native",
+        "reason": "Banner and Badge are exported.",
+        "where": "src/index.ts:75"
+      },
+      "Vary the layout or question whether cards are needed at all.": {
+        "digest": "65223eff",
+        "verdict": "native",
+        "reason": "Guidance.",
+        "where": "src/Card/Card.tsx:6"
+      },
+      "Wrap page sections in cards.": {
+        "digest": "509f2935",
+        "verdict": "native",
+        "reason": "Guidance (a do-not).",
+        "where": "src/Card/Card.tsx:6"
+      },
+      "`default` uses the standard card background.": {
+        "digest": "44f012d2",
+        "verdict": "native",
+        "reason": "variant.",
+        "where": "src/Card/Card.tsx:27"
+      },
+      "`muted` uses the muted background for de-emphasised cards.": {
+        "digest": "42186381",
+        "verdict": "native",
+        "reason": "variant.",
+        "where": "src/Card/Card.tsx:27"
+      },
+      "`none` is flat; `low`/`med`/`high` map to the shadow token scale.": {
+        "digest": "c070e780",
+        "verdict": "native",
+        "reason": "Shadow tokens.",
+        "where": "src/Card/Card.tsx:28"
+      },
+      "`transparent` drops the background entirely.": {
+        "digest": "6095c826",
+        "verdict": "native",
+        "reason": "variant.",
+        "where": "src/Card/Card.tsx:27"
+      }
+    },
+    "Dialog": {
+      "Callback when dialog visibility changes.": {
+        "digest": "b0b1ea26",
+        "verdict": "native",
+        "reason": "onOpenChange.",
+        "where": "src/Dialog/Dialog.tsx:110"
+      },
+      "Choose the right purpose: info for dismissable content, form to prevent accidental backdrop dismissal, required when the user must respond.": {
+        "digest": "8d23a02e",
+        "verdict": "native",
+        "reason": "Dismissal by purpose: info, form, required.",
+        "where": "src/Dialog/Dialog.tsx:111"
+      },
+      "Dialog content.": {
+        "digest": "83d6d31a",
+        "verdict": "native",
+        "reason": "children.",
+        "where": "src/Dialog/Dialog.tsx:90"
+      },
+      "Dialog displays a modal overlay that blocks interaction with the page until the user responds.": {
+        "digest": "e6ca545b",
+        "verdict": "native",
+        "reason": "An RN Modal with a scrim.",
+        "where": "src/Dialog/Dialog.tsx:119"
+      },
+      "Dialog variant: fullscreen expands to fill the entire viewport.": {
+        "digest": "b6cd6bdf",
+        "verdict": "native",
+        "reason": "fullscreen fills the window.",
+        "where": "src/Dialog/Dialog.tsx:67"
+      },
+      "For documentation previews and showcases only.": {
+        "digest": "787b4648",
+        "verdict": "native",
+        "reason": "isInline draws in place.",
+        "where": "src/Dialog/Dialog.tsx:96"
+      },
+      "Include a clear title in the header so users immediately understand what the dialog is asking.": {
+        "digest": "b89ee3df",
+        "verdict": "native",
+        "reason": "DialogHeader draws the title.",
+        "where": "src/Dialog/DialogHeader.tsx:23"
+      },
+      "Keep dialogs focused on a single task; if the content grows beyond what fits, consider a full page instead.": {
+        "digest": "6554b516",
+        "verdict": "native",
+        "reason": "Guidance.",
+        "where": "src/Dialog/Dialog.tsx:119"
+      },
+      "Nest dialogs inside other dialogs; restructure the flow into steps within a single dialog instead.": {
+        "digest": "fb34ded6",
+        "verdict": "native",
+        "reason": "Guidance (a do-not).",
+        "where": "src/Dialog/Dialog.tsx:119"
+      },
+      "Use a dialog for simple messages that could be shown inline or as a toast notification.": {
+        "digest": "57523777",
+        "verdict": "native",
+        "reason": "Guidance (a do-not).",
+        "where": "src/Dialog/Dialog.tsx:119"
+      },
+      "Use it for delete confirmations, edit forms, terms acceptance, or any decision that should not be skipped.": {
+        "digest": "bc16c9db",
+        "verdict": "native",
+        "reason": "Guidance.",
+        "where": "src/Dialog/Dialog.tsx:119"
+      },
+      "Use the fullscreen variant for simple confirmations; it is meant for complex content like editors or long forms.": {
+        "digest": "afbf798d",
+        "verdict": "native",
+        "reason": "Guidance (a do-not).",
+        "where": "src/Dialog/Dialog.tsx:67"
+      },
+      "Whether the dialog is open.": {
+        "digest": "e86dd50e",
+        "verdict": "native",
+        "reason": "isOpen.",
+        "where": "src/Dialog/Dialog.tsx:97"
+      }
+    },
+    "DialogHeader": {
+      "Accepts inline content such as a Link; avoid block elements.": {
+        "digest": "839170b8",
+        "verdict": "native",
+        "reason": "Guidance.",
+        "where": "src/Dialog/internal/HeaderFrame.tsx:64"
+      },
+      "Adds border at the bottom edge.": {
+        "digest": "6a741094",
+        "verdict": "native",
+        "reason": "hasDivider.",
+        "where": "src/Dialog/DialogHeader.tsx:23"
+      },
+      "Close button callback (no button if omitted).": {
+        "digest": "8b87b11e",
+        "verdict": "native",
+        "reason": "Close button only with onOpenChange.",
+        "where": "src/Dialog/internal/HeaderFrame.tsx:54"
+      },
+      "Content after the title, before close button.": {
+        "digest": "fb0e1134",
+        "verdict": "native",
+        "reason": "endContent.",
+        "where": "src/Dialog/internal/HeaderFrame.tsx:59"
+      },
+      "Content before the title (e.g., a back button).": {
+        "digest": "b65690dd",
+        "verdict": "native",
+        "reason": "startContent.",
+        "where": "src/Dialog/internal/HeaderFrame.tsx:37"
+      },
+      "Keep it inline, non-interactive, and non-empty.": {
+        "digest": "0729e7f7",
+        "verdict": "native",
+        "reason": "Guidance on the title.",
+        "where": "src/Dialog/internal/HeaderFrame.tsx:35"
+      },
+      "Omit to preserve automatic close-action compensation.": {
+        "digest": "4c531a88",
+        "verdict": "native",
+        "reason": "Defaults to all with a close button.",
+        "where": "src/Dialog/internal/HeaderFrame.tsx:56"
+      },
+      "Selects compensation axes for the end-content slot.": {
+        "digest": "b86ffe3b",
+        "verdict": "native",
+        "reason": "endContentEdgeCompensation.",
+        "where": "src/Dialog/internal/HeaderFrame.tsx:56"
+      },
+      "Subtitle below the title.": {
+        "digest": "e516abfd",
+        "verdict": "native",
+        "reason": "subtitle.",
+        "where": "src/Dialog/internal/HeaderFrame.tsx:64"
+      },
+      "Use DialogHeader to give a dialog a labelled title area and optional close control.": {
+        "digest": "b544693b",
+        "verdict": "removed",
+        "reason": "The title does not label the dialog here (this doc's differences)."
+      }
+    },
+    "DropdownMenu": {
+      "A dropdown menu that displays a list of actionable items in a popup triggered by a button.": {
+        "digest": "12be2ee5",
+        "verdict": "native",
+        "reason": "A menu opened from a trigger.",
+        "where": "src/DropdownMenu/DropdownMenu.tsx:121"
+      },
+      "A menu holds only its rows, so a control that is not a row goes here or in `footer`, never among the rows.": {
+        "digest": "73118b7a",
+        "verdict": "native",
+        "reason": "Guidance.",
+        "where": "src/DropdownMenu/DropdownMenu.tsx:127"
+      },
+      "Array of menu entries.": {
+        "digest": "ba7fd35a",
+        "verdict": "native",
+        "reason": "items.",
+        "where": "src/DropdownMenu/DropdownMenu.tsx:121"
+      },
+      "Callback fired when the open state changes.": {
+        "digest": "c5a5ad35",
+        "verdict": "native",
+        "reason": "onOpenChange.",
+        "where": "src/DropdownMenu/DropdownMenu.tsx:124"
+      },
+      "Choose presentation explicitly in product code.": {
+        "digest": "4513ccb1",
+        "verdict": "native",
+        "reason": "Guidance.",
+        "where": "src/DropdownMenu/DropdownMenu.tsx:54"
+      },
+      "Compound children currently support popover only.": {
+        "digest": "dd0325a1",
+        "verdict": "removed",
+        "reason": "Not verified against this library's menu code in this pass."
+      },
+      "Compound-mode menu content: DropdownMenuItem, DropdownMenuDivider, DropdownMenuSubMenu (a flyout on a laptop, a drilled-in view with a Back row on a phone), and the selectable items.": {
+        "digest": "f44b2674",
+        "verdict": "removed",
+        "reason": "The laptop/phone split it states was not verified in this pass."
+      },
+      "Content above the rows and outside the menu itself — a filter field, a toggle.": {
+        "digest": "3b72d112",
+        "verdict": "native",
+        "reason": "header.",
+        "where": "src/DropdownMenu/DropdownMenu.tsx:127"
+      },
+      "Content below the rows and outside the menu itself — a \"Create\" button.": {
+        "digest": "46745673",
+        "verdict": "native",
+        "reason": "footer.",
+        "where": "src/DropdownMenu/DropdownMenu.tsx:128"
+      },
+      "Controlled open state for the menu.": {
+        "digest": "13540699",
+        "verdict": "native",
+        "reason": "isMenuOpen.",
+        "where": "src/DropdownMenu/DropdownMenu.tsx:124"
+      },
+      "For a hierarchy that cannot fit as adjacent flyouts on a compact touch surface, a product may explicitly use a drill-in interaction with a Back action.": {
+        "digest": "1b4650bb",
+        "verdict": "native",
+        "reason": "Sub-menus take drill-in.",
+        "where": "src/DropdownMenu/DropdownMenuSubMenu.contract.ts:38"
+      },
+      "For a short, flat action set, use presentation=\"bottom-sheet\" when product policy calls for a modal touch surface.": {
+        "digest": "b6c355b3",
+        "verdict": "native",
+        "reason": "bottom-sheet is a presentation.",
+        "where": "src/DropdownMenu/DropdownMenu.tsx:54"
+      },
+      "Ignored by the bottom-sheet presentation.": {
+        "digest": "90edad93",
+        "verdict": "native",
+        "reason": "The sheet does not anchor.",
+        "where": "src/DropdownMenu/DropdownMenu.tsx:122"
+      },
+      "It keeps its own keys and presses.": {
+        "digest": "11ef01bc",
+        "verdict": "removed",
+        "reason": "No hardware-keyboard handling in the menu here."
+      },
+      "Keep menu items concise and action-oriented so users can scan options quickly.": {
+        "digest": "83902198",
+        "verdict": "native",
+        "reason": "Guidance.",
+        "where": "src/DropdownMenu/DropdownMenu.tsx:121"
+      },
+      "Lifts the default 300 dp cap; the viewport still bounds it.": {
+        "digest": "24aed120",
+        "verdict": "removed",
+        "reason": "The default comes from MENU_METRICS.maxHeight, not checked as 300 in this pass."
+      },
+      "Logical: start/end follow the menu's own inherited direction (RTL mirrors).": {
+        "digest": "118bb167",
+        "verdict": "removed",
+        "reason": "RTL resolution of alignment was not verified in this pass."
+      },
+      "Logical: start/end resolve against the menu's own inherited direction (RTL mirrors).": {
+        "digest": "7323d541",
+        "verdict": "removed",
+        "reason": "RTL resolution of placement was not verified in this pass."
+      },
+      "Mounting with true renders the menu open without moving focus into it; focus moves to the first item only when the menu opens after mount.": {
+        "digest": "22eb5b12",
+        "verdict": "removed",
+        "reason": "Focus movement on open was not verified against this library (no keyboard navigation in the menu)."
+      },
+      "Mutually exclusive with `button`.": {
+        "digest": "c4bc8cf2",
+        "verdict": "native",
+        "reason": "Guidance.",
+        "where": "src/DropdownMenu/DropdownMenu.tsx:101"
+      },
+      "Mutually exclusive with `items`.": {
+        "digest": "3d264d46",
+        "verdict": "native",
+        "reason": "Guidance.",
+        "where": "src/DropdownMenu/DropdownMenu.tsx:121"
+      },
+      "Mutually exclusive with `renderTrigger`.": {
+        "digest": "26b30696",
+        "verdict": "native",
+        "reason": "Guidance.",
+        "where": "src/DropdownMenu/DropdownMenu.tsx:101"
+      },
+      "Place more than 10–12 items in a single menu without grouping them into sections.": {
+        "digest": "b95a8b78",
+        "verdict": "native",
+        "reason": "Guidance (a do-not).",
+        "where": "src/DropdownMenu/DropdownMenu.tsx:54"
+      },
+      "Popover alignment along the placement axis.": {
+        "digest": "5b286543",
+        "verdict": "native",
+        "reason": "alignment.",
+        "where": "src/DropdownMenu/DropdownMenu.tsx:123"
+      },
+      "Popover placement relative to the trigger.": {
+        "digest": "108f6036",
+        "verdict": "native",
+        "reason": "placement.",
+        "where": "src/DropdownMenu/DropdownMenu.tsx:122"
+      },
+      "Presentation surface for data-driven items.": {
+        "digest": "d360aa58",
+        "verdict": "native",
+        "reason": "presentation.",
+        "where": "src/DropdownMenu/DropdownMenu.tsx:121"
+      },
+      "Props for the trigger button (Button props except onClick).": {
+        "digest": "7477ed7c",
+        "verdict": "native",
+        "reason": "button props reach the built-in Button.",
+        "where": "src/DropdownMenu/DropdownMenu.tsx:101"
+      },
+      "Set to false for icon-only triggers.": {
+        "digest": "b6c7cbe9",
+        "verdict": "native",
+        "reason": "Guidance.",
+        "where": "src/DropdownMenu/DropdownMenu.tsx:64"
+      },
+      "Tab from the menu moves into it, and Tab past its last control wraps to the start of the dialog (see `header`).": {
+        "digest": "ebb23d32",
+        "verdict": "removed",
+        "reason": "No hardware-keyboard navigation, and the menu is not a focus-trapping dialog here (this doc's differences)."
+      },
+      "The bottom sheet shows it above the actions.": {
+        "digest": "736cc464",
+        "verdict": "native",
+        "reason": "header in the sheet.",
+        "where": "src/DropdownMenu/DropdownMenu.tsx:127"
+      },
+      "The bottom sheet shows it below the actions.": {
+        "digest": "980b0830",
+        "verdict": "native",
+        "reason": "footer in the sheet.",
+        "where": "src/DropdownMenu/DropdownMenu.tsx:128"
+      },
+      "Use a DropdownMenu for navigation; use a navigation component instead.": {
+        "digest": "12e32be5",
+        "verdict": "native",
+        "reason": "Guidance (a do-not).",
+        "where": "src/DropdownMenu/DropdownMenu.tsx:54"
+      },
+      "Use sections and dividers to group related actions when the menu has many items.": {
+        "digest": "9bf505e6",
+        "verdict": "native",
+        "reason": "Sections and dividers are entry kinds.",
+        "where": "src/DropdownMenu/DropdownMenu.tsx:121"
+      },
+      "Use to present action options as a next step in a process, or to offer contextual actions without cluttering the interface.": {
+        "digest": "e79dd24c",
+        "verdict": "native",
+        "reason": "Guidance.",
+        "where": "src/DropdownMenu/DropdownMenu.tsx:121"
+      },
+      "When the content is no longer a short list of immediate actions, reevaluate the interaction and choose a component that matches the actual task; content traits alone do not determine the component.": {
+        "digest": "9ce25764",
+        "verdict": "native",
+        "reason": "Guidance.",
+        "where": "src/DropdownMenu/DropdownMenu.tsx:54"
+      },
+      "Whether to show a chevron icon on the trigger button.": {
+        "digest": "eac05f55",
+        "verdict": "native",
+        "reason": "hasChevron.",
+        "where": "src/DropdownMenu/DropdownMenu.tsx:64"
+      }
+    },
+    "DropdownMenuItem": {
+      "'destructive' renders the label, description, and icon in the error color for dangerous actions (e.g. Delete).": {
+        "digest": "fe82ef0c",
+        "verdict": "native",
+        "reason": "destructive uses the error text colour.",
+        "where": "src/DropdownMenu/internal/MenuRow.tsx:23"
+      },
+      "Address the row navigates to.": {
+        "digest": "3df5a134",
+        "verdict": "native",
+        "reason": "href through the opener.",
+        "where": "src/DropdownMenu/DropdownMenuItem.tsx:59"
+      },
+      "Callback when the item is selected.": {
+        "digest": "f83a2aea",
+        "verdict": "native",
+        "reason": "onClick on activation.",
+        "where": "src/DropdownMenu/DropdownMenuItem.tsx:61"
+      },
+      "Each menu row is one interactive target.": {
+        "digest": "a65e7326",
+        "verdict": "native",
+        "reason": "One pressable row.",
+        "where": "src/DropdownMenu/DropdownMenuItem.tsx:44"
+      },
+      "Icon to display before the label.": {
+        "digest": "4da0b572",
+        "verdict": "native",
+        "reason": "MenuRow draws the icon.",
+        "where": "src/DropdownMenu/internal/MenuRow.tsx:70"
+      },
+      "Keep label, description, icon, and endContent non-interactive; controls belong in separate rows or the menu header/footer.": {
+        "digest": "4c5e7447",
+        "verdict": "native",
+        "reason": "Guidance.",
+        "where": "src/DropdownMenu/DropdownMenuItem.tsx:44"
+      },
+      "Non-interactive content rendered after the label and description.": {
+        "digest": "7e8c99f8",
+        "verdict": "native",
+        "reason": "endContent.",
+        "where": "src/DropdownMenu/internal/MenuRow.tsx:70"
+      },
+      "Primary label text.": {
+        "digest": "61847b63",
+        "verdict": "native",
+        "reason": "label.",
+        "where": "src/DropdownMenu/internal/MenuRow.tsx:70"
+      },
+      "Put buttons, links, or other focusable controls inside label, description, or endContent.": {
+        "digest": "0340f74c",
+        "verdict": "native",
+        "reason": "Guidance (a do-not).",
+        "where": "src/DropdownMenu/DropdownMenuItem.tsx:44"
+      },
+      "Secondary description text displayed below the label.": {
+        "digest": "160395a4",
+        "verdict": "native",
+        "reason": "description.",
+        "where": "src/DropdownMenu/internal/MenuRow.tsx:70"
+      },
+      "See `astryx docs icons` for valid semantic names.": {
+        "digest": "4616d62a",
+        "verdict": "native",
+        "reason": "icon takes a name.",
+        "where": "src/DropdownMenu/internal/MenuRow.tsx:70"
+      },
+      "Set false for an action that reports its result on the item itself.": {
+        "digest": "395af06c",
+        "verdict": "native",
+        "reason": "Guidance.",
+        "where": "src/DropdownMenu/DropdownMenuItem.tsx:61"
+      },
+      "Use DropdownMenuItem inside DropdownMenu compound mode for one action or destination.": {
+        "digest": "22493943",
+        "verdict": "native",
+        "reason": "A compound row.",
+        "where": "src/DropdownMenu/DropdownMenuItem.tsx:44"
+      },
+      "Use hasCloseOnSelect=false only when activation reports a result in place on the same row.": {
+        "digest": "953cd373",
+        "verdict": "native",
+        "reason": "hasCloseOnSelect.",
+        "where": "src/DropdownMenu/DropdownMenuItem.tsx:61"
+      },
+      "Visual variant.": {
+        "digest": "5da7f3bd",
+        "verdict": "native",
+        "reason": "variant.",
+        "where": "src/DropdownMenu/internal/MenuRow.tsx:70"
+      },
+      "Whether activating the item closes the menu.": {
+        "digest": "7eeef95c",
+        "verdict": "native",
+        "reason": "hasCloseOnSelect.",
+        "where": "src/DropdownMenu/DropdownMenuItem.tsx:61"
+      },
+      "Whether the row is unavailable.": {
+        "digest": "2c9ffd1d",
+        "verdict": "native",
+        "reason": "isDisabled.",
+        "where": "src/DropdownMenu/DropdownMenuItem.tsx:54"
+      }
+    },
+    "Heading": {
+      "0 means no truncation.": {
+        "digest": "7976b6ad",
+        "verdict": "native",
+        "reason": "0 draws all lines.",
+        "where": "src/Heading/Heading.tsx:75"
+      },
+      "Accessibility level override.": {
+        "digest": "d141ea6f",
+        "verdict": "native",
+        "reason": "Accepted; the next sentence says it is not conveyed.",
+        "where": "src/Heading/Heading.tsx:47"
+      },
+      "Apply strikethrough text decoration.": {
+        "digest": "76ce89cc",
+        "verdict": "native",
+        "reason": "hasStrikethrough draws a line-through.",
+        "where": "src/Heading/Heading.tsx:84"
+      },
+      "Display type variant.": {
+        "digest": "e24921e0",
+        "verdict": "native",
+        "reason": "type draws a display style.",
+        "where": "src/Heading/Heading.tsx:79"
+      },
+      "Explicit font-weight override.": {
+        "digest": "93aa8e31",
+        "verdict": "native",
+        "reason": "weight.",
+        "where": "src/Heading/Heading.tsx:80"
+      },
+      "Heading content.": {
+        "digest": "52a514d0",
+        "verdict": "native",
+        "reason": "children are the words.",
+        "where": "src/Heading/Heading.tsx:87"
+      },
+      "Heading level.": {
+        "digest": "21c1213e",
+        "verdict": "native",
+        "reason": "level picks the heading style.",
+        "where": "src/Heading/Heading.tsx:41"
+      },
+      "Maximum lines before truncation.": {
+        "digest": "1c3b58a6",
+        "verdict": "native",
+        "reason": "maxLines is numberOfLines with a tail ellipsis.",
+        "where": "src/Heading/Heading.tsx:75"
+      },
+      "Overrides the visual styling from `level` with display-scale sizing (larger, lighter weight, tighter line-height).": {
+        "digest": "b6f9be24",
+        "verdict": "native",
+        "reason": "The display style replaces the level style.",
+        "where": "src/Heading/Heading.tsx:79"
+      },
+      "Text alignment (justification).": {
+        "digest": "4730fe0a",
+        "verdict": "native",
+        "reason": "justify sets the alignment.",
+        "where": "src/Heading/Heading.tsx:83"
+      },
+      "Text color.": {
+        "digest": "820a7314",
+        "verdict": "native",
+        "reason": "color.",
+        "where": "src/Heading/Heading.tsx:67"
+      },
+      "Themes may add custom colors.": {
+        "digest": "1779a24e",
+        "verdict": "removed",
+        "reason": "No custom colour registration was found in the React Native theme."
+      },
+      "Themes may add custom visual types.": {
+        "digest": "f4a3ea07",
+        "verdict": "removed",
+        "reason": "No custom display type registration was found in the React Native theme."
+      },
+      "Use for hero banners, marketing headlines, and data callouts.": {
+        "digest": "8b306149",
+        "verdict": "native",
+        "reason": "Guidance on type.",
+        "where": "src/Heading/Heading.tsx:79"
+      },
+      "Uses logical values (start/end) for i18n/RTL compatibility.": {
+        "digest": "e09003e1",
+        "verdict": "removed",
+        "reason": "React Native textAlign has no logical end value for wrapped lines (this doc's differences)."
+      },
+      "Wins over the selected visual type or heading-level default.": {
+        "digest": "e5347f0f",
+        "verdict": "native",
+        "reason": "Applied after the type or level style.",
+        "where": "src/Heading/Heading.tsx:80"
+      }
+    },
+    "IconButton": {
+      "A button that shows only an icon with no visible text.": {
+        "digest": "d1346a02",
+        "verdict": "native",
+        "reason": "A square Pressable with the icon only.",
+        "where": "src/IconButton/IconButton.tsx:10"
+      },
+      "Accessible label.": {
+        "digest": "5fd61e46",
+        "verdict": "native",
+        "reason": "The label names the control.",
+        "where": "src/Button/internal/ButtonFrame.tsx:424"
+      },
+      "Add a tooltip: even a gear icon can mean Settings, Preferences, or Configure.": {
+        "digest": "9b600a31",
+        "verdict": "native",
+        "reason": "The tooltip becomes the accessibility hint, which disambiguates the icon.",
+        "where": "src/Button/internal/ButtonFrame.tsx:245"
+      },
+      "An Astryx Icon with no explicit size defaults to sm for sm/md buttons and md for lg buttons.": {
+        "digest": "47f76e34",
+        "verdict": "native",
+        "reason": "BUTTON_ICON_SLOT maps sm and md to sm, lg to md.",
+        "where": "src/Button/Button.styles.ts:20"
+      },
+      "Disables the button.": {
+        "digest": "a7397c90",
+        "verdict": "native",
+        "reason": "isDisabled disables presses.",
+        "where": "src/Button/internal/ButtonFrame.tsx:228"
+      },
+      "Icon element rendered inside the button.": {
+        "digest": "42501772",
+        "verdict": "native",
+        "reason": "The icon slot takes a name or an element.",
+        "where": "src/IconButton/IconButton.tsx:5"
+      },
+      "It also describes the button, unless it repeats the button's accessible name.": {
+        "digest": "80d108ba",
+        "verdict": "native",
+        "reason": "The tooltip is the hint unless it repeats the name.",
+        "where": "src/Button/internal/ButtonFrame.tsx:245"
+      },
+      "Resting shadow depth.": {
+        "digest": "e43bc6e0",
+        "verdict": "native",
+        "reason": "elevation draws the shadow token.",
+        "where": "src/Button/internal/ButtonFrame.tsx:448"
+      },
+      "Shows a loading spinner and blocks re-activation while staying focusable.": {
+        "digest": "8f9f72c4",
+        "verdict": "native",
+        "reason": "Loading blocks presses and stays focusable.",
+        "where": "src/Button/internal/ButtonFrame.tsx:314"
+      },
+      "Size variant.": {
+        "digest": "3ae564f9",
+        "verdict": "native",
+        "reason": "size picks the square.",
+        "where": "src/IconButton/IconButton.tsx:108"
+      },
+      "The most common FAB shape is an icon-only button, so raise it with `low`/`med`/`high` for a floating action button.": {
+        "digest": "4f7f9c0c",
+        "verdict": "native",
+        "reason": "Guidance on elevation.",
+        "where": "src/Button/internal/ButtonFrame.tsx:448"
+      },
+      "Tooltip text.": {
+        "digest": "df333492",
+        "verdict": "native",
+        "reason": "tooltip is taken.",
+        "where": "src/Button/internal/ButtonFrame.tsx:236"
+      },
+      "Use IconButton if the action isn't obvious from the icon alone; use Button with text.": {
+        "digest": "52a01090",
+        "verdict": "native",
+        "reason": "Guidance (a do-not).",
+        "where": "src/Button/internal/ButtonFrame.tsx:446"
+      },
+      "Use IconButton in toolbars, table rows, and compact UI where space is tight and the icon is universally understood.": {
+        "digest": "a97258c9",
+        "verdict": "native",
+        "reason": "Guidance on placement.",
+        "where": "src/IconButton/IconButton.tsx:12"
+      },
+      "Use ghost in toolbars and dense areas to reduce visual clutter.": {
+        "digest": "a7183b5b",
+        "verdict": "native",
+        "reason": "Guidance on the variant prop.",
+        "where": "src/Button/internal/ButtonFrame.tsx:446"
+      },
+      "Use it for interruptible actions, not fire-once actions (submit, save, pay).": {
+        "digest": "4adb3a84",
+        "verdict": "native",
+        "reason": "isInterruptible lets a busy button take presses.",
+        "where": "src/Button/internal/ButtonFrame.tsx:314"
+      },
+      "Visual style variant.": {
+        "digest": "3efc3320",
+        "verdict": "native",
+        "reason": "variant picks the fill and ink.",
+        "where": "src/Button/internal/ButtonFrame.tsx:446"
+      },
+      "When provided, renders the button as a link.": {
+        "digest": "f667e84f",
+        "verdict": "native",
+        "reason": "An accepted href makes the frame a link (role link).",
+        "where": "src/Button/internal/ButtonFrame.tsx:319"
+      },
+      "Width of the button.": {
+        "digest": "5c5218d7",
+        "verdict": "native",
+        "reason": "width sets content or fill.",
+        "where": "src/Button/internal/ButtonFrame.tsx:376"
+      },
+      "Without it the button keeps its icon-only aspect, square by default; with it the button takes that width.": {
+        "digest": "9e75fd27",
+        "verdict": "native",
+        "reason": "Square by default; width overrides.",
+        "where": "src/IconButton/IconButton.tsx:10"
+      },
+      "`none` is the default flat button.": {
+        "digest": "4807a676",
+        "verdict": "native",
+        "reason": "Default none.",
+        "where": "src/IconButton/IconButton.tsx:70"
+      }
+    },
+    "PowerSearchFilterEditor": {
+      "Label for the save button.": {
+        "digest": "b7df331a",
+        "verdict": "native",
+        "reason": "saveButtonLabel labels the save button.",
+        "where": "src/PowerSearch/PowerSearchFilterEditor.tsx:53"
+      }
+    },
+    "SelectableCard": {
+      "A card that toggles between selected and unselected.": {
+        "digest": "d32d163b",
+        "verdict": "native",
+        "reason": "SelectableCard toggles isSelected (its own summary).",
+        "where": "src/SelectableCard/SelectableCard.tsx:4"
+      }
+    },
+    "Tab": {
+      "Accessible label for this tab.": {
+        "digest": "8e8db082",
+        "verdict": "native",
+        "reason": "label.",
+        "where": "src/TabList/Tab.tsx:73"
+      },
+      "Content rendered after the label, such as a badge count or status dot.": {
+        "digest": "59f46d58",
+        "verdict": "native",
+        "reason": "endContent.",
+        "where": "src/TabList/Tab.tsx:60"
+      },
+      "Icon element shown when the tab is not selected.": {
+        "digest": "c23a93c0",
+        "verdict": "native",
+        "reason": "icon.",
+        "where": "src/TabList/Tab.tsx:81"
+      },
+      "Icon element shown when the tab is selected; falls back to icon if not provided.": {
+        "digest": "c7659422",
+        "verdict": "native",
+        "reason": "Falls back to icon.",
+        "where": "src/TabList/Tab.tsx:81"
+      },
+      "To explain a tab, anchor a Tooltip on the Tab through its ref, render it after the TabList, and put a decorative info Icon here.": {
+        "digest": "02eeb2a6",
+        "verdict": "removed",
+        "reason": "Anchoring a Tooltip through the Tab's ref was not verified (the library forwards refs only on some controls)."
+      },
+      "Unique value for this tab, matched against TabListContext.value.": {
+        "digest": "3d165b92",
+        "verdict": "native",
+        "reason": "value selects the tab.",
+        "where": "src/TabList/Tab.tsx:81"
+      },
+      "Whether the label is visually hidden.": {
+        "digest": "d717b0ea",
+        "verdict": "native",
+        "reason": "isLabelHidden.",
+        "where": "src/TabList/Tab.tsx:56"
+      }
+    },
+    "TabList": {
+      "'auto' lets the component choose, which today always scrolls.": {
+        "digest": "603129a4",
+        "verdict": "removed",
+        "reason": "auto keeps a fill strip to its width instead of scrolling (this doc's differences)."
+      },
+      "'fill': tabs stretch equally to fill the container width.": {
+        "digest": "494cf594",
+        "verdict": "native",
+        "reason": "fill.",
+        "where": "src/TabList/TabList.tsx:59"
+      },
+      "'hug': each tab hugs its content width.": {
+        "digest": "c088cca5",
+        "verdict": "native",
+        "reason": "hug.",
+        "where": "src/TabList/TabList.tsx:59"
+      },
+      "'scroll' scrolls the tabs horizontally.": {
+        "digest": "41b30cd4",
+        "verdict": "native",
+        "reason": "scroll.",
+        "where": "src/TabList/TabList.tsx:62"
+      },
+      "'visible' turns overflow handling off and lets the tabs spill out of the strip.": {
+        "digest": "2ac335b9",
+        "verdict": "native",
+        "reason": "visible.",
+        "where": "src/TabList/TabList.tsx:62"
+      },
+      "A strip narrower than its tabs scrolls horizontally and keeps the selected tab in view.": {
+        "digest": "37f0087a",
+        "verdict": "native",
+        "reason": "A hug strip scrolls and keeps the selected tab in view.",
+        "where": "src/TabList/TabList.tsx:243"
+      },
+      "Callback fired when a tab is selected.": {
+        "digest": "ceb75bbb",
+        "verdict": "native",
+        "reason": "onChange.",
+        "where": "src/TabList/TabList.tsx:77"
+      },
+      "Confuse TabList with SegmentedControl or ToggleButton.": {
+        "digest": "04edd9d7",
+        "verdict": "native",
+        "reason": "Guidance (a do-not).",
+        "where": "src/index.ts:791"
+      },
+      "Keep tab labels short and descriptive so users can quickly scan available sections.": {
+        "digest": "241f9799",
+        "verdict": "native",
+        "reason": "Guidance.",
+        "where": "src/TabList/TabList.tsx:59"
+      },
+      "Layout mode for tab sizing.": {
+        "digest": "73a6a516",
+        "verdict": "native",
+        "reason": "layout.",
+        "where": "src/TabList/TabList.tsx:59"
+      },
+      "Leave overflow handling on: a strip narrower than its tabs scrolls, and the selected tab is kept in view.": {
+        "digest": "9971a9f2",
+        "verdict": "native",
+        "reason": "Scrolling keeps the selected tab in view.",
+        "where": "src/TabList/TabList.tsx:243"
+      },
+      "Matches Divider's isFullBleed: inline (start/end) edges only; block-edge docking stays with the surrounding layout.": {
+        "digest": "9785a792",
+        "verdict": "native",
+        "reason": "isFullBleed.",
+        "where": "src/TabList/TabList.tsx:61"
+      },
+      "Place more than 6–8 visible tabs before the overflow menu; prioritize the most important categories.": {
+        "digest": "d21282fa",
+        "verdict": "native",
+        "reason": "Guidance (a do-not).",
+        "where": "src/TabList/TabList.tsx:62"
+      },
+      "SegmentedControl and ToggleButton are input controls: SegmentedControl always has exactly one selected option, while ToggleButton can be toggled on or off.": {
+        "digest": "0c297c6a",
+        "verdict": "native",
+        "reason": "Both exported.",
+        "where": "src/index.ts:1048"
+      },
+      "Size variant applied to all child tabs.": {
+        "digest": "c2edc3d9",
+        "verdict": "native",
+        "reason": "size.",
+        "where": "src/TabList/TabList.tsx:58"
+      },
+      "Tab and TabMenu items to render inside the strip.": {
+        "digest": "b912d589",
+        "verdict": "native",
+        "reason": "children.",
+        "where": "src/index.ts:927"
+      },
+      "TabList is for navigation between views.": {
+        "digest": "bac1ec6f",
+        "verdict": "native",
+        "reason": "Guidance.",
+        "where": "src/TabList/TabList.tsx:59"
+      },
+      "TabList provides tab-style navigation for organizing content into categorized sections.": {
+        "digest": "f4370750",
+        "verdict": "native",
+        "reason": "A tab strip.",
+        "where": "src/TabList/TabList.tsx:59"
+      },
+      "The currently selected tab value.": {
+        "digest": "b2185732",
+        "verdict": "native",
+        "reason": "value.",
+        "where": "src/TabList/TabList.tsx:76"
+      },
+      "The selected tab is always scrolled back into view.": {
+        "digest": "7ac9c8db",
+        "verdict": "native",
+        "reason": "The strip scrolls the selected tab into view.",
+        "where": "src/TabList/TabList.tsx:243"
+      },
+      "Use TabMenu when you want a curated group of extra options rather than a scrolling strip.": {
+        "digest": "bc7ee8bf",
+        "verdict": "native",
+        "reason": "TabMenu is exported.",
+        "where": "src/index.ts:927"
+      },
+      "Use it to let users switch between related views without leaving the page.": {
+        "digest": "d2daf790",
+        "verdict": "native",
+        "reason": "Guidance.",
+        "where": "src/TabList/TabList.tsx:59"
+      },
+      "Use tabs for sequential steps or workflows; use a stepper or wizard pattern instead.": {
+        "digest": "378eca6e",
+        "verdict": "native",
+        "reason": "Guidance (a do-not).",
+        "where": "src/TabList/TabList.tsx:59"
+      },
+      "What happens when the tabs are wider than the strip.": {
+        "digest": "6fe9d262",
+        "verdict": "native",
+        "reason": "overflow.",
+        "where": "src/TabList/TabList.tsx:62"
+      },
+      "When using hasDivider with action buttons alongside tabs, match the Button size to the TabList size (both md, both sm); the divided tab strip reserves space so tabs and same-size buttons align to a shared baseline above the rail.": {
+        "digest": "14fb4fa0",
+        "verdict": "removed",
+        "reason": "The shared-baseline geometry with same-size buttons was not verified in this pass."
+      },
+      "Whether to show a bottom border divider under the tab list.": {
+        "digest": "ce47c6e0",
+        "verdict": "native",
+        "reason": "hasDivider.",
+        "where": "src/TabList/TabList.tsx:60"
+      }
+    },
+    "Table": {
+      "Add only the features your use case requires to keep the interface focused.": {
+        "digest": "2f1505ae",
+        "verdict": "native",
+        "reason": "Guidance.",
+        "where": "src/Table/Table.tsx:98"
+      },
+      "Applies a background wash to even-numbered rows.": {
+        "digest": "515ee545",
+        "verdict": "native",
+        "reason": "isStriped.",
+        "where": "src/Table/Table.tsx:100"
+      },
+      "Array of data items to render as rows.": {
+        "digest": "ccf1e31e",
+        "verdict": "native",
+        "reason": "data.",
+        "where": "src/Table/Table.tsx:98"
+      },
+      "Children mode: compose the table yourself from TableHeader / TableBody / TableFooter, each holding TableRow and TableCell, instead of using data-driven rendering.": {
+        "digest": "f118ba0c",
+        "verdict": "native",
+        "reason": "The compound parts are exported.",
+        "where": "src/index.ts:960"
+      },
+      "Column definitions: each column has {key, header, width?, align?, renderCell?}.": {
+        "digest": "6f7bb832",
+        "verdict": "native",
+        "reason": "columns.",
+        "where": "src/Table/internal/columns.ts:31"
+      },
+      "Compose rich cell content with Astryx components like Badge, StatusDot, and Avatar via renderCell.": {
+        "digest": "a211736b",
+        "verdict": "native",
+        "reason": "Badge, StatusDot and Avatar are exported; renderCell takes content.",
+        "where": "src/index.ts:875"
+      },
+      "Divider style rendered between cells.": {
+        "digest": "8e37ac38",
+        "verdict": "native",
+        "reason": "dividers.",
+        "where": "src/Table/Table.tsx:99"
+      },
+      "Enable every plugin at once.": {
+        "digest": "601865f4",
+        "verdict": "removed",
+        "reason": "Plugins are web-only here."
+      },
+      "Example: `width: pixel(120)` for 120 dp fixed, `width: proportional(1)` for a flexible column with a 120 dp default minimum.": {
+        "digest": "f4c1cc17",
+        "verdict": "native",
+        "reason": "pixel and proportional minimums.",
+        "where": "src/Table/Table.styles.ts:5"
+      },
+      "Give one column its own floor with proportional(1, {minWidth}), weight columns with proportional(n), and fix widths with pixel(); the Table scroll region activates when the combined floors no longer fit.": {
+        "digest": "49846a94",
+        "verdict": "native",
+        "reason": "proportional and pixel widths.",
+        "where": "src/Table/Table.styles.ts:5"
+      },
+      "Header cells always truncate.": {
+        "digest": "d64594b7",
+        "verdict": "native",
+        "reason": "Header cells truncate.",
+        "where": "src/Table/Table.tsx:103"
+      },
+      "How body cell text behaves when it exceeds the column width.": {
+        "digest": "718bef68",
+        "verdict": "native",
+        "reason": "textOverflow.",
+        "where": "src/Table/Table.tsx:103"
+      },
+      "If omitted, columns are auto-generated from data object keys.": {
+        "digest": "275e340f",
+        "verdict": "native",
+        "reason": "Derived from the first row's keys.",
+        "where": "src/Table/internal/columns.ts:31"
+      },
+      "In children mode, put every row inside TableHeader, TableBody, or TableFooter.": {
+        "digest": "7b7d15a9",
+        "verdict": "native",
+        "reason": "TableHeader, TableBody and TableFooter are exported.",
+        "where": "src/index.ts:960"
+      },
+      "It supports rich cell content, sorting, selection, pagination, and column management through a composable plugin system.": {
+        "digest": "55fa4314",
+        "verdict": "removed",
+        "reason": "Plugins are web-only here, and pagination and column management are not offered (this doc's differences)."
+      },
+      "Omit width for equal flexible columns with a compact 60 dp readability floor.": {
+        "digest": "2683b3c0",
+        "verdict": "native",
+        "reason": "The 60 floor for an omitted width.",
+        "where": "src/Table/Table.styles.ts:5"
+      },
+      "Omitting `width` keeps an equal flexible share with a compact 60 dp readability floor.": {
+        "digest": "16386daa",
+        "verdict": "native",
+        "reason": "The 60 floor.",
+        "where": "src/Table/Table.styles.ts:5"
+      },
+      "Optional legacy tables fall back to index.": {
+        "digest": "7380a68d",
+        "verdict": "native",
+        "reason": "Index keys without idKey.",
+        "where": "src/Table/Table.tsx:98"
+      },
+      "Rely on the 60 dp omitted-width floor when a text-heavy column needs more room; set proportional(1, {minWidth}) on that column instead.": {
+        "digest": "23c7b120",
+        "verdict": "native",
+        "reason": "Guidance on the floor.",
+        "where": "src/Table/Table.styles.ts:5"
+      },
+      "Row density controlling cell padding and font size.": {
+        "digest": "cec0b806",
+        "verdict": "native",
+        "reason": "density sets padding and type size.",
+        "where": "src/Table/Table.tsx:299"
+      },
+      "Table displays structured data in rows and columns with consistent dimensionality.": {
+        "digest": "435100f3",
+        "verdict": "native",
+        "reason": "Rows and columns of data.",
+        "where": "src/Table/Table.tsx:98"
+      },
+      "The `header` field sets the column heading text.": {
+        "digest": "53877444",
+        "verdict": "native",
+        "reason": "header.",
+        "where": "src/Table/internal/columns.ts:31"
+      },
+      "To give one column a different floor, set `width: proportional(1, {minWidth: 80})`; its `minWidth` replaces the 60 dp floor for that column.": {
+        "digest": "40e7812c",
+        "verdict": "native",
+        "reason": "minWidth replaces the floor.",
+        "where": "src/Table/Table.styles.ts:5"
+      },
+      "Use Table for data sets with uniform structure; for simpler or inconsistent data, consider a list or card layout instead.": {
+        "digest": "094a6cc9",
+        "verdict": "native",
+        "reason": "Guidance.",
+        "where": "src/Table/Table.tsx:98"
+      },
+      "Use a list or card layout for heterogeneous content.": {
+        "digest": "9ae5ce6a",
+        "verdict": "native",
+        "reason": "Guidance.",
+        "where": "src/Table/Table.tsx:98"
+      },
+      "Use a table for data without consistent columns.": {
+        "digest": "21138962",
+        "verdict": "native",
+        "reason": "Guidance (a do-not).",
+        "where": "src/Table/Table.tsx:98"
+      },
+      "Use density and divider variants to match the information density and scanning needs of your data.": {
+        "digest": "4d2aa6b5",
+        "verdict": "native",
+        "reason": "density and dividers.",
+        "where": "src/Table/Table.tsx:99"
+      },
+      "Vertical alignment for body row cells.": {
+        "digest": "150e6c73",
+        "verdict": "native",
+        "reason": "verticalAlign.",
+        "where": "src/Table/Table.tsx:102"
+      }
+    },
+    "Text": {
+      "'inherit' takes all three from the surrounding text instead.": {
+        "digest": "538efcc9",
+        "verdict": "native",
+        "reason": "inherit reads the owner.",
+        "where": "src/Text/Text.tsx:52"
+      },
+      "0 means no truncation.": {
+        "digest": "853637a9",
+        "verdict": "native",
+        "reason": "0 is the default, no truncation.",
+        "where": "src/Text/Text.tsx:39"
+      },
+      "Apply strikethrough text decoration.": {
+        "digest": "2c04dcf7",
+        "verdict": "native",
+        "reason": "hasStrikethrough draws a line-through.",
+        "where": "src/Text/Text.tsx:120"
+      },
+      "Defaults to 'secondary' for the 'supporting' type, 'primary' for all others.": {
+        "digest": "0502bb05",
+        "verdict": "native",
+        "reason": "Default colour by type.",
+        "where": "src/Text/Text.tsx:71"
+      },
+      "Determines size, weight, and line-height from the theme.": {
+        "digest": "cddd1fdd",
+        "verdict": "native",
+        "reason": "type reads size, weight and line height from the theme.",
+        "where": "src/Text/Text.tsx:53"
+      },
+      "Enable hasTabularNumbers for columns of numeric data so digits align vertically across rows.": {
+        "digest": "d77e6156",
+        "verdict": "native",
+        "reason": "hasTabularNumbers sets tabular figures.",
+        "where": "src/Text/Text.tsx:121"
+      },
+      "Explicit font size override.": {
+        "digest": "f7b78629",
+        "verdict": "native",
+        "reason": "size overrides the type size.",
+        "where": "src/Text/Text.tsx:61"
+      },
+      "Font weight override.": {
+        "digest": "deb10ae2",
+        "verdict": "native",
+        "reason": "weight.",
+        "where": "src/Text/Text.tsx:63"
+      },
+      "Maximum lines before truncation.": {
+        "digest": "f626032b",
+        "verdict": "native",
+        "reason": "maxLines is numberOfLines with a tail ellipsis.",
+        "where": "src/Text/Text.tsx:109"
+      },
+      "Note: this prop is called `type`, not `variant`.": {
+        "digest": "ad1d0f05",
+        "verdict": "native",
+        "reason": "type.",
+        "where": "src/Text/Text.tsx:53"
+      },
+      "Override size and weight when a semantic type already matches; extra overrides fight the theme and break when themes change.": {
+        "digest": "59ba147b",
+        "verdict": "native",
+        "reason": "Guidance (a do-not).",
+        "where": "src/Text/Text.tsx:63"
+      },
+      "Overrides the size from `type` but preserves other type properties.": {
+        "digest": "f7ad4c6f",
+        "verdict": "native",
+        "reason": "Only the size is replaced.",
+        "where": "src/Text/Text.tsx:61"
+      },
+      "Pass a `variant` prop; Text does not have a `variant` prop.": {
+        "digest": "434da9dc",
+        "verdict": "native",
+        "reason": "Text takes type, not variant.",
+        "where": "src/Text/Text.tsx:53"
+      },
+      "Pick a semantic type (body, label, supporting, large, code) instead of manually setting size and weight; the theme handles the details.": {
+        "digest": "9588f824",
+        "verdict": "native",
+        "reason": "type sets size, weight and line height from the theme.",
+        "where": "src/Text/Text.tsx:53"
+      },
+      "Prefer using `type` alone.": {
+        "digest": "1123e288",
+        "verdict": "native",
+        "reason": "Guidance.",
+        "where": "src/Text/Text.tsx:61"
+      },
+      "Semantic text type.": {
+        "digest": "4fcd48f0",
+        "verdict": "native",
+        "reason": "type.",
+        "where": "src/Text/Text.tsx:53"
+      },
+      "Set accessibilityLevel on Heading when the visual level differs from the document outline so screen readers announce the correct hierarchy.": {
+        "digest": "be60d123",
+        "verdict": "removed",
+        "reason": "React Native conveys no heading level, so screen readers do not announce the hierarchy (Heading.tsx voids accessibilityLevel)."
+      },
+      "Skip heading levels in the document outline; go h1 then h2 then h3, never h1 then h3.": {
+        "digest": "0301f04c",
+        "verdict": "removed",
+        "reason": "Heading levels are visual only here and are not conveyed to screen readers; the h1/h2 wording is HTML."
+      },
+      "Text alignment (justification).": {
+        "digest": "ed759143",
+        "verdict": "native",
+        "reason": "justify sets the alignment.",
+        "where": "src/Text/Text.tsx:119"
+      },
+      "Text color.": {
+        "digest": "24c545c4",
+        "verdict": "native",
+        "reason": "color.",
+        "where": "src/Text/Text.tsx:71"
+      },
+      "Text content.": {
+        "digest": "76680c0e",
+        "verdict": "native",
+        "reason": "children are the words.",
+        "where": "src/Text/Text.tsx:124"
+      },
+      "Text renders styled body text and headings from the theme.": {
+        "digest": "9c85ce16",
+        "verdict": "native",
+        "reason": "A React Native Text styled from the theme type scale.",
+        "where": "src/Text/Text.tsx:124"
+      },
+      "Themes may add custom colors.": {
+        "digest": "1779a24e",
+        "verdict": "removed",
+        "reason": "No custom colour registration was found in the React Native theme."
+      },
+      "Themes may add custom types.": {
+        "digest": "8a840123",
+        "verdict": "removed",
+        "reason": "The React Native theme tokens carry the fixed type scale; no custom type registration was found."
+      },
+      "Use Text for headings; use Heading with a `level` prop (1–6) for section titles and headings.": {
+        "digest": "e408ec5b",
+        "verdict": "native",
+        "reason": "Heading draws headings (header role).",
+        "where": "src/Heading/Heading.tsx:47"
+      },
+      "Use Text with a semantic type for body copy, labels, and captions, and Heading for section titles.": {
+        "digest": "4be8f173",
+        "verdict": "native",
+        "reason": "Guidance on type.",
+        "where": "src/Text/Text.tsx:53"
+      },
+      "Use `type` for semantic styling (body, label, large, supporting, code) or use Heading for headings.": {
+        "digest": "87ee6959",
+        "verdict": "native",
+        "reason": "type is the styling prop.",
+        "where": "src/Text/Text.tsx:53"
+      },
+      "Use tabular (monospace) numbers for aligned numeric data.": {
+        "digest": "6ac35b8e",
+        "verdict": "native",
+        "reason": "Tabular figures.",
+        "where": "src/Text/Text.tsx:121"
+      },
+      "Uses logical values (start/end) for i18n/RTL compatibility.": {
+        "digest": "e09003e1",
+        "verdict": "removed",
+        "reason": "React Native textAlign has no logical end value for wrapped lines (Heading differences); not claimed here."
+      }
+    },
+    "TextInput": {
+      "Add a clear button for search and filter inputs so users can quickly reset without selecting all text.": {
+        "digest": "3b27857d",
+        "verdict": "native",
+        "reason": "hasClear draws the clear button.",
+        "where": "src/TextInput/TextInput.shared.tsx:318"
+      },
+      "Always provide a visible label so users know what the field is for.": {
+        "digest": "781d0083",
+        "verdict": "native",
+        "reason": "The label is drawn unless hidden.",
+        "where": "src/TextInput/TextInput.shared.tsx:202"
+      },
+      "Automatically focuses the input on mount.": {
+        "digest": "41c700c1",
+        "verdict": "native",
+        "reason": "hasAutoFocus.",
+        "where": "src/TextInput/TextInput.shared.tsx:161"
+      },
+      "Callback fired when the input value changes.": {
+        "digest": "8d3747c0",
+        "verdict": "native",
+        "reason": "onChange.",
+        "where": "src/TextInput/TextInput.shared.tsx:238"
+      },
+      "Current value of the input.": {
+        "digest": "cf497565",
+        "verdict": "native",
+        "reason": "value.",
+        "where": "src/TextInput/TextInput.shared.tsx:282"
+      },
+      "Description text displayed between the label and input.": {
+        "digest": "9b142313",
+        "verdict": "native",
+        "reason": "description under the label.",
+        "where": "src/TextInput/TextInput.shared.tsx:394"
+      },
+      "Disables the input, preventing interaction and dimming the element.": {
+        "digest": "dab95c77",
+        "verdict": "native",
+        "reason": "Not editable and drawn disabled.",
+        "where": "src/TextInput/TextInput.shared.tsx:279"
+      },
+      "Displays an \"Optional\" indicator next to the label.": {
+        "digest": "f29a246f",
+        "verdict": "native",
+        "reason": "isOptional.",
+        "where": "src/TextInput/TextInput.shared.tsx:191"
+      },
+      "Don't mark every field as required; only flag mandatory fields so users are not overwhelmed by validation errors.": {
+        "digest": "f3929293",
+        "verdict": "native",
+        "reason": "Guidance on isRequired.",
+        "where": "src/TextInput/TextInput.shared.tsx:191"
+      },
+      "Don't use TextInput for multi-line content like comments or descriptions; use TextArea instead.": {
+        "digest": "d7d774d9",
+        "verdict": "native",
+        "reason": "Single line; TextArea exists.",
+        "where": "src/TextInput/TextInput.shared.tsx:238"
+      },
+      "Don't use placeholder text as a replacement for a label; placeholders disappear on focus and are not reliably read by screen readers.": {
+        "digest": "0bf39939",
+        "verdict": "removed",
+        "reason": "Here the placeholder is a drawn Text that hides once there is a value, not on focus; the reason given does not hold."
+      },
+      "Don't wrap a disabled TextInput in Tooltip to explain why it's disabled.": {
+        "digest": "c5867046",
+        "verdict": "native",
+        "reason": "disabledMessage is the field hint.",
+        "where": "src/TextInput/TextInput.shared.tsx:125"
+      },
+      "Explains why the input is disabled.": {
+        "digest": "7cb6b09a",
+        "verdict": "native",
+        "reason": "disabledMessage.",
+        "where": "src/TextInput/TextInput.shared.tsx:125"
+      },
+      "How the status message is placed relative to the input.": {
+        "digest": "17bbc74b",
+        "verdict": "native",
+        "reason": "statusVariant.",
+        "where": "src/TextInput/TextInput.shared.tsx:313"
+      },
+      "If message is provided, displays a floating message below the input.": {
+        "digest": "69b9d7e2",
+        "verdict": "native",
+        "reason": "The message box.",
+        "where": "src/TextInput/TextInput.shared.tsx:313"
+      },
+      "Label text for the input: always rendered for accessibility.": {
+        "digest": "d5c809ab",
+        "verdict": "native",
+        "reason": "The label names the field.",
+        "where": "src/TextInput/TextInput.shared.tsx:202"
+      },
+      "Makes the input read-only: the value is shown at full opacity and still submits with the form, but cannot be edited.": {
+        "digest": "f74cc12f",
+        "verdict": "removed",
+        "reason": "React Native has no form submission; the sentence states one."
+      },
+      "Mutually exclusive with isOptional.": {
+        "digest": "87b9c2f8",
+        "verdict": "native",
+        "reason": "useFormOptionality resolves the pair.",
+        "where": "src/TextInput/TextInput.shared.tsx:191"
+      },
+      "Mutually exclusive with isRequired.": {
+        "digest": "524c20b9",
+        "verdict": "native",
+        "reason": "useFormOptionality resolves the pair.",
+        "where": "src/TextInput/TextInput.shared.tsx:191"
+      },
+      "Only hide the label when surrounding context makes it obvious, like a search bar with a magnifying-glass icon.": {
+        "digest": "7c0a2886",
+        "verdict": "native",
+        "reason": "isLabelHidden keeps the name.",
+        "where": "src/TextInput/TextInput.shared.tsx:389"
+      },
+      "Pair it with validation status to guide users through required or formatted fields.": {
+        "digest": "e8ae8dd5",
+        "verdict": "native",
+        "reason": "status draws the status.",
+        "where": "src/TextInput/TextInput.shared.tsx:312"
+      },
+      "Placeholder text shown when the input is empty.": {
+        "digest": "6fc24816",
+        "verdict": "native",
+        "reason": "Shown while the value is empty.",
+        "where": "src/TextInput/TextInput.shared.tsx:252"
+      },
+      "See `astryx docs icons` for valid semantic names.": {
+        "digest": "39e8d7b9",
+        "verdict": "native",
+        "reason": "startIcon takes an icon name.",
+        "where": "src/TextInput/TextInput.shared.tsx:314"
+      },
+      "Shows a clear (×) button when the input has a value.": {
+        "digest": "2845571d",
+        "verdict": "native",
+        "reason": "Shown with a value, while editable.",
+        "where": "src/TextInput/TextInput.shared.tsx:318"
+      },
+      "Size the input to match the expected content length so users can gauge how much to type: small for zip codes, medium for names, large for URLs.": {
+        "digest": "87ad6fcc",
+        "verdict": "native",
+        "reason": "size.",
+        "where": "src/TextInput/TextInput.shared.tsx:156"
+      },
+      "Size variant of the input.": {
+        "digest": "e5babf70",
+        "verdict": "native",
+        "reason": "size.",
+        "where": "src/TextInput/TextInput.shared.tsx:156"
+      },
+      "Tell a touch keyboard what the field holds: `type=\"email\"`, `\"tel\"` or `\"url\"` for those values, `inputMode=\"numeric\"` for digits that are not a number (a one-time code), `enterKeyHint` for what Return does (Search, Send, Next).": {
+        "digest": "1cac3977",
+        "verdict": "native",
+        "reason": "type, inputMode and enterKeyHint pick the keyboard and Return key.",
+        "where": "src/TextInput/TextInput.shared.tsx:74"
+      },
+      "TextInput collects short-form text like names, emails, or search queries.": {
+        "digest": "46b4e729",
+        "verdict": "native",
+        "reason": "A single-line text field.",
+        "where": "src/TextInput/TextInput.shared.tsx:238"
+      },
+      "Tooltip text displayed in an info icon at the end of the label.": {
+        "digest": "a2a42e05",
+        "verdict": "native",
+        "reason": "The info icon opens it on a tap.",
+        "where": "src/TextInput/TextInput.shared.tsx:393"
+      },
+      "Unlike isDisabled, a read-only input is not dimmed and keeps its form value.": {
+        "digest": "1ed6eeb6",
+        "verdict": "removed",
+        "reason": "Form value wording; React Native has no form submission."
+      },
+      "Use it for single-line values where the expected input is brief.": {
+        "digest": "35a8ff4a",
+        "verdict": "native",
+        "reason": "Single line.",
+        "where": "src/TextInput/TextInput.shared.tsx:238"
+      },
+      "Use the disabledMessage prop, which attaches the reason to the field itself.": {
+        "digest": "d5d95589",
+        "verdict": "native",
+        "reason": "disabledMessage is the field hint and a long press.",
+        "where": "src/TextInput/TextInput.shared.tsx:125"
+      },
+      "Use this instead of wrapping a disabled TextInput in Tooltip, so the reason is attached to the field itself.": {
+        "digest": "32b8b0ed",
+        "verdict": "native",
+        "reason": "The reason is the field hint.",
+        "where": "src/TextInput/TextInput.shared.tsx:125"
+      },
+      "Use validation status with a message to explain what went wrong: \"Email must include @\" is better than just turning the border red.": {
+        "digest": "56c30ed0",
+        "verdict": "native",
+        "reason": "status with message.",
+        "where": "src/TextInput/TextInput.shared.tsx:312"
+      },
+      "Validation status: applies a colored border and status icon.": {
+        "digest": "c4785b62",
+        "verdict": "native",
+        "reason": "status colours the border and adds the icon.",
+        "where": "src/TextInput/TextInput.shared.tsx:312"
+      },
+      "Visually hides the label while keeping it accessible to screen readers.": {
+        "digest": "2f5883c5",
+        "verdict": "native",
+        "reason": "isLabelHidden.",
+        "where": "src/TextInput/TextInput.shared.tsx:389"
+      },
+      "`email`, `tel` and `url` also bring up the matching touch keyboard (email, phone pad, URL); `search` makes the field a search box (pair it with `enterKeyHint=\"search\"` for a Search key on iOS; Chrome on Android shows one for `type=\"search\"` alone).": {
+        "digest": "563932e4",
+        "verdict": "removed",
+        "reason": "Its search clause is wrong here: type search sets the Search key itself (TextInput.shared.tsx enterKeyHint), and a browser clause does not apply."
+      },
+      "attached overlaps directly below the input (bordered treatment); detached floats below as a separate element with spacing; tooltip hides the message box and surfaces it in a tooltip on the status icon.": {
+        "digest": "cfb5dfb4",
+        "verdict": "native",
+        "reason": "The three placements; tooltip opens on a tap of the status icon (this doc's differences).",
+        "where": "src/TextInput/TextInput.shared.tsx:313"
+      },
+      "isDisabled takes precedence when both are set.": {
+        "digest": "ca9f1b1a",
+        "verdict": "native",
+        "reason": "Disabled wins.",
+        "where": "src/TextInput/TextInput.shared.tsx:187"
+      }
+    },
+    "Toast": {
+      "Add a short undo action in the endContent slot for reversible operations.": {
+        "digest": "df481d57",
+        "verdict": "native",
+        "reason": "endContent.",
+        "where": "src/Toast/Toast.tsx:96"
+      },
+      "Behavior when a toast with matching uniqueID already exists.": {
+        "digest": "092ba5fc",
+        "verdict": "native",
+        "reason": "collisionBehavior.",
+        "where": "src/Toast/Toast.tsx:98"
+      },
+      "Callback fired when the toast is dismissed.": {
+        "digest": "fff7b921",
+        "verdict": "native",
+        "reason": "onDismiss.",
+        "where": "src/Toast/Toast.tsx:131"
+      },
+      "Callback fired when the toast is removed.": {
+        "digest": "643d546e",
+        "verdict": "native",
+        "reason": "onHide.",
+        "where": "src/Toast/Toast.tsx:131"
+      },
+      "Content rendered at the trailing end (e.g. Undo button, link).": {
+        "digest": "2b546aa9",
+        "verdict": "native",
+        "reason": "endContent.",
+        "where": "src/Toast/Toast.tsx:96"
+      },
+      "Defaults to true for info, false for error.": {
+        "digest": "668ee645",
+        "verdict": "native",
+        "reason": "Default by type.",
+        "where": "src/Toast/Toast.tsx:154"
+      },
+      "Don't put long or multi-line content in a toast; it disappears after 5 seconds and the user may not finish reading.": {
+        "digest": "c8cf5fb4",
+        "verdict": "native",
+        "reason": "Default 5000 ms.",
+        "where": "src/Toast/Toast.contract.ts:55"
+      },
+      "Don't show form validation errors as toasts.": {
+        "digest": "edd96112",
+        "verdict": "native",
+        "reason": "Guidance.",
+        "where": "src/Toast/Toast.tsx:154"
+      },
+      "Don't use a toast for critical errors that block the user.": {
+        "digest": "2eeb5967",
+        "verdict": "native",
+        "reason": "Guidance.",
+        "where": "src/Toast/Toast.tsx:154"
+      },
+      "Duration in ms before auto-dismiss.": {
+        "digest": "a3ce4db9",
+        "verdict": "native",
+        "reason": "autoHideDuration.",
+        "where": "src/Toast/Toast.tsx:95"
+      },
+      "Error toasts persist until dismissed.": {
+        "digest": "61f8a0f6",
+        "verdict": "native",
+        "reason": "No auto-hide for error by default.",
+        "where": "src/Toast/Toast.tsx:154"
+      },
+      "Keep action labels short.": {
+        "digest": "b6af1229",
+        "verdict": "native",
+        "reason": "Guidance.",
+        "where": "src/Toast/Toast.tsx:96"
+      },
+      "Keep messages short: only a few words that tell the user what happened, like \"Changes saved\" or \"Message sent\".": {
+        "digest": "5348e918",
+        "verdict": "native",
+        "reason": "Guidance.",
+        "where": "src/Toast/Toast.tsx:154"
+      },
+      "Primary message content.": {
+        "digest": "37ca03ff",
+        "verdict": "native",
+        "reason": "body.",
+        "where": "src/Toast/Toast.tsx:92"
+      },
+      "Set `isAutoHide: false` explicitly when an action or message must remain available.": {
+        "digest": "d9674969",
+        "verdict": "native",
+        "reason": "isAutoHide.",
+        "where": "src/Toast/Toast.tsx:154"
+      },
+      "Set isAutoHide to false when the action must remain available.": {
+        "digest": "4df3aaf7",
+        "verdict": "native",
+        "reason": "isAutoHide.",
+        "where": "src/Toast/Toast.tsx:154"
+      },
+      "Swipe waits for dominant edge-directed intent before cancelling native touch movement and reports the existing manual dismissal reason.": {
+        "digest": "3a401af1",
+        "verdict": "removed",
+        "reason": "Swipe thresholds are unverified on a device (this doc's differences)."
+      },
+      "The `Toast` component renders the visual toast element inline and is useful for previews, documentation, and static showcases where the viewport lifecycle is not needed.": {
+        "digest": "98a07e4c",
+        "verdict": "removed",
+        "reason": "Not verified in this pass whether Toast renders inline or through the provider here."
+      },
+      "The vertical swipe uses the same spatial model as placement motion: top Toasts leave upward and bottom Toasts leave downward.": {
+        "digest": "a994d921",
+        "verdict": "removed",
+        "reason": "Swipe motion is this library's own, unverified on a device."
+      },
+      "Timed content must satisfy WCAG 2.2.1.": {
+        "digest": "5e0dc6ae",
+        "verdict": "native",
+        "reason": "Guidance.",
+        "where": "src/Toast/Toast.tsx:95"
+      },
+      "Toast shows a brief, non-blocking notification to confirm an action or present temporary information.": {
+        "digest": "80748ba2",
+        "verdict": "native",
+        "reason": "A transient card.",
+        "where": "src/Toast/Toast.tsx:154"
+      },
+      "Toast type controlling background color.": {
+        "digest": "3d4a9584",
+        "verdict": "native",
+        "reason": "type.",
+        "where": "src/Toast/Toast.tsx:154"
+      },
+      "Toasts stay within viewport and safe-area gutters, wrap long message content, and enter, exit, or swipe-dismiss toward their configured top or bottom edge.": {
+        "digest": "ff3da0a1",
+        "verdict": "removed",
+        "reason": "Gutters and swipe direction are this library's own motion, unverified on a device (this doc's differences); the sideways swipe is not mentioned."
+      },
+      "Unique identifier for deduplication.": {
+        "digest": "6d94a737",
+        "verdict": "native",
+        "reason": "uniqueID keys the slot.",
+        "where": "src/Toast/Toast.tsx:122"
+      },
+      "Use Banner for persistent, in-context messaging that requires acknowledgment.": {
+        "digest": "e6026547",
+        "verdict": "native",
+        "reason": "Banner is exported.",
+        "where": "src/index.ts:75"
+      },
+      "Use error type for failures that need attention but not immediate action; it persists until dismissed so the user won't miss it.": {
+        "digest": "281187b4",
+        "verdict": "native",
+        "reason": "An error toast does not auto-hide by default.",
+        "where": "src/Toast/Toast.tsx:154"
+      },
+      "Use inline field validation so the user can see exactly which field needs fixing.": {
+        "digest": "7fc96dce",
+        "verdict": "native",
+        "reason": "Guidance.",
+        "where": "src/Toast/Toast.tsx:154"
+      },
+      "Use it for scenarios where the user needs feedback but not a decision, such as saving, deleting, or changing a status.": {
+        "digest": "49b0c10f",
+        "verdict": "native",
+        "reason": "Guidance.",
+        "where": "src/Toast/Toast.tsx:154"
+      },
+      "Whether the toast auto-dismisses.": {
+        "digest": "40d7f7e8",
+        "verdict": "native",
+        "reason": "isAutoHide.",
+        "where": "src/Toast/Toast.tsx:154"
+      }
+    }
+  }
+}

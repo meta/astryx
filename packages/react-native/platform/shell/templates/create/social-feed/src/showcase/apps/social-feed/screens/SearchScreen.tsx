@@ -12,7 +12,7 @@
 import React, {useMemo, useState} from 'react';
 import {ScrollView, View} from 'react-native';
 import {Avatar, Item, Text} from '@astryxdesign/react-native';
-import {SearchInput} from '../../../../sdk-transition/root';
+import {SearchInput} from '@astryxdesign/react-native';
 import {formatMessage} from '@astryxdesign/react-native/i18n';
 import {createStyles} from '@astryxdesign/react-native/styles';
 import {FEED, GROUPS, ME, PEOPLE, person} from '../data';

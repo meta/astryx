@@ -41,6 +41,8 @@
 import {useId, useLayoutEffect, type ReactNode} from 'react';
 import {createPortal} from 'react-dom';
 import * as stylex from '@stylexjs/stylex';
+import {InteractiveHostContext} from '../internal/interactiveHost';
+import {StaticInteractiveHost} from '../internal/StaticInteractiveHost';
 
 import {
   colorVars,
@@ -575,7 +577,7 @@ const styles = stylex.create({
   numberBadge: {
     display: 'grid',
     // Forced colors replace status fills with Canvas; this boundary keeps the
-    // fill's shape visible (architecture:theme-tokens INV11).
+    // fill's shape visible.
     outlineWidth: {default: null, '@media (forced-colors: active)': '1px'},
     outlineStyle: {default: null, '@media (forced-colors: active)': 'solid'},
     outlineColor: {
@@ -1104,10 +1106,9 @@ export function Step({
   // summary row. Its track — including the on-track indicators — stays purely
   // presentational so it does not expose a second, denser set of click targets.
   const hasButton = onStepClick != null && !isCompact;
-  // A disabled step keeps its button, focusable and aria-disabled, so it
-  // keeps its tab stop, is announced as unavailable, and keeps focus when it
-  // becomes disabled while focused (`spec:AST-085` FR1, FR4, FR5); only
-  // activation is withheld.
+  // A disabled step keeps its button, focusable and aria-disabled, so it keeps
+  // its tab stop, is announced as unavailable, and keeps focus when it becomes
+  // disabled while focused; only activation is withheld.
   const isClickable = hasButton && !isDisabled;
 
   const handleClick = () => {
@@ -1298,7 +1299,7 @@ export function Step({
             }),
             stylex.props(styles.icon, iconColorStyle),
           )}>
-          {iconContent}
+          <StaticInteractiveHost>{iconContent}</StaticInteractiveHost>
         </div>
       );
     }
@@ -1392,7 +1393,7 @@ export function Step({
 
   // A clickable step's name is its number, label and status word; the
   // description describes it, so a disabled step's reason reaches assistive
-  // technology too (spec:AST-085 FR5).
+  // technology too.
   const descriptionID = useId();
   const descriptionNode = isRenderable(description) ? (
     <div
@@ -1429,9 +1430,10 @@ export function Step({
   ) : null;
 
   // The step paints nothing of its own when disabled, so it carries no
-  // `disabled` selector. The current step is also `selected`, the state that
-  // marks the chosen item of tabs, navigation items and other selection
-  // controls.
+  // `disabled` selector. The progress bar owns its painted disabled state in
+  // the separated layout, where there is no indicator node on the bar. The
+  // current step is also `selected`, the state that marks the chosen item of
+  // tabs, navigation items and other selection controls.
   const stepThemeProps = themeProps('step', {
     progress,
     status: status ?? undefined,
@@ -1690,7 +1692,9 @@ export function Step({
                 styles.otRowPadV(densitySpace),
                 focusOutlineStyles.focusVisible,
               )}>
-              {inner}
+              <InteractiveHostContext value={true}>
+                {inner}
+              </InteractiveHostContext>
             </button>
           ) : (
             <div
@@ -1787,7 +1791,9 @@ export function Step({
               styles.otPadBlock(densitySpace),
               focusOutlineStyles.focusVisible,
             )}>
-            {innerH}
+            <InteractiveHostContext value={true}>
+              {innerH}
+            </InteractiveHostContext>
           </button>
         ) : (
           <div
@@ -1823,7 +1829,9 @@ export function Step({
         {/* 4px progress bar */}
         <div
           {...mergeProps(
-            themeProps('step-bar'),
+            themeProps('step-bar', {
+              disabled: isDisabled ? 'disabled' : null,
+            }),
             stylex.props(
               styles.verticalBar,
               styles.connectorTrack,
@@ -1854,8 +1862,10 @@ export function Step({
                 density === 'spacious' && styles.densitySpacious,
                 styles.densityInline(separatedDensityInline),
               )}>
-              {iconLabelNode}
-              {descriptionNode}
+              <InteractiveHostContext value={true}>
+                {iconLabelNode}
+                {descriptionNode}
+              </InteractiveHostContext>
             </button>
           ) : (
             <div
@@ -1892,7 +1902,9 @@ export function Step({
       {/* 4px progress bar segment for this step */}
       <div
         {...mergeProps(
-          themeProps('step-bar'),
+          themeProps('step-bar', {
+            disabled: isDisabled ? 'disabled' : null,
+          }),
           stylex.props(
             styles.horizontalBar,
             styles.connectorTrack,
@@ -1927,8 +1939,10 @@ export function Step({
             density === 'spacious' && styles.densitySpacious,
             styles.densityInline(separatedDensityInline),
           )}>
-          {iconLabelNode}
-          {descriptionNode}
+          <InteractiveHostContext value={true}>
+            {iconLabelNode}
+            {descriptionNode}
+          </InteractiveHostContext>
         </button>
       ) : (
         <div

@@ -2,7 +2,7 @@
   "$schema": "./schema.json",
   "schemaVersion": 1,
   "capability": "core",
-  "summary": "Always on: storage, files, permissions, haptics, clipboard, symbols, material and glass, the gesture views, the safe area, appearance, accessibility settings, platform info.",
+  "summary": "Always on: storage, files, permissions, haptics, clipboard, symbols, material and glass, the gesture views, the safe area, appearance, accessibility settings, platform info, and the native half of the library's components: the native controls and gesture surfaces (`controls`) and the navigators' stack and tab hosts (`navigation`).",
   "testing": [
     {
       "interface": {
@@ -98,7 +98,10 @@
       "androidx.activity:activity",
       "androidx.core:core",
       "androidx.customview:customview",
-      "androidx.webkit:webkit"
+      "androidx.fragment:fragment-ktx",
+      "androidx.transition:transition",
+      "androidx.webkit:webkit",
+      "com.google.android.material:material"
     ],
     "permissions": [],
     "components": [

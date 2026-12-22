@@ -54,12 +54,18 @@ export function readPolicy(packageDir = PACKAGE) {
   return JSON.parse(fs.readFileSync(path.join(packageDir, POLICY_FILE), 'utf8'));
 }
 
-/** Core's declaration and the opt-in capabilities' names, from the declarations folder (one source, as the plugin reads it). */
+/**
+ * Core's declaration and the opt-in capabilities' names, from the declarations folder (one source, as the plugin reads
+ * it). A declaration with `status: "core"` (the native half of the library's components: `controls`, `navigation`) is
+ * core's (`inCore`): its sources are core's sources, held to the rule like the rest of core.
+ */
 export function readDeclarations(platform) {
   const dir = path.join(platform, 'declarations');
-  const optIn = fs.readdirSync(dir).filter(name => name.endsWith('.json') && !NOT_CAPABILITIES.includes(name)).map(name => name.slice(0, -5)).sort();
   const read = name => JSON.parse(fs.readFileSync(path.join(dir, `${name}.json`), 'utf8'));
-  return {core: read('core'), optIn, read};
+  const declared = fs.readdirSync(dir).filter(name => name.endsWith('.json') && !NOT_CAPABILITIES.includes(name)).map(name => name.slice(0, -5)).sort();
+  const inCore = declared.filter(name => read(name).status === 'core');
+  const optIn = declared.filter(name => !inCore.includes(name));
+  return {core: read('core'), optIn, inCore, read};
 }
 
 /**
@@ -121,14 +127,18 @@ function walk(dir, keep, skipDir = () => false, out = []) {
   return out.sort();
 }
 
-/** Core's native source files, relative to `platform`: ios/ and common/ outside the capability folders and tests; android/src/main. */
-export function coreSources(platform, optIn) {
+/**
+ * Core's native source files, relative to `platform`: ios/ and common/ outside the opt-in capability folders and tests;
+ * android/src/main and the core-linked capabilities' android/src/<capability>/java (`inCore`).
+ */
+export function coreSources(platform, optIn, inCore = []) {
   const ios = path.join(platform, 'ios');
   const skipIos = (name, full) => SKIP_IOS_DIRS.has(name) || (path.dirname(full) === ios && optIn.includes(name));
   const files = [
     ...walk(ios, name => IOS_SOURCE.test(name), skipIos).map(file => ({file, kind: 'ios'})),
     ...walk(path.join(platform, 'common'), name => IOS_SOURCE.test(name), name => name === 'tests').map(file => ({file, kind: 'ios'})),
     ...walk(path.join(platform, 'android', 'src', 'main'), name => ANDROID_SOURCE.test(name)).map(file => ({file, kind: 'android'})),
+    ...inCore.flatMap(cap => walk(path.join(platform, 'android', 'src', cap, 'java'), name => ANDROID_SOURCE.test(name)).map(file => ({file, kind: 'android'}))),
   ];
   return files.map(({file, kind}) => ({rel: path.relative(platform, file).split(path.sep).join('/'), file, kind}));
 }
@@ -182,7 +192,7 @@ export function checkCapabilityPolicy({packageDir = PACKAGE, policy, plugin = fa
   for (const [kind, entries] of Object.entries(allowed)) for (const [key, entry] of Object.entries(entries)) if (reasonless(entry)) fail(POLICY_FILE, `core.${kind}.${key} has no one-line reason`);
 
   // O1 the declarations, the plugin's list and the podspec's subspecs.
-  const {core, optIn, read} = readDeclarations(platform);
+  const {core, optIn, inCore, read} = readDeclarations(platform);
   if (core.capability !== 'core') fail('declarations/core.json', `names capability "${core.capability}"; core's declaration is "core"`);
   for (const name of optIn) {
     const decl = read(name);
@@ -192,7 +202,10 @@ export function checkCapabilityPolicy({packageDir = PACKAGE, policy, plugin = fa
   if (plugin) {
     let listed;
     try {
-      listed = createRequire(import.meta.url)(path.join(platform, 'plugin', 'index.js')).CAPABILITIES;
+      const loaded = createRequire(import.meta.url)(path.join(platform, 'plugin', 'index.js'));
+      // The names the plugin accepts that are part of core link nothing: the opt-in list is the rest.
+      listed = loaded.CAPABILITIES.filter(name => !(loaded.CORE_CAPABILITIES ?? []).includes(name));
+      if (JSON.stringify([...(loaded.CORE_CAPABILITIES ?? [])].sort()) !== JSON.stringify(inCore)) fail('plugin/index.js', `treats ${(loaded.CORE_CAPABILITIES ?? []).join(', ') || 'none'} as part of core; the declarations name ${inCore.join(', ') || 'none'}`);
     } catch (error) {
       fail('plugin/index.js', `could not be loaded to read its capability list: ${error.message}`);
     }
@@ -290,7 +303,7 @@ export function checkCapabilityPolicy({packageDir = PACKAGE, policy, plugin = fa
 
   // O5 core's native sources.
   const exceptions = Object.values(allowed.gatedApis ?? {});
-  for (const {rel, file, kind} of coreSources(platform, optIn)) {
+  for (const {rel, file, kind} of coreSources(platform, optIn, inCore)) {
     const raw = fs.readFileSync(file, 'utf8');
     const code = stripSource(raw);
     const withStrings = kind === 'android' ? stripSource(raw, {strings: 'keep'}) : code;

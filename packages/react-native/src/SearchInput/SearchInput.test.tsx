@@ -320,3 +320,45 @@ describe('TextInput type="search" (web parity)', () => {
     expect(props.returnKey).toBe('search');
   });
 });
+
+describe('SearchInput native field colour scheme', () => {
+  it("iOS: the native field is told the theme's chrome appearance (a dark-page theme in light appearance: dark); Android: the mode", () => {
+    const schemeIn = (theme: 'gothic' | 'neutral', mode: 'light' | 'dark') => {
+      createRecordingControls();
+      let tree!: ReactTestRenderer;
+      act(() => {
+        tree = renderer.create(
+          themedElement(
+            <AstryxCapabilitiesProvider>
+              <SearchInput
+                label="Search"
+                value=""
+                onChange={() => undefined}
+                presentation="native"
+              />
+            </AstryxCapabilitiesProvider>,
+            {theme, mode},
+          ),
+        );
+      });
+      mounted.push(tree);
+      const found = nativeHosts(tree);
+      expect(found).toHaveLength(1);
+      return (found[0]!.props as {colorScheme?: string}).colorScheme;
+    };
+    expect(schemeIn('gothic', 'light')).toBe('dark');
+    expect(schemeIn('gothic', 'dark')).toBe('dark');
+    expect(schemeIn('neutral', 'light')).toBe('light');
+    expect(schemeIn('neutral', 'dark')).toBe('dark');
+    const os = Platform.OS;
+    Object.defineProperty(Platform, 'OS', {
+      value: 'android',
+      configurable: true,
+    });
+    try {
+      expect(schemeIn('gothic', 'light')).toBe('light');
+    } finally {
+      Object.defineProperty(Platform, 'OS', {value: os, configurable: true});
+    }
+  });
+});

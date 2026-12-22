@@ -17,8 +17,7 @@
  * @position @astryxdesign/richtext. Drop into RichTextEditor's `toolbar` slot to
  *   add a flush top formatting toolbar. Themed via Astryx Toolbar, Selector,
  *   IconButton, and ToggleButton, so it inherits the active theme. Base props
- *   pass through to the Astryx Toolbar exactly as Toolbar places them
- *   (spec:AST-061/DEC-8).
+ *   pass through to the Astryx Toolbar exactly as Toolbar places them.
  *
  * SYNC: When modified, update:
  * - /packages/richtext/src/index.ts (exports)

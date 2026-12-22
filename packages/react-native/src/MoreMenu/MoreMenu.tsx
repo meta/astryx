@@ -7,7 +7,7 @@
  *   tooltip) and DropdownMenu's menu for `items`
  * @position Row ends, card headers, toolbars, OverflowList's indicator
  * RN/system control: none fits (see DropdownMenu): DropdownMenu's own body with an
- *   icon-only trigger drawn from IconButton's square tables; B03 IconButton itself exposes no ref or expanded state.
+ *   icon-only trigger drawn from IconButton's square tables; B03 IconButton itself exposes no ref.
  * Defaults: `label` is core's English default read from the generated contract; `icon` the theme's `moreHorizontal`.
  */
 import React from 'react';

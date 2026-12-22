@@ -32,7 +32,7 @@ export const docs = {
       {className: 'astryx-tab-list', visualProps: ['size']},
       {className: 'astryx-tab-strip'},
       {className: 'astryx-tab-scroll-button'},
-      {className: 'astryx-tab', states: ['selected']},
+      {className: 'astryx-tab', states: ['selected', 'disabled']},
       {className: 'astryx-tab-indicator', states: ['selected']},
       {className: 'astryx-tab-menu'},
       {className: 'astryx-tab-menu-dropdown'},
@@ -130,7 +130,7 @@ export const docs = {
       name: 'overflow',
       type: "'auto' | 'scroll' | 'visible'",
       description:
-        "What happens when the tabs are wider than the strip. 'auto' lets the component choose, which today always scrolls. 'scroll' scrolls the tabs horizontally, with edge fades and arrow affordances for pointers that can hover. 'visible' turns overflow handling off and lets the tabs spill out of the strip. The selected tab is always scrolled back into view.",
+        "What happens when the tabs are wider than the strip. 'auto' lets the component choose, which today always scrolls. 'scroll' scrolls the tabs horizontally, with edge fades and arrow buttons. 'visible' turns overflow handling off and lets the tabs spill out of the strip. The selected tab is always scrolled back into view.",
       default: "'auto'",
     },
     {
@@ -236,7 +236,7 @@ export const docs = {
       {
         name: 'Scroll buttons',
         required: false,
-        description: 'Start and end arrows shown when the strip overflows, for hover-capable pointers only.',
+        description: 'Start and end arrows shown when the strip overflows, on every device.',
       },
       {
         name: 'TabMenu',
@@ -318,7 +318,7 @@ export const docsZh = {
       {
         name: 'Scroll buttons',
         required: false,
-        description: '标签条溢出时显示的起始和末尾箭头，仅适用于支持悬停的指针。',
+        description: '标签条溢出时显示的起始和末尾箭头，适用于所有设备。',
       },
       {
         name: 'TabMenu',
@@ -383,7 +383,7 @@ export const docsDense = {
       {name: 'Tab strip', required: true, description: 'one scrolling row holding Tab + TabMenu children.'},
       {name: 'Tab', required: true, description: 'one destination / view.'},
       {name: 'Selected indicator', required: false, description: 'line under the selected tab.'},
-      {name: 'Scroll buttons', required: false, description: 'start/end arrows on overflow; hover pointers only.'},
+      {name: 'Scroll buttons', required: false, description: 'start/end arrows on overflow; every device.'},
       {name: 'TabMenu', required: false, description: 'tab opening a menu of more destinations; nav pattern only.'},
     ],
   },

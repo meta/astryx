@@ -7,6 +7,13 @@
         "packages/core/src/Layer/inputHold.ts"
       ],
       "reason": "INV16: the animator and the input hold share one curve-end map by name, with no module of its own"
+    },
+    "@astryxdesign/core/context/ThemeNestingContext": {
+      "files": [
+        "packages/core/src/theme/Theme.tsx",
+        "packages/core/src/Toast/useToast.tsx"
+      ],
+      "reason": "spec:AST-110 FR3: one nesting context under one versioned key; useToast's detached toast root provides the context Theme reads without importing Theme"
     }
   },
   "entries": {
@@ -274,7 +281,19 @@
       "status": "open",
       "group": "triage"
     },
-    "packages/core/src/i18n/resolve.ts:formatterCache": {
+    "packages/core/src/i18n/messageFormat.ts:dateFormats": {
+      "status": "allowed",
+      "reason": "A memo cache; a second cache per copy changes no result."
+    },
+    "packages/core/src/i18n/messageFormat.ts:numberFormats": {
+      "status": "allowed",
+      "reason": "A memo cache; a second cache per copy changes no result."
+    },
+    "packages/core/src/i18n/messageFormat.ts:parsedMessages": {
+      "status": "allowed",
+      "reason": "A memo cache; a second cache per copy changes no result."
+    },
+    "packages/core/src/i18n/messageFormat.ts:pluralRules": {
       "status": "allowed",
       "reason": "A memo cache; a second cache per copy changes no result."
     },
@@ -467,6 +486,10 @@
       "group": "triage"
     },
     "packages/core/src/utils/hitArea.ts:stopInteractiveWatch": {
+      "status": "open",
+      "group": "triage"
+    },
+    "packages/core/src/utils/hitArea.ts:stopSkipChange": {
       "status": "open",
       "group": "triage"
     },

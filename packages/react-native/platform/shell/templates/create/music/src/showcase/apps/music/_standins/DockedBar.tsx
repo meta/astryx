@@ -5,9 +5,15 @@
  * index.ios.tsx — iOS 26's `UITabAccessory`, a docked view below 26), so the host places, paints and sizes the bar
  * and adds its height to every tab screen's insets. This keeps the stand-in's props and accessibility (a named
  * toolbar region; transparent, inert and hidden from screen readers while hidden) and reports no clearance of its own.
+ * On Android (the drawn tab bar, which hosts the bar in the app's own views) it also reports its top as a docked bottom
+ * accessory (`useBottomAccessoryTopReport`) while shown, so a host's floating control (the Showcase's tools button)
+ * rests above the bar instead of on its Next button, and screens keep their last row clear of both. Not on iOS: there
+ * the bar lives in the system's accessory view, whose measure is not the window's, and the tools button already rests
+ * above it.
  */
-import React, {useEffect} from 'react';
-import {StyleSheet, View} from 'react-native';
+import React, {useCallback, useEffect, useRef, useState} from 'react';
+import {Platform, StyleSheet, View} from 'react-native';
+import {useBottomAccessoryTopReport} from '@astryxdesign/react-native';
 
 export interface DockedBarProps {
   children: React.ReactNode;
@@ -25,6 +31,9 @@ export interface DockedBarProps {
   testID?: string;
 }
 
+/** Whether the bar reports its top (the drawn tab bar only; see above). */
+const REPORTS_TOP = Platform.OS !== 'ios';
+
 export function DockedBar({
   children,
   isHidden = false,
@@ -36,8 +45,22 @@ export function DockedBar({
   useEffect(() => {
     onClearanceChange?.(0);
   }, [onClearanceChange]);
+  // The bar's top in the window, measured on each layout (null while it has no size).
+  const bar = useRef<React.ComponentRef<typeof View>>(null);
+  const [top, setTop] = useState<number | null>(null);
+  const measure = useCallback(() => {
+    if (!REPORTS_TOP) {
+      return;
+    }
+    bar.current?.measureInWindow((_x, y, width, height) =>
+      setTop(width > 0 && height > 0 ? Math.round(y) : null),
+    );
+  }, []);
+  useBottomAccessoryTopReport(REPORTS_TOP && !isHidden ? top : null);
   return (
     <View
+      ref={bar}
+      onLayout={measure}
       testID={testID}
       accessibilityLabel={label}
       accessibilityRole="toolbar"

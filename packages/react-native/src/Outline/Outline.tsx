@@ -15,7 +15,7 @@
  * Composition: entries come from `items` data; the region name is a leading VisuallyHidden word (B05 RegionName).
  */
 import React from 'react';
-import {Animated, Text as RNText, View} from 'react-native';
+import {Animated, Text as RNText, View, useAnimatedValue} from 'react-native';
 import {Pressable} from '../platform/Pressable';
 import type {HostInstance, LayoutChangeEvent} from 'react-native';
 import type {RNBaseProps} from '../contract/base';
@@ -79,8 +79,8 @@ export function Outline({
     Readonly<Record<string, {y: number; height: number}>>
   >({});
   const box = active !== undefined ? boxes[active] : undefined;
-  const top = React.useRef(new Animated.Value(0)).current;
-  const height = React.useRef(new Animated.Value(0)).current;
+  const top = useAnimatedValue(0);
+  const height = useAnimatedValue(0);
   const placed = React.useRef(false);
   React.useEffect(() => {
     if (!box) {

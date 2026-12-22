@@ -216,7 +216,7 @@ export const examples = defineExamples<TabBarProps>({
     },
     {
       kind: 'platform',
-      text: 'Android: Material 3’s navigation bar, drawn; minimize hides the bar on scroll (both minimize values).',
+      text: 'Android: Material 3’s navigation bar, drawn; minimize hides the bar on scroll (both minimize values), and while it is wholly away it leaves keyboard focus and the accessibility tree. In a tab navigator the bar also hides while an on-screen keyboard is docked (it leaves touch, the accessibility tree and keyboard focus, and the screens’ bottom inset drops it) and comes back as the keyboard hides, as the keyboard covers the bar on iOS; a hardware keyboard with no on-screen keyboard keeps it.',
     },
   ],
   nativeAdditions: ['minimize on scroll', 'bottom accessory'],
@@ -227,7 +227,7 @@ export const examples = defineExamples<TabBarProps>({
       title: 'Tabs and a Create circle',
       props: {},
       source: [
-        "const [tab, setTab] = React.useState('library');",
+        "const [tab, setTab] = useState('library');",
         '<TabBar label="Tabs" value={tab} onChange={setTab} accessory={<IconButton icon="plus" label="Create" onClick={create} />}>',
         '  <TabBarItem value="library" label="Library" icon={<Icon icon="grid" />} />',
         '  <TabBarItem value="activity" label="Activity" icon={<Icon icon="bell" />} badge="dot" badgeLabel="Unread" />',
@@ -285,8 +285,10 @@ export const examples = defineExamples<TabBarProps>({
       props: {},
       source: [
         "const chrome = defineChrome({render: 'drawn', tabBar: {accessory: {icon: 'plus', label: 'Create'}}});",
-        "const Tabs = createTabs({render: 'drawn'});",
-        "<Tabs.Navigator tabBar={props => <TabBar.ForNavigation {...props} label=\"Tabs\" chrome={chrome} tabs={{Library: {icon: 'grid'}, Activity: {icon: 'bell'}}} onAccessory={create} />}>",
+        'const Tabs = createTabs();',
+        '<Tabs.Navigator render="drawn" tabBar={props => <TabBar.ForNavigation {...props} label="Tabs" chrome={chrome} tabs={{Library: {icon: \'grid\'}, Activity: {icon: \'bell\'}}} onAccessory={create} />}>',
+        '  {/* a Tabs.Screen for Library and for Activity */}',
+        '</Tabs.Navigator>',
       ].join('\n'),
       render: () => <NavigatorDemo />,
     },

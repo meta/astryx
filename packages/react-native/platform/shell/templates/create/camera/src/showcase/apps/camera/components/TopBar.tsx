@@ -135,15 +135,14 @@ export function TopBar({
         items={[]}
         button={{label: flashLabel}}
         isDisabled={!hasFlash || isBusy}
-        renderTrigger={({onClick, isDisabled}) => (
+        renderTrigger={trigger => (
           <IconButton
             id="camera-flash-button"
             label={flashLabel}
             icon={flash === 'off' ? 'camera:flashOff' : 'camera:flash'}
             variant="ghost"
             surface="glass"
-            onClick={onClick}
-            isDisabled={isDisabled}
+            {...trigger}
           />
         )}
         hasChevron={false}
@@ -191,15 +190,14 @@ export function TopBar({
         items={[]}
         button={{label: timerTriggerLabel}}
         isDisabled={isBusy || mode === 'pano'}
-        renderTrigger={({onClick, isDisabled}) => (
+        renderTrigger={trigger => (
           <IconButton
             id="camera-timer-button"
             label={timerTriggerLabel}
             icon={timer === 0 ? 'camera:timerOff' : 'camera:timer'}
             variant="ghost"
             surface="glass"
-            onClick={onClick}
-            isDisabled={isDisabled}
+            {...trigger}
           />
         )}
         hasChevron={false}

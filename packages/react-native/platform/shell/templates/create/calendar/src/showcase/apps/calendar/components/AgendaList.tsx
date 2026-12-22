@@ -15,6 +15,7 @@ import {useClock, useLocale} from '../hooks';
 import {useCalendarStore} from '../store';
 import {STRINGS} from '../strings';
 import {useCalendarAppStyles} from '../styles';
+import {usePlainScrollContentStyle} from '../../../hostControl';
 import {EventRow} from './EventRow';
 
 /** How many days the agenda lists from the selected day. */
@@ -47,9 +48,12 @@ export function AgendaList(): React.JSX.Element {
     () => agendaSections(state.events, state.selected),
     [state.events, state.selected],
   );
+  // The last row scrolls clear of the navigation bar and of the Showcase's floating tools button (a plain list).
+  const contentStyle = usePlainScrollContentStyle();
   return (
     <SectionList
       testID="calendar-agenda"
+      contentContainerStyle={contentStyle}
       sections={sections}
       keyExtractor={item => `${item.event.id}-${item.start}-${item.day}`}
       stickySectionHeadersEnabled

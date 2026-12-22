@@ -52,7 +52,6 @@ import {useListFocus} from '../hooks/useListFocus';
 import {useKeyboardHint} from '../hooks/useKeyboardHint';
 import {useScrollOverflow} from '../hooks/useScrollOverflow';
 import {useCommittedRef} from '../hooks/useCommittedRef';
-import {useIsomorphicLayoutEffect} from '../hooks/useIsomorphicLayoutEffect';
 import {isRtlElement} from '../hooks/isRtlElement';
 import {revealInScrollport} from '../utils/revealInScrollport';
 import {Icon} from '../Icon';
@@ -243,8 +242,8 @@ export interface TabListProps extends Omit<BaseProps<HTMLElement>, 'onChange'> {
    * What happens when the tabs are wider than the strip.
    *
    * `'auto'` lets the component choose; today it always scrolls. `'scroll'`
-   * scrolls the tabs horizontally, with edge fades and — for pointers that
-   * can hover — arrow affordances. `'visible'` turns overflow handling off and
+   * scrolls the tabs horizontally, with edge fades and arrow buttons.
+   * `'visible'` turns overflow handling off and
    * lets the tabs spill out of the strip.
    *
    * The selected tab is always scrolled back into view.
@@ -389,13 +388,9 @@ const styles = stylex.create({
   arrow: {
     position: 'absolute',
     insetBlockStart: 0,
-    // A pointer-only affordance: keyboard and assistive-technology users move
-    // through the strip with the arrow keys, which scrolls the focused tab
-    // into view on its own.
-    display: {
-      default: 'none',
-      '@media (hover: hover)': 'flex',
-    },
+    // Keyboard and assistive-technology users do not need these buttons: the
+    // arrow keys move focus, and focus scrolls the tab into view.
+    display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
     padding: 0,
@@ -408,8 +403,9 @@ const styles = stylex.create({
     boxShadow: shadowVars['--shadow-low'],
     color: {
       default: colorVars['--color-text-secondary'],
-      ':hover:where(:not(:disabled,[aria-disabled="true"]))':
-        colorVars['--color-text-primary'],
+      ':hover:where(:not(:disabled,[aria-disabled="true"]))': {
+        '@media (hover: hover)': colorVars['--color-text-primary'],
+      },
     },
     cursor: {
       default: 'pointer',
@@ -529,14 +525,6 @@ export function TabList({
 
   const {scrollRef, overflowStart, overflowEnd} = useScrollOverflow();
 
-  const attachStrip = useCallback(
-    (el: HTMLDivElement | null) => {
-      stripRef.current = el;
-      scrollRef(hasScroll ? el : null);
-    },
-    [hasScroll, scrollRef],
-  );
-
   const revealStop = useCallback(
     (stop: HTMLElement | null) => {
       const strip = stripRef.current;
@@ -564,8 +552,9 @@ export function TabList({
 
   // Both reveals below reach the callback through a ref instead of depending
   // on it: its identity also changes with `overflow`, and that is not a reason
-  // to scroll anything. The ref is current before the layout effects run:
-  // the resize registration below is one, and can call it at once.
+  // to scroll anything. The ref is current before refs attach: the strip's
+  // ref callback below registers the resize observation and can call it at
+  // once.
   const revealSelectedTabRef = useCommittedRef(revealSelectedTab);
 
   // The tab whose focus revealed it (see `handleRootFocus`), while it keeps
@@ -610,23 +599,30 @@ export function TabList({
   // reads force no style or layout pass. Where no ResizeObserver exists, the
   // tab is revealed at once.
   //
-  // A layout effect registers the wrapper in the commit that attaches the
-  // strip. Both first reports then come in one delivery, and the strip's
-  // edges are measured after the reveal. A passive effect can run after that
-  // delivery.
-  useIsomorphicLayoutEffect(() => {
-    const root = listRef.current;
-    if (!hasScroll || !root) {
-      return;
-    }
-    const onResize = () => revealSelectedTabRef.current();
-    const stop = observeResizeAfterLayout(root, onResize);
-    if (stop == null) {
-      onResize();
-      return undefined;
-    }
-    return stop;
-  }, [hasScroll, listRef, revealSelectedTabRef]);
+  // The strip's ref callback registers the wrapper in the commit that
+  // attaches the strip. Both first reports then come in one delivery, and the
+  // strip's edges are measured after the reveal.
+  const attachStrip = useCallback(
+    (strip: HTMLDivElement | null) => {
+      stripRef.current = strip;
+      scrollRef(hasScroll ? strip : null);
+      const wrapper = strip?.parentElement;
+      if (!hasScroll || wrapper == null) {
+        return undefined;
+      }
+      const onResize = () => revealSelectedTabRef.current();
+      const stopObserving = observeResizeAfterLayout(wrapper, onResize);
+      if (stopObserving == null) {
+        onResize();
+      }
+      return () => {
+        stopObserving?.();
+        stripRef.current = null;
+        scrollRef(null);
+      };
+    },
+    [hasScroll, scrollRef, revealSelectedTabRef],
+  );
 
   const scrollByPage = useCallback((direction: -1 | 1) => {
     const strip = stripRef.current;

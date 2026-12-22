@@ -14,7 +14,13 @@
  *   button at rest on a touch device, as core does; both values therefore draw it here.
  */
 import React from 'react';
-import {Animated, Image, Text as RNText, View} from 'react-native';
+import {
+  Animated,
+  Image,
+  Text as RNText,
+  View,
+  useAnimatedValue,
+} from 'react-native';
 import {Pressable} from '../platform/Pressable';
 import type {HostInstance} from 'react-native';
 import type {RNBaseProps} from '../contract/base';
@@ -37,6 +43,7 @@ import {
 import {useInspectable} from '../platform/inspect/InspectProvider';
 import {pressHandler} from '../internal/pressProps';
 import {untrustedImageSource} from '../../platform/src/network/untrusted';
+import {screenReaderElementProps} from '../internal/screenReaderElement';
 
 export type ThumbnailProps = ThumbnailCoreProps & RNBaseProps;
 
@@ -47,7 +54,7 @@ function Skeleton(): React.JSX.Element {
   const a = useAstryx();
   const {isReduceMotion} = a;
   const duration = skeletonPulseDuration(a);
-  const strength = React.useRef(new Animated.Value(1)).current;
+  const strength = useAnimatedValue(1);
   React.useEffect(() => {
     if (isReduceMotion) {
       strength.setValue(1);
@@ -172,7 +179,8 @@ export function Thumbnail({
   // The image is described only when it has alt or label; otherwise it is decorative (core: alt="" + aria-hidden).
   const surfaceA11y = name
     ? {
-        accessible: true,
+        // A press target stays accessible (a keyboard stop); a described picture is a screen-reader element only.
+        ...(hasSurfacePress ? {accessible: true} : screenReaderElementProps()),
         accessibilityLabel: name,
         accessibilityRole: hasSurfacePress
           ? ('button' as const)

@@ -20,10 +20,14 @@ import type {CalendarCoreProps} from './Calendar.contract';
 import {CalendarView} from './internal/CalendarView';
 import {useInspectable} from '../platform/inspect/InspectProvider';
 import {inspectProps} from '../platform/inspect/registry';
+import {reportUnknownProps} from '../../platform/src/warnings';
 
 export type CalendarProps = CalendarCoreProps & RNBaseProps;
 
 export function Calendar(props: CalendarProps): React.JSX.Element {
   useInspectable('Calendar', props);
+  if (__DEV__) {
+    reportUnknownProps('Calendar', props);
+  }
   return <CalendarView {...inspectProps(props)} isStandalone />;
 }

@@ -16,7 +16,7 @@ import {baseTargetProps} from '../internal/base';
 import {SurroundingText} from '../internal/surroundingText';
 import {paintState} from './CheckboxIndicator.styles';
 import {DECORATIVE} from './internal/indicator';
-import {isRenderable} from './internal/isRenderable';
+import {isRenderable} from '../internal/isRenderable';
 import type {RadioIndicatorCoreProps} from './RadioIndicator.contract';
 import {useRadioIndicatorStyles} from './RadioIndicator.styles';
 import {useInspectable} from '../platform/inspect/InspectProvider';

@@ -12,7 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {after, test} from 'node:test';
 
-import {PACKAGE, RULE, checkCapabilityPolicy, readGradleCoreDependencies, readPodspec, readPolicy, stripSource} from './check-capability-policy.mjs';
+import {PACKAGE, RULE, checkCapabilityPolicy, readGradleCoreDependencies, readPodspec, readDeclarations, readPolicy, stripSource} from './check-capability-policy.mjs';
 
 const PLATFORM = path.join(PACKAGE, 'platform');
 
@@ -59,7 +59,10 @@ test('the repository: core holds only what the policy lists, with the plugin and
   const {findings, optIn} = checkCapabilityPolicy({plugin: true});
   assert.deepEqual(findings, []);
   assert.ok(!optIn.includes('core'));
-  for (const name of ['camera', 'controls', 'media', 'microphone', 'navigation', 'pdf', 'photos', 'web']) assert.ok(optIn.includes(name), name);
+  for (const name of ['camera', 'media', 'microphone', 'pdf', 'photos', 'web']) assert.ok(optIn.includes(name), name);
+  // The native half of the library's components is core's: its sources are held to the rule as core's.
+  for (const name of ['controls', 'navigation']) assert.ok(!optIn.includes(name), name);
+  assert.deepEqual(readDeclarations(PLATFORM).inCore, ['controls', 'navigation']);
 });
 
 test('every core exception has a one-line reason', () => {

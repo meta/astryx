@@ -149,8 +149,11 @@ calendar: CalendarSystem) => string | null | undefined`. A format returns the
   `String(value)` for present values.
 - **FR10 — Formatting is display only.** Formats never change scales, domains,
   layout, hover selection, colors, or the raw values that render callbacks
-  receive. A format that throws propagates its error to the caller, as
-  `ChartAxis` `formatTick` does. Its string output is rendered as text, never
+  receive. One exception: on a category axis, the tick text that
+  `formatTick` gives decides how its labels fit and the inset they take
+  (`module:ChartAxis/labelFit`); value formats never change layout. A format
+  that throws propagates its error to the caller, as `ChartAxis`
+  `formatTick` does. Its string output is rendered as text, never
   as markup.
 - **FR11 — `currency()` uses the supplied locale.** The function that
   `currency(symbol, locale?)` returns takes the value and an optional
@@ -186,7 +189,8 @@ calendar: CalendarSystem) => string | null | undefined`. A format returns the
   optional `formatTick: ChartValueFormat` for its tick text. It is called with
   the tick value and the locale and calendar that FR4 describes. A result of
   `null` or `undefined` shows the default tick text (FR13), and a returned
-  string is shown as given, before `truncate` applies. Every value format,
+  string is shown as given, before `truncate` and, on a category axis, the
+  label fit of `module:ChartAxis/labelFit` apply. Every value format,
   the built-in formatters included, works as a `formatTick` without a wrapper,
   and a function of `(value) => string` stays a valid `formatTick`.
 - **FR16 — `fullNumber()` shows a number without compact notation.**

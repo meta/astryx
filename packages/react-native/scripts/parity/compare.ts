@@ -49,6 +49,8 @@ export const DELIBERATE = {
   B1: 'Phone type base (DECISIONS B1): body text is the coarse-pointer 16 px adaptation, as the web shows on the same phone; role sizes are the adapted ramp.',
   touchHeight:
     'Touch target: React Native grows the control to the platform floor (MIN_TOUCH_TARGET, 44 iOS / 48 Android) or a text-scaled minHeight instead of a fixed CSS height; block padding is replaced by centring inside that height.',
+  arrowRow:
+    'Arrow-tall row: core leaves the row to its month arrows; React Native sets the arrow size (size.elementMd, text-scaled) as the row minimum, so a month without arrows (the second of two) lines up, and the arrows reach the touch floor by their own hit slop (inside a clipping parent, the date popover keeps that slop as room above the row).',
   noHover:
     'No hover on touch: core’s `:hover` fills, rings and shadows have no React Native state.',
   noOpacityDisabled:

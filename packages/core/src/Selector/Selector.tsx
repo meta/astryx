@@ -32,9 +32,9 @@ import React, {
   useTransition,
   type ReactNode,
 } from 'react';
-import {useCommittedRefInto} from '../hooks/useCommittedRef';
 import * as stylex from '@stylexjs/stylex';
 import {withTextDirection} from '../utils/textDirection';
+import {InteractiveHostContext} from '../internal/interactiveHost';
 import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
 import {useTooltip} from '../Tooltip';
 import {Icon, renderIconSlot, type IconType} from '../Icon';
@@ -46,6 +46,7 @@ import {
   Field,
   inputStatusBorderStyles,
   inputStatusHoverShadowStyles,
+  inputStatusFocusWithinStyles,
   inputWrapperStyles,
 } from '../Field';
 import {
@@ -82,7 +83,8 @@ import {
 import type {SelectorOptionType, SelectorOptionData} from './types';
 import {isOptionData, isDivider, isSection, normalizeOption} from './utils';
 import {getSelectableOptionEntries} from './selectableOptionEntries';
-import {useComboboxInternal, useSelectedItemOverlayMargin} from './hooks';
+import {useComboboxInternal} from './hooks';
+import {alignItemWithAnchor} from '../Layer/alignItemWithAnchor';
 import {useMenuPress} from '../hooks/useMenuPress';
 import {useMenuOverflow} from '../DropdownMenu/useMenuOverflow';
 import {useTypeahead} from '../hooks/useTypeahead';
@@ -110,7 +112,8 @@ import type {SizeValue} from '../utils/types';
 import {themeProps} from '../utils/themeProps';
 import {focusOutlineStyles} from '../utils/focusOutline.stylex';
 import {
-  focusOwnerProps,
+  fieldBoxProps,
+  fieldEditorProps,
   focusWithinOwner,
 } from '../privateAttributes/focusOwner.stylex';
 import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
@@ -145,7 +148,9 @@ registerEnglishFallback(english);
 const MOST_ROWS_THAT_FIT = 12;
 
 // Private runtime state. No app or theme sets it.
-const OVERLAY_MARGIN_PROPERTY = '--_selector-overlay-margin';
+// The selected row renders one optical pixel below the closed trigger label at
+// the same mathematical center.
+const SELECTED_ITEM_OPTICAL_OFFSET = 1;
 
 /**
  * The trigger's own list is open. A press does not scale the box then, so the
@@ -317,9 +322,20 @@ const styles = stylex.create({
       [`:active:not(${LAYER_OPEN})`]: {
         default: reducedMotionTransform.pressScale,
         '@media (pointer: coarse)': 'scale(1)',
+        // Under reduced motion a press never scales the trigger, as with
+        // Button. The overlay alone shows the press.
+        '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
+          'scale(1)',
+        '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
+          'scale(1)',
       },
-      [`[data-astryx-press="on"]:not(${LAYER_OPEN})`]:
-        reducedMotionTransform.pressScale,
+      [`[data-astryx-press="on"]:not(${LAYER_OPEN})`]: {
+        default: reducedMotionTransform.pressScale,
+        '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
+          'scale(1)',
+        '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
+          'scale(1)',
+      },
     },
   },
   // Secondary is ghost's chrome with the resting fill of a secondary
@@ -352,9 +368,20 @@ const styles = stylex.create({
       [`:active:not(${LAYER_OPEN})`]: {
         default: reducedMotionTransform.pressScale,
         '@media (pointer: coarse)': 'scale(1)',
+        // Under reduced motion a press never scales the trigger, as with
+        // Button. The overlay alone shows the press.
+        '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
+          'scale(1)',
+        '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
+          'scale(1)',
       },
-      [`[data-astryx-press="on"]:not(${LAYER_OPEN})`]:
-        reducedMotionTransform.pressScale,
+      [`[data-astryx-press="on"]:not(${LAYER_OPEN})`]: {
+        default: reducedMotionTransform.pressScale,
+        '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
+          'scale(1)',
+        '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
+          'scale(1)',
+      },
     },
   },
   triggerGhostDisabled: {
@@ -463,11 +490,6 @@ const styles = stylex.create({
   searchRowInput: {
     paddingInline: `calc(${spacingVars['--spacing-1']} + ${borderVars['--border-width']})`,
   },
-  dropdownHidden: {
-    opacity: 0,
-    // A longhand: the shorthand would lose to the list's longhands.
-    transitionProperty: 'none',
-  },
 
   // Clamp the trigger width with the viewport cap. A CSS minimum otherwise
   // wins over the layer's maximum.
@@ -544,7 +566,7 @@ const styles = stylex.create({
   // replacement indicator grow beyond the default 1rem minimum. When the
   // resolved indicator draws nothing, `:empty` removes the wrapper from layout
   // instead of reserving blank space. Selected and unselected labels may
-  // therefore shift or have different available width by design (AST-004).
+  // therefore shift or have different available width by design.
   itemMarkColumn: {
     display: 'inline-flex',
     alignItems: 'center',
@@ -768,7 +790,7 @@ interface SelectorPropsBase<
 
   /**
    * Placeholder text when no value is selected.
-   * @default 'Select...'
+   * @default 'Select…'
    */
   placeholder?: string;
 
@@ -872,7 +894,7 @@ interface SelectorPropsBase<
 
   /**
    * Placeholder text for the search input.
-   * @default 'Search...'
+   * @default 'Search…'
    */
   searchPlaceholder?: string;
 
@@ -1038,9 +1060,12 @@ const SelectorOptionRow = memo(function SelectorOptionRow({
     </span>
   );
 
+  // An option is the control, so a dot in it takes no focus stop of its own.
   const optionContent = (
     <span {...stylex.props(styles.itemContent)}>
-      {renderOption ? renderOption(item) : <DefaultOption option={item} />}
+      <InteractiveHostContext value={true}>
+        {renderOption ? renderOption(item) : <DefaultOption option={item} />}
+      </InteractiveHostContext>
     </span>
   );
 
@@ -1314,8 +1339,7 @@ export function Selector<T extends SelectorOptionType>(
   const [, startTransition] = useTransition();
   const [optimisticValue, setOptimisticValue] = useOptimistic(normalizedValue);
   const isBusy = isLoading || optimisticValue !== normalizedValue;
-  // The busy Spinner is decorative; this control announces its busy start
-  // (spec:AST-086 FR8).
+  // The busy Spinner is decorative; this control announces its busy start.
   useBusyAnnouncement(isBusy, t('@astryx.spinner.loading'), triggerRef);
   const announce = useAnnounce();
 
@@ -1372,10 +1396,9 @@ export function Selector<T extends SelectorOptionType>(
     [selectableEntries],
   );
 
-  // `action` is declared on the shared option type for `MultiSelector`;
-  // this listbox has not adopted it, so it renders the option without the
-  // control and says so (spec:AST-058 FR9) rather than nesting a control in
-  // an option.
+  // `action` is declared on the shared option type for `MultiSelector`; this
+  // listbox has not adopted it, so it renders the option without the control
+  // and says so rather than nesting a control in an option.
   useEffect(() => {
     if (selectableItems.some(item => item.action != null)) {
       warnOnce(
@@ -1439,8 +1462,19 @@ export function Selector<T extends SelectorOptionType>(
   // Explicit placement opts out of the selector-specific overlay behavior and
   // uses the standard layer positioning API instead.
   const shouldOverlaySelectedItem = placement == null && !hasSearch;
-  // Written below, once the overlay margin hook has run.
-  const remeasureOverlayRef = useRef<(() => void) | null>(null);
+  // The selected row lines up with the trigger; with no selection, the first
+  // row does.
+  const selectedItemAlignment = useMemo(
+    () =>
+      alignItemWithAnchor(
+        () =>
+          listboxRef.current?.ownerDocument.getElementById(
+            `${listboxId}-item-${Math.max(selectedItemIndex, 0)}`,
+          ) ?? null,
+        {opticalOffset: SELECTED_ITEM_OPTICAL_OFFSET},
+      ),
+    [listboxId, listboxRef, selectedItemIndex],
+  );
   const surface = useSelectorPresentation({
     presentation,
     onHide: handleLayerHide,
@@ -1461,14 +1495,9 @@ export function Selector<T extends SelectorOptionType>(
       // The entrance runs on the surface: an anchored layer lays out again on
       // each frame its own style animates.
       xstyle: layerAnimations[placement ?? 'below'],
-      // The overlay margin moves the list after the show, so the overlay
-      // writes the entrance's side once it has moved.
-      writesEntranceSide: shouldOverlaySelectedItem,
-      // A scroll stop can flip the list, and the overlay margin depends on
-      // the side.
-      onPlacedAfresh: shouldOverlaySelectedItem
-        ? () => remeasureOverlayRef.current?.()
-        : undefined,
+      // The selected row sits on the trigger: the layer places the list by
+      // it, clamped to the viewport room.
+      postAdjust: shouldOverlaySelectedItem ? selectedItemAlignment : undefined,
     },
   });
   const {popover} = surface;
@@ -1535,12 +1564,11 @@ export function Selector<T extends SelectorOptionType>(
     [announceSearchResults],
   );
 
-  // The panel shows its empty message as content, and this region announces
-  // it, so the region has to say what the panel says. Both
-  // `emptyText` and `emptySearchText` take a ReactNode, so the words are read
-  // off the rendered element rather than guessed from the prop: a caller who
-  // puts a link in the dead end is announced their link, not a default
-  // (`spec:AST-056` AR1).
+  // The panel shows its empty message as content, and this region announces it,
+  // so the region has to say what the panel says. Both `emptyText` and
+  // `emptySearchText` take a ReactNode, so the words are read off the rendered
+  // element rather than guessed from the prop: a caller who puts a link in the
+  // dead end is announced their link, not a default.
   //
   // Watching the rendered STATE rather than the keystroke also covers the
   // case the old keystroke-time announcement could not: a fetch that lands
@@ -1550,34 +1578,7 @@ export function Selector<T extends SelectorOptionType>(
   const isPanelEmpty = surface.isOpen && isListEmpty;
   useAnnounceRenderedText(emptyStateRef, isPanelEmpty, searchQuery);
 
-  const {
-    marginBlockStart: rawMarginBlockStart,
-    isPositioned: rawIsPositioned,
-    remeasure: remeasureOverlay,
-  } = useSelectedItemOverlayMargin({
-    isOpen: popover.isOpen && shouldOverlaySelectedItem,
-    selectedItemIndex,
-    listboxId,
-    listboxRef,
-    anchorRef,
-  });
-  useCommittedRefInto(remeasureOverlayRef, remeasureOverlay);
-
-  const isPositioned = shouldOverlaySelectedItem ? rawIsPositioned : true;
   const popoverPlacement = placement ?? 'below';
-  const overlayMargin =
-    shouldOverlaySelectedItem && rawMarginBlockStart != null
-      ? rawMarginBlockStart
-      : null;
-  const overlayMarginProperty: Record<string, string> =
-    overlayMargin == null ? {} : {[OVERLAY_MARGIN_PROPERTY]: overlayMargin};
-  const popoverOffsetStyle: React.CSSProperties | undefined =
-    overlayMargin == null
-      ? undefined
-      : {
-          ...overlayMarginProperty,
-          marginBlockStart: `var(${OVERLAY_MARGIN_PROPERTY})`,
-        };
 
   // Clear the current value. Shared by the clear button and the keyboard
   // Delete/Backspace path so clearing is reachable without a mouse.
@@ -2233,9 +2234,6 @@ export function Selector<T extends SelectorOptionType>(
         surface.activePresentation === 'popover' &&
           variant === 'input' &&
           styles.dropdownInput,
-        surface.activePresentation === 'popover' &&
-          !isPositioned &&
-          styles.dropdownHidden,
       )}>
       {renderOptions()}
     </div>
@@ -2269,13 +2267,12 @@ export function Selector<T extends SelectorOptionType>(
         ? undefined
         : spacingVars['--spacing-1'],
       xstyle: styles.popover,
-      style: popoverOffsetStyle,
     });
   }
 
   // A disabled trigger stays focusable but, like a natively disabled button,
   // runs no caller event handler other than focus and blur, and a press on it
-  // reaches no handler at all (`spec:AST-085` FR2).
+  // reaches no handler at all.
   const callerProps = withholdCallerHandlers(rest, isDisabled);
   const triggerSharedProps: React.HTMLAttributes<HTMLElement> = {
     ...callerProps,
@@ -2326,6 +2323,7 @@ export function Selector<T extends SelectorOptionType>(
   const selectorContent = (
     <>
       <div
+        {...fieldBoxProps}
         ref={el => {
           anchorRef.current = el;
           popover.triggerRef(el);
@@ -2384,6 +2382,9 @@ export function Selector<T extends SelectorOptionType>(
               status &&
               !isDisabled &&
               inputStatusHoverShadowStyles[status.type],
+            variant === 'input' &&
+              status &&
+              inputStatusFocusWithinStyles[status.type],
             // Grouped secondary triggers keep their neutral fill but take the
             // group's row height, connected edge radii, and focus stacking.
             variant !== 'ghost' && inputGroup && groupStyles.inGroup,
@@ -2412,7 +2413,9 @@ export function Selector<T extends SelectorOptionType>(
         <button
           {...triggerSharedProps}
           ref={triggerButtonRef}
-          {...focusOwnerProps}
+          // The trigger holds the value: the status field's editor, and the
+          // wrapper's focus owner through the same attribute.
+          {...fieldEditorProps}
           type="button"
           // The read-only trigger stays a combobox even when hasSearch is set:
           // no search input is rendered in that state, and preserving the role
@@ -2439,12 +2442,14 @@ export function Selector<T extends SelectorOptionType>(
               : undefined
           }
           // A disabled trigger keeps its tab stop and says so through
-          // aria-disabled (`spec:AST-085` FR1); the isDisabled guards in
-          // useCombobox block every way of opening it.
+          // aria-disabled; the isDisabled guards in useCombobox block every way
+          // of opening it.
           aria-disabled={isDisabled ? 'true' : undefined}>
-          {valueContent}
+          <InteractiveHostContext value={true}>
+            {valueContent}
+          </InteractiveHostContext>
         </button>
-        {/* A disabled selector submits no value (`spec:AST-085` FR3). */}
+        {/* A disabled selector submits no value. */}
         {htmlName != null && !isDisabled && (
           <input type="hidden" name={htmlName} value={value ?? ''} />
         )}

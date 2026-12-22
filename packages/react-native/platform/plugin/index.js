@@ -11,7 +11,7 @@
 //     "web": {"privateHardening": true},
 //     "camera": {"videoAudio": true},
 //     "android": {"fontScaleInPlace": false, "cleartextPolicy": true, "imagePipeline": true},
-//     "ios": {"prebuiltCore": false, "hermes": "tuned"},
+//     "ios": {"prebuiltCore": false},
 //     "appearance": {"launchLinkParameter": "mode"},
 //     "extensions": ["@acme/astryx-ext-barometer", "./extensions/thermo"]
 //   }
@@ -76,6 +76,10 @@ const CAPABILITIES = fs.readdirSync(DECLARATIONS).filter(name => name.endsWith('
 // A declaration with `status: "reserved"` (a name held for a later release): accepted in `capabilities`, declares nothing,
 // and is left out of the native opt-in (the Podfile helper call and the Gradle property) — there is nothing to link.
 const RESERVED = CAPABILITIES.filter(name => JSON.parse(fs.readFileSync(path.join(DECLARATIONS, `${name}.json`), 'utf8')).status === 'reserved');
+// A declaration with `status: "core"` (controls, navigation: the native half of the library's components): linked with
+// core in every app. Accepted in `capabilities`, and left out of the list and the native opt-in: there is nothing more
+// to link.
+const CORE_CAPABILITIES = CAPABILITIES.filter(name => JSON.parse(fs.readFileSync(path.join(DECLARATIONS, `${name}.json`), 'utf8')).status === 'core');
 /** The capabilities' names as the plugin lists them to an app: an internal one (the embedder) says it is host-only. */
 const CAPABILITY_LISTING = CAPABILITIES.map(name => (JSON.parse(fs.readFileSync(path.join(DECLARATIONS, `${name}.json`), 'utf8')).internal ? `${name} (host-only: the app)` : name)).join(', ');
 const PODFILE_MARK = '# @astryxdesign/react-native capabilities';
@@ -127,8 +131,8 @@ function normalize(options, context = {}) {
   const list = (given.capabilities ?? []).map(name => name.trim().toLowerCase()).filter(Boolean);
   const unknown = list.filter(name => !CAPABILITIES.includes(name));
   if (unknown.length) fail(`unknown capabilities ${unknown.join(', ')} (the capabilities are ${CAPABILITY_LISTING})`);
-  const capabilities = [...new Set(list)].sort();
   const warnings = [];
+  const capabilities = [...new Set(list)].filter(name => !CORE_CAPABILITIES.includes(name)).sort();
   const linked = capabilities.filter(name => !RESERVED.includes(name));
   const camera = given.camera ?? {};
   if (Object.keys(camera).length && !capabilities.includes('camera')) warnings.push('camera options are set but the camera capability is not listed: they are ignored');
@@ -219,10 +223,11 @@ function normalize(options, context = {}) {
       privateHardening: web.privateHardening === true,
     },
     /**
-     * React Native's core on iOS: built from source (the default) unless the app opts in to the prebuilt core. Hermes for
-     * Release builds: `tuned` (the default: the -O3 + ThinLTO engine when one is available) or `stock`.
+     * How React Native's core is built on iOS, only when the app's config says: `false` builds it from source, `true`
+     * keeps the prebuilt core, unset (undefined) leaves React Native's own default. `ios.hermes` has no effect: the
+     * JavaScript engine is React Native's.
      */
-    ios: {prebuiltCore: ios.prebuiltCore === true, hermes: ios.hermes === 'stock' ? 'stock' : 'tuned'},
+    ios: {prebuiltCore: typeof ios.prebuiltCore === 'boolean' ? ios.prebuiltCore : undefined},
     /** The camera's options: `videoAudio`, video records sound (the camera listed and the option on). */
     camera: {videoAudio: cameraVideoAudio},
     /** The launch link's query parameter (AstryxAppearance), or null: not opted in (the app's own entry stays). */
@@ -419,21 +424,18 @@ function applyPodfile(text, rawOptions, context) {
   const requireLine = podfileRequireLine(context);
   const calls = nativeModulesCalls(lines);
   if (!calls.length) throw new Error(`${PACKAGE}: the Podfile has no use_native_modules! call to follow (a commented-out call does not count): the capabilities are linked right after it`);
-  // `prebuilt_core: true` only when the app opted in to the prebuilt core (the helper's default is the source build), so
-  // a Podfile written before the option existed reads the same.
-  const core = options.ios.prebuiltCore ? ', prebuilt_core: true' : '';
-  // `hermes: :stock` only when the app opted out of the tuned Release engine (the helper's default is `:tuned`), so a
-  // Podfile written before the option existed reads the same.
-  const hermes = options.ios.hermes === 'stock' ? ', hermes: :stock' : '';
+  // How React Native's core is built, only when the app's config says (its own line before the capabilities; linking
+  // changes no build setting).
+  const core = typeof options.ios.prebuiltCore === 'boolean' ? `astryx_react_native_core(prebuilt: ${options.ios.prebuiltCore}) ${PODFILE_MARK}` : null;
   for (const [start, end] of calls.reverse()) {
     const indent = /^\s*/.exec(lines[start])[0];
-    lines.splice(end + 1, 0, `${indent}${PODFILE_HELPER}(%w[${options.linked.join(' ')}]${core}${hermes}) ${PODFILE_MARK}`);
+    lines.splice(end + 1, 0, ...(core ? [`${indent}${core}`] : []), `${indent}${PODFILE_HELPER}(%w[${options.linked.join(' ')}]) ${PODFILE_MARK}`);
   }
   // The helper's require goes before the Podfile's first ENV default, `platform`, `prepare_react_native_project!` or
   // `target`: loading it records the developer's RCT_USE_PREBUILT_RNCORE (see scripts/podfile/astryx_platform.rb), which
   // must happen before a template's line `ENV['RCT_USE_PREBUILT_RNCORE'] ||= …` sets React Native's default, so the
-  // helper can tell the developer's value from the template's default; the helper call itself runs inside the target, before
-  // `use_react_native!` reads the variable, and sets the source build (the default) or the prebuilt core (the opt-in).
+  // helper can tell the developer's value from the template's default; astryx_react_native_core runs inside the target,
+  // before `use_react_native!` reads the variable, and sets the app's choice.
   const first = lines.findIndex(line => /^ENV\[|^\s*(platform\b|prepare_react_native_project!|target\b)/.test(line));
   lines.splice(first < 0 ? 0 : first, 0, requireLine);
   return lines.join('\n');
@@ -583,6 +585,7 @@ module.exports.optionOn = optionOn;
 module.exports.packageOptions = packageOptions;
 module.exports.extensionNotices = extensionNotices;
 module.exports.CAPABILITIES = CAPABILITIES;
+module.exports.CORE_CAPABILITIES = CORE_CAPABILITIES;
 module.exports.CAPABILITY_LISTING = CAPABILITY_LISTING;
 module.exports.PODFILE_MARK = PODFILE_MARK;
 module.exports.NETWORK_CONFIG = NETWORK_CONFIG;

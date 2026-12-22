@@ -27,7 +27,7 @@ export const examples = defineExamples<GridProps>({
   gaps: [
     {
       kind: 'missing',
-      text: "Responsive columns ({minWidth, max, repeat}) are not offered: core's columns mixes a number and an object, so only the numeric form (exactly N equal tracks) is kept; nothing reflows by width.",
+      text: "Responsive columns ({minWidth, max, repeat}) are the component's own GridColumns type: the portable contract keeps only the numeric arm (exactly N equal tracks), and Grid also takes core's object, reflowing by its measured width.",
     },
     {
       kind: 'missing',
@@ -321,13 +321,7 @@ export const examples = defineExamples<GridProps>({
       render: props => (
         <SampleFrame>
           <Grid {...props}>
-            {tiles([
-              '李小龍',
-              'مرحبا بالعالم',
-              'Привет',
-              'こんにちは',
-              'नमस्ते',
-            ])}
+            {tiles(['李小龍', 'مرحبا بالعالم', 'Привет', 'こんにちは', 'नमस्ते'])}
           </Grid>
         </SampleFrame>
       ),

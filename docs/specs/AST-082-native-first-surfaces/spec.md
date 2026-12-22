@@ -26,6 +26,14 @@ affects_consumer_docs: [theme, cli]
 
 <!-- Describe the system, not the project: present tense, what it does. No proposals, history, pull requests, or research in the record; see docs/contributing/spec-writing.md and report its rubric results in the pull request. -->
 
+<!-- path-applicability:v1 -->
+
+```json
+{
+  "paths": ["packages/native/src/platforms.ts"]
+}
+```
+
 ## Intent
 
 A person using an Astryx product gets a native-first experience wherever they

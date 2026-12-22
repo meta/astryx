@@ -2,8 +2,10 @@
 
 /**
  * @file Markdown.fr23.bench.ts
- * @input The AST-036 fixture document and the representative helper set
- * @output One JSON line of FR23 ratios on stdout, for the harness that spawns it
+ * @input The Markdown performance fixture document and the representative
+ *   helper set
+ * @output One JSON line of helper-overhead ratios on stdout, for the harness
+ *   that spawns it
  * @position Benchmark body for Markdown.fr23.perf.test.ts; not a test itself
  *
  * Run as its own process, one measurement at a time, by
