@@ -10,10 +10,13 @@
  * @output Vitest failures naming each undocumented class / visual prop, and
  *   each painted prop axis that no `themeProps()` call passes, on the stable
  *   Core surface or a capability-participating Lab component; and each target
- *   that reaches another component's target within one file and is not its
- *   own anatomy part (INV5), against stackedTargets.test.baseline.json. A
- *   target placed through a hook-returned component or a forwarded prop is
- *   outside it.
+ *   that lands on another component's target and is not its own anatomy part
+ *   (INV5), against stackedTargets.test.baseline.json. It follows these
+ *   shapes within one file: a spread, `className`, a variable's initializer,
+ *   a helper declared with `function`, and an imported component (named or
+ *   aliased) whose tag is a component declared with `function`. A target
+ *   placed through a hook-returned component, a forwarded prop, a later
+ *   assignment or an arrow-function component is outside it.
  * @position Sibling of derivedVarRegistry.test.ts, which already validates the
  *   OTHER fields of the same `theming` block (`vars`, `derived`). `targets` was
  *   the one field with no machine check, so it drifted — twice (#3652, #3680).
@@ -1135,6 +1138,26 @@ function enclosingScope(node: ts.Node): ts.Node {
   return node.getSourceFile();
 }
 
+/** Whether a node is the name a declaration binds, not a value. */
+function isBindingName(node: ts.Node): boolean {
+  const parent = node.parent;
+  return (
+    ts.isIdentifier(node) &&
+    parent != null &&
+    (ts.isParameter(parent) ||
+      ts.isBindingElement(parent) ||
+      ts.isVariableDeclaration(parent)) &&
+    parent.name === node
+  );
+}
+
+/** The node a function's parameters are scoped to: its body. */
+function functionBodyOf(node: ts.Node): ts.Node | undefined {
+  return ts.isFunctionLike(node) && 'body' in node
+    ? ((node as {body?: ts.Node}).body ?? undefined)
+    : undefined;
+}
+
 /** Whether an identifier names a value here, not a property or attribute. */
 function isValueReference(node: ts.Identifier): boolean {
   const parent = node.parent;
@@ -1213,6 +1236,22 @@ function parseSource(sourceText: string, fileName: string): ParsedSource {
     names.set(name, init);
     initializers.set(scope, names);
   };
+  const bindIn = (scope: ts.Node | undefined, name: ts.BindingName): void => {
+    if (scope == null) {
+      return;
+    }
+    if (ts.isIdentifier(name)) {
+      const names = initializers.get(scope) ?? new Map<string, ts.Node>();
+      names.set(name.text, name);
+      initializers.set(scope, names);
+    } else {
+      for (const element of name.elements) {
+        if (!ts.isOmittedExpression(element)) {
+          bindIn(scope, element.name);
+        }
+      }
+    }
+  };
   const bind = (at: ts.Node, name: ts.BindingName, init: ts.Node): void => {
     if (ts.isIdentifier(name)) {
       declare(at, name.text, init);
@@ -1224,9 +1263,18 @@ function parseSource(sourceText: string, fileName: string): ParsedSource {
       }
     }
   };
+  // A name bound with no value we can follow (a parameter, a catch
+  // variable, a for-of or for-in binding, `let p;`) still shadows outer
+  // names: it resolves to itself, which reaches no target.
   const collect = (node: ts.Node): void => {
-    if (ts.isVariableDeclaration(node) && node.initializer != null) {
-      bind(node, node.name, node.initializer);
+    if (ts.isVariableDeclaration(node)) {
+      bind(node, node.name, node.initializer ?? node.name);
+    }
+    if (ts.isParameter(node)) {
+      bindIn(functionBodyOf(node.parent), node.name);
+    }
+    if (ts.isCatchClause(node) && node.variableDeclaration != null) {
+      bindIn(node.block, node.variableDeclaration.name);
     }
     if (
       ts.isFunctionDeclaration(node) &&
@@ -1300,7 +1348,8 @@ function reachedThemeNames(
     const visit = (node: ts.Node): void => {
       if (ts.isIdentifier(node) && isValueReference(node)) {
         const init = resolveName(node, source);
-        if (init != null && init !== expression) {
+        // A name bound to itself (a parameter, `let p;`) reaches nothing.
+        if (init != null && init !== expression && !isBindingName(init)) {
           names.push(...reachedThemeNames(init, source, depth + 1));
         }
       }
@@ -1593,6 +1642,42 @@ describe('findStackedSites', () => {
     ]);
   });
 
+  it.each([
+    [
+      'a render-prop parameter',
+      `const {className} = themeProps('outer-row');\nconst x = <List render={({className}) => <Button className={className} />} />;`,
+    ],
+    [
+      'a component parameter',
+      `function rowProps() { return themeProps('helper-row'); }\nfunction B({rowProps}) { return <Button {...rowProps} />; }`,
+    ],
+
+    [
+      'a callback parameter',
+      `function A(items) { const p = themeProps('a-row'); return items.map(p => { return <Button {...p} />; }); }`,
+    ],
+  ])('lets %s shadow an outer name', (_shape, body) => {
+    const sites = findStackedSites([
+      BUTTON,
+      {
+        fileName: 'Shadow.tsx',
+        text: `import {Button} from '../Button';\n${body}`,
+      },
+    ]);
+    expect(sites).toEqual([]);
+  });
+
+  it('still follows a variable to another variable', () => {
+    const sites = findStackedSites([
+      BUTTON,
+      {
+        fileName: 'Chain.tsx',
+        text: `import {Button} from '../Button';\nfunction A() { const q = themeProps('chain-row'); const p = q; return <Button {...p} />; }`,
+      },
+    ]);
+    expect(sites.map(stackedKey)).toEqual(['chain-row on button']);
+  });
+
   it('does not follow a property name to a variable of the same name', () => {
     const sites = findStackedSites([
       BUTTON,
@@ -1600,8 +1685,11 @@ describe('findStackedSites', () => {
         fileName: 'Prop.tsx',
         text: [
           `import {Button} from '../Button';`,
-          `function a() { const className = themeProps('other-row').className; return className; }`,
-          `function b(props) { return <Button className={props.className} />; }`,
+          `function b(props) {`,
+          `  const className = themeProps('other-row').className;`,
+          `  void className;`,
+          `  return <Button className={props.className} />;`,
+          `}`,
         ].join('\n'),
       },
     ]);
@@ -1818,14 +1906,12 @@ describe('stacked targets need their own anatomy part (INV5)', () => {
     'transfer-list-item on list-item',
   ]);
 
-  it('keeps the baseline frozen: no row joins it', () => {
-    const joined = Object.keys(baseline.rows).filter(
-      key => !FROZEN_KEYS.has(key),
-    );
+  it('keeps the baseline frozen: it holds exactly the frozen rows', () => {
+    // A row leaves both lists together, so it cannot come back unseen.
     expect(
-      joined,
-      'stackedTargets.test.baseline.json only shrinks. Fix the record instead of adding a row.',
-    ).toEqual([]);
+      Object.keys(baseline.rows).sort(),
+      'stackedTargets.test.baseline.json only shrinks. Fix the record instead of adding a row; when a row leaves, remove it here and from FROZEN_KEYS.',
+    ).toEqual([...FROZEN_KEYS].sort());
   });
 
   it('finds the stacked targets it guards', () => {
