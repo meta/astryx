@@ -2,10 +2,13 @@
 
 /**
  * @file CodeBlockCollapseFade.interaction.browser.spec.ts
- * @input The built Storybook's `Core/CodeBlock` Collapsible in text story at
- *   desktop width (mouse, fine pointer)
+ * @input The built Storybook's `Core/CodeBlock` Collapsible in text and
+ *   Collapsible stories at desktop width, in the interaction config's phone
+ *   profile (touch, coarse pointer)
  * @output Real-browser evidence for `component:CodeBlock` FR5: a collapse or
- *   expand fades the code and moves the content after the block once
+ *   expand fades the code and moves the content after the block once, and a
+ *   block sized to its code keeps its width and shows one edge under its
+ *   header while collapsed
  * @position Testing; the unit cases are CodeBlock/CodeBlock.test.tsx
  *
  * SYNC: When modified, update FR5's Verification row in CodeBlock.spec.md.
@@ -38,7 +41,7 @@ async function openStory(page: Page, story: string): Promise<void> {
   await page.goto(
     `${storybook?.origin ?? ''}/iframe.html?id=${story}&viewMode=story`,
   );
-  await page.getByTestId('after-block').waitFor({state: 'attached'});
+  await page.locator('[aria-expanded]').first().waitFor({state: 'attached'});
   await page.evaluate(async () => {
     await document.fonts.ready;
     await new Promise(resolve =>
@@ -116,3 +119,27 @@ for (const direction of ['collapse', 'expand'] as const) {
     expect(fades(opacities)).toBe(true);
   });
 }
+
+test('a collapsed block sized to its code keeps its width and drops the header divider', async ({
+  page,
+}) => {
+  await openStory(page, 'core-codeblock--collapsible');
+  const result = await page.evaluate(async () => {
+    const toggle = document.querySelector<HTMLElement>('[aria-expanded]');
+    const root = toggle?.closest<HTMLElement>('.astryx-code-block');
+    const headerRow = toggle?.parentElement;
+    if (toggle == null || root == null || headerRow == null) {
+      throw new Error('Collapsible CodeBlock story parts not found');
+    }
+    const widthBefore = root.getBoundingClientRect().width;
+    toggle.click();
+    await new Promise(resolve => setTimeout(resolve, 600));
+    return {
+      widthBefore,
+      widthAfter: root.getBoundingClientRect().width,
+      dividerColor: getComputedStyle(headerRow).borderBottomColor,
+    };
+  });
+  expect(result.widthAfter).toBe(result.widthBefore);
+  expect(result.dividerColor).toBe('rgba(0, 0, 0, 0)');
+});

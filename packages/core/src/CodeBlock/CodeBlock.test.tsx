@@ -678,18 +678,21 @@ describe('CodeBlock', () => {
     )!;
     // A block that loads expanded shows its code at once, with no fade.
     expect(declaredValue(region, 'transition-property')).toBeNull();
-    expect(declaredValue(region, 'display')).toBeNull();
+    expect(declaredValue(region, 'visibility')).toBeNull();
 
     fireEvent.click(header);
-    // The collapse fades only the code's opacity, then hides it: no
-    // height animates, so the content after the block moves once.
+    // The collapse fades only the code's opacity, then gives up its block
+    // size: no height animates, so the content after the block moves once.
+    // The code keeps its inline size, so the block keeps its width.
     expect(declaredValue(region, 'transition-property')).toBe(
-      'opacity,display',
+      'opacity,block-size,visibility',
     );
-    expect(declaredValue(region, 'display')).toBe('none');
+    expect(declaredValue(region, 'visibility')).toBe('hidden');
+    expect(declaredValue(region, 'overflow')).toBe('hidden');
+    expect(declaredValue(region, 'display')).toBeNull();
 
     fireEvent.click(header);
-    expect(declaredValue(region, 'display')).toBeNull();
+    expect(declaredValue(region, 'visibility')).toBeNull();
   });
 
   it('keeps aria-controls resolvable when collapsed (region stays mounted)', () => {

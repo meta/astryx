@@ -68,7 +68,10 @@ import {
 } from '../i18n/useComponentTranslator';
 import english from '../i18n/generated-english/CodeBlock/CodeBlock.generated';
 import {devPropError} from '../utils/devWarning';
-import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
+import {
+  reducedMotionFadeConsts,
+  reducedMotionTransform,
+} from '../motion/reducedMotion.stylex';
 
 // Bundlers replace this value at build time. The declaration lets a product
 // without Node's types type-check this file.
@@ -132,6 +135,12 @@ const chevronReveal = stylex.keyframes({
     opacity: 1,
   },
 });
+
+// The collapse fade. Under a theme that reduces motion for everyone, and
+// under the person's Reduce Motion setting, it stays a fade for every pointer,
+// at most the reduced-motion cross-fade's length.
+const COLLAPSE_FADE = `min(${durationVars['--duration-fast']}, calc(${reducedMotionFadeConsts.duration} + ${durationVars['--duration-fast']} * ${reducedMotionTransform.factor}))`;
+const COLLAPSE_FADE_REDUCED = `min(${durationVars['--duration-fast']}, ${reducedMotionFadeConsts.duration})`;
 
 const styles = stylex.create({
   root: {
@@ -228,31 +237,50 @@ const styles = stylex.create({
   codeWrapperCompact: {
     marginBlockStart: `calc(-1 * ${spacingVars['--spacing-2']})`,
   },
-  // A collapse fades the code out where it is, keeping its space, then hides
-  // it, so the content after the block moves once, at the end. An expand
-  // shows the code at once and fades it in. Only opacity animates, so no frame
-  // lays out the page again. Applied after the first toggle, so a block does
-  // not fade in when the page loads.
+  // A collapse fades the code out where it is, keeping its space, then gives
+  // that space up, so the content after the block moves once, at the end. An
+  // expand gives the code its space at once and fades it in. Only opacity
+  // animates, so no frame lays out the page again. Applied after the first
+  // toggle, so a block does not fade in when the page loads.
   collapseRegionMotion: {
-    opacity: {
-      default: 1,
-      '@starting-style': 0,
-    },
-    transitionProperty: 'opacity, display',
+    transitionProperty: 'opacity, block-size, visibility',
     transitionBehavior: 'allow-discrete',
     transitionDuration: {
-      default: durationVars['--duration-fast'],
-      // Under reduced motion a fine pointer gets no transition. A touch
-      // screen's fade keeps the exit tokens, within 200 ms.
-      '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-        '0s',
-      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)': `min(${durationVars['--duration-exit']}, 200ms)`,
+      default: `${COLLAPSE_FADE}, 0s, 0s`,
+      '@media (prefers-reduced-motion: reduce)': `${COLLAPSE_FADE_REDUCED}, 0s, 0s`,
     },
     transitionTimingFunction: easeVars['--ease-standard'],
   },
+  // The collapsed code keeps its inline size, so a block sized to its code
+  // keeps its width while collapsed. It has no block size and paints nothing.
   collapseRegionHidden: {
-    display: 'none',
+    blockSize: 0,
+    overflow: 'hidden',
+    visibility: 'hidden',
     opacity: 0,
+  },
+  // The block size and visibility change when the fade ends.
+  collapseRegionHiddenMotion: {
+    transitionDelay: {
+      default: `0s, ${COLLAPSE_FADE}, ${COLLAPSE_FADE}`,
+      '@media (prefers-reduced-motion: reduce)': `0s, ${COLLAPSE_FADE_REDUCED}, ${COLLAPSE_FADE_REDUCED}`,
+    },
+  },
+  // A collapsed block shows the root's edge under its header, not the
+  // divider as well. The divider keeps its width, so the header keeps its
+  // height.
+  headerDividerCollapsed: {
+    borderBottomColor: 'transparent',
+  },
+  headerDividerMotion: {
+    transitionProperty: 'border-bottom-color',
+    transitionDuration: '0s',
+  },
+  headerDividerCollapsedMotion: {
+    transitionDelay: {
+      default: COLLAPSE_FADE,
+      '@media (prefers-reduced-motion: reduce)': COLLAPSE_FADE_REDUCED,
+    },
   },
   collapseChevron: {
     display: 'inline-flex',
@@ -1288,6 +1316,12 @@ export function CodeBlock({
         stylex.props(
           styles.headerRow,
           hasLineNumbers ? styles.headerWithDivider : styles.headerCompact,
+          hasLineNumbers && hasToggledCollapse && styles.headerDividerMotion,
+          hasLineNumbers && isCollapsed && styles.headerDividerCollapsed,
+          hasLineNumbers &&
+            hasToggledCollapse &&
+            isCollapsed &&
+            styles.headerDividerCollapsedMotion,
         ),
       )}>
       <div
@@ -1423,14 +1457,18 @@ export function CodeBlock({
         <div
           id={regionId}
           // While collapsed, the region stays mounted. Inert removes it from
-          // the tab order and the accessibility tree while it fades out, so
-          // keyboard users cannot Tab into the closing scroll container.
+          // the tab order and the accessibility tree from the start of its
+          // fade, so keyboard users cannot Tab into the closing scroll
+          // container.
           // aria-controls pointing at an inert element remains a valid,
           // resolvable reference.
           inert={isCollapsed ? true : undefined}
           {...stylex.props(
             hasToggledCollapse && styles.collapseRegionMotion,
             isCollapsed && styles.collapseRegionHidden,
+            hasToggledCollapse &&
+              isCollapsed &&
+              styles.collapseRegionHiddenMotion,
           )}>
           {codeBody}
         </div>
