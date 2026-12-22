@@ -1052,6 +1052,11 @@
       "aliases": []
     },
     {
+      "name": "component-richtext-rich-text-editor-table-plugin",
+      "path": "components/richtext/rich-text-editor-table-plugin",
+      "aliases": []
+    },
+    {
       "name": "component-richtext-rich-text-editor-toolbar",
       "path": "components/richtext/rich-text-editor-toolbar",
       "aliases": []
