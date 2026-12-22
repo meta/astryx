@@ -137,11 +137,11 @@ describe('Spinner', () => {
     );
   });
 
-  it('does not duplicate a visible string label as aria-label', () => {
+  it('names the indicator from a string label, not from the visible text', () => {
     render(<Spinner label="Fetching data" data-testid="spinner" />);
-    const image = screen.getByRole('progressbar', {name: 'Fetching data'});
-    expect(image).not.toHaveAttribute('aria-label');
-    expect(image).toHaveAttribute('aria-labelledby');
+    const indicator = screen.getByRole('progressbar', {name: 'Fetching data'});
+    expect(indicator).toHaveAttribute('aria-label', 'Fetching data');
+    expect(indicator).not.toHaveAttribute('aria-labelledby');
   });
 
   it('uses explicit aria-label over string label', () => {
@@ -887,6 +887,25 @@ describe('shared announcement lifecycle', () => {
     ]);
   });
 
+  it('announces a caller aria-labelledby name beside a label that renders no text', () => {
+    render(
+      <>
+        <Spinner
+          aria-labelledby="upload-label"
+          label={<span aria-hidden="true">•••</span>}
+        />
+        <span id="upload-label">Uploading files</span>
+      </>,
+    );
+    expect(screen.getByRole('progressbar')).toHaveAccessibleName(
+      'Uploading files',
+    );
+    expect(announce).toHaveBeenCalledExactlyOnceWith(
+      'Uploading files',
+      'polite',
+    );
+  });
+
   it('announces the translated default for an empty aria-label', () => {
     render(<Spinner aria-label="" />);
     expect(announce).toHaveBeenCalledExactlyOnceWith('Loading', 'polite');
@@ -913,7 +932,103 @@ describe('Spinner accessible name', () => {
     render(<Spinner aria-label="" label="Saving" />);
     const indicator = screen.getByRole('progressbar');
     expect(indicator).toHaveAccessibleName('Saving');
-    expect(indicator).not.toHaveAttribute('aria-label');
+    expect(indicator).toHaveAttribute('aria-label', 'Saving');
+  });
+
+  it("names and describes a labelled Spinner from the caller's aria-labelledby and aria-describedby", () => {
+    render(
+      <>
+        <h2 id="upload-title">Uploading photos</h2>
+        <p id="upload-hint">About a minute left</p>
+        <Spinner
+          label="Saving"
+          aria-labelledby="upload-title"
+          aria-describedby="upload-hint"
+          data-testid="spinner"
+        />
+      </>,
+    );
+    const indicator = screen.getByRole('progressbar', {
+      name: 'Uploading photos',
+      description: 'About a minute left',
+    });
+    // One element: the root is the progressbar, and the label is inside it.
+    expect(screen.getByTestId('spinner')).toBe(indicator);
+    expect(indicator).toHaveTextContent('Saving');
+  });
+
+  it('renders a labelled Spinner as one progressbar, with the ring and the label inside it', () => {
+    render(<Spinner label="Saving" data-testid="spinner" />);
+    const [indicator, ...others] = screen.getAllByRole('progressbar');
+    expect(others).toEqual([]);
+    expect(indicator).toBe(screen.getByTestId('spinner'));
+    expect(indicator).toHaveAccessibleName('Saving');
+    expect(indicator.querySelectorAll('svg')).toHaveLength(2);
+    expect(indicator.querySelector('[role]')).toBeNull();
+    // The visible string is the name, so its copy is hidden and read once.
+    expect(screen.getByText('Saving')).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it.each([
+    ['an aria-label', {'aria-label': 'Uploading photos'}],
+    ['an aria-labelledby', {'aria-labelledby': 'upload-title'}],
+  ])(
+    'keeps a string label readable inside the progressbar when %s names it',
+    (_, naming) => {
+      render(
+        <>
+          <h2 id="upload-title">Uploading photos</h2>
+          <Spinner label="Saving" {...naming} />
+        </>,
+      );
+      expect(screen.getByRole('progressbar')).toHaveAccessibleName(
+        'Uploading photos',
+      );
+      expect(screen.getByText('Saving')).not.toHaveAttribute('aria-hidden');
+    },
+  );
+
+  it('renders a rich label as supplied, inside the progressbar', () => {
+    render(
+      <Spinner
+        aria-label="Fetching data"
+        label={<span>This may take a moment</span>}
+      />,
+    );
+    const indicator = screen.getByRole('progressbar', {name: 'Fetching data'});
+    const rich = screen.getByText('This may take a moment');
+    expect(indicator).toContainElement(rich);
+    expect(rich.closest('[aria-hidden]')).toBeNull();
+  });
+
+  it('hides a labelled Spinner, its label included, with aria-hidden', () => {
+    render(<Spinner label="Saving" aria-hidden data-testid="spinner" />);
+    const root = screen.getByTestId('spinner');
+    expect(root).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.queryByRole('progressbar')).toBeNull();
+    // The label is inside the hidden root, so it is hidden too.
+    expect(root).toContainElement(screen.getByText('Saving'));
+    expect(screen.getByRole('progressbar', {hidden: true})).toBe(root);
+    expect(announce).not.toHaveBeenCalled();
+  });
+
+  it('lets a caller role replace progressbar on a labelled Spinner, as it does without a label', () => {
+    render(<Spinner label="Saving" role="img" data-testid="spinner" />);
+    expect(screen.getByTestId('spinner')).toHaveAttribute('role', 'img');
+    expect(screen.queryByRole('progressbar')).toBeNull();
+    expect(announce).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['an empty string', ''],
+    ['a blank string', '   '],
+    ['false', false],
+    ['true', true],
+  ])('renders no label for %s as label', (_, label) => {
+    render(<Spinner label={label} data-testid="spinner" />);
+    const indicator = screen.getByRole('progressbar', {name: 'Loading'});
+    // Without a label to show, the indicator is the root, as without `label`.
+    expect(screen.getByTestId('spinner')).toBe(indicator);
   });
 });
 
@@ -937,7 +1052,7 @@ describe('Spinner element ownership', () => {
     expect(declaredValue(indicator, 'margin-inline-start')).toBe('7px');
   });
 
-  it('puts the ref, target, className and xstyle on the wrapper with a label', () => {
+  it('puts the ref, target, className and xstyle on the root progressbar with a label', () => {
     const ref = createRef<HTMLSpanElement>();
     render(
       <Spinner
@@ -948,22 +1063,23 @@ describe('Spinner element ownership', () => {
       />,
     );
     const indicator = screen.getByRole('progressbar');
-    const wrapper = ref.current as HTMLElement;
-    expect(wrapper).not.toBe(indicator);
-    expect(wrapper.contains(indicator)).toBe(true);
-    expect(wrapper).toHaveClass('astryx-spinner', 'app-spinner');
-    expect(indicator).not.toHaveClass('astryx-spinner');
-    expect(indicator).not.toHaveClass('app-spinner');
-    expect(declaredValue(wrapper, 'margin-inline-start')).toBe('7px');
-    expect(declaredValue(indicator, 'margin-inline-start')).toBeNull();
+    const root = ref.current as HTMLElement;
+    expect(root).toBe(indicator);
+    const ringBox = root.firstElementChild as HTMLElement;
+    expect(ringBox.querySelectorAll('svg')).toHaveLength(2);
+    expect(root).toHaveClass('astryx-spinner', 'app-spinner');
+    expect(ringBox).not.toHaveClass('astryx-spinner');
+    expect(ringBox).not.toHaveClass('app-spinner');
+    expect(declaredValue(root, 'margin-inline-start')).toBe('7px');
+    expect(declaredValue(ringBox, 'margin-inline-start')).toBeNull();
   });
 
-  it('declares the public vars on the wrapper, not the indicator, with a label', () => {
+  it('declares the public vars on the root, not the ring box, with a label', () => {
     render(<Spinner label="Saving" size="xl" data-testid="spinner" />);
-    const wrapper = screen.getByTestId('spinner');
-    const indicator = screen.getByRole('progressbar');
-    expect(declaredValue(wrapper, '--spinner-diameter')).toBe('28px');
-    expect(declaredValue(wrapper, '--spinner-color')).toBe(
+    const root = screen.getByTestId('spinner');
+    const ringBox = root.firstElementChild as HTMLElement;
+    expect(declaredValue(root, '--spinner-diameter')).toBe('28px');
+    expect(declaredValue(root, '--spinner-color')).toBe(
       colorVars['--color-accent'],
     );
     for (const name of [
@@ -973,7 +1089,7 @@ describe('Spinner element ownership', () => {
       '--spinner-color',
       '--spinner-track-color',
     ]) {
-      expect(declaredValue(indicator, name)).toBeNull();
+      expect(declaredValue(ringBox, name)).toBeNull();
     }
   });
 

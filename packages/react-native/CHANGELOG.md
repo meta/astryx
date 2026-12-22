@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **`ChatMessageList`: a focus scroll that leaves an older row short of the end stops following, so a re-measure no
+  longer hides that row.** A focus scroll that brought an older row into view near the end left the list counted at the
+  latest (within its 24-point distance), so the list's next pin took the row back under the header, and the next focus
+  change scrolled it out again: the thread moved when a message menu closed. With the focus on a row that is not the
+  newest, only the very end is at the latest now, as a keyboard walk up the thread stops following, and the focus scroll
+  just before the focus enters the list counts; a drag or fling with the focus on an older row rests at the latest only
+  at the very end too. The scroll-to-latest button shows as soon as the focus enters an older row short of the end. With
+  the list at the very end, it keeps following. Focus on the newest row still turns following on. No app change is
+  needed.
 - **`check:motion-render`**: motion values stay out of render. `check:source` now refuses, in library and platform
   components: an animated value read (`__getValue()`, `_value`) or any `addListener(` in render: a component or hook
   body (a Capitalized function, a `use…` hook, a class's `render()`, an unnamed default export), or a callback that

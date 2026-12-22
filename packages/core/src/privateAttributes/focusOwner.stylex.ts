@@ -4,7 +4,9 @@
  * @file privateAttributes/focusOwner.stylex.ts
  * @input focus ring tokens
  * @output focusWithinOwner, the ring a wrapper draws only while its primary
- *   control has keyboard focus, and focusOwnerProps, which mark that control.
+ *   control has keyboard focus; focusVisibleOrWithinOwner, the same ring for a
+ *   wrapper that also takes focus itself; and focusOwnerProps, which mark that
+ *   control.
  *   focusOwnerGroupProps mark, with the same attribute, a layout cell that
  *   holds the control one level down. fieldEditorProps mark a status field's
  *   editor, and fieldStatusFocusStyles draw the field's status focus only
@@ -74,6 +76,31 @@ const styles = stylex.create({
     },
     outlineOffset: {
       default: '0',
+      [OWNER_FOCUSED]: focusVars['--focus-outline-offset'],
+    },
+  },
+  // The same ring for a wrapper that takes focus itself, such as a link-root
+  // row. It rings while it has keyboard focus or while its marked control has
+  // it.
+  focusVisibleOrWithinOwner: {
+    outlineWidth: {
+      default: '0',
+      ':focus-visible': focusVars['--focus-outline-width'],
+      [OWNER_FOCUSED]: focusVars['--focus-outline-width'],
+    },
+    outlineStyle: {
+      default: 'none',
+      ':focus-visible': focusVars['--focus-outline-style'],
+      [OWNER_FOCUSED]: focusVars['--focus-outline-style'],
+    },
+    outlineColor: {
+      default: null,
+      ':focus-visible': focusVars['--focus-outline-color'],
+      [OWNER_FOCUSED]: focusVars['--focus-outline-color'],
+    },
+    outlineOffset: {
+      default: '0',
+      ':focus-visible': focusVars['--focus-outline-offset'],
       [OWNER_FOCUSED]: focusVars['--focus-outline-offset'],
     },
   },
@@ -208,6 +235,12 @@ export const fieldStatusFocusStyles = {
 
 /** The wrapper's focus ring. */
 export const focusWithinOwner = styles.focusWithinOwner;
+
+/**
+ * The wrapper's focus ring, also drawn while the wrapper itself has keyboard
+ * focus.
+ */
+export const focusVisibleOrWithinOwner = styles.focusVisibleOrWithinOwner;
 
 /** The wrapper's focus ring, drawn above the wrapper's content. */
 export const focusWithinOwnerOverlay = styles.focusWithinOwnerOverlay;
