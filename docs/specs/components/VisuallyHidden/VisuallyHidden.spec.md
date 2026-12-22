@@ -22,7 +22,7 @@ families: []
 design_specs: []
 architecture: [architecture:public-component-api]
 contributing: []
-system_specs: [spec:AST-009, spec:AST-071]
+system_specs: [spec:AST-009, spec:AST-071, spec:AST-017/FR28, spec:AST-017/FR53]
 ---
 
 # VisuallyHidden component contract

@@ -5,14 +5,15 @@
  * @output Server-safe entry `@astryxdesign/richtext/markdown`: the Markdown
  *   serializers, createRichTextExtension, RichTextExtensionError, and their
  *   types.
- * @position Imports no React, DOM, or client-only module, so server and Node
- *   code converts Markdown and adopts plugins here (spec:AST-064 FR3, FR12).
- *   The package's main entry is a client module and re-exports all of this
+ * @position Imports no React, DOM, or client-only module. The package's main
+ *   entry is a client module and re-exports all of this
  *   for client code. An extension holds its plugin's functions, so it is not
  *   serializable: create the extensions a page passes to the surfaces in a
  *   client module, and create your own for headless use.
  */
 
+// Server and Node code convert Markdown and adopt plugins here
+// (spec:AST-064 FR3, FR12).
 export {
   markdownToEditorStateJSON,
   editorStateJSONToMarkdown,

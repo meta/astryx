@@ -858,7 +858,11 @@ async function main(argv) {
   process.exitCode = all.some(row => row.result === 'FAIL') ? 1 : 0;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (
+  process.argv[1] &&
+  fs.existsSync(process.argv[1]) &&
+  fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
+) {
   main(process.argv.slice(2)).catch(error => {
     console.error(error.message);
     process.exitCode = 1;

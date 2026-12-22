@@ -11,7 +11,7 @@
 
 import {createRef} from 'react';
 import {beforeEach, describe, it, expect, vi} from 'vitest';
-import {render, screen, fireEvent, act} from '@testing-library/react';
+import {render, screen, fireEvent, act, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import * as stylex from '@stylexjs/stylex';
 import {focusOutlineStyles} from '../utils/focusOutline.stylex';
@@ -640,5 +640,30 @@ describe('TopNavMenu as an action group (family:action-groups)', () => {
       expect(onMessaging).toHaveBeenCalledTimes(1);
       expect(onAnalytics).not.toHaveBeenCalled();
     }
+  });
+});
+
+describe('TopNavMenu held opening key', () => {
+  it("the opening key's auto-repeat does not activate the highlighted item", async () => {
+    const onClick = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <TopNavMenu
+        label="Products"
+        items={[
+          {title: 'Analytics', onClick},
+          {title: 'Messaging', onClick: vi.fn()},
+        ]}
+      />,
+    );
+    screen.getByRole('button', {name: 'Products'}).focus();
+    await user.keyboard('{Enter>}');
+    const first = screen.getAllByRole('menuitem', {hidden: true})[0];
+    await waitFor(() => expect(first).toHaveFocus());
+    fireEvent.keyDown(first, {key: 'Enter', repeat: true});
+    fireEvent.keyUp(first, {key: 'Enter'});
+    expect(onClick).not.toHaveBeenCalled();
+    fireEvent.keyDown(first, {key: 'Enter'});
+    expect(onClick).toHaveBeenCalledTimes(1);
   });
 });
