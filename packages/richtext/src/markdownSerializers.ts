@@ -16,9 +16,11 @@
  * - /packages/richtext/src/RichTextEditor.doc.mjs (usage notes)
  * - /packages/richtext/src/RichTextEditor.test.tsx (tests)
  *
- * NOTE: `@lexical/markdown` and `lexical` are OPTIONAL peer dependencies.
- * Install them to use these helpers. An editor with no root element never
- * reconciles to the DOM, so these work in Node / SSR contexts.
+ * NOTE: These helpers import the OPTIONAL Lexical peers `lexical`,
+ * `@lexical/markdown`, `@lexical/code`, `@lexical/extension`, `@lexical/link`,
+ * `@lexical/list`, `@lexical/rich-text`, `@lexical/table` and `@lexical/utils`.
+ * An editor with no root element never reconciles to the DOM, so these work
+ * in Node / SSR contexts.
  */
 
 import {type Transformer} from '@lexical/markdown';
