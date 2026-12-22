@@ -479,7 +479,7 @@ those contracts, and one user-facing rule that no component owns: how a
   measuring in JS, as `architecture:component-style-authoring` INV2 prefers. A
   per-frame, scroll or resize path reads no layout, except a read a current
   clause requires there: `architecture:layer-runtime`'s placement re-reads,
-  INV11's keyboard read, INV12's and `component:Resizable` FR8's
+  INV11's keyboard read, a rich-text editor's caret-anchor read (after an edit or a resize, the editor measures the caret's line once to move the one-pixel anchor its anchored layer follows; `component:RichTextEditorLinkPopoverPlugin` FR6), INV12's and `component:Resizable` FR8's
   before-and-after measurement, and the reorder drag's scroll read: during a
   reorder drag, the engine reads its scroller's scroll offset once per frame
   after a scroll it didn't cause, before its writes. Each such read happens
