@@ -131,6 +131,10 @@ Link cards, the selection format bar, and block moves also hold these:
   and the `spec:AST-061` reading and editing geometry with each affordance on,
   at phone and desktop widths.
 
+### Shared code
+
+- `packages/richtext/src/internal/caretLineMarker.tsx` (owner: RichText, `spec:AST-106`): the one-pixel anchor at the caret's or selection's line that RichText's anchored layers (the link popover plugin's popover and the selection format bar) follow through CSS anchor positioning; its ref attaches the shared reposition scheduler, so it moves only after an editor update or a resize.
+
 ## Current-state impact
 
 - `spec:AST-061/DEC-7` names this record as the owner of RichText's opt-in

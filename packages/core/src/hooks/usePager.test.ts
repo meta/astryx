@@ -304,7 +304,11 @@ interface Fixture {
   x(): number;
 }
 
-function setup(options: Partial<PagerOptions> = {}, rtl = false): Fixture {
+function setup(
+  options: Partial<PagerOptions> = {},
+  rtl = false,
+  create: typeof createPager = createPager,
+): Fixture {
   const clock = new ManualClock();
   clock.time = now;
   const host = new GestureHost(document, {clock});
@@ -328,7 +332,7 @@ function setup(options: Partial<PagerOptions> = {}, rtl = false): Fixture {
     },
   });
   const calls: string[] = [];
-  const pager = createPager(
+  const pager = create(
     {
       count: 5,
       onIndexChange: (index, reason) => calls.push(`index:${index}:${reason}`),
@@ -899,7 +903,10 @@ describe('createPager', () => {
     // Still moving 40 ms after the touch.
     expect(f.pager.isSettling).toBe(true);
     await advance(paging.catchStopMs, f.clock);
-    // The catch's deadline is on the gesture clock.
+    // The catch's deadline is on the gesture clock. It ran late, so it waits
+    // 50 ms for input still queued before it.
+    f.clock.runDue(now);
+    await advance(50, f.clock);
     f.clock.runDue(now);
     expect(f.pager.isSettling).toBe(false);
     const held = -f.x();
@@ -1100,6 +1107,9 @@ describe('createPager', () => {
     expect(f.pager.index).toBe(0);
   });
 
+  // The shared resize observer is one per module, and an earlier case can
+  // make it. So this case loads a fresh pager module after it installs its
+  // ResizeObserver.
   it('a resize mid-settle lands on the target page at its new offset', async () => {
     let onResize: ResizeObserverCallback | null = null;
     vi.stubGlobal(
@@ -1113,7 +1123,9 @@ describe('createPager', () => {
         disconnect() {}
       },
     );
-    const f = setup({defaultIndex: 0});
+    vi.resetModules();
+    const fresh = await import('./usePager');
+    const f = setup({defaultIndex: 0}, false, fresh.createPager);
     f.pager.goTo(2);
     await advance(0, f.clock);
     await advance(100, f.clock);
@@ -2045,6 +2057,9 @@ describe('createPager', () => {
       expect(pager.isSettling).toBe(true);
       resize(300);
       await advance(paging.catchStopMs, f.clock);
+      // The catch's deadline ran late: it waits 50 ms for queued input.
+      f.clock.runDue(now);
+      await advance(50, f.clock);
       f.clock.runDue(now);
       expect(pager.isSettling).toBe(false);
       const held = -f.x();

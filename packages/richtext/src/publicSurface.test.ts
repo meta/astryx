@@ -24,6 +24,7 @@ describe('@astryxdesign/richtext public surface', () => {
         'RichTextEditorAutoLinkPlugin',
         'RichTextEditorLinkPopoverPlugin',
         'RichTextEditorSelectionToolbar',
+        'RichTextEditorTablePlugin',
         'RichTextEditorToolbar',
         'RichTextExtensionError',
         'RichTextView',

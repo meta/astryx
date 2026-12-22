@@ -13,9 +13,11 @@ const broad = {
   SPEC_ONLY: 'false',
   TOOLING_ONLY: 'false',
   LAB_ONLY: 'false',
+  RN_ONLY: 'false',
   RELEASE_BUMP: 'false',
   RELEASE_BUMP_RESULT: 'skipped',
   TEST_UI_RESULT: 'success',
+  REPO_CHECKS_RESULT: 'success',
   TEST_NODE_RESULT: 'success',
   NODE_BROWSER_CONTRACTS_RESULT: 'success',
   SWIZZLE_PROOF_SCOPE_RESULT: 'success',
@@ -23,10 +25,15 @@ const broad = {
   SWIZZLE_PROOF_RESULT: 'skipped',
   TEST_BUILD_RESULT: 'success',
   TEST_NATIVE_SWIFT_RESULT: 'success',
+  TEST_REACT_NATIVE_RESULT: 'success',
+  TEST_REACT_NATIVE_IOS_RESULT: 'success',
+  TEST_REACT_NATIVE_ANDROID_RESULT: 'success',
   PR_INTERACTION_RESULT: 'success',
   PR_INTERACTION_WEBKIT_RESULT: 'success',
   PR_COMPONENT_A11Y_CONTRACTS_RESULT: 'success',
   PR_A11Y_DEPENDENT_AUDITS_RESULT: 'success',
+  A11Y_DEPENDENT_AUDITS_PLAN_RESULT: 'success',
+  A11Y_DEPENDENT_AUDITS_COUNT: '2',
 };
 
 // An override of `null` removes the variable, as a missing `needs` result would.
@@ -55,6 +62,11 @@ describe('pull-request test join', () => {
     expect(run()).toMatchObject({status: 0});
     for (const [name, value] of [
       ['TEST_UI_RESULT', 'failure'],
+      // A failing, skipped or missing repository check blocks the merge.
+      ['REPO_CHECKS_RESULT', 'failure'],
+      ['REPO_CHECKS_RESULT', 'skipped'],
+      ['REPO_CHECKS_RESULT', 'cancelled'],
+      ['REPO_CHECKS_RESULT', null],
       ['TEST_NODE_RESULT', 'cancelled'],
       ['NODE_BROWSER_CONTRACTS_RESULT', 'failure'],
       ['NODE_BROWSER_CONTRACTS_RESULT', 'skipped'],
@@ -65,6 +77,18 @@ describe('pull-request test join', () => {
       ['TEST_BUILD_RESULT', 'skipped'],
       ['TEST_NATIVE_SWIFT_RESULT', 'failure'],
       ['TEST_NATIVE_SWIFT_RESULT', 'skipped'],
+      // A failing, skipped or missing React Native leg blocks the merge.
+      ['TEST_REACT_NATIVE_RESULT', 'failure'],
+      ['TEST_REACT_NATIVE_RESULT', 'skipped'],
+      ['TEST_REACT_NATIVE_RESULT', null],
+      ['TEST_REACT_NATIVE_IOS_RESULT', 'failure'],
+      ['TEST_REACT_NATIVE_IOS_RESULT', 'skipped'],
+      ['TEST_REACT_NATIVE_IOS_RESULT', 'cancelled'],
+      ['TEST_REACT_NATIVE_ANDROID_RESULT', 'failure'],
+      ['TEST_REACT_NATIVE_ANDROID_RESULT', 'skipped'],
+      ['TEST_REACT_NATIVE_ANDROID_RESULT', null],
+      ['RN_ONLY', null],
+      ['RN_ONLY', ''],
       ['PR_INTERACTION_RESULT', 'failure'],
       ['PR_INTERACTION_RESULT', 'skipped'],
       ['PR_INTERACTION_RESULT', 'cancelled'],
@@ -84,6 +108,54 @@ describe('pull-request test join', () => {
       ['PR_A11Y_DEPENDENT_AUDITS_RESULT', null],
     ]) {
       expect(run({[name]: value}), name).toMatchObject({status: 1});
+    }
+  });
+
+  it('requires the dependent-audit legs exactly when the plan owes an audit, and a plan that ran', () => {
+    // A plan that owes nothing starts no leg: skipped legs pass, run legs do not.
+    expect(
+      run({
+        A11Y_DEPENDENT_AUDITS_COUNT: '0',
+        PR_A11Y_DEPENDENT_AUDITS_RESULT: 'skipped',
+      }),
+    ).toMatchObject({status: 0});
+    for (const result of ['success', 'failure', 'cancelled', null]) {
+      expect(
+        run({
+          A11Y_DEPENDENT_AUDITS_COUNT: '0',
+          PR_A11Y_DEPENDENT_AUDITS_RESULT: result,
+        }),
+        `count 0, legs ${result}`,
+      ).toMatchObject({status: 1});
+    }
+    // Planned legs must succeed.
+    expect(run({A11Y_DEPENDENT_AUDITS_COUNT: '1'})).toMatchObject({status: 0});
+    // A plan that did not succeed fails the join, whatever its one leg did,
+    // and the message says to re-run.
+    for (const plan of ['failure', 'cancelled', 'skipped', null]) {
+      for (const [legs, count] of [
+        ['failure', ''],
+        ['success', '2'],
+        ['skipped', '0'],
+        ['failure', '3'],
+      ]) {
+        const outcome = run({
+          A11Y_DEPENDENT_AUDITS_PLAN_RESULT: plan,
+          A11Y_DEPENDENT_AUDITS_COUNT: count,
+          PR_A11Y_DEPENDENT_AUDITS_RESULT: legs,
+        });
+        expect(outcome, `plan ${plan}, legs ${legs}`).toMatchObject({
+          status: 1,
+        });
+        expect(outcome.output).toContain('re-run all jobs');
+      }
+    }
+    // A plan that succeeded without a readable count fails closed.
+    for (const count of ['', 'x', null]) {
+      expect(
+        run({A11Y_DEPENDENT_AUDITS_COUNT: count}),
+        `count ${count}`,
+      ).toMatchObject({status: 1});
     }
   });
 

@@ -44,13 +44,16 @@ import {
   inputStatusFocusWithinStyles,
 } from '../Field';
 import {Icon, renderIconSlot, type IconType} from '../Icon';
+import {
+  fieldBoxProps,
+  fieldEditorProps,
+} from '../privateAttributes/focusOwner.stylex';
 import {isRenderable} from '../utils/isRenderable';
 import {withholdCallerHandlers} from '../utils/disabledInteraction';
 import {Spinner} from '../Spinner';
 import {useTooltip} from '../Tooltip';
 import {mergeProps} from '../utils';
 import {joinAriaIDs} from '../utils/inputAria';
-import type {BaseProps} from '../BaseProps';
 import {
   type FieldInputBaseProps,
   useFieldInputStyling,
@@ -72,11 +75,14 @@ import {
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import {useBusyAnnouncement} from '../hooks/useBusyAnnouncement';
 import type {FieldStatusPlacement} from '../Field/fieldStatusPlacement';
+import {useMobileKeyboard} from '../keyboard/useMobileKeyboard';
 import {
   registerEnglishFallback,
   useComponentTranslator,
 } from '../i18n/useComponentTranslator';
 import english from '../i18n/generated-english/TextArea/TextArea.generated';
+import {VisuallyHidden} from '../VisuallyHidden/VisuallyHidden';
+import {useDevWarning} from '../hooks/useDevWarning';
 
 registerEnglishFallback(english);
 const COUNTER_WARNING_THRESHOLD = 0.8;
@@ -86,7 +92,7 @@ const styles = stylex.create({
   // container and carries its own internal padding; icons, status/spinner, and
   // the character counter are absolutely-positioned overlays anchored to the
   // container corners. This keeps the native resize grip in the true
-  // bottom-right corner and lets the scrollbar represent the full input area.
+  // bottom end corner and lets the scrollbar represent the full input area.
   wrapper: {
     zIndex: 1,
     display: 'block',
@@ -171,8 +177,9 @@ const styles = stylex.create({
     alignItems: 'center',
     gap: spacingVars['--spacing-2'],
   },
-  // Character counter lives inside the input container, anchored bottom-right
-  // underneath the textarea, aligned to the same inline inset as the text.
+  // Character counter lives inside the input container, anchored at the
+  // bottom end underneath the textarea, aligned to the same inline inset as
+  // the text.
   counter: {
     position: 'absolute',
     bottom: spacingVars['--spacing-1'],
@@ -394,6 +401,9 @@ export interface TextAreaProps
   autoComplete?: React.TextareaHTMLAttributes<HTMLTextAreaElement>['autoComplete'];
 }
 
+const WARN_MESSAGELESS_ERROR =
+  'an error status has no message, so only colour and an icon show the error. Give status.message the text that says what is wrong.';
+
 /**
  * A multi-line text input component for collecting longer user input.
  *
@@ -454,9 +464,9 @@ export function TextArea({
     containerStyle,
   });
   const size = useSize(sizeProp, 'md');
-  // One presence check for the start icon's slot and its padding
-  // (`architecture:react-component-runtime` INV16), on the value the caller
-  // passed: an icon component counts as present, as any non-empty value does.
+  // One presence check for the start icon's slot and its padding, on the value
+  // the caller passed: an icon component counts as present, as any non-empty
+  // value does.
   const hasStartIcon = isRenderable(startIcon as ReactNode);
   const t = useComponentTranslator();
   const isEffectivelyRequired = useResolvedRequired({isRequired, isOptional});
@@ -476,8 +486,7 @@ export function TextArea({
   const [, startTransition] = useTransition();
   const [optimisticValue, setOptimisticValue] = useOptimistic(value);
   const isBusy = isLoading || optimisticValue !== value;
-  // The busy Spinner is decorative; this control announces its busy start
-  // (spec:AST-086 FR8).
+  // The busy Spinner is decorative; this control announces its busy start.
   useBusyAnnouncement(isBusy, t('@astryx.spinner.loading'), containerRef);
 
   // Disabled-reason tooltip. The tooltip listeners attach to the textarea container (which already exists)
@@ -485,8 +494,8 @@ export function TextArea({
   // disabled attribute. The field is made read-only so it can't be typed into,
   // and value mutation is blocked by the isDisabled guard in handleChange.
   const showsDisabledMessage = isDisabled && !!disabledMessage;
-  // A disabled field keeps its tab stop but, like a natively disabled one,
-  // runs no caller event handler other than focus and blur (`spec:AST-085` FR2).
+  // A disabled field keeps its tab stop but, like a natively disabled one, runs
+  // no caller event handler other than focus and blur.
   const fieldProps = withholdCallerHandlers(rest, isDisabled);
   const disabledMessageTooltip = useTooltip({
     placement: 'above',
@@ -502,10 +511,17 @@ export function TextArea({
       statusVariant,
     });
 
+  // An error without a message gets hidden translated text in its place, so
+  // assistive technology hears the error (WCAG 2.2 3.3.1).
+  const hasMessagelessError = status?.type === 'error' && !status.message;
+  useDevWarning('TextArea', WARN_MESSAGELESS_ERROR, hasMessagelessError);
+
   const ariaDescribedBy =
     [
       description ? descriptionID : null,
-      statusVariant !== 'tooltip' && status?.message ? statusMessageID : null,
+      (statusVariant !== 'tooltip' && status?.message) || hasMessagelessError
+        ? statusMessageID
+        : null,
       // The tooltip variant renders no message box; describe the input by the
       // tooltip's content instead so the status is still announced.
       statusTooltipDescribedBy,
@@ -584,6 +600,13 @@ export function TextArea({
   );
 
   const effectivelyDisabled = isDisabled || isBusy;
+  // The container takes a first tap only while its own click focuses the
+  // field: not while disabled or busy. The tap reads this when it arrives,
+  // so a busy change does not restart the keyboard path of a focused field.
+  useMobileKeyboard(textareaRef, {
+    tapAreaRef: containerRef,
+    isTapAreaEnabled: () => !effectivelyDisabled,
+  });
 
   // Focus textarea when clicking anywhere on the wrapper (icons, padding, etc.)
   const {onClick: handleWrapperClick, onMouseUp: handleWrapperMouseUp} =
@@ -618,6 +641,7 @@ export function TextArea({
       labelTooltip={labelTooltip}
       width={width}>
       <div
+        {...fieldBoxProps}
         ref={el => {
           containerRef.current = el;
           // Anchor + hover/focus listeners for the disabled-message tooltip.
@@ -654,6 +678,7 @@ export function TextArea({
           </span>
         )}
         <textarea
+          {...fieldEditorProps}
           {...fieldProps}
           ref={useMergedRefs(ref, textareaRef)}
           id={id}
@@ -672,10 +697,8 @@ export function TextArea({
             autoCapitalize,
             hasAutoCorrect,
           })}
-          // A disabled textarea keeps its place in the tab order
-          // (spec:AST-085): aria-disabled instead of the native attribute,
-          // with readOnly + the handleChange guard keeping the value from
-          // changing.
+          // A disabled textarea keeps its tab stop. readOnly and the
+          // handleChange guard keep its value fixed.
           aria-disabled={isDisabled ? 'true' : undefined}
           readOnly={isReadOnly || isDisabled || undefined}
           spellCheck={hasSpellCheck}
@@ -748,6 +771,11 @@ export function TextArea({
           </div>
         )}
       </div>
+      {hasMessagelessError && (
+        <VisuallyHidden id={statusMessageID}>
+          {t('@astryx.field.errorFallback')}
+        </VisuallyHidden>
+      )}
       {showsDisabledMessage &&
         disabledMessageTooltip.renderTooltip(disabledMessage)}
     </Field>

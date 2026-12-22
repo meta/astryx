@@ -11,6 +11,8 @@ import {renderToString} from 'react-dom/server';
 import {act, fireEvent, render, screen} from '@testing-library/react';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {Timer} from './Timer';
+import {InternationalizationProvider} from '../i18n';
+import {formatElapsedDuration} from '../utils/timeFormat';
 
 describe('Timer', () => {
   beforeEach(() => {
@@ -90,6 +92,99 @@ describe('Timer', () => {
     rerender(<Timer startTime={now - 3_753_000} data-testid="timer" />);
     expect(timer).toHaveTextContent('1h 02m');
     expect(timer).toHaveAttribute('datetime', 'PT3720S');
+  });
+
+  it('writes elapsed durations in the provider locale', () => {
+    const now = Date.now();
+    const renderTimer = (startTime: number) => (
+      <InternationalizationProvider locale="de-DE">
+        <Timer startTime={startTime} data-testid="timer" />
+      </InternationalizationProvider>
+    );
+    const {rerender} = render(renderTimer(now - 34_000));
+    const timer = screen.getByTestId('timer');
+    // The locale's own unit text; timeFormat.test.ts pins the exact strings.
+    expect(timer).toHaveTextContent(
+      formatElapsedDuration('de-DE', [['second', 34]]),
+    );
+    expect(timer).not.toHaveTextContent('34s');
+
+    rerender(renderTimer(now - 128_000));
+    expect(timer).toHaveTextContent(
+      formatElapsedDuration('de-DE', [
+        ['minute', 2],
+        ['second', 8],
+      ]),
+    );
+    expect(timer).toHaveAttribute('datetime', 'PT128S');
+  });
+
+  it('follows a change of the provider locale on the same node', () => {
+    const start = Date.now() - 128_000;
+    const renderTimer = (
+      locale: Parameters<typeof formatElapsedDuration>[0],
+    ) => (
+      <InternationalizationProvider locale={locale}>
+        <Timer startTime={start} data-testid="timer" />
+      </InternationalizationProvider>
+    );
+    const {rerender} = render(renderTimer('de-DE'));
+    const timer = screen.getByTestId('timer');
+    const parts: Parameters<typeof formatElapsedDuration>[1] = [
+      ['minute', 2],
+      ['second', 8],
+    ];
+    expect(timer).toHaveTextContent(formatElapsedDuration('de-DE', parts));
+
+    rerender(renderTimer('ja-JP'));
+    expect(screen.getByTestId('timer')).toBe(timer);
+    expect(timer).toHaveTextContent(formatElapsedDuration('ja-JP', parts));
+  });
+
+  it('keeps a left-to-right reading in order on a right-to-left page', () => {
+    render(
+      <div dir="rtl">
+        <InternationalizationProvider locale="de-DE" dir="rtl">
+          <Timer data-testid="german" />
+        </InternationalizationProvider>
+        <InternationalizationProvider locale="ar" dir="rtl">
+          <Timer data-testid="arabic" />
+        </InternationalizationProvider>
+      </div>,
+    );
+    expect(screen.getByTestId('german')).toHaveAttribute('dir', 'ltr');
+    expect(screen.getByTestId('arabic')).toHaveAttribute('dir', 'rtl');
+  });
+
+  it('keeps a right-to-left reading in order on a left-to-right page', () => {
+    render(
+      <div dir="ltr">
+        <InternationalizationProvider locale="ar" dir="ltr">
+          <Timer data-testid="arabic" />
+        </InternationalizationProvider>
+        <InternationalizationProvider locale="he" dir="ltr">
+          <Timer data-testid="hebrew" />
+        </InternationalizationProvider>
+      </div>,
+    );
+    expect(screen.getByTestId('arabic')).toHaveAttribute('dir', 'rtl');
+    expect(screen.getByTestId('hebrew')).toHaveAttribute('dir', 'rtl');
+  });
+
+  it('leaves a clock reading on the page direction', () => {
+    render(
+      <div dir="rtl">
+        <InternationalizationProvider locale="de-DE" dir="rtl">
+          <Timer format="clock" data-testid="clock" />
+        </InternationalizationProvider>
+      </div>,
+    );
+    expect(screen.getByTestId('clock')).not.toHaveAttribute('dir');
+  });
+
+  it('lets a caller dir replace the locale direction', () => {
+    render(<Timer dir="auto" data-testid="timer" />);
+    expect(screen.getByTestId('timer')).toHaveAttribute('dir', 'auto');
   });
 
   it('formats clock durations across minutes and hours', () => {

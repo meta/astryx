@@ -35,13 +35,13 @@ export const docs = {
       name: 'label',
       type: 'ReactNode',
       description:
-        'Visible content below the spinner. A string label names the indicator through aria-labelledby.',
+        'Visible content below the spinner. With a label, the outer element is the progressbar and the label sits inside it. A string label with text also names the progressbar, unless an aria-labelledby or an aria-label with text is set. A label of null, undefined, true, false, or an empty or blank string renders as no label.',
     },
     {
       name: 'aria-label',
       type: 'string',
       description:
-        'Accessible name for screen readers. Defaults to label (if string) or a translated "Loading" from the i18n catalog.',
+        'Accessible name for screen readers. An empty or blank value counts as unset. The name comes from, in order: a caller aria-labelledby that references text, with or without a label; then an aria-label with text; then a string label with text; then a translated "Loading" from the i18n catalog. Other aria-* props, aria-hidden included, are set on the progressbar, which is the outer element with or without a label. Default: `\'Loading\'`.',
       default: "'Loading'",
     },
     {
@@ -103,6 +103,11 @@ export const docs = {
           'Use the "onMedia" shade when placed on dark or accent-colored backgrounds.',
       },
       {
+        guidance: true,
+        description:
+          'A standalone Spinner announces its name through a polite live region when it appears, or when its label changes, after the page loads. It stays silent with aria-hidden, with a role other than progressbar, inside an element that is already a live region, and when a Core component renders it. Hide it with aria-hidden when it sits inside a control that already reports that it is busy, so a screen reader does not announce the work twice.',
+      },
+      {
         guidance: false,
         description:
           'Use for content areas with known dimensions; use Skeleton to preserve layout instead.',
@@ -137,13 +142,13 @@ export const docsZh = {
       name: 'label',
       type: 'ReactNode',
       description:
-        '旋转器下方的可见内容。未设置 aria-label 时，字符串标签提供无障碍名称。',
+        '旋转器下方的可见内容。传入标签时，外层元素即为 progressbar，标签位于其中。未设置 aria-labelledby 或含文本的 aria-label 时，含文本的字符串标签也为 progressbar 提供名称。值为 null、undefined、true、false、空字符串或仅含空白的字符串的标签视为未传入 label。',
     },
     {
       name: 'aria-label',
       type: 'string',
       description:
-        '屏幕阅读器的无障碍名称。默认为 label（如果是字符串）或来自 i18n 词条的已翻译 "Loading"。',
+        '屏幕阅读器的无障碍名称。空值或仅含空白的值视为未设置。名称按以下顺序确定：先取引用了文本的调用方 aria-labelledby（无论是否传入 label）；然后是含文本的 aria-label；然后是含文本的字符串 label；最后是来自 i18n 词条的已翻译 "Loading"。其他 aria-* 属性（包括 aria-hidden）都设置在 progressbar 上；无论是否传入标签，progressbar 都是外层元素。',
       default: "'Loading'",
     },
     {
@@ -205,6 +210,11 @@ export const docsZh = {
           'Use the "onMedia" shade when placed on dark or accent-colored backgrounds.',
       },
       {
+        guidance: true,
+        description:
+          '独立的 Spinner 在页面加载后出现或标签变化时，会通过礼貌（polite）实时区域播报其名称。设置 aria-hidden、使用 progressbar 以外的 role、位于已是实时区域的元素内，或由 Core 组件渲染时，它保持静默。当它位于已报告忙碌状态的控件内时，用 aria-hidden 隐藏它，以免屏幕阅读器重复播报。',
+      },
+      {
         guidance: false,
         description:
           'Use for content areas with known dimensions; use Skeleton to preserve layout instead.',
@@ -235,6 +245,11 @@ export const docsDense = {
           'Use the "onMedia" shade when placed on dark or accent-colored backgrounds.',
       },
       {
+        guidance: true,
+        description:
+          'A standalone Spinner announces its name through a polite live region when it appears, or when its label changes, after the page loads. It stays silent with aria-hidden, with a role other than progressbar, inside an element that is already a live region, and when a Core component renders it. Hide it with aria-hidden when it sits inside a control that already reports that it is busy, so a screen reader does not announce the work twice.',
+      },
+      {
         guidance: false,
         description:
           'Use for content areas with known dimensions; use Skeleton to preserve layout instead.',
@@ -250,9 +265,9 @@ export const docsDense = {
     size: 'Spinner size: ring diameter (10px, 14px, 18px, 28px).',
     shade: 'Color shade for light or dark backgrounds.',
     label:
-      'Visible content below spinner. String provides its accessible name unless aria-label is set.',
+      'Visible content below spinner. A string with text also names it unless aria-labelledby or aria-label is set. null, undefined, true, false, empty or blank renders as no label.',
     'aria-label':
-      'A11y name for screen readers. Defaults to label or a translated "Loading".',
+      'A11y name for screen readers. Empty or blank counts as unset. Name order: a caller aria-labelledby that references text, with or without a label; then an aria-label with text; then a string label with text; then a translated "Loading". Default: `\'Loading\'`.',
     xstyle:
       'StyleX styles for layout customization. Must be stylex.create() value, not inline style.',
   },

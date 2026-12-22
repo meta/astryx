@@ -12,6 +12,7 @@ import {
   RichTextEditorAutoLinkPlugin,
   RichTextEditorLinkPopoverPlugin,
   RichTextEditorSelectionToolbar,
+  RichTextEditorTablePlugin,
   type RichTextEditorRef,
 } from '@astryxdesign/richtext';
 import type {EditorState} from 'lexical';
@@ -51,7 +52,6 @@ const meta: Meta<typeof RichTextEditor> = {
     isDisabled: {control: 'boolean'},
     isRequired: {control: 'boolean'},
     isOptional: {control: 'boolean'},
-    hasMarkdownShortcuts: {control: 'boolean'},
     hasAutoFocus: {control: 'boolean'},
     maxLength: {control: 'number'},
     minHeight: {
@@ -361,6 +361,40 @@ export const WithInitialValue: Story = {
   args: {
     label: 'Notes',
     defaultValue: SEED,
+  },
+};
+
+/**
+ * A table, through RichText's own table plugin as the `table` entry of named
+ * plugins. Tab keeps its editor meaning, arrow keys move between cells, and a
+ * wide table scrolls inside its own region.
+ */
+export const WithTable: Story = {
+  args: {
+    label: 'Plan',
+    defaultValue: markdownToEditorStateJSON(
+      [
+        '| Step | Owner | Due |',
+        '| :--- | :--- | :--- |',
+        '| Draft | Ana | Monday |',
+        '| Review | Ben | Wednesday |',
+      ].join('\n'),
+    ),
+    plugins: {table: <RichTextEditorTablePlugin />},
+  },
+};
+
+/**
+ * A seeded document with an English paragraph and a paragraph of digits only.
+ * Each block takes the direction of its own text from the first frame; the
+ * digits have none, so they follow the page.
+ */
+export const MixedDirectionSeed: Story = {
+  args: {
+    label: 'Notes',
+    defaultValue: markdownToEditorStateJSON(
+      'An English paragraph.\n\n123 — 456',
+    ),
   },
 };
 
@@ -773,6 +807,22 @@ export const CodeLanguageModules: Story = {
       <div data-testid="unlisted">
         <RichTextView value={THRIFT_FENCE} />
       </div>
+    </div>
+  ),
+};
+
+const DIGIT_TASKS = markdownToEditorStateJSON('- [ ] 2026\n- [x] 2027');
+
+/**
+ * A read-only view whose task items hold only digits. Text with no strongly
+ * directional character follows the document direction, so the checkboxes
+ * sit at the inline start in both directions.
+ */
+export const ViewDigitTasks: Story = {
+  name: 'View: digit-only task items',
+  render: () => (
+    <div style={{maxWidth: 520}}>
+      <RichTextView value={DIGIT_TASKS} />
     </div>
   ),
 };

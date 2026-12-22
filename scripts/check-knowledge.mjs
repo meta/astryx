@@ -17,6 +17,7 @@ import {createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';
 import {collectThemingTargets} from '../packages/cli/foundation/discovery/theming-targets.mjs';
 import {readObjects} from './lib/git-objects.mjs';
+import {parseKnowledgeFrontmatter} from './lib/knowledge-frontmatter.mjs';
 import {
   findStatusPhrases,
   isStatusCheckedPath,
@@ -69,65 +70,16 @@ function expectedTemplateSections(kind, requiredSections) {
 }
 
 export function parseKnowledgeDocument(content, filePath = '<document>') {
-  const match = content.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
-  if (!match) {
+  const {hasFrontmatter, frontmatter, problems} = parseKnowledgeFrontmatter(
+    content,
+    filePath,
+  );
+  if (!hasFrontmatter) {
     return {
       frontmatter: new Map(),
       sections: [],
       problems: [`${filePath}: missing frontmatter.`],
     };
-  }
-
-  function parseScalar(raw) {
-    let value = raw.trim();
-    if (value === 'null' || value === '~') return null;
-    if (/^\[.*\]$/.test(value)) {
-      const inner = value.slice(1, -1).trim();
-      return inner
-        ? inner
-            .split(',')
-            .map(item => item.trim())
-            .filter(Boolean)
-            .map(item => item.replace(/^['"]|['"]$/g, ''))
-        : [];
-    }
-    if (/^[0-9]+$/.test(value)) return Number(value);
-    return value.replace(/^['"]|['"]$/g, '');
-  }
-
-  const frontmatter = new Map();
-  const problems = [];
-  const lines = match[1].split(/\r?\n/);
-  for (let index = 0; index < lines.length; index += 1) {
-    const line = lines[index];
-    if (
-      /^\s/.test(line) ||
-      line.trim() === '' ||
-      line.trimStart().startsWith('#')
-    )
-      continue;
-    const field = line.match(/^([a-z][a-z0-9_]*):\s*(.*)$/);
-    if (!field) continue;
-    let raw = field[2].trim();
-    if (raw === '') {
-      const block = [];
-      while (index + 1 < lines.length && /^\s/.test(lines[index + 1])) {
-        block.push(lines[index + 1].trim());
-        index += 1;
-      }
-      if (block.length === 1 && /^\[.*\]$/.test(block[0])) {
-        raw = block[0];
-      } else if (block[0] === '[' && block.at(-1) === ']') {
-        raw = `[${block.slice(1, -1).join('')}]`;
-      } else if (block.every(item => item.startsWith('- '))) {
-        raw = `[${block.map(item => item.slice(2)).join(',')}]`;
-      }
-    }
-    if (frontmatter.has(field[1])) {
-      problems.push(`${filePath}: duplicate frontmatter field ${field[1]}.`);
-      continue;
-    }
-    frontmatter.set(field[1], parseScalar(raw));
   }
 
   try {
@@ -2302,6 +2254,114 @@ export function composeKnowledgeSchemas(rawSchemas) {
   return {schemas: composed, latestKindVersions};
 }
 
+// A claim-scoped reference names a record and one of its numbered claims:
+// `spec:AST-108/FR4`. The suffix is read only when it has the claim-id
+// grammar and the whole entry is not itself a record id, such as
+// `module:Chart/A11y`.
+const CLAIM_REFERENCE = /^(.+)\/([A-Z][A-Z0-9]*-?[0-9]+[a-z]?)$/;
+
+// The frontmatter fields whose entries may name a claim of another record.
+const CLAIM_REFERENCE_FIELDS = [
+  'system_specs',
+  'architecture',
+  'families',
+  'design_specs',
+  'references',
+  'deciding_specs',
+  'affects_architecture',
+  'affects_families',
+];
+
+/**
+ * Every claim a record defines. A component or module record defines its
+ * claims as rows of a table whose first column is `ID`, such as its
+ * behavioral contract; a verification map's `Contract` column only repeats
+ * them.
+ */
+function definedClaims(content) {
+  const claims = new Set(extractKnowledgeClaims(content).keys());
+  let inIdTable = false;
+  for (const line of content.split(/\r?\n/)) {
+    if (!line.startsWith('|')) {
+      inIdTable = false;
+      continue;
+    }
+    if (/^\|\s*ID\s*\|/.test(line)) {
+      inIdTable = true;
+      continue;
+    }
+    const row = /^\|\s*([A-Z][A-Z0-9]*-?[0-9]+[a-z]?)\s*\|/.exec(line);
+    if (inIdTable && row) claims.add(row[1]);
+  }
+  return claims;
+}
+
+/** The record id a reference names, and the claim id it names, if any. */
+function splitClaimReference(reference, ids) {
+  const match = ids.has(reference)
+    ? null
+    : CLAIM_REFERENCE.exec(String(reference));
+  return match
+    ? {recordId: match[1], claimId: match[2]}
+    : {recordId: String(reference), claimId: null};
+}
+
+/**
+ * Every claim-scoped reference in a current record names a numbered claim
+ * that its target record defines, at the same tree. A reference with no claim
+ * id is left to the checks that resolve record ids.
+ */
+export function validateClaimReferences(root, records, ids, schema) {
+  const problems = [];
+  const claimsById = new Map();
+  const claimsOf = recordId => {
+    if (!claimsById.has(recordId)) {
+      const target = ids.get(recordId);
+      claimsById.set(
+        recordId,
+        target
+          ? definedClaims(
+              fs.readFileSync(path.join(root, target.filePath), 'utf8'),
+            )
+          : null,
+      );
+    }
+    return claimsById.get(recordId);
+  };
+  for (const {filePath, document} of records) {
+    if (document.frontmatter.get('authority') !== 'current') continue;
+    const kindSchema = schema.kinds[document.frontmatter.get('kind')];
+    const resolvedElsewhere = new Set(kindSchema?.referenceFields ?? []);
+    for (const field of CLAIM_REFERENCE_FIELDS) {
+      const value = document.frontmatter.get(field);
+      // `pnpm specs:for` reads a single bare entry as a one-entry list.
+      const references = Array.isArray(value)
+        ? value
+        : typeof value === 'string' && value !== ''
+          ? [value]
+          : [];
+      for (const reference of references) {
+        const {recordId, claimId} = splitClaimReference(reference, ids);
+        if (claimId == null) continue;
+        const claims = claimsOf(recordId);
+        if (claims == null) {
+          // The record-id check reports these fields' unknown targets.
+          if (!resolvedElsewhere.has(field)) {
+            problems.push(
+              `${filePath}: ${field} reference ${reference} does not resolve.`,
+            );
+          }
+        } else if (!claims.has(claimId)) {
+          problems.push(
+            `${filePath}: ${field} reference ${reference} names claim ${claimId}, which ${recordId} does not define.`,
+          );
+        }
+      }
+    }
+  }
+  return problems;
+}
+
 export async function validateKnowledgeRoot(root = DEFAULT_ROOT) {
   const schemaDirectory = path.join(root, 'docs/schemas/knowledge');
   const rawSchemas = new Map(
@@ -2345,6 +2405,8 @@ export async function validateKnowledgeRoot(root = DEFAULT_ROOT) {
   ];
   const ids = new Map();
   const records = [];
+  // Every record, platform records too, for the claim-reference check.
+  const claimSources = [];
   const delegations = [];
   const repositoryFiles = repositoryFileList(root);
 
@@ -2533,6 +2595,7 @@ export async function validateKnowledgeRoot(root = DEFAULT_ROOT) {
       }
     }
     if (!platform) records.push({filePath, absolutePath, document});
+    claimSources.push({filePath, document});
   }
 
   problems.push(
@@ -2575,7 +2638,7 @@ export async function validateKnowledgeRoot(root = DEFAULT_ROOT) {
       const references = document.frontmatter.get(field);
       if (!Array.isArray(references)) continue;
       for (const reference of references) {
-        const targetId = reference.replace(/\/DEC-[0-9]+$/, '');
+        const targetId = splitClaimReference(reference, ids).recordId;
         const target = ids.get(targetId);
         if (!target) {
           problems.push(
@@ -2589,6 +2652,8 @@ export async function validateKnowledgeRoot(root = DEFAULT_ROOT) {
       }
     }
   }
+
+  problems.push(...validateClaimReferences(root, claimSources, ids, schema));
 
   if (repositoryFiles) {
     const {loadKnowledgeIndex, findUnreachedRecords} =
@@ -2686,7 +2751,11 @@ async function main() {
 
 // Not a top-level await: validation imports scripts/specs-for-file.mjs, which
 // imports this module back, and that import must find it fully evaluated.
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (
+  process.argv[1] &&
+  fs.existsSync(process.argv[1]) &&
+  fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
+) {
   main().catch(error => {
     console.error(error);
     process.exit(1);
