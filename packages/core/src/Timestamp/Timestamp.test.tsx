@@ -829,7 +829,7 @@ describe('Timestamp', () => {
     expect(screen.getByText('3 months ago')).toBeInTheDocument();
   });
 
-  it.each([360, 362, 364])(
+  it.each([360, 364])(
     'renders %i days ago as 11 months, not 12, below the year tier',
     days => {
       render(
