@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **Scroll edge fades follow the offset on the UI thread: `DropdownMenu` rows, the capped `Popover` body and the
+  `TopNav` item strip.** Each fade's opacity is derived natively from the scroll offset, so the fades render nothing and
+  run no JavaScript while the content scrolls. The fades look as before at rest; near the end (or the start, for the
+  strip's start fade) each now thins over its own size instead of popping off. Right to left, the strip's fades sit at
+  the same edges as before on iOS and Android (checked on an iOS Simulator with React Native's default and C++
+  Animated backends, and on an Android emulator). `BottomSheet` no
+  longer sets state from its content's scroll events: with the native drag view the content's scroll view has no
+  JavaScript scroll handler, and the drawn (test-only) drag sets its content-at-top flag when a scroll ends. No app change is needed.
 - **`ChatMessageList`: a focus scroll that leaves an older row short of the end stops following, so a re-measure no
   longer hides that row.** A focus scroll that brought an older row into view near the end left the list counted at the
   latest (within its 24-point distance), so the list's next pin took the row back under the header, and the next focus

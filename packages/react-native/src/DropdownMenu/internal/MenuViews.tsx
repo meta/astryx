@@ -17,10 +17,17 @@
  *   TalkBack land is not measured.
  */
 import React from 'react';
-import {ScrollView, StyleSheet, Text as RNText, View} from 'react-native';
+import {
+  Animated,
+  ScrollView,
+  StyleSheet,
+  Text as RNText,
+  View,
+} from 'react-native';
 import type {ColorValue} from 'react-native';
 import type {HostInstance} from 'react-native';
 import {useAccessibilityFocus} from '../../internal/a11y';
+import {useScrollEndFade} from '../../internal/motion/motion';
 import {formatMessage, useStrings} from '../../i18n/strings';
 import {textRamp} from '../../theme/typography';
 import type {MenuRowDensity} from '../DropdownMenuItem.styles';
@@ -350,6 +357,8 @@ export function snapRowsCap(
 /** The fade's bands over the bottom rows (alpha of the surface fill, top to bottom) and each band's height. */
 const FADE_BANDS = [0.2, 0.45, 0.7, 0.9] as const;
 const FADE_BAND_HEIGHT = 6;
+/** The fade thins to clear over its own height as the rows reach their end (internal/motion/scrollEndFade). */
+const FADE_HEIGHT = FADE_BANDS.length * FADE_BAND_HEIGHT;
 
 /**
  * The anchored rows' scroll view, as tall as its rows up to `maxHeight`. On the iOS simulator a ScrollView with only a
@@ -358,8 +367,9 @@ const FADE_BAND_HEIGHT = 6;
  * has measured itself, so the first, capped layout is not seen). When the rows are taller than `maxHeight` (the largest
  * text sizes, a long menu) the panel scrolls, and its scroll indicator flashes once the overflow is known (as a UIKit
  * scroll view shows it can scroll), so the rows below the fold read as reachable rather than missing; the indicator
- * stays on while it scrolls, and at rest the bottom edge fades into the surface fill until the rows are scrolled to their
- * end. `onHeight` reports its height (the menu sizes the rows' room from it).
+ * stays on while it scrolls, and the bottom edge fades into the surface fill while rows remain below, thinning natively
+ * over the fade's own height as the rows reach their end (no JavaScript or render while scrolling). `onHeight` reports
+ * its height (the menu sizes the rows' room from it).
  */
 function HuggingScroll({
   testID,
@@ -376,7 +386,6 @@ function HuggingScroll({
 }): React.JSX.Element {
   const s = useDropdownMenuStyles();
   const [contentHeight, setContentHeight] = React.useState<number | null>(null);
-  const [atEnd, setAtEnd] = React.useState(false);
   // The rows' frames (reported by each row under its id): when the rows overflow, the view ends part-way through a row.
   const [rowFrames, setRowFrames] = React.useState<
     ReadonlyMap<number, {readonly y: number; readonly height: number}>
@@ -439,15 +448,25 @@ function HuggingScroll({
     }
   }, [height, reports]);
   // The static cue at rest: while rows remain below the fold, the bottom edge fades into the surface fill (the flash
-  // alone is over before a person looks). Only for a fill the fade can thin (a token hex), and gone at the end.
+  // alone is over before a person looks). Only for a fill the fade can thin (a token hex). Its opacity follows the
+  // offset natively: full while rows remain below, clear at the end.
   const canFade =
     typeof fadeColor === 'string' &&
     translucentFill(fadeColor, 0.5) !== fadeColor;
-  const fades = overflows && !atEnd && canFade;
+  const fades = overflows && canFade;
+  const endFade = useScrollEndFade(
+    contentHeight !== null && height !== null ? contentHeight - height : 0,
+    FADE_HEIGHT,
+    scroll,
+  );
+  const fadeStyle = React.useMemo(
+    () => [hugging.fade, endFade.style],
+    [endFade.style],
+  );
   return (
     <View>
       <ScrollView
-        ref={scroll}
+        ref={endFade.ref}
         {...KEYBOARD_PERSIST_TAPS}
         scrollEnabled={overflows || contentHeight === null}
         showsVerticalScrollIndicator
@@ -460,15 +479,7 @@ function HuggingScroll({
         ]}
         contentContainerStyle={s.rowsContent}
         bounces={false}
-        scrollEventThrottle={32}
-        onScroll={event => {
-          const {contentOffset, layoutMeasurement, contentSize} =
-            event.nativeEvent;
-          const end =
-            contentOffset.y + layoutMeasurement.height >=
-            contentSize.height - 1;
-          setAtEnd(previous => (previous === end ? previous : end));
-        }}
+        scrollEventThrottle={endFade.scrollEventThrottle}
         onContentSizeChange={(_width, next) =>
           setContentHeight(previous => (previous === next ? previous : next))
         }>
@@ -477,11 +488,11 @@ function HuggingScroll({
         </MenuRowLayoutContext.Provider>
       </ScrollView>
       {fades ? (
-        <View
+        <Animated.View
           pointerEvents="none"
           accessible={false}
           importantForAccessibility="no-hide-descendants"
-          style={hugging.fade}
+          style={fadeStyle}
           {...(testID !== undefined ? {testID: `${testID}-fade`} : null)}>
           {FADE_BANDS.map(alpha => (
             <View
@@ -492,7 +503,7 @@ function HuggingScroll({
               }}
             />
           ))}
-        </View>
+        </Animated.View>
       ) : null}
     </View>
   );
