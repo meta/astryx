@@ -309,7 +309,7 @@ export function isTopmostLayer(token: object): boolean {
  * The container of the top-most present modal layer of `doc`: a `<dialog>` the
  * browser shows as modal (`:modal`), which makes the page behind it inert. Null
  * when none is open there. `useHotkeys` reads it so page shortcuts stand down
- * only under a modal layer, never under a menu or popover.
+ * only under a modal layer, never under an anchored menu or popover.
  */
 export function topModalLayerContainer(doc: Document | null): Element | null {
   let top: DocumentEntry | null = null;

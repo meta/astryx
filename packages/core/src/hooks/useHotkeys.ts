@@ -19,7 +19,8 @@ import {use, useEffect, useRef} from 'react';
 import {topModalLayerContainer} from '../Layer/layerStack';
 import {isApplePlatform} from '../utils/isApplePlatform';
 import {isImeKeyEvent} from '../utils/ime';
-import {ModalAnnounceContext} from './useAnnounce';
+import {isDialogShown} from '../utils/nodeType';
+import {ModalAnnounceContext, type ModalAnnounceScope} from './useAnnounce';
 
 /**
  * A single keyboard shortcut registration.
@@ -130,6 +131,27 @@ function isTypingTarget(target: EventTarget | null): boolean {
 }
 
 /**
+ * Whether `modal` holds the caller. A scrimless Drawer or BottomSheet is shown
+ * but not modal, so the walk goes on to the layers that hold it. A closed
+ * layer's content holds no live shortcut.
+ */
+function isInsideModal(
+  scope: ModalAnnounceScope | null,
+  modal: Element,
+): boolean {
+  for (let s = scope; s != null; s = s.parent) {
+    const dialog = s.dialogRef.current;
+    if (dialog === modal) {
+      return true;
+    }
+    if (dialog == null || !isDialogShown(dialog)) {
+      return false;
+    }
+  }
+  return false;
+}
+
+/**
  * Whether a keydown event matches a '+'-separated combo string.
  */
 function matchesCombo(
@@ -199,9 +221,10 @@ function matchesCombo(
  * re-subscribing. First matching hotkey wins per event.
  *
  * While a modal layer is open (a `<dialog>` shown with `showModal()`, such as
- * Dialog, a scrim Drawer or BottomSheet, Lightbox or MobileNav), only the
- * shortcuts registered inside the topmost one fire. Menus, popovers, tooltips
- * and other non-modal layers leave page shortcuts working.
+ * Dialog, a scrim Drawer or BottomSheet, Lightbox, MobileNav, or a menu or
+ * popover shown as a bottom sheet), only the shortcuts registered inside the
+ * topmost one fire. Anchored menus and popovers, tooltips and other non-modal
+ * layers leave page shortcuts working.
  *
  * Accessibility (WCAG 2.1.4 — Character Key Shortcuts): a shortcut whose
  * combo is a single unmodified character (letter, digit, punctuation or
@@ -250,7 +273,7 @@ export function useHotkeys(hotkeys: Hotkey[]): void {
       // Under a modal layer, only that layer's own shortcuts fire.
       const target = event.target as Node | null;
       const modal = topModalLayerContainer(target?.ownerDocument ?? document);
-      if (modal != null && modal !== modalScopeRef.current?.dialogRef.current) {
+      if (modal != null && !isInsideModal(modalScopeRef.current, modal)) {
         return;
       }
       const isTyping = isTypingTarget(event.target);

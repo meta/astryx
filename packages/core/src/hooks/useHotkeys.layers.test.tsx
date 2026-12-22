@@ -10,6 +10,7 @@
 import {fireEvent, render, screen} from '@testing-library/react';
 import {useState, type ReactNode} from 'react';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import {BottomSheet} from '../BottomSheet';
 import {Dialog} from '../Dialog';
 import {DropdownMenu} from '../DropdownMenu';
 import {Popover} from '../Popover';
@@ -141,6 +142,53 @@ describe('useHotkeys with open layers (family:overlay-dismissal FR12)', () => {
     expect([page, outer, inner].map(fn => fn.mock.calls.length)).toEqual([
       0, 1, 1,
     ]);
+  });
+
+  it('runs a shortcut inside a scrimless sheet that sits in a Dialog', () => {
+    const onPress = vi.fn();
+    render(
+      <Dialog aria-label="Edit" isOpen onOpenChange={() => {}}>
+        <BottomSheet
+          label="Notes"
+          isOpen
+          onOpenChange={() => {}}
+          hasScrim={false}>
+          <Keys keys="mod+k" onPress={onPress}>
+            <button type="button">Note</button>
+          </Keys>
+        </BottomSheet>
+      </Dialog>,
+    );
+    pressModK();
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
+  it('holds a page shortcut under bottom-sheet menus and popovers, whose own shortcuts run', async () => {
+    const [page, inSheet] = [vi.fn(), vi.fn()];
+    render(
+      <Keys keys="mod+k" onPress={page}>
+        <DropdownMenu
+          button={{label: 'Actions'}}
+          presentation="bottom-sheet"
+          items={[{label: 'Rename'}]}
+        />
+        <Popover
+          presentation="bottom-sheet"
+          label="Notes"
+          content={<Keys keys="mod+k" onPress={inSheet} />}>
+          <button type="button">Notes</button>
+        </Popover>
+      </Keys>,
+    );
+    fireEvent.click(screen.getByRole('button', {name: 'Actions'}));
+    await screen.findByRole('dialog');
+    pressModK();
+    expect([page, inSheet].map(fn => fn.mock.calls.length)).toEqual([0, 0]);
+    fireEvent.keyDown(document.activeElement ?? document.body, {key: 'Escape'});
+    fireEvent.click(screen.getByRole('button', {name: 'Notes'}));
+    await screen.findByRole('dialog', {name: 'Notes'});
+    pressModK();
+    expect([page, inSheet].map(fn => fn.mock.calls.length)).toEqual([0, 1]);
   });
 
   it('gives Escape to the Dialog, not to a page escape shortcut', () => {
