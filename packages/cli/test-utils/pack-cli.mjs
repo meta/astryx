@@ -5,7 +5,8 @@
  * of it.
  * @input packages/cli as it is on disk.
  * @output `packCli(dir)`: the path of the `.tgz` that `npm pack` writes to
- *   `dir`, holding what `prepack` writes (`PREPACK_FILES`).
+ *   `dir`, holding the code without its comments and what `prepack` writes
+ *   (`PREPACK_FILES`).
  * @position Used by vitest.global-setup.node.mjs, which packs once for a
  *   whole node-project run, and by global-local-fixtures.mjs when no run
  *   provided a tarball.
@@ -24,8 +25,9 @@ const CLI_DIR = fileURLToPath(new URL('..', import.meta.url));
 const REPO_DIR = path.resolve(CLI_DIR, '..', '..');
 
 /**
- * The files `prepack` writes into the published package, each with the
- * script that writes it and the script's arguments.
+ * The stores `prepack` writes into the published package, each with the
+ * script that writes it and the script's arguments. (`prepack` also takes the
+ * comments out of the shipped code first.)
  * @type {{file: string, script: string, args?: string[]}[]}
  */
 export const PREPACK_FILES = [
@@ -164,6 +166,9 @@ export function packCli(dir) {
       recursive: true,
       filter: source =>
         path.resolve(source) !== path.resolve(ownModules) &&
+        // Originals a stopped pack left behind belong to the checkout.
+        path.resolve(source) !== path.join(CLI_DIR, '.shipped-comments') &&
+        path.resolve(source) !== path.join(CLI_DIR, '.shipped-comments-kept') &&
         !PREPACK_FILES.some(
           ({file}) => path.resolve(source) === path.join(CLI_DIR, file),
         ),
@@ -185,6 +190,14 @@ export function packCli(dir) {
       path.join(REPO_DIR, 'packages', 'core'),
       path.join(stage, 'packages', 'core'),
     );
+    // As at `prepack`, the shipped code loses its comments before any
+    // generator records the files the package publishes.
+    const stripped = spawnSync(
+      process.execPath,
+      ['scripts/strip-shipped-comments.mjs'],
+      {cwd: copy, encoding: 'utf8'},
+    );
+    if (stripped.status !== 0) throw new Error(stripped.stderr);
     // The generators run in their prepack order's stages, each stage's
     // scripts side by side: the stores, then the ones that read them, then
     // search's catalog, which reads them all, then the build id, which hashes
