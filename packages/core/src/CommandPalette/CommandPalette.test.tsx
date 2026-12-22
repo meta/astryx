@@ -7,7 +7,7 @@
  * @position Testing; validates CommandPalette.tsx implementation
  */
 
-import {describe, it, expect, vi, beforeEach} from 'vitest';
+import {describe, it, expect, vi, beforeEach, afterEach} from 'vitest';
 import {render, screen, waitFor, fireEvent, act} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {Component, useState, type ReactNode} from 'react';
@@ -1591,5 +1591,90 @@ describe('CommandPalette focus region (Dialog DEC-2)', () => {
     );
     await bootstrapSettled();
     expectTabWrapsInside(document.querySelector('dialog') as HTMLElement);
+  });
+});
+
+// iOS VoiceOver ignores aria-activedescendant, so on iOS each keyboard move
+// also names the active command politely, in the palette dialog's own live
+// region (the region an announcement inside a modal dialog takes).
+describe('CommandPalette active option announcement on iOS', () => {
+  beforeEach(() => {
+    vi.stubGlobal('CSS', {
+      ...globalThis.CSS,
+      supports: (query: string) => query === '(-webkit-touch-callout: none)',
+    });
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  function politeRegion(): HTMLElement | null {
+    return document.querySelector(
+      'dialog > [data-astryx-modal-live-region="polite"]',
+    );
+  }
+
+  function pagePoliteRegion(): HTMLElement | null {
+    return document.querySelector('[data-astryx-live-region="polite"]');
+  }
+
+  it('has its polite live region in the dialog before the first move', async () => {
+    render(
+      <CommandPalette
+        isOpen={true}
+        onOpenChange={() => {}}
+        searchSource={simpleSource}
+      />,
+    );
+    await waitFor(() =>
+      expect(screen.getByText('Settings')).toBeInTheDocument(),
+    );
+    // VoiceOver can miss text written into a live region it has not seen
+    // yet, so the region is in the dialog before any move writes to it.
+    expect(politeRegion()).not.toBeNull();
+    expect(politeRegion()?.textContent).toBe('');
+  });
+
+  it('names the command and its position on each arrow move', async () => {
+    render(
+      <CommandPalette
+        isOpen={true}
+        onOpenChange={() => {}}
+        searchSource={simpleSource}
+      />,
+    );
+    await waitFor(() =>
+      expect(screen.getByText('Settings')).toBeInTheDocument(),
+    );
+    const input = screen.getByRole('combobox');
+    fireEvent.keyDown(input, {key: 'ArrowDown'});
+    fireEvent.keyDown(input, {key: 'ArrowDown'});
+    // A modal dialog takes the words in its own region; jsdom reports no
+    // `:modal`, so they reach the page's polite region here.
+    await waitFor(() =>
+      expect(
+        [politeRegion(), pagePoliteRegion()]
+          .map(region => region?.textContent ?? '')
+          .join(' '),
+      ).toMatch(/Settings, 2 of \d+/),
+    );
+  });
+
+  it('says nothing for a move outside iOS', async () => {
+    vi.stubGlobal('CSS', {...globalThis.CSS, supports: () => false});
+    render(
+      <CommandPalette
+        isOpen={true}
+        onOpenChange={() => {}}
+        searchSource={simpleSource}
+      />,
+    );
+    await waitFor(() =>
+      expect(screen.getByText('Settings')).toBeInTheDocument(),
+    );
+    fireEvent.keyDown(screen.getByRole('combobox'), {key: 'ArrowDown'});
+    await new Promise(resolve => setTimeout(resolve, 50));
+    expect(politeRegion()?.textContent ?? '').toBe('');
+    expect(pagePoliteRegion()?.textContent ?? '').not.toMatch(/of \d+/);
   });
 });
