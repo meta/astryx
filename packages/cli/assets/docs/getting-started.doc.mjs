@@ -54,7 +54,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: "Then run `{@command init}` to install the AI agent cheat sheet (AGENTS.md/CLAUDE.md). It's non-interactive; no prompts; so it's safe for AI agents, CI, and scripts. Add `--all` for pointers to the theme and page-building workflows.",
+          text: "Then run `{@command init}` to install the AI agent cheat sheet: AGENTS.md, plus a GEMINI.md import of it, and the same block in CLAUDE.md when the project has one. It's non-interactive; no prompts; so it's safe for AI agents, CI, and scripts. Add `--all` for pointers to the theme and page-building workflows.",
         },
         {
           type: 'code',

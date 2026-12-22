@@ -13,11 +13,12 @@ import {afterEach, describe, expect, it, vi} from 'vitest';
 import {cleanup, render} from '@testing-library/react';
 import type {ComponentType, ReactElement, ReactNode} from 'react';
 import {bundleCoreExport} from '../utils/__tests__/devBundle';
+// Load Markdown's module graph before Vitest starts timing the cases.
+import {Markdown} from './Markdown';
 
 afterEach(() => {
   cleanup();
   vi.unstubAllEnvs();
-  vi.resetModules();
   vi.restoreAllMocks();
 });
 
@@ -27,7 +28,7 @@ const CASES: {
   id: string;
   name: string;
   module: string;
-  load: () => Promise<Loose>;
+  component: Loose;
   element: (C: Loose) => ReactElement;
   message: string;
   productionMessage: string;
@@ -36,7 +37,7 @@ const CASES: {
     id: 'Markdown',
     name: 'Markdown',
     module: 'Markdown/Markdown',
-    load: async () => (await import('./Markdown')).Markdown as unknown as Loose,
+    component: Markdown as unknown as Loose,
     element: C => <C />,
     message:
       "Markdown: `children` is required: the Markdown source as a string, for example <Markdown>{'# Title'}</Markdown>.",
@@ -64,14 +65,14 @@ function phraseOf(message: string): string {
 }
 
 describe.each(CASES)('$id without its required prop', c => {
-  it('names the prop and the fix', async () => {
-    expect(thrownBy(c.element(await c.load()))).toBe(c.message);
+  it('names the prop and the fix', () => {
+    expect(thrownBy(c.element(c.component))).toBe(c.message);
   });
 
-  it('throws in production as it did before', async () => {
+  it('throws in production as it did before', () => {
+    // Markdown checks NODE_ENV during render.
     vi.stubEnv('NODE_ENV', 'production');
-    vi.resetModules();
-    expect(thrownBy(c.element(await c.load()))).toBe(c.productionMessage);
+    expect(thrownBy(c.element(c.component))).toBe(c.productionMessage);
   });
 
   it('keeps the message in a development bundle only', () => {

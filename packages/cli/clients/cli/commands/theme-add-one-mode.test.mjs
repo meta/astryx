@@ -8,11 +8,15 @@
  * keeps every output exactly as before.
  */
 
-import {afterEach, describe, expect, it} from 'vitest';
+import {afterEach, describe, expect, it, onTestFinished} from 'vitest';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import {runCli} from '../../../test-utils/run-cli.mjs';
+import {
+  makeLinkedFixture,
+  removeLinkedFixture,
+} from '../../../test-utils/linked-fixture.mjs';
 import {spawnSync} from 'node:child_process';
 import {createRequire} from 'node:module';
 import {renderThemeModule} from '../../../foundation/config/theme-state.mjs';
@@ -251,13 +255,14 @@ describe('theme add of a theme with one color mode', () => {
   ])(
     'the printed wiring type-checks with exactOptionalPropertyTypes: %s',
     (_label, modes, keepModes) => {
-      // A folder inside the CLI package, so Core and React types resolve; the
-      // theme is a local stub typed as Theme takes it (no theme package needs
-      // to be built).
-      const dir = fs.mkdtempSync(
-        path.join(import.meta.dirname, '.wiring-tsc-'),
-      );
-      dirs.push(dir);
+      // Keep the fixture outside the CLI's doc scan, but resolve the same
+      // workspace types that the generated source uses.
+      const dir = makeLinkedFixture('.wiring-tsc-', [
+        '@astryxdesign/core',
+        '@types/react',
+        'react',
+      ]);
+      onTestFinished(() => removeLinkedFixture(dir));
       fs.writeFileSync(
         path.join(dir, 'stub-theme.ts'),
         "import type {ComponentProps} from 'react';\nimport type {Theme} from '@astryxdesign/core/theme';\nexport const stubTheme = null as unknown as ComponentProps<typeof Theme>['theme'];\n",

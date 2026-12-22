@@ -122,9 +122,6 @@ describe('Selector bottom-sheet load', () => {
     const chevron = () =>
       document.querySelector('.astryx-selector-indicator-icon');
     expect(chevron()).toHaveAttribute('data-state', 'collapsed');
-    // The box's theming state follows the shown list too.
-    const box = () => trigger.closest('.astryx-selector');
-    expect(box()).not.toHaveAttribute('data-expanded');
     expect(frameModule.requests).toBe(1);
     expect(screen.queryByRole('dialog', {hidden: true})).toBeNull();
 
@@ -142,7 +139,6 @@ describe('Selector bottom-sheet load', () => {
     expect(listbox.contains(document.activeElement)).toBe(true);
     expect(trigger).toHaveAttribute('aria-controls', listbox.id);
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
-    expect(box()).toHaveAttribute('data-expanded', 'expanded');
     expect(chevron()).toHaveAttribute('data-state', 'expanded');
   });
 });

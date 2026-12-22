@@ -1069,7 +1069,50 @@ export const LabSelectableSizes: Story = {
     docs: {
       description: {
         story:
-          'The checkbox/radio control size is derived from the menu item size — a `sm` menu renders the small (18px) control, `md`/`lg` render the standard (22px) control. On coarse-pointer (touch) devices the control swaps to the inline-end of the row.',
+          "Checkbox and radio rows share the action rows' per-size padding. The indicator is the small (20px) control in a `sm` menu and the standard (24px) control in `md` and `lg` menus; it fits within the label line, so mixed menus keep one row height. On coarse-pointer (touch) devices the control swaps to the inline-end of the row.",
+      },
+    },
+  },
+};
+
+export const MixedRowSizes: Story = {
+  render: function MixedRowSizesStory({presentation: _, ...args}: StoryArgs) {
+    const [showArchived, setShowArchived] = useState(true);
+    const [sort, setSort] = useState('newest');
+    return (
+      <div style={{display: 'flex', gap: 24}}>
+        {(['sm', 'md', 'lg'] as const).map(size => (
+          <DropdownMenu
+            key={size}
+            button={{label: `Menu ${size}`, size}}
+            presentation="popover"
+            {...args}>
+            <DropdownMenuItem label="Rename" onClick={() => {}} />
+            <DropdownMenuCheckboxItem
+              label="Show archived"
+              value={showArchived}
+              onChange={setShowArchived}
+            />
+            <DropdownMenuRadioGroup
+              value={sort}
+              onChange={setSort}
+              label="Sort by">
+              <DropdownMenuRadioItem value="newest" label="Newest" />
+              <DropdownMenuRadioItem value="oldest" label="Oldest" />
+            </DropdownMenuRadioGroup>
+            <DropdownMenuSubMenu label="More">
+              <DropdownMenuItem label="Duplicate" onClick={() => {}} />
+            </DropdownMenuSubMenu>
+          </DropdownMenu>
+        ))}
+      </div>
+    );
+  },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Mixed action, checkbox, radio, and sub-menu rows across `sm`, `md`, and `lg` menus share one row height at each menu size.',
       },
     },
   },
@@ -1732,7 +1775,7 @@ export const SubmenuDrillIn: Story = {
     docs: {
       description: {
         story:
-          'On a phone (a coarse pointer, decided when the menu opened) a sub-menu row drills in: its rows replace the menu\'s rows in the same box, led by a "Back to <parent>" row; Back, Escape or ArrowLeft return to the row. `presentation="drill-in"` forces it, `"flyout"` keeps the flyout; the default `"adaptive"` follows the pointer.',
+          'On a phone (a coarse pointer, decided when the menu opened) a sub-menu row drills in: its rows replace the menu\'s rows in the same box, led by a "Back to <parent>" row; Back, Escape or the close arrow (ArrowLeft; ArrowRight in RTL) return to the row. `presentation="drill-in"` forces it, `"flyout"` keeps the flyout; the default `"adaptive"` follows the pointer.',
       },
     },
   },

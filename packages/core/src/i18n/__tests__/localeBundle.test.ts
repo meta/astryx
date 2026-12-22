@@ -4,7 +4,7 @@
  * @file localeBundle.test.ts
  * @input Uses vitest, node:child_process and esbuild over the i18n sources
  * @output A production bundle that reads only the locale, direction or
- *   calendar ships no message resolver and no intl-messageformat; a bundle
+ *   calendar ships no message resolver and no message formatter; a bundle
  *   that translates ships both
  * @position Unit test of packages/core/src/i18n's bundled modules
  *
@@ -57,7 +57,7 @@ function bundle(entry: string): {modules: string[]; packages: string[]} {
 
 describe('an i18n bundle', () => {
   it('reads the locale, direction and calendar without the message resolver', () => {
-    const {modules, packages} = bundle(`
+    const {modules} = bundle(`
       export {useLocale} from './useLocale';
       export {useDirection} from './useDirection';
       export {useCollator} from './useCollator';
@@ -67,16 +67,16 @@ describe('an i18n bundle', () => {
     expect(modules).toContain('InternationalizationContext.ts');
     expect(modules).not.toContain('resolve.ts');
     expect(modules).not.toContain('translatingContext.ts');
-    expect(packages).not.toContain('intl-messageformat');
+    expect(modules).not.toContain('messageFormat.ts');
   });
 
   it('ships the resolver and its English default with a component translator', () => {
-    const {modules, packages} = bundle(`
+    const {modules} = bundle(`
       export {useComponentTranslator} from './useComponentTranslator';
     `);
     expect(modules).toContain('resolve.ts');
     expect(modules).toContain('translatingContext.ts');
-    expect(packages).toContain('intl-messageformat');
+    expect(modules).toContain('messageFormat.ts');
   });
 
   it('ships the resolver and its English default with the public context and translator', () => {
@@ -84,10 +84,10 @@ describe('an i18n bundle', () => {
       `export {InternationalizationContext} from './publicContext';`,
       `export {useTranslator} from './useTranslator';`,
     ]) {
-      const {modules, packages} = bundle(entry);
+      const {modules} = bundle(entry);
       expect(modules).toContain('resolve.ts');
       expect(modules).toContain('translatingContext.ts');
-      expect(packages).toContain('intl-messageformat');
+      expect(modules).toContain('messageFormat.ts');
     }
   });
 });

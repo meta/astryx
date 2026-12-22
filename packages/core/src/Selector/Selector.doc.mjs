@@ -146,7 +146,7 @@ export const docs = {
       {
         className: 'astryx-selector',
         visualProps: ['variant', 'size', 'status'],
-        states: ['disabled', 'readonly', 'expanded'],
+        states: ['disabled', 'readonly'],
       },
       {className: 'astryx-selector-option'},
       {
@@ -223,7 +223,7 @@ export const docs = {
       name: 'searchPlaceholder',
       type: 'string',
       description: 'Placeholder text for the search input.',
-      default: "'Search...'",
+      default: "'Search…'",
     },
     {
       name: 'emptyText',
@@ -243,12 +243,13 @@ export const docs = {
       name: 'placeholder',
       type: 'string',
       description: 'Placeholder text shown when no value is selected.',
-      default: "'Select...'",
+      default: "'Select…'",
     },
     {
       name: 'size',
       type: "'sm' | 'md' | 'lg'",
-      description: 'Size variant for the selector.',
+      description:
+        'Size variant for the selector. Without it, takes the surrounding size (from a SizeProvider, ButtonGroup, Toolbar, or InputGroup), else md.',
       default: "'md'",
     },
     {
@@ -373,7 +374,8 @@ export const docs = {
     {
       name: 'startIcon',
       type: 'ReactNode | IconType',
-      description: 'Icon displayed at the start of the selector trigger; pass a built-in meaning such as \'search\' (see `astryx docs icons`), an icon component, or an icon element.',
+      description:
+        "Icon displayed at the start of the selector trigger; pass a built-in meaning such as 'search' (see `astryx docs icons`), an icon component, or an icon element.",
     },
     {
       name: 'isLoading',
