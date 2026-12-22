@@ -431,6 +431,11 @@ public class AstryxDragSnapView(private val reactContext: ThemedReactContext) : 
   private var velocity = 0.0
   private var restIndex = 0
   private var anchored = false
+  /**
+   * After a dismissal the component runs its exit on the values this view drives: until the next drag or command, a prop
+   * change does not re-anchor the view (that frame would stop the exit).
+   */
+  private var dismissHold = false
   private var downX = 0f
   private var downY = 0f
   private var decided = false
@@ -791,6 +796,11 @@ public class AstryxDragSnapView(private val reactContext: ThemedReactContext) : 
     stop()
     parent?.requestDisallowInterceptTouchEvent(true)
     if (event != null) NativeGestureUtil.notifyNativeGestureStarted(this, event)
+    if (dismissHold) {
+      // The first drag after a dismissal starts from rest (the component has put its values back by then).
+      dismissHold = false
+      position = detent(restIndex)
+    }
     base = detent(restIndex)
     position = band(position)
     // The finger travel counts from touch-down (downX/downY stay): the first step catches up with the finger.
@@ -873,6 +883,7 @@ public class AstryxDragSnapView(private val reactContext: ThemedReactContext) : 
       velocity = 0.0
       dispatchState("idle")
       // The release velocity (dp/ms along the axis) rides along, so the component's exit continues at the finger's speed.
+      dismissHold = true
       host.eventSink?.onDragDismiss(if (axis == 'x') "x" else "y", dismiss, DragRelease.dismissVelocity(vDpPerS))
       return
     }
@@ -898,6 +909,10 @@ public class AstryxDragSnapView(private val reactContext: ThemedReactContext) : 
       nestedDragging = true
       axis = 'y'
       stop()
+      if (dismissHold) {
+        dismissHold = false
+        position = detent(restIndex)
+      }
       base = detent(restIndex)
       raw = position
       travel = 0.0
@@ -956,6 +971,7 @@ public class AstryxDragSnapView(private val reactContext: ThemedReactContext) : 
   // ----- Motion -----
 
   internal fun snapTo(index: Int, animated: Boolean) {
+    dismissHold = false
     if (detents.isEmpty()) return
     velocity = 0.0
     if (!animated) {
@@ -971,6 +987,7 @@ public class AstryxDragSnapView(private val reactContext: ThemedReactContext) : 
   }
 
   internal fun placeAt(at: Double, index: Int) {
+    dismissHold = false
     stop()
     position = at
     restIndex = index.coerceIn(0, max(0, detents.size - 1))
@@ -1038,6 +1055,7 @@ public class AstryxDragSnapView(private val reactContext: ThemedReactContext) : 
     if (detents.isEmpty()) return
     val wanted = restIndexProp.coerceIn(0, detents.size - 1)
     if (dragging || nestedDragging || moving) return
+    if (dismissHold) return
     if (!anchored || wanted != restIndex || abs(position - detent(wanted)) > 0.01) {
       anchored = true
       restIndex = wanted
@@ -1081,6 +1099,7 @@ public class AstryxDragSnapView(private val reactContext: ThemedReactContext) : 
   }
 
   override fun onDetachedFromWindow() {
+    dismissHold = false
     viewTreeObserver.removeOnGlobalFocusChangeListener(focusListener)
     liftDock?.removeImeFrameListener(onDockImeFrame)
     liftDock = null

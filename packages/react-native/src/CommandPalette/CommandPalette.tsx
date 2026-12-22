@@ -410,13 +410,14 @@ function PaletteSheet({
   // Swipe down on the handle strip (B09 BottomSheet's gesture): far or fast enough closes, else the panel settles back.
   // a11y-alternative: the Close button (drawn while a screen reader runs), the escape gesture (ModalHost onEscape) and
   // Android back run the same `close`.
-  // With the platform's drag-and-snap view the strip is that view (a motion drag spec, internal/motion/drag): it follows
-  // the finger and settles back on the UI thread and writes `dragY` natively; a release past the line (or a flick) closes,
-  // and the panel keeps going at the finger's speed. Without the view (the platform layer turned off, a binary without the
-  // controls package) the responder below drags the panel instead.
+  // With the native drag-and-snap view the strip is that view: it moves the panel on the UI thread. A release past the
+  // line, or a flick, closes, and the panel keeps going at the finger's speed. Without the view the responder drags.
   const NativeDrag = useNativeDragSnap();
   const transitions = useMotionTransitions();
   const dragY = useMotionValue(0);
+  // A dismissing drag keeps the view's props until the palette opens again. A prop change re-anchors an idle view, and
+  // that frame would stop the exit spring mid-way.
+  const [isLeaving, setLeaving] = React.useState(false);
   const dragSpec = React.useMemo<MotionDragSpec>(
     () => ({
       axis: 'y',
@@ -432,15 +433,16 @@ function PaletteSheet({
         velocity: COMMAND_PALETTE_SWIPE.dismissVelocity,
         minTravel: 0,
       },
-      isEnabled: isOpen && !isHidden,
+      isEnabled: isLeaving || (isOpen && !isHidden),
       settle: transitions.spring('smooth', {overshootClamping: true}),
     }),
-    [measuredHeight, isOpen, isHidden, transitions],
+    [measuredHeight, isOpen, isHidden, isLeaving, transitions],
   );
   const onNativeDismiss = React.useCallback(
     ({velocity}: DragSnapDismissEvent) => {
-      // The panel keeps going down from where it was let go at the finger's speed while the palette closes (under
-      // Reduce Motion it goes back in place and fades with the palette).
+      // The panel keeps going down at the finger's speed while the palette closes. Under Reduce Motion it goes back in
+      // place and fades with the palette.
+      setLeaving(true);
       animate(
         dragY,
         transitions.reduced ? 0 : panelHeight.current,
@@ -454,6 +456,7 @@ function PaletteSheet({
   React.useLayoutEffect(() => {
     if (isOpen) {
       animate(dragY, 0, JUMP);
+      setLeaving(false);
     }
   }, [isOpen, dragY]);
   const nativeDrag = useMotionDrag(

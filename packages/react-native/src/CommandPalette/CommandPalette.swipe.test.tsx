@@ -122,6 +122,33 @@ describe('CommandPalette sheet swipe on the native drag-and-snap view', () => {
     );
   });
 
+  it('a dismissing drag keeps the view’s props while the panel leaves (no re-anchor stops the exit), and reopening keeps them', () => {
+    const gestures = createRecordingGestures();
+    gestures.state.available = true;
+    let setOpen: (open: boolean) => void = () => undefined;
+    function Toggled(): React.JSX.Element {
+      const [open, set] = React.useState(true);
+      setOpen = set;
+      return (
+        <Palette onOpen={jest.fn((next: boolean) => set(next))} isOpen={open} />
+      );
+    }
+    const tree = renderWithTheme(<Toggled />);
+    mounted.push(tree);
+    const before = drag(tree)!.props;
+    act(() =>
+      drag(tree)!.props.onDismiss({axis: 'y', direction: 1, velocity: 1.1}),
+    );
+    const leaving = drag(tree);
+    if (leaving !== undefined) {
+      expect(leaving.props.isEnabled).toBe(true);
+      expect(leaving.props.index).toBe(before.index);
+      expect(leaving.props.vertical).toEqual(before.vertical);
+    }
+    act(() => setOpen(true));
+    expect(drag(tree)!.props.isEnabled).toBe(true);
+  });
+
   it('a short release settles back natively and closes nothing', () => {
     const {tree, onOpen} = mount('native');
     act(() => drag(tree)!.props.onSnap({index: 0, isChosen: true}));

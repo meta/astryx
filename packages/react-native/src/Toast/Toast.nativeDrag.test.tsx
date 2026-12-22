@@ -232,6 +232,39 @@ describe('Toast on the native drag-and-snap view', () => {
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 
+  it('the auto-hide clock holds for the whole native drag: the cancelled touch does not resume it, the settle does', () => {
+    const {tree, onDismiss} = mount({isAutoHide: true, autoHideDuration: 5000});
+    const face = findByTestID(tree.root, 't');
+    act(() => face.props.onTouchStart({nativeEvent: {touches: [{}]}}));
+    act(() =>
+      drag(tree).props.onDragStateChange({state: 'dragging', axis: 'x'}),
+    );
+    // The view cancels React Native's touch on its first move; the drag goes on for longer than the clock.
+    act(() => face.props.onTouchCancel({nativeEvent: {touches: []}}));
+    act(() => jest.advanceTimersByTime(10000));
+    expect(onDismiss).not.toHaveBeenCalled();
+    act(() => drag(tree).props.onSnap({index: 0, isChosen: true}));
+    act(() => jest.advanceTimersByTime(5100));
+    expect(onDismiss).toHaveBeenCalledWith('auto');
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it('a dismissing native drag never resumes the clock: only the swipe dismisses', () => {
+    const {tree, onDismiss} = mount({isAutoHide: true, autoHideDuration: 5000});
+    const face = findByTestID(tree.root, 't');
+    act(() => face.props.onTouchStart({nativeEvent: {touches: [{}]}}));
+    act(() =>
+      drag(tree).props.onDragStateChange({state: 'dragging', axis: 'x'}),
+    );
+    act(() => face.props.onTouchCancel({nativeEvent: {touches: []}}));
+    act(() =>
+      drag(tree).props.onDismiss({axis: 'x', direction: 1, velocity: 1}),
+    );
+    act(() => jest.advanceTimersByTime(10000));
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+    expect(onDismiss).toHaveBeenCalledWith('manual');
+  });
+
   it('settles back on the theme’s quick spring, clamped (the view’s settle numbers)', () => {
     const {tree} = mount();
     expect(drag(tree).props.metrics.spring).toEqual(

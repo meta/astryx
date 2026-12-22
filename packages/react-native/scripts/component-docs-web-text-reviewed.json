@@ -1855,37 +1855,37 @@
     },
     "Toast": {
       "Add a short undo action in the endContent slot for reversible operations.": {
-        "digest": "6cad144e",
+        "digest": "df481d57",
         "verdict": "native",
         "reason": "endContent.",
         "where": "src/Toast/Toast.tsx:96"
       },
       "Behavior when a toast with matching uniqueID already exists.": {
-        "digest": "4806f955",
+        "digest": "092ba5fc",
         "verdict": "native",
         "reason": "collisionBehavior.",
         "where": "src/Toast/Toast.tsx:98"
       },
       "Callback fired when the toast is dismissed.": {
-        "digest": "0d5122a0",
+        "digest": "fff7b921",
         "verdict": "native",
         "reason": "onDismiss.",
         "where": "src/Toast/Toast.tsx:131"
       },
       "Callback fired when the toast is removed.": {
-        "digest": "84c6e34f",
+        "digest": "643d546e",
         "verdict": "native",
         "reason": "onHide.",
         "where": "src/Toast/Toast.tsx:131"
       },
       "Content rendered at the trailing end (e.g. Undo button, link).": {
-        "digest": "65ade748",
+        "digest": "2b546aa9",
         "verdict": "native",
         "reason": "endContent.",
         "where": "src/Toast/Toast.tsx:96"
       },
       "Defaults to true for info, false for error.": {
-        "digest": "09ec504c",
+        "digest": "668ee645",
         "verdict": "native",
         "reason": "Default by type.",
         "where": "src/Toast/Toast.tsx:154"
@@ -1897,55 +1897,55 @@
         "where": "src/Toast/Toast.contract.ts:55"
       },
       "Don't show form validation errors as toasts.": {
-        "digest": "fdd0a27b",
+        "digest": "edd96112",
         "verdict": "native",
         "reason": "Guidance.",
         "where": "src/Toast/Toast.tsx:154"
       },
       "Don't use a toast for critical errors that block the user.": {
-        "digest": "5d4c139e",
+        "digest": "2eeb5967",
         "verdict": "native",
         "reason": "Guidance.",
         "where": "src/Toast/Toast.tsx:154"
       },
       "Duration in ms before auto-dismiss.": {
-        "digest": "1db48f98",
+        "digest": "a3ce4db9",
         "verdict": "native",
         "reason": "autoHideDuration.",
         "where": "src/Toast/Toast.tsx:95"
       },
       "Error toasts persist until dismissed.": {
-        "digest": "91f4b597",
+        "digest": "61f8a0f6",
         "verdict": "native",
         "reason": "No auto-hide for error by default.",
         "where": "src/Toast/Toast.tsx:154"
       },
       "Keep action labels short.": {
-        "digest": "830d0bc8",
+        "digest": "b6af1229",
         "verdict": "native",
         "reason": "Guidance.",
         "where": "src/Toast/Toast.tsx:96"
       },
       "Keep messages short: only a few words that tell the user what happened, like \"Changes saved\" or \"Message sent\".": {
-        "digest": "8af48f49",
+        "digest": "5348e918",
         "verdict": "native",
         "reason": "Guidance.",
         "where": "src/Toast/Toast.tsx:154"
       },
       "Primary message content.": {
-        "digest": "3690ef16",
+        "digest": "37ca03ff",
         "verdict": "native",
         "reason": "body.",
         "where": "src/Toast/Toast.tsx:92"
       },
       "Set `isAutoHide: false` explicitly when an action or message must remain available.": {
-        "digest": "9b2eaf08",
+        "digest": "d9674969",
         "verdict": "native",
         "reason": "isAutoHide.",
         "where": "src/Toast/Toast.tsx:154"
       },
       "Set isAutoHide to false when the action must remain available.": {
-        "digest": "b4b8d96e",
+        "digest": "4df3aaf7",
         "verdict": "native",
         "reason": "isAutoHide.",
         "where": "src/Toast/Toast.tsx:154"
@@ -1966,19 +1966,19 @@
         "reason": "Swipe motion is this library's own, unverified on a device."
       },
       "Timed content must satisfy WCAG 2.2.1.": {
-        "digest": "7ab0748f",
+        "digest": "5e0dc6ae",
         "verdict": "native",
         "reason": "Guidance.",
         "where": "src/Toast/Toast.tsx:95"
       },
       "Toast shows a brief, non-blocking notification to confirm an action or present temporary information.": {
-        "digest": "6d5acc8b",
+        "digest": "80748ba2",
         "verdict": "native",
         "reason": "A transient card.",
         "where": "src/Toast/Toast.tsx:154"
       },
       "Toast type controlling background color.": {
-        "digest": "89e2401d",
+        "digest": "3d4a9584",
         "verdict": "native",
         "reason": "type.",
         "where": "src/Toast/Toast.tsx:154"
@@ -1989,7 +1989,7 @@
         "reason": "Gutters and swipe direction are this library's own motion, unverified on a device (this doc's differences); the sideways swipe is not mentioned."
       },
       "Unique identifier for deduplication.": {
-        "digest": "ec7120ae",
+        "digest": "6d94a737",
         "verdict": "native",
         "reason": "uniqueID keys the slot.",
         "where": "src/Toast/Toast.tsx:122"
@@ -2001,25 +2001,25 @@
         "where": "src/index.ts:75"
       },
       "Use error type for failures that need attention but not immediate action; it persists until dismissed so the user won't miss it.": {
-        "digest": "d6faf80d",
+        "digest": "281187b4",
         "verdict": "native",
         "reason": "An error toast does not auto-hide by default.",
         "where": "src/Toast/Toast.tsx:154"
       },
       "Use inline field validation so the user can see exactly which field needs fixing.": {
-        "digest": "4c82a8af",
+        "digest": "7fc96dce",
         "verdict": "native",
         "reason": "Guidance.",
         "where": "src/Toast/Toast.tsx:154"
       },
       "Use it for scenarios where the user needs feedback but not a decision, such as saving, deleting, or changing a status.": {
-        "digest": "fb19b6a6",
+        "digest": "49b0c10f",
         "verdict": "native",
         "reason": "Guidance.",
         "where": "src/Toast/Toast.tsx:154"
       },
       "Whether the toast auto-dismisses.": {
-        "digest": "11728a19",
+        "digest": "40d7f7e8",
         "verdict": "native",
         "reason": "isAutoHide.",
         "where": "src/Toast/Toast.tsx:154"

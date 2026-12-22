@@ -238,6 +238,7 @@ export function Toast({
     reduced: a.isReduceMotion,
     fast: a.tokens.motion.fast,
     dismiss,
+    pauseClock,
     resumeClock,
     spring: backSpring,
   });
@@ -246,6 +247,7 @@ export function Toast({
     reduced: a.isReduceMotion,
     fast: a.tokens.motion.fast,
     dismiss,
+    pauseClock,
     resumeClock,
     spring: backSpring,
   };
@@ -421,12 +423,9 @@ export function Toast({
     );
   }, []);
 
-  // Native drag (internal/motion drag spec on the platform's drag-and-snap view): the swipe runs on the UI thread —
-  // sideways either way, or toward the region's edge (axis `either`), released by the same rule (toastLeaves: past
-  // max(0.4 × size, 48 dp) or a flick) — and the view writes the card's motion values (x, y and the travel toward the
-  // line) natively; a release short of the line settles back natively on the theme's `quick` spring, one past it runs the
-  // exit below, which continues at the finger's speed. Without the view (the platform layer turned off, a binary without
-  // the controls package, Jest's default host) the drawn responder swipe above runs instead.
+  // The native view runs the swipe on the UI thread and writes the card's x, y and travel. It releases by the same
+  // rule as the responder swipe (toastLeaves). A short release settles back on the theme's quick spring. A release past
+  // the line runs the exit below, at the finger's speed. Without the view, the responder swipe above runs.
   const NativeDrag = useNativeDragSnap();
   const transitions = useMotionTransitions();
   const dragX = useMotionValue(0);
@@ -500,14 +499,34 @@ export function Toast({
     },
     [transitions, dragX, dragY, dragTravel, dragLeaving],
   );
-  const onNativeSnap = React.useCallback(
-    () => swipeLive.current.resumeClock(),
-    [],
+  // The auto-hide clock holds for the whole native drag: the view cancels the card's touch on its first move, so the
+  // touch end must not resume it. It resumes when a short release settles back, and never after a dismissal.
+  const nativeDragging = React.useRef(false);
+  const onNativeState = React.useCallback(({state}: {state: string}) => {
+    if (state === 'dragging') {
+      nativeDragging.current = true;
+      swipeLive.current.pauseClock();
+    }
+  }, []);
+  const onNativeSnap = React.useCallback(() => {
+    nativeDragging.current = false;
+    swipeLive.current.resumeClock();
+  }, []);
+  const onNativeDismiss = React.useCallback(
+    (event: DragSnapDismissEvent) => {
+      nativeDragging.current = false;
+      nativeExit(event);
+    },
+    [nativeExit],
   );
   const drag = useMotionDrag(
     dragSpec,
     {x: dragX, y: dragY, progress: dragTravel},
-    {onSnap: onNativeSnap, onDismiss: nativeExit},
+    {
+      onStateChange: onNativeState,
+      onSnap: onNativeSnap,
+      onDismiss: onNativeDismiss,
+    },
   );
   const present = useDerivedMotion(
     () => motionFromAnimated(progress),
@@ -616,11 +635,15 @@ export function Toast({
             gestureOwner.touchProps.onTouchStart(event);
           }}
           onTouchEnd={event => {
-            resumeClock();
+            if (!nativeDragging.current) {
+              resumeClock();
+            }
             gestureOwner.touchProps.onTouchEnd(event);
           }}
           onTouchCancel={event => {
-            resumeClock();
+            if (!nativeDragging.current) {
+              resumeClock();
+            }
             gestureOwner.touchProps.onTouchCancel(event);
           }}
           style={[

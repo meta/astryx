@@ -306,6 +306,9 @@ typedef struct {
   NSInteger _goalIndex;
   BOOL _goalChosen;
   BOOL _interrupted;
+  /** After a dismissal the component runs its exit on the values this view drives: until the next drag or command, a
+   * prop change does not re-anchor the view (that frame would stop the exit). */
+  BOOL _dismissHold;
 }
 
 + (ComponentDescriptorProvider)componentDescriptorProvider
@@ -401,6 +404,7 @@ typedef struct {
   [super finalizeUpdates:updateMask];
   // Rest on `restIndex` (anchored without motion) while idle, and follow detents that moved.
   if (_dragDriver != nil || _moving) return;
+  if (_dismissHold) return;
   NSInteger wanted = MAX(0, MIN((NSInteger)_detents.size() - 1, _restIndexProp));
   if (!_anchored || wanted != _restIndex || fabs(_position - [self detent:wanted]) > 0.01) {
     _anchored = YES;
@@ -977,6 +981,11 @@ typedef struct {
       [self cancelLargeContentViewers];
       [self stop];
       _interrupted = NO;
+      if (_dismissHold) {
+        // The first drag after a dismissal starts from rest (the component has put its values back by then).
+        _dismissHold = NO;
+        _position = [self detent:_restIndex];
+      }
       _base = [self detent:_restIndex];
       _position = [self band:_position];
       _raw = _position;
@@ -1129,6 +1138,7 @@ typedef struct {
     _velocity = 0;
     [self emitState:@"idle"];
     // The release velocity (pt/ms along the axis) rides along, so the component's exit continues at the finger's speed.
+    _dismissHold = YES;
     if (emitter) emitter->onDragDismiss(AstryxDragSnapEventEmitter::OnDragDismiss{.axis = _axisX ? "x" : "y", .direction = (int)dismiss, .velocity = AstryxDragDismissVelocity(vPtPerS)});
     return;
   }
@@ -1141,6 +1151,7 @@ typedef struct {
 
 - (void)snapTo:(NSInteger)index animated:(BOOL)animated
 {
+  _dismissHold = NO;
   if (_detents.empty()) return;
   _velocity = 0;
   NSInteger to = MAX(0, MIN((NSInteger)_detents.size() - 1, index));
@@ -1158,6 +1169,7 @@ typedef struct {
 
 - (void)placeAt:(double)position index:(NSInteger)index
 {
+  _dismissHold = NO;
   [self stop];
   _position = position;
   _restIndex = MAX(0, MIN((NSInteger)_detents.size() - 1, index));
@@ -1255,6 +1267,7 @@ typedef struct {
   }
   if (self.window == nil) {
     _interrupted = NO;
+    _dismissHold = NO;
     [self unpin];
     // A detached view holds nothing on a list that may outlive it (its pan's target is re-taken on the next touch).
     [_contentPan removeTarget:self action:@selector(onPan:)];
