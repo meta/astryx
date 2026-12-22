@@ -1030,6 +1030,48 @@ describe('Comments threads', () => {
     expect(onDelete).toHaveBeenCalledWith('root-1');
   });
 
+  it('moves focus to the next thread after a delete with no list around the threads', async () => {
+    const second: CommentThreadData = {
+      id: 'root-2',
+      author: VIEWER,
+      body: 'A second thread',
+      createdAt: '2026-09-30T20:00:00Z',
+    };
+    function Host() {
+      const [threads, setThreads] = useState<readonly CommentThreadData[]>([
+        {...COMMENTS[0], replies: []},
+        second,
+      ]);
+      return (
+        <CommentsProvider
+          currentUser={VIEWER}
+          onDelete={async id => {
+            setThreads(current => current.filter(thread => thread.id !== id));
+          }}>
+          {threads.map(thread => (
+            <CommentThread key={thread.id} comment={thread} />
+          ))}
+        </CommentsProvider>
+      );
+    }
+    render(<Host />);
+    await click(
+      screen.getAllByRole('button', {
+        name: "Actions for Avery Kim's comment",
+      })[0],
+    );
+    await flush();
+    await click(menuItem('Delete'));
+    const dialog = document.querySelector('dialog[open]');
+    if (!(dialog instanceof HTMLDialogElement)) {
+      throw new Error('Delete confirmation not found');
+    }
+    await click(within(dialog).getByRole('button', {name: 'Delete'}));
+    await flush();
+    await flush();
+    expect(document.activeElement?.id).toBe('comment-root-2');
+  });
+
   it('keeps the timeline when its children render nothing', () => {
     render(
       <Sized>

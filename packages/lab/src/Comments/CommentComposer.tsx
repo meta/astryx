@@ -48,7 +48,7 @@ import {HStack, StackItem, VStack} from '@astryxdesign/core/Layout';
 import {Text} from '@astryxdesign/core/Text';
 import {createStaticSource} from '@astryxdesign/core/Typeahead';
 import {radiusVars, spacingVars} from '@astryxdesign/core/theme/tokens.stylex';
-import {mergeProps, themeProps} from '@astryxdesign/core/utils';
+import {mergeProps, themeProps, warnOnce} from '@astryxdesign/core/utils';
 import {useTranslator} from '@astryxdesign/core/i18n';
 import {agentToken} from './CommentMarkdown';
 import {
@@ -61,6 +61,7 @@ import {
   QuotedPassage,
 } from './CommentParts';
 import {useOptionalCommentsContext} from './CommentsScope';
+import {definedBehavior} from './CommentsContext';
 import {useOptionalCommentThreadContext} from './CommentThreadContext';
 import {
   appendDraftBlock,
@@ -98,6 +99,8 @@ const COMPOSER_RADIUS_STYLE: CSSProperties & Record<`--${string}`, string> = {
   '--_chat-composer-radius': radiusVars['--radius-container'],
 };
 
+// Clicks on these keep their own meaning inside the composer; a click anywhere
+// else in it focuses the input.
 const COMPOSER_CONTROL_SELECTOR = [
   'a[href]',
   'button',
@@ -743,13 +746,23 @@ export function CommentComposer({
   ...rootProps
 }: CommentComposerProps) {
   const t = useTranslator();
-  const scope = useOptionalCommentsContext();
+  const providerScope = useOptionalCommentsContext();
   const thread = useOptionalCommentThreadContext();
   const focusKey = useMountedAnchorFocusKey(anchor);
   const commentContext: CommentComposerContext =
     anchor != null ? {kind: 'comment', anchor} : {kind: 'comment'};
 
-  if (value !== undefined || scope == null) {
+  if (
+    providerScope != null &&
+    (value !== undefined || onChange !== undefined)
+  ) {
+    warnOnce(
+      'comments:composer-shared-draft',
+      'CommentComposer',
+      'Inside a CommentsProvider the provider owns the draft, so this composer ignores its own value and onChange.',
+    );
+  }
+  if (providerScope == null) {
     return (
       <CommentComposerBase
         value={value ?? ''}
@@ -774,6 +787,18 @@ export function CommentComposer({
       />
     );
   }
+
+  // The composer's own behavior props win over the provider's.
+  const scope = providerScope.withPartBehavior(
+    definedBehavior({
+      onSubmit: onSubmit == null ? undefined : body => onSubmit(body),
+      onUploadImages,
+      agentCommands,
+      composerTriggers: triggers,
+      composerPlaceholder: placeholder,
+      highlightColor,
+    }),
+  );
 
   if (scope.mode === 'read-only' || !scope.can.submit) {
     return null;

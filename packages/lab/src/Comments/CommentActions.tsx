@@ -68,10 +68,9 @@ const styles = stylex.create({
     minWidth: 0,
     justifyContent: 'flex-end',
   },
-  // The header line: the actions take whatever room the author line leaves,
-  // and the line is one avatar tall so revealing the buttons never changes
-  // the comment's height. Its bottom margin cancels the gap the line break
-  // below adds, so the content sits one gap under the line.
+  // The header line is one avatar tall, so revealing the actions never
+  // changes the comment's height. Its bottom margin cancels the gap of the
+  // line break below.
   headerActions: {
     flexGrow: 1,
     flexShrink: 1,
@@ -597,7 +596,7 @@ export interface CommentActionsProps extends BaseProps<HTMLElement> {
  * ```
  * <Comment comment={comment}>
  *   <CommentActions>
- *     <IconButton label="Flag" icon={<Icon icon="flag" />} variant="ghost" size="sm" />
+ *     <IconButton label="Flag" icon={<Icon icon="warning" />} variant="ghost" size="sm" />
  *   </CommentActions>
  * </Comment>
  * ```

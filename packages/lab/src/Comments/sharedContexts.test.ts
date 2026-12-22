@@ -23,19 +23,21 @@ async function twoCopies<T>(load: () => Promise<T>): Promise<[T, T]> {
 }
 
 describe('Comments part contexts', () => {
-  it.each([
+  const cases: ReadonlyArray<
+    readonly [string, () => Promise<Record<string, unknown>>]
+  > = [
     ['CommentPartContext', () => import('./CommentPartContext')],
     ['CommentThreadContext', () => import('./CommentThreadContext')],
     ['CommentListContext', () => import('./commentSurface')],
     ['ComposerContext', () => import('./useCommentComposer')],
     ['PickerInsertContext', () => import('./useCommentComposer')],
-  ] as const)(
+  ];
+  it.each(cases)(
     'gives a second copy of %s the same context',
     async (name, load) => {
       const [first, second] = await twoCopies(load);
-      const key = name as keyof typeof first;
-      expect(first[key]).toBeDefined();
-      expect(second[key]).toBe(first[key]);
+      expect(first[name]).toBeDefined();
+      expect(second[name]).toBe(first[name]);
     },
   );
 

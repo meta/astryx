@@ -23,9 +23,6 @@ import {ComposerContext, PickerInsertContext} from './useCommentComposer';
    beside its trigger; the picker fills whatever it gets. */
 const PICKER_WIDTH = `calc(${spacingVars['--spacing-8']} * 11)`;
 
-/* Clicks on these keep their own meaning inside the composer; a click anywhere
-   else in it focuses the input. */
-
 export interface CommentComposerEmojiButtonProps {
   /**
    * Your emoji picker, shown in a popover while the button is pressed. Insert

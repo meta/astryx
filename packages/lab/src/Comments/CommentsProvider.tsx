@@ -19,7 +19,8 @@
 
 import {use, type ReactNode, type RefObject} from 'react';
 import {createSharedContext} from '@astryxdesign/core/internal/shared-context';
-import {useCommentsController} from './CommentsContext';
+import {warnOnce} from '@astryxdesign/core/utils';
+import {definedBehavior, useCommentsController} from './CommentsContext';
 import {
   CommentsContextProvider,
   useOptionalCommentsContext,
@@ -64,7 +65,37 @@ export function CommentsScopeBoundary({
 }) {
   const outer = useOptionalCommentsContext();
   if (outer != null) {
-    return <DialogsContext value={null}>{children}</DialogsContext>;
+    const {
+      selectedThreadId,
+      onSelectedThreadChange,
+      onComposerDraftChange,
+      isSubmitting,
+      ...partBehavior
+    } = behavior;
+    if (
+      selectedThreadId !== undefined ||
+      onSelectedThreadChange !== undefined ||
+      onComposerDraftChange !== undefined
+    ) {
+      warnOnce(
+        'comments:part-shared-state',
+        'Comments',
+        'Inside a CommentsProvider the provider owns selection and drafts, so this part ignores its own selectedThreadId, onSelectedThreadChange and onComposerDraftChange.',
+      );
+    }
+    void isSubmitting;
+    const own = definedBehavior(partBehavior);
+    return (
+      <DialogsContext value={null}>
+        {Object.keys(own).length === 0 ? (
+          children
+        ) : (
+          <CommentsContextProvider value={outer.withPartBehavior(own)}>
+            {children}
+          </CommentsContextProvider>
+        )}
+      </DialogsContext>
+    );
   }
   return (
     <OwnScope behavior={behavior} rootRef={rootRef}>

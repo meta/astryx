@@ -284,6 +284,42 @@ describe('every comment is a distinctly named article', () => {
   });
 });
 
+describe('a part’s own behavior props inside a provider (AST-145 FR4)', () => {
+  it('calls a comment’s own reaction handler, not the provider’s', async () => {
+    const providerReact = vi.fn();
+    const ownReact = vi.fn();
+    const reacted: CommentData = {
+      ...COMMENT,
+      reactions: [{key: 'like', emoji: '👍', count: 1, isSelected: false}],
+    };
+    render(
+      <CommentsProvider currentUser={VIEWER} onReact={providerReact}>
+        <Comment comment={reacted} onReact={ownReact} />
+      </CommentsProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', {name: /Like/}));
+    await settle();
+    expect(ownReact).toHaveBeenCalledWith('one', 'like', undefined);
+    expect(providerReact).not.toHaveBeenCalled();
+  });
+
+  it('keeps the provider’s draft over a composer’s own, and warns', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    render(
+      <CommentsProvider currentUser={VIEWER} onSubmit={vi.fn()}>
+        <CommentComposer value="Own draft" onChange={vi.fn()} />
+      </CommentsProvider>,
+    );
+    expect(screen.queryByText('Own draft')).toBeNull();
+    expect(
+      warn.mock.calls.some(([message]) =>
+        String(message).includes('ignores its own value and onChange'),
+      ),
+    ).toBe(true);
+    warn.mockRestore();
+  });
+});
+
 describe('larger parts compose smaller ones', () => {
   it('renders a thread arranged by hand the same as the default thread', async () => {
     const {container: byDefault} = render(
@@ -401,17 +437,6 @@ describe('a product piece is a child of its part', () => {
     );
     expect(screen.getByText('A product version body')).toBeTruthy();
     expect(screen.queryByText('Markdown')).toBeNull();
-  });
-
-  it('places a product control in the composer footer (composerControls)', () => {
-    render(
-      <CommentsProvider onSubmit={vi.fn()}>
-        <CommentComposer
-          footerActions={<button type="button">Pin to moment</button>}
-        />
-      </CommentsProvider>,
-    );
-    expect(screen.getByRole('button', {name: 'Pin to moment'})).toBeTruthy();
   });
 
   it('posts from a product input built on useCommentComposer (renderComposer)', async () => {

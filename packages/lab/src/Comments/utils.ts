@@ -10,6 +10,7 @@
  *   exported from the package
  */
 
+import type {ReactNode} from 'react';
 import type {
   CommentData,
   CommentThreadData,
@@ -116,4 +117,16 @@ export function activationSourceOf(event?: {
   detail?: number;
 }): ActivationSource {
   return (event?.detail ?? 1) > 0 ? 'pointer' : 'keyboard';
+}
+
+/**
+ * Whether `children` renders anything: not nothing, not a boolean, and not an
+ * array of those. `{isEmpty && <Empty />}` with comments present is empty, so
+ * the part keeps its default content.
+ */
+export function hasContent(children: ReactNode): boolean {
+  if (children == null || typeof children === 'boolean') {
+    return false;
+  }
+  return !Array.isArray(children) || children.some(hasContent);
 }

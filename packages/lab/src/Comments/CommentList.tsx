@@ -53,7 +53,7 @@ import {useCommentsContext} from './CommentsScope';
 import {CommentListContext, useCommentSurface} from './commentSurface';
 import {CommentLayoutContext} from './CommentLayout';
 import {useStatusAnnouncement} from '../useStatusAnnouncement';
-import {timelineTime} from './utils';
+import {hasContent, timelineTime} from './utils';
 import type {
   CommentActivityEvent,
   CommentThreadData,
@@ -130,13 +130,6 @@ type TimelineEntry =
 const NO_COMMENTS: readonly CommentThreadData[] = [];
 const NO_EVENTS: readonly CommentActivityEvent[] = [];
 
-/** Empty children, as ChatLayout reads them: nothing, or an empty array. */
-function hasContent(children: ReactNode): boolean {
-  if (children == null || typeof children === 'boolean') {
-    return false;
-  }
-  return !Array.isArray(children) || children.some(hasContent);
-}
 const styles = stylex.create({
   root: {
     minHeight: 0,

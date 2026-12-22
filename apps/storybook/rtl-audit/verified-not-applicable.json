@@ -396,6 +396,10 @@
     "reason": "CommentAvatarColumn is a fixed inline-size column that centers its child; a flex row places it at the inline start under CSS direction. It adds no glyph, physical offset, or keyboard behavior."
   },
   {
+    "component": "lab/CommentLayout",
+    "reason": "CommentLayout renders no element of its own: it hands its composer, empty state and density to the CommentList inside it, which draws the pane through the core ChatLayout. It adds no glyph, physical offset, or keyboard behavior."
+  },
+  {
     "component": "lab/CommentComposerEmojiButton",
     "reason": "CommentComposerEmojiButton is one icon button with a non-directional glyph that opens a core Popover above it; the Popover's placement mirrors through the core layer runtime, which the core audit covers."
   },

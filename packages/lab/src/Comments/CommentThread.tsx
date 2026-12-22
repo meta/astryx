@@ -64,7 +64,7 @@ import {
   unsavedDraftOf,
   useCommentThreadDismissal,
 } from './useCommentThreadDismissal';
-import {type ActivationSource, activationSourceOf} from './utils';
+import {type ActivationSource, activationSourceOf, hasContent} from './utils';
 import type {
   CommentsBehaviorProps,
   CommentThreadData,
@@ -315,6 +315,23 @@ function CommentThreadView({
   const t = useTranslator();
   const locale = useLocale();
   const scope = useCommentsContext();
+  const {registerThreadRoot} = scope;
+  // The scope knows its threads, so a deletion outside a list can hand focus
+  // to the next one.
+  const registerRoot = useCallback(
+    (element: HTMLElement | null) => {
+      setRootRef(element);
+      if (element == null) {
+        return;
+      }
+      const unregister = registerThreadRoot(element);
+      return () => {
+        unregister();
+        setRootRef(null);
+      };
+    },
+    [registerThreadRoot, setRootRef],
+  );
   const announce = useAnnounce();
   const surface = useCommentSurface();
   const list = use(CommentListContext);
@@ -442,7 +459,9 @@ function CommentThreadView({
       width="100%"
       xstyle={replies.length > 0 ? styles.threadRows : undefined}
       style={ROWS_STYLE}>
-      {children ?? (
+      {hasContent(children) ? (
+        children
+      ) : (
         <>
           <Comment comment={comment} />
           {replies.map(reply => (
@@ -480,7 +499,7 @@ function CommentThreadView({
 
   return (
     <VStack
-      ref={setRootRef}
+      ref={registerRoot}
       tabIndex={-1}
       width="100%"
       {...restRootProps}

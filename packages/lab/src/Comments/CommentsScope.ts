@@ -16,7 +16,8 @@ import {createSharedContext} from '@astryxdesign/core/internal/shared-context';
 import type {ChatComposerTrigger} from '@astryxdesign/core/Chat';
 import type {MarkdownInlinePlugin} from '@astryxdesign/core/Markdown';
 import type {MarkdownPluginEntry} from '@astryxdesign/core/Markdown/plugins';
-import type {HistoryState} from './CommentParts';
+import type {HistoryState} from './CommentHistoryDialog';
+import type {ScopeBehavior} from './CommentsContext';
 import type {AnyComment} from './utils';
 import type {
   CommentAgentCommand,
@@ -112,6 +113,14 @@ export interface CommentsContextValue {
   openHistory: (comment: AnyComment) => void;
   closeHistory: () => void;
   composerActionPendingChange: (isPending: boolean) => void;
+  /** Adds a thread's root to the scope until the returned function runs. */
+  registerThreadRoot: (element: HTMLElement) => () => void;
+  /**
+   * This scope with a part's own behavior props over its own: the scope a
+   * part inside the provider passes to its children. Selection and drafts
+   * stay shared.
+   */
+  withPartBehavior: (part: Partial<ScopeBehavior>) => CommentsContextValue;
 }
 
 const CommentsContext = createSharedContext<CommentsContextValue | null>(

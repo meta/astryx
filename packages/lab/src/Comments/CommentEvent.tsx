@@ -21,7 +21,7 @@ import {Text} from '@astryxdesign/core/Text';
 import {Timestamp} from '@astryxdesign/core/Timestamp';
 import {mergeProps, themeProps} from '@astryxdesign/core/utils';
 import {CommentIcon} from './icons';
-import {eventAnchorId} from './utils';
+import {eventAnchorId, hasContent} from './utils';
 import type {CommentActivityEvent} from './types';
 import {AuthorName, partStyles} from './CommentParts';
 
@@ -55,7 +55,7 @@ export function CommentEvent({
 }: CommentEventProps) {
   const anchorId = eventAnchorId(event.id);
   const href = event.href ?? `#${anchorId}`;
-  if (children != null) {
+  if (hasContent(children)) {
     return (
       <VStack
         id={anchorId}

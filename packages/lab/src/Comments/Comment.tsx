@@ -68,7 +68,7 @@ import {CommentsDialogsOutlet, CommentsScopeBoundary} from './CommentsProvider';
 import {useCommentsContext} from './CommentsScope';
 import {useOptionalCommentThreadContext} from './CommentThreadContext';
 import {CommentIcon} from './icons';
-import {commentAnchorId, type AnyComment} from './utils';
+import {commentAnchorId, hasContent, type AnyComment} from './utils';
 import type {
   CommentComposerContext,
   CommentData,
@@ -531,8 +531,10 @@ function CommentView({
                     />
                   </StackItem>
                 </>
+              ) : hasContent(children) ? (
+                children
               ) : (
-                (children ?? defaultContent)
+                defaultContent
               )}
               {footer != null && (
                 <StackItem xstyle={styles.fullLine}>{footer}</StackItem>
