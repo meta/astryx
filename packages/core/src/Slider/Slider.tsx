@@ -42,9 +42,11 @@ import {
   easeVars,
   typographyVars,
   typeScaleVars,
+  borderVars,
 } from '../theme/tokens.stylex';
 import {Field} from '../Field/Field';
 import {useTooltip} from '../Tooltip';
+import {tooltipIdOf} from '../Tooltip/tooltipPresentInterest';
 import {VisuallyHidden} from '../VisuallyHidden';
 import type {InputStatus} from '../Field/types';
 import {mergeProps, rtlStyles} from '../utils';
@@ -98,9 +100,9 @@ export interface SliderBaseProps extends Omit<
   /**
    * Explains why the slider is disabled. When set together with `isDisabled`,
    * the slider shows a tooltip with this text on hover and keyboard focus, and
-   * the thumb stays focusable (via `aria-disabled`) so the reason is
-   * discoverable by keyboard and assistive technology. Value changes stay
-   * blocked.
+   * the thumb is described by it, so the reason is discoverable by keyboard
+   * and assistive technology. A disabled thumb stays focusable with
+   * `aria-disabled` either way. Value changes stay blocked.
    *
    * Use this instead of wrapping a disabled slider in `Tooltip` — disabled
    * controls don't emit the pointer events an external tooltip needs.
@@ -157,18 +159,36 @@ export interface SliderBaseProps extends Omit<
 export interface SliderSingleProps extends SliderBaseProps {
   /** Current value (single thumb mode). */
   value: number;
-  /** Callback fired on value change during drag. */
+  /**
+   * Callback fired on each value step: through a pointer drag and a finger's
+   * coast, at once on a mouse press on the track, from the lift of a finger's
+   * or a pen's tap on the track, and on each keyboard step.
+   */
   onChange?: (value: number) => void;
-  /** Callback fired when drag ends (on pointer up or keyboard). */
+  /**
+   * Callback fired at most once when an interaction ends, usually at a
+   * pointer release (after a finger's coast or a track tap's spring settles)
+   * or a completed keyboard step. An interaction that ends without setting a
+   * value, or that a prop change interrupts, may report nothing.
+   */
   onChangeEnd?: (value: number) => void;
 }
 
 export interface SliderRangeProps extends SliderBaseProps {
   /** Current value (range mode: [min, max]). */
   value: [number, number];
-  /** Callback fired on value change during drag. */
+  /**
+   * Callback fired on each value step: through a pointer drag and a finger's
+   * coast, at once on a mouse press on the track, from the lift of a finger's
+   * or a pen's tap on the track, and on each keyboard step.
+   */
   onChange?: (value: [number, number]) => void;
-  /** Callback fired when drag ends (on pointer up or keyboard). */
+  /**
+   * Callback fired at most once when an interaction ends, usually at a
+   * pointer release (after a finger's coast or a track tap's spring settles)
+   * or a completed keyboard step. An interaction that ends without setting a
+   * value, or that a prop change interrupts, may report nothing.
+   */
   onChangeEnd?: (value: [number, number]) => void;
   /** Minimum number of steps between thumbs. */
   minStepsBetweenThumbs?: number;
@@ -257,6 +277,39 @@ const styles = stylex.create({
     WebkitUserSelect: 'none',
     userSelect: 'none',
     isolation: 'isolate',
+  },
+  // The horizontal track's preferred width where its container sizes to its
+  // content: a text field's default box, from the same tokens. The sizer adds
+  // to the max-content width only. So no container gets a new minimum, and a
+  // container with its own width still sets the track's width.
+  rowSizer: {
+    display: 'grid',
+    gridTemplateColumns: 'minmax(0, 1fr)',
+    flexGrow: 1,
+    minWidth: 0,
+    height: 0,
+    overflow: 'hidden',
+    visibility: 'hidden',
+    pointerEvents: 'none',
+  },
+  rowSizerBox: {
+    boxSizing: 'content-box',
+    minWidth: 0,
+    height: 0,
+    margin: 0,
+    paddingBlock: 0,
+    paddingInline: spacingVars['--spacing-2'],
+    borderBlockWidth: 0,
+    borderInlineWidth: borderVars['--border-width'],
+    borderStyle: 'solid',
+    fontFamily: typographyVars['--font-family-body'],
+    fontSize: {
+      default: typeScaleVars['--text-body-size'],
+      '@media (pointer: coarse)': {
+        '@supports (-webkit-touch-callout: none)': `max(1rem, ${typeScaleVars['--text-body-size']})`,
+      },
+    },
+    lineHeight: typeScaleVars['--text-body-leading'],
   },
   // Every part of the control sits in this box, which fills the control's
   // padding box. So padding on the control (a theme rule, `controlStyle`)
@@ -506,12 +559,17 @@ const styles = stylex.create({
     cursor: 'default',
   },
   textValue: {
+    display: 'inline-block',
+    textAlign: 'end',
     fontFamily: typographyVars['--font-family-body'],
     fontSize: typeScaleVars['--text-label-size'],
+    lineHeight: typeScaleVars['--text-label-leading'],
     color: colorVars['--color-text-primary'],
     whiteSpace: 'nowrap',
     flexShrink: 0,
   },
+  // A floor wider than any text a step shows, so the box keeps one width.
+  textValueReserve: (minInlineSize: string) => ({minInlineSize}),
   marksContainer: {
     position: 'absolute',
   },
@@ -632,11 +690,11 @@ function getPercent(val: number, min: number, max: number): number {
 
 /**
  * Thumb travel is inset by half a thumb at each end — the geometry a native
- * `input[type=range]` uses — so the thumb stays inside the component box at
- * min and max instead of overhanging it by half its width (#5050). The fill
- * and the marks map through the same inset, and `travelFraction` inverts it,
- * so the thumb tracks the pointer that grabbed it. Both directions read
- * THUMB_SIZE, so a theme cannot resize the thumb through CSS alone.
+ * `input[type=range]` uses — so the thumb stays inside the component box at min
+ * and max instead of overhanging it by half its width. The fill and the marks
+ * map through the same inset, and `travelFraction` inverts it, so the thumb
+ * tracks the pointer that grabbed it. Both directions read THUMB_SIZE, so a
+ * theme cannot resize the thumb through CSS alone.
  */
 const THUMB_INSET = THUMB_SIZE / 2;
 
@@ -707,7 +765,10 @@ function SliderValueTooltip({
       if (element == null) {
         anchors.current.delete(index);
       } else {
-        anchors.current.set(index, {element, tooltipId: describedBy});
+        anchors.current.set(index, {
+          element,
+          tooltipId: tooltipIdOf(describedBy),
+        });
       }
     },
     [anchors, index, describedBy],
@@ -862,7 +923,7 @@ export function Slider({ref, ...props}: SliderProps) {
 
   const handleThumbFocus = useCallback(
     (thumbIndex: number, _e: FocusEvent<HTMLDivElement>) => {
-      // A focused disabled thumb still shows the ring (spec:AST-085 FR6).
+      // A focused disabled thumb still shows the ring.
       setKeyboardFocusThumb(readModality() === 'keyboard' ? thumbIndex : null);
     },
     [readModality],
@@ -905,7 +966,7 @@ export function Slider({ref, ...props}: SliderProps) {
   if (conveysRequired) {
     describedByParts.push(requiredID);
   }
-  if (showsDisabledMessage) {
+  if (showsDisabledMessage && disabledMessageTooltip.describedBy) {
     describedByParts.push(disabledMessageTooltip.describedBy);
   }
   const ariaDescribedBy =
@@ -947,6 +1008,9 @@ export function Slider({ref, ...props}: SliderProps) {
         percent = 1 - travelFraction(clientY - rect.top, rect.height);
       }
       percent = clamp(percent, 0, 1);
+      if (percent === 1) {
+        return max;
+      }
       const raw = min + percent * (max - min);
       return clamp(snapToStep(raw, min, step), min, max);
     },
@@ -988,9 +1052,9 @@ export function Slider({ref, ...props}: SliderProps) {
       if (isDisabled) {
         return;
       }
-      // Home and End pass the bound itself (`snap: false`). The step grid is
-      // anchored at `min`, so Home always landed there; `max` may lie off the
-      // grid (max 100 with step 3 snapped End to 99, not 100).
+      // Home, End, and a pointer that selects `max` skip snapping.
+      // The step grid starts at `min`, so `max` can fall between steps.
+      // With a minimum of 0 and a step of 3, snapping rounds 100 down to 99.
       const clamped = clamp(
         snap ? snapToStep(newVal, min, step) : newVal,
         min,
@@ -1062,7 +1126,7 @@ export function Slider({ref, ...props}: SliderProps) {
 
   // Removes the document lostpointercapture listener of the drag in progress.
   // It exists only while a drag does, so an idle slider holds no document
-  // listener (react-component-runtime INV5).
+  // listener.
   const detachLostCaptureRef = useRef<(() => void) | null>(null);
 
   const endDrag = useCallback(
@@ -1171,7 +1235,8 @@ export function Slider({ref, ...props}: SliderProps) {
       }
       draggingThumbRef.current = thumbIndex;
       setDraggingThumb(thumbIndex);
-      updateValue(thumbIndex, parks ? values[thumbIndex] : newVal);
+      const nextValue = parks ? values[thumbIndex] : newVal;
+      updateValue(thumbIndex, nextValue, nextValue !== max);
 
       // Focus the thumb that owns this drag.
       thumbs?.[thumbIndex]?.focus();
@@ -1208,6 +1273,7 @@ export function Slider({ref, ...props}: SliderProps) {
       getClosestThumb,
       updateValue,
       endDrag,
+      max,
     ],
   );
 
@@ -1259,13 +1325,13 @@ export function Slider({ref, ...props}: SliderProps) {
           const from = [...current];
           from[dragging] = current[other];
           handTo(other);
-          updateValue(other, newVal, true, from);
+          updateValue(other, newVal, newVal !== max, from);
           return;
         }
       }
-      updateValue(draggingThumbRef.current, newVal);
+      updateValue(draggingThumbRef.current, newVal, newVal !== max);
     },
-    [isDisabled, getValueFromPosition, updateValue, valuesRef],
+    [isDisabled, getValueFromPosition, updateValue, valuesRef, max],
   );
 
   const handlePointerUp = useCallback(
@@ -1285,7 +1351,8 @@ export function Slider({ref, ...props}: SliderProps) {
     values: () => valuesRef.current,
     // The value updateValue would report for this thumb.
     constrain: (index, raw) => {
-      const next = clamp(snapToStep(raw, min, step), min, max);
+      const next =
+        raw >= max ? max : clamp(snapToStep(raw, min, step), min, max);
       if (!isRange) {
         return next;
       }
@@ -1306,7 +1373,7 @@ export function Slider({ref, ...props}: SliderProps) {
         : [clamp(v0 + minGap, min, max), max];
     },
     change: (index, next, from) =>
-      updateValueRef.current(index, next, true, from),
+      updateValueRef.current(index, next, next !== max, from),
     // A finger paints the thumb pressed and opens its value tooltip.
     // `handlePointerDown` already focused it.
     press: index => {
@@ -1331,7 +1398,7 @@ export function Slider({ref, ...props}: SliderProps) {
       // eslint-disable-next-line @eslint-react/dom-no-flush-sync -- the owner must render the interaction's last value before the parts return to the stylesheet and onChangeEnd reads it
       flushSync(() => {
         if (next !== null) {
-          updateValueRef.current(index, next);
+          updateValueRef.current(index, next, next !== max);
         }
         setDraggingThumb(null);
       });
@@ -1589,7 +1656,7 @@ export function Slider({ref, ...props}: SliderProps) {
         ref={trigger != null ? trigger.ref : !isRange ? ref : undefined}
         id={!isRange ? id : undefined}
         role="slider"
-        // A disabled thumb keeps its Tab stop (spec:AST-085 FR1).
+        // A disabled thumb keeps its Tab stop.
         tabIndex={0}
         aria-valuemin={ariaValueMin}
         aria-valuemax={ariaValueMax}
@@ -1672,15 +1739,53 @@ export function Slider({ref, ...props}: SliderProps) {
   const fillEnd = getPercent(values[isRange ? 1 : 0], min, max) / 100;
   const fillStyle: FillStyle = {[FILL_START]: fillStart, [FILL_END]: fillEnd};
 
-  // Text value display
-  const textDisplay =
-    valueDisplay === 'text' ? (
-      <span {...stylex.props(styles.textValue)}>
+  const longestText = useMemo(() => {
+    if (valueDisplay !== 'text') {
+      return 0;
+    }
+    const format = formatValue ?? String;
+    const count = step > 0 ? Math.floor((max - min) / step) : 0;
+    const shown =
+      count <= 200
+        ? Array.from({length: count + 1}, (_, i) => min + i * step)
+        : [min, min + step, max - step];
+    // End shows `max` itself, which can lie off the step grid.
+    return Math.max(
+      format(max).length,
+      ...shown.map(
+        value => format(clamp(snapToStep(value, min, step), min, max)).length,
+      ),
+    );
+  }, [valueDisplay, formatValue, min, max, step]);
+
+  // Text value display. The box has a floor of one ch per character of the
+  // longest text a value shows, plus one ch, and the text sits at its end. The
+  // track then keeps one length while the value changes and while a thumb is
+  // dragged, so the thumb stays under the pointer. Up to 200 steps, every
+  // value is formatted to find the longest text; above that, the ends and the
+  // values one step in from them. A range counts its catalog message with
+  // both values at that longest length.
+  let textDisplay = null;
+  if (valueDisplay === 'text') {
+    const longest = '0'.repeat(longestText);
+    const reservedText = isRange
+      ? t('@astryx.slider.rangeValue', {start: longest, end: longest})
+      : longest;
+    textDisplay = (
+      <span
+        {...stylex.props(
+          styles.textValue,
+          styles.textValueReserve(`${reservedText.length + 1}ch`),
+        )}>
         {isRange
-          ? `${displayValue(values[0])} – ${displayValue(values[1])}`
+          ? t('@astryx.slider.rangeValue', {
+              start: displayValue(values[0]),
+              end: displayValue(values[1]),
+            })
           : displayValue(values[0])}
       </span>
-    ) : null;
+    );
+  }
 
   return (
     <Field
@@ -1726,7 +1831,7 @@ export function Slider({ref, ...props}: SliderProps) {
               styles.sliderRowMarkLabels,
           ),
         )}>
-        {/* A disabled slider submits no value (spec:AST-085 FR3). */}
+        {/* A disabled slider submits no value. */}
         {htmlName != null &&
           !isDisabled &&
           values.map((v, i) => (
@@ -1785,6 +1890,20 @@ export function Slider({ref, ...props}: SliderProps) {
             controlClassName,
             controlStyle,
           )}>
+          {isHorizontal && (
+            <div aria-hidden="true" {...stylex.props(styles.rowSizer)}>
+              <input
+                size={20}
+                disabled
+                tabIndex={-1}
+                autoComplete="off"
+                // An id no form has: the sizer has no form owner, so an
+                // enclosing form's elements, data and validation skip it.
+                form={`${id}-sizer-no-form`}
+                {...stylex.props(styles.rowSizerBox)}
+              />
+            </div>
+          )}
           <div {...stylex.props(styles.travelBox)}>
             {/* Background track */}
             <div
@@ -1916,7 +2035,9 @@ export function Slider({ref, ...props}: SliderProps) {
         {textDisplay}
       </div>
       {conveysRequired && (
-        <VisuallyHidden id={requiredID}>Required</VisuallyHidden>
+        <VisuallyHidden id={requiredID}>
+          {t('@astryx.slider.required')}
+        </VisuallyHidden>
       )}
       {showsDisabledMessage &&
         disabledMessageTooltip.renderTooltip(disabledMessage)}

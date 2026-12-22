@@ -30,6 +30,7 @@ import {
   typeScaleVars,
 } from '../theme/tokens.stylex';
 import {usePopoverInternal} from '../Popover/usePopover';
+import {holdMenuTouchOutside} from '../Layer/inputHold';
 import {Link} from '../Link';
 import {Icon} from '../Icon';
 import {useLinkComponent} from '../Link/useLinkComponent';
@@ -42,8 +43,12 @@ import {useMenuPress} from '../hooks/useMenuPress';
 import {pressOnItemsOnly} from '../hooks/menuPressOnItems';
 import {menuTouchActionStyles} from '../DropdownMenu/menuTouchAction.stylex';
 import {useMenuOverflow} from '../DropdownMenu/useMenuOverflow';
-import {NavHeadingCloseContext} from '../NavMenu/NavMenuContext';
+import {
+  NavHeadingCloseContext,
+  NavHeadingMenuHostContext,
+} from '../NavMenu/NavMenuContext';
 import {themeProps} from '../utils/themeProps';
+import {useTopNavRenderMode} from './TopNavRenderContext';
 import {
   registerEnglishFallback,
   useComponentTranslator,
@@ -375,6 +380,11 @@ export function TopNavHeading({
   ...props
 }: TopNavHeadingProps) {
   const t = useComponentTranslator();
+  // In the phone menu TopNav draws the heading as the menu's title: a theme
+  // keys that placement with `mode:drawer`, as it keys the menu's links.
+  const headingTheme = themeProps('top-nav-heading', {
+    mode: useTopNavRenderMode() === 'drawer' ? 'drawer' : null,
+  });
   const LinkComponent = useLinkComponent(as);
   // When the logo is wrapped in a link it needs its own accessible name (the
   // logo image itself is decorative). Prefer an explicit logoLabel, fall back
@@ -386,6 +396,7 @@ export function TopNavHeading({
   const popover = usePopoverInternal({
     // The menu, not the layer, owns what a touch outside that pans does.
     ownsOutsidePan: true,
+    touchOutsideHold: holdMenuTouchOutside,
     dialogLabel: t('@astryx.topNav.heading.dialogLabel'),
     // The popup exposes its own role="menu" semantics; a role="dialog"
     // aria-modal wrapper would announce "dialog, Navigation menu" around a
@@ -399,6 +410,8 @@ export function TopNavHeading({
     contentProps,
     menuRef,
     setTriggerEl,
+    confirmHoverOpen,
+    focusMenu,
     close: closeMenu,
   } = useMenuHover<HTMLDivElement>({
     show: popover.show,
@@ -409,9 +422,9 @@ export function TopNavHeading({
   });
 
   // A press that slides across the product menu's items acts on the item it
-  // lifts on, the highlight following the pointer (`family:action-groups`
-  // FR1-FR3, FR5); a mouse released outside closes it. Only the role="menu"
-  // region is tracked, not the heading above it.
+  // lifts on, the highlight following the pointer; a mouse released outside
+  // closes it. Only the role="menu" region is tracked, not the heading above
+  // it.
   const productMenuRef = useRef<HTMLDivElement>(null);
   const productMenuPress = useMenuPress({
     menuRef: productMenuRef,
@@ -524,8 +537,16 @@ export function TopNavHeading({
     <button
       type="button"
       {...stylex.props(styles.popoverHeading)}
-      // A close affordance, not the trigger: dismiss only.
-      onClick={closeMenu}>
+      // A close affordance, not the trigger. The panel overlaps the block, so
+      // the click that confirms a hover-open lands here and keeps the menu
+      // open.
+      onClick={() => {
+        if (confirmHoverOpen()) {
+          focusMenu();
+        } else {
+          closeMenu();
+        }
+      }}>
       {isRenderable(logo) && <span {...stylex.props(styles.logo)}>{logo}</span>}
       {renderTextContent(
         <Icon
@@ -548,7 +569,7 @@ export function TopNavHeading({
         aria-label={headingHref ? logoLabel : undefined}
         data-testid={testId}
         {...mergeProps(
-          themeProps('top-nav-heading'),
+          headingTheme,
           stylex.props(
             styles.root,
             rootColumns,
@@ -574,7 +595,7 @@ export function TopNavHeading({
         href={headingHref}
         data-testid={testId}
         {...mergeProps(
-          themeProps('top-nav-heading'),
+          headingTheme,
           stylex.props(styles.root, rootColumns, styles.menuTrigger, xstyle),
           className,
           style,
@@ -599,7 +620,7 @@ export function TopNavHeading({
           data-testid={testId}
           {...triggerProps}
           {...mergeProps(
-            themeProps('top-nav-heading'),
+            headingTheme,
             stylex.props(styles.root, rootColumns, styles.menuTrigger, xstyle),
             className,
             style,
@@ -650,7 +671,9 @@ export function TopNavHeading({
               onPointerDown={productMenuPointerDown}
               {...productMenuTouch}>
               <NavHeadingCloseContext value={closeMenuCtx}>
-                {menu}
+                <NavHeadingMenuHostContext value>
+                  {menu}
+                </NavHeadingMenuHostContext>
               </NavHeadingCloseContext>
             </div>
           </div>,
@@ -673,7 +696,7 @@ export function TopNavHeading({
           data-testid={testId}
           {...triggerProps}
           {...mergeProps(
-            themeProps('top-nav-heading'),
+            headingTheme,
             stylex.props(styles.root, rootColumns, xstyle),
             className,
             style,
@@ -736,7 +759,9 @@ export function TopNavHeading({
               onPointerDown={productMenuPointerDown}
               {...productMenuTouch}>
               <NavHeadingCloseContext value={closeMenuCtx}>
-                {menu}
+                <NavHeadingMenuHostContext value>
+                  {menu}
+                </NavHeadingMenuHostContext>
               </NavHeadingCloseContext>
             </div>
           </div>,
@@ -760,7 +785,7 @@ export function TopNavHeading({
         ref={ref as React.Ref<HTMLDivElement>}
         data-testid={testId}
         {...mergeProps(
-          themeProps('top-nav-heading'),
+          headingTheme,
           stylex.props(styles.root, linkColumns, xstyle),
           className,
           style,
@@ -826,7 +851,7 @@ export function TopNavHeading({
       ref={ref as React.Ref<HTMLDivElement>}
       data-testid={testId}
       {...mergeProps(
-        themeProps('top-nav-heading'),
+        headingTheme,
         stylex.props(styles.root, rootColumns, xstyle),
         className,
         style,

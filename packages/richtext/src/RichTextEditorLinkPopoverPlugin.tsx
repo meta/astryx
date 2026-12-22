@@ -526,7 +526,8 @@ export function RichTextEditorLinkPopoverPlugin({
     () =>
       targetKey == null
         ? undefined
-        : registerEditorReposition(editor, () => applyPlace(measure())),
+        : registerEditorReposition(editor, () => applyPlace(measure()))
+            .unregister,
     [applyPlace, editor, measure, targetKey],
   );
 

@@ -26,6 +26,7 @@ import {
   __resetInteractionModalityForTest,
   getInteractionModality,
 } from '../utils/interactionModality';
+import {getTooltip} from '../__tests__/tooltipDescription';
 
 // Mock showPopover/hidePopover (not implemented in jsdom) so the tooltip layer
 // reflects its open state via a `popover-open` attribute the tests can assert.
@@ -101,6 +102,21 @@ describe('Slider', () => {
     const sliders = screen.getAllByRole('slider');
     expect(sliders[0]).toHaveAccessibleName('Valeur minimale');
     expect(sliders[1]).toHaveAccessibleName('Valeur maximale');
+  });
+
+  it('writes a range text value through one catalog message', () => {
+    render(
+      <InternationalizationProvider
+        locale="fr"
+        overrides={{fr: {'@astryx.slider.rangeValue': 'de {start} à {end}'}}}>
+        <Slider
+          label="Prix"
+          value={[20, 80] as [number, number]}
+          valueDisplay="text"
+        />
+      </InternationalizationProvider>,
+    );
+    expect(screen.getByText('de 20 à 80')).toBeInTheDocument();
   });
 
   it('sets aria-valuetext with formatValue', () => {
@@ -329,6 +345,19 @@ describe('Slider', () => {
   });
 
   // --- Required state ---
+
+  it('describes required state with the provider catalog', () => {
+    render(
+      <InternationalizationProvider
+        locale="fr"
+        overrides={{fr: {'@astryx.slider.required': 'Obligatoire'}}}>
+        <Slider label="Volume" value={50} isRequired />
+      </InternationalizationProvider>,
+    );
+    const slider = screen.getByRole('slider');
+    expect(slider).toHaveAccessibleDescription(/Obligatoire/);
+    expect(slider).not.toHaveAccessibleDescription(/Required/);
+  });
 
   it('conveys required state through the accessible description', () => {
     render(<Slider label="Volume" value={50} isRequired />);
@@ -759,6 +788,64 @@ describe('Slider', () => {
 
   // --- Pointer handling ---
 
+  it('reaches an off-grid max when dragging to the endpoint', () => {
+    const onChange = vi.fn();
+    render(
+      <Slider
+        label="Volume"
+        value={0}
+        min={0}
+        max={100}
+        step={3}
+        valueDisplay="none"
+        onChange={onChange}
+      />,
+    );
+    const thumb = screen.getByRole('slider');
+    const track = controlOf(thumb);
+    track.getBoundingClientRect = () => new DOMRect(0, 0, 220, 20);
+
+    fireEvent.pointerDown(thumb, {
+      clientX: 10,
+      clientY: 10,
+      pointerId: 1,
+      pointerType: 'mouse',
+      button: 0,
+      buttons: 1,
+    });
+    fireEvent.pointerMove(track, {
+      clientX: 240,
+      clientY: 10,
+      pointerId: 1,
+      pointerType: 'mouse',
+      buttons: 1,
+    });
+    expect(onChange).toHaveBeenLastCalledWith(100);
+
+    fireEvent.pointerUp(track, {
+      clientX: 240,
+      clientY: 10,
+      pointerId: 1,
+      pointerType: 'mouse',
+    });
+  });
+
+  it('selects an off-grid max at the track endpoint but rounds interior positions', () => {
+    const onChange = vi.fn();
+    render(<Slider label="Volume" value={0} step={3} onChange={onChange} />);
+    const track = controlOf(screen.getByRole('slider'));
+    track.getBoundingClientRect = () => new DOMRect(0, 0, 220, 20);
+
+    fireEvent.pointerDown(track, {clientX: 210, clientY: 10, pointerId: 1});
+    expect(onChange).toHaveBeenLastCalledWith(100);
+
+    fireEvent.pointerMove(track, {clientX: 208, clientY: 10, pointerId: 1});
+    expect(onChange).toHaveBeenLastCalledWith(99);
+    fireEvent.pointerMove(track, {clientX: 210, clientY: 10, pointerId: 1});
+    expect(onChange).toHaveBeenLastCalledWith(100);
+    fireEvent.pointerUp(track, {pointerId: 1});
+  });
+
   it('fires onChangeEnd on pointer up after pointer down', () => {
     const handleChange = vi.fn();
     const handleChangeEnd = vi.fn();
@@ -993,6 +1080,7 @@ describe('Slider', () => {
         value={50}
         min={0}
         max={100}
+        step={3}
         onChange={handleChange}
         marks={[{value: 100, label: '100'}]}
       />,
@@ -1157,14 +1245,21 @@ describe('Slider', () => {
           disabledMessage="Volume is locked while sharing your screen"
         />,
       );
-      const tooltip = screen.getByRole('tooltip', h);
+      const tooltip = getTooltip();
       expect(tooltip).toHaveTextContent(
         'Volume is locked while sharing your screen',
       );
       fireEvent.mouseEnter(getTrack());
-      await waitFor(() => expect(tooltip).toHaveAttribute('popover-open'));
+      fireEvent.pointerMove(getTrack());
+      await waitFor(() =>
+        expect(screen.getByRole('tooltip', h)).toHaveAttribute('popover-open'),
+      );
       fireEvent.mouseLeave(getTrack());
-      await waitFor(() => expect(tooltip).not.toHaveAttribute('popover-open'));
+      await waitFor(() =>
+        expect(screen.getByRole('tooltip', h)).not.toHaveAttribute(
+          'popover-open',
+        ),
+      );
     });
 
     it('shows the reason tooltip on keyboard focus', async () => {
@@ -1178,10 +1273,11 @@ describe('Slider', () => {
           disabledMessage="Volume is locked while sharing your screen"
         />,
       );
-      const tooltip = screen.getByRole('tooltip', h);
       await user.tab();
       expect(screen.getByRole('slider')).toHaveFocus();
-      await waitFor(() => expect(tooltip).toHaveAttribute('popover-open'));
+      await waitFor(() =>
+        expect(screen.getByRole('tooltip', h)).toHaveAttribute('popover-open'),
+      );
     });
 
     it('does not render a tooltip when not disabled', () => {
@@ -1229,7 +1325,7 @@ describe('Slider', () => {
         />,
       );
       const thumb = screen.getByRole('slider');
-      const tooltip = screen.getByRole('tooltip', h);
+      const tooltip = getTooltip();
       expect(thumb.getAttribute('aria-describedby')).toContain(tooltip.id);
     });
 
@@ -2146,6 +2242,7 @@ describe('coincident range thumbs', () => {
       document.getElementById(
         (thumb.getAttribute('aria-describedby') ?? '')
           .split(' ')
+          .map(id => id.replace(/-description$/, ''))
           .find(
             id =>
               document.getElementById(id)?.getAttribute('role') === 'tooltip',
@@ -2302,5 +2399,199 @@ describe('Slider after a render React discards', () => {
     pressTrackAtMiddle();
 
     expect(onChangeEnd).toHaveBeenLastCalledWith(50);
+  });
+});
+
+describe('Slider text value', () => {
+  it('reserves room for a max that lies off the step grid, which End shows', () => {
+    render(
+      <Slider
+        label="Off grid"
+        min={0}
+        max={10.25}
+        step={1}
+        value={0}
+        valueDisplay="text"
+      />,
+    );
+    const text = screen.getByText('0');
+    // "10.25" is the longest text: five characters plus one.
+    expect(text.getAttribute('style') ?? '').toContain('6ch');
+  });
+
+  it("reserves a range's room through its catalog message", () => {
+    render(
+      <InternationalizationProvider
+        locale="fr"
+        overrides={{fr: {'@astryx.slider.rangeValue': 'de {start} à {end}'}}}>
+        <Slider
+          label="Prix"
+          value={[20, 80] as [number, number]}
+          valueDisplay="text"
+        />
+      </InternationalizationProvider>,
+    );
+    const text = screen.getByText('de 20 à 80');
+    // "de 100 à 100" is the longest text: twelve characters plus one.
+    expect(text.getAttribute('style') ?? '').toContain('13ch');
+  });
+
+  it('renders without a duplicate-key warning when both ends format alike', () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    render(
+      <Slider label="Fixed" min={5} max={5} value={5} valueDisplay="text" />,
+    );
+    expect(
+      error.mock.calls.some(call => String(call[0]).includes('same key')),
+    ).toBe(false);
+    error.mockRestore();
+  });
+});
+
+describe('onChangeEnd after a pointer release', () => {
+  /** The control, measured as 200 px wide: value = (x - 10) / 1.8. */
+  function measuredTrack(thumb: HTMLElement): HTMLElement {
+    const track = controlOf(thumb);
+    track.getBoundingClientRect = () => ({
+      left: 0,
+      top: 0,
+      right: 200,
+      bottom: 20,
+      width: 200,
+      height: 20,
+      x: 0,
+      y: 0,
+      toJSON: () => {},
+    });
+    return track;
+  }
+
+  it('reports the value the owner renders when it clamps the drag', () => {
+    const onChangeEnd = vi.fn();
+    function ClampingSlider() {
+      const [value, setValue] = useState(50);
+      return (
+        <Slider
+          label="Volume"
+          value={value}
+          valueDisplay="none"
+          onChange={(next: number) => setValue(Math.min(next, 60))}
+          onChangeEnd={onChangeEnd}
+        />
+      );
+    }
+    render(<ClampingSlider />);
+    const thumb = screen.getByRole('slider');
+    const track = measuredTrack(thumb);
+    fireEvent.pointerDown(track, {clientX: 100, clientY: 10, pointerId: 1});
+    fireEvent.pointerMove(track, {clientX: 154, clientY: 10, pointerId: 1});
+    expect(onChangeEnd).not.toHaveBeenCalled();
+    fireEvent.pointerUp(track, {clientX: 154, clientY: 10, pointerId: 1});
+    expect(thumb).toHaveAttribute('aria-valuenow', '60');
+    expect(onChangeEnd).toHaveBeenCalledOnce();
+    expect(onChangeEnd).toHaveBeenCalledWith(60);
+  });
+});
+
+describe('value tooltip', () => {
+  it('shows the formatted value in a tooltip on keyboard focus', async () => {
+    const user = userEvent.setup();
+    render(
+      <Slider
+        label="Volume"
+        value={40}
+        onChange={() => {}}
+        formatValue={v => `${v}%`}
+      />,
+    );
+    await user.tab();
+    expect(screen.getByRole('slider')).toHaveFocus();
+    await waitFor(() => {
+      const tooltip = screen.getByRole('tooltip', {hidden: true});
+      expect(tooltip).toHaveAttribute('popover-open');
+      expect(tooltip).toHaveTextContent('40%');
+    });
+  });
+
+  it('renders no value tooltip with valueDisplay="text"', async () => {
+    const user = userEvent.setup();
+    render(
+      <Slider
+        label="Volume"
+        value={40}
+        onChange={() => {}}
+        formatValue={v => `${v}%`}
+        valueDisplay="text"
+      />,
+    );
+    await user.tab();
+    expect(
+      screen.queryByRole('tooltip', {hidden: true}),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText('40%')).toBeInTheDocument();
+  });
+});
+
+describe('Slider row sizer', () => {
+  it('adds nothing to an enclosing form: no element, no value, no field to validate', () => {
+    const {container} = render(
+      <form>
+        <Slider
+          label="Volume"
+          value={40}
+          onChange={() => {}}
+          htmlName="volume"
+        />
+        <Slider label="Plain" value={10} onChange={() => {}} />
+      </form>,
+    );
+    const form = container.querySelector('form') as HTMLFormElement;
+    const names = Array.from(form.elements).map(
+      element => (element as HTMLInputElement).name,
+    );
+    // The only form control is the named Slider's hidden value input.
+    expect(names).toEqual(['volume']);
+    expect(Array.from(new FormData(form).keys())).toEqual(['volume']);
+    expect(form.checkValidity()).toBe(true);
+  });
+
+  it('is hidden from every reader and takes no focus or pointer', () => {
+    const {container} = render(
+      <Slider label="Volume" value={40} onChange={() => {}} />,
+    );
+    const sizer = container.querySelector(
+      'input[size="20"]',
+    ) as HTMLInputElement;
+    expect(sizer).not.toBeNull();
+    expect(sizer.closest('[aria-hidden="true"]')).not.toBeNull();
+    expect(sizer.disabled).toBe(true);
+    expect(sizer.tabIndex).toBe(-1);
+    expect(sizer.getAttribute('autocomplete')).toBe('off');
+    expect(sizer.hasAttribute('name')).toBe(false);
+    expect(sizer.form).toBeNull();
+    expect(sizer.value).toBe('');
+    expect(screen.getAllByRole('slider')).toHaveLength(1);
+    expect(screen.queryByRole('textbox')).toBeNull();
+  });
+});
+
+describe('Slider row sizer on the server', () => {
+  it('renders the same markup on the server as the first client render', async () => {
+    const {renderToString} = await import('react-dom/server');
+    const {hydrateRoot} = await import('react-dom/client');
+    const element = <Slider label="Volume" value={40} onChange={() => {}} />;
+    const html = renderToString(element);
+    expect(html).toContain('size="20"');
+    const host = document.createElement('div');
+    host.innerHTML = html;
+    document.body.appendChild(host);
+    const errors: unknown[] = [];
+    await act(async () => {
+      hydrateRoot(host, element, {
+        onRecoverableError: error => errors.push(error),
+      });
+    });
+    expect(errors).toEqual([]);
+    host.remove();
   });
 });

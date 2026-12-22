@@ -13,7 +13,7 @@
  * // { type: 'component.detail', data: { name: 'Button', ... } }
  *
  * const list = await component(undefined, { list: true });
- * // { type: 'component.list', data: { Layout: [...], ... } }
+ * // { type: 'component.list', data: { detail: 'names', components: { Layout: [...], ... } } }
  *
  * const useMediaQuery = await hook('useMediaQuery');
  * // { type: 'hook.detail', data: { name: 'useMediaQuery', ... } }
@@ -49,6 +49,7 @@ export {
 export {hook} from './hook/hook.mjs';
 export {search} from './search/search.mjs';
 export {exportSearchIndex, rankSearchIndex} from './search/search-index.mjs';
+export {exportIconIndex, rankIconIndex} from './icon/search/icon-index.mjs';
 export {build} from './build/build.mjs';
 export {swizzle} from './swizzle/swizzle.mjs';
 export {gapReport} from './gap-report/gap-report.mjs';

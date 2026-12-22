@@ -3,7 +3,8 @@
 /**
  * @file Timestamp.test.tsx
  * @input Uses Timestamp, Testing Library, and mocked browser APIs
- * @output Regression coverage for formatting and the focusable details trigger
+ * @output Regression coverage for formatting and the focusable details trigger,
+ *   and counts of the date formatters a render and an opened card build
  * @position Colocated Timestamp behavior and accessibility tests
  */
 
@@ -29,10 +30,12 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {Profiler} from 'react';
+import * as stylex from '@stylexjs/stylex';
 import {hydrateRoot, type Root} from 'react-dom/client';
 import {renderToString} from 'react-dom/server';
 import {Timestamp} from './Timestamp';
 import {formatInstant} from './formatInstant';
+import {formatRelativeTime} from './formatRelativeTime';
 import {formatTooltipLines} from './tooltipEntries';
 import {__resetLiveRegionsForTest} from '../hooks/useAnnounce';
 import {InternationalizationProvider} from '../i18n';
@@ -42,6 +45,16 @@ import {__resetDevWarnings} from '../utils/devWarning';
 import type {ComponentIconMap} from '../Icon/index';
 import {defineTheme} from '../theme/defineTheme';
 import {Theme} from '../theme/Theme';
+import {LinkProvider} from '../Link/LinkProvider';
+
+/** Local midnight that starts the previous calendar day, in seconds. */
+function startOfPreviousLocalDay(): number {
+  const now = new Date();
+  return (
+    new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1).getTime() /
+    1000
+  );
+}
 
 let slotThemeCount = 0;
 
@@ -83,6 +96,118 @@ describe('Timestamp', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  // A relative timestamp's name starts with the words it shows, so a control
+  // named from its content keeps those words in its name (WCAG 2.5.3, FR5).
+  describe('label in name', () => {
+    const TWO_HOURS_AGO = '2026-03-25T10:00:00Z';
+
+    it('pauses a live refresh while a control it names has focus, keeping its words and name in step', () => {
+      const now = Date.now() / 1000;
+      render(
+        <>
+          <button type="button">
+            Pushed <Timestamp value={now - 5} format="relative" isLive />
+          </button>
+          <button type="button">Elsewhere</button>
+        </>,
+      );
+      const pushed = screen.getByRole('button', {name: /^Pushed/});
+      act(() => {
+        pushed.focus();
+      });
+      act(() => {
+        vi.advanceTimersByTime(30_000);
+      });
+      // Neither the words nor the name change under the focused control.
+      expect(pushed).toHaveTextContent('Pushed now');
+      expect(pushed).toHaveAccessibleName(/^Pushed now, /);
+
+      act(() => {
+        screen.getByRole('button', {name: 'Elsewhere'}).focus();
+      });
+      expect(pushed).toHaveTextContent('Pushed 35 seconds ago');
+      expect(pushed).toHaveAccessibleName(/^Pushed 35 seconds ago, /);
+    });
+
+    it('keeps ticking inside a focused control that has a name of its own', () => {
+      const now = Date.now() / 1000;
+      render(
+        <button type="button" aria-label="Latest push">
+          Pushed <Timestamp value={now - 5} format="relative" isLive />
+        </button>,
+      );
+      const button = screen.getByRole('button', {name: 'Latest push'});
+      act(() => {
+        button.focus();
+      });
+      act(() => {
+        vi.advanceTimersByTime(30_000);
+      });
+      expect(button).toHaveTextContent('Pushed 35 seconds ago');
+    });
+
+    it('keeps ticking inside a focused log region', () => {
+      const now = Date.now() / 1000;
+      render(
+        <div role="log" tabIndex={0} aria-label="Activity">
+          Pushed <Timestamp value={now - 5} format="relative" isLive />
+        </div>,
+      );
+      const log = screen.getByRole('log');
+      act(() => {
+        log.focus();
+      });
+      act(() => {
+        vi.advanceTimersByTime(30_000);
+      });
+      expect(log).toHaveTextContent('Pushed 35 seconds ago');
+    });
+
+    it('names a standalone relative timestamp by its visible text, then the full date', () => {
+      render(
+        <Timestamp
+          value={TWO_HOURS_AGO}
+          format="relative"
+          hasTooltip={false}
+          data-testid="ts"
+        />,
+      );
+      const time = screen.getByTestId('ts');
+      const label = time.getAttribute('aria-label') ?? '';
+      expect(time.textContent).toBe('2 hours ago');
+      expect(label.startsWith('2 hours ago, ')).toBe(true);
+      expect(label).toContain('2026');
+    });
+
+    it('keeps the visible words in the name of a button that contains it', () => {
+      render(
+        <button type="button">
+          Pushed <Timestamp value={TWO_HOURS_AGO} format="relative" />
+        </button>,
+      );
+      expect(screen.getByRole('button')).toHaveAccessibleName(
+        /^Pushed 2 hours ago, .*2026/,
+      );
+    });
+
+    it('keeps the visible words in the name of a radio whose label contains it', () => {
+      render(
+        <label>
+          <input type="radio" name="version" />
+          Pushed{' '}
+          <Timestamp
+            value={TWO_HOURS_AGO}
+            format="relative_short"
+            hasTooltip={false}
+          />
+        </label>,
+      );
+      expect(screen.getByRole('radio')).toHaveAccessibleName(
+        /^Pushed 2h ago, .*2026/,
+      );
+    });
   });
 
   it('renders a <time> element with ISO datetime attribute', () => {
@@ -152,9 +277,96 @@ describe('Timestamp', () => {
   });
 
   it('renders "yesterday" for times ~1 day ago', () => {
-    const yesterday = Date.now() / 1000 - 100000;
+    const yesterday = startOfPreviousLocalDay();
     render(<Timestamp value={yesterday} format="relative" />);
     expect(screen.getByText('yesterday')).toBeInTheDocument();
+  });
+
+  it('says "yesterday" only for the previous calendar day', () => {
+    // Local-time constructors keep the calendar days fixed in any zone.
+    const now = new Date(2026, 11, 14, 11, 41, 55);
+    // 47h56m back, but two calendar days back.
+    expect(
+      formatRelativeTime(
+        new Date(2026, 11, 12, 11, 45, 38),
+        now,
+        'en-US',
+        'long',
+      ),
+    ).toBe('2 days ago');
+    expect(
+      formatRelativeTime(
+        new Date(2026, 11, 12, 11, 33, 2),
+        now,
+        'en-US',
+        'long',
+      ),
+    ).toBe('2 days ago');
+    // 25h back, on the previous calendar day.
+    expect(
+      formatRelativeTime(
+        new Date(2026, 11, 13, 10, 41, 55),
+        now,
+        'en-US',
+        'long',
+      ),
+    ).toBe('yesterday');
+    // Two instants on the same calendar day read the same.
+    expect(
+      formatRelativeTime(
+        new Date(2026, 11, 11, 23, 10),
+        new Date(2026, 11, 14, 0, 0),
+        'en-US',
+        'long',
+      ),
+    ).toBe('3 days ago');
+    expect(
+      formatRelativeTime(
+        new Date(2026, 11, 11, 23, 0),
+        new Date(2026, 11, 14, 0, 0),
+        'en-US',
+        'long',
+      ),
+    ).toBe('3 days ago');
+    // The compact form stays numeric.
+    expect(
+      formatRelativeTime(
+        new Date(2026, 11, 12, 11, 45, 38),
+        now,
+        'en-US',
+        'narrow',
+      ),
+    ).toBe('1d ago');
+  });
+
+  it('counts calendar days across daylight-saving changes', () => {
+    const originalTZ = process.env.TZ;
+    process.env.TZ = 'America/New_York';
+    try {
+      // Clocks go back on 1 Nov 2026: 24h30m back, but the same day.
+      expect(
+        formatRelativeTime(
+          new Date(2026, 10, 1, 0, 10),
+          new Date(2026, 10, 1, 23, 40),
+          'en-US',
+          'long',
+        ),
+      ).toBe('24 hours ago');
+      // Clocks go forward on 8 Mar 2026: both instants are on 6 Mar.
+      const now = new Date(2026, 2, 9, 0, 0);
+      expect(
+        formatRelativeTime(new Date(2026, 2, 6, 23, 10), now, 'en-US', 'long'),
+      ).toBe('3 days ago');
+      expect(
+        formatRelativeTime(new Date(2026, 2, 6, 23, 0), now, 'en-US', 'long'),
+      ).toBe('3 days ago');
+    } finally {
+      if (originalTZ === undefined) {
+        delete process.env.TZ;
+      } else {
+        process.env.TZ = originalTZ;
+      }
+    }
   });
 
   // --- relative_short format ---
@@ -341,7 +553,7 @@ describe('Timestamp', () => {
       formatter.format(0, 'second'),
     );
 
-    rerender(timestamp(Date.now() / 1000 - 100000));
+    rerender(timestamp(startOfPreviousLocalDay()));
     expect(screen.getByTestId('ts')).toHaveTextContent(
       formatter.format(-1, 'day'),
     );
@@ -1105,10 +1317,239 @@ describe('Timestamp', () => {
           data-testid="ts"
         />,
       );
-      const label = screen.getByTestId('ts').getAttribute('aria-label');
-      expect(label).toBeTruthy();
-      // The label is the full absolute string, not the relative text.
-      expect(label).not.toContain('ago');
+      const time = screen.getByTestId('ts');
+      const label = time.getAttribute('aria-label') ?? '';
+      // The label is the visible relative text, then the full absolute date.
+      expect(label.startsWith(`${time.textContent ?? ''}, `)).toBe(true);
+      expect(label).toMatch(/\d{4}/);
+    });
+
+    describe('as a link (href)', () => {
+      const hourAgo = () => Date.now() / 1000 - 3600;
+
+      function RouterLink({
+        to,
+        ref,
+        ...props
+      }: React.AnchorHTMLAttributes<HTMLAnchorElement> & {
+        to?: unknown;
+        ref?: React.Ref<HTMLAnchorElement>;
+      }) {
+        return <a ref={ref} data-router-to={String(to)} {...props} />;
+      }
+
+      it('wraps the time in a link, which holds the only tab stop', async () => {
+        const user = userEvent.setup();
+        render(
+          <Timestamp
+            value={hourAgo()}
+            format="relative"
+            href="/comments/1"
+            target="_blank"
+            rel="external"
+            data-testid="ts"
+          />,
+        );
+        const time = screen.getByTestId('ts');
+        const link = screen.getByRole('link');
+        expect(link).toHaveAttribute('href', '/comments/1');
+        expect(link).toHaveAttribute('target', '_blank');
+        // A new-tab link gets the safety tokens after the caller's own.
+        expect(link).toHaveAttribute('rel', 'external noopener noreferrer');
+        expect(link).toContainElement(time);
+        expect(time).toHaveAttribute('datetime');
+        expect(time).not.toHaveAttribute('tabindex');
+        expect(document.querySelectorAll('[tabindex]')).toHaveLength(0);
+        await user.tab();
+        expect(link).toHaveFocus();
+      });
+
+      it('names the link with the words it shows, then the full date', () => {
+        render(<Timestamp value={hourAgo()} format="relative" href="/c/1" />);
+        expect(
+          screen.getByRole('link', {name: /^1 hour ago, .*\d{4}/}),
+        ).toBeInTheDocument();
+      });
+
+      it('opens the card from the link, which names the card while it is open', async () => {
+        const user = userEvent.setup();
+        render(
+          <Timestamp
+            value={hourAgo()}
+            format="relative"
+            href="/c/1"
+            data-testid="ts"
+          />,
+        );
+        const link = screen.getByRole('link');
+        const time = screen.getByTestId('ts');
+        expect(link).toHaveAttribute('aria-haspopup', 'dialog');
+        expect(link).toHaveAttribute('aria-expanded', 'false');
+        expect(link).not.toHaveAttribute('aria-controls');
+        await user.tab();
+        expect(link).toHaveFocus();
+        const card = await screen.findByRole('dialog', {hidden: true});
+        await waitFor(() => {
+          expect(link).toHaveAttribute('aria-controls', card.id);
+        });
+        expect(link).toHaveAttribute('aria-expanded', 'true');
+        expect(time).not.toHaveAttribute('aria-controls');
+        expect(time).not.toHaveAttribute('aria-haspopup');
+        expect(time).not.toHaveAttribute('aria-expanded');
+        await user.keyboard('{Escape}');
+        await waitFor(() => {
+          expect(link).toHaveAttribute('aria-expanded', 'false');
+        });
+        expect(link).not.toHaveAttribute('aria-controls');
+        expect(link).toHaveFocus();
+      });
+
+      it('opens the card when a pointer rests on the link', async () => {
+        render(<Timestamp value={hourAgo()} format="relative" href="/c/1" />);
+        await userEvent.hover(screen.getByRole('link'));
+        await waitFor(() => {
+          expect(HTMLElement.prototype.showPopover).toHaveBeenCalled();
+        });
+      });
+
+      it('renders through the LinkProvider component, then `as`, and the card follows the new link', async () => {
+        function OtherLink(props: React.ComponentProps<typeof RouterLink>) {
+          return <RouterLink {...props} data-other="" />;
+        }
+        const value = hourAgo();
+        const {rerender} = render(
+          <LinkProvider component={RouterLink}>
+            <Timestamp value={value} format="relative" href="/c/1" />
+          </LinkProvider>,
+        );
+        const routerLink = screen.getByRole('link');
+        expect(routerLink).toHaveAttribute('data-router-to', '/c/1');
+        act(() => routerLink.focus());
+        const firstCard = await screen.findByRole('dialog', {hidden: true});
+        await waitFor(() => {
+          expect(routerLink).toHaveAttribute('aria-controls', firstCard.id);
+        });
+        // Swap the link component while the card is open.
+        rerender(
+          <LinkProvider component={RouterLink}>
+            <Timestamp
+              value={value}
+              format="relative"
+              href="/c/1"
+              as={OtherLink}
+            />
+          </LinkProvider>,
+        );
+        const otherLink = screen.getByRole('link');
+        expect(otherLink).not.toBe(routerLink);
+        expect(otherLink).toHaveAttribute('data-other');
+        // The removed card is not named, and the new link is not expanded.
+        expect(otherLink).toHaveAttribute('aria-expanded', 'false');
+        expect(otherLink).not.toHaveAttribute('aria-controls');
+        act(() => otherLink.focus());
+        await waitFor(() => {
+          expect(otherLink).toHaveAttribute('aria-expanded', 'true');
+        });
+        const card = screen.getByRole('dialog', {hidden: true});
+        expect(otherLink).toHaveAttribute('aria-controls', card.id);
+      });
+
+      it('renders no link for a rejected destination, and the time keeps its tab stop', () => {
+        const Custom = vi.fn(RouterLink);
+        render(
+          <Timestamp
+            value={hourAgo()}
+            format="relative"
+            // eslint-disable-next-line @eslint-react/dom-no-script-url -- the test proves this URL renders no link
+            href="javascript:alert(1)"
+            as={Custom}
+            data-testid="ts"
+          />,
+        );
+        expect(document.querySelector('a')).toBeNull();
+        expect(Custom).not.toHaveBeenCalled();
+        expect(screen.getByTestId('ts')).toHaveAttribute('tabindex', '0');
+      });
+
+      it('keeps event props, onClick included, on the time inside a link', () => {
+        const targets: (EventTarget | null)[] = [];
+        const onClick = vi.fn((event: React.MouseEvent<HTMLTimeElement>) => {
+          targets.push(event.currentTarget);
+          event.preventDefault();
+        });
+        render(
+          <Timestamp
+            value={hourAgo()}
+            format="date"
+            href="/c/1"
+            onClick={onClick}
+            data-testid="ts"
+          />,
+        );
+        const time = screen.getByTestId('ts');
+        fireEvent.click(time);
+        expect(onClick).toHaveBeenCalledTimes(1);
+        expect(targets).toEqual([time]);
+      });
+
+      it('does not run onClick when a keyboard activates the link', async () => {
+        const user = userEvent.setup();
+        const onClick = vi.fn();
+        render(
+          <Timestamp
+            value={hourAgo()}
+            format="date"
+            href="#comment-1"
+            onClick={onClick}
+          />,
+        );
+        const link = screen.getByRole('link');
+        const onLinkClick = vi.fn();
+        link.addEventListener('click', onLinkClick);
+        act(() => link.focus());
+        await user.keyboard('{Enter}');
+        expect(onLinkClick).toHaveBeenCalledTimes(1);
+        expect(onClick).not.toHaveBeenCalled();
+      });
+
+      it('keeps an open card when a LinkProvider component changes without a link', async () => {
+        const value = hourAgo();
+        const {rerender} = render(
+          <LinkProvider component={RouterLink}>
+            <Timestamp value={value} format="relative" data-testid="ts" />
+          </LinkProvider>,
+        );
+        const time = screen.getByTestId('ts');
+        act(() => time.focus());
+        const card = await screen.findByRole('dialog', {hidden: true});
+        await waitFor(() => {
+          expect(time).toHaveAttribute('aria-controls', card.id);
+        });
+        function OtherLink(props: React.ComponentProps<typeof RouterLink>) {
+          return <RouterLink {...props} />;
+        }
+        rerender(
+          <LinkProvider component={OtherLink}>
+            <Timestamp value={value} format="relative" data-testid="ts" />
+          </LinkProvider>,
+        );
+        expect(time).toHaveAttribute('aria-controls', card.id);
+      });
+
+      it('links an absolute timestamp with no card and no popup state', () => {
+        render(
+          <Timestamp
+            value={hourAgo()}
+            format="date"
+            href="/c/1"
+            data-testid="ts"
+          />,
+        );
+        const link = screen.getByRole('link');
+        expect(link).not.toHaveAttribute('aria-haspopup');
+        expect(link).not.toHaveAttribute('aria-expanded');
+        expect(screen.getByTestId('ts')).not.toHaveAttribute('tabindex');
+      });
     });
   });
 
@@ -1204,6 +1645,30 @@ describe('Timestamp', () => {
       });
     });
 
+    it('shows the copied state for 1.5 seconds, then returns to rest (FR8)', async () => {
+      render(<Timestamp value={Date.now() / 1000 - 3600} format="relative" />);
+      const card = await openTimestampHoverCard();
+      const button = card.querySelector('button')!;
+      const restName = button.getAttribute('aria-label');
+      vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout']});
+      try {
+        await act(async () => {
+          fireEvent.click(button);
+        });
+        expect(button).toHaveAccessibleName('Copied');
+        act(() => {
+          vi.advanceTimersByTime(1499);
+        });
+        expect(button).toHaveAccessibleName('Copied');
+        act(() => {
+          vi.advanceTimersByTime(1);
+        });
+        expect(button).toHaveAttribute('aria-label', restName ?? '');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('names and announces a failed copy, then returns to rest', async () => {
       (
         navigator.clipboard.writeText as ReturnType<typeof vi.fn>
@@ -1213,6 +1678,7 @@ describe('Timestamp', () => {
       const button = card.querySelector('button')!;
       const restName = button.getAttribute('aria-label');
       fireEvent.mouseEnter(button);
+      fireEvent.pointerMove(button);
       fireEvent.click(button);
       await waitFor(() =>
         expect(button).toHaveAccessibleName(
@@ -1246,6 +1712,7 @@ describe('Timestamp', () => {
       // The visible tooltip content defaults to the short imperative 'Copy'
       // (the full "Copy <value>" string stays the button's aria-label).
       fireEvent.mouseEnter(button);
+      fireEvent.pointerMove(button);
       await waitFor(() =>
         expect(
           screen.getByText('Copy', {
@@ -1263,6 +1730,14 @@ describe('Timestamp', () => {
           }),
         ).toBeInTheDocument(),
       );
+    });
+
+    it("names the copy button 'Copy <value>' once: its 'Copy' tooltip adds no description", async () => {
+      render(<Timestamp value={Date.now() / 1000 - 3600} format="relative" />);
+      const card = await openTimestampHoverCard();
+      const button = card.querySelector('button')!;
+      expect(button.getAttribute('aria-label')).toMatch(/^Copy /);
+      expect(button).toHaveAccessibleDescription('');
     });
 
     describe('copy icon slot', () => {
@@ -1427,6 +1902,28 @@ describe('Timestamp', () => {
       expect(card).toHaveAttribute('aria-label', 'Timestamp details');
     });
 
+    it('gives each card value the direction of its format', async () => {
+      render(
+        <div dir="ltr">
+          <InternationalizationProvider locale="ar" dir="ltr">
+            <Timestamp
+              value={VALUE}
+              format="relative"
+              tooltipEntries={[
+                {timezoneID: 'UTC', format: 'date_time'},
+                {timezoneID: 'UTC', format: 'system_date_time'},
+              ]}
+            />
+          </InternationalizationProvider>
+        </div>,
+      );
+      const card = await openTimestampHoverCard();
+      const directions = [...card.querySelectorAll('dd span[dir]')].map(value =>
+        value.getAttribute('dir'),
+      );
+      expect(directions).toEqual(['rtl', 'ltr']);
+    });
+
     it('renders one row per configured entry, read-only by default', async () => {
       render(
         <Timestamp
@@ -1512,9 +2009,15 @@ describe('Timestamp', () => {
         />,
       );
       const card = await openTimestampHoverCard();
-      const [rowValue] = Array.from(card.querySelectorAll('dd')).map(
-        el => el.textContent ?? '',
-      );
+      // The row's visible text: the copy button's tooltip description, a
+      // hidden sibling, is not part of the value.
+      const [rowValue] = Array.from(card.querySelectorAll('dd')).map(el => {
+        const visible = el.cloneNode(true) as HTMLElement;
+        visible
+          .querySelectorAll('span[hidden][id$="-description"]')
+          .forEach(piece => piece.remove());
+        return visible.textContent ?? '';
+      });
       const copyButton = card.querySelectorAll('button')[0];
 
       fireEvent.click(copyButton);
@@ -1839,8 +2342,9 @@ describe('Timestamp', () => {
           .formatToParts(date)
           .find(p => p.type === 'timeZoneName')?.value ?? '';
       const [line] = formatTooltipLines(date, [{format: 'full'}], 'en');
-      expect(screen.getByTestId('ts').getAttribute('aria-label')).toBe(
-        line.value.replace(tzPart('short'), tzPart('long')),
+      const time = screen.getByTestId('ts');
+      expect(time.getAttribute('aria-label')).toBe(
+        `${time.textContent ?? ''}, ${line.value.replace(tzPart('short'), tzPart('long'))}`,
       );
     });
   });
@@ -2354,12 +2858,14 @@ describe('Timestamp calendar systems', () => {
     vi.setSystemTime(new Date(INSTANT.getTime() + 2 * 3600 * 1000));
     try {
       renderTimestamp({locale: 'en', calendar: 'hebrew'}, 'relative');
-      const name = screen.getByTestId('ts').getAttribute('aria-label') ?? '';
+      const time = screen.getByTestId('ts');
+      const name = time.getAttribute('aria-label') ?? '';
       expect(name).toBe(
-        formatInstant(INSTANT, 'full', 'en', {
-          calendar: 'hebrew',
-          timeZoneNameStyle: 'long',
-        }),
+        `${time.textContent ?? ''}, ` +
+          formatInstant(INSTANT, 'full', 'en', {
+            calendar: 'hebrew',
+            timeZoneNameStyle: 'long',
+          }),
       );
       expect(name).toContain('5787');
       expect(screen.getByTestId('ts').textContent).toBe('2 hours ago');
@@ -2508,5 +3014,540 @@ describe('Timestamp calendar systems', () => {
       act(() => root?.unmount());
       host.remove();
     }
+  });
+});
+
+describe('Timestamp formatter builds', () => {
+  const RealDateTimeFormat = Intl.DateTimeFormat;
+  /** The options of each formatter built since the last reset. */
+  let builds: Intl.DateTimeFormatOptions[] = [];
+  const FULL: Intl.DateTimeFormatOptions = {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    second: '2-digit',
+    calendar: 'gregory',
+  };
+  const HOUR_SECONDS = 3600;
+  const originalTZ = process.env.TZ;
+
+  beforeAll(async () => {
+    // The hover card loads lazily. Load its chunk before any count.
+    await import('./TimestampHoverCard');
+  });
+
+  beforeEach(() => {
+    builds = [];
+    Intl.DateTimeFormat = new Proxy(RealDateTimeFormat, {
+      construct(target, args: unknown[], newTarget) {
+        builds.push((args[1] as Intl.DateTimeFormatOptions | undefined) ?? {});
+        return Reflect.construct(target, args, newTarget) as object;
+      },
+    });
+  });
+
+  afterEach(() => {
+    Intl.DateTimeFormat = RealDateTimeFormat;
+    if (originalTZ === undefined) {
+      delete process.env.TZ;
+    } else {
+      process.env.TZ = originalTZ;
+    }
+  });
+
+  /** Ends the task, so the next render runs in a task of its own. */
+  async function nextTask(): Promise<void> {
+    await new Promise(resolve => {
+      setTimeout(resolve, 0);
+    });
+  }
+
+  /** A palette's twelve rows, each an hour before `now`. */
+  function Rows({now}: {now: number}) {
+    return (
+      <ul>
+        {Array.from({length: 12}, (_, index) => (
+          <li key={index}>
+            <Timestamp
+              value={now - (index + 1) * HOUR_SECONDS}
+              format="relative"
+            />
+          </li>
+        ))}
+      </ul>
+    );
+  }
+
+  /** What a formatter built for the call writes, as each one did before. */
+  function fresh(
+    date: Date,
+    locale: string,
+    options: Intl.DateTimeFormatOptions,
+  ): string {
+    return new RealDateTimeFormat(locale, options).format(date);
+  }
+
+  /** Hovers the first time on the page and waits for its card. */
+  async function openFirstCard(): Promise<HTMLElement> {
+    const time = document.querySelector('time');
+    if (time == null) {
+      throw new Error('Expected Timestamp to render a <time> element');
+    }
+    await userEvent.hover(time);
+    return waitFor(() => screen.getByRole('dialog', {hidden: true}));
+  }
+
+  /** The long zone name a formatter built for the call writes. */
+  function freshZoneName(
+    date: Date,
+    locale: string,
+    timeZone?: string,
+  ): string {
+    return (
+      new RealDateTimeFormat(locale, {timeZoneName: 'long', timeZone})
+        .formatToParts(date)
+        .find(part => part.type === 'timeZoneName')?.value ?? ''
+    );
+  }
+
+  it('builds only the accessible names for a list of relative timestamps whose cards are closed', async () => {
+    // The first render builds the formatters that are kept, such as the
+    // calendar's.
+    render(<Rows now={Date.now() / 1000} />).unmount();
+    await nextTask();
+    builds = [];
+    render(<Rows now={Date.now() / 1000} />);
+    // Each row's accessible name carries its full date in the viewer's zone.
+    // The host can change that zone at any time, so each row builds that
+    // formatter.
+    expect(builds).toEqual(
+      Array.from({length: 12}, () => ({...FULL, timeZoneName: 'long'})),
+    );
+  });
+
+  it('formats a hover card line only when the card shows, with the same text', async () => {
+    const value = new Date('2026-03-25T10:00:00Z');
+    process.env.TZ = 'UTC';
+    render(<Timestamp value={value.getTime() / 1000} format="relative" />);
+    expect(builds.filter(options => options.timeZoneName === 'short')).toEqual(
+      [],
+    );
+    const card = await openFirstCard();
+    expect(card.textContent).toContain(
+      fresh(value, 'en-US', {...FULL, timeZoneName: 'short'}),
+    );
+    expect(card.textContent).toContain(freshZoneName(value, 'en-US'));
+  });
+
+  it('builds no formatter on a later render of a timestamp in the time format pinned to a zone', async () => {
+    const view = (value: number) => (
+      <Timestamp
+        value={value}
+        format="time"
+        timezoneID="Asia/Tokyo"
+        hasTooltip={false}
+      />
+    );
+    const {rerender} = render(view(1665792474));
+    await nextTask();
+    builds = [];
+    rerender(view(1665792534));
+    expect(builds).toEqual([]);
+  });
+
+  it('writes a zone the host changes between two renders into the second', () => {
+    const value = new Date('2026-03-25T10:00:00Z');
+    const view = (key: string) => (
+      <Timestamp key={key} value={value.getTime() / 1000} format="relative" />
+    );
+    process.env.TZ = 'UTC';
+    const {rerender} = render(view('utc'));
+    expect(
+      document.querySelector('time')?.getAttribute('aria-label'),
+    ).toContain('Coordinated Universal Time');
+    process.env.TZ = 'Asia/Tokyo';
+    rerender(view('tokyo'));
+    expect(
+      document.querySelector('time')?.getAttribute('aria-label'),
+    ).toContain('Japan Standard Time');
+  });
+
+  it('warns about an unknown zone in an entry as the timestamp renders, before its card shows', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      render(
+        <Timestamp
+          value={1665792474}
+          format="relative"
+          tooltipEntries={[{timezoneID: 'Never/Shown'}]}
+        />,
+      );
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('Never/Shown'));
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  describe('writes the text of a formatter built for the call', () => {
+    const cases: ReadonlyArray<{zone: string; at: string}> = [
+      {zone: 'UTC', at: '2026-03-25T10:00:00Z'},
+      {zone: 'Asia/Kolkata', at: '2026-03-25T10:00:00Z'},
+      // The last second of Pacific standard time, and the first of daylight
+      // time.
+      {zone: 'America/Los_Angeles', at: '2026-03-08T09:59:59Z'},
+      {zone: 'America/Los_Angeles', at: '2026-03-08T10:00:00Z'},
+      // Lord Howe Island moves its clocks by half an hour: the last second of
+      // daylight time, and the first of standard time.
+      {zone: 'Australia/Lord_Howe', at: '2026-04-04T14:59:59Z'},
+      {zone: 'Australia/Lord_Howe', at: '2026-04-04T15:00:00Z'},
+    ];
+    const locales = ['en-US', 'de-DE', 'ja-JP', 'ar-EG'];
+
+    for (const {zone, at} of cases) {
+      for (const locale of locales) {
+        it(`${locale}, ${zone}, ${at}`, async () => {
+          process.env.TZ = zone;
+          const date = new Date(at);
+          const value = date.getTime() / 1000;
+          const time: Intl.DateTimeFormatOptions = {
+            hour: 'numeric',
+            minute: '2-digit',
+          };
+          const view = render(
+            <InternationalizationProvider locale={locale}>
+              <Timestamp value={value} format="relative" />
+              <Timestamp value={value} format="time" hasTooltip={false} />
+              <Timestamp
+                value={value}
+                format="time"
+                timezoneID={zone}
+                hasTooltip={false}
+              />
+            </InternationalizationProvider>,
+          );
+          const [relative, local, pinned] = document.querySelectorAll('time');
+          expect(relative.getAttribute('aria-label')).toContain(
+            fresh(date, locale, {...FULL, timeZoneName: 'long'}),
+          );
+          expect(local.textContent).toBe(fresh(date, locale, time));
+          // A formatter pinned to a zone is kept. Each zone's second case
+          // reads the first case's formatter across its daylight-saving
+          // change.
+          expect(pinned.textContent).toBe(
+            fresh(date, locale, {...time, timeZone: zone}),
+          );
+          const card = await openFirstCard();
+          expect(card.textContent).toContain(
+            fresh(date, locale, {...FULL, timeZoneName: 'short'}),
+          );
+          expect(card.textContent).toContain(freshZoneName(date, locale));
+          view.unmount();
+
+          render(
+            <InternationalizationProvider locale={locale}>
+              <Timestamp
+                value={value}
+                format="relative"
+                tooltipEntries={[{timezoneID: zone}]}
+              />
+            </InternationalizationProvider>,
+          );
+          const pinnedCard = await openFirstCard();
+          expect(pinnedCard.textContent).toContain(
+            fresh(date, locale, {
+              ...FULL,
+              timeZoneName: 'short',
+              timeZone: zone,
+            }),
+          );
+          expect(pinnedCard.textContent).toContain(
+            freshZoneName(date, locale, zone),
+          );
+        });
+      }
+    }
+  });
+});
+
+describe('Timestamp text direction', () => {
+  function timeIn(
+    locale: string,
+    pageDir: 'ltr' | 'rtl',
+    props: Partial<Parameters<typeof Timestamp>[0]> = {},
+  ) {
+    const {container} = render(
+      <div dir={pageDir}>
+        <InternationalizationProvider locale={locale} dir={pageDir}>
+          <Timestamp
+            value="2026-03-21T14:51:00Z"
+            format="date"
+            timezoneID="UTC"
+            {...props}
+          />
+        </InternationalizationProvider>
+      </div>,
+    );
+    return container.querySelector('time')!;
+  }
+
+  it('gives a left-to-right locale its direction on a right-to-left page', () => {
+    expect(timeIn('de-DE', 'rtl')).toHaveAttribute('dir', 'ltr');
+    expect(timeIn('en-US', 'rtl', {format: 'time'})).toHaveAttribute(
+      'dir',
+      'ltr',
+    );
+  });
+
+  it('gives a right-to-left locale its direction on a left-to-right page', () => {
+    expect(timeIn('ar', 'ltr')).toHaveAttribute('dir', 'rtl');
+    expect(timeIn('he', 'ltr', {format: 'date_time'})).toHaveAttribute(
+      'dir',
+      'rtl',
+    );
+    expect(timeIn('fa', 'ltr', {format: 'relative'})).toHaveAttribute(
+      'dir',
+      'rtl',
+    );
+  });
+
+  it("keeps a caller's dir", () => {
+    expect(timeIn('ar', 'ltr', {dir: 'auto'})).toHaveAttribute('dir', 'auto');
+  });
+
+  it('reads the system and unix shapes left to right on any page', () => {
+    expect(
+      timeIn('de-DE', 'rtl', {format: 'system_date_time'}),
+    ).toHaveAttribute('dir', 'ltr');
+    expect(timeIn('ar', 'rtl', {format: 'unix_seconds'})).toHaveAttribute(
+      'dir',
+      'ltr',
+    );
+  });
+});
+
+const callerStyles = stylex.create({
+  wrapper: {marginBlockStart: 4},
+});
+
+/** The atomic StyleX classes on an element, without debug or target names. */
+function atomicClassesOf(element: Element): Set<string> {
+  return new Set(
+    element.className.split(/\s+/).filter(name => /^x[a-z0-9]+$/.test(name)),
+  );
+}
+
+describe('Timestamp target, wrapper, and instant attributes', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-03-25T12:00:00Z'));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const targetOf = () =>
+    screen.getByTestId('ts').closest('.astryx-timestamp') as HTMLElement;
+
+  it('reflects the resolved format on the timestamp target (FR1)', () => {
+    const {rerender} = render(
+      <Timestamp value="2026-03-25T11:00:00Z" data-testid="ts" />,
+    );
+    expect(targetOf()).toHaveAttribute('data-format', 'relative');
+    expect(targetOf()).toHaveAttribute('data-type', 'supporting');
+    expect(targetOf()).toHaveAttribute('data-color', 'secondary');
+    rerender(<Timestamp value="2025-01-01T00:00:00Z" data-testid="ts" />);
+    expect(targetOf()).toHaveAttribute('data-format', 'date_time');
+    rerender(
+      <Timestamp
+        value="2025-01-01T00:00:00Z"
+        format="unix_seconds"
+        data-testid="ts"
+      />,
+    );
+    expect(targetOf()).toHaveAttribute('data-format', 'unix_seconds');
+  });
+
+  it("puts the caller's xstyle on the Text wrapper, not the time (FR9)", () => {
+    render(
+      <Timestamp
+        value="2026-03-25T10:00:00Z"
+        format="date"
+        xstyle={callerStyles.wrapper}
+        data-testid="ts"
+      />,
+    );
+    const caller = atomicClassesOf({
+      className: stylex.props(callerStyles.wrapper).className ?? '',
+    } as Element);
+    expect(caller.size).toBeGreaterThan(0);
+    const wrapper = atomicClassesOf(targetOf());
+    const time = atomicClassesOf(screen.getByTestId('ts'));
+    for (const name of caller) {
+      expect(wrapper).toContain(name);
+      expect(time).not.toContain(name);
+    }
+  });
+
+  it("names a relative timestamp by the caller's aria-labelledby (FR9)", () => {
+    render(
+      <>
+        <span id="edited-label">Last edited</span>
+        <Timestamp
+          value={Date.now() / 1000 - 3600}
+          format="relative"
+          aria-labelledby="edited-label"
+          data-testid="ts"
+        />
+      </>,
+    );
+    expect(screen.getByTestId('ts')).toHaveAccessibleName('Last edited');
+  });
+
+  // The clock-dependent path and an absolute date.
+  it.each(['relative', 'date_long'] as const)(
+    'carries the exact ISO instant in datetime for %s (AR1)',
+    format => {
+      render(
+        <Timestamp
+          value="2026-03-25T10:00:00Z"
+          format={format}
+          data-testid="ts"
+        />,
+      );
+      expect(screen.getByTestId('ts')).toHaveAttribute(
+        'datetime',
+        '2026-03-25T10:00:00.000Z',
+      );
+    },
+  );
+
+  it('reads a seconds value and a milliseconds value as the same instant (AR1)', () => {
+    const {rerender} = render(
+      <Timestamp value={1774432800} format="date" data-testid="ts" />,
+    );
+    expect(screen.getByTestId('ts')).toHaveAttribute(
+      'datetime',
+      '2026-03-25T10:00:00.000Z',
+    );
+    rerender(
+      <Timestamp value={1774432800000} format="date" data-testid="ts" />,
+    );
+    expect(screen.getByTestId('ts')).toHaveAttribute(
+      'datetime',
+      '2026-03-25T10:00:00.000Z',
+    );
+  });
+});
+
+describe('Timestamp live refresh cadence (FR4, PR1)', () => {
+  const NOW = new Date('2026-03-25T12:00:00Z');
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  // Each case starts where the next visible change lands sooner than the
+  // tier's interval, so the change shows only when the interval elapses.
+  it.each([
+    {
+      tier: 'under a minute',
+      now: NOW,
+      ageSeconds: 15,
+      intervalMs: 1000,
+      before: '15 seconds ago',
+      after: '16 seconds ago',
+    },
+    {
+      tier: 'under an hour',
+      now: NOW,
+      ageSeconds: 10 * 60 + 45,
+      intervalMs: 30_000,
+      before: '10 minutes ago',
+      after: '11 minutes ago',
+    },
+    {
+      tier: 'under a day',
+      now: NOW,
+      ageSeconds: 3 * 3600 - 15,
+      intervalMs: 60_000,
+      before: '2 hours ago',
+      after: '3 hours ago',
+    },
+    {
+      tier: 'a day or more',
+      // Local times, so the next day starts at the next tick in any zone: 47
+      // hours and 55 minutes back, on the previous calendar day.
+      now: new Date(2026, 2, 25, 23, 55),
+      ageSeconds: 47 * 3600 + 55 * 60,
+      intervalMs: 300_000,
+      before: 'yesterday',
+      after: '2 days ago',
+    },
+  ])(
+    'refreshes $tier every $intervalMs ms',
+    ({now, ageSeconds, intervalMs, before, after}) => {
+      vi.setSystemTime(now);
+      render(
+        <Timestamp
+          value={Date.now() / 1000 - ageSeconds}
+          format="relative"
+          hasTooltip={false}
+          isLive
+          data-testid="ts"
+        />,
+      );
+      expect(screen.getByTestId('ts')).toHaveTextContent(before);
+      act(() => {
+        vi.advanceTimersByTime(intervalMs - 1);
+      });
+      expect(screen.getByTestId('ts')).toHaveTextContent(before);
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
+      expect(screen.getByTestId('ts')).toHaveTextContent(after);
+    },
+  );
+
+  it('releases its timer on unmount and when it stops being live', () => {
+    const value = NOW.getTime() / 1000 - 15;
+    const {rerender, unmount} = render(
+      <Timestamp value={value} format="relative" hasTooltip={false} isLive />,
+    );
+    expect(vi.getTimerCount()).toBe(1);
+    rerender(
+      <Timestamp
+        value={value}
+        format="relative"
+        hasTooltip={false}
+        isLive={false}
+      />,
+    );
+    expect(vi.getTimerCount()).toBe(0);
+    rerender(
+      <Timestamp value={value} format="relative" hasTooltip={false} isLive />,
+    );
+    expect(vi.getTimerCount()).toBe(1);
+    unmount();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('runs no timer for live absolute output', () => {
+    render(
+      <Timestamp
+        value={NOW.getTime() / 1000 - 15}
+        format="date_time"
+        hasTooltip={false}
+        isLive
+      />,
+    );
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

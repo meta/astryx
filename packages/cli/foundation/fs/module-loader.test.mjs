@@ -5,7 +5,6 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import {execFileSync} from 'node:child_process';
-import nodeModule from 'node:module';
 import {pathToFileURL} from 'node:url';
 import {z} from 'zod';
 import {
@@ -13,16 +12,11 @@ import {
   importThemeArtifact,
   importUserModule,
   loadModuleWithParser,
+  withEmptyStylesheets,
 } from './module-loader.mjs';
 import {importUrl} from './import-url.mjs';
 import {REPO_ROOT} from '../../test-utils/repo-root.mjs';
-
-// Node runs module hooks in the loading thread from 22.15. On an older Node
-// the CLI supports (its oldest is 22.13), a theme module load matches a
-// stylesheet import by its text, from the theme module's folder, as the
-// fallback case below shows.
-const hasModuleHooks =
-  typeof (/** @type {any} */ (nodeModule).registerHooks) === 'function';
+import {hasModuleHooks} from '../../test-utils/module-hooks.mjs';
 
 let tmpDir;
 
@@ -443,21 +437,29 @@ describe('importThemeArtifact', () => {
       "throw new Error('broken theme module');\n",
       /broken theme module/,
     ],
-    [
-      'an asset that is not a stylesheet',
-      "import './logo.svg';\nexport const oceanTheme = {name: 'ocean'};\n",
-      /Unknown file extension "\.svg"/,
-    ],
   ])(
     'still rejects a built module that imports its stylesheet and has %s',
     async (_label, rest, expected) => {
-      write('logo.svg', '<svg xmlns="http://www.w3.org/2000/svg"/>\n');
       write('broken.js', 'export const broken = ;\n');
       write('ocean.js', `import './ocean.css';\n${rest}`);
 
       await expect(importThemeArtifact('./ocean.js', tmpDir)).rejects.toThrow(
         expected,
       );
+    },
+  );
+
+  it.skipIf(!hasModuleHooks)(
+    'loads an asset a module imports (an icon’s .svg) as its URL, as a bundler gives it',
+    async () => {
+      write('logo.svg', '<svg xmlns="http://www.w3.org/2000/svg"/>\n');
+      write(
+        'ocean.js',
+        "import './ocean.css';\nimport logo from './logo.svg';\nexport const oceanTheme = {name: 'ocean', logo};\n",
+      );
+
+      const mod = await importThemeArtifact('./ocean.js', tmpDir);
+      expect(mod.oceanTheme.logo).toMatch(/^file:.*\/logo\.svg$/);
     },
   );
 
@@ -550,8 +552,108 @@ describe('importThemeArtifact', () => {
         write(`${packageDir}/dist/Theme/brand.css`, 'body {}\n');
 
         await expect(importThemeArtifact('./built.js', tmpDir)).rejects.toThrow(
-          /Unknown file extension "\.css".*brand\.css/,
+          /brand\.css, and loading a theme that imports a stylesheet or asset needs Node 22\.15 or later/,
         );
+      },
+    );
+
+    it.skipIf(hasModuleHooks)(
+      'fails on a native import on a Node without module hooks, naming a stylesheet that is not built yet, in a folder with # in its name',
+      async () => {
+        const folder = path.join(tmpDir, 'C# work');
+        write('C# work/package.json', JSON.stringify({type: 'module'}));
+        write(
+          'C# work/dep.mjs',
+          "import './p.css?inline';\nexport const dep = 1;\n",
+        );
+        const load = withEmptyStylesheets(async () =>
+          importUrl(pathToFileURL(path.join(folder, 'dep.mjs')).href),
+        );
+        await expect(load).rejects.toThrow(
+          /C# work\/p\.css, and loading a theme that imports a stylesheet or asset needs Node 22\.15 or later/,
+        );
+      },
+    );
+
+    it.skipIf(hasModuleHooks)(
+      'reads a folder named like a stylesheet as a folder on a Node without module hooks',
+      async () => {
+        const folder = path.join(tmpDir, 'x.css#1');
+        write('x.css#1/package.json', JSON.stringify({type: 'module'}));
+        write(
+          'x.css#1/script.mjs',
+          "import './nothere.js';\nexport const dep = 1;\n",
+        );
+        write(
+          'x.css#1/styled.mjs',
+          "import './p.css';\nexport const dep = 1;\n",
+        );
+        const script = withEmptyStylesheets(async () =>
+          importUrl(pathToFileURL(path.join(folder, 'script.mjs')).href),
+        );
+        await expect(script).rejects.toMatchObject({
+          code: 'ERR_MODULE_NOT_FOUND',
+        });
+        await expect(script).rejects.not.toThrow(/needs Node 22\.15/);
+        const styled = withEmptyStylesheets(async () =>
+          importUrl(pathToFileURL(path.join(folder, 'styled.mjs')).href),
+        );
+        await expect(styled).rejects.toThrow(
+          /x\.css#1\/p\.css, and loading a theme that imports a stylesheet or asset needs Node 22\.15 or later/,
+        );
+        // Into a folder under it that does not exist yet.
+        write(
+          'x.css#1/deep-script.mjs',
+          "import './missing/nothere.js';\nexport const dep = 1;\n",
+        );
+        write(
+          'x.css#1/deep-styled.mjs',
+          "import './styles/p.css?inline';\nexport const dep = 1;\n",
+        );
+        const deepScript = withEmptyStylesheets(async () =>
+          importUrl(pathToFileURL(path.join(folder, 'deep-script.mjs')).href),
+        );
+        await expect(deepScript).rejects.toMatchObject({
+          code: 'ERR_MODULE_NOT_FOUND',
+        });
+        await expect(deepScript).rejects.not.toThrow(/needs Node 22\.15/);
+        const deepStyled = withEmptyStylesheets(async () =>
+          importUrl(pathToFileURL(path.join(folder, 'deep-styled.mjs')).href),
+        );
+        await expect(deepStyled).rejects.toThrow(
+          /x\.css#1\/styles\/p\.css, and loading a theme that imports a stylesheet or asset needs Node 22\.15 or later/,
+        );
+      },
+    );
+
+    it.skipIf(hasModuleHooks)(
+      "leaves a missing package's stylesheet to its own message on a Node without module hooks",
+      async () => {
+        write('pkg/package.json', JSON.stringify({type: 'module'}));
+        write(
+          'pkg/dep.mjs',
+          "import 'missing-pkg/brand.css';\nexport const dep = 1;\n",
+        );
+        const load = withEmptyStylesheets(async () =>
+          importUrl(pathToFileURL(path.join(tmpDir, 'pkg/dep.mjs')).href),
+        );
+        await expect(load).rejects.toMatchObject({
+          code: 'ERR_MODULE_NOT_FOUND',
+        });
+        await expect(load).rejects.not.toThrow(/needs Node 22\.15/);
+      },
+    );
+
+    it.skipIf(hasModuleHooks)(
+      'fails on a Node without module hooks, naming a stylesheet that is not built yet, not a missing import',
+      async () => {
+        writeStyledPackage('../Theme/brand.css?inline');
+
+        const load = importThemeArtifact('./built.js', tmpDir);
+        await expect(load).rejects.toThrow(
+          /Theme\/brand\.css, and loading a theme that imports a stylesheet or asset needs Node 22\.15 or later/,
+        );
+        await expect(load).rejects.not.toThrow(/Cannot find module/);
       },
     );
   });
@@ -578,7 +680,9 @@ describe('loadModuleWithParser', () => {
     const result = schema.safeParse(input);
     if (!result.success) {
       const issues = result.error.issues
-        .map(i => `${i.path.length ? i.path.join('.') : '(root)'}: ${i.message}`)
+        .map(
+          i => `${i.path.length ? i.path.join('.') : '(root)'}: ${i.message}`,
+        )
         .join('; ');
       throw new Error(`${label} is invalid: ${issues}`);
     }

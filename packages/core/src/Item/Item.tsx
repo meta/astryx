@@ -6,7 +6,7 @@
  * @file Item.tsx
  * @input Uses React, ReactNode, StyleXStyles, theme tokens, useClickableContainer,
  *   the shared press overlays and the compositor press layer, and a row's
- *   trailing control (ItemTrailingContext)
+ *   control a row adds at one edge of the slots (ItemTrailingContext)
  * @output Exports Item component, ItemProps type; publishes the shared inline inset.
  *   Only numbered composing rows keep their start/label/end slots in one flex
  *   group, through Item's private exact-marker scope; other marked rows keep
@@ -32,15 +32,7 @@
  * - /packages/cli/assets/templates/blocks/components/Item/ (showcase blocks)
  */
 
-import {
-  lazy,
-  Suspense,
-  use,
-  useCallback,
-  useId,
-  useRef,
-  type ReactNode,
-} from 'react';
+import {use, useCallback, useId, useRef, type ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {
   colorVars,
@@ -52,6 +44,7 @@ import {
 } from '../theme/tokens.stylex';
 import type {BaseProps} from '../BaseProps';
 import {isRenderable} from '../utils/isRenderable';
+import {lazySurface, LazySurfaceBoundary} from '../utils/lazySurface';
 import {mergeProps} from '../utils/mergeProps';
 import {chainEventHandlers} from '../utils/chainEventHandlers';
 import {useFocusAcrossSwap} from '../utils/useFocusAcrossSwap';
@@ -61,16 +54,26 @@ import {ItemListRowContext} from './ItemListRowContext';
 import {ItemMarkerColumnsContext} from './ItemMarkerColumnsContext';
 import {ItemTrailingContext} from './ItemTrailingContext';
 import {useMergedRefs} from '../hooks/useMergedRefs';
+import {useIsomorphicLayoutEffect} from '../hooks/useIsomorphicLayoutEffect';
 import {computeTargetAndRel} from '../Link/computeTargetAndRel';
 import {useLinkComponent} from '../Link/useLinkComponent';
 import {
   cancelNestedPress,
+  delegatePressToRow,
+  pressBelongsToControl,
   PRESSABLE_CONTAINER_ATTRIBUTE,
   useClickableContainerProxy,
 } from '../hooks/useClickableContainer';
 import {useDevWarning} from '../hooks/useDevWarning';
 import {themeProps} from '../utils/themeProps';
-import {focusOutlineProps} from '../utils/focusOutline.stylex';
+import {focusOutlineStyles} from '../utils/focusOutline.stylex';
+import {
+  focusOwnerGroupProps,
+  focusOwnerProps,
+  focusVisibleOrWithinOwner,
+  focusWithinOwner,
+} from '../privateAttributes/focusOwner.stylex';
+import {pressOwnActionProps} from '../privateAttributes/pressOwnAction.stylex';
 import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
 import {rowPressLayerStyles} from '../privateAttributes/press.stylex';
 import {isCoarsePointer} from '../utils/coarsePointer';
@@ -91,7 +94,7 @@ import {swipeHostStyles} from '../Swipe/swipeHost.stylex';
 // panels the first time a row has them. While the chunk loads the row is
 // already painted and at rest. The panels show nothing at rest, so nothing
 // appears or moves when the layer mounts.
-const DeprecatedSwipeLayer = lazy(
+const DeprecatedSwipeLayer = lazySurface(
   async () => import('../Swipe/SwipeActionsLayer'),
 );
 
@@ -226,7 +229,9 @@ export interface ItemProps extends BaseProps<HTMLElement> {
    * control itself, and on any other nested interactive element, are left to
    * that element. Mutually exclusive with `onClick`/`href` — when
    * `interactiveRef` is set those are ignored (the nested control is the sole
-   * action).
+   * action). While the row is selected, it writes `aria-current` on the
+   * control unless the control has its own marker; a control should not set
+   * the row's value itself, because the row removes it when deselected.
    */
   interactiveRef?: React.RefObject<HTMLElement | null>;
 
@@ -260,7 +265,9 @@ export interface ItemProps extends BaseProps<HTMLElement> {
    * the state is exposed as `aria-selected`; otherwise (e.g. a listitem or a
    * bare div, where `aria-selected` is invalid ARIA) it falls back to
    * `aria-current="true"` so assistive tech is still told which item is
-   * selected. A consumer-provided `aria-current` always wins.
+   * selected. A consumer-provided `aria-current` always wins. On an
+   * interactive row (`onClick`, `href` or `interactiveRef`) the marker sits on
+   * the element that takes focus, so a screen reader announces it there.
    * @default false
    */
   isSelected?: boolean;
@@ -283,7 +290,8 @@ export interface ItemProps extends BaseProps<HTMLElement> {
    * (a menu or a button in `endContent`). An open row closes on a touch tap on
    * its own content, which activates nothing and paints no press. It also
    * closes on a press elsewhere, when the list or page scrolls with focus
-   * outside it, and on Escape.
+   * outside it, and on Escape while focus is inside the open row. A finger
+   * swipe does not move focus into the row.
    *
    * Available on a row whose role permits interactive descendants — a
    * `listitem`, a row with no role — and not served on one whose role forbids
@@ -406,6 +414,9 @@ const styles = stylex.create({
     // derived var registry, keeping padding and compensation in sync.
     '--_item-inset-inline': spacingVars['--spacing-2'],
     paddingInline: 'var(--_item-inset-inline)',
+    // Room after a list marker for a control the row's neighbours put there.
+    // Every row resets it, so a nested row never takes its parent's room.
+    '--_item-marker-room': '0px',
     position: 'relative',
     boxSizing: 'border-box',
     textAlign: 'start',
@@ -421,6 +432,7 @@ const styles = stylex.create({
     alignItems: 'inherit',
     alignSelf: 'stretch',
     gap: 'inherit',
+    paddingInlineStart: 'var(--_item-marker-room)',
   },
   markerContentFirstLine: {
     // A tall start/end slot moves the first text baseline down. The marker
@@ -480,6 +492,13 @@ const styles = stylex.create({
   },
   disabledContent: {
     opacity: 0.5,
+  },
+  // App CSS can make the button or link taller than its content. Then center
+  // the text, so it stays level with a centered icon. A `start` or
+  // `first-line` row keeps its text at the top. An inline row with a
+  // description is a flex row that already centers its text.
+  centeredAction: {
+    justifyContent: 'center',
   },
   invisibleButton: {
     cursor: {
@@ -708,6 +727,7 @@ export function Item({
       event,
       event.currentTarget,
       href != null ? actionLinkRef.current : actionButtonRef.current,
+      pressBelongsToControl,
     );
 
   // The bridge the swipe layer fills, on a row given `swipe` and on the
@@ -757,18 +777,73 @@ export function Item({
     swipe != null && (swipeActions != null || swipeBehavior != null),
   );
   const linkRootProps = isLinkRoot
-    ? {
-        // A disabled row keeps its place in the tree but goes nowhere.
-        href: isDisabled ? undefined : href,
-        target: isDisabled ? undefined : target,
-        rel: isDisabled ? undefined : rel,
-      }
+    ? isDisabled
+      ? {
+          // A disabled row keeps its place in the tree but goes nowhere. An
+          // anchor with no href leaves the tab order. The row keeps the link's
+          // tab stop, so a keyboard still reaches it. A caller's tabIndex
+          // still decides the order.
+          href: undefined,
+          target: undefined,
+          rel: undefined,
+          tabIndex: restProps.tabIndex ?? 0,
+        }
+      : {href, target, rel}
     : null;
   // aria-selected is only valid on selectable roles (option, tab, treeitem,
   // grid cells). On the default div/li root the attribute is invalid ARIA
   // (axe: aria-allowed-attr), so selection stays visual-only there — callers
   // that need selection semantics pass a permitted role.
   const allowsAriaSelected = role != null && ARIA_SELECTED_ROLES.has(role);
+  const ariaCurrent =
+    restProps['aria-current'] ??
+    (isSelected && !allowsAriaSelected ? true : undefined);
+  // A screen reader announces the marker on the element that takes focus. On
+  // an interactive row that is the row's own button or link, or the control
+  // it delegates to. A row whose root takes focus (a parent role, a link
+  // root) keeps the marker on the root.
+  const currentOnFocusTarget =
+    !hasParentRole &&
+    !isLinkRoot &&
+    (isDelegate || href != null || onClick != null);
+  const controlCurrent =
+    ariaCurrent === false || ariaCurrent === 'false' ? undefined : ariaCurrent;
+  // Syncs `aria-current` on the caller's delegated control, a DOM node the row
+  // does not render and cannot see mount or change. On each commit the row
+  // marks it while it has no marker. Cleanup removes only the value the row
+  // wrote.
+  useIsomorphicLayoutEffect(() => {
+    const control = interactiveRef?.current;
+    if (
+      !isDelegate ||
+      !currentOnFocusTarget ||
+      control == null ||
+      controlCurrent === undefined ||
+      control.hasAttribute('aria-current')
+    ) {
+      return;
+    }
+    const written = String(controlCurrent);
+    control.setAttribute('aria-current', written);
+    return () => {
+      if (control.getAttribute('aria-current') === written) {
+        control.removeAttribute('aria-current');
+      }
+    };
+  });
+
+  // Syncs the row's press with the caller's delegated control, a DOM node the
+  // row does not render and cannot see mount or change. A press on it is the
+  // row's, so the row paints it and the control does not. On each commit the
+  // row marks the control while the row takes presses; cleanup frees it, also
+  // when the ref moves to another node or the row unmounts.
+  useIsomorphicLayoutEffect(() => {
+    const control = interactiveRef?.current;
+    if (!isDelegate || isDisabled || control == null) {
+      return;
+    }
+    return delegatePressToRow(control);
+  });
 
   // The description element's id, published through ItemDescriptionContext so a
   // control Item renders in a slot can point at it with `aria-describedby`.
@@ -849,7 +924,12 @@ export function Item({
       return;
     }
     const target = e.target as HTMLElement;
-    if (target.closest('button, a, input, select, textarea')) {
+    if (
+      // React bubbles a click through a portal the caller renders from the
+      // row (its own `createPortal`), but its target is not in the row.
+      !e.currentTarget.contains(target) ||
+      pressBelongsToControl(target, e.currentTarget)
+    ) {
       return;
     }
     if (isLinkRow) {
@@ -874,12 +954,15 @@ export function Item({
     onClick?.(e);
   };
 
-  // A control a row adds after the slots, unwrapped (ItemTrailingContext):
-  // a List row's reorder handle when the row has no end content.
-  const trailing = use(ItemTrailingContext);
+  // A control a row adds before or after the slots, unwrapped
+  // (ItemTrailingContext): a List row's reorder handle.
+  const edgeControl = use(ItemTrailingContext);
+  const leading = edgeControl?.edge === 'start' ? edgeControl.control : null;
+  const trailing = edgeControl?.edge === 'end' ? edgeControl.control : null;
 
   const content = (
     <>
+      {leading}
       {isRenderable(startContent) && (
         <span
           {...stylex.props(
@@ -908,8 +991,11 @@ export function Item({
           {...(isDisabled
             ? {role: 'link', 'aria-disabled': true, tabIndex: 0}
             : {href, target, rel})}
+          aria-current={ariaCurrent}
+          {...focusOwnerProps}
           {...stylex.props(
             styles.invisibleAnchor,
+            align === 'center' && !isInline && styles.centeredAction,
             isInline && styles.inlineContent,
             isDisabled && styles.disabledContent,
           )}>
@@ -920,12 +1006,16 @@ export function Item({
           ref={actionButtonRef}
           type="button"
           onClick={onClick}
+          aria-current={ariaCurrent}
           aria-disabled={isDisabled || undefined}
           {...(isDisabled
             ? disabledInteractionProps<HTMLButtonElement>()
             : null)}
+          {...focusOwnerProps}
+          {...pressOwnActionProps}
           {...stylex.props(
             styles.invisibleButton,
+            align === 'center' && !isInline && styles.centeredAction,
             isInline && styles.inlineContent,
             isDisabled && styles.disabledContent,
           )}>
@@ -964,7 +1054,9 @@ export function Item({
   const primaryOnClick = isDelegate
     ? containerOnClick
     : hasParentRole
-      ? onClick
+      ? isDisabled
+        ? undefined
+        : onClick
       : isInteractive
         ? handleContainerClick
         : undefined;
@@ -985,17 +1077,19 @@ export function Item({
       {...restProps}
       {...swipeHandlers}
       {...linkRootProps}
+      // The row's press rule runs in the capture phase. So it still sees a
+      // press that a nested control stops, such as a List Reorder handle's.
       {...(isDelegate
         ? {
-            onPointerDown: chainEventHandlers(
-              restProps.onPointerDown,
+            onPointerDownCapture: chainEventHandlers(
+              restProps.onPointerDownCapture,
               delegatedOnPointerDown,
             ),
           }
         : hasOwnAction && !isDisabled
           ? {
-              onPointerDown: chainEventHandlers(
-                restProps.onPointerDown,
+              onPointerDownCapture: chainEventHandlers(
+                restProps.onPointerDownCapture,
                 pressOnRow,
               ),
             }
@@ -1007,11 +1101,9 @@ export function Item({
       // aria-selected is invalid on roles that don't permit it (listitem, a
       // bare div, etc.). For those, convey selection via aria-current — valid
       // on any element — so the state still reaches AT. Written after
-      // {...restProps} so it must defer to a consumer-provided aria-current.
-      aria-current={
-        restProps['aria-current'] ??
-        (isSelected && !allowsAriaSelected ? true : undefined)
-      }
+      // {...restProps}: an interactive row moves the marker, a caller's
+      // included, to the element that takes focus.
+      aria-current={currentOnFocusTarget ? undefined : ariaCurrent}
       aria-disabled={isDisabled || undefined}
       {...(isInteractive ? pressable : undefined)}
       {...mergeProps(
@@ -1022,7 +1114,17 @@ export function Item({
           selected: isSelected ? 'selected' : null,
           disabled: isDisabled ? 'disabled' : null,
         }),
-        focusOutlineProps.focusWithin(
+        // The row rings only for its own button or link. In delegation mode it
+        // rings for the nested control. A link root without a parent role is
+        // the row's own link, so it also rings while it has focus, enabled or
+        // disabled. A row with a parent role shows focus through its parent's
+        // highlight. Other controls ring themselves.
+        stylex.props(
+          isDelegate
+            ? focusOutlineStyles.focusWithin
+            : isLinkRoot && !hasParentRole
+              ? focusVisibleOrWithinOwner
+              : focusWithinOwner,
           styles.root,
           densityStyles[density],
           align === 'start' && styles.alignStart,
@@ -1056,7 +1158,9 @@ export function Item({
         className,
         style,
       )}
-      role={role}
+      // An anchor with no href has no role, so a disabled link root names
+      // itself a link. A caller's role wins.
+      role={role ?? (isLinkRoot && isDisabled ? 'link' : undefined)}
       onClick={primaryOnClick}>
       <ItemTrailingContext value={null}>
         <ItemDescriptionContext
@@ -1067,6 +1171,9 @@ export function Item({
                 {isRenderable(marker) && marker}
                 {isRenderable(marker) && columnMarker === marker ? (
                   <span
+                    // The row's own button or link sits in this cell, so the
+                    // row's ring reaches it here.
+                    {...focusOwnerGroupProps}
                     {...stylex.props(
                       styles.markerContent,
                       align === 'first-line' && styles.markerContentFirstLine,
@@ -1082,18 +1189,18 @@ export function Item({
         </ItemDescriptionContext>
       </ItemTrailingContext>
       {/* The panels: out-of-flow children of this root, so the row gains no
-          element. Suspense and lazy add none either, and the fallback is
+          element. The lazy boundary adds none either, and its fallback is
           nothing; at rest a panel shows nothing. */}
       {swipeAttachment?.layer}
       {hasDeprecatedSwipe && (
-        <Suspense fallback={null}>
+        <LazySurfaceBoundary>
           <DeprecatedSwipeLayer
             onBridge={setSwipeBridge}
             leading={deprecatedLeading}
             trailing={deprecatedTrailing}
             behavior={swipeBehavior ?? 'reveal'}
           />
-        </Suspense>
+        </LazySurfaceBoundary>
       )}
     </Component>
   );

@@ -14,7 +14,7 @@ import {Text, Heading} from '@astryxdesign/core/Text';
 
 export default function LayoutContentBasic() {
   return (
-    <Center width={400}>
+    <Center width={400} maxWidth="100%">
       <Layout
         style={{width: '100%'}}
         height="fill"
@@ -24,7 +24,7 @@ export default function LayoutContentBasic() {
           </LayoutHeader>
         }
         content={
-          <LayoutContent role="main">
+          <LayoutContent>
             <VStack gap={3}>
               <Heading level={5}>Main Content</Heading>
               <Text type="body" color="secondary">

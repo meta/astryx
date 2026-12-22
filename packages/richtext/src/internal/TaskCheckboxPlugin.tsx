@@ -10,8 +10,8 @@
  *   task list item: toggling it, or Mod+Enter in the item, checks the item in
  *   the editor, and it is read-only in RichTextView.
  * @position Rendered by RichTextEditor and RichTextView inside the positioned
- *   element that holds the content editable, like core Markdown's task lists
- *   (spec:AST-061 FR5). A list item cannot take the checkbox role (Lexical's
+ *   element that holds the content editable, like core Markdown's task lists.
+ *   A list item cannot take the checkbox role (Lexical's
  *   own checkbox lists give it one), and nothing can be added inside the
  *   editable text; so the item stays a list item, marked for the theme to
  *   make room, and the checkbox is a sibling of the editable text, positioned
@@ -109,6 +109,7 @@ function samePlacements(
   );
 }
 
+// Defined by spec:AST-061 FR5.
 export function TaskCheckboxPlugin({
   isReadOnly,
 }: {
@@ -180,7 +181,7 @@ export function TaskCheckboxPlugin({
         samePlacements(current, next) ? current : next,
       );
     };
-    return registerEditorReposition(editor, measure);
+    return registerEditorReposition(editor, measure).unregister;
   }, [editor, idPrefix]);
 
   return (

@@ -231,6 +231,7 @@ const itemStyles = stylex.create({
     width: typeScaleVars['--text-supporting-size'],
     height: typeScaleVars['--text-supporting-size'],
     fontSize: typeScaleVars['--text-supporting-size'],
+    lineHeight: typeScaleVars['--text-supporting-leading'],
   },
   separator: {
     display: 'var(--separator-display)',
@@ -274,7 +275,6 @@ const menuStyles = stylex.create({
   },
   popover: {
     minWidth: '160px',
-    marginBlock: spacingVars['--spacing-1'],
   },
 });
 
@@ -547,8 +547,8 @@ function BreadcrumbMenuTrigger({
   const triggerId = useId();
   const buttonRef = useRef<HTMLButtonElement>(null);
   const isSupporting = variant === 'supporting';
-  // The menu's rows move focus with the last input
-  // (`architecture:interaction-modality` INV1); this menu has no press model
+  // The menu's rows move focus with the last input;
+  // this menu has no press model
   // to activate the tracking they read, so it activates it itself.
   const {ref: modalityRef} = useInteractionModalityTracking();
 
@@ -585,8 +585,8 @@ function BreadcrumbMenuTrigger({
   });
 
   // A press that slides across the menu's items acts on the item it lifts on,
-  // the highlight following the pointer, as DropdownMenu's does
-  // (`family:action-groups` FR1-FR3, FR5); a mouse released outside closes it.
+  // the highlight following the pointer, as DropdownMenu's does;
+  // a mouse released outside closes it.
   const menuPress = useMenuPress({
     menuRef: listRef,
     itemSelector: MENU_ITEM_SELECTOR,
@@ -745,6 +745,9 @@ function BreadcrumbMenuTrigger({
         {
           placement: 'below',
           alignment: 'start',
+          // The layer's own clearance: the layer runtime measures it as the
+          // entrance's room to the trigger and keeps it through a flip.
+          offset: spacingVars['--spacing-1'],
           xstyle: menuStyles.popover,
         },
       )}

@@ -23,6 +23,9 @@ import {
   $getRoot,
   $getSelection,
   $isElementNode,
+  $isRangeSelection,
+  $isTextNode,
+  $setSelection,
   type LexicalEditor,
   type LexicalNode,
 } from 'lexical';
@@ -139,9 +142,10 @@ function linksIn(editor: LexicalEditor) {
 
 /**
  * The text of the tooltip a button shows. A tooltip that repeats the
- * button's name is not its description, so the layer's own text is read.
+ * button's name is not its description, so the tooltip's own text is read:
+ * its layer once it has shown, or before then the hidden copy of its text.
  */
-function tooltipOf(button: HTMLElement): string {
+async function tooltipOf(button: HTMLElement): Promise<string> {
   const described = (button.getAttribute('aria-describedby') ?? '')
     .split(' ')
     .map(id => document.getElementById(id)?.textContent ?? '')
@@ -150,11 +154,20 @@ function tooltipOf(button: HTMLElement): string {
   if (described !== '') {
     return described;
   }
+  // A tooltip that repeats the name describes nothing, and its layer mounts
+  // at its first show, so hover to read it.
   const name = button.getAttribute('aria-label') ?? '';
-  const layer = screen
-    .queryAllByRole('tooltip', {hidden: true})
-    .find(tooltip => tooltip.textContent === name);
-  return layer?.textContent ?? '';
+  fireEvent.mouseEnter(button);
+  fireEvent.pointerMove(button);
+  const text = await waitFor(() => {
+    const tooltip = Array.from(
+      document.querySelectorAll<HTMLElement>('[role="tooltip"]'),
+    ).find(element => element.textContent === name);
+    expect(tooltip).toBeDefined();
+    return tooltip?.textContent ?? '';
+  });
+  fireEvent.mouseLeave(button);
+  return text;
 }
 
 async function openFromLinkButton() {
@@ -226,7 +239,7 @@ describe('RichTextEditorToolbar link popover', () => {
       // Icon-only: the name is the label, the glyph is decorative.
       expect(button.textContent).toBe('');
       expect(button.querySelector('svg')).not.toBeNull();
-      expect(tooltipOf(button)).toBe(button.getAttribute('aria-label'));
+      expect(await tooltipOf(button)).toBe(button.getAttribute('aria-label'));
     }
   });
 
@@ -270,7 +283,7 @@ describe('RichTextEditorToolbar link popover', () => {
       screen.getByRole('button', {name: 'Update link', ...h}),
     ).toBeInTheDocument();
     const remove = screen.getByRole('button', {name: 'Remove link', ...h});
-    expect(tooltipOf(remove)).toBe('Remove link');
+    expect(await tooltipOf(remove)).toBe('Remove link');
 
     fireEvent.click(remove);
     await waitFor(() => expect(linksIn(editor)).toEqual([]));
@@ -444,5 +457,181 @@ describe('RichTextEditorToolbar link popover', () => {
         {url: 'https://example.com/', target: '_blank', text: 'Ship'},
       ]),
     );
+  });
+
+  /**
+   * jsdom has no highlight registry: stand in for one, so the cases can read
+   * what the browser would paint.
+   */
+  function stubHighlights(): () => void {
+    const globals = globalThis as Record<string, unknown>;
+    const hadCss = 'CSS' in globals;
+    const previousCss = globals.CSS;
+    const hadHighlight = 'Highlight' in globals;
+    const previousHighlight = globals.Highlight;
+    class FakeHighlight {
+      readonly ranges: Range[];
+      constructor(...ranges: Range[]) {
+        this.ranges = ranges;
+      }
+    }
+    globals.Highlight = FakeHighlight;
+    globals.CSS = {
+      ...(typeof previousCss === 'object' ? previousCss : {}),
+      highlights: new Map<string, FakeHighlight>(),
+    };
+    return () => {
+      if (hadCss) {
+        globals.CSS = previousCss;
+      } else {
+        delete globals.CSS;
+      }
+      if (hadHighlight) {
+        globals.Highlight = previousHighlight;
+      } else {
+        delete globals.Highlight;
+      }
+    };
+  }
+
+  function highlightedText(): string[] {
+    const registry = (
+      globalThis as unknown as {
+        CSS: {highlights: Map<string, {ranges: Range[]}>};
+      }
+    ).CSS.highlights;
+    const highlight = registry.get('astryx-richtext-link-selection');
+    return (highlight?.ranges ?? []).map(range => range.toString());
+  }
+
+  it('marks the text it will link while the URL field holds the selection', async () => {
+    const restore = stubHighlights();
+
+    try {
+      const editor = await renderEditor();
+      await seed(editor);
+      await openFromLinkButton();
+
+      // The browser paints the range itself, so there is no element over the
+      // text: the words keep the contrast the system pairs with its own
+      // selection, and a scroll or a reflow moves the mark with them.
+      await waitFor(() => expect(highlightedText()).toEqual(['Ship']));
+
+      fireEvent.click(screen.getByRole('button', {name: 'Cancel', ...h}));
+
+      await waitFor(() => expect(highlightedText()).toEqual([]));
+    } finally {
+      restore();
+    }
+  });
+
+  it('marks the words it will link, not the ones the editor holds now', async () => {
+    const restore = stubHighlights();
+
+    try {
+      const editor = await renderEditor();
+      await seed(editor);
+      // The editor's own selection goes; the popover still links the words
+      // it noted, so it marks those and not what the editor holds now.
+      act(() => {
+        editor.update(
+          () => {
+            $setSelection(null);
+          },
+          {discrete: true},
+        );
+      });
+      await act(async () => {});
+
+      await openFromLinkButton();
+
+      expect(highlightedText()).toEqual(['Ship']);
+    } finally {
+      restore();
+    }
+  });
+
+  it('marks the whole link a caret sits in, which Apply re-addresses', async () => {
+    const restore = stubHighlights();
+
+    try {
+      const editor = await renderEditor();
+      await seed(editor, {link: true});
+      act(() => {
+        editor.update(
+          () => {
+            const selection = $getSelection();
+            if ($isRangeSelection(selection)) {
+              selection.focus.set(
+                selection.anchor.key,
+                selection.anchor.offset,
+                selection.anchor.type,
+              );
+            }
+          },
+          {discrete: true},
+        );
+      });
+      await act(async () => {});
+
+      await openFromLinkButton();
+
+      expect(highlightedText()).toEqual(['the docs']);
+    } finally {
+      restore();
+    }
+  });
+
+  it('marks the whole link when part of it is selected, which Apply re-addresses', async () => {
+    const restore = stubHighlights();
+
+    try {
+      const editor = await renderEditor();
+      await seed(editor, {link: true});
+      act(() => {
+        editor.update(
+          () => {
+            const selection = $getSelection();
+            if ($isRangeSelection(selection)) {
+              const [node] = selection.getNodes();
+              if ($isTextNode(node)) {
+                node.select(0, 3);
+              }
+            }
+          },
+          {discrete: true},
+        );
+      });
+      await act(async () => {});
+
+      await openFromLinkButton();
+
+      expect(highlightedText()).toEqual(['the docs']);
+    } finally {
+      restore();
+    }
+  });
+
+  it('marks nothing at a caret, which has no text to link', async () => {
+    const restore = stubHighlights();
+
+    try {
+      const editor = await renderEditor();
+      await seed(editor);
+      act(() => {
+        editor.update(
+          () => {
+            $getSelection()?.getNodes()[0]?.selectEnd();
+          },
+          {discrete: true},
+        );
+      });
+      await act(async () => {});
+      await openFromLinkButton();
+
+      expect(highlightedText()).toEqual([]);
+    } finally {
+      restore();
+    }
   });
 });

@@ -574,6 +574,30 @@ describe('trusted PR preview identity', () => {
   });
 });
 
+describe('the comment job marks inherited visual changes', () => {
+  it('runs the marker between the trusted report and the comment, as report text only', () => {
+    const steps = PR_COMMENT_WORKFLOW.jobs.comment.steps;
+    const at = name => steps.findIndex(step => step.name === name);
+    const mark = steps[at('Mark inherited visual changes')];
+    expect(mark).toBeDefined();
+    expect(at('Prepare canonical visual report')).toBeLessThan(
+      at('Mark inherited visual changes'),
+    );
+    expect(at('Mark inherited visual changes')).toBeLessThan(
+      at('Generate and post PR comment'),
+    );
+    // A failure leaves the report as it was; it never fails the comment.
+    expect(mark['continue-on-error']).toBe(true);
+    expect(mark.if).toBe(
+      "steps.identity.outputs.valid == 'true' && steps.visual.outcome == 'success'",
+    );
+    expect(mark.run).toContain('--verdict trusted-visual/verdict.json');
+    expect(mark.run).toContain('--manifest visual-pr-report/manifest.json');
+    expect(mark.run).toContain('--head-sha "$HEAD_SHA"');
+    expect(PR_COMMENT_WORKFLOW.jobs.comment.permissions.actions).toBe('read');
+  });
+});
+
 describe('PR Comment keeps its outcome off main', () => {
   // workflow_run attaches these jobs to main's latest commit, so a failing step
   // here would turn main red for a pull request's problem.
@@ -981,7 +1005,7 @@ describe('PR comment preview reconciliation', () => {
       });
       expect(args).toContain('--jobs');
       expect(result.body).toContain(
-        'Not run on this PR: add `ci:run-rtl` to run it.',
+        'Not run on this PR: add `ci:run-rtl` for RTL.',
       );
     });
   });
@@ -1112,6 +1136,58 @@ describe('PR comment preview reconciliation', () => {
     expect(withPrior.result.body).not.toContain('/pr/5697/');
     expect(withPrior.state.created).toHaveLength(0);
     expect(withPrior.state.updated).toHaveLength(1);
+  });
+
+  it("passes this head's accessibility baseline, read at the head, with the report", async () => {
+    const baseline = {
+      version: 1,
+      entries: [{key: 'A::Disabled::color-contrast'}],
+    };
+    const getContent = vi.fn(async () => ({
+      data: {content: Buffer.from(JSON.stringify(baseline)).toString('base64')},
+    }));
+    // The generator's input files live only while the report renders, so the
+    // file is read there.
+    let passed = null;
+    await reconcile({
+      extendGithub: github => {
+        github.rest.repos = {...github.rest.repos, getContent};
+      },
+      execute: (_node, args) => {
+        const at = args.indexOf('--a11y-baseline');
+        passed =
+          at === -1 ? null : JSON.parse(fs.readFileSync(args[at + 1], 'utf8'));
+        return '## PR Analysis Report\n';
+      },
+    });
+    expect(getContent).toHaveBeenCalledWith(
+      expect.objectContaining({path: '.github/a11y-baseline.json', ref: HEAD}),
+    );
+    expect(passed).toEqual(baseline);
+  });
+
+  it('passes no baseline, and warns, when the head has none it can read', async () => {
+    const seen = [];
+    const {core} = await reconcile({
+      extendGithub: github => {
+        github.rest.repos = {
+          ...github.rest.repos,
+          getContent: vi.fn(async () => {
+            throw Object.assign(new Error('Not Found'), {status: 404});
+          }),
+        };
+      },
+      execute: (_node, args) => {
+        seen.push(args);
+        return '## PR Analysis Report\n';
+      },
+    });
+    expect(seen[0].includes('--a11y-baseline')).toBe(false);
+    expect(core.warning).toHaveBeenCalledWith(
+      expect.stringContaining(
+        "Could not read this head's accessibility baseline",
+      ),
+    );
   });
 
   it.each([

@@ -22,7 +22,14 @@ import {
   resolveLocalModule,
 } from '../../foundation/discovery/module-exports.mjs';
 import {sourceExportTarget} from '../../foundation/discovery/package-exports.mjs';
-import {COMPONENT_PACKAGES, NOT_SHIPPED, REPO, runScope} from './scope.mjs';
+import {
+  COMPONENT_PACKAGES,
+  NOT_SHIPPED,
+  REPO,
+  docTargets,
+  proofPackages,
+  runScope,
+} from './scope.mjs';
 
 const requireFromRepo = createRequire(path.join(REPO, 'package.json'));
 
@@ -343,9 +350,13 @@ export async function runSlice({
   createProject(project);
   const timings = {};
   const listStart = Date.now();
-  const slice = (await listTargets(project)).filter(
-    (_, i) => i % count === index,
+  // Only the packages this run proves (proofPackages), spread over the slices.
+  const packages = new Set(
+    proofPackages().map(short => `@astryxdesign/${short}`),
   );
+  const slice = (await listTargets(project))
+    .filter(t => packages.has(t.pkg))
+    .filter((_, i) => i % count === index);
   timings.list = Date.now() - listStart;
   /** @type {Map<string, any>} */
   const ejected = new Map();
@@ -363,10 +374,13 @@ export async function runSlice({
     const memo = new Map();
     const closures = new Map();
     const changedFiles = new Set(relevant.map(file => path.join(REPO, file)));
+    const changedDocs = docTargets(relevant);
     const affectStart = Date.now();
     affected = slice.filter(t => {
       // A target that did not eject is proven, so its failure shows.
       if (!ejected.has(t.key)) return true;
+      // Its own doc changed: the copy renders from the doc's playground defaults.
+      if (changedDocs.has(`${t.pkg}:${t.name}`)) return true;
       const sources = sourcesOf(
         t,
         ejected.get(t.key),
@@ -519,8 +533,20 @@ export async function prove(
       `export {samples} from ${JSON.stringify(pathToFileURL(samplesFile).href)};\n`,
     );
     const packages = workspacePackages();
+    const marks = await import(pathToFileURL(samplesFile).href);
     for (const t of alive()) {
       if (notRendered[t.key]) continue;
+      // A required prop no sample gives fails here, by name, before the copy
+      // renders without it.
+      const unsampled = missingSample(t, await docOf(packages, t), {
+        samples: marks.samples ?? {},
+        needsNoSample: marks.needsNoSample ?? {},
+        notRendered,
+      });
+      if (unsampled) {
+        fail(t.key, 'sample', unsampled);
+        continue;
+      }
       const defaults = await playgroundDefaults(packages, t);
       const entry = entryFileOf(copies.get(t.key).dir, t.name);
       if (!entry) {
@@ -558,7 +584,7 @@ export async function prove(
           `export function element() {`,
           `  const make = samples[${JSON.stringify(t.key)}];`,
           `  if (!make && C == null) throw new Error('the copy exports no ${t.name}');`,
-          `  return make ? make({C, mod: Copy, React, Core, Pkg}) : React.createElement(C, revive(defaults));`,
+          `  return make ? make({C, mod: Copy, React, Core, Pkg, defaults: revive(defaults)}) : React.createElement(C, revive(defaults));`,
           `}`,
           `export function render() {`,
           `  return renderToString(element());`,
@@ -824,24 +850,67 @@ export async function prove(
   }
 }
 
-/** The playground defaults a target's doc declares, or none. */
-async function playgroundDefaults(packages, t) {
+/** A target's doc, or null when it has none or it does not load. */
+export async function docOf(packages, t) {
   const src = path.join(packages.get(t.pkg).dir, 'src');
   const rel = fs
     .readdirSync(src, {recursive: true})
     .map(String)
     .find(f => path.basename(f) === `${t.name}.doc.mjs`);
-  if (!rel) return {};
+  if (!rel) return null;
   try {
     const m = await import(pathToFileURL(path.join(src, rel)).href);
-    const doc =
+    return (
       m.doc ??
       m.default ??
-      Object.values(m).find(v => v && typeof v === 'object' && v.name);
-    return JSON.parse(JSON.stringify(doc?.playground?.defaults ?? {}));
+      Object.values(m).find(v => v && typeof v === 'object' && v.name) ??
+      null
+    );
   } catch {
-    return {};
+    return null;
   }
+}
+
+/** The playground defaults a target's doc declares, or none. */
+async function playgroundDefaults(packages, t) {
+  const doc = await docOf(packages, t);
+  return JSON.parse(JSON.stringify(doc?.playground?.defaults ?? {}));
+}
+
+/**
+ * The required props a doc names for one component that its playground
+ * defaults do not give (children aside): without a sample, the proof renders
+ * the copy without them. A multi-component doc keeps each component's props
+ * on its `components` entry. A hook doc lists its arguments as `params`.
+ * @param {any} doc
+ * @param {string} [name] the component, for a multi-component doc
+ * @returns {string[]}
+ */
+export function requiredWithoutDefault(doc, name) {
+  const entry = doc?.components?.find(c => c?.name === name) ?? doc;
+  const defaults = (entry?.playground ?? doc?.playground)?.defaults ?? {};
+  return (entry?.props ?? entry?.params ?? [])
+    .filter(prop => prop?.required && prop.name !== 'children')
+    .map(prop => prop.name)
+    .filter(prop => !(prop in defaults));
+}
+
+/**
+ * Why a target cannot be rendered by its doc's defaults alone, or null: a
+ * required prop with no sample, no default and no `needsNoSample` mark.
+ * @param {{key: string, name?: string}} t
+ * @param {any} doc
+ * @param {{samples: Record<string, unknown>, needsNoSample?: Record<string, string>, notRendered?: Record<string, string>}} marks
+ */
+export function missingSample(
+  t,
+  doc,
+  {samples, needsNoSample = {}, notRendered = {}},
+) {
+  if (samples[t.key] || needsNoSample[t.key] || notRendered[t.key]) return null;
+  const missing = requiredWithoutDefault(doc, t.name);
+  if (missing.length === 0) return null;
+  return `swizzle target ${t.key} has no sample in samples.mjs, and its doc gives no default for its required prop(s) ${missing.join(', ')}: add a sample, or mark it in needsNoSample`;
 }
 
 /** The module a copy's component is imported from. */

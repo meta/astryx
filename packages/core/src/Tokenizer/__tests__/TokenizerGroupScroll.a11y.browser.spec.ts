@@ -42,11 +42,24 @@ function tabKey(browserName: string, reverse = false): string {
   return `${browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+' : ''}${reverse ? 'Shift+' : ''}Tab`;
 }
 
+/** The part of Storybook's preview this spec reads: the story render's phase. */
+interface StorybookPreviewWindow extends Window {
+  __STORYBOOK_PREVIEW__?: {currentRender?: {phase?: string}};
+}
+
 async function mount(page: Page, story: string) {
   await page.setViewportSize({width: 600, height: 400});
   await page.goto(`${storybook.origin}/iframe.html?id=${story}&viewMode=story`);
   await expect(page.locator('.astryx-token').first()).toBeVisible();
   await page.evaluate(async () => document.fonts.ready);
+  // A story's play function can scroll the strip, to its end and back to
+  // rest. Wait until Storybook has finished the render, play included, so
+  // none of its scrolls land inside a case.
+  await page.waitForFunction(
+    () =>
+      (window as StorybookPreviewWindow).__STORYBOOK_PREVIEW__?.currentRender
+        ?.phase === 'finished',
+  );
 }
 
 // The strip is the row's child that holds the tokens; the end controls are its
@@ -60,8 +73,9 @@ interface Sides {
   right: boolean;
 }
 
-// Which physical edges the strip's mask fades out. Each fade is a linear
-// gradient across the strip; its transparent end is the faded edge.
+// Which physical edges the strip's mask fades out. The fade is the mask's
+// first layer, a linear gradient across the strip; its transparent end is the
+// faded edge. The layers after it keep a classic scrollbar opaque.
 async function fadedSides(strip: Locator): Promise<Sides> {
   return strip.evaluate((element): Sides => {
     const style = getComputedStyle(element);
@@ -71,23 +85,28 @@ async function fadedSides(strip: Locator): Promise<Sides> {
     if (mask === '' || mask === 'none') {
       return {left: false, right: false};
     }
-    const body = /^linear-gradient\((.*)\)$/.exec(mask.trim())?.[1];
+    // Splits at the commas outside any parentheses.
+    const split = (text: string) => {
+      const parts: string[] = [];
+      let depth = 0;
+      let current = '';
+      for (const char of text) {
+        depth += char === '(' ? 1 : char === ')' ? -1 : 0;
+        if (char === ',' && depth === 0) {
+          parts.push(current.trim());
+          current = '';
+        } else {
+          current += char;
+        }
+      }
+      parts.push(current.trim());
+      return parts;
+    };
+    const body = /^linear-gradient\((.*)\)$/.exec(split(mask)[0])?.[1];
     if (body == null) {
       throw new Error(`Unexpected strip mask: ${mask}`);
     }
-    const parts: string[] = [];
-    let depth = 0;
-    let current = '';
-    for (const char of body) {
-      depth += char === '(' ? 1 : char === ')' ? -1 : 0;
-      if (char === ',' && depth === 0) {
-        parts.push(current.trim());
-        current = '';
-      } else {
-        current += char;
-      }
-    }
-    parts.push(current.trim());
+    const parts = split(body);
     const [direction, ...stops] = parts;
     const leftward = ['to left', '270deg', '-90deg'].includes(direction);
     if (!leftward && !['to right', '90deg'].includes(direction)) {
@@ -95,8 +114,15 @@ async function fadedSides(strip: Locator): Promise<Sides> {
     }
     const isClear = (stop: string) =>
       /^(transparent|rgba\(0, 0, 0, 0\))/.test(stop);
-    const first = isClear(stops[0]);
-    const last = isClear(stops[stops.length - 1]);
+    // A stop's position follows its colour. An edge fades only when its clear
+    // stop and the stop beside it sit apart; at one position the clear stop
+    // paints nothing.
+    const position = (stop: string) =>
+      stop.replace(/^(transparent|rgba?\([^)]*\))\s*/, '');
+    const fades = (clear: string, next: string) =>
+      isClear(clear) && position(clear) !== position(next);
+    const first = fades(stops[0], stops[1]);
+    const last = fades(stops[stops.length - 1], stops[stops.length - 2]);
     return leftward ? {left: last, right: first} : {left: first, right: last};
   });
 }

@@ -2,24 +2,24 @@
 
 /**
  * @file highlightStyles.ts
- * @input Syntax token defaults from domainTokens
- * @output Injects ::highlight() CSS rules + fallback token values into the document head
+ * @input The built-in syntax token rule from the theme engine
+ * @output Injects ::highlight() CSS rules + fallback token values into the
+ *   document head, inside the astryx-base cascade layer
  * @position Shared utility; consumed by CodeBlock and CodeEditor
  *
  * SYNC: When modified, update:
  * - /packages/core/src/theme/domainTokens/syntaxTokens.ts (syntax color token names/defaults)
  */
 
-import {syntaxTokenDefaults} from '../theme';
+import {syntaxFallbackRule} from '../theme/syntax/tokens';
 
 /**
- * Build the fallback CSS custom properties from the syntax token defaults.
  * These provide colors when no theme explicitly sets --color-syntax-* tokens.
- * Themes override these via higher-specificity [data-astryx-theme] selectors.
+ * They sit in the astryx-base layer. A theme's own syntax tokens and app CSS
+ * on the same element override them. A page-root value does not reach inside
+ * a Theme that sets Core color tokens.
  */
-const FALLBACK_TOKENS = `:root {\n${Object.entries(syntaxTokenDefaults)
-  .map(([name, value]) => `  ${name}: ${value};`)
-  .join('\n')}\n}`;
+const FALLBACK_TOKENS = syntaxFallbackRule();
 
 /**
  * Scoped ::highlight() rules — attached to the `code` element so the
@@ -90,7 +90,11 @@ export function ensureHighlightStyles(): void {
 
   const style = document.createElement('style');
   style.setAttribute('data-astryx-highlight-styles', '');
-  style.textContent = HIGHLIGHT_STYLES;
+  // An unlayered rule beats every layered rule, so the injected rules go in
+  // the astryx-base layer like the rest of Core's CSS. The order statement
+  // comes first, so this sheet cannot declare astryx-base before reset when
+  // it loads before Core's stylesheet.
+  style.textContent = `@layer reset, astryx-base, astryx-theme;\n@layer astryx-base {\n${HIGHLIGHT_STYLES}\n}`;
   document.head.appendChild(style);
   inserted = true;
 }
