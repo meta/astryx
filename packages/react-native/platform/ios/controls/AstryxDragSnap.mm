@@ -406,6 +406,11 @@ typedef struct {
   if (_dragDriver != nil || _moving) return;
   if (_dismissHold) return;
   NSInteger wanted = MAX(0, MIN((NSInteger)_detents.size() - 1, _restIndexProp));
+  // A one-axis view's frames are on that axis from the start: a command or an index change before any drag moves it there.
+  if (_dragDriver == nil) {
+    if (_axisMode == 1) _axisX = YES;
+    else if (_axisMode == 0) _axisX = NO;
+  }
   if (!_anchored || wanted != _restIndex || fabs(_position - [self detent:wanted]) > 0.01) {
     _anchored = YES;
     _restIndex = wanted;

@@ -1056,6 +1056,10 @@ public class AstryxDragSnapView(private val reactContext: ThemedReactContext) : 
   internal fun afterProps() {
     if (detents.isEmpty()) return
     val wanted = restIndexProp.coerceIn(0, detents.size - 1)
+    // A one-axis view's frames are on that axis from the start: a command or an index change before any drag moves it there.
+    if (!dragging && !nestedDragging) {
+      if (axisMode == "horizontal") axis = 'x' else if (axisMode == "vertical") axis = 'y'
+    }
     if (dragging || nestedDragging || moving) return
     if (dismissHold) return
     if (!anchored || wanted != restIndex || abs(position - detent(wanted)) > 0.01) {
