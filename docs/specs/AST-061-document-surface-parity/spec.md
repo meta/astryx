@@ -387,12 +387,11 @@ built-in's place: `history` (undo history), `list`, `link`, `markdownShortcuts`
 `RichTextEditorTablePlugin` is the built-in table plugin. An absent, `null` or
 `false` entry keeps the built-in plugin. `hasMarkdownShortcuts` is deprecated:
 shortcuts are on by default, the `markdownShortcuts` key replaces the built-in
-shortcut plugins, and an entry that renders nothing, such as an empty fragment,
-turns them off. Every other entry renders after the built-in plugins, in the
-object's key order. The editor picks the entries as it renders and keeps no
-state for them. `onChange(editorState, editor)` and the editor ref's
-`getEditorState()` report Lexical types, so a caller extends the editor with
-Lexical directly.
+shortcut plugins, and an empty fragment (`<></>`) entry turns them off. Every
+other entry renders after the built-in plugins, in the object's key order. The
+editor picks the entries as it renders and keeps no state for them.
+`onChange(editorState, editor)` and the editor ref's `getEditorState()` report
+Lexical types, so a caller extends the editor with Lexical directly.
 The package supports one Lexical minor and declares it in its Lexical peer
 ranges; `spec:AST-017` classifies a change to that minor. The package exports
 only what a caller builds with: the generated editor theme classes, the

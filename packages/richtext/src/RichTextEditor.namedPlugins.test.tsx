@@ -374,7 +374,7 @@ describe('RichTextEditor Markdown shortcuts', () => {
   });
 
   it('turns shortcuts off with an entry that renders nothing', async () => {
-    // An empty fragment is the documented entry that renders nothing.
+    // An empty fragment is the documented entry that turns shortcuts off.
     // eslint-disable-next-line @eslint-react/jsx-no-useless-fragment
     const editor = await mount({markdownShortcuts: <></>});
     expect(await typeAtStart(editor, '#', ' ')).toBe('paragraph');

@@ -343,8 +343,8 @@ export interface RichTextEditorRef {
  * plugin takes that plugin's place: `history` (undo history), `list`, `link`,
  * `markdownShortcuts` (the Markdown shortcut plugins), `table` (see
  * `RichTextEditorTablePlugin`) and `tabIndentation`. An absent, `null` or
- * `false` entry keeps the built-in plugin; an entry that renders nothing, such
- * as an empty fragment, leaves it out. Every other entry is an extra plugin,
+ * `false` entry keeps the built-in plugin; an empty fragment (`<></>`) entry
+ * leaves it out. Every other entry is an extra plugin,
  * rendered after the built-in plugins in the object's key order.
  */
 export type RichTextEditorPlugins = Readonly<Record<string, ReactNode>> & {
@@ -479,7 +479,7 @@ export interface RichTextEditorProps extends Omit<
    * @default true
    * @deprecated Shortcuts are on by default. To replace them, pass a
    * `markdownShortcuts` entry in named `plugins`; to turn them off, pass an
-   * entry that renders nothing, such as `plugins={{markdownShortcuts: <></>}}`.
+   * empty fragment entry: `plugins={{markdownShortcuts: <></>}}`.
    * Still works as released; a `markdownShortcuts` entry wins when both are
    * set.
    */

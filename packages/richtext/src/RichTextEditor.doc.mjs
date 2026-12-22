@@ -123,13 +123,13 @@ export const docs = {
       name: 'plugins',
       type: 'ReactNode | RichTextEditorPlugins',
       description:
-        "Additional Lexical plugins rendered inside the composer. Compose mentions, autolink, and other editor behavior on top of the base editor. Pass an object of named plugins to replace a built-in plugin: an entry keyed history (undo history), list, link, markdownShortcuts, table or tabIndentation takes the place of that built-in (an absent, null or false entry keeps it, and an entry that renders nothing, such as an empty fragment, leaves it out), for example Lexical's HistoryPlugin with your own delay, or RichTextEditorTablePlugin with hasCellMerge. Every other entry renders after the built-in plugins, in the object's key order.",
+        "Additional Lexical plugins rendered inside the composer. Compose mentions, autolink, and other editor behavior on top of the base editor. Pass an object of named plugins to replace a built-in plugin: an entry keyed history (undo history), list, link, markdownShortcuts, table or tabIndentation takes the place of that built-in (an absent, null or false entry keeps it, and an empty fragment (<></>) entry leaves it out), for example Lexical's HistoryPlugin with your own delay, or RichTextEditorTablePlugin with hasCellMerge. Every other entry renders after the built-in plugins, in the object's key order.",
     },
     {
       name: 'hasMarkdownShortcuts',
       type: 'boolean',
       description:
-        'Deprecated: shortcuts are on by default; to replace them pass a markdownShortcuts entry in named plugins, and to turn them off pass an entry that renders nothing, such as plugins={{markdownShortcuts: <></>}}. Still works as released, and a markdownShortcuts entry wins when both are set. Enable Markdown shortcut typing (e.g. "# " for a heading). Uses the transformers prop (by default the Astryx set described there). The same markers work at the start of a list item: "- ", "1. ", or "[ ] " switches its list between bullets, numbers, and tasks (so "- [ ] " typed in a paragraph makes a task item), and "# " or "> " takes a top-level item out of its list as a heading or a quote, the rest of the list continuing after it. Each change is one undo step, back to the marker as typed.',
+        'Deprecated: shortcuts are on by default; to replace them pass a markdownShortcuts entry in named plugins, and to turn them off pass an empty fragment entry: plugins={{markdownShortcuts: <></>}}. Still works as released, and a markdownShortcuts entry wins when both are set. Enable Markdown shortcut typing (e.g. "# " for a heading). Uses the transformers prop (by default the Astryx set described there). The same markers work at the start of a list item: "- ", "1. ", or "[ ] " switches its list between bullets, numbers, and tasks (so "- [ ] " typed in a paragraph makes a task item), and "# " or "> " takes a top-level item out of its list as a heading or a quote, the rest of the list continuing after it. Each change is one undo step, back to the marker as typed.',
       default: 'true',
     },
     {
