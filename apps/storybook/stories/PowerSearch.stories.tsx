@@ -2336,6 +2336,31 @@ export const SheetPresentation: Story = {
  * coarse-pointer screen, the tokenizer field and editor popover otherwise.
  * Resize the viewport or switch the pointer emulation to see it switch.
  */
+function renderCompactFilters(args: React.ComponentProps<typeof PowerSearch>) {
+  const [filters, setFilters] = useState(sheetPresetFilters);
+  return (
+    <PhoneFrame>
+      <PowerSearch
+        {...args}
+        config={fullConfig}
+        filters={filters}
+        onChange={setFilters}
+        resultCount={60}
+      />
+    </PhoneFrame>
+  );
+}
+
+export const CompactFiltersBaseline: Story = {
+  render: renderCompactFilters,
+  args: {presentation: 'popover'},
+};
+
+export const CompactFiltersPopover: Story = {
+  render: renderCompactFilters,
+  args: {presentation: 'width-adaptive'},
+};
+
 export const AdaptivePresentation: Story = {
   render: args => {
     const [filters, setFilters] =
