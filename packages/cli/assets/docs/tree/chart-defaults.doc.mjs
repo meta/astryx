@@ -49,7 +49,7 @@ export const docs = {
               'Line',
               'Time or the ordered x on the x-axis',
               'The series name at the end of each line',
-              'Bottom left',
+              'Bottom start',
             ],
             [
               'Bar',
@@ -61,19 +61,19 @@ export const docs = {
               'Stacked bar',
               'As for bars',
               'The legend, and segments in legend order with separators',
-              'Bottom left, in stack order',
+              'Bottom start, in stack order',
             ],
             [
               'Grouped bar',
               'As for bars',
               'The legend, and the same series order in every group',
-              'Bottom left, in group order',
+              'Bottom start, in group order',
             ],
             [
               'Grouped and stacked bar',
               'As for bars',
               'The legend, segments in legend order with separators, and the group named under each bar or in the subtitle',
-              'Bottom left, in stack order',
+              'Bottom start, in stack order',
             ],
             [
               'Area',
@@ -85,25 +85,25 @@ export const docs = {
               'Stacked area',
               'Time on the x-axis',
               'The legend, and bands in legend order, each with a top edge in its series color',
-              'Bottom left, in stack order',
+              'Bottom start, in stack order',
             ],
             [
               'Bars and a line',
               'Time or categories on the x-axis',
               'The legend, with a square key for the bars and a line key for the line',
-              'Bottom left',
+              'Bottom start',
             ],
             [
               'Heatmap',
               'Rows and columns in a meaningful order',
               'Values in the tooltip and the table',
-              'Bottom left: a color scale with both ends and the unit labeled',
+              'Bottom start: a color scale with both ends and the unit labeled',
             ],
             [
               'Candlestick',
               'Trading days on the x-axis',
               'The tooltip and the table name each day Up or Down',
-              'Bottom left: Up and Down',
+              'Bottom start: Up and Down',
             ],
           ],
         },
@@ -247,6 +247,10 @@ export const docs = {
         },
         {
           type: 'prose',
+          text: 'The short examples in these guides show the plot and its title, subtitle, and legend. To keep each one focused, most leave out the source and "Show data"; the heatmap examples and the "Zero vs. missing" and "Inspect orders" examples in Layout & interactions show it.',
+        },
+        {
+          type: 'prose',
           text: 'Use the spacing in "Chart surface" under "Chart styling" in {@link generic:chart-color-guidance}: `--spacing-1` between the title and subtitle, and `--spacing-4` before the plot and between the plot and the legend.',
         },
       ],
@@ -295,7 +299,7 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: "Leave dots off lines and areas. Show a dot at the hovered or focused x. Draw a dot at a reading that has no neighbor on either side, such as one week between two missing weeks, or the reading isn't visible. Draw a dot at the end of a line only together with its end label. Astryx Charts draws dots at every point or at none: turn them on when the data has gaps, so a lone reading stays visible.",
+          text: "Leave dots off lines and areas. Show a dot at the hovered or focused x. Draw a dot at a reading that has no neighbor on either side, such as one week between two missing weeks, or the reading isn't visible. Draw a dot at the end of a line only together with its end label. Astryx Charts draws dots at every point or at none: turn them on when a gap leaves a reading with no neighbor, so that reading stays visible.",
         },
         {
           type: 'prose',
@@ -309,7 +313,7 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: 'Use one legend place on every chart type: bottom left, as **Legend layout** (see "Legend layout" under "Layout & responsiveness" in {@link generic:layout-and-interactions-about}) says. List items in the same order as the stack, the group, or the series in the plot. Size each key for its mark:',
+          text: 'Use one legend place on every chart type: bottom start, which is bottom left in left-to-right layouts, as **Legend layout** (see "Legend layout" under "Layout & responsiveness" in {@link generic:layout-and-interactions-about}) says. List items in the same order as the stack, the group, or the series in the plot. Size each key for its mark:',
         },
         {
           type: 'table',

@@ -39,7 +39,6 @@ export default function ChartStyling() {
       series={[
         line('share', {
           label: 'Percent sold online',
-          dots: true,
           formatValue: percent,
         }),
         referenceLine({y: 0.12, label: 'Example target: 12%'}),

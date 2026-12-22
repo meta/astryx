@@ -89,7 +89,7 @@ export default function OrderStates({
               </>
             }
             grid={<ChartGrid horizontal />}
-            series={[line('orders', {label: 'Orders', dots: true})]}
+            series={[line('orders', {label: 'Orders'})]}
           />
         ) : (
           <div>

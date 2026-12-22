@@ -39,7 +39,7 @@ const chart = `<Chart
       <ChartAxis position="bottom" />
     </>
   }
-  series={[line('orders', {label: 'Orders', dots: true})]}
+  series={[line('orders', {label: 'Orders'})]}
 />`;
 
 const indent = (source: string, spaces: number) =>

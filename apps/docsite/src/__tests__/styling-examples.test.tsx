@@ -100,7 +100,8 @@ it('uses default chart styling and no legend for the one-series quarterly chart'
   });
   const [color] = getChartColors(neutralTheme).categorical(1);
   expect(chart.querySelector(`path[stroke="${color}"]`)).toHaveAttribute('d');
-  expect(chart.querySelectorAll(`circle[fill="${color}"]`)).toHaveLength(4);
+  // Dots are off by default: the line draws no point markers.
+  expect(chart.querySelectorAll(`circle[fill="${color}"]`)).toHaveLength(0);
   expect(
     chart.querySelector(
       'line[stroke="var(--color-border-emphasized)"][stroke-dasharray="6 3"]',
