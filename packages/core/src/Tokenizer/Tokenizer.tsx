@@ -42,6 +42,11 @@ import React, {
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {BaseTypeaheadFocusContext} from '../Typeahead/BaseTypeaheadFocusContext';
+import {
+  fieldBoxEditorProps,
+  fieldBoxProps,
+  fieldEditorProps,
+} from '../privateAttributes/focusOwner.stylex';
 import {OpeningQueryContext} from '../Typeahead/OpeningQueryContext';
 import {
   BusyIndicatorLaneProvider,
@@ -1967,6 +1972,7 @@ export function Tokenizer<T extends SearchableItem>({
 
   const wrapperContent = (
     <div
+      {...fieldBoxProps}
       ref={wrapperCallbackRef}
       role="group"
       aria-label={label}
@@ -2266,6 +2272,7 @@ export function Tokenizer<T extends SearchableItem>({
     tokenizerContent = (
       <>
         <div
+          {...fieldBoxProps}
           ref={sheetFieldCallbackRef}
           onClick={handleSheetFieldClick}
           onFocus={handleSheetFieldFocus}
@@ -2307,6 +2314,7 @@ export function Tokenizer<T extends SearchableItem>({
             </span>
           )}
           <button
+            {...fieldEditorProps}
             // The field-level pass-through props (`data-*`, `aria-*`) were typed
             // for the inline input; here the control is a button.
             {...(restWithoutClick as React.ButtonHTMLAttributes<HTMLButtonElement>)}
@@ -2469,6 +2477,9 @@ export function Tokenizer<T extends SearchableItem>({
           }
           aria-disabled={isDisabled || undefined}
           tabIndex={isFocusedWithin ? -1 : 0}
+          // The collapsed field's box is its own tab stop and so its own
+          // editor; its tokens' Remove buttons show only their own focus.
+          {...fieldBoxEditorProps}
           {...mergeProps(
             themeProps('tokenizer', {
               size,

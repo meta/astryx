@@ -62,8 +62,11 @@ describe('focus-owner wrapper ring', () => {
       .filter(rule => rule.includes('var(--focus-outline-'));
     expect(ringRules.length).toBeGreaterThan(0);
     for (const rule of ringRules) {
+      // StyleX may add `:not(#\#)` to raise a rule's specificity.
       const isSelfFocus = selfFocus.some(className =>
-        rule.includes(`.${className}:focus-visible{`),
+        new RegExp(
+          `\\.${className}:focus-visible(?::not\\(#\\\\#\\))*\\{`,
+        ).test(rule),
       );
       if (!isSelfFocus) {
         // On the wrapper, while its marked control shows keyboard focus.
