@@ -60,7 +60,7 @@ async function expectSheetRequested() {
     () => {
       expect(requests.sheet).toBe(1);
     },
-    {timeout: 30_000},
+    {timeout: 25_000},
   );
 }
 
@@ -113,7 +113,7 @@ it('opens the sheet once it loads when the first intent is the open itself', asy
         'open',
       );
     },
-    {timeout: 30_000},
+    {timeout: 25_000},
   );
   expect(requests.sheet).toBe(1);
   expect(HTMLDialogElement.prototype.showModal).toHaveBeenCalledTimes(1);
@@ -166,7 +166,7 @@ it('keeps a render-prop trigger\u2019s aria-controls naming an element in the do
     () => {
       expect(document.getElementById(controls!)).not.toBeNull();
     },
-    {timeout: 30_000},
+    {timeout: 25_000},
   );
 });
 

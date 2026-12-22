@@ -8,9 +8,10 @@
  *   when its import fails instead of passing the failure up; and
  *   `lazyLoadWhenIdle`, which starts a load once the page has loaded and the
  *   browser is idle
- * @position Internal utility for the surfaces that load through `React.lazy`.
- *   A failed lazy load throws while React renders. With no boundary, the error
- *   reaches the root, and React unmounts the whole app.
+ * @position Internal utility for the surfaces that load on demand. A failed
+ *   lazy load throws while React renders; with no boundary, the error reaches
+ *   the root, and React unmounts the whole app. The idle load serves any
+ *   deferred surface's preload, not only those that load through `React.lazy`.
  */
 
 import {
@@ -126,7 +127,8 @@ export class LazySurfaceBoundary extends Component<
  * Starts `load` once the page has loaded and the browser is idle, so a
  * deferred surface is ready before its first intent. The page's own load goes
  * first. Without `requestIdleCallback`, a short timer starts the load. Call it
- * only after mount, never in the server or hydrating render.
+ * only in the browser: after mount, or when a module loads behind a check for
+ * `window`. Never call it in the server or hydrating render.
  * @returns a function that cancels the load if it has not started
  */
 export function lazyLoadWhenIdle(load: () => void): () => void {

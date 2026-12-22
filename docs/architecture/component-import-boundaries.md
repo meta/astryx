@@ -156,10 +156,9 @@ one pending load per module, caches a success, and resets after a failure.
   page's first paint, or idle time. A surface's load at idle time starts
   through `lazyLoadWhenIdle` (`utils/lazySurface`), which waits for the
   page's own load and then for idle time (DEC-7). Outside a moment its own
-  record names, no
-  load waits for the page's first paint or for idle time (INV11, DEC-6). A load
-  never starts during server render or the render that hydrates server
-  markup (`spec:AST-013` FR9).
+  record names, no load waits for the page's first paint or for idle time
+  (INV11, DEC-6). A load never starts during server render or the render that
+  hydrates server markup (`spec:AST-013` FR9).
 - **INV3 — The trigger contract is complete before load.** The trigger's
   role, accessible name, and tab stop, and the ARIA its own record gives its
   closed state, are in server and hydrating markup and do not change when the
@@ -400,8 +399,6 @@ an allowlist row does.
 - INV2 gap: Timestamp's details card and ProgressBar's mark tooltips render
   a `React.lazy` component with no intent gate, so their import starts at
   render, server render and hydration included.
-- INV2 gap: the toast viewport's idle preload (`component:Toast` FR16) keeps
-  its own copy of the wait instead of `lazyLoadWhenIdle`.
 - INV2 gap: a Popover with a render-function trigger, whose presentation
   resolves to the sheet, mounts the closed sheet at render, so the BottomSheet
   module loads with no intent. The trigger's `aria-controls` always names

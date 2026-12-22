@@ -68,7 +68,7 @@ async function expectBothRequested() {
     () => {
       expect(requests).toEqual({sheet: 1, rows: 1});
     },
-    {timeout: 30_000},
+    {timeout: 25_000},
   );
 }
 
