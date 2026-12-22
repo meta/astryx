@@ -1044,16 +1044,13 @@ function EditorRefBridge({
   //   contenteditable at its mount value while the wrapper styling and ARIA
   //   follow the props. Mount is skipped so a plugin that sets editability
   //   during its own mount keeps it.
-  // - The plugin in the history slot (its component and key): a history
-  //   announces Undo and Redo only when its stacks change, never as it goes
-  //   away or mounts, and RichText cannot see a history's stacks. So whenever
-  //   the slot's component or key changes, Undo and Redo stop being offered.
-  //   React runs every removed plugin's cleanup first, then the commit's
-  //   Effects in render order, and this bridge renders before the plugins:
-  //   the reset lands after the old history unregisters and before the new
-  //   history's mount Effect. A history that brings saved steps, or whose
-  //   saved steps change under the same component and key, announces them
-  //   itself.
+  // - The history slot's component and key: Lexical's `HistoryPlugin`
+  //   announces Undo and Redo only when it records or replays a step. It says
+  //   nothing as it unmounts. RichText cannot read a history's steps, so when
+  //   the slot's component or key changes, Undo and Redo turn off. This bridge
+  //   renders before the plugins, so the reset runs after the old history
+  //   unmounts and before the new history's mount Effect, which can announce
+  //   its own steps.
   const syncedEditableRef = useRef(editable);
   const syncedHistoryRef = useRef({type: historyType, key: historyKey});
   useEffect(() => {
