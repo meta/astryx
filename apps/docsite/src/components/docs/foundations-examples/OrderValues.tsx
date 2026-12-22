@@ -55,7 +55,7 @@ export default function OrderValues() {
         tooltip
       />
       <details>
-        <summary>View counts</summary>
+        <summary>Show data</summary>
         <table>
           <caption>Weekly orders</caption>
           <thead>

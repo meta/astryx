@@ -38,7 +38,7 @@ export default function InspectOrders() {
         tooltip
       />
       <details>
-        <summary>View counts</summary>
+        <summary>Show data</summary>
         <table>
           <caption>Orders by sales channel</caption>
           <thead>

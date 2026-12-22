@@ -165,7 +165,7 @@ it('labels the response-time scale in milliseconds and lists every time in a tab
   for (const label of ['100 ms', '250 ms', '400 ms']) {
     expect(screen.getByText(label, {exact: true})).toBeInTheDocument();
   }
-  expect(screen.getByText('View exact times')).toBeInTheDocument();
+  expect(screen.getByText('Show data')).toBeInTheDocument();
   const table = screen.getByRole('table', {
     name: 'Median response time by hour and weekday, in milliseconds',
     hidden: true,
@@ -381,7 +381,7 @@ it('labels the order-change scale at both ends and 0%, and lists every change in
       label,
     ).toHaveLength(1);
   }
-  expect(screen.getByText('View exact changes')).toBeInTheDocument();
+  expect(screen.getByText('Show data')).toBeInTheDocument();
   const table = screen.getByRole('table', {
     name: 'Change in online orders from last week',
     hidden: true,

@@ -1611,7 +1611,22 @@
   "visualization/chart-types": {
     "type": "docs.node",
     "children": [
-      "visualization/chart-types/common-chart-types"
+      "visualization/chart-types/common-chart-types",
+      "visualization/chart-types/chart-defaults"
+    ],
+    "mentions": []
+  },
+  "visualization/chart-types/chart-defaults": {
+    "type": "docs.detail",
+    "sections": [
+      "chart-defaults",
+      "chart-frame",
+      "non-color-cues",
+      "orientation",
+      "dots-and-value-labels",
+      "legend",
+      "text-on-data-colors",
+      "show-data"
     ],
     "mentions": []
   },
@@ -1655,6 +1670,7 @@
       "implementation-layout-and-updates",
       "implementation-details-and-controls",
       "implementation-recharts-d3-and-vega-lite",
+      "implementation-chart-type-recipes",
       "implementation-motion",
       "implementation-example-walkthrough"
     ],

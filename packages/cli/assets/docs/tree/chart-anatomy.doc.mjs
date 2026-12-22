@@ -48,7 +48,7 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: "The title and subtitle also give the chart its accessible name and description. **What every chart needs** (see {@link generic:what-every-chart-needs}) says how to set them. Without a title, `@astryxdesign/charts` generates a name from the series labels and the x key.",
+          text: 'The title and subtitle also give the chart its accessible name and description. **What every chart needs** (see {@link generic:what-every-chart-needs}) says how to set them. Without a title, `@astryxdesign/charts` generates a name from the series labels and the x key.',
         },
         {
           type: 'heading',
@@ -181,7 +181,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'Repeat each series\' **non-color cue** (see "Color and contrast" in {@link generic:chart-color-and-contrast}) in its legend item.',
+          text: 'Repeat each series\' **non-color cue** (see "Non-color cues" in {@link generic:chart-defaults}) in its legend item.',
         },
         {
           type: 'prose',
@@ -197,7 +197,7 @@ export const docs = {
             ],
             [
               'Swatches',
-              'The legend swatches should match their mark: a square for bars, a short line for lines and areas. Repeat any non-color cue the series uses, such as a dash pattern or marker shape.',
+              'The legend swatches should match their mark: a square for bars, a short line for lines and areas, sized as "Legend" in {@link generic:chart-defaults} says. A reference line key repeats the line\'s dash pattern.',
             ],
             [
               'Annotations',
@@ -241,6 +241,7 @@ export const docs = {
             '**Hover indicator:** On bars along a category axis, show a translucent band to highlight the hovered column. On lines and areas, use a vertical crosshair to mark the hovered x. The indicator does not replace the series color.',
             '**Hover dots:** On lines and areas, a dot marks each series\' value at the hovered x. Bars get no dots. See the **hover styling guidance** (see "Chart marks" under "Chart styling" in {@link generic:chart-color-guidance}).',
             "**Placement:** Snap and fix the tooltip to avoid unnecessary motion from following the pointer. Vertically align it to a point, crosshair or center of a bar and anchor it horizontally. Flip it near the chart's edge.",
+            '**Pointer and keyboard:** Open the tooltip on pointer hover and when keyboard focus moves to a position, as **Keyboard** (see {@link generic:chart-keyboard}) describes. The Astryx Charts tooltip opens on pointer hover only, so give keyboard users the values in a visible table or behind "Show data" (see "Show data" in {@link generic:chart-defaults}). Its automatic table is visually hidden and only covers small charts.',
             '**Focus:** The tooltip never takes focus. It is a description of the current position, not a control.',
           ],
         },

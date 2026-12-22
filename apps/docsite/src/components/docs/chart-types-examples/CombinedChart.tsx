@@ -20,7 +20,7 @@ const data = [
 export default function CombinedChart() {
   const series = [
     bar('placed', {label: 'Orders placed'}),
-    line('shipped', {label: 'Orders shipped', dots: true}),
+    line('shipped', {label: 'Orders shipped'}),
   ];
   return (
     <Chart
