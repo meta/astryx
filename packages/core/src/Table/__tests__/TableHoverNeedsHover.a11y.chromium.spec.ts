@@ -3,11 +3,12 @@
 
 /**
  * @file TableHoverNeedsHover.a11y.chromium.spec.ts
- * @input Storybook stories Core/TableSortable SingleSort and
- *   Core/TableGroupedRows Default
+ * @input Storybook stories Core/TableSortable SingleSort,
+ *   Core/TableFiltering TextFilter and Core/TableGroupedRows Default
  * @output In real Chromium: with a mouse, hovering a header shows its
  *   unsorted Sort button at full opacity and hovering a group toggle darkens
- *   its chevron; on a touch screen (no hover), a tap leaves neither behind
+ *   its chevron; on a touch screen (no hover), a tap on a header leaves its
+ *   Filter button at rest and a tap on a toggle leaves no darker chevron
  * @position Real-browser check that Table's hover styles apply only where the
  *   primary input can hover: jsdom does not evaluate `(hover: hover)`.
  */
@@ -48,32 +49,49 @@ async function openStory(browser: Browser, id: string, isTouch: boolean) {
   return {context, page};
 }
 
+test('an unsorted Sort button with a mouse', async ({browser}) => {
+  const {context, page} = await openStory(
+    browser,
+    'core-tablesortable--single-sort',
+    false,
+  );
+  // The last header's Sort button: the story sorts by its first column.
+  const header = page.locator('#storybook-root th').last();
+  const sort = header.locator('button');
+  await expect(sort).toBeVisible();
+  const opacity = async () =>
+    sort.evaluate(node => Number(getComputedStyle(node).opacity));
+  expect(await opacity()).toBeCloseTo(0.35, 2);
+  await header.hover({position: {x: 8, y: 8}});
+  await expect.poll(opacity).toBeCloseTo(1, 2);
+  await context.close();
+});
+
+test('an inactive Filter button after a tap on its header', async ({
+  browser,
+}) => {
+  const {context, page} = await openStory(
+    browser,
+    'core-tablefiltering--text-filter',
+    true,
+  );
+  // A header that only filters, so a tap on its text changes nothing.
+  const header = page
+    .locator('#storybook-root th')
+    .filter({has: page.locator('button[aria-label^="Filter"]')})
+    .first();
+  const filter = header.locator('button');
+  await expect(filter).toBeVisible();
+  const opacity = async () =>
+    filter.evaluate(node => Number(getComputedStyle(node).opacity));
+  expect(await opacity()).toBeCloseTo(0.35, 2);
+  await header.tap({position: {x: 8, y: 8}});
+  expect(await opacity()).toBeCloseTo(0.35, 2);
+  await context.close();
+});
+
 for (const isTouch of [false, true]) {
   const input = isTouch ? 'a tap on a touch screen' : 'a mouse';
-  test(`an unsorted Sort button with ${input}`, async ({browser}) => {
-    const {context, page} = await openStory(
-      browser,
-      'core-tablesortable--single-sort',
-      isTouch,
-    );
-    // The last header's Sort button: the story sorts by its first column.
-    const header = page.locator('#storybook-root th').last();
-    const sort = header.locator('button');
-    await expect(sort).toBeVisible();
-    const opacity = async () =>
-      sort.evaluate(node => Number(getComputedStyle(node).opacity));
-    expect(await opacity()).toBeCloseTo(0.35, 2);
-    if (isTouch) {
-      // A tap on the header's text, not on the button, so nothing sorts.
-      await header.tap({position: {x: 8, y: 8}});
-      expect(await opacity()).toBeCloseTo(0.35, 2);
-    } else {
-      await header.hover({position: {x: 8, y: 8}});
-      await expect.poll(opacity).toBeCloseTo(1, 2);
-    }
-    await context.close();
-  });
-
   test(`a group toggle's chevron with ${input}`, async ({browser}) => {
     const {context, page} = await openStory(
       browser,
