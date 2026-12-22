@@ -370,10 +370,9 @@ Boundaries and invariants replaces the former INV13.
 **Decider:** `cixzhang`, `2026-12-05 22:14 PT`, and `2026-12-05 23:15 PT`
 (option A)
 
-The owner said: "You can ise rem", for the element-size tokens a Button's
-height comes from. She then chose to "Keep the four groups in px (hairlines,
-focus ring, radius sentinels, shadows)", with everything else compiling to
-`rem` (INV16). A theme keeps writing `px`, and the theme build converts each
+Owner decision, 2026-12-05: the element-size tokens a Button's height comes
+from use `rem`, and four groups stay in `px` (hairlines, the focus ring, radius
+sentinels and shadows), with everything else compiling to `rem` (INV16). A theme keeps writing `px`, and the theme build converts each
 size token to `rem` at a 16px root
 (`architecture:theme-authoring-contract` INV17), so a reader who raises the
 browser's default font size gets larger controls and corners in proportion.
