@@ -1072,6 +1072,52 @@ describe('useTableSortable — the Sort button and its clickable header', () => 
     expect(cell).not.toHaveAttribute('aria-sort');
   });
 
+  it('puts a column’s sortable.buttonDataAttributes on its Sort button, and keeps its own', () => {
+    function LabeledTable() {
+      const sortable = useTableSortable<Row>({
+        sort: [],
+        onSortChange: () => {},
+      });
+      const columns: TableColumn<Row>[] = [
+        {
+          key: 'name',
+          header: 'Name',
+          sortable: {
+            buttonDataAttributes: {
+              'data-testid': 'sort-name',
+              'data-logging-label': 'list.sort.name',
+              'data-variant': 'primary',
+              'data-size': 'lg',
+              'data-elevation': 'high',
+              'data-astryx-pressable': undefined,
+              'data-astryx-press': 'on',
+              'data-Variant': 'secondary',
+              'data-ASTRYX-press-group-item': 'touch',
+            },
+          },
+        },
+        {key: 'age', header: 'Age', sortable: true},
+      ];
+      return <Table data={rows} columns={columns} plugins={{sortable}} />;
+    }
+    render(<LabeledTable />);
+    const button = screen.getByRole('button', {name: 'Name'});
+    expect(screen.getByTestId('sort-name')).toBe(button);
+    expect(button).toHaveAttribute('data-logging-label', 'list.sort.name');
+    expect(button).toHaveAttribute('data-variant', 'ghost');
+    expect(button).toHaveAttribute('data-size', 'sm');
+    expect(button).not.toHaveAttribute('data-elevation', 'high');
+    expect(button).toHaveAttribute('data-astryx-pressable', '');
+    expect(button).not.toHaveAttribute('data-astryx-press', 'on');
+    expect(button).not.toHaveAttribute('data-astryx-press-group-item');
+    expect(headerCell('Name')).not.toHaveAttribute('data-logging-label');
+    expect(button).toHaveAttribute('aria-labelledby');
+    expect(headerCell('Name')).not.toHaveAttribute('data-testid');
+    expect(screen.getByRole('button', {name: 'Age'})).not.toHaveAttribute(
+      'data-logging-label',
+    );
+  });
+
   it('names each Sort button by its own column when two columns share a sort key', async () => {
     function SharedKeyTable() {
       const [sort, setSort] = useState<TableSortState>([]);

@@ -81,7 +81,7 @@ const styles = stylex.create({
     borderRadius: radiusVars['--radius-element'],
     fontSize: typeScaleVars['--text-label-size'],
     lineHeight: typeScaleVars['--text-label-leading'],
-    fontWeight: fontWeightVars['--font-weight-medium'],
+    fontWeight: fontWeightVars['--font-weight-normal'],
     color: colorVars['--color-text-secondary'],
     textDecoration: 'none',
     cursor: {
@@ -127,17 +127,17 @@ const styles = stylex.create({
     transform: 'rotate(180deg)',
   },
   // Animation styles applied to the layer's popover element. Under
-  // `prefers-reduced-motion: reduce` the panel never rises (design:reduced-motion
-  // DR1): on a touch screen it cross-fades, 200 ms on easeInOut whatever the
-  // theme's duration (DR2, DR4), and with a mouse it opens and closes at once
-  // (DR3).
+  // `prefers-reduced-motion: reduce` the panel never rises: on a touch screen
+  // it cross-fades, 200 ms on easeInOut whatever the theme's duration, and with
+  // a mouse it opens and closes at once.
   panelAnimation: {
     opacity: {
       default: 0,
       ':popover-open': 1,
     },
     transform: {
-      default: 'translateY(-4px)',
+      // A theme that reduces motion for everyone zeroes the offset.
+      default: `translateY(calc(-4px * ${reducedMotionTransform.factor}))`,
       ':popover-open': 'translateY(0)',
       '@media (prefers-reduced-motion: reduce)': 'none',
     },
@@ -159,7 +159,7 @@ const styles = stylex.create({
     transitionBehavior: 'allow-discrete',
     '@starting-style': {
       opacity: 0,
-      transform: 'translateY(-4px)',
+      transform: `translateY(calc(-4px * ${reducedMotionTransform.factor}))`,
     },
   },
   // Clamp the anchored layer to the space available below the nav so a tall

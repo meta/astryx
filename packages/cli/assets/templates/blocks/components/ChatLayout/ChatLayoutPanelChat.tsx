@@ -26,10 +26,11 @@ export default function ChatLayoutPanelChat() {
   return (
     <div style={panel}>
       <ChatLayout
+        density="compact"
         composer={
           <ChatComposer onSubmit={() => {}} placeholder="Ask something..." />
         }>
-        <ChatMessageList>
+        <ChatMessageList density="compact">
           <ChatSystemMessage variant="divider">Today</ChatSystemMessage>
 
           <ChatMessage sender="user">

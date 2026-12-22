@@ -5,19 +5,17 @@
  * @input Uses @lexical/link, @lexical/markdown (LINK), and
  *   coreRefusesDestination from markdownCharacterReferences.
  * @output Exports LINK_KEEPING_DESTINATIONS, Lexical's link transformer with
- *   two changes, on export and on the typed shortcut. Import is Lexical's own, which reads every
- *   CommonMark destination and title shape, an angle-bracket destination
- *   (`<https://e.com/a b>`) included, and decodes backslash escapes and
- *   character references in both. A destination that needs no escape is
- *   written by Lexical's export too, which escapes parentheses and an `&`
- *   that starts a character reference (`https://e.com/a_(b)` as
- *   `https://e.com/a_\(b\)`). One that holds whitespace or opens with `<`
- *   is written here in angle brackets, and one with a backslash or
- *   unbalanced parentheses with those escaped; both escape a
- *   reference-starting `&` as Lexical does, so every link reads back as
- *   the same link, whether it was imported or made in the editor
- *   (spec:AST-062 FR3). A refused typed link stays as typed, as a Markdown
- *   import keeps its source.
+ *   two changes, on export and on the typed shortcut. Import is Lexical's
+ *   own, which reads every CommonMark destination and title shape, an
+ *   angle-bracket destination (`<https://e.com/a b>`) included, and decodes
+ *   backslash escapes and character references in both. A destination that
+ *   needs no escape is written by Lexical's export too, which escapes
+ *   parentheses and an `&` that starts a character reference
+ *   (`https://e.com/a_(b)` as `https://e.com/a_\(b\)`). One that holds
+ *   whitespace or opens with `<` is written here in angle brackets, and one
+ *   with a backslash or unbalanced parentheses with those escaped; both
+ *   escape a reference-starting `&` as Lexical does. A refused typed link
+ *   stays as typed, as a Markdown import keeps its source.
  * @position Replaces Lexical's LINK in DEFAULT_TRANSFORMERS and in table
  *   cells (markdownTable.ts).
  */
@@ -66,6 +64,10 @@ export function markdownDestination(url: string): string {
   return url.replace(isBalanced(url) ? /\\/g : /[\\()]/g, '\\$&');
 }
 
+/**
+ * Writes each link so it reads back as the same link, whether it was imported
+ * or made in the editor (spec:AST-062 FR3).
+ */
 export const LINK_KEEPING_DESTINATIONS: TextMatchTransformer = {
   // Lexical's own import reads every CommonMark destination and title shape,
   // an angle-bracket destination included.

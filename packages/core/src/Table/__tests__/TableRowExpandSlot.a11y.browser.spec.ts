@@ -8,7 +8,8 @@
  * @output Browser evidence that a theme's `table-row-expand` size request or
  *   `null` changes only the glyph (component:Table FR7): every expandable row
  *   keeps the height it has with the default glyph; and that a collapsed
- *   toggle has no positioned box, and no transform outside RTL's mirror
+ *   toggle, the button included, has no positioned box, and no transform
+ *   outside RTL's mirror
  * @position Regression proof for the expansion toggle's vertical alignment
  *   and its resting boxes
  */
@@ -75,9 +76,10 @@ for (const dir of ['ltr', 'rtl'] as const) {
     );
     expect(collapsed).toBeGreaterThanOrEqual(0);
     const toggle = toggles.nth(collapsed);
+    // The button itself and every element inside it.
     const boxes = async () =>
       toggle.evaluate(button =>
-        [...button.querySelectorAll('*')].map(element => {
+        [button, ...button.querySelectorAll('*')].map(element => {
           const style = getComputedStyle(element);
           return {position: style.position, transform: style.transform};
         }),
@@ -100,8 +102,13 @@ for (const dir of ['ltr', 'rtl'] as const) {
       (t?.match(/-?\d+(?:\.\d+)?(?:e[+-]?\d+)?/g) ?? [])
         .slice(0, 4)
         .map(n => Math.round(Number(n) * 1000) / 1000 + 0);
+    const glyphTransform = async () =>
+      toggle.evaluate(button => {
+        const glyph = button.querySelector(':scope > *');
+        return glyph == null ? undefined : getComputedStyle(glyph).transform;
+      });
     await expect
-      .poll(async () => turn((await boxes())[0]?.transform))
+      .poll(async () => turn(await glyphTransform()))
       .toEqual(dir === 'rtl' ? [0, 1, 1, 0] : [0, 1, -1, 0]);
   });
 }

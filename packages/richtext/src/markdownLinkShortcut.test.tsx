@@ -2,21 +2,21 @@
 
 /**
  * @file markdownLinkShortcut.test.tsx
- * @input A headless editor with the default nodes and the link Markdown
- *   shortcut transformer
+ * @input An editor with no root element, the default nodes and the link
+ *   Markdown shortcut transformer
  * @output Proof that a typed link whose destination core Markdown refuses
  *   stays as typed while an accepted one becomes a link
  * @position Colocated tests for markdownLink.ts (the typed shortcut)
  */
 
 import {describe, expect, it} from 'vitest';
-import {createHeadlessEditor} from '@lexical/headless';
 import {$isLinkNode} from '@lexical/link';
 import {
   $createParagraphNode,
   $createTextNode,
   $getRoot,
   $isElementNode,
+  createEditor,
   type LexicalNode,
 } from 'lexical';
 import {DEFAULT_NODES} from './editorNodes';
@@ -34,7 +34,7 @@ function $linkUrls(node: LexicalNode): string[] {
 
 /** Runs the link shortcut on `typed`, as the editor does when it is typed. */
 function typeLinkShortcut(typed: string): {links: string[]; text: string} {
-  const editor = createHeadlessEditor({nodes: [...DEFAULT_NODES]});
+  const editor = createEditor({nodes: [...DEFAULT_NODES]});
   editor.update(
     () => {
       const text = $createTextNode(typed);

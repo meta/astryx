@@ -22,9 +22,11 @@
 // costs one attribute write and no React render.
 //
 // Where the primary pointer is fine, the controller ignores the mouse and the
-// keyboard, and CSS `:active` keeps their press. A surface that owns a
-// control's box (pressBox.stylex.ts), as a checkbox or a radio row does, is
-// the exception. There the controller paints a mouse's or a pen's press at
+// keyboard, and CSS `:active` keeps their press. A Space press on a
+// container's own action is one exception: a key's `:active` reaches only the
+// focused element, so the controller paints the container. A surface that
+// owns a control's box (pressBox.stylex.ts), as a checkbox or a radio row
+// does, is a second exception. There the controller paints a mouse's or a pen's press at
 // once and fades it on release, as it does a finger's. The surface's `:active`
 // arm yields while it does. On a row, a press on a nested control is that
 // control's: the row's container rule ends the row's paint
@@ -40,7 +42,7 @@
 // follow the same rule.
 //
 // A surface's hold does nothing, so it keeps the browser's long-press text
-// selection (AST-094). Only an element whose hold does something suppresses
+// selection. Only an element whose hold does something suppresses
 // it, through the gesture host. The `touchcancel` listener is on only while
 // the primary pointer is coarse.
 
@@ -65,6 +67,7 @@ import {msSinceInput} from './inputAge';
 import {TOUCH_QUERY} from './touchPresentation';
 import {pressBoxesIn} from '../privateAttributes/pressBox.stylex';
 import {pressDelegateRow} from '../privateAttributes/pressDelegate.stylex';
+import {pressOwnActionSurface} from '../privateAttributes/pressOwnAction.stylex';
 import {isPrimaryClick} from './primaryClick';
 import {holdsPressThroughDrag} from '../privateAttributes/pressHoldsDrag.stylex';
 import {isTrackedByGroup} from '../privateAttributes/pressGroupItem.stylex';
@@ -106,9 +109,10 @@ const DISABLED = ':disabled, [aria-disabled="true"]';
  * The `<input>` types a Space press activates as a button. Browsers hold
  * `:active` on these (and on `<button>`) while Space is down; on a link or a
  * `role="button"` element Space does nothing, so neither paints there. A
- * checkbox or radio is left out: its pressable surface is the row around it,
- * and desktop Chromium and WebKit leave that row at rest for a Space press
- * (only the input matches `:active`), so it paints nothing here either.
+ * checkbox or radio is left out. Its pressable surface is the row around it.
+ * Desktop Chromium and WebKit leave that row at rest for a Space press,
+ * because only the input matches `:active`. A container's own action is the
+ * exception (isContainerOwnAction).
  */
 const SPACE_ACTIVATED_INPUT_TYPES: ReadonlySet<string> = new Set([
   'button',
@@ -369,7 +373,7 @@ function apply(slot: Slot, step: PressStep, sinceEventMs = 0): void {
       );
     };
     if (kind === 'fade') {
-      // The release fade follows the theme's tempo (AST-108). It ends when
+      // The release fade follows the theme's tempo. It ends when
       // its animation ends, however late a busy main thread let it start.
       live.timer = endAfterRelease(
         live.element,
@@ -509,7 +513,7 @@ function takeOver(other: Slot, element: HTMLElement): void {
  * so a layout that must not depend on it stays independent.
  */
 function stylesheetDroppedActive(): boolean {
-  // The shared touch resolver's key (AST-012): the condition under which the
+  // The shared touch resolver's key: the condition under which the
   // stylesheet drops `:active`, read once per press.
   return (
     typeof window.matchMedia === 'function' &&
@@ -538,8 +542,8 @@ function paintsFinePointerPress(surface: Element): boolean {
 /**
  * The surface a mouse button's or the Space key's press paints, if any: the
  * innermost marked surface, outside a menu and off a tracked action. A key's
- * press paints only a focused element that is itself the surface, as
- * `:active` does.
+ * press paints a focused element that is itself the surface, as `:active`
+ * does, or the container whose own action the element is.
  */
 function buttonSurfaceAt(
   target: EventTarget | null,
@@ -553,10 +557,18 @@ function buttonSurfaceAt(
   if (pointerId != null && isTrackedByGroup(element, 'mouse')) {
     return null;
   }
-  if (pointerId == null && element !== target) {
+  if (
+    pointerId == null &&
+    element !== target &&
+    !isOwnActionOf(target, element)
+  ) {
     return null;
   }
   return element;
+}
+
+function isOwnActionOf(target: EventTarget | null, surface: Element): boolean {
+  return target instanceof Element && pressOwnActionSurface(target) === surface;
 }
 
 /** Start a mouse button's or the Space key's press on the surface, if there is one. */
@@ -861,8 +873,18 @@ function isTrackedAction(target: EventTarget | null): boolean {
 }
 
 /**
- * Space went down on a focused button that is itself a pressable surface.
- * Heard in the BUBBLE phase, after the page's own handlers, so a press the
+ * A browser gives a key's `:active` only to the focused element, so the
+ * container around its own action never paints it. The key's press paints the
+ * container here. An own action is a button, a checkbox or a radio, which
+ * Space activates on release.
+ */
+function isContainerOwnAction(target: EventTarget | null): boolean {
+  return target instanceof Element && pressOwnActionSurface(target) != null;
+}
+
+/**
+ * Space went down on a focused button that is itself a pressable surface, or
+ * on a container's own action. Heard in the BUBBLE phase, after the page's own handlers, so a press the
  * page cancelled (`preventDefault`) paints nothing, exactly as `:active` does
  * not engage for one.
  */
@@ -871,13 +893,16 @@ function onKeyDown(event: KeyboardEvent): void {
     event.key !== ' ' ||
     event.repeat ||
     event.isComposing ||
-    event.defaultPrevented ||
-    !activatesOnSpace(event.target) ||
-    !(stylesheetDroppedActive() || isTrackedAction(event.target))
+    event.defaultPrevented
   ) {
     return;
   }
-  pressButton(event.target, null);
+  const paintsSurface =
+    activatesOnSpace(event.target) &&
+    (stylesheetDroppedActive() || isTrackedAction(event.target));
+  if (paintsSurface || isContainerOwnAction(event.target)) {
+    pressButton(event.target, null);
+  }
 }
 
 function onKeyUp(event: KeyboardEvent): void {
