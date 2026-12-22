@@ -2,17 +2,15 @@
 
 'use client';
 
-import {Suspense, useSyncExternalStore} from 'react';
-import {usePathname, useRouter, useSearchParams} from 'next/navigation';
-import {Tab, TabList} from '@astryxdesign/core/TabList';
+import {Suspense} from 'react';
 import type {DocSection} from '../../generated/docsRegistry';
-import {buildOutline} from './docOutline';
+import {
+  LAYOUT_INTERACTIONS_TABS as tabs,
+  presentTabs,
+  sectionsByTab,
+} from '../../lib/docTabs.mjs';
+import {anchoredTabOf, DocTabList, docTabPanel, useDocTabs} from './DocTabs';
 import {ReferenceDocView} from './ReferenceDocView';
-
-const tabs = [
-  {id: 'guidelines', label: 'Guidelines'},
-  {id: 'implementation', label: 'Implementation'},
-] as const;
 
 type TabId = (typeof tabs)[number]['id'];
 const hiddenHeadings: Record<TabId, string> = {
@@ -25,52 +23,15 @@ type LayoutInteractionsDocViewProps = {
   sections: DocSection[];
 };
 
-function sectionsByTab(sections: DocSection[]): Record<TabId, DocSection[]> {
-  const result: Record<TabId, DocSection[]> = {
-    guidelines: [],
-    implementation: [],
-  };
-  for (const section of sections) {
-    const tab = tabs.find(({id}) => section.id?.startsWith(`${id}-`));
-    result[tab?.id ?? 'implementation'].push(section);
-  }
-  return result;
-}
-
-function subscribeToHash(onChange: () => void) {
-  window.addEventListener('hashchange', onChange);
-  window.addEventListener('popstate', onChange);
-  return () => {
-    window.removeEventListener('hashchange', onChange);
-    window.removeEventListener('popstate', onChange);
-  };
-}
-
-function readHash() {
-  return window.location.hash.slice(1);
-}
-
 function LayoutInteractionsTabs({
   title,
   description,
   sections,
 }: LayoutInteractionsDocViewProps) {
-  const pathname = usePathname();
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const hash = useSyncExternalStore(subscribeToHash, readHash, () => '');
-  const requested = searchParams.get('tab');
-  const tabSections = sectionsByTab(sections);
-  const anchoredTab = tabs.find(({id}) =>
-    buildOutline(tabSections[id]).outline.some(item => item.id === hash),
-  )?.id;
+  const {hash, requestedTab, defaultTab, shownTabs, tabSections, selectTab} =
+    useDocTabs(tabs, sections);
   const tab =
-    tabs.find(item => item.id === requested)?.id ?? anchoredTab ?? 'guidelines';
-  const selectTab = (value: string) => {
-    const params = new URLSearchParams(searchParams.toString());
-    params.set('tab', value);
-    router.replace(`${pathname}?${params.toString()}`, {scroll: false});
-  };
+    requestedTab ?? anchoredTabOf(shownTabs, tabSections, hash) ?? defaultTab;
 
   return (
     <ReferenceDocView
@@ -83,41 +44,15 @@ function LayoutInteractionsTabs({
       richProse
       hasTabs
       navigation={
-        <>
-          <TabList
-            value={tab}
-            onChange={selectTab}
-            role="tablist"
-            aria-label={title}
-            hasDivider>
-            {tabs.map(({id, label}) => (
-              <Tab
-                key={id}
-                id={`layout-interactions-tab-${id}`}
-                value={id}
-                label={label}
-                panelId={`layout-interactions-panel-${id}`}
-              />
-            ))}
-          </TabList>
-          {tabs
-            .filter(item => item.id !== tab)
-            .map(({id}) => (
-              <div
-                key={id}
-                hidden
-                role="tabpanel"
-                id={`layout-interactions-panel-${id}`}
-                aria-labelledby={`layout-interactions-tab-${id}`}
-              />
-            ))}
-        </>
+        <DocTabList
+          tabs={shownTabs}
+          value={tab}
+          onChange={selectTab}
+          label={title}
+          idPrefix="layout-interactions"
+        />
       }
-      panel={{
-        id: `layout-interactions-panel-${tab}`,
-        labelledBy: `layout-interactions-tab-${tab}`,
-        anchor: hash,
-      }}
+      panel={{...docTabPanel('layout-interactions', tab), anchor: hash}}
     />
   );
 }
@@ -125,7 +60,9 @@ function LayoutInteractionsTabs({
 export function LayoutInteractionsDocView(
   props: LayoutInteractionsDocViewProps,
 ) {
-  const fallbackSections = sectionsByTab(props.sections).guidelines;
+  const split = sectionsByTab(tabs, props.sections);
+  const fallbackTab = presentTabs(tabs, split)[0].id;
+  const fallbackSections = split[fallbackTab];
   return (
     <Suspense
       fallback={
@@ -133,7 +70,7 @@ export function LayoutInteractionsDocView(
           {...props}
           sections={fallbackSections}
 
-          hiddenHeadingId={hiddenHeadings.guidelines}
+          hiddenHeadingId={hiddenHeadings[fallbackTab]}
           emphasizeSubheadings
           richProse
         />

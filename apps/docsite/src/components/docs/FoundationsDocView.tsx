@@ -2,12 +2,16 @@
 
 'use client';
 
-import {Suspense, useEffect, useSyncExternalStore} from 'react';
-import {usePathname, useRouter, useSearchParams} from 'next/navigation';
+import {Suspense, useEffect} from 'react';
 import {Text} from '@astryxdesign/core/Text';
-import {Tab, TabList} from '@astryxdesign/core/TabList';
 import type {DocSection} from '../../generated/docsRegistry';
+import {
+  CHART_STYLING_TABS as tabs,
+  presentTabs,
+  sectionsByTab,
+} from '../../lib/docTabs.mjs';
 import {buildOutline} from './docOutline';
+import {anchoredTabOf, DocTabList, docTabPanel, useDocTabs} from './DocTabs';
 import {FoundationsColorSets} from './FoundationsColorSets';
 import {ReferenceDocView, type SectionOverrides} from './ReferenceDocView';
 
@@ -20,13 +24,6 @@ const sectionOverrides: SectionOverrides = {
   ),
 };
 
-const tabs = [
-  {id: 'guidelines', label: 'Guidelines'},
-  {id: 'implementation', label: 'Implementation'},
-  {id: 'tokens', label: 'Tokens'},
-] as const;
-
-type TabId = (typeof tabs)[number]['id'];
 type FoundationsDocViewProps = {
   title: string;
   description: string;
@@ -35,44 +32,21 @@ type FoundationsDocViewProps = {
   tokensIntro?: string;
 };
 
-function sectionsByTab(sections: DocSection[]): Record<TabId, DocSection[]> {
-  const result: Record<TabId, DocSection[]> = {
-    guidelines: [],
-    implementation: [],
-    tokens: [],
-  };
-  for (const section of sections) {
-    const tab = tabs.find(({id}) => section.id?.startsWith(`${id}-`));
-    result[tab?.id ?? 'implementation'].push(section);
-  }
-  return result;
-}
-
-function subscribeToHash(onChange: () => void) {
-  window.addEventListener('hashchange', onChange);
-  window.addEventListener('popstate', onChange);
-  return () => {
-    window.removeEventListener('hashchange', onChange);
-    window.removeEventListener('popstate', onChange);
-  };
-}
-
-function readHash() {
-  return window.location.hash.slice(1);
-}
-
 function FoundationsTabs({
   title,
   description,
   sections,
   tokensIntro,
 }: FoundationsDocViewProps) {
-  const pathname = usePathname();
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const savedHash = useSyncExternalStore(subscribeToHash, readHash, () => '');
-  const requested = searchParams.get('tab');
-  const tabSections = sectionsByTab(sections);
+  const {
+    hash: savedHash,
+    requested,
+    requestedTab,
+    defaultTab,
+    shownTabs,
+    tabSections,
+    selectTab,
+  } = useDocTabs(tabs, sections);
   // A redirect from the old Token reference page keeps its fragment. Some of
   // those fragments now point to Chart styling in Guidelines.
   const legacyHash = [
@@ -97,25 +71,18 @@ function FoundationsTabs({
     )
       ? stylingHash
       : (legacyHash ?? savedHash);
-  const anchoredTab = tabs.find(({id}) =>
-    buildOutline(tabSections[id]).outline.some(item => item.id === hash),
-  )?.id;
+  const anchoredTab = anchoredTabOf(shownTabs, tabSections, hash);
   const tab =
     (requested === 'tokens' && anchoredTab === 'guidelines'
       ? anchoredTab
-      : tabs.find(item => item.id === requested)?.id) ??
+      : requestedTab) ??
     anchoredTab ??
-    'guidelines';
+    defaultTab;
   useEffect(() => {
     if (hash && anchoredTab === tab) {
       document.getElementById(hash)?.scrollIntoView();
     }
   }, [tab, anchoredTab, hash]);
-  const selectTab = (value: string) => {
-    const params = new URLSearchParams(searchParams.toString());
-    params.set('tab', value);
-    router.replace(`${pathname}?${params.toString()}`, {scroll: false});
-  };
 
   return (
     <ReferenceDocView
@@ -126,51 +93,27 @@ function FoundationsTabs({
       hasTabs
       richProse={tab !== 'tokens'}
       navigation={
-        <>
-          <TabList
-            value={tab}
-            onChange={selectTab}
-            role="tablist"
-            aria-label={title}
-            hasDivider>
-            {tabs.map(({id, label}) => (
-              <Tab
-                key={id}
-                id={`foundations-tab-${id}`}
-                value={id}
-                label={label}
-                panelId={`foundations-panel-${id}`}
-              />
-            ))}
-          </TabList>
-          {tabs
-            .filter(item => item.id !== tab)
-            .map(({id}) => (
-              <div
-                key={id}
-                hidden
-                role="tabpanel"
-                id={`foundations-panel-${id}`}
-                aria-labelledby={`foundations-tab-${id}`}
-              />
-            ))}
-        </>
+        <DocTabList
+          tabs={shownTabs}
+          value={tab}
+          onChange={selectTab}
+          label={title}
+          idPrefix="foundations"
+        />
       }
       panelIntro={
         tab === 'tokens' && tokensIntro ? (
           <Text color="secondary">{tokensIntro}</Text>
         ) : null
       }
-      panel={{
-        id: `foundations-panel-${tab}`,
-        labelledBy: `foundations-tab-${tab}`,
-      }}
+      panel={docTabPanel('foundations', tab)}
     />
   );
 }
 
 export function FoundationsDocView(props: FoundationsDocViewProps) {
-  const fallbackSections = sectionsByTab(props.sections).guidelines;
+  const split = sectionsByTab(tabs, props.sections);
+  const fallbackSections = split[presentTabs(tabs, split)[0].id];
   return (
     <Suspense
       fallback={
