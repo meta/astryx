@@ -1350,6 +1350,8 @@ function inv5Message(
     `${reason}.`,
     'A name only for theme selection is not a target. Select it with existing targets:',
     `  .astryx-${ancestor} .astryx-${site.composes}`,
+    `To keep the target, map it in its component record's anatomy-theming map, name \`${site.composes}\` in the Theming anatomy prose, and, unless it is the component's root, state in one sentence naming both the visual contract it adds there.`,
+    'stackedTargets.test.baseline.json only shrinks: do not add this row to it.',
   ].join('\n');
 }
 
@@ -1527,6 +1529,17 @@ describe('stacked targets need their own anatomy part (INV5)', () => {
     }
   }
 
+  // The rows frozen when the check was added. A row leaves when its record
+  // meets INV5; this number goes down with it and never up.
+  const FROZEN_ROWS = 43;
+
+  it('keeps the baseline frozen: it never grows', () => {
+    expect(
+      Object.keys(baseline.rows).length,
+      'stackedTargets.test.baseline.json only shrinks. Fix the record instead of adding a row.',
+    ).toBeLessThanOrEqual(FROZEN_ROWS);
+  });
+
   it('finds the stacked targets it guards', () => {
     expect(current.size).toBeGreaterThan(0);
   });
@@ -1548,7 +1561,10 @@ describe('stacked targets need their own anatomy part (INV5)', () => {
         );
       })
       .map(([key, {gap}]) => `${key}: was ${baseline.rows[key]}, now ${gap}`);
-    expect(worse).toEqual([]);
+    expect(
+      worse,
+      'These rows moved further from INV5. Restore the anatomy entry or prose the record lost; the baseline does not change.',
+    ).toEqual([]);
   });
 
   it('shrinks the baseline as entries land', () => {
