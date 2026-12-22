@@ -192,7 +192,8 @@ FR9 known limit: on a page that hydrates in parts, a press on server markup
 that React has not hydrated yet paints as usual (`architecture:press-feedback`
 INV6). If that markup hydrates while the press shows, React may log a
 development-only warning that the `data-astryx-press` attribute does not match;
-production React checks no attributes at hydration, so people see nothing wrong.
+production React checks no attributes at hydration and the release clears the
+attribute, so people see nothing wrong.
 
 ## Verification
 

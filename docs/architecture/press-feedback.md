@@ -129,12 +129,9 @@ touch. The recipe styles paint from that attribute.
   the whole row stays the tap target for the whole press. Under INV7, a press
   on the control's own box paints the control, and a press on the rest of the
   row paints the row, not the control.
-- INV6 known limit: on a page that hydrates in parts, a press on server
-  markup that React has not hydrated yet paints as usual. If that markup
-  hydrates while the press shows, React may log a development-only warning
-  that the `data-astryx-press` attribute does not match. Production React
-  checks no attributes at hydration and the release clears the attribute, so
-  people see nothing wrong (`spec:AST-013` FR9 known limit).
+- INV6 known limit: on a page that hydrates in parts, a press on server markup
+  that React has not hydrated yet paints as usual; the `spec:AST-013` FR9 known
+  limit states what that means when the markup hydrates.
 
 ## Change coupling
 
