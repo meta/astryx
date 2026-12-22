@@ -18,6 +18,7 @@
 
 import {
   useCallback,
+  useMemo,
   useRef,
   useState,
   type FocusEvent,
@@ -26,6 +27,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
+import {createDevWarnings} from '../utils/devWarning';
 import {isRenderable} from '../utils/isRenderable';
 import {observeMutations} from '../utils/sharedMutationObserver';
 import {useIsomorphicLayoutEffect} from '../hooks/useIsomorphicLayoutEffect';
@@ -340,25 +342,30 @@ export function HoverCard({
   // The caller's control takes this ref. The development checks run when the
   // control attaches; production builds drop them.
   const controlRef = hoverCard.control.ref;
+  const warn = useMemo(() => createDevWarnings(), []);
   const handleControlRef = useCallback(
     (element: HTMLElement | null) => {
-      if (process.env.NODE_ENV !== 'production' && element != null) {
+      if (element != null) {
         if (hasIgnoredChildren) {
-          console.warn(
-            'HoverCard: `children` are not rendered beside `renderTrigger`: ' +
-              'the control `renderTrigger` renders is the only trigger.',
+          warn(
+            'HoverCard',
+            '`children` are not rendered beside `renderTrigger`: the control ' +
+              '`renderTrigger` renders is the only trigger.',
+            'ignored-children',
           );
         }
         if (!label) {
-          console.warn(
-            'HoverCard: `renderTrigger` needs `label`: without it no card ' +
-              'renders, and the control gets only `ref`.',
+          warn(
+            'HoverCard',
+            '`renderTrigger` needs `label`: without it no card renders, and ' +
+              'the control gets only `ref`.',
+            'missing-label',
           );
         }
       }
       controlRef(element);
     },
-    [controlRef, hasIgnoredChildren, label],
+    [controlRef, hasIgnoredChildren, label, warn],
   );
 
   // The wrapper's first element is the trigger, and it can be replaced after
@@ -434,7 +441,7 @@ export function HoverCard({
 
     // Unnamed fallback: the popup remains role="group", which is not a dialog,
     // so keep the previous description relationship until a naming decision is
-    // made for the no-label case (tracked in #5049).
+    // made for the no-label case.
     const existingDescribedBy = firstChild.getAttribute('aria-describedby');
     firstChild.setAttribute(
       'aria-describedby',

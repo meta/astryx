@@ -21,7 +21,6 @@ import {
   type RefCallback,
 } from 'react';
 import {createTriggerFocusGate} from '../utils/triggerFocus';
-import {isShadowRoot} from '../utils/nodeType';
 import * as stylex from '@stylexjs/stylex';
 import {
   useLayer,
@@ -42,6 +41,13 @@ import {
   radiusVars,
   spacingVars,
 } from '../theme/tokens.stylex';
+import {
+  isLayerFocusStranded,
+  trackLayerFocus,
+  type LayerFocusRecord,
+} from '../utils/focusReturn';
+import {isFocusDetached} from '../utils/isFocusDetached';
+import {isDocument, isShadowRoot} from '../utils/nodeType';
 import {themeProps} from '../utils/themeProps';
 
 const styles = stylex.create({
@@ -74,6 +80,28 @@ function ownerDocumentOf(el: HTMLElement | null): Document | null {
     return el.ownerDocument;
   }
   return typeof document === 'undefined' ? null : document;
+}
+
+/**
+ * A card in a shadow root is not in the document's id map, so look in the
+ * trigger's root first. A card rendered outside that root is in the document.
+ */
+function findCard(
+  trigger: HTMLElement | null,
+  layerId: string,
+): HTMLElement | null {
+  const doc = ownerDocumentOf(trigger);
+  const root = trigger?.getRootNode();
+  const scope = isShadowRoot(root) ? root : doc;
+  return scope?.getElementById(layerId) ?? doc?.getElementById(layerId) ?? null;
+}
+
+/** Whether focus is inside the card, read from the card's own root. */
+function hasFocusIn(card: HTMLElement | null): boolean {
+  const root = card?.getRootNode();
+  const active =
+    isShadowRoot(root) || isDocument(root) ? root.activeElement : null;
+  return card?.contains(active) ?? false;
 }
 
 /**
@@ -357,9 +385,21 @@ export function useHoverCardInternal(
   const isHoveringContentRef = useRef(false);
   // Track when we're dismissing via Escape to prevent re-show on refocus
   const isEscapeDismissingRef = useRef(false);
-  // Whether focus is in the card, or left it for the page body (a press on an
-  // empty area). A move to another element clears it.
-  const isFocusFromCardRef = useRef(false);
+  // For a caller-rendered trigger: whether focus entered the card, tracked
+  // from its first focus until it closes.
+  const cardFocusRef = useRef<LayerFocusRecord | null>(null);
+  const stopTrackingCardFocus = useCallback(() => {
+    cardFocusRef.current?.stopListening();
+    cardFocusRef.current = null;
+  }, []);
+  // A card that unmounts open stops the tracking with it.
+  const cardSurfaceRef = useCallback(
+    (element: HTMLDivElement | null) => {
+      registerLayerSurface(element);
+      return stopTrackingCardFocus;
+    },
+    [stopTrackingCardFocus],
+  );
 
   // The re-show guard stays armed only if the focus lands: a trigger that
   // cannot take focus (removed, natively disabled, or hidden) fires no focus
@@ -385,22 +425,27 @@ export function useHoverCardInternal(
       hideLayer();
       return;
     }
-    // A control in a shadow root has its card and its focus there.
-    const doc = ownerDocumentOf(triggerRef.current);
-    const root = triggerRef.current?.getRootNode();
-    const scope = isShadowRoot(root) ? root : doc;
-    const active = doc?.activeElement ?? null;
-    const card = scope?.getElementById(layerId) ?? doc?.getElementById(layerId);
-    const isFocusInCard = card?.contains(scope?.activeElement ?? null) ?? false;
+    // A card in a shadow root holds its focus there, where the document's
+    // active element is only the root's host.
+    const record = cardFocusRef.current;
     const isFocusStranded =
-      isFocusInCard ||
-      (isFocusFromCardRef.current && (active == null || active === doc?.body));
-    isFocusFromCardRef.current = false;
+      record != null &&
+      isLayerFocusStranded(record, {
+        isStranded: card =>
+          hasFocusIn(card as HTMLElement) ||
+          isFocusDetached(card.ownerDocument),
+      });
+    stopTrackingCardFocus();
     hideLayer();
     if (isFocusStranded) {
       returnFocusToTrigger();
     }
-  }, [returnsFocusToControl, hideLayer, layerId, returnFocusToTrigger]);
+  }, [
+    returnsFocusToControl,
+    hideLayer,
+    returnFocusToTrigger,
+    stopTrackingCardFocus,
+  ]);
 
   // Clear all timeouts
   const clearTimeouts = useCallback(() => {
@@ -555,9 +600,7 @@ export function useHoverCardInternal(
       }
       // Check if focus is moving to the hover card content
       const relatedTarget = e.relatedTarget as HTMLElement | null;
-      const popoverElement = ownerDocumentOf(
-        triggerRef.current,
-      )?.getElementById(layerId);
+      const popoverElement = findCard(triggerRef.current, layerId);
 
       if (popoverElement?.contains(relatedTarget)) {
         // Focus moving into hover card, keep it open
@@ -595,7 +638,7 @@ export function useHoverCardInternal(
       // an iframe or a Picture-in-Picture window rather than this page.
       getContainer: () => triggerRef.current,
       isPresent: () => {
-        const el = ownerDocumentOf(triggerRef.current)?.getElementById(layerId);
+        const el = findCard(triggerRef.current, layerId);
         if (el == null) {
           return false;
         }
@@ -625,9 +668,7 @@ export function useHoverCardInternal(
         // because a focus() on the already-focused trigger fires no focusin to
         // clear it.
         // A caller-rendered trigger gets focus back from `hide` itself.
-        const doc = ownerDocumentOf(triggerRef.current);
-        const card = doc?.getElementById(layerId);
-        const hadFocus = card?.contains(doc?.activeElement ?? null) ?? false;
+        const hadFocus = hasFocusIn(findCard(triggerRef.current, layerId));
         hide();
         if (hadFocus && !returnsFocusToControl) {
           returnFocusToTrigger();
@@ -731,16 +772,22 @@ export function useHoverCardInternal(
       // A consumer closing the card while it holds focus would strand focus on
       // <body>. Arming the re-show guard is what keeps the refocus from
       // reopening the card through `handleFocusIn`, which shows on any focusin.
-      const doc = ownerDocumentOf(triggerRef.current);
-      const card = doc?.getElementById(layerId);
-      const hadFocus = card?.contains(doc?.activeElement ?? null) ?? false;
+      const hadFocus = hasFocusIn(findCard(triggerRef.current, layerId));
+      stopTrackingCardFocus();
       hideLayer();
       if (hadFocus) {
-        isEscapeDismissingRef.current = true;
-        triggerRef.current?.focus();
+        returnFocusToTrigger();
       }
     }
-  }, [isOpen, clearTimeouts, showLayer, hideLayer, layerId]);
+  }, [
+    isOpen,
+    clearTimeouts,
+    showLayer,
+    hideLayer,
+    layerId,
+    returnFocusToTrigger,
+    stopTrackingCardFocus,
+  ]);
 
   // Render function that wraps layer.render with hover card behavior
   const renderHoverCard = useCallback(
@@ -783,7 +830,7 @@ export function useHoverCardInternal(
           // registered surface counts as something else in the shared
           // interactive-ancestor walk, so a clickable container around the
           // trigger leaves it alone; document listeners still see it.
-          ref={registerLayerSurface}
+          ref={cardSurfaceRef}
           {...stylex.props(styles.content)}
           onMouseEnter={() => {
             // Touch synthesizes these over the card too; letting a tap inside
@@ -802,7 +849,18 @@ export function useHoverCardInternal(
             scheduleHide();
           }}
           onFocus={() => {
-            isFocusFromCardRef.current = true;
+            if (returnsFocusToControl && cardFocusRef.current == null) {
+              const record = trackLayerFocus({
+                getLayer: () => findCard(triggerRef.current, layerId),
+                opener: triggerRef.current,
+                isStandalone: true,
+              });
+              // This focus entered the card. Inside a shadow root the
+              // document's active element is only the host, so the record
+              // cannot see that from it.
+              record.hadFocusInside = true;
+              cardFocusRef.current = record;
+            }
           }}
           onBlur={e => {
             // Check if focus is moving back to the trigger or staying within content
@@ -813,12 +871,6 @@ export function useHoverCardInternal(
             if (popoverElement.contains(relatedTarget)) {
               return;
             }
-            // Focus that leaves for an element is not stranded. Focus that
-            // leaves for the page body is.
-            if (relatedTarget != null) {
-              isFocusFromCardRef.current = false;
-            }
-
             // If focus is moving back to the trigger, do nothing
             if (triggerRef.current?.contains(relatedTarget)) {
               return;
@@ -841,6 +893,9 @@ export function useHoverCardInternal(
       scheduleHide,
       popoverXstyle,
       isTouchPointerRef,
+      returnsFocusToControl,
+      layerId,
+      cardSurfaceRef,
     ],
   );
 

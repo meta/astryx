@@ -22,7 +22,7 @@ verified_by:
     apps/storybook/rtl-audit/verified-not-applicable.json,
   ]
 modules: []
-families: [family:input-fields]
+families: [family:input-fields, family:input-fields/FR10]
 design_specs: []
 architecture:
   [
@@ -32,7 +32,14 @@ architecture:
   ]
 contributing: []
 system_specs:
-  [spec:AST-027/FR1, spec:AST-027/FR2, spec:AST-027/FR3, spec:AST-027/FR11]
+  [
+    spec:AST-027/FR1,
+    spec:AST-027/FR2,
+    spec:AST-027/FR3,
+    spec:AST-027/FR11,
+    spec:AST-085/FR6,
+    spec:AST-020/FR1,
+  ]
 ---
 
 # Field component contract

@@ -19,7 +19,7 @@ import {
   vi,
 } from 'vitest';
 import {act, fireEvent, render, screen} from '@testing-library/react';
-import {useState} from 'react';
+import {StrictMode, useState} from 'react';
 import {Button} from '../Button/Button';
 import {HoverCard, type HoverCardRenderTriggerProps} from './HoverCard';
 import {__resetInteractionModalityForTest} from '../utils/interactionModality';
@@ -254,24 +254,28 @@ describe('HoverCard renderTrigger', () => {
     expect(control).toHaveAttribute('aria-controls', card()?.id);
   });
 
-  it('renders no children beside renderTrigger, and warns in development', () => {
+  it('renders no children beside renderTrigger, and warns once in development', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     render(
-      <HoverCard
-        label="Ruby Cheung"
-        content="Profile"
-        renderTrigger={props => (
-          <a href="/ruby" {...props}>
-            Ruby
-          </a>
-        )}>
-        <span>Ignored child</span>
-      </HoverCard>,
+      <StrictMode>
+        <HoverCard
+          label="Ruby Cheung"
+          content="Profile"
+          renderTrigger={props => (
+            <a href="/ruby" {...props}>
+              Ruby
+            </a>
+          )}>
+          <span>Ignored child</span>
+        </HoverCard>
+      </StrictMode>,
     );
     expect(screen.queryByText('Ignored child')).toBeNull();
-    expect(warn).toHaveBeenCalledWith(
-      expect.stringContaining('`children` are not rendered beside'),
-    );
+    expect(
+      warn.mock.calls.filter(([message]) =>
+        String(message).includes('`children` are not rendered beside'),
+      ),
+    ).toHaveLength(1);
     warn.mockRestore();
   });
 
@@ -390,6 +394,69 @@ describe('HoverCard renderTrigger focus return', () => {
     advance(0);
     expect(shadow.activeElement).toBe(control);
     host.remove();
+  });
+
+  it('returns focus to a control in a shadow root on a controlled close', () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    const shadow = host.attachShadow({mode: 'open'});
+    const container = document.createElement('div');
+    shadow.append(container);
+    const cardFor = (isOpen: boolean) => (
+      <HoverCard
+        label="Ruby Cheung"
+        isOpen={isOpen}
+        content={<button type="button">Follow</button>}
+        renderTrigger={props => (
+          <a href="/ruby" {...props}>
+            Ruby
+          </a>
+        )}
+      />
+    );
+    const {rerender} = render(cardFor(true), {container});
+    const control = shadow.querySelector('a') as HTMLElement;
+    const follow = shadow.querySelector(
+      '[role="dialog"] button',
+    ) as HTMLElement;
+    act(() => {
+      follow.focus();
+    });
+    rerender(cardFor(false));
+    expect(shadow.activeElement).toBe(control);
+    host.remove();
+  });
+
+  it('lets a disabled control open the card on its next focus after a controlled close', () => {
+    const onOpenChange = vi.fn();
+    const cardFor = (isOpen: boolean | undefined, isDisabled: boolean) => (
+      <HoverCard
+        label="Ruby Cheung"
+        delay={0}
+        isOpen={isOpen}
+        onOpenChange={onOpenChange}
+        content={<button type="button">Follow</button>}
+        renderTrigger={props => (
+          <button type="button" disabled={isDisabled} {...props}>
+            Ruby
+          </button>
+        )}
+      />
+    );
+    const {rerender} = render(cardFor(true, false));
+    focusIntoCard();
+    // The control is disabled as the card closes, so the returned focus
+    // cannot land on it.
+    rerender(cardFor(false, true));
+    const control = screen.getByRole('button', {name: 'Ruby'});
+    expect(document.activeElement).not.toBe(control);
+    rerender(cardFor(undefined, false));
+    onOpenChange.mockClear();
+    act(() => {
+      control.focus();
+    });
+    advance(0);
+    expect(onOpenChange).toHaveBeenLastCalledWith(true);
   });
 
   it('returns focus to the control after a press outside sends it to the page body', () => {

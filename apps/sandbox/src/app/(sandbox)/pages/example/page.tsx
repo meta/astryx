@@ -38,8 +38,8 @@ export default function ExamplePage() {
         <VStack gap={2}>
           <Heading level={1}>Example Page</Heading>
           <Text type="body" color="secondary">
-            A scaffold showing common Astryx components. Copy this file to create
-            new pages.
+            A scaffold showing common Astryx components. Copy this file to
+            create new pages.
           </Text>
         </VStack>
 
@@ -66,10 +66,10 @@ export default function ExamplePage() {
         <VStack gap={3}>
           <Heading level={2}>Badges</Heading>
           <HStack gap={3} vAlign="center">
-            <Badge variant="info" label='Info' />
-            <Badge variant="success" label='Success' />
-            <Badge variant="warning" label='Warning' />
-            <Badge variant="error" label='Error' />
+            <Badge variant="info" label="Info" />
+            <Badge variant="success" label="Success" />
+            <Badge variant="warning" label="Warning" />
+            <Badge variant="error" label="Error" />
           </HStack>
         </VStack>
 

@@ -115,6 +115,14 @@ const styles = stylex.create({
       clipPath: 'var(--_input-clear-target-hole)',
     },
   },
+  // Button's icon box takes no pointer events. This wrapper gives them back to
+  // the glyph, so a theme's glyph hover applies. It has `display: contents`,
+  // so the glyph keeps its layout and classes. The glyph is always `close`,
+  // so no state change replaces it.
+  glyphPointer: {
+    display: 'contents',
+    pointerEvents: 'auto',
+  },
 });
 
 export interface InputClearButtonProps {
@@ -123,7 +131,15 @@ export interface InputClearButtonProps {
    * visible tooltip is always the localized generic "Clear".
    */
   label: string;
+  /**
+   * Called with the click event when a pointer press, Enter, or Space
+   * activates the button.
+   */
   onClick: (e: React.MouseEvent<HTMLButtonElement>) => void;
+  /**
+   * StyleX styles for the button, applied after its own. Must be a
+   * `stylex.create()` value, not an inline style object.
+   */
   xstyle?: stylex.StyleXStyles;
   /** Extra class names merged onto the clear glyph beside its canonical target. */
   iconClassName?: string;
@@ -167,16 +183,18 @@ function renderInputClearButton({
           tooltip={tooltip}
           className={buttonTargetClassName}
           icon={
-            <Icon
-              icon="close"
-              size="sm"
-              color="secondary"
-              className={
-                iconClassName != null
-                  ? `${iconTargetClassName} ${iconClassName}`
-                  : iconTargetClassName
-              }
-            />
+            <span {...stylex.props(styles.glyphPointer)}>
+              <Icon
+                icon="close"
+                size="sm"
+                color="secondary"
+                className={
+                  iconClassName != null
+                    ? `${iconTargetClassName} ${iconClassName}`
+                    : iconTargetClassName
+                }
+              />
+            </span>
           }
           onPointerDown={e => {
             // WebKit drops the click of a touch whose pointerdown is cancelled.
@@ -197,6 +215,16 @@ function renderInputClearButton({
   );
 }
 
+/**
+ * The clear button the built-in inputs use, for a custom input that needs the
+ * same themed clear action. It shows the localized "Clear" tooltip and takes
+ * its accessible name from `label`.
+ *
+ * @example
+ * ```
+ * <InputClearButton label="Clear search" onClick={() => setQuery('')} />
+ * ```
+ */
 export function InputClearButton(props: InputClearButtonProps): ReactNode {
   const t = useComponentTranslator();
   return renderInputClearButton({
