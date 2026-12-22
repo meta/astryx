@@ -46,6 +46,7 @@ import {MENU_METRICS} from '../DropdownMenu.styles';
 import {MATERIAL_MENU_METRICS, UIMENU_METRICS} from '../../platform/drawnMenu';
 import {useDrawnMenuFor} from './drawnLook';
 import {MenuViews} from './MenuViews';
+import {MenuLayerIdContext, useMenuLayerId} from './menuLayerOwner';
 import {SheetOwnTitleContext} from '../../internal/sheetTitle';
 import {
   ASTRYX_PERFORMANCE_METRICS,
@@ -144,29 +145,33 @@ export function MenuSurface(props: MenuSurfaceProps): React.JSX.Element | null {
     setRowsHeight(null);
     setPanelHeight(null);
   }, [open]);
+  // The id this menu's surfaces carry, its flyout sub-menus' too (menuLayerOwner).
+  const menuLayerId = useMenuLayerId();
   const views = (surface: 'popover' | 'sheet', rowsMaxHeight?: number) => (
-    <MenuViews
-      key={openings.current}
-      surface={surface}
-      density={surface === 'sheet' ? 'touch' : density}
-      title={title}
-      byline={byline}
-      header={header}
-      footer={footer}
-      rowsMaxHeight={
-        surface === 'popover'
-          ? (menuMaxHeight ?? rowsMaxHeight ?? MENU_METRICS.maxHeight)
-          : undefined
-      }
-      canFlyOut={surface === 'popover' && layer !== null}
-      close={close}
-      markInside={markInside}
-      escapeRef={escapeRef}
-      focusOnOpen={focusOnOpen}
-      menuTestID={testID}
-      {...(surface === 'popover' ? {onRowsHeight: setRowsHeight} : null)}>
-      {children}
-    </MenuViews>
+    <MenuLayerIdContext.Provider value={menuLayerId}>
+      <MenuViews
+        key={openings.current}
+        surface={surface}
+        density={surface === 'sheet' ? 'touch' : density}
+        title={title}
+        byline={byline}
+        header={header}
+        footer={footer}
+        rowsMaxHeight={
+          surface === 'popover'
+            ? (menuMaxHeight ?? rowsMaxHeight ?? MENU_METRICS.maxHeight)
+            : undefined
+        }
+        canFlyOut={surface === 'popover' && layer !== null}
+        close={close}
+        markInside={markInside}
+        escapeRef={escapeRef}
+        focusOnOpen={focusOnOpen}
+        menuTestID={testID}
+        {...(surface === 'popover' ? {onRowsHeight: setRowsHeight} : null)}>
+        {children}
+      </MenuViews>
+    </MenuLayerIdContext.Provider>
   );
   // Until the panel and its rows have both laid out the rows' room is provisional (`besideRows` 0): the panel is held
   // transparent for that first frame instead of showing at a height that may overflow its side. Both layouts always
@@ -235,6 +240,7 @@ export function MenuSurface(props: MenuSurfaceProps): React.JSX.Element | null {
       onTouchStart={markInside}
       onLaidOut={onLaidOut}
       a11y={{onAccessibilityEscape: () => escapeRef.current()}}
+      nativeID={menuLayerId}
       {...(testID !== undefined ? {testID: `${testID}-surface`} : null)}>
       <SurfaceContent>
         <View
