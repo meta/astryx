@@ -134,8 +134,7 @@ touch. The recipe styles paint from that attribute.
   hydrates while the press shows, React may log a development-only warning
   that the `data-astryx-press` attribute does not match. Production React
   checks no attributes at hydration and the release clears the attribute, so
-  people see nothing wrong (#12019). Owner decision, 2026-12-22: keep this
-  behavior rather than change the press engine.
+  people see nothing wrong (`spec:AST-013` FR9 known limit).
 
 ## Change coupling
 
@@ -166,6 +165,8 @@ touch. The recipe styles paint from that attribute.
   surface a press lands on that invokes the action paints, and nothing else;
   a press on a control inside a row or card paints only that control, and a
   press on the row or card paints only the row or card, for every pointer.
+- Decider: `cixzhang`, 2026-12-22 09:29 PT, the INV6 known limit: a press on
+  server markup that React has not hydrated yet paints as usual.
 
 ## Verification
 
