@@ -13,7 +13,6 @@ review_triggers: [behavior, accessibility]
 verified_by:
   [
     packages/core/src/Layer/useLayerDismissal.test.tsx,
-    packages/core/src/hooks/useHotkeys.test.ts,
     packages/core/src/Layer/layerDismissalInvariants.test.tsx,
     packages/core/src/Layer/layerDismissalFamilies.test.tsx,
     packages/core/src/Layer/useBackdropPress.test.tsx,
@@ -84,7 +83,7 @@ deciding_specs: []
 {
   "scope": "global",
   "triggers": {
-    "layering": ["FR1", "FR2", "FR3", "FR6"]
+    "layering": ["FR1", "FR2", "FR3", "FR6", "FR12"]
   },
   "concerns": {
     "focus-return": {
@@ -272,7 +271,8 @@ this record's current membership snapshot must be updated with it.
   topmost present member. This holds for modal and non-modal members alike:
   Dialog, Drawer, BottomSheet, CommandPalette, menus, and popovers. A Tooltip,
   and a HoverCard shown by hover or by focus on its trigger, does not stop a
-  page shortcut, because the person keeps working in the page while it shows.
+  page shortcut other than an Escape the stack routes to it, because the person
+  keeps working in the page while it shows.
   An Escape that the stack routes to a member is consumed there first (FR2,
   FR5), so a page `escape` shortcut does not also run. A shortcut's
   `isDisabled` and `allowInInputs` work as before, and browser and operating
@@ -367,7 +367,7 @@ modality, positioning, outside-dismissal, and open-state contracts.
 | FR8                | Source check over Drawer and MobileNav                                                                          | Drawer and MobileNav rendered from a control in a second document                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | A page-level surface moves into the second document                                                                                                                 |
 | FR10               | `useBackdropPress.test.tsx`; `BackdropPress.a11y.chromium.spec.ts`                                              | Dialog (`purpose="info"`), Drawer scrim, CommandPalette, BottomSheet (`purpose="info"`), and BottomSheetSwitcher step scrim, with a mouse and a finger: a press that starts and ends on the backdrop, one that starts inside and ends on it, one that starts on it and ends inside, a cancelled pointer, and a backdrop start followed by a press inside                                                                                                                                                                                                                                                        | A press that crosses the edge either way dismisses, a cancelled or earlier press carries over, or a press on the backdrop alone does not dismiss                    |
 | FR11               | `useBackdropPress.test.tsx`; `BackdropPress.a11y.chromium.spec.ts`                                              | Dialog (`purpose="info"`), Drawer scrim, BottomSheet (`purpose="info"`), and BottomSheetSwitcher step scrim with a menu open inside, with a mouse and a finger: a backdrop press, then a second one; a Dialog with a Typeahead list, a DateInput calendar, a pinned InfoTip, or a ContextMenu open inside, with a mouse; a DateTimeInput time list whose field blurs at mousedown; a press while a tooltip hides on its own; a press that closes no layer above                                                                                                                                                 | A press that closes the menu also closes the host, or the second press leaves the host open                                                                         |
-| FR12               | `useHotkeys.test.ts`; `layerDismissalInvariants.test.tsx`                                                       | a page shortcut with a Dialog, a DropdownMenu and a Popover open, and with none; a shortcut inside a Dialog with a menu over it; a page `escape` shortcut with a Dialog open                                                                                                                                                                                                                                                                                                                                                                                                                                    | A page shortcut fires while a member is present, or a shortcut in a covered member fires, or a page `escape` shortcut also runs                                     |
+| FR12               | Evidence gap: no test registers a `useHotkeys` shortcut with a member present                                   | a page shortcut with a Dialog, a DropdownMenu and a Popover open, and with none; a shortcut inside a Dialog with a menu over it; a page `escape` shortcut with a Dialog open                                                                                                                                                                                                                                                                                                                                                                                                                                    | A page shortcut fires while a member is present, or a shortcut in a covered member fires, or a page `escape` shortcut also runs                                     |
 
 ## Decision links
 
@@ -447,7 +447,7 @@ contract can claim verified portal coverage.
 ## Content boundary
 
 This file owns family membership, topmost registered Escape and platform-close
-behavior, the page shortcuts `useHotkeys` registers while a member is present
+behavior, the shortcuts `useHotkeys` registers outside and inside a member
 (FR12), and the logical-depth and DOM-containment signals currently used to
 order those requests. A member guarantees descendant depth only when it provides
 `LayerDepthProvider`; this record does not claim verified nesting through a real
