@@ -3,7 +3,8 @@
 /**
  * Menu (the fifth tab, holding what the five-tab bar cannot): your profile row, the shortcuts — a two-column library
  * Grid of library ClickableCards (Friends with the library's Badge counting requests, Saved, Groups and
- * Marketplace, which switch tabs, Memories, Events) — then Settings & Privacy and Help & Support. Friends and Saved are
+ * Marketplace, which switch tabs, Memories, Events; one column at a large text size, so a label such as "Marketplace" keeps
+ * its word whole instead of breaking inside it in a half-width card) — then Settings & Privacy and Help & Support. Friends and Saved are
  * pushed pages: friend requests (Confirm / Delete in place) and your friends; your saved posts and listings.
  */
 import React from 'react';
@@ -18,6 +19,7 @@ import {
   Item,
   ItemGlyph,
   Text,
+  useStackAtLargeText,
 } from '@astryxdesign/react-native';
 import type {IconName} from '@astryxdesign/react-native';
 import {formatMessage} from '@astryxdesign/react-native/i18n';
@@ -31,11 +33,14 @@ import {formatPrice, shortAgo, useScreenStyles} from '../styles';
 import {FeedItem} from '../components/PostCard';
 import {FeedSeparator} from './FeedScreen';
 import {useScreenScrollProps} from '../../../../nav';
+import {FULL_WIDTH_ROW} from '../../../shared/rows';
 
 const useMenuStyles = createStyles(a => {
   const {space, color} = a.tokens;
   return {
     surface: {backgroundColor: color.backgroundSurface},
+    /** The Settings and Help rows: the section's vertical room, no inline padding (the rows bring the 16 gutter themselves). */
+    rowsSection: {paddingTop: space.s5, paddingBottom: space.s2},
     grid: {paddingHorizontal: space.s4},
     shortcut: {
       gap: space.s2,
@@ -112,11 +117,14 @@ export function MenuScreen(): React.JSX.Element {
   const notify = useNotify();
   const scroll = useScreenScrollProps();
   const pending = usePendingRequests().length;
+  // A half-width card at a large text size is narrower than one long label ("Marketpl / ace"): one card per row there.
+  const isLargeText = useStackAtLargeText();
   return (
     <View style={s.screen} testID="social-menu" collapsable={false}>
       <ScrollView {...scroll}>
         <View style={m.surface}>
           <Item
+            {...FULL_WIDTH_ROW}
             label={ME.name}
             description={STRINGS.menuYourProfile}
             startContent={
@@ -132,7 +140,7 @@ export function MenuScreen(): React.JSX.Element {
           </Text>
         </View>
         <View style={m.grid}>
-          <Grid columns={2} gap={3}>
+          <Grid columns={isLargeText ? 1 : 2} gap={3}>
             <Shortcut
               label={STRINGS.menuFriends}
               icon="person"
@@ -172,14 +180,16 @@ export function MenuScreen(): React.JSX.Element {
             />
           </Grid>
         </View>
-        <View style={[s.section, m.surface]}>
+        <View style={[m.rowsSection, m.surface]}>
           <Item
+            {...FULL_WIDTH_ROW}
             label={STRINGS.menuSettings}
             startContent={<ItemGlyph icon="social:settings" tone="gray" />}
             onClick={() => notify(STRINGS.notInDemo)}
             id="social-menu-settings"
           />
           <Item
+            {...FULL_WIDTH_ROW}
             label={STRINGS.menuHelp}
             startContent={<ItemGlyph icon="social:help" tone="gray" />}
             onClick={() => notify(STRINGS.notInDemo)}
@@ -274,6 +284,7 @@ export function FriendsScreen(): React.JSX.Element {
         <View style={m.surface}>
           {friends.map(who => (
             <Item
+              {...FULL_WIDTH_ROW}
               key={who.id}
               label={who.name}
               description={who.city}
@@ -333,6 +344,7 @@ export function SavedScreen(): React.JSX.Element {
         <View style={m.surface}>
           {listings.map(item => (
             <Item
+              {...FULL_WIDTH_ROW}
               key={item.id}
               label={item.title}
               description={`${formatPrice(item.price)} · ${item.city}`}

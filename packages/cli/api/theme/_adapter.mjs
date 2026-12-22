@@ -1215,10 +1215,19 @@ async function writeThemeApp(
     )
       continue;
     delete kept[recorded];
+    // A bare add of a slug that another theme shares picks the local theme,
+    // or refuses between packages. So the note names the package.
+    const select =
+      !isLocalThemeOwner(owner) &&
+      available.some(theme => theme.slug === recorded)
+        ? ` --package ${quoteCommandArgument(owner)}`
+        : '';
     notes.push(
-      `Removed "${recorded}" from the app themes: ${owner} no longer provides it. Restore it, then run \`${formatCliCommand(`theme add ${recorded}`, state.projectDir)}\` to add it again.`,
+      `Removed "${recorded}" from the app themes: ${owner} no longer provides it. Restore it, then run \`${formatCliCommand(`theme add ${recorded}${select}`, state.projectDir)}\` to add it again.`,
     );
   }
+  // Leaving a theme out changes the record, even when the command's own change did not.
+  if (Object.keys(kept).length < Object.keys(themes).length) changed = true;
   themes = kept;
   const finalState = {...state, themes, defaultSlug, configured: true};
   const resolved = resolveRecordedThemes(finalState, available);

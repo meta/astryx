@@ -331,6 +331,11 @@ const DIR_TO_REGISTRY_KEY: Record<string, string | string[]> = {
  * by the record that requires it.
  */
 const PRIVATE_SYSTEM_VARS = new Set([
+  // architecture:layer-runtime Viewport inset: each top-inset reader (the
+  // layer, the toast viewport, the full-screen Dialog and AppShell's header
+  // and sidenav-only top bar) sets it to 1 under the unfolded-Duo query and
+  // clears the top inset scaled by it. No theme writes it.
+  '--_is-unfolded-duo',
   // InputClearButton's 24 px fine-pointer target (WCAG 2.2 SC 2.5.8): the
   // button holds the media condition and the hole's direction, which its
   // `::after` reads. They are not a theme surface.
@@ -450,7 +455,6 @@ const VARS_WITHOUT_DERIVED_MAPPING = new Set([
   // Hit-area outset on a ::after overlay, and whether that overlay is
   // generated at all — `inset` and `content` on a pseudo-element are not
   // properties a theme author sets on the component.
-  '--_thumbnail-hit-inset',
   '--_power-search-sheet-hit-inset',
   '--_power-search-sheet-hit-content',
   // A reorderable list's values for its rows' handle room: whether the

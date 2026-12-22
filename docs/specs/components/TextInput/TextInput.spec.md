@@ -26,9 +26,18 @@ architecture:
     architecture:component-size-cascade,
     architecture:component-theming-surface,
     architecture:public-component-api,
+    architecture:react-component-runtime/INV16,
   ]
 contributing: []
-system_specs: [spec:AST-082, spec:AST-085, spec:AST-086, spec:AST-102]
+system_specs:
+  [
+    spec:AST-082,
+    spec:AST-085,
+    spec:AST-086,
+    spec:AST-102,
+    spec:AST-086/FR8,
+    spec:AST-085/FR2,
+  ]
 ---
 
 # TextInput component contract
@@ -229,6 +238,8 @@ control-box part, so this record carries no anatomy-theming map.
   admission, disabled reasons, input busy, Transition Actions, status
   placement, the focus-zoom floor, prop targets, and the clear tooltip;
   TextInput adopts them, with the FR5 gap.
+- The [input-fields spec](../../../families/input-fields.md#cross-component-invariants)
+  defines which control draws a status field's focus paint (FR8a).
 - `spec:AST-085` owns disabled focusability; TextInput meets it.
 - `spec:AST-086` FR8 owns the busy announcement.
 - `architecture:component-size-cascade` owns size inheritance.

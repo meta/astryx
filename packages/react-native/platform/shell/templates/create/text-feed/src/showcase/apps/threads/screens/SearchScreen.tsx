@@ -11,7 +11,7 @@
 import React, {useMemo, useState} from 'react';
 import {FlatList, View} from 'react-native';
 import {Icon, Item, Text} from '@astryxdesign/react-native';
-import {SearchInput} from '../../../../sdk-transition/root';
+import {SearchInput} from '@astryxdesign/react-native';
 import {formatMessage} from '@astryxdesign/react-native/i18n';
 import {createStyles} from '@astryxdesign/react-native/styles';
 import {
@@ -31,6 +31,7 @@ import {FeedItem} from '../components/FeedItem';
 import {PersonRow} from '../components/PersonRow';
 import {useScreenScrollProps} from '../../../../nav';
 import type {StackScreenProps} from '../../../../nav';
+import {FULL_WIDTH_ROW} from '../../../shared/rows';
 
 /** One row of Search's list. */
 export type SearchRow =
@@ -163,6 +164,7 @@ export function SearchScreen(): React.JSX.Element {
             case 'tag':
               return (
                 <Item
+                  {...FULL_WIDTH_ROW}
                   id={`threads-trending-${item.tag}`}
                   label={`#${item.tag}`}
                   description={formatMessage(STRINGS.trendingCount, {

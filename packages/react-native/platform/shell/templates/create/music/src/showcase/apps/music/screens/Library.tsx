@@ -117,9 +117,13 @@ export function LibraryScreen(): React.JSX.Element {
               })}
               onOpen={() => navigation.push('Playlists')}
             />
+            {/* Every category row carries its count, so the rows share one height (Artists had no second line: 40 vs 60 dp). */}
             <NavRow
               id="music-library-artists"
               label={STRINGS.artists}
+              description={formatMessage(STRINGS.artistCount, {
+                count: CATALOG.artists.length,
+              })}
               onOpen={() => navigation.push('Artists')}
             />
             <NavRow

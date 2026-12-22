@@ -43,6 +43,7 @@ import {
 } from './TextArea.styles';
 import {useInspectable} from '../platform/inspect/InspectProvider';
 import {carryInspect, withInspectRef} from '../platform/inspect/registry';
+import {screenReaderElementProps} from '../internal/screenReaderElement';
 
 export type TextAreaBodyProps = TextAreaCoreProps &
   TextAreaIOSProps &
@@ -169,7 +170,10 @@ export const TextAreaBody = React.forwardRef<InputHandle, TextAreaBodyProps>(
 
     const counter =
       counterWords !== undefined ? (
-        <View style={own.counter} accessible accessibilityLabel={spokenCounter}>
+        <View
+          style={own.counter}
+          {...screenReaderElementProps()}
+          accessibilityLabel={spokenCounter}>
           {isOver ? (
             <SlotSizeContext.Provider value={FIELD_ICON_SLOT}>
               <SurroundingText color={own.counterOver.color}>

@@ -703,6 +703,7 @@ export const examples = defineExamples<BottomSheetProps>({
       title: 'Drawn sheet over native bars',
       description:
         'presentation="drawn": the library draws the sheet itself (its surface, radius, shadow and scrim from the theme) even where the app provides a native sheet host, so it is the same sheet over a screen whose bars are the system\'s. Compare it with the Basic example, which takes the native sheet where one is available.',
+      platforms: ['ios'],
       props: {...DRAWN_OVER_BARS},
       source: [
         '<>',

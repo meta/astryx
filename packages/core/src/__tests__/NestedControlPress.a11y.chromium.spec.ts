@@ -8,8 +8,9 @@
  * @output Real-engine proof of the press rule for every container: a press on
  *   a nested control leaves the container as it was under the pointer, for a
  *   mouse, a pen and a finger; a mouse press on the container's own surface
- *   paints the container; a held Space key on a Button paints its press
- *   until the key is released
+ *   paints the container; a held Space key on a container's own action
+ *   paints the container, and on a nested control paints only the control;
+ *   a held Space key on a Button paints its press until the key is released
  * @position Run with `pnpm test:a11y-contract`. Browser layer of
  *   cancelNestedPress (hooks/useClickableContainer.ts); the jsdom layer is
  *   __tests__/nestedControlPress.test.tsx.
@@ -311,6 +312,62 @@ for (const container of CONTAINERS) {
       await page.mouse.down();
       expectOtherColour(await steadyPixel(page, opened.sample), hovered);
       await page.mouse.up();
+    } finally {
+      await opened.close();
+    }
+  });
+}
+
+/** The own action of each container whose Space press paints the container. */
+const OWN_ACTIONS: Partial<
+  Record<string, {role: 'button' | 'checkbox'; name: RegExp}>
+> = {
+  ClickableCard: {role: 'button', name: /^Open billing$/},
+  SelectableCard: {role: 'checkbox', name: /^Plan$/},
+  Item: {role: 'button', name: /^Open row$/},
+  Token: {role: 'button', name: /^Filter token$/},
+};
+
+for (const container of CONTAINERS) {
+  const action = OWN_ACTIONS[container.name];
+  if (action == null) {
+    continue;
+  }
+
+  test(`${container.name}: a held Space key on its own action paints the container until the release`, async ({
+    browser,
+  }) => {
+    const opened = await open(browser, DESKTOP, container);
+    try {
+      const {page} = opened;
+      await page
+        .getByTestId(container.id)
+        .getByRole(action.role, {name: action.name})
+        .focus();
+      const rest = await steadyPixel(page, opened.sample);
+      await page.keyboard.down('Space');
+      expectOtherColour(await steadyPixel(page, opened.sample), rest);
+      await page.keyboard.up('Space');
+      expectSameColour(await steadyPixel(page, opened.sample), rest);
+    } finally {
+      await opened.close();
+    }
+  });
+
+  test(`${container.name}: a held Space key on a nested control paints no press on the container`, async ({
+    browser,
+  }) => {
+    const opened = await open(browser, DESKTOP, container);
+    try {
+      const {page} = opened;
+      await page
+        .getByTestId(container.id)
+        .getByRole('button', {name: container.nested})
+        .focus();
+      const rest = await steadyPixel(page, opened.sample);
+      await page.keyboard.down('Space');
+      expectSameColour(await steadyPixel(page, opened.sample), rest);
+      await page.keyboard.up('Space');
     } finally {
       await opened.close();
     }
