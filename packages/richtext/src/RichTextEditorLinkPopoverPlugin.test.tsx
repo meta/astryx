@@ -13,8 +13,9 @@
  */
 
 import {afterEach, beforeAll, describe, expect, it, vi} from 'vitest';
+import * as stylex from '@stylexjs/stylex';
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
-import {useEffect, type ReactElement} from 'react';
+import {createRef, useEffect, type ReactElement} from 'react';
 import {useLexicalComposerContext} from '@lexical/react/LexicalComposerContext';
 import {$createLinkNode, $isLinkNode} from '@lexical/link';
 import {
@@ -32,6 +33,7 @@ import {RichTextEditorToolbar} from './RichTextEditorToolbar';
 import {
   RichTextEditorLinkPopoverPlugin,
   linkPopoverPlacement,
+  type RichTextEditorLinkPopoverPluginProps,
 } from './RichTextEditorLinkPopoverPlugin';
 
 const URL = 'https://example.com/docs/';
@@ -64,11 +66,13 @@ async function renderEditor({
   toolbar = <RichTextEditorToolbar />,
   hasPlugin = true,
   hasNewTabLinks,
+  pluginProps,
   ...props
 }: Partial<RichTextEditorProps> & {
   toolbar?: ReactElement;
   hasPlugin?: boolean;
   hasNewTabLinks?: boolean;
+  pluginProps?: RichTextEditorLinkPopoverPluginProps;
 } = {}) {
   let captured: LexicalEditor | null = null;
   render(
@@ -80,7 +84,10 @@ async function renderEditor({
         <>
           <CaptureEditor onReady={editor => (captured = editor)} />
           {hasPlugin && (
-            <RichTextEditorLinkPopoverPlugin hasNewTabLinks={hasNewTabLinks} />
+            <RichTextEditorLinkPopoverPlugin
+              {...pluginProps}
+              hasNewTabLinks={hasNewTabLinks}
+            />
           )}
         </>
       }
@@ -518,6 +525,27 @@ describe('the link popover plugin', () => {
     expect(
       await screen.findByRole('link', {name: 'example.net'}),
     ).toBeInTheDocument();
+  });
+
+  it('passes base props and a ref to the popover surface, keeping its role and name', async () => {
+    const overrides = stylex.create({custom: {opacity: 0.5}});
+    const ref = createRef<HTMLDivElement>();
+    const editor = await renderEditor({
+      pluginProps: {
+        ref,
+        'data-testid': 'link-popover',
+        'aria-describedby': 'link-hint',
+        role: 'dialog',
+        'aria-label': 'Overwritten',
+        xstyle: overrides.custom,
+      } as RichTextEditorLinkPopoverPluginProps,
+    });
+    await seedLink(editor);
+    const shown = await screen.findByRole('group', {name: 'Link'});
+    expect(ref.current).toBe(shown);
+    expect(shown).toHaveAttribute('data-testid', 'link-popover');
+    expect(shown).toHaveAttribute('aria-describedby', 'link-hint');
+    expect(shown.className).toContain(stylex.props(overrides.custom).className);
   });
 
   it('ends the edit when focus leaves, so the form does not come back in plain text', async () => {
