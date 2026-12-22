@@ -782,6 +782,50 @@ describe('the Indicator part (FR10)', () => {
     expect(commits).toBe(1);
   });
 
+  it("a hover that swaps one card's indicator element re-renders no other card and commits once", async () => {
+    let commits = 0;
+    const draws: Record<string, number> = {a: 0, b: 0};
+    render(
+      <Profiler id="swap" onRender={() => (commits += 1)}>
+        <SelectableCardGroup
+          label="Plan"
+          type="single"
+          value={null}
+          onChange={() => {}}>
+          {['a', 'b'].map(key => (
+            <SelectableCard
+              key={key}
+              value={key}
+              label={key}
+              renderIndicator={withState(({isHovered, index}) => {
+                draws[key] += 1;
+                return isHovered ? (
+                  <span data-testid={`radio-${key}`}>radio</span>
+                ) : (
+                  <b data-testid={`badge-${key}`}>{(index ?? 0) + 1}</b>
+                );
+              })}>
+              {key}
+            </SelectableCard>
+          ))}
+        </SelectableCardGroup>
+      </Profiler>,
+    );
+    await settle();
+    const card = screen
+      .getByRole('radio', {name: 'a'})
+      .closest('.astryx-selectable-card');
+    commits = 0;
+    draws.a = 0;
+    draws.b = 0;
+    fireEvent.pointerEnter(card!, {pointerType: 'mouse', pointerId: 1});
+    await settle();
+    expect(screen.getByTestId('radio-a')).toBeInTheDocument();
+    expect(screen.getByTestId('badge-b')).toHaveTextContent('2');
+    expect(draws.b).toBe(0);
+    expect(commits).toBe(1);
+  });
+
   it('updates each index when the members move, and sets isHovered for a mouse or pen but not touch', async () => {
     function Reorder({order}: {order: string[]}) {
       return (

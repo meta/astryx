@@ -215,7 +215,11 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 - **PR1 — Shared resources only.** SelectableCard installs the shared press
   controller on mount and marks its root as a press surface only while
-  enabled; it adds no listener, observer, or timer of its own. PR1 gap: when
+  enabled; it adds no listener, observer, or timer of its own. A
+  `SelectableCardIndicatorState` that a caller renders in `renderIndicator`
+  (FR10) adds, while it is mounted, the card's `pointerenter` and
+  `pointerleave` listeners, its input's `focus` and `blur` listeners and, in a
+  group, one observation of the shared mutation observer. PR1 gap: when
   a caller `onClick` calls `preventDefault()` on a click inside an open layer
   in the card, the card adds a document listener that removes itself on that
   click.

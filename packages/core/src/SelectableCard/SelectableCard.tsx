@@ -15,6 +15,8 @@
  * - /packages/cli/assets/templates/blocks/components/Card/SelectableCardShowcase.tsx (showcase block)
  * - /packages/cli/assets/templates/blocks/components/Card/SelectableCardMulti.tsx (block)
  * - /packages/cli/assets/templates/blocks/components/Card/SelectableCardElevated.tsx (block)
+ * - /packages/cli/assets/templates/blocks/components/SelectableCard/SelectableCardRadioIndicator.tsx (block)
+ * - /packages/cli/assets/templates/blocks/components/SelectableCard/SelectableCardCheckboxIndicator.tsx (block)
  *
  * Composes Card for all visual styling. Adds selection state with
  * an inset box-shadow (zero layout jitter) and useClickableContainerProxy

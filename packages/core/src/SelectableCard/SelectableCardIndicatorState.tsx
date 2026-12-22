@@ -10,6 +10,7 @@
  * @position Opt-in: only a page that imports it pays for this tracking.
  */
 
+import * as stylex from '@stylexjs/stylex';
 import {use, useCallback, useState, type ReactNode} from 'react';
 import {observeMutations} from '../utils/sharedMutationObserver';
 import {SelectableCardPartsContext} from './selectableCardParts';
@@ -36,6 +37,10 @@ export interface SelectableCardIndicatorStateProps {
   children: (state: SelectableCardIndicatorStateValue) => ReactNode;
 }
 
+const styles = stylex.create({
+  contents: {display: 'contents'},
+});
+
 const REST: SelectableCardIndicatorStateValue = {
   isHovered: false,
   isFocused: false,
@@ -54,7 +59,7 @@ const REST: SelectableCardIndicatorStateValue = {
  *   renderIndicator={({state}, {defaultIndicator}) => (
  *     <SelectableCardIndicatorState>
  *       {({isHovered, index}) =>
- *         state === 'checked' || isHovered ? defaultIndicator : index + 1
+ *         state === 'checked' || isHovered ? defaultIndicator : (index ?? 0) + 1
  *       }
  *     </SelectableCardIndicatorState>
  *   )}
@@ -71,8 +76,20 @@ export function SelectableCardIndicatorState({
       if (anchor == null || parts == null) {
         return undefined;
       }
-      const update = (patch: Partial<SelectableCardIndicatorStateValue>) =>
-        setState(previous => ({...previous, ...patch}));
+      // The state this attachment last set. An unchanged value sets nothing,
+      // so a card renders only when its own hover, focus or position changes.
+      let current = REST;
+      const update = (patch: Partial<SelectableCardIndicatorStateValue>) => {
+        const next = {...current, ...patch};
+        if (
+          next.isHovered !== current.isHovered ||
+          next.isFocused !== current.isFocused ||
+          next.index !== current.index
+        ) {
+          current = next;
+          setState(next);
+        }
+      };
       let stop: (() => void) | undefined;
       let isAttached = true;
       // The card's own element attaches after its children, so the parts are
@@ -94,8 +111,7 @@ export function SelectableCardIndicatorState({
           update({index: at < 0 ? undefined : at});
         };
         let hoverPointer: number | null = null;
-        // A finger cannot hover, so only a mouse or a pen sets hover. This is
-        // an input reason for a difference by input.
+        // A finger cannot hover, so only a mouse or a pen sets hover.
         const enter = (event: PointerEvent) => {
           if (event.pointerType === 'mouse' || event.pointerType === 'pen') {
             hoverPointer = event.pointerId;
@@ -139,7 +155,7 @@ export function SelectableCardIndicatorState({
     [parts],
   );
   return (
-    <span ref={attach} style={{display: 'contents'}}>
+    <span ref={attach} {...stylex.props(styles.contents)}>
       {children(state)}
     </span>
   );
