@@ -4,7 +4,7 @@
 
 /**
  * @file CheckboxInput.tsx
- * @input Uses React, useId, ChangeEvent, FieldLabel, FieldStatus, IconType, InputStatus, useTooltip, useIsHydrating
+ * @input Uses React, useId, ChangeEvent, FieldLabel, FieldStatus, IconType, InputStatus, useTooltip
  *   (only while a disabled message can show),
  *   CheckboxRowPressContext (a row around the checkbox that owns its press)
  * @output Exports CheckboxInput component, CheckboxInputProps
@@ -33,14 +33,7 @@ import {
   type RefObject,
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
-import {
-  colorVars,
-  spacingVars,
-  radiusVars,
-  typographyVars,
-  typeScaleVars,
-  fontWeightVars,
-} from '../theme/tokens.stylex';
+import {spacingVars, radiusVars} from '../theme/tokens.stylex';
 import type {BaseProps} from '../BaseProps';
 import type {SizeValue} from '../utils/types';
 import {FieldLabel} from '../Field/FieldLabel';
@@ -48,9 +41,8 @@ import {FieldStatus} from '../FieldStatus/FieldStatus';
 import type {IconType} from '../Icon';
 import type {InputStatus} from '../Field/types';
 import {Spinner} from '../Spinner/Spinner';
-import {VisuallyHidden} from '../VisuallyHidden/VisuallyHidden';
 import {useTooltip} from '../Tooltip/useTooltip';
-import {useIsHydrating} from '../hooks/useIsHydrating';
+import {TooltipDescriptionIdContext} from '../Tooltip/tooltipPresentInterest';
 import {mergeProps} from '../utils/mergeProps';
 import {rtlStyles} from '../utils/rtlStyles';
 import {withholdCallerHandlers} from '../utils/disabledInteraction';
@@ -183,13 +175,6 @@ const styles = stylex.create({
   labelWrapper: {
     display: 'flex',
     flexDirection: 'column',
-  },
-  description: {
-    fontFamily: typographyVars['--font-family-body'],
-    fontSize: typeScaleVars['--text-supporting-size'],
-    lineHeight: typeScaleVars['--text-supporting-leading'],
-    fontWeight: fontWeightVars['--font-weight-normal'],
-    color: colorVars['--color-text-secondary'],
   },
 });
 
@@ -394,16 +379,13 @@ export function CheckboxInput({
   const isBusy = isLoading || optimisticValue !== value;
 
   // A disabled checkbox stays focusable via aria-disabled instead of the
-  // native disabled attribute (spec:AST-085 FR1). Value mutation is blocked by
+  // native disabled attribute. Value mutation is blocked by
   // the click and onChange guards on the input.
   const showsDisabledMessage = isDisabled && !!disabledMessage;
-  // The disabled reason describes the input from the first markup on. The
-  // server and hydrating markup has no tooltip layer, so a visually hidden
-  // copy carries the reason's id there; every later render gives that id to
-  // the tooltip's text instead, so the reason renders once. The tooltip mounts
-  // only while it can show, so a checkbox with no reason runs none of its work.
+  // A hidden copy of the disabled reason describes the input from the first
+  // markup on. The tooltip mounts only while it can show, so a
+  // checkbox with no reason runs none of its work.
   const disabledMessageID = useId();
-  const isHydrating = useIsHydrating();
 
   // The checkbox visual is an indicator: a theme can restyle it through the
   // canonical `checkbox-indicator` target or replace the component outright.
@@ -414,7 +396,7 @@ export function CheckboxInput({
   const indicatorRef = useRef<HTMLSpanElement>(null);
   const t = useComponentTranslator();
   // The busy Spinner sits in the decorative, aria-hidden indicator, so this
-  // control announces its busy start itself (spec:AST-086 FR8).
+  // control announces its busy start itself.
   useBusyAnnouncement(isBusy, t('@astryx.spinner.loading'), indicatorRef);
   const {focusProps} = useIndicatorFocusRing(indicatorRef);
 
@@ -570,7 +552,7 @@ export function CheckboxInput({
             checked={isChecked}
             aria-disabled={isDisabled ? 'true' : undefined}
             // Detached from its form while disabled, so it neither submits nor
-            // blocks submission through `required` (spec:AST-085 FR3).
+            // blocks submission through `required`.
             form={isDisabled ? '' : undefined}
             // Native `disabled` suppressed onClick (FR2); preventDefault here
             // would desync React's controlled checked state.
@@ -660,20 +642,17 @@ export function CheckboxInput({
           variant="detached"
         />
       )}
+      {/* The tooltip's description is the reason the input's
+          aria-describedby names: a hidden copy until the tooltip first
+          mounts, then the tooltip's text, so the reason renders once. */}
       {isDisabled && disabledMessage ? (
-        <>
-          {isHydrating ? (
-            <VisuallyHidden id={disabledMessageID}>
-              {disabledMessage}
-            </VisuallyHidden>
-          ) : null}
+        <TooltipDescriptionIdContext value={disabledMessageID}>
           <DisabledMessageTooltip
             message={disabledMessage}
-            messageID={isHydrating ? undefined : disabledMessageID}
             rowRef={rowElementRef}
             inputRef={inputRef}
           />
-        </>
+        </TooltipDescriptionIdContext>
       ) : null}
     </div>
   );
@@ -681,20 +660,16 @@ export function CheckboxInput({
 
 interface DisabledMessageTooltipProps {
   readonly message: string;
-  /** The id the input's description names, once hydration is over. */
-  readonly messageID: string | undefined;
   readonly rowRef: RefObject<HTMLElement | null>;
   readonly inputRef: RefObject<HTMLElement | null>;
 }
 
 /**
  * A disabled checkbox's message as a tooltip: hover or focus anywhere on the
- * row opens it above the checkbox. Its text carries the id that describes the
- * input.
+ * row opens it above the checkbox.
  */
 function DisabledMessageTooltip({
   message,
-  messageID,
   rowRef,
   inputRef,
 }: DisabledMessageTooltipProps): ReactNode {
@@ -715,8 +690,7 @@ function DisabledMessageTooltip({
       positionRef(null);
     };
   }, [interactionRef, positionRef, rowRef, inputRef]);
-  // The span names the reason for the input's aria-describedby.
-  return tooltip.renderTooltip(<span id={messageID}>{message}</span>);
+  return tooltip.renderTooltip(message);
 }
 
 CheckboxInput.displayName = 'CheckboxInput';

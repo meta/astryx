@@ -224,4 +224,46 @@ describe('resolveThemeImports', () => {
       }),
     );
   });
+
+  it('names --package in the add hint when another theme shares the slug', () => {
+    const dir = project();
+    expect(() =>
+      resolveThemeImports(discovered(), {cwd: dir, sharedSlug: true}),
+    ).toThrow(
+      expect.objectContaining({
+        message: expect.stringMatching(
+          / theme add ocean --package @acme\/themes`\.$/u,
+        ),
+        suggestions: expect.arrayContaining([
+          expect.objectContaining({
+            name: expect.stringMatching(
+              / theme add ocean --package @acme\/themes$/u,
+            ),
+          }),
+        ]),
+      }),
+    );
+
+    fs.writeFileSync(
+      path.join(dir, 'package.json'),
+      JSON.stringify({
+        name: 'app',
+        dependencies: {'@acme/themes': '1.0.0'},
+      }),
+    );
+    fs.writeFileSync(path.join(dir, 'package-lock.json'), '{}\n');
+    expect(() =>
+      resolveThemeImports(discovered(), {cwd: dir, sharedSlug: true}),
+    ).toThrow(
+      expect.objectContaining({
+        suggestions: expect.arrayContaining([
+          expect.objectContaining({
+            name: expect.stringMatching(
+              / theme add ocean --package @acme\/themes$/u,
+            ),
+          }),
+        ]),
+      }),
+    );
+  });
 });

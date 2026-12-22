@@ -68,6 +68,7 @@ import {
 } from '../i18n/useComponentTranslator';
 import english from '../i18n/generated-english/CodeBlock/CodeBlock.generated';
 import {devPropError} from '../utils/devWarning';
+import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
 
 // Bundlers replace this value at build time. The declaration lets a product
 // without Node's types type-check this file.
@@ -206,6 +207,13 @@ const styles = stylex.create({
   headerTitle: {
     display: 'flex',
     alignItems: 'center',
+    // The root is a <pre>, so the title inherits `white-space: pre` and
+    // stays on one line. A long title then runs under the header's controls.
+    // It wraps instead and keeps its own spacing.
+    minWidth: 0,
+    whiteSpace: 'pre-wrap',
+    overflowWrap: 'anywhere',
+    '--_astryx-text-overflow-wrap': 'anywhere',
     fontSize: typeScaleVars['--text-supporting-size'],
     fontFamily: typographyVars['--font-family-code'],
     fontWeight: fontWeightVars['--font-weight-medium'],
@@ -255,7 +263,10 @@ const styles = stylex.create({
   // rotates and the element a theme targets, so one selector reaches both.
   collapseChevronIcon: {
     transitionProperty: 'transform',
-    transitionDuration: durationVars['--duration-fast'],
+    transitionDuration: {
+      default: `calc(${durationVars['--duration-fast']} * ${reducedMotionTransform.factor})`,
+      '@media (prefers-reduced-motion: reduce)': '0s',
+    },
     transitionTimingFunction: easeVars['--ease-standard'],
   },
   collapseChevronExpanded: {
@@ -298,8 +309,12 @@ const styles = stylex.create({
     // Wrapped lines never overflow, and max-content would stop them wrapping.
     minWidth: 'auto',
     whiteSpace: 'pre-wrap',
-    wordBreak: 'break-all',
-    overflowWrap: 'break-word',
+    // A line wraps at its ordinary break points (a space, after a hyphen,
+    // between CJK characters). It breaks inside a run only where no break
+    // point fits.
+    wordBreak: 'normal',
+    overflowWrap: 'anywhere',
+    '--_astryx-text-overflow-wrap': 'anywhere',
   },
   // With line numbers on, the <code> element hosts the full-height divider
   // between the number gutter and the code. It spans the code's block padding
@@ -333,7 +348,10 @@ const styles = stylex.create({
     gridTemplateColumns: 'var(--_codeblock-gutter-width) 1fr',
     columnGap: `calc(${spacingVars['--spacing-3']} + ${borderVars['--border-width']} + ${spacingVars['--spacing-4']})`,
     '::before': {
-      content: 'attr(data-line)',
+      // The alternative text "" keeps the number out of the accessibility
+      // tree, so a screen reader reads the code alone. An engine without it
+      // takes the plain value.
+      content: stylex.firstThatWorks('attr(data-line) / ""', 'attr(data-line)'),
       gridColumn: '1',
       alignSelf: 'start',
       textAlign: 'end',
@@ -1067,8 +1085,8 @@ export function CodeBlock({
   // the polite copy announcement (a swapped aria-label alone is not reliably
   // announced) — shared with Timestamp via the same hook.
   // A failed write shows a cross for as long as a copy shows the check, and
-  // is named and announced as the localized failure (Owner decision, Nov 6
-  // 2026). The error itself goes only to `onCopyError`.
+  // is named and announced as the localized failure. The error itself goes
+  // only to `onCopyError`.
   const {
     copy,
     isCopied: copied,
@@ -1141,7 +1159,7 @@ export function CodeBlock({
     : isDiff
       ? languageName === 'plaintext'
         ? 'diff'
-        : `${languageName} diff`
+        : t('@astryx.codeBlock.diffLabel', {language: languageName})
       : languageName !== 'plaintext'
         ? languageName
         : null;
@@ -1169,7 +1187,7 @@ export function CodeBlock({
   const regionId = useId();
 
   // The code viewport enters the Tab order only while its content actually
-  // overflows (AST-025 FR12–FR13): the shared scroll capability measures
+  // overflows: the shared scroll capability measures
   // both axes, keeps focus where it is when overflow goes away, and owns the
   // overflow declarations. role="group" (not "region") so several code
   // blocks on a page don't create duplicate same-named landmarks.
@@ -1290,7 +1308,7 @@ export function CodeBlock({
           )}>
           {canCollapse && (
             // The collapsed chevron points toward the inline end, so it mirrors
-            // in RTL (design:bidirectionality DR4). The mirror sits on this box
+            // in RTL. The mirror sits on this box
             // so the glyph's own rotation still eases: rotated down when
             // expanded, a mirrored glyph still points down.
             <span {...stylex.props(styles.collapseChevron, rtlStyles.mirror)}>

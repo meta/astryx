@@ -3,12 +3,19 @@
 /**
  * @file focusableSelector.ts
  * @input None (a plain CSS selector string constant)
- * @output Exports FOCUSABLE_SELECTOR, isDisabledWithin and preferTabStops
+ * @output Exports FOCUSABLE_SELECTOR, isDisabledWithin, preferTabStops,
+ *   isVisiblyFocusable, isRendered, getFocusableElements, notePopoverSource,
+ *   popoverSourceOptions, readsPopoverSource, inTabOrder and
+ *   isTabStop
  * @position Internal utility; the canonical CSS selector for focusable
  *   elements, shared by focus-management hooks (e.g. useFocusTrap) so the
- *   selector isn't duplicated across components/hooks. Not exported from the
+ *   selector isn't duplicated across components/hooks. The focus trap and
+ *   focus return judge reachability with the same check. Not exported from the
  *   public barrel — internal implementation detail.
  */
+
+import {isDialogShown, isDisplayedWhileClosed} from '../utils/nodeType';
+import {sharedWeakMap} from '../utils/sharedRealm';
 
 /**
  * Canonical CSS selector for commonly focusable elements. Includes the
@@ -38,6 +45,17 @@ export function isDisabledWithin(
 }
 
 /**
+ * Whether the browser's Tab order includes `element`. A negative `tabindex`
+ * takes any element out of it, a button or a link included: a roving group's
+ * other members hold `tabindex="-1"`. FOCUSABLE_SELECTOR keeps such a button
+ * or link, so callers that walk Tab stops filter with this.
+ */
+export function isTabStop(element: Element): boolean {
+  const value = element.getAttribute('tabindex');
+  return value == null || !(Number.parseInt(value, 10) < 0);
+}
+
+/**
  * `elements` with tab stops first, each group in document order. Inside a
  * composite widget with a roving tab stop (a grid, a toolbar), the member
  * that holds `tabindex="0"` comes before the members that hold `-1`.
@@ -50,9 +68,243 @@ export function preferTabStops<T extends Element>(
   const inDocumentOrder = [...elements].sort((a, b) =>
     a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1,
   );
-  const isTabStop = (element: T) => element.getAttribute('tabindex') !== '-1';
   return [
     ...inDocumentOrder.filter(isTabStop),
     ...inDocumentOrder.filter(element => !isTabStop(element)),
   ];
+}
+
+/**
+ * Whether an element is currently perceivable/focusable — excludes ones hidden
+ * via `display:none` (its own or an ancestor's)/`visibility:hidden`, ones a
+ * disabled fieldset disables, or ones inside an `inert`/`hidden` subtree,
+ * which the browser skips for Tab, and ones inside an `aria-hidden="true"`
+ * subtree, which sighted-keyboard users could Tab to while AT skips them
+ * (WCAG 4.1.2 — focusable content must be exposed to assistive tech).
+ */
+export function isVisiblyFocusable(el: HTMLElement): boolean {
+  if (el.hasAttribute('inert') || el.closest('[inert]')) {
+    return false;
+  }
+  if (el.hidden || el.closest('[hidden]')) {
+    return false;
+  }
+  // A closed <dialog> that the page does not display renders nothing, so
+  // nothing inside it can take focus.
+  for (
+    let dialog = el.closest('dialog');
+    dialog != null;
+    dialog = dialog.parentElement?.closest('dialog') ?? null
+  ) {
+    if (!isDialogShown(dialog) && !isDisplayedWhileClosed(dialog)) {
+      return false;
+    }
+  }
+  // closest() matches the element itself as well as any ancestor.
+  if (el.closest('[aria-hidden="true"]')) {
+    return false;
+  }
+  // An enclosing `<fieldset disabled>` disables a control without a
+  // `disabled` attribute of its own, so FOCUSABLE_SELECTOR does not see it.
+  if (el.matches(':disabled')) {
+    return false;
+  }
+  return isRendered(el);
+}
+
+/**
+ * Whether the browser renders `element`: neither it nor an ancestor has
+ * `display: none`, and it is not `visibility: hidden` or `collapse`.
+ */
+export function isRendered(element: Element): boolean {
+  const checkVisibility = (
+    element as Element & {
+      checkVisibility?: (options?: {visibilityProperty?: boolean}) => boolean;
+    }
+  ).checkVisibility;
+  const view = element.ownerDocument.defaultView;
+  if (typeof checkVisibility === 'function') {
+    // Chrome and Edge before 121 ignore `visibilityProperty`, so the
+    // element's own visibility is read too.
+    return (
+      checkVisibility.call(element, {visibilityProperty: true}) &&
+      !isInvisible(view?.getComputedStyle(element))
+    );
+  }
+  for (
+    let current: Element | null = element;
+    current != null;
+    current = current.parentElement
+  ) {
+    const style = view?.getComputedStyle(current);
+    if (
+      style?.display === 'none' &&
+      (current === element || !isShownWithoutComputedDisplay(current))
+    ) {
+      return false;
+    }
+    // `visibility` inherits, so the element's own value covers its ancestors.
+    if (current === element && isInvisible(style)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function isInvisible(style: CSSStyleDeclaration | undefined): boolean {
+  return style?.visibility === 'hidden' || style?.visibility === 'collapse';
+}
+
+/**
+ * Whether an ancestor that computes `display: none` still shows its content.
+ * This read applies only without `checkVisibility()`. An engine that lays
+ * out pages computes `display` from a popover's or dialog's open state, so
+ * there `display: none` always hides. jsdom does no layout. It computes
+ * `display: none` for an open popover and for every closed dialog, even one
+ * that a test gives a box. There a popover counts as shown, and a dialog
+ * counts as shown when it is open or has a box.
+ */
+function isShownWithoutComputedDisplay(element: Element): boolean {
+  if (hasLayout(element.ownerDocument)) {
+    return false;
+  }
+  if (element.hasAttribute('popover')) {
+    return true;
+  }
+  if (element.tagName !== 'DIALOG') {
+    return false;
+  }
+  const dialog = element as HTMLDialogElement;
+  return isDialogShown(dialog) || isDisplayedWhileClosed(dialog);
+}
+
+/** Whether the engine lays out `doc`: its root element has a box. */
+function hasLayout(doc: Document): boolean {
+  return doc.documentElement.getClientRects().length > 0;
+}
+
+/**
+ * Get all focusable elements within a container.
+ *
+ * Exported for menus that place their own Tab stops inside a trapped layer
+ * (DropdownMenu's header and footer), so they judge reachability exactly as
+ * the trap does. Not re-exported from the package's `hooks` entry.
+ */
+export function getFocusableElements(container: HTMLElement): HTMLElement[] {
+  return Array.from(
+    container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
+  ).filter(isVisiblyFocusable);
+}
+
+// A browser puts the controls of a popover right after the element that the
+// popover is shown with. Every copy of Core shares this record of that
+// element, for each popover that a browser showed with one.
+const popoverSources = sharedWeakMap<Element, HTMLElement>(
+  'hooks/focusable-selector/popover-sources',
+  1,
+);
+
+/**
+ * Records the element that a browser shows `popover` with. `null`: the
+ * popover keeps its place in the document. Internal.
+ */
+export function notePopoverSource(
+  popover: Element,
+  source: HTMLElement | null,
+): void {
+  if (source == null) {
+    popoverSources.delete(popover);
+  } else {
+    popoverSources.set(popover, source);
+  }
+}
+
+/**
+ * Options that show a popover with `source`, and whether the browser read
+ * them. A browser that puts a popover after its source in the focus order
+ * reads the `source` option. Internal.
+ */
+export function popoverSourceOptions(source: HTMLElement | null): {
+  options: {readonly source: HTMLElement | undefined};
+  wasRead: () => boolean;
+} {
+  let isRead = false;
+  return {
+    options: {
+      get source() {
+        isRead = true;
+        return source ?? undefined;
+      },
+    },
+    wasRead: () => isRead,
+  };
+}
+
+/**
+ * Whether the browser puts a popover in the focus order after the element
+ * that the popover is shown with. Internal.
+ */
+export function readsPopoverSource(doc: Document): boolean {
+  const probe = doc.createElement('div');
+  if (typeof probe.showPopover !== 'function') {
+    return false;
+  }
+  const {options, wasRead} = popoverSourceOptions(null);
+  try {
+    probe.showPopover(options);
+  } catch {
+    // An element that is not a popover does not show.
+  }
+  return wasRead();
+}
+
+/**
+ * `elements`, which are in document order, in the order Tab moves through
+ * them. The elements inside a popover come right after the element that the
+ * popover is shown with, when that element is one of `elements`. Internal.
+ */
+export function inTabOrder<T extends Element>(elements: ReadonlyArray<T>): T[] {
+  const listed = new Set<Element>(elements);
+  // The source of the nearest popover around `element` that moves in the
+  // order. A popover with no such source keeps its place inside the popover
+  // around it.
+  const sourceFor = (element: Element): HTMLElement | null => {
+    for (
+      let popover = element.closest('[popover]');
+      popover != null;
+      popover = popover.parentElement?.closest('[popover]') ?? null
+    ) {
+      const source = popoverSources.get(popover);
+      if (source != null && !popover.contains(source) && listed.has(source)) {
+        return source;
+      }
+    }
+    return null;
+  };
+  const moved = new Map<Element, T[]>();
+  const kept: T[] = [];
+  for (const element of elements) {
+    const source = sourceFor(element);
+    if (source != null) {
+      const group = moved.get(source);
+      if (group == null) {
+        moved.set(source, [element]);
+      } else {
+        group.push(element);
+      }
+    } else {
+      kept.push(element);
+    }
+  }
+  if (moved.size === 0) {
+    return [...elements];
+  }
+  const withMoved = (element: T): T[] => [
+    element,
+    ...(moved.get(element) ?? []).flatMap(withMoved),
+  ];
+  const ordered = kept.flatMap(withMoved);
+  // Two popovers that are each shown with a control of the other have no
+  // place in this order. Keep the document order.
+  return ordered.length === elements.length ? ordered : [...elements];
 }

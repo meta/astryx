@@ -27,7 +27,7 @@ import React, {
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {Kbd} from '../Kbd';
-import {useLayer} from '../Layer/useLayer';
+import {noInvoker, useLayerInternal} from '../Layer/useLayer';
 import {useLayerDismissal} from '../Layer/useLayerDismissal';
 import {
   registerEnglishFallback,
@@ -35,12 +35,9 @@ import {
 } from '../i18n/useComponentTranslator';
 import english from '../i18n/generated-english/hooks/useKeyboardHint.generated';
 import {anchoredHintStyles, renderAnchoredHint} from './anchoredHint';
+import {useIsomorphicLayoutEffect} from './useIsomorphicLayoutEffect';
 
 registerEnglishFallback(english);
-
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
 
 export type KeyboardHintOrientation = 'horizontal' | 'vertical' | 'both';
 
@@ -101,10 +98,6 @@ export interface UseKeyboardHintReturn {
   onKeyDown: (e: React.KeyboardEvent) => void;
 }
 
-// ---------------------------------------------------------------------------
-// Styles
-// ---------------------------------------------------------------------------
-
 const ARROW_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']);
 
 const ARROW_HINT_KEYS: Record<
@@ -115,10 +108,6 @@ const ARROW_HINT_KEYS: Record<
   vertical: ['up', 'down'],
   both: ['left', 'right', 'up', 'down'],
 };
-
-// ---------------------------------------------------------------------------
-// Hook
-// ---------------------------------------------------------------------------
 
 /**
  * Shows an ephemeral visual hint ("← → to navigate") anchored to the focused
@@ -174,26 +163,31 @@ export function useKeyboardHint(
     isVisibleRef.current = false;
     setIsShowing(false);
     clearDismissTimeout();
-    layerAnchorRef.current(null);
   }, [clearDismissTimeout]);
 
-  const layer = useLayer({
+  const layer = useLayerInternal({
     mode: 'context',
     onShow: handleLayerShow,
     onHide: handleLayerHide,
+    getInvoker: noInvoker,
   });
   layerAnchorRef.current = layer.ref;
 
-  // Hide + mark dismissed (won't re-show for this instance)
   const dismiss = useCallback(() => {
     dismissedRef.current = true;
     clearDismissTimeout();
     layer.hide();
     isVisibleRef.current = false;
-    layerAnchorRef.current(null);
   }, [clearDismissTimeout, layer]);
 
-  // Show the layer anchored to the focused element
+  // Effect: closes the hint's native popover when the widget becomes
+  // disabled. Focus stays on the widget, so no blur closes it.
+  useIsomorphicLayoutEffect(() => {
+    if (!isEnabled && layer.isOpen) {
+      dismiss();
+    }
+  }, [dismiss, isEnabled, layer.isOpen]);
+
   const show = useCallback(
     (anchor: HTMLElement) => {
       if (dismissedRef.current || !isEnabled) {
@@ -233,14 +227,11 @@ export function useKeyboardHint(
     [clearDismissTimeout],
   );
 
-  // --- Handlers ---
-
   const onFocus = useCallback(
     (e: React.FocusEvent) => {
       if (dismissedRef.current || !isEnabled) {
         return;
       }
-      // Only show on keyboard focus (focus-visible)
       const target = e.target as HTMLElement;
       if (!target.matches(':focus-visible')) {
         return;
@@ -252,7 +243,6 @@ export function useKeyboardHint(
       if (!container.contains(target)) {
         return;
       }
-      // Only show when focus enters from outside the container
       if (
         e.relatedTarget instanceof Node &&
         container.contains(e.relatedTarget)
@@ -270,12 +260,10 @@ export function useKeyboardHint(
         return;
       }
       const container = e.currentTarget as HTMLElement;
-      // Only dismiss when focus leaves the container entirely
       if (
         e.relatedTarget instanceof Node &&
         container.contains(e.relatedTarget)
       ) {
-        // Focus moved within — re-anchor to the new target
         if (!dismissedRef.current && e.relatedTarget instanceof HTMLElement) {
           layerAnchorRef.current(e.relatedTarget);
         }
@@ -297,8 +285,6 @@ export function useKeyboardHint(
     },
     [dismiss],
   );
-
-  // --- Render the hint element ---
 
   const arrowContent = (
     <span {...stylex.props(anchoredHintStyles.keys)}>

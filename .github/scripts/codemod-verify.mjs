@@ -23,7 +23,7 @@ import {execFileSync} from 'node:child_process';
 import * as fs from 'node:fs';
 import {createRequire} from 'node:module';
 import * as path from 'node:path';
-import {pathToFileURL} from 'node:url';
+import {fileURLToPath} from 'node:url';
 import {getTransformsBetween} from '../../packages/cli/assets/codemods/registry.mjs';
 import {runCodemods} from '../../packages/cli/assets/codemods/runner.mjs';
 
@@ -42,32 +42,46 @@ function run(command, args, {cwd} = {}) {
 }
 
 /**
+ * Runs git with its arguments as given, as `run` does. Git's stderr stays in
+ * the error a failure throws, so the log shows it once.
+ * @param {string[]} args
+ * @param {{cwd?: string}} [options]
+ */
+function git(args, {cwd} = {}) {
+  return execFileSync('git', args, {
+    encoding: 'utf-8',
+    cwd,
+    stdio: 'pipe',
+  });
+}
+
+/**
  * The files the branch changed since `base`, read NUL-separated so git
  * neither quotes nor escapes a path.
  * @param {string} base
  * @param {{cwd?: string}} [options]
  */
 export function changedFiles(base, options = {}) {
-  return run('git', ['diff', '--name-only', '-z', base, 'HEAD'], options)
+  return git(['diff', '--name-only', '-z', base, 'HEAD'], options)
+    .trim()
     .split('\0')
     .filter(Boolean);
 }
 
 /**
- * A file's content at `base`, or null when the file is new since then.
+ * A file's content at `base`, or null when the file is new since then: the
+ * base has no file at its path. Any other git failure, such as an unknown
+ * `base`, throws with git's message.
  * @param {string} base
  * @param {string} file
  * @param {{cwd?: string}} [options]
  */
 export function baseVersion(base, file, options = {}) {
-  try {
-    return execFileSync('git', ['show', `${base}:${file}`], {
-      encoding: 'utf-8',
-      cwd: options.cwd,
-    });
-  } catch {
+  // An absent path lists nothing, and a directory then lists as a tree.
+  if (!/^\d+ blob /.test(git(['ls-tree', base, '--', file], options))) {
     return null;
   }
+  return git(['show', `${base}:${file}`], options);
 }
 
 /**
@@ -90,7 +104,7 @@ export function formatFiles(files, options = {}) {
 }
 
 function getChangedFiles() {
-  const base = run('git', ['merge-base', 'HEAD', 'origin/main']);
+  const base = git(['merge-base', 'HEAD', 'origin/main']).trim();
   return {base, files: changedFiles(base)};
 }
 
@@ -441,12 +455,18 @@ export function report({matches, mismatchDetails, allowed, log = console.log}) {
 
 if (
   process.argv[1] &&
-  import.meta.url === pathToFileURL(process.argv[1]).href
+  fs.existsSync(process.argv[1]) &&
+  fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
   main().then(
     code => process.exit(code),
     err => {
-      console.error('Codemod verification failed:', err);
+      // The stack carries the message once; the whole error would repeat
+      // git's stderr in its output and stderr fields.
+      console.error(
+        'Codemod verification failed:',
+        err instanceof Error ? err.stack : err,
+      );
       process.exit(1);
     },
   );

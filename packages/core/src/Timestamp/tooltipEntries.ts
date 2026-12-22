@@ -22,7 +22,8 @@
  */
 
 import {devWarn} from '../utils/devWarning';
-import {formatInstant, formatZoneName} from './formatInstant';
+import {dateTimeFormatFor} from '../utils/plainDate';
+import {formatInstant, formatZoneName, textDirection} from './formatInstant';
 import type {InstantFormat} from './formatInstant';
 import type {Locale} from '../i18n/types';
 import type {CalendarSystem} from '../utils/calendarSystem';
@@ -96,6 +97,8 @@ export interface TimestampTooltipLine {
   /** The long name of the line's zone; it names a line without a label. */
   zoneName: string;
   value: string;
+  /** The value's direction, so its characters keep their order on any page. */
+  dir: 'ltr' | 'rtl';
   isCopyable: boolean;
 }
 
@@ -139,8 +142,9 @@ export function resolveTimezoneID(
   // `value` is handled in Timestamp.tsx.
   try {
     // Locale does not affect time-zone identifier validity; pin one so this
-    // validation path stays explicit and deterministic.
-    new Intl.DateTimeFormat('en-US', {timeZone: timezoneID});
+    // validation path stays explicit and deterministic. A valid zone's
+    // formatter is kept, so a later render checks it without building one.
+    dateTimeFormatFor('en-US', {timeZone: timezoneID});
   } catch {
     const report = `${context}: ${timezoneID}`;
     if (!warnedTimezoneIDs.has(report)) {
@@ -250,6 +254,7 @@ export function formatTooltipLines(
           timeZone !== undefined,
         ),
       }),
+      dir: textDirection(format, locale),
     };
   });
 }

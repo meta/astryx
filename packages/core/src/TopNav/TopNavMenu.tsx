@@ -25,6 +25,7 @@ import React, {
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {usePopoverInternal} from '../Popover/usePopover';
+import {holdMenuTouchOutside} from '../Layer/inputHold';
 import {useMenuHover} from '../hooks/useMenuHover';
 import {useMenuPress} from '../hooks/useMenuPress';
 import {pressOnItemsOnly} from '../hooks/menuPressOnItems';
@@ -56,6 +57,12 @@ import {
   typeScaleVars,
 } from '../theme/tokens.stylex';
 import {isRenderable} from '../utils/isRenderable';
+import {devPropError} from '../utils/devWarning';
+import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
+
+// Bundlers replace this value at build time. The declaration lets a product
+// without Node's types type-check this file.
+declare const process: {readonly env: {readonly NODE_ENV?: string}};
 
 // =============================================================================
 // Styles
@@ -71,7 +78,7 @@ const styles = stylex.create({
     borderRadius: radiusVars['--radius-element'],
     fontSize: typeScaleVars['--text-label-size'],
     lineHeight: typeScaleVars['--text-label-leading'],
-    fontWeight: fontWeightVars['--font-weight-medium'],
+    fontWeight: fontWeightVars['--font-weight-normal'],
     color: colorVars['--color-text-secondary'],
     textDecoration: 'none',
     cursor: {
@@ -107,7 +114,10 @@ const styles = stylex.create({
     height: '1em',
     fontSize: 'inherit',
     transitionProperty: 'transform',
-    transitionDuration: durationVars['--duration-fast'],
+    transitionDuration: {
+      default: `calc(${durationVars['--duration-fast']} * ${reducedMotionTransform.factor})`,
+      '@media (prefers-reduced-motion: reduce)': '0s',
+    },
     transitionTimingFunction: easeVars['--ease-standard'],
   },
   chevronOpen: {
@@ -195,7 +205,10 @@ const drawerStyles = stylex.create({
     height: '1em',
     fontSize: 'inherit',
     transitionProperty: 'transform',
-    transitionDuration: durationVars['--duration-fast'],
+    transitionDuration: {
+      default: `calc(${durationVars['--duration-fast']} * ${reducedMotionTransform.factor})`,
+      '@media (prefers-reduced-motion: reduce)': '0s',
+    },
     transitionTimingFunction: easeVars['--ease-standard'],
   },
   chevronExpanded: {
@@ -371,6 +384,13 @@ export function TopNavMenu({
   onMouseLeave: onMouseLeaveProp,
   ...rest
 }: TopNavMenuProps) {
+  if (process.env.NODE_ENV !== 'production' && !Array.isArray(items)) {
+    throw devPropError(
+      'TopNavMenu',
+      'items',
+      "must be an array of menu items, for example items={[{title: 'Docs', href: '/docs'}]}. TopNavMenu does not read children.",
+    );
+  }
   const pressable = usePressFeedback();
   const renderMode = useTopNavRenderMode();
   const closeDrawerAfter = useCloseMobileDrawerOnActivate(
@@ -386,6 +406,7 @@ export function TopNavMenu({
   const popover = usePopoverInternal({
     // The menu, not the layer, owns what a touch outside that pans does.
     ownsOutsidePan: true,
+    touchOutsideHold: holdMenuTouchOutside,
     // The popup's own role="menu" is the exposed semantics; a modal dialog
     // wrapper would announce an unnamed dialog around the menu and make the
     // trigger claim aria-haspopup="dialog" for menu content (see TabMenu).
@@ -473,8 +494,8 @@ export function TopNavMenu({
   const setMenuRef = useMergedRefs<HTMLDivElement>(menuRef, listRef);
 
   // A press that slides across the items acts on the item it lifts on, the
-  // highlight following the pointer, as every menu does
-  // (`family:action-groups` FR1-FR3); a mouse released outside closes it.
+  // highlight following the pointer, as every menu does; a mouse released
+  // outside closes it.
   const menuPress = useMenuPress({
     menuRef: listRef,
     itemSelector: '[role="menuitem"]',

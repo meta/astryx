@@ -35,6 +35,7 @@ import {
   hasInteractiveAncestor,
   useClickableContainer,
 } from '../hooks/useClickableContainer';
+import {isNode} from '../utils/nodeType';
 import {Icon} from '../Icon';
 import {mergeProps} from '../utils/mergeProps';
 import {useFocusAcrossSwap} from '../utils/useFocusAcrossSwap';
@@ -49,6 +50,7 @@ import {
   useComponentTranslator,
 } from '../i18n/useComponentTranslator';
 import english from '../i18n/generated-english/TreeList/TreeListItem.generated';
+import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
 
 registerEnglishFallback(english);
 
@@ -117,14 +119,14 @@ const styles = stylex.create({
     boxSizing: 'border-box',
     textAlign: 'start',
   },
-  // Guide lines draw above the rows (TreeListBranches) so a row's fill does
-  // not break them. Lift the row whose focus ring is showing above the guides
-  // too, so no guide cuts through the ring: when focus is inside the row, or
-  // when its own treeitem publishes focus (`--_tree-focus-z` on `wrapper`).
-  // The ring is the row's outline, so it cannot be lifted on its own: a
-  // focused row that is also filled (selected or hovered) covers the guides at
-  // that row. That is the accepted trade-off (DD3). Its conditions match the
-  // ring's, so only the row whose ring shows rises above the guides.
+  // Guide lines draw above the rows (TreeListBranches) so a row's fill does not
+  // break them. Lift the row whose focus ring is showing above the guides too,
+  // so no guide cuts through the ring: when focus is inside the row, or when
+  // its own treeitem publishes focus (`--_tree-focus-z` on `wrapper`). The ring
+  // is the row's outline, so it cannot be lifted on its own: a focused row that
+  // is also filled (selected or hovered) covers the guides at that row. That is
+  // the accepted trade-off. Its conditions match the ring's, so only the row
+  // whose ring shows rises above the guides.
   focusLift: {
     zIndex: {
       default: 'var(--_tree-focus-z, auto)',
@@ -274,7 +276,10 @@ const styles = stylex.create({
     height: spacingVars['--spacing-4'],
     fontSize: spacingVars['--spacing-4'],
     transitionProperty: 'transform',
-    transitionDuration: durationVars['--duration-fast'],
+    transitionDuration: {
+      default: `calc(${durationVars['--duration-fast']} * ${reducedMotionTransform.factor})`,
+      '@media (prefers-reduced-motion: reduce)': '0s',
+    },
     transitionTimingFunction: easeVars['--ease-standard'],
   },
   // The RTL mirror is folded into each state's transform rather than living on
@@ -440,7 +445,7 @@ export function TreeListItem({
   const linkRef = useRef<HTMLAnchorElement>(null);
   // Disabling the item swaps the router link for a plain anchor, so React
   // replaces it; focus on the inner link (after a pointer click) follows the
-  // swap instead of falling to the page (spec:AST-085 FR4).
+  // swap instead of falling to the page.
   const anchorRef = useFocusAcrossSwap<HTMLAnchorElement>(linkRef);
   const isInteractive = onClick != null || href != null;
 
@@ -480,8 +485,8 @@ export function TreeListItem({
   // A link row (an `href` and no other row action) is an enlarged surface for
   // its link: the indent is part of the row, so a click anywhere in it must
   // follow the link, as Enter already does. Built on the shared
-  // enlarged-surface hook (family:navigation-destinations), which skips
-  // clicks on nested controls, native or role-based, and text selections.
+  // enlarged-surface hook, which skips clicks on nested controls, native or
+  // role-based, and text selections.
   // - Clicks are delegated: the hook re-dispatches the click on the anchor
   //   with its modifier keys, so the link component and the browser handle
   //   same-tab, new-tab and new-window activation, and stops the original, so
@@ -514,7 +519,7 @@ export function TreeListItem({
     const ownAction =
       surfaceToggles &&
       chevron != null &&
-      event.target instanceof Node &&
+      isNode(event.target) &&
       chevron.contains(event.target)
         ? chevron
         : (linkRef.current ?? actionButtonRef.current);
@@ -537,7 +542,7 @@ export function TreeListItem({
   // the chevron's own dimensions, not the indent step, so it does not scale
   // with the lever. Published as the private `--_tree-indent` and consumed by
   // `indentedContent`'s stylesheet `padding-inline-start`; the step stays
-  // themeable through `--tree-list-indent` (see #4308).
+  // themeable through `--tree-list-indent`.
   const reservesChevronColumn = !hasChildren && hasExpandableItems;
   const indentDistance = reservesChevronColumn
     ? `calc(${nestedLevel} * var(--tree-list-indent) + ${spacingVars['--spacing-4']} + ${spacingVars['--spacing-2']})`
@@ -615,7 +620,7 @@ export function TreeListItem({
         // Stable identity for TreeList's activateItem selector — do not
         // remove without also updating TreeList.tsx.
         data-tree-toggle=""
-        // Disabled stays focusable (spec:AST-085 FR1) but inert (FR2).
+        // Disabled stays focusable but inert.
         aria-disabled={isDisabled || undefined}
         // Roving tabindex lives on the treeitem row; the chevron toggle is not
         // a separate tab stop. Row-level Enter/Space forwards to this button.
@@ -657,9 +662,9 @@ export function TreeListItem({
       )}
       {href != null && isDisabled ? (
         // A disabled item's anchor has no destination, so neither the row's
-        // forwarded activation nor a screen reader's click can navigate
-        // (spec:AST-085 FR2). Like a disabled Link, it keeps the link role and
-        // skips the router link component.
+        // forwarded activation nor a screen reader's click can navigate. Like a
+        // disabled Link, it keeps the link role and skips the router link
+        // component.
         <DisabledAnchor
           ref={anchorRef}
           role="link"

@@ -59,6 +59,7 @@ import {doc as iconNewDefinitionFn} from '../../../../api/icon/iconNewDefinition
 import {NO_RESULT_SET} from '../../../../foundation/debug/index.mjs';
 import {templateMeaningsLine} from '../../../../foundation/text/template-meanings-line.mjs';
 import {defaultVariantText} from '../../../../foundation/text/default-variant.mjs';
+import {limitArg} from '../../lib/limit-arg.mjs';
 
 /**
  * The lowest search score of a whole-word match: an exact name or meaning
@@ -94,7 +95,7 @@ const moduleUpdateLines = data =>
 const replacedKeyLines = data =>
   (data.replacedKeys ?? []).map(each =>
     text(
-      `[ok] Renamed map key "${each.key}" to "${each.definition}": "${each.definition}" replaced that definition.`,
+      `[ok] Renamed map key "${each.key}" to "${each.definition}": "${each.definition}" replaced that meaning.`,
     ),
   );
 
@@ -181,11 +182,11 @@ export function registerExperimentalIcon(group, program) {
     if (result.type === 'icon.definitions') {
       const {definitions, set} = result.data;
       const unmappedUsed = definitions.filter(
-        each => each.mapped === false && each.templates > 0,
+        each => each.mapped === false && !each.fallback && each.templates > 0,
       ).length;
       emit(
         section(
-          `Icon definitions (${definitions.length}, ${definitions.filter(each => each.builtIn).length} built-in)${set ? `, checked against ${set}` : ''}`,
+          `Icon meanings (${definitions.length}, ${definitions.filter(each => each.builtIn).length} built-in)${set ? `, checked against ${set}` : ''}`,
         ),
         list(
           definitions.map(each => {
@@ -199,7 +200,13 @@ export function registerExperimentalIcon(group, program) {
                 : []),
               ...(each.mapped == null
                 ? []
-                : [each.mapped ? 'mapped' : 'not mapped']),
+                : [
+                    each.mapped
+                      ? 'mapped'
+                      : each.fallback
+                        ? `drawn as ${each.fallback}`
+                        : 'not mapped',
+                  ]),
               ...(each.replaces ? [`replaces ${each.replaces}`] : []),
             ];
             return `${each.name} [${marks.join(', ')}]: ${each.description} Words: ${each.words.join(', ')}.`;
@@ -208,12 +215,12 @@ export function registerExperimentalIcon(group, program) {
         ...(set && unmappedUsed > 0
           ? [
               text(
-                `${set} does not map ${unmappedUsed} ${unmappedUsed === 1 ? 'definition' : 'definitions'} that templates use; a copied template shows a placeholder for each.`,
+                `${set} does not map ${unmappedUsed} ${unmappedUsed === 1 ? 'meaning' : 'meanings'} that templates use; a copied template shows a placeholder for each.`,
               ),
             ]
           : []),
         text(
-          `Built-in definitions are the ones every set maps; "N templates" counts the bundled templates that use one. Map one: ${run} experimental icon map <definition> <icon id> --set <set>`,
+          `Built-in meanings are the ones every set maps; "N templates" counts the bundled templates that use one. Map one: ${run} experimental icon map <definition> <icon id> --set <set>`,
         ),
       );
       return answered;
@@ -255,7 +262,7 @@ export function registerExperimentalIcon(group, program) {
           ...(others.length > 0
             ? [
                 text(
-                  'Icon definitions that match; an icon set draws them once one is installed:',
+                  'Icon meanings that match; an icon set draws them once one is installed:',
                 ),
                 list(others.map(each => `${each.name}: ${each.description}`)),
               ]
@@ -316,6 +323,7 @@ export function registerExperimentalIcon(group, program) {
               'id',
               'package',
               'import',
+              'meaningImport',
               'look',
               'words',
               'definitions',
@@ -440,8 +448,7 @@ export function registerExperimentalIcon(group, program) {
       /** @type {{list?: boolean, set?: string, limit?: string, allIcons?: boolean, definitions?: boolean}} */ options,
     ) => {
       const query = Array.isArray(words) ? words.join(' ') : words;
-      // Number(), not parseInt(): the API refuses `1.5` and `5abc`.
-      const limit = options.limit != null ? Number(options.limit) : undefined;
+      const limit = options.limit != null ? limitArg(options.limit) : undefined;
 
       /** @type {Awaited<ReturnType<typeof iconApi>>} */
       let result;
@@ -737,7 +744,7 @@ export function registerExperimentalIcon(group, program) {
             const {matches, newDefinition, variant} = result.data;
             emit(
               section(
-                `Icon definitions for ${result.data.export} (${matches.length})`,
+                `Icon meanings for ${result.data.export} (${matches.length})`,
               ),
               ...(matches.length > 0
                 ? [
@@ -756,7 +763,7 @@ export function registerExperimentalIcon(group, program) {
                       },
                     }),
                   ]
-                : [text('No icon definition fits it.')]),
+                : [text('No icon meaning fits it.')]),
               ...(newDefinition
                 ? [
                     text(
@@ -772,7 +779,7 @@ export function registerExperimentalIcon(group, program) {
                   ]
                 : []),
               text(
-                `All icon definitions: ${cli} docs cli/experimental/icon-definitions`,
+                `All icon meanings: ${cli} docs cli/experimental/icon-definitions`,
               ),
             );
             return;
@@ -859,7 +866,7 @@ export function registerExperimentalIcon(group, program) {
         ...(data.suggestions && data.suggestions.length > 0
           ? [
               section(
-                `Suggestions (${data.suggestions.length} for ${new Set(data.suggestions.map(each => each.definition)).size} definitions, not written)`,
+                `Suggestions (${data.suggestions.length} for ${new Set(data.suggestions.map(each => each.definition)).size} meanings, not written)`,
               ),
               list(
                 data.suggestions.map(
@@ -918,7 +925,7 @@ export function registerExperimentalIcon(group, program) {
             words: options.words,
             icon: options.icon,
           }),
-        printNew('icon definition'),
+        printNew('icon meaning'),
       ),
   }).allowExcessArguments(false);
 }

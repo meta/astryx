@@ -16,6 +16,7 @@
  * programmatic caller stays quiet.
  */
 
+import {renderProjectAgentDocsBlock} from '../../docs/_adapter.mjs';
 import * as path from 'node:path';
 import * as fs from 'node:fs';
 import {CLI_ROOT} from '../../../foundation/fs/paths.mjs';
@@ -30,6 +31,10 @@ import {
   STARTER_THEME,
   addComputerSkillFolders,
   assertPlaceWithin,
+  integrationSkillProblems,
+  integrationSkillTexts,
+  leftoverIntegrationSkills,
+  removeIntegrationSkillFiles,
   computerSkillText,
   inspectAgentDocs,
   projectInstallStep,
@@ -50,7 +55,6 @@ import {
   assertAgentDocsTarget,
   removeProjectAgentDocs,
   installAgentDocs,
-  renderAgentDocsBlock,
   agentDocsTargetDir,
   readAgentDocTexts,
   agentDocChange,
@@ -104,7 +108,6 @@ export function getNextSteps(invocation, cwd = process.cwd()) {
     "       import { themes, defaultThemeSlug } from './astryx-themes'",
     '       <Theme theme={themes[defaultThemeSlug]}>...</Theme>',
     `       Extend an imported theme to customize it. Run \`${invocation} theme eject <slug>\` only to fork source.`,
-    `       To make or change a theme: the experimental theme editor, \`${invocation} experimental theme editor new <name> --like neutral\` (then editor set / editor how).`,
     `    5. ${invocation} --help for all commands`,
     '',
   ];
@@ -187,7 +190,7 @@ async function applyAgents(cwd, options, invocation, data) {
     const targetDir = paths ? cwd : root;
     // With explicit paths, installAgentDocs checks each file's own folder.
     if (!paths) assertAgentDocsTarget(targetDir);
-    const renderedBlock = await renderAgentDocsBlock(root);
+    const renderedBlock = await renderProjectAgentDocsBlock(root);
     const before = readAgentDocTexts(targetDir, paths ?? AGENT_DOC_PATHS);
     // Read-only, before the write: whether the project's agent docs were
     // already current, so default mode can tell a set-up app from a new one.
@@ -312,7 +315,7 @@ async function applyPlaces(cwd, options, invocation, data, given) {
   /** @param {import('../../../foundation/agent-docs/skill-places.mjs').SkillPlace} place */
   const record = (
     place,
-    /** @type {ReturnType<typeof writeSkillPlace>} */ rows,
+    /** @type {Array<{file: string, action: import('../../../foundation/agent-docs/managed-skill-file.mjs').ManagedFileAction, reason?: 'edited' | 'not-astryx' | 'pair-kept' | 'computer-skill', skill?: string}>} */ rows,
   ) => {
     for (const row of rows) {
       const receipt = skillReceiptRow(place, row, shown, 'delete it to get the current text', cwd);
@@ -341,6 +344,10 @@ async function applyPlaces(cwd, options, invocation, data, given) {
   // holds the guidance.
   const text =
     skillPlaces.length > 0 && projectRoot ? await projectSkillText(projectRoot) : null;
+  // Each skill an integration declares goes into every skill place beside
+  // the project skill.
+  const declared =
+    text != null && projectRoot ? await integrationSkillTexts(projectRoot) : null;
   if (previous && projectRoot && projectPlaces.length > 0) {
     saveProjectPlaces(projectRoot, projectPlaces, {check: true});
   }
@@ -348,6 +355,13 @@ async function applyPlaces(cwd, options, invocation, data, given) {
   // project never goes without the guidance.
   if (projectPlaces.some(place => place.kind === 'agents-md')) {
     await applyAgents(cwd, options, invocation, data);
+    // Without a skill place, a left-out skill still loses its line in the
+    // block; say so once.
+    if (declared == null && projectRoot) {
+      for (const problem of await integrationSkillProblems(projectRoot)) {
+        logger.warn(`Note: ${problem.package}: ${problem.message}`);
+      }
+    }
   }
   // Whether the guidance landed in a skill place: a place whose files are
   // all a person's own is kept as it is, so it holds no Astryx text.
@@ -360,6 +374,20 @@ async function applyPlaces(cwd, options, invocation, data, given) {
       if (rows.some(row => row.action !== 'kept')) landed = true;
       actions.push(...rows.map(row => row.action));
       record(place, rows);
+      if (declared) {
+        for (const each of declared.skills) {
+          record(place, writeSkillPlace(place, projectRoot, each.text, each.name));
+        }
+        if (declared.complete) {
+          record(
+            place,
+            removeIntegrationSkillFiles(leftoverIntegrationSkills(place, projectRoot, declared.keep)),
+          );
+        }
+      }
+    }
+    for (const problem of declared?.problems ?? []) {
+      logger.warn(`Note: ${problem.package}: ${problem.message}`);
     }
     // Without the block, the project skill files say whether the project
     // was set up before this run, as the agent docs do for the block.
@@ -536,8 +564,8 @@ function applyTheme(cwd, invocation, data) {
   // Outside a project there is no app to add a theme to (spec AST-081 FR3).
   logger.log(
     isOutsideProject(cwd)
-      ? `  Edit the blank template for a new theme, or run \`${invocation} theme eject <slug>\` to start from the source of a built theme (\`${invocation} theme list\` to browse).`
-      : `  Edit the blank template for a new theme, or run \`${invocation} theme add <slug>\` to import an installed built theme (\`${invocation} theme list\` to browse). Extend an imported theme for ordinary customization; use \`${invocation} theme eject <slug>\` only to fork source.`,
+      ? `  Start a new theme from the template (its values are examples: delete each one you do not want), or run \`${invocation} theme eject <slug>\` to start from the source of a built theme (\`${invocation} theme list\` to browse).`
+      : `  Start a new theme from the template (its values are examples: delete each one you do not want), or run \`${invocation} theme add <slug>\` to import an installed built theme (\`${invocation} theme list\` to browse). Extend an imported theme for ordinary customization; use \`${invocation} theme eject <slug>\` only to fork source.`,
   );
 }
 
@@ -619,8 +647,9 @@ function applyTemplate(cwd, {templateName}, invocation, data) {
 
 /**
  * The features `--features` or `--all` names, or null when neither is given.
- * Throws AstryxError for an unknown feature (ERR_UNKNOWN_FEATURE) and for
- * `--all` with `--features` (ERR_INVALID_ARGUMENT). The one parser every
+ * Empty comma-separated items are skipped. Throws AstryxError for an unknown
+ * feature (ERR_UNKNOWN_FEATURE), for `--all` with `--features`, and for
+ * `--features` naming no feature (ERR_INVALID_ARGUMENT). The one parser every
  * init path uses.
  * @param {{features?: string, all?: boolean}} options
  * @returns {string[] | null}
@@ -638,7 +667,15 @@ export function parseFeatures(options) {
     ? VALID_FEATURES
     : String(options.features)
         .split(',')
-        .map(f => f.trim().toLowerCase());
+        .map(f => f.trim().toLowerCase())
+        .filter(f => f.length > 0);
+  if (features.length === 0) {
+    throw new AstryxError(
+      `\`--features\` needs a feature. Valid features: ${VALID_FEATURES.join(', ')}`,
+      undefined,
+      ERROR_CODES.ERR_INVALID_ARGUMENT,
+    );
+  }
   const invalid = features.filter(f => !VALID_FEATURES.includes(f));
   if (invalid.length > 0) {
     throw new AstryxError(

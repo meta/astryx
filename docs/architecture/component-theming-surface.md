@@ -15,6 +15,8 @@ applies_to:
     packages/lab/src/,
     packages/charts/src/,
     packages/richtext/src/,
+    packages/themes/,
+    packages/cli/assets/templates/themes/,
     packages/core/src/utils/themeProps.ts,
     packages/core/src/theme/themingTargets.test.ts,
     packages/core/src/theme/extensibleAxes.test.ts,
@@ -50,6 +52,8 @@ deciding_specs:
   "scope": "global",
   "triggers": {
     "theming": [
+      "INV1",
+      "INV2",
       "INV3",
       "INV4",
       "INV5",
@@ -58,10 +62,21 @@ deciding_specs:
       "INV8",
       "INV9",
       "INV10",
+      "INV11",
       "INV12",
+      "INV13",
       "INV14",
       "INV15"
     ]
+  },
+  "concerns": {
+    "theme-selector-class": {
+      "patterns": [
+        "['\"`]_astryx-[a-z0-9-]+",
+        "['\"`][^'\"`]*\\.(?:_astryx|astryx)-[a-z0-9-]+"
+      ],
+      "claims": ["INV2", "INV4"]
+    }
   }
 }
 ```

@@ -398,6 +398,7 @@ export const butterTheme = defineTheme({
     // Border — softer taupe card outline (emphasized) in light mode.
     '--color-border': [neutral.light[85], withAlpha(neutral.dark[90], '1a')],
     '--color-border-emphasized': [neutral.light[75], neutral.dark[60]],
+    '--color-border-control': [neutral.light[60], neutral.dark[55]],
 
     // Effects
     '--color-skeleton': [neutral.light[85], neutral.dark[35]],
@@ -741,8 +742,8 @@ export const butterTheme = defineTheme({
       },
     },
 
-    // Progress bar — pale track in light, warm brown in dark. Vivid
-    // semantic fills match the banner colors (Success / Warning / Error).
+    // Progress bar — pale track in light, warm brown in dark. Status fills take
+    // the theme's status roles, which reach 3:1 on that track.
     'progress-bar-track': {
       base: {
         backgroundColor: lightDark(neutral.light[85], neutral.dark[40]),
@@ -750,13 +751,41 @@ export const butterTheme = defineTheme({
     },
     'progress-bar-fill': {
       'variant:success': {
-        backgroundColor: green.light[70],
+        backgroundColor: 'var(--color-success)',
       },
       'variant:warning': {
-        backgroundColor: yellow.light[80],
+        backgroundColor: 'var(--color-warning)',
       },
       'variant:error': {
-        backgroundColor: red.light[60],
+        backgroundColor: 'var(--color-error)',
+      },
+      // The secondary text color (stop 70) reads under 3:1 on the dark track,
+      // so a neutral or disabled fill takes stop 80 there.
+      'variant:neutral': {
+        backgroundColor: lightDark(
+          'var(--color-text-secondary)',
+          neutral.dark[80],
+        ),
+      },
+      'variant:disabled': {
+        backgroundColor: lightDark(
+          'var(--color-text-secondary)',
+          neutral.dark[80],
+        ),
+      },
+    },
+
+    // A status fill is the status color, so its mark takes that status's
+    // on-color.
+    'progress-bar-mark': {
+      'placement:fill+variant:success': {
+        backgroundColor: 'var(--color-on-success)',
+      },
+      'placement:fill+variant:warning': {
+        backgroundColor: 'var(--color-on-warning)',
+      },
+      'placement:fill+variant:error': {
+        backgroundColor: 'var(--color-on-error)',
       },
     },
 
@@ -778,7 +807,8 @@ export const butterTheme = defineTheme({
       },
     },
 
-    // Inputs — softer border than default, more vertical breathing room.
+    // Inputs: more vertical breathing room. Core draws the field edge. A border
+    // color here hides its focus and status edges.
     // Status modifiers also remap the semantic tokens locally so the
     // status icon + border read as the same vivid hue as the banner
     // (icons inherit from --color-{success,warning,error}).
@@ -786,7 +816,6 @@ export const butterTheme = defineTheme({
       base: {
         paddingBlock: 'var(--spacing-2)',
         paddingInline: 'var(--spacing-3)',
-        borderColor: 'var(--color-border)',
       },
       ...INPUT_STATUS_VARS,
     },
@@ -794,7 +823,6 @@ export const butterTheme = defineTheme({
       base: {
         paddingBlock: 'var(--spacing-2)',
         paddingInline: 'var(--spacing-3)',
-        borderColor: 'var(--color-border)',
       },
       ...INPUT_STATUS_VARS,
     },
@@ -802,7 +830,6 @@ export const butterTheme = defineTheme({
       base: {
         paddingBlock: 'var(--spacing-2)',
         paddingInline: 'var(--spacing-3)',
-        borderColor: 'var(--color-border)',
       },
       ...INPUT_STATUS_VARS,
     },
@@ -810,7 +837,6 @@ export const butterTheme = defineTheme({
       base: {
         paddingBlock: 'var(--spacing-2)',
         paddingInline: 'var(--spacing-3)',
-        borderColor: 'var(--color-border)',
       },
       ...INPUT_STATUS_VARS,
     },
@@ -818,7 +844,6 @@ export const butterTheme = defineTheme({
       base: {
         paddingBlock: 'var(--spacing-2)',
         paddingInline: 'var(--spacing-3)',
-        borderColor: 'var(--color-border)',
       },
       ...INPUT_STATUS_VARS,
     },
@@ -826,7 +851,6 @@ export const butterTheme = defineTheme({
       base: {
         paddingBlock: 'var(--spacing-2)',
         paddingInline: 'var(--spacing-3)',
-        borderColor: 'var(--color-border)',
       },
       ...INPUT_STATUS_VARS,
       'variant:secondary': SECONDARY_SELECTOR,
@@ -835,7 +859,6 @@ export const butterTheme = defineTheme({
       base: {
         paddingBlock: 'var(--spacing-2)',
         paddingInline: 'var(--spacing-3)',
-        borderColor: 'var(--color-border)',
       },
       ...INPUT_STATUS_VARS,
       'variant:secondary': SECONDARY_SELECTOR,
@@ -845,7 +868,6 @@ export const butterTheme = defineTheme({
       base: {
         paddingBlock: 'var(--spacing-2)',
         paddingInline: 'var(--spacing-3)',
-        borderColor: 'var(--color-border)',
       },
       ...INPUT_STATUS_VARS,
     },
@@ -853,7 +875,6 @@ export const butterTheme = defineTheme({
       base: {
         paddingBlock: 'var(--spacing-2)',
         paddingInline: 'var(--spacing-3)',
-        borderColor: 'var(--color-border)',
       },
       ...INPUT_STATUS_VARS,
     },

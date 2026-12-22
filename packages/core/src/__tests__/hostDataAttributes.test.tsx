@@ -210,6 +210,13 @@ const FIXTURES: Readonly<Record<string, (probe: Probe) => ReactElement>> = {
       <Core.Collapsible trigger="Section">Body</Core.Collapsible>
     </Core.CollapsibleGroup>
   ),
+  CommentPin: probe => (
+    <Core.CommentPin
+      label="Open annotation from Ada"
+      participants={[{id: 'ada', name: 'Ada Lovelace'}]}
+      {...probe}
+    />
+  ),
   ComplexSelector: probe => (
     <Core.ComplexSelector label="Pick" value="a" {...probe}>
       {() => null}
@@ -219,6 +226,12 @@ const FIXTURES: Readonly<Record<string, (probe: Probe) => ReactElement>> = {
     <Core.ContextMenuRadioGroup label="Pick" value="a" onChange={noop}>
       <Core.ContextMenuRadioItem value="a" label="A" {...probe} />
     </Core.ContextMenuRadioGroup>
+  ),
+  CodeDiff: probe => (
+    <Core.CodeDiff
+      source={{before: 'a\n', after: 'b\n', path: 'a.ts'}}
+      {...probe}
+    />
   ),
   DropdownMenuRadioItem: probe => (
     <Core.DropdownMenuRadioGroup label="Pick" value="a" onChange={noop}>
@@ -241,6 +254,17 @@ const FIXTURES: Readonly<Record<string, (probe: Probe) => ReactElement>> = {
       isOpen
       onOpenChange={noop}
       media={{type: 'image', src: 'https://example.com/a.png', alt: 'A'}}
+      {...probe}
+    />
+  ),
+  ListInput: probe => (
+    <Core.ListInput<{id: string}>
+      label="Guests"
+      value={[{id: 'ada'}]}
+      onChange={noop}
+      getItemKey={item => item.id}
+      createItem={() => ({id: 'new'})}
+      columns={[]}
       {...probe}
     />
   ),
@@ -333,6 +357,24 @@ const FIXTURES: Readonly<Record<string, (probe: Probe) => ReactElement>> = {
     <Core.TopNavMenu
       label="Menu"
       items={[{title: 'A', href: '#a'}]}
+      {...probe}
+    />
+  ),
+  TransferList: probe => (
+    <Core.TransferList
+      label="Columns"
+      options={[{value: 'name', label: 'Name'}]}
+      value={[]}
+      onChange={noop}
+      {...probe}
+    />
+  ),
+  TransferListSelector: probe => (
+    <Core.TransferListSelector
+      label="Columns"
+      options={[{value: 'name', label: 'Name'}]}
+      value={[]}
+      onChange={noop}
       {...probe}
     />
   ),

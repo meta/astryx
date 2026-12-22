@@ -86,7 +86,6 @@ export function useInteractiveRole({
     return 'button';
   }
 
-  // 3. Context-provided role override (e.g., Popover provides 'button')
   if (contextRole != null) {
     return contextRole;
   }

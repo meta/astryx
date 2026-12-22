@@ -381,6 +381,59 @@ describe('useTableTreeData — row-click expansion', () => {
     expect(screen.queryByText('components')).toBeNull();
   });
 
+  it.each([
+    ['a disclosure summary', 'summary'],
+    ['a menu checkbox', 'menuitemcheckbox'],
+    ['a menu radio', 'menuitemradio'],
+  ] as const)(
+    'does not toggle when %s inside the row is clicked',
+    async (_name, kind) => {
+      const user = userEvent.setup();
+      function TreeWithControl() {
+        const {visibleData, treeConfig} = useTableTreeState<FileRow>({
+          data: fileTree,
+          idKey: 'id',
+        });
+        const tree = useTableTreeData({
+          ...treeConfig,
+          hasRowClickExpansion: true,
+        });
+        return (
+          <Table
+            data={visibleData}
+            columns={[
+              {
+                key: 'name',
+                header: 'Name',
+                renderCell: item =>
+                  kind === 'summary' ? (
+                    <details>
+                      <summary data-testid={`control-${item.id}`}>
+                        {item.name}
+                      </summary>
+                    </details>
+                  ) : (
+                    <span
+                      role={kind}
+                      aria-checked="false"
+                      tabIndex={0}
+                      data-testid={`control-${item.id}`}>
+                      {item.name}
+                    </span>
+                  ),
+              },
+            ]}
+            idKey="id"
+            plugins={{tree}}
+          />
+        );
+      }
+      render(<TreeWithControl />);
+      await user.click(screen.getByTestId('control-src'));
+      expect(screen.queryByText('components')).toBeNull();
+    },
+  );
+
   it('does not toggle when a nested element inside contenteditable is clicked', async () => {
     const user = userEvent.setup();
     function TreeWithNestedEditable() {
@@ -414,6 +467,35 @@ describe('useTableTreeData — row-click expansion', () => {
     render(<TreeWithNestedEditable />);
     await user.click(screen.getByTestId('inner-src'));
     expect(screen.queryByText('components')).toBeNull();
+  });
+
+  it('toggles a row on a click when the whole table sits inside an editable region', async () => {
+    const user = userEvent.setup();
+    function TreeInEditable() {
+      const {visibleData, treeConfig} = useTableTreeState<FileRow>({
+        data: fileTree,
+        idKey: 'id',
+      });
+      const tree = useTableTreeData({
+        ...treeConfig,
+        hasRowClickExpansion: true,
+      });
+      return (
+        <div contentEditable suppressContentEditableWarning>
+          <Table
+            data={visibleData}
+            columns={columns}
+            idKey="id"
+            plugins={{tree}}
+          />
+        </div>
+      );
+    }
+    render(<TreeInEditable />);
+    // The editable region is around the table, not a control in the row, so
+    // the row's own click still toggles it.
+    await user.click(within(getRowByText('src')).getByText('src'));
+    expect(screen.getByText('components')).toBeInTheDocument();
   });
 
   it('still toggles on contenteditable="false"', async () => {
@@ -799,6 +881,56 @@ describe('useTableTreeData — treeColumnKey', () => {
     expect(
       within(cells[0]).getByRole('button', {name: 'Expand row'}),
     ).toBeInTheDocument();
+  });
+});
+
+describe('useTableTreeData — default tree cell text', () => {
+  interface EventRow extends Record<string, unknown> {
+    id: string;
+    when: Date;
+    children?: EventRow[];
+  }
+  const rows: EventRow[] = [
+    {
+      id: 'broken',
+      when: new Date('not a date'),
+      children: [{id: 'nested', when: new Date('2024-01-01T00:00:00Z')}],
+    },
+    {id: 'valid', when: new Date('2024-03-01T00:00:00Z')},
+  ];
+
+  function EventTree() {
+    const {visibleData, treeConfig} = useTableTreeState<EventRow>({
+      data: rows,
+      idKey: 'id',
+      defaultExpandedIds: ['broken'],
+    });
+    const tree = useTableTreeData(treeConfig);
+    return (
+      <Table
+        data={visibleData}
+        columns={[
+          {key: 'when', header: 'When'},
+          {key: 'id', header: 'ID'},
+        ]}
+        idKey="id"
+        plugins={{tree}}
+      />
+    );
+  }
+
+  it('renders the tree column like a plain column: empty for an Invalid Date, ISO text for a valid one', () => {
+    render(<EventTree />);
+
+    const brokenCell = within(getRowByText('broken')).getAllByRole('cell')[0];
+    expect(brokenCell).not.toHaveTextContent('Invalid Date');
+    expect(brokenCell).not.toHaveTextContent(/\d/);
+    expect(
+      within(getRowByText('nested')).getAllByRole('cell')[0],
+    ).toHaveTextContent('2024-01-01T00:00:00.000Z');
+    expect(
+      within(getRowByText('valid')).getAllByRole('cell')[0],
+    ).toHaveTextContent('2024-03-01T00:00:00.000Z');
   });
 });
 

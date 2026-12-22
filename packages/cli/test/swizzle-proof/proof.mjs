@@ -22,7 +22,14 @@ import {
   resolveLocalModule,
 } from '../../foundation/discovery/module-exports.mjs';
 import {sourceExportTarget} from '../../foundation/discovery/package-exports.mjs';
-import {COMPONENT_PACKAGES, NOT_SHIPPED, REPO, runScope} from './scope.mjs';
+import {
+  COMPONENT_PACKAGES,
+  NOT_SHIPPED,
+  REPO,
+  docTargets,
+  proofPackages,
+  runScope,
+} from './scope.mjs';
 
 const requireFromRepo = createRequire(path.join(REPO, 'package.json'));
 
@@ -343,9 +350,13 @@ export async function runSlice({
   createProject(project);
   const timings = {};
   const listStart = Date.now();
-  const slice = (await listTargets(project)).filter(
-    (_, i) => i % count === index,
+  // Only the packages this run proves (proofPackages), spread over the slices.
+  const packages = new Set(
+    proofPackages().map(short => `@astryxdesign/${short}`),
   );
+  const slice = (await listTargets(project))
+    .filter(t => packages.has(t.pkg))
+    .filter((_, i) => i % count === index);
   timings.list = Date.now() - listStart;
   /** @type {Map<string, any>} */
   const ejected = new Map();
@@ -363,10 +374,13 @@ export async function runSlice({
     const memo = new Map();
     const closures = new Map();
     const changedFiles = new Set(relevant.map(file => path.join(REPO, file)));
+    const changedDocs = docTargets(relevant);
     const affectStart = Date.now();
     affected = slice.filter(t => {
       // A target that did not eject is proven, so its failure shows.
       if (!ejected.has(t.key)) return true;
+      // Its own doc changed: the copy renders from the doc's playground defaults.
+      if (changedDocs.has(`${t.pkg}:${t.name}`)) return true;
       const sources = sourcesOf(
         t,
         ejected.get(t.key),
@@ -867,7 +881,7 @@ async function playgroundDefaults(packages, t) {
  * The required props a doc names for one component that its playground
  * defaults do not give (children aside): without a sample, the proof renders
  * the copy without them. A multi-component doc keeps each component's props
- * on its `components` entry.
+ * on its `components` entry. A hook doc lists its arguments as `params`.
  * @param {any} doc
  * @param {string} [name] the component, for a multi-component doc
  * @returns {string[]}
@@ -875,7 +889,7 @@ async function playgroundDefaults(packages, t) {
 export function requiredWithoutDefault(doc, name) {
   const entry = doc?.components?.find(c => c?.name === name) ?? doc;
   const defaults = (entry?.playground ?? doc?.playground)?.defaults ?? {};
-  return (entry?.props ?? [])
+  return (entry?.props ?? entry?.params ?? [])
     .filter(prop => prop?.required && prop.name !== 'children')
     .map(prop => prop.name)
     .filter(prop => !(prop in defaults));

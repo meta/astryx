@@ -89,7 +89,7 @@ export const doc = {
       name: 'options.targetPath',
       type: 'string',
       description:
-        'Destination inside cwd to scaffold the template into: a relative path, or an absolute path inside cwd, which is written as its relative path and reported as data.givenPath. An absolute path in the system temp folder (os.tmpdir(), or /tmp on a POSIX system) takes a scratch copy, reported with its absolute data.outputDir. Any other path outside cwd is refused with ERR_PATH_TRAVERSAL. Its presence switches a named lookup into a copy. ' +
+        'Destination inside cwd to scaffold the template into: a relative path, or an absolute path inside cwd, which is written as its relative path and reported as data.givenPath. A path that starts with `~/` names the home folder, as a shell reads it. An absolute path in the system temp folder (os.tmpdir(), or /tmp on a POSIX system) takes a scratch copy, reported with its absolute data.outputDir. Any other path outside cwd is refused with ERR_PATH_TRAVERSAL. Its presence switches a named lookup into a copy. ' +
         "A path that ends in .tsx, .ts, .jsx, .js, .mjs, .cjs, .css, .scss, .json, .md or .html is the file to write; any other path is a directory, which receives page.tsx for a page template or the block's own file name for a block.",
     },
     {
@@ -136,7 +136,7 @@ export const doc = {
   throws: [
     {
       code: 'ERR_INVALID_ARGUMENT',
-      when: '--cdn is combined with <name>, --list, --skeleton, --type, or --package; --list is combined with <name>, <path>, --skeleton, or --overwrite; --skeleton is combined with <path> or --overwrite; or options.list is set with a type outside page or block, or with a package that provides no templates (a valid filter that matches nothing returns an empty list instead)',
+      when: '--cdn is combined with <name>, --list, --skeleton, --type, or --package; --list is combined with <name>, <path>, --skeleton, or --overwrite; --skeleton is combined with <path> or --overwrite; options.type is outside page or block, or options.list is set with a package that provides no templates (a valid filter that matches nothing returns an empty list instead)',
     },
     {
       code: 'ERR_UNKNOWN_TEMPLATE',
@@ -152,7 +152,7 @@ export const doc = {
     },
     {
       code: 'ERR_PATH_TRAVERSAL',
-      when: 'the copy target path is outside the project root and the system temp folder, or a link carries it out of either',
+      when: 'the copy target path is outside the project root and the system temp folder, or a link carries it out of either; or its location cannot be checked (a looping link, a folder that cannot be entered, or a name that is too long in a folder that exists)',
     },
     {
       code: 'ERR_FILE_EXISTS',
@@ -160,7 +160,7 @@ export const doc = {
     },
     {
       code: 'ERR_WRITE_FAILED',
-      when: 'the copy target could not be written (no permission, read-only mount, full disk); nothing is written',
+      when: 'the copy target could not be written (no write permission in a folder that can be entered, read-only mount, full disk); nothing is written',
     },
   ],
   examples: [
