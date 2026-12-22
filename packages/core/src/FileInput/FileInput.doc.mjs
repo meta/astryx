@@ -399,7 +399,7 @@ export const docsZh = {
       type: "'sm' | 'md' | 'lg'",
       description:
         '输入框的尺寸变体。适用于 input 模式，行高与同尺寸单行输入一致；dropzone 模式保持自身布局。',
-      default: "the surrounding SizeProvider size, else 'md'",
+      default: "外层 SizeProvider 的尺寸，否则为 'md'",
     },
     {
       name: 'containerXstyle',
