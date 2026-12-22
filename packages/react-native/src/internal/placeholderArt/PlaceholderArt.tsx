@@ -25,6 +25,7 @@ import {
   shapeStyle,
   usePlaceholderArtStyles,
 } from './PlaceholderArt.styles';
+import {screenReaderElementProps} from '../screenReaderElement';
 
 export type PlaceholderArtProps = PlaceholderArtCoreProps & RNBaseProps;
 
@@ -55,7 +56,7 @@ export function PlaceholderArt({
         importantForAccessibility: 'no-hide-descendants' as const,
       }
     : {
-        accessible: true,
+        ...screenReaderElementProps(),
         accessibilityRole: 'image' as const,
         accessibilityLabel: alt,
       };

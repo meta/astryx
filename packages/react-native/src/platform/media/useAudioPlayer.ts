@@ -43,7 +43,9 @@ export function useAudioPlayer(
   options: MediaPlayerOptions = {},
 ): MediaPlayerControls {
   // Before useMediaPlayer rebuilds the options from the names it reads.
-  reportUnknownProps('useAudioPlayer', options);
+  if (__DEV__) {
+    reportUnknownProps('useAudioPlayer', options);
+  }
   // An audio player has no view: its id stays inside.
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const {playerId, ...controls} = useMediaPlayer(

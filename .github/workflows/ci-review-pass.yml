@@ -2,11 +2,12 @@
 
 # Starts the heavy suites of a pull request whose review passes at its head
 # (spec:AST-030/DEC-32, FR20, heavy-turn.mjs). A push runs only the fast
-# checks in its CI run's first attempt. Once the spec half of the review gate
-# passes and an engineering owner, or the review app (for a write-access author
-# or a fork a maintainer admitted with `ci:run`; in React Native lab, not for a
+# checks in its CI run's first attempt. Once an engineering or design owner
+# approves that exact head, whatever the spec gate says, or the spec half of
+# the review gate passes and the review app (for a write-access author or a
+# fork a maintainer admitted with `ci:run`; in React Native lab, not for a
 # write-access author who is not an engineering owner, unless a maintainer
-# admitted the fork), approves that exact head,
+# admitted the fork) approves it,
 # this workflow runs the deferred run again in full, and a later attempt runs
 # every suite. This clears no gate: merging still needs review-required. An
 # author's own review never counts (architecture:knowledge-contracts DEC-11). It
@@ -70,20 +71,47 @@ jobs:
       pull-requests: read
       statuses: read
     steps:
-      - name: Check out main's helper
-        uses: actions/checkout@v7
+      # Main's helper, read one file at a time through the API at the default
+      # branch: never the pull request's copy, and no git fetch that can hang.
+      # A file it cannot read fails the job.
+      - name: Load main's helper
+        uses: actions/github-script@v9
         timeout-minutes: 3
+        env:
+          HELPER_DIR: ${{ runner.temp }}/heavy-turn
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         with:
-          ref: ${{ github.event.repository.default_branch }}
-          sparse-checkout: .github/scripts/lib
-          path: .heavy-turn
-          persist-credentials: false
+          script: |
+            const fs = require('node:fs');
+            const path = require('node:path');
+            // heavy-turn.mjs and every file it imports, each in its folder.
+            const files = [
+              '.github/scripts/lib/heavy-turn.mjs',
+              '.github/scripts/lib/workflow-run-pulls.mjs',
+              '.github/scripts/review-signal-decision.cjs',
+            ];
+            const branch = process.env.DEFAULT_BRANCH;
+            for (const file of files) {
+              // With no ref, the API reads the default branch.
+              const {data} = await github.rest.repos.getContent({
+                ...context.repo,
+                path: file,
+                ...(branch ? {ref: branch} : {}),
+              });
+              if (data.type !== 'file' || data.encoding !== 'base64') {
+                throw new Error(`${file} is not a file on the default branch`);
+              }
+              const target = path.join(process.env.HELPER_DIR, file);
+              fs.mkdirSync(path.dirname(target), {recursive: true});
+              fs.writeFileSync(target, Buffer.from(data.content, 'base64'));
+            }
 
       - name: Start the heavy suites where review passed
         uses: actions/github-script@v9
         env:
-          HEAVY_MODULE: ${{ github.workspace }}/.heavy-turn/.github/scripts/lib/heavy-turn.mjs
+          HEAVY_MODULE: ${{ runner.temp }}/heavy-turn/.github/scripts/lib/heavy-turn.mjs
           ENG_OWNERS: ${{ vars.ENGOWNERS }}
+          DESIGN_OWNERS: ${{ vars.DESIGNOWNERS }}
           REVIEW_APP: ${{ vars.REVIEW_APP }}
         with:
           retries: 3
@@ -91,6 +119,20 @@ jobs:
             const {pathToFileURL} = await import('node:url');
             const turn = await import(pathToFileURL(process.env.HEAVY_MODULE).href);
             const intoMain = pull => pull.base?.ref === 'main';
+            // A fork's run reads the checked-in rosters on the base branch, as
+            // heavy-ci and the per-author caps do in that run, so all three
+            // count the same owners.
+            const reviewers = async pull => {
+              const fork = turn.isForkPull(pull, context.repo.owner, context.repo.repo);
+              const roster = path => turn.baseRoster({github, ...context.repo, ref: pull.base.ref, path});
+              const engOwners = fork ? await roster('.github/ENGOWNERS') : process.env.ENG_OWNERS;
+              const designOwners = fork ? await roster('.github/DESIGNOWNERS') : process.env.DESIGN_OWNERS;
+              return {
+                engOwners: turn.ownerHandles(engOwners),
+                designOwners: turn.ownerHandles(designOwners),
+                reviewApp: process.env.REVIEW_APP,
+              };
+            };
             const start = async pull => {
               try {
                 core.info(
@@ -98,8 +140,7 @@ jobs:
                     github,
                     ...context.repo,
                     pull,
-                    engOwners: turn.ownerHandles(process.env.ENG_OWNERS),
-                    reviewApp: process.env.REVIEW_APP,
+                    ...(await reviewers(pull)),
                   }),
                 );
               } catch (error) {
@@ -116,23 +157,26 @@ jobs:
                 ? (await turn.pullsForRun({github, ...context.repo, run: context.payload.workflow_run}))[0]
                 : undefined);
             if (event === 'schedule' || event === 'workflow_dispatch' || number == null) {
-              // Every recent run that failed: a deferred run fails its required
-              // checks, and so does one re-run with "Re-run failed jobs", which
-              // keeps the deferral. Each page holds at most 100 runs.
+              // Every recent run that ended: a deferred run succeeds under its
+              // waiting check names, and one from before that change, or one
+              // re-run with "Re-run failed jobs", failed. startHeavy reads each
+              // run's jobs for the deferral. Each page holds at most 100 runs.
               const since = new Date(Date.now() - 6 * 60 * 60_000).toISOString();
               const failed = [];
-              for (let page = 1; page <= 10; page += 1) {
-                const {data} = await github.rest.actions.listWorkflowRuns({
-                  ...context.repo,
-                  workflow_id: turn.CI_WORKFLOW,
-                  event: 'pull_request',
-                  status: 'failure',
-                  created: `>=${since}`,
-                  per_page: 100,
-                  page,
-                });
-                failed.push(...data.workflow_runs);
-                if (data.workflow_runs.length < 100) break;
+              for (const status of ['success', 'failure']) {
+                for (let page = 1; page <= 10; page += 1) {
+                  const {data} = await github.rest.actions.listWorkflowRuns({
+                    ...context.repo,
+                    workflow_id: turn.CI_WORKFLOW,
+                    event: 'pull_request',
+                    status,
+                    created: `>=${since}`,
+                    per_page: 100,
+                    page,
+                  });
+                  failed.push(...data.workflow_runs);
+                  if (data.workflow_runs.length < 100) break;
+                }
               }
               const numbers = new Set();
               // One failed lookup skips only its own run or pull request.
@@ -159,13 +203,27 @@ jobs:
               return;
             }
             // After a review or a comment the review gate settles a moment
-            // later (review-signal.yml): wait for it, up to five minutes.
+            // later (review-signal.yml): wait for it, up to five minutes. An
+            // owner's approval passes at once, whatever the spec gate says, so
+            // it does not wait.
             const afterReview =
               event === 'pull_request_review' ||
               event === 'issue_comment' ||
               context.payload.workflow_run?.name === 'Review signal';
             if (afterReview) {
-              for (let look = 0; look < 10; look += 1) {
+              let ownerApproved = false;
+              try {
+                await turn.heavyReviewPasses({
+                  github,
+                  ...context.repo,
+                  pull,
+                  ...(await reviewers(pull)),
+                  onOwnerApproval: () => (ownerApproved = true),
+                });
+              } catch (error) {
+                core.warning(`#${pull.number}: could not read its reviews (${error.message}); waiting for the review gate.`);
+              }
+              for (let look = 0; !ownerApproved && look < 10; look += 1) {
                 const status = await turn.reviewStatus({github, ...context.repo, sha: pull.head.sha});
                 if (status?.state === 'success') break;
                 await new Promise(resolve => setTimeout(resolve, 30_000));

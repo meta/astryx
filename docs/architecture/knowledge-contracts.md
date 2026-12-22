@@ -450,11 +450,8 @@ Every record is either:
   cited claim, such as `AST-108 FR4`. A claim-scoped reference in the file's
   own component, module, or theme record keeps it, in the reference field for
   the cited record's kind, such as `system_specs: [spec:AST-108/FR4]` in the
-  `Spinner` record for `Spinner.tsx`. `pnpm check:knowledge` resolves only a
-  `/DEC-N` claim in a theme or module record's `references`, so a claim
-  citation in a theme or module file, such as `AST-079 FR2` in
-  `butterTheme.ts`, stays until that check resolves any claim suffix. Until a
-  record holds one of these links, the citation stays. Comments follow the
+  `Spinner` record for `Spinner.tsx`. Until a record holds one of these
+  links, the citation stays. Comments follow the
   ASD-STE100 Simplified Technical English style: at most 20 words in an
   instruction and 25 in a description,
   one topic per sentence, active voice, present tense, simple words with one
@@ -1044,8 +1041,9 @@ this flow passes the historical review benchmark and is enforced on pull request
   creation of its first check suite. GitHub can re-bind an older review to a
   new head. An unreadable push time counts no review. The direct reconciler clears only a current-head
   gate already owned by `review-signal`; an effective ENGOWNER
-  `CHANGES_REQUESTED` or `DISMISSED` state first restores the hard status gate to
-  pending, then restores its advisory label. A failed status write performs no
+  `CHANGES_REQUESTED` state first fails the hard status gate, and a `DISMISSED`
+  state first restores it to pending (`spec:AST-030` FR15); then it restores its
+  advisory label. A failed status write performs no
   preceding label mutation.
   Approval, withdrawal, and dismissal all recheck the head immediately before
   mutation, and an ungated head never acquires a gate from review state alone.
@@ -1252,6 +1250,11 @@ commit makes it pending again. An effective ENGOWNER request for changes on the
 exact head keeps the gate pending over an app approval, and an ENGOWNER approval
 still clears the gate for every author.
 
+Amended by `spec:AST-030` DEC-35: a request for changes at the exact head, from
+an engineering owner or from the review app where its verdict counts, fails the
+gate instead of keeping it pending; a dismissal or a new commit still makes it
+pending.
+
 Authors without write permission, including read-only members and fork
 contributors, keep ENGOWNER approval as the only way to clear the gate. The
 permission comes from the repository's collaborator permission at evaluation
@@ -1351,7 +1354,8 @@ supplies it.
 - **One review gate.** `review-required` carries both the code review and the
   spec approval. Code review leads while it is missing; once it is satisfied, a
   missing spec approval shows on the same status; success needs both. A missing
-  approval is `pending`, never a failure. The status names who can approve:
+  approval is `pending`, never a failure; a request for changes on the code
+  review fails it (`spec:AST-030` FR15). The status names who can approve:
 
   | Spec groups still missing                | `review-required` text                                                                    |
   | ---------------------------------------- | ----------------------------------------------------------------------------------------- |
@@ -1538,6 +1542,12 @@ FR20); a maintainer-admitted fork keeps FR20's route, which starts the suites
 only and clears no gate. A React Native-only pull request (`spec:AST-030`
 FR33) defers nothing, so its React Native jobs run on every push that may run
 CI, whoever the author is; only its merge waits for the review gate.
+
+Amended by `spec:AST-030` DEC-34: every push runs the heavy suites whatever
+the review state, so no approval, the review app's included, starts them,
+except the owner route `spec:AST-030` FR20 states (an engineering or design
+owner's approval of a head lifts the per-author limits and starts a held run
+again in full, within FR20's limits); the review gate decides only whether the pull request may merge.
 
 A current record that any of these pull requests changes still takes an
 engineering owner's `/approve-spec` at the head (DEC-14). The pull request that

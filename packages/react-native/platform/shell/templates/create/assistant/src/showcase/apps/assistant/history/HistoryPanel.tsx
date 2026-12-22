@@ -29,7 +29,7 @@ import {
   Text,
   useAstryx,
 } from '@astryxdesign/react-native';
-import {SearchInput} from '../../../../sdk-transition/root';
+import {SearchInput} from '@astryxdesign/react-native';
 import {formatMessage} from '@astryxdesign/react-native/i18n';
 import {SurroundingText} from '@astryxdesign/react-native';
 import type {IconName} from '@astryxdesign/react-native';

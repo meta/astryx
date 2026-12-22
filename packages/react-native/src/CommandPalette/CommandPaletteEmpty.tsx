@@ -21,6 +21,7 @@ import {useCommandPaletteEmptyStyles} from './CommandPaletteEmpty.styles';
 import {useCommandPalette} from './internal/context';
 import {SlotContent, wordsOf} from './internal/slotContent';
 import {useInspectable} from '../platform/inspect/InspectProvider';
+import {screenReaderElementProps} from '../internal/screenReaderElement';
 
 export type CommandPaletteEmptyProps = CommandPaletteEmptyCoreProps &
   RNBaseProps;
@@ -46,7 +47,7 @@ export function CommandPaletteEmpty({
       accessibilityLiveRegion="polite"
       {...(words !== undefined
         ? {
-            accessible: true,
+            ...screenReaderElementProps(),
             accessibilityRole: 'text' as const,
             accessibilityLabel: words,
           }

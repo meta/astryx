@@ -28,13 +28,14 @@ export const PUBLISHED_THEMES = [
 /**
  * Hand-written themes of this library (React Native divergences from core, upstream-gaps G48), listed after the
  * published themes. Each lives in `src/themes/<name>/<name>Theme.ts` (its token tables) with
- * `<name>Theme.doc.mjs` (its label and one-line description, the role a published theme's ThemeDoc plays). The generator
+ * `<name>Theme.words.mjs` (its label and one-line description, the role a published theme's ThemeDoc plays; not a
+ * `.doc.mjs`, which the Astryx CLI would read as a component's doc under the package's components root). The generator
  * imports the definition and copies `platforms` into the list entry; it derives no tokens for it.
  */
 export const LOCAL_THEMES = [{name: 'iosDefault', platforms: ['ios']}];
 
 export const localThemeModule = name => `../../themes/${name}/${name}Theme`;
-export const localThemeDocPath = name => `src/themes/${name}/${name}Theme.doc.mjs`;
+export const localThemeDocPath = name => `src/themes/${name}/${name}Theme.words.mjs`;
 
 /**
  * Core's token defaults with no theme applied: the base layer `useAstryx()` reads with no provider and the parity

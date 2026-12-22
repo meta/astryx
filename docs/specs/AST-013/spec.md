@@ -42,6 +42,14 @@ affects_consumer_docs:
 }
 ```
 
+<!-- path-applicability:v1 -->
+
+```json
+{
+  "paths": ["packages/core/src/motion/presentation.ts"]
+}
+```
+
 ## Intent
 
 Give stable Astryx web components one owner for browser support, native-feature

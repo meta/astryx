@@ -524,8 +524,13 @@ export function NativeWebView(
   const handedOn = React.useContext(HandedOnContext);
   // The check runs before the absent check, so an unknown prop reports where the view draws its fallback too. WebView
   // checks the session it renders this view with; this view skips that one value.
-  reportUnknownProps('NativeWebView', props);
-  if (!isHandedOn(handedOn, 'NativeWebView session', props.session)) {
+  if (__DEV__) {
+    reportUnknownProps('NativeWebView', props);
+  }
+  if (
+    __DEV__ &&
+    !isHandedOn(handedOn, 'NativeWebView session', props.session)
+  ) {
     reportUnknownProps('NativeWebView session', props.session);
   }
   const Component = ready;

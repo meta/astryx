@@ -8,7 +8,8 @@
  * blockSize and marginInlineEnd), so the 28 dp dismiss button (its touch area padded by hitSlop) centres on the first
  * line without growing the card. Region (in a LayerProvider): at the edge its `toast.position` names (core default bottomEnd), `space.s4`
  * from the safe area's edges plus the config's inset, toasts `space.s2` apart, newest nearest the edge; at most six
- * `space.s12` steps wide, aligned to the inline start or end. Core: auto-hide after 5000 ms (contract default).
+ * `space.s12` steps wide (the provider's full width between the gutters when the text size makes the body's minimum
+ * width and the card's padding wider than that), aligned to the inline start or end. Core: auto-hide after 5000 ms (contract default).
  * Swipe (core useToastGesture, dp and dp/ms): 8 dp before a drag is promoted; vertical needs 1.2× more vertical than
  * horizontal travel toward the region's edge; a horizontal drag either way (this library's, as Material snackbars do);
  * dismissal past 0.4 of the card's size along that axis (at least 48 dp) or a flick of 48 dp at 1.2 dp/ms; while
@@ -63,7 +64,7 @@ export const useToastStyles = createStyles(a => {
       error: {backgroundColor: color.backgroundErrorInverted},
       /** The token fill a material info card starts from (capabilities MaterialBackdrop lowers its alpha or replaces it). */
       materialFill: {backgroundColor: color.backgroundPopover},
-      /** The words fill the row from a zero basis, and keep at least a short phrase's width before the end content wraps. */
+      /** The words fill the row from a zero basis, and keep at least a short phrase's width before the end content wraps (in a region, at most the card's inner width: ToastBody). */
       body: {
         flexGrow: 1,
         flexShrink: 1,

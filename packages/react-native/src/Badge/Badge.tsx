@@ -23,6 +23,7 @@ import type {AstryxSharedBaseProps, RNBaseProps} from '../contract/base';
 import type {IconName} from '../icons/registry';
 import {Icon} from '../Icon/Icon';
 import {composeLabel} from '../internal/a11y';
+import {screenReaderElementProps} from '../internal/screenReaderElement';
 import {baseTargetProps} from '../internal/base';
 import {useContentAlignSelf} from '../Stack/internal/selfAlign';
 import {useItemLineMark} from '../internal/itemLineMark';
@@ -124,7 +125,7 @@ function LabelBadge({
   const baseProps = baseTargetProps(base);
   return (
     <View
-      accessible
+      {...screenReaderElementProps()}
       accessibilityRole="text"
       accessibilityLabel={
         accessibilityLabel !== undefined && accessibilityLabel !== ''

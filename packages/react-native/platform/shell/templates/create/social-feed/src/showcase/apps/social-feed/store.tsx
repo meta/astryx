@@ -47,9 +47,11 @@ export interface SocialState {
   readonly savedListings: Readonly<Record<string, boolean>>;
   readonly hiddenListings: Readonly<Record<string, boolean>>;
   readonly requests: Readonly<Record<string, 'confirmed' | 'deleted'>>;
+  /** The post being shared, its phase, and whether the composer it came from has closed (its content unmounted). */
   readonly posting: {
     readonly postId: string;
     readonly phase: PostingPhase;
+    readonly isComposerClosed?: boolean;
   } | null;
   readonly nextId: number;
 }
@@ -76,6 +78,7 @@ export type SocialAction =
   | {type: 'answerRequest'; id: string; answer: 'confirmed' | 'deleted'}
   | {type: 'publish'; text: string; audience: Audience; photoSeed?: number}
   | {type: 'posted'}
+  | {type: 'composerClosed'}
   | {type: 'clearPosting'};
 
 export function initialSocialState(): SocialState {
@@ -248,13 +251,17 @@ export function socialReducer(
         ...state,
         feed: [post, ...state.feed],
         myPosts: [post, ...state.myPosts],
-        posting: {postId: id, phase: 'posting'},
+        posting: {postId: id, phase: 'posting', isComposerClosed: false},
         nextId: state.nextId + 1,
       };
     }
     case 'posted':
       return state.posting
         ? {...state, posting: {...state.posting, phase: 'posted'}}
+        : state;
+    case 'composerClosed':
+      return state.posting && !state.posting.isComposerClosed
+        ? {...state, posting: {...state.posting, isComposerClosed: true}}
         : state;
     case 'clearPosting':
       return state.posting ? {...state, posting: null} : state;

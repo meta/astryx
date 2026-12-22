@@ -15,7 +15,7 @@ import type {CategoryId, Video} from '../data';
 import {useVideoStore} from '../store';
 import {STRINGS} from '../strings';
 import {VideoCard} from '../components/VideoCard';
-import {useSafeAreaInsets, useScreenScrollProps} from '../../../../nav';
+import {useScreenContentStyle, useScreenScrollProps} from '../../../../nav';
 
 const useHomeStyles = createStyles(a => ({
   root: {flex: 1, backgroundColor: a.tokens.color.backgroundBody},
@@ -29,7 +29,6 @@ const useHomeStyles = createStyles(a => ({
 export function HomeScreen(): React.JSX.Element {
   const a = useAstryx();
   const s = useHomeStyles();
-  const insets = useSafeAreaInsets();
   const {clearance} = useMiniClearance();
   const {state} = useVideoStore();
   const [category, setCategory] = useState<CategoryId>('all');
@@ -54,6 +53,15 @@ export function HomeScreen(): React.JSX.Element {
     () => videosIn(category).filter(item => !state.hidden[item.id]),
     [category, state.hidden],
   );
+  // The screen's content padding (as the Channel page): on Android it seats the chips below the drawn top app bar (spacing
+  // audit G4: without it the chips and the first card's top sat behind the bar). The end already clears the bottom safe
+  // area once (Android: the screen's padding pads the navigation bar; iOS: the automatic adjustment insets it), and src/nav
+  // keeps it clear of the floating tools button (at least its room, never added on top), so ours is only the docked mini
+  // player's room and the gap there.
+  const bottom = clearance + a.tokens.space.s4;
+  const contentStyle = useScreenContentStyle(
+    useMemo(() => ({paddingBottom: bottom}), [bottom]),
+  );
 
   return (
     <View style={s.root} testID="video-home">
@@ -65,9 +73,7 @@ export function HomeScreen(): React.JSX.Element {
         contentInsetAdjustmentBehavior="automatic"
         data={items}
         keyExtractor={item => item.id}
-        contentContainerStyle={{
-          paddingBottom: insets.bottom + clearance + a.tokens.space.s4,
-        }}
+        contentContainerStyle={contentStyle}
         ListHeaderComponent={
           <View style={s.chips}>
             <TokenGroup

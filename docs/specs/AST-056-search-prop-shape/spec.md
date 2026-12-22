@@ -20,6 +20,17 @@ review_triggers: [public-api, accessibility, compatibility]
 
 # Search state vocabulary system spec
 
+<!-- path-applicability:v1 -->
+
+```json
+{
+  "paths": [
+    "packages/core/src/hooks/useAnnounceRenderedText.ts",
+    "packages/core/src/Chat/ChatComposerInput.tsx"
+  ]
+}
+```
+
 <!-- review-applicability:v1 -->
 
 ```json

@@ -45,14 +45,12 @@ export const useVisuallyHiddenStyles = createStyles(a => {
         borderColor: a.border(),
         backgroundColor: color.backgroundCard,
       },
-      itemText: {color: color.textPrimary},
       row: {
         flexDirection: 'row',
         alignItems: 'center',
         gap: space.s1,
         paddingVertical: space.s2,
       },
-      supporting: {color: color.textSecondary},
     },
   };
 });

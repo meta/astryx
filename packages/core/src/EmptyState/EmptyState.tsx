@@ -129,7 +129,7 @@ export interface EmptyStateProps extends BaseProps<HTMLDivElement> {
  *
  * Not a live region. Its title and description are announced once when they
  * appear or change after the page loaded, never when the page first renders
- * with them (`spec:AST-086` FR2).
+ * with them.
  * Styles use Astryx theme tokens via StyleX. Wrap your app in <Theme> to apply a theme.
  *
  * @example

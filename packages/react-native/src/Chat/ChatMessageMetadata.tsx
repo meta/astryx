@@ -31,6 +31,7 @@ import {isRenderable, useChatMessage} from './internal/context';
 import {SlotText} from './internal/slotText';
 import {deliveryWord} from './internal/status';
 import {useInspectable} from '../platform/inspect/InspectProvider';
+import {screenReaderElementProps} from '../internal/screenReaderElement';
 
 export type ChatMessageMetadataProps = ChatMessageMetadataCoreProps &
   RNBaseProps;
@@ -72,7 +73,7 @@ export function ChatMessageMetadata({
     items.push(
       <View
         key="status"
-        accessible
+        {...screenReaderElementProps()}
         accessibilityRole="text"
         accessibilityLabel={word}
         style={s.statusRow}>
