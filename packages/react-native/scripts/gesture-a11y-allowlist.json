@@ -1,0 +1,45 @@
+{
+  "$comment": "Exceptions to check:gesture-a11y (scripts/check-gesture-a11y.mjs): files that register a gesture and declare no alternative, each with the one-sentence reason a reviewer accepted. Paths are relative to packages/react-native; an entry whose file registers no gesture any more fails the check.",
+  "entries": [
+    {
+      "path": "platform/ios/AstryxGestureOwnerView.mm",
+      "reason": "The gesture owner view only arbitrates which owner takes a drag; it offers no affordance of its own, and each owning component declares its alternative."
+    },
+    {
+      "path": "platform/android/src/main/java/org/astryx/platform/gestures/AstryxGestureOwnerView.kt",
+      "reason": "The Android gesture owner view only arbitrates which owner takes a drag in dispatchTouchEvent; it offers no affordance of its own, and each owning component declares its alternative."
+    },
+    {
+      "path": "platform/android/src/navigation/java/org/astryx/platform/navigation/stack/AstryxStackScreenView.kt",
+      "reason": "The stack screen's dispatchTouchEvent only notes when a finger is down, so a large title part-way collapsed snaps after the content stops, and passes every event on unchanged; it adds no gesture."
+    },
+    {
+      "path": "platform/ios/AstryxGestureRootView.mm",
+      "reason": "The gesture root only routes touches between the navigator and the owners below it; it offers no affordance of its own."
+    },
+    {
+      "path": "platform/ios/AstryxScrollEdgeRelease.mm",
+      "reason": "The scroll-edge release only hands a drag from a scroll view at its edge to the owner behind it; it offers no affordance of its own."
+    },
+    {
+      "path": "platform/ios/AstryxTouchShieldView.mm",
+      "reason": "The touch shield only blocks touches under a presentation; it offers no affordance of its own."
+    },
+    {
+      "path": "platform/android/src/main/java/org/astryx/platform/gestures/AstryxTouchShieldView.kt",
+      "reason": "The Android touch shield only blocks touches under a presentation in dispatchTouchEvent; it offers no affordance of its own."
+    },
+    {
+      "path": "platform/ios/navigation/AstryxBackSwipeGate.mm",
+      "reason": "The back-swipe gate only decides whether the system's pop gesture may start; the pop itself has the back button and accessibilityPerformEscape as its alternatives."
+    },
+    {
+      "path": "platform/android/src/main/java/org/astryx/platform/vector/AstryxVectorView.kt",
+      "reason": "The vector view's onTouchEvent answers false so touches pass through it; it registers no gesture of its own."
+    },
+    {
+      "path": "platform/android/src/pdf/java/org/astryx/platform/pdf/AstryxPdfView.kt",
+      "reason": "The pinch and double tap only magnify the page: no content or function is reachable by the zoom alone, the pages stay the same accessibility nodes at any scale, resetZoom is the imperative handle, and the system's magnification serves a reader who needs it."
+    }
+  ]
+}

@@ -101,8 +101,12 @@ function holdUntilNextFrame(surface: HTMLElement): () => void {
     }
   });
   // On the layer the entrance hold and the grow's hold use, so the open adds
-  // no second shield to the top layer.
-  return holdInput(holdLayerOf(surface), {until: nextFrame, scope: 'viewport'});
+  // no second shield to the top layer. The entrance plays on the surface.
+  return holdInput(holdLayerOf(surface), {
+    until: nextFrame,
+    scope: 'viewport',
+    entrance: surface,
+  });
 }
 
 export function usePopoverSurfaceMotion({

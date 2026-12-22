@@ -19,7 +19,7 @@ import * as path from 'node:path';
 import {parseIconDefinition} from '../../authoring/doctypes/icon-definition/parse.mjs';
 import {CLI_ROOT} from '../fs/paths.mjs';
 import {listDirEntries} from '../fs/listing-cache.mjs';
-import {readStaticDescriptorValue} from './theme-discovery.mjs';
+import {readStaticDescriptorValue} from './static-descriptor.mjs';
 import {compareText} from '../text/compare-text.mjs';
 import {ReplacementAliases} from './replacement-aliases.mjs';
 

@@ -18,6 +18,14 @@ affects_consumer_docs: [Typeahead, Tokenizer, BaseTypeahead]
 
 # Incremental search results system spec
 
+<!-- path-applicability:v1 -->
+
+```json
+{
+  "paths": ["packages/core/src/Typeahead/types.ts"]
+}
+```
+
 ## Intent
 
 A person typing into a typeahead sees matches for what they typed right away,
