@@ -71,10 +71,7 @@ import type {
   CommentUser,
 } from './types';
 import {NO_REPLIES} from './useCommentThread';
-import {
-  TypingAnnouncedByOwnerContext,
-  typingLabel,
-} from '../Chat/ChatTypingIndicator';
+import {TypingAnnouncedByOwnerContext, typingLabel} from '../Chat/typingLabel';
 import {useStatusAnnouncement} from '../useStatusAnnouncement';
 
 export type ThreadDivider = 'top' | 'bottom';

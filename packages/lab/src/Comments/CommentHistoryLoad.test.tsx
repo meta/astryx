@@ -5,7 +5,8 @@
  * @input A CommentList with edited comments and `loadVersions`, with the
  *   history dialog's module counted as it loads
  * @output Tests that the list loads none of the history dialog's code until a
- *   history opens, and that the first open loads it once and shows it
+ *   history opens, that the first open loads it once and shows it, and that
+ *   a thread loads none of the typing indicator's code
  * @position Unit test of `spec:AST-145` FR7 for edit history
  */
 
@@ -13,10 +14,15 @@ import type {ReactNode} from 'react';
 import {act, cleanup, fireEvent, render, screen} from '@testing-library/react';
 import {afterEach, beforeAll, describe, expect, it, vi} from 'vitest';
 
-const loads = vi.hoisted(() => ({count: 0}));
+const loads = vi.hoisted(() => ({count: 0, typing: 0}));
 
 vi.mock('./CommentHistoryDialog', async importOriginal => {
   loads.count += 1;
+  return importOriginal();
+});
+
+vi.mock('../Chat/ChatTypingIndicator', async importOriginal => {
+  loads.typing += 1;
   return importOriginal();
 });
 
@@ -78,5 +84,19 @@ describe('edit history loading (AST-145 FR7)', () => {
     await screen.findByRole('dialog');
     expect(loads.count).toBe(1);
     expect(document.body.textContent).toContain('Previous wording');
+  });
+});
+
+describe('typing indicator loading (AST-145 FR7)', () => {
+  it('loads none of the typing indicator for a list with typing people', () => {
+    render(
+      <Sized>
+        <CommentList
+          comments={[{...COMMENTS[0], typingUsers: [{id: 'm', name: 'Maya'}]}]}
+          currentUser={VIEWER}
+        />
+      </Sized>,
+    );
+    expect(loads.typing).toBe(0);
   });
 });

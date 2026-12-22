@@ -5,9 +5,7 @@
 /**
  * @file ChatTypingIndicator.tsx
  * @input Uses React, i18n (useTranslator/useLocale), StyleX (keyframes), theme tokens
- * @output Exports ChatTypingIndicator component and ChatTypingIndicatorProps,
- *   and, for the parts that announce typing themselves, typingLabel and
- *   TypingAnnouncedByOwnerContext
+ * @output Exports ChatTypingIndicator component and ChatTypingIndicatorProps
  * @position Animated "X is typing…" hint above a chat composer
  *
  * Three staggered bouncing dots (stylex.keyframes, reduced-motion safe)
@@ -38,8 +36,7 @@ import {mergeProps, mergeRefs} from '@astryxdesign/core/utils';
 import {useAnnounce} from '@astryxdesign/core/hooks';
 import {themeProps} from '@astryxdesign/core/utils';
 import {useLocale, useTranslator} from '@astryxdesign/core/i18n';
-import type {TranslatorFn} from '@astryxdesign/core/i18n';
-import {createSharedContext} from '@astryxdesign/core/internal/shared-context';
+import {TypingAnnouncedByOwnerContext, typingLabel} from './typingLabel';
 
 export interface ChatTypingIndicatorProps extends BaseProps<HTMLDivElement> {
   /** Ref forwarded to the root element */
@@ -107,55 +104,12 @@ const styles = stylex.create({
 });
 
 /**
- * Builds the status sentence for the people currently typing.
- *
- * Every phrase comes from the translation catalog, and the names themselves are
- * joined by `Intl.ListFormat` for the active locale rather than an English
- * "and". Three or more people collapse to the first name plus a translated
- * overflow phrase, which is then joined the same way — so the conjunction, the
- * separator, and their order all follow the locale instead of this file.
- */
-export function typingLabel(
-  names: string[] | undefined,
-  t: TranslatorFn,
-  listFormat: Intl.ListFormat,
-): string | null {
-  if (names == null || names.length === 0) {
-    return null;
-  }
-  if (names.length === 1) {
-    return t('@astryx.chatTypingIndicator.one', {name: names[0]});
-  }
-  const parts =
-    names.length === 2
-      ? [names[0], names[1]]
-      : [
-          names[0],
-          t('@astryx.chatTypingIndicator.others', {count: names.length - 1}),
-        ];
-  return t('@astryx.chatTypingIndicator.many', {
-    names: listFormat.format(parts),
-  });
-}
-
-/**
  * An enclosing live container (a chat transcript's role="log", or any element
  * the page made live) already delivers content added inside it, so the
  * indicator must not announce the same words again (spec:AST-086 FR4).
  */
 const LIVE_CONTAINER_SELECTOR =
   '[role="log"], [role="status"], [role="alert"], [aria-live="polite"], [aria-live="assertive"]';
-
-/**
- * True inside a part that announces who is typing itself, such as a comment
- * thread, so the indicator placed in it does not say the same words again.
- * Internal: not exported from the package.
- */
-export const TypingAnnouncedByOwnerContext = createSharedContext<boolean>(
-  'LabTypingAnnouncedByOwnerContext',
-  1,
-  false,
-);
 
 // =============================================================================
 // Component
