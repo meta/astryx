@@ -4,6 +4,7 @@
 package org.astryx.platform.controls
 
 import org.astryx.platform.ComponentRevision
+import org.astryx.platform.ContractFeature
 import org.astryx.platform.AstryxPlatformRegistry
 import com.facebook.react.BaseReactPackage
 import com.facebook.react.bridge.ModuleSpec
@@ -29,6 +30,8 @@ internal class AstryxPlatformControlsPackage : BaseReactPackage() {
     AstryxPlatformRegistry.register(AstryxPlatformRegistry.Kind.COMPONENT_REVISION, ComponentRevision("AstryxZoomPager", 1))
     AstryxPlatformRegistry.register(AstryxPlatformRegistry.Kind.COMPONENT_REVISION, ComponentRevision("AstryxPanZoomView", 1))
     AstryxPlatformRegistry.register(AstryxPlatformRegistry.Kind.COMPONENT_REVISION, ComponentRevision("AstryxPinchScaleView", 1))
+    // Named contract features (platform/contracts/features.json): the drag-snap dismiss event's release velocity.
+    AstryxPlatformRegistry.register(AstryxPlatformRegistry.Kind.CONTRACT_FEATURE, ContractFeature("AstryxDragSnap", "dismiss-velocity"))
   }
 
   override fun getModule(name: String, reactContext: ReactApplicationContext): NativeModule? =

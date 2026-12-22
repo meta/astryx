@@ -30,6 +30,8 @@
   [AstryxPlatformRegistry.shared setRevision:(NSInteger)1 forComponent:@"AstryxNativeSlider"];
   [AstryxPlatformRegistry.shared setRevision:(NSInteger)1 forComponent:@"AstryxPasteControl"];
   [AstryxPlatformRegistry.shared setRevision:(NSInteger)1 forComponent:@"AstryxSegmentedControl"];
+  // Named contract features (platform/contracts/features.json): the drag-snap dismiss event's release velocity.
+  [AstryxPlatformRegistry.shared addFeature:@"dismiss-velocity" forContract:@"AstryxDragSnap"];
 }
 
 @end

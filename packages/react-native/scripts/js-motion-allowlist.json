@@ -28,10 +28,12 @@
     },
     {
       "path": "src/CommandPalette/CommandPalette.tsx",
+      "within": "responder",
+      "block": "the phone sheet's drawn swipe (PanResponder onPanResponderMove setting `drag`), attached only when no native drag-and-snap view is here (`NativeDrag !== null ? <NativeDrag …> : <View {...responder.panHandlers}>`)",
       "patterns": [
         "move-handler-state"
       ],
-      "reason": "The palette's swipe-to-dismiss sets an Animated.Value from the PanResponder each move; moving it to an Animated.event with the native driver is on the motion audit (a6015156), pending."
+      "reason": "Reachable only without the native drag-and-snap view (the platform layer turned off, a binary without the controls package): the sheet keeps its swipe there; with the view the swipe is the motion drag spec on the UI thread (internal/motion/drag)."
     },
     {
       "path": "src/DropdownMenu/internal/MenuViews.tsx",
@@ -78,10 +80,12 @@
     },
     {
       "path": "src/Toast/Toast.tsx",
+      "within": "responder",
+      "block": "the drawn swipe's responder handlers (onResponderMove setting swipeX / swipeY / swipeProgress), attached only when no native drag-and-snap view is here (`NativeDrag !== null ? null : responder`)",
       "patterns": [
         "move-handler-state"
       ],
-      "reason": "The toast's swipe-to-dismiss sets three Animated.Values from onResponderMove; moving them to an Animated.event with the native driver is on the motion audit, pending."
+      "reason": "Reachable only without the native drag-and-snap view (the platform layer turned off, a binary without the controls package): the card keeps its swipe there; with the view the swipe is the motion drag spec on the UI thread (internal/motion/drag)."
     },
     {
       "path": "src/TopNav/TopNav.tsx",

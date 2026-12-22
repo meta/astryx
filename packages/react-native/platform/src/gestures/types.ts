@@ -76,10 +76,15 @@ export interface DragSnapSnapEvent {
   readonly isChosen: boolean;
 }
 
-/** `onDismiss`: a release crossed a dismiss line on `axis`, toward the after end (1) or the before end (-1). */
+/**
+ * `onDismiss`: a release crossed a dismiss line on `axis`, toward the after end (1) or the before end (-1), at
+ * `velocity` (dp/ms along the axis, + down / + right): the component's exit continues at the finger's speed. 0 from a
+ * binary without the `dismiss-velocity` contract feature.
+ */
 export interface DragSnapDismissEvent {
   readonly axis: DragSnapLockedAxis;
   readonly direction: 1 | -1;
+  readonly velocity: number;
 }
 
 /**

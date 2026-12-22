@@ -134,6 +134,15 @@ internal class RestResend(private val frames: Int = REST_RESEND_FRAMES) {
  * (`contentOffset`, dp from the top) first, then moves the view with the rest.
  */
 /**
+ * What the view reports about a release (the iOS twin is AstryxDragRelease.h), pure so the JVM tests pin it: the dismiss
+ * event's `velocity` is the release velocity along the locked axis in dp/ms, signed like the axis (+ down / + right),
+ * from the tracker's dp/s; one it could not measure (not finite) is 0, so the component's exit starts from rest.
+ */
+internal object DragRelease {
+  fun dismissVelocity(dpPerSecond: Double): Double = if (dpPerSecond.isFinite()) dpPerSecond / 1000.0 else 0.0
+}
+
+/**
  * The settle's spring step (the critically damped spring from the release velocity, 1/240 s substeps), pure so the JVM
  * tests pin it. [dtSeconds] is the real time since the last frame, capped at [MAX_FRAME_S] (a stall longer than that —
  * a debugger, the process paused — lands the rest on the next frames instead of jumping). It was capped at 50 ms per
@@ -409,7 +418,7 @@ public class AstryxDragSnapView(private val reactContext: ThemedReactContext) : 
 
     override fun onDragSnap(index: Int, chosen: Boolean) = dispatch(SnapEvent(surfaceId(), id, index, chosen))
 
-    override fun onDragDismiss(axis: String, direction: Int) = dispatch(DismissEvent(surfaceId(), id, axis, direction))
+    override fun onDragDismiss(axis: String, direction: Int, velocity: Double) = dispatch(DismissEvent(surfaceId(), id, axis, direction, velocity))
 
     override fun onDragDismissAttempt() = dispatch(AttemptEvent(surfaceId(), id))
 
@@ -863,7 +872,8 @@ public class AstryxDragSnapView(private val reactContext: ThemedReactContext) : 
     if (dismiss != 0) {
       velocity = 0.0
       dispatchState("idle")
-      host.eventSink?.onDragDismiss(if (axis == 'x') "x" else "y", dismiss)
+      // The release velocity (dp/ms along the axis) rides along, so the component's exit continues at the finger's speed.
+      host.eventSink?.onDragDismiss(if (axis == 'x') "x" else "y", dismiss, DragRelease.dismissVelocity(vDpPerS))
       return
     }
     if (attempted) host.eventSink?.onDragDismissAttempt()
@@ -1161,7 +1171,7 @@ public class AstryxDragSnapView(private val reactContext: ThemedReactContext) : 
         }
   }
 
-  private class DismissEvent(surfaceId: Int, viewId: Int, private val axis: String, private val direction: Int) : Event<DismissEvent>(surfaceId, viewId) {
+  private class DismissEvent(surfaceId: Int, viewId: Int, private val axis: String, private val direction: Int, private val velocity: Double) : Event<DismissEvent>(surfaceId, viewId) {
     override fun getEventName(): String = "topDragDismiss"
 
     override fun canCoalesce(): Boolean = false
@@ -1170,6 +1180,7 @@ public class AstryxDragSnapView(private val reactContext: ThemedReactContext) : 
         Arguments.createMap().apply {
           putString("axis", axis)
           putInt("direction", direction)
+          putDouble("velocity", velocity)
         }
   }
 

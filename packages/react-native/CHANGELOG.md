@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **`DragSnapView`'s `onDismiss` carries the release `velocity`** (dp/ms along the locked axis, + down / + right), so
+  a component's exit can continue at the finger's speed: iOS and Android send it (named contract feature
+  `AstryxDragSnap.dismiss-velocity`; the contract stays at revision 1); a binary without it reads as 0. Toast's swipe on
+  the native view now leaves the way it was thrown at that speed (a spring from the release velocity on the theme's
+  `quick` spring, instead of a fixed-length slide from rest), and CommandPalette's phone sheet swipe runs on the native
+  view too: the handle strip follows the finger and settles back on the UI thread (it jumped back before), and a
+  dismissal carries the panel down at the finger's speed while the palette closes. Without the native view (the platform
+  layer turned off) both keep their drawn swipe unchanged. No app change is needed.
 - **`check:motion-render`**: motion values stay out of render. `check:source` now refuses, in library and platform
   components: an animated value read (`__getValue()`, `_value`) or any `addListener(` in render: a component or hook
   body (a Capitalized function, a `use…` hook, a class's `render()`, an unnamed default export), or a callback that

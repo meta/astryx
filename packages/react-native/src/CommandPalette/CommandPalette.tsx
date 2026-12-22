@@ -40,6 +40,20 @@ import {
   type SearchResult,
 } from '../internal/searchSource';
 import {isAndroid} from '../platform/constants';
+import {useNativeDragSnap} from '../platform/gestures/dragSnap';
+import type {DragSnapDismissEvent} from '../../platform/src/index';
+import {
+  add,
+  animate,
+  interpolate,
+  motionFromAnimated,
+  useDerivedMotion,
+  useMotionDrag,
+  useMotionStyle,
+  useMotionTransitions,
+  useMotionValue,
+  type MotionDragSpec,
+} from '../internal/motion/motion';
 import {useWindowInsetsSnapshot} from '../platform/insets';
 import {useScreenReaderEnabled} from '../platform/useSystemSettings';
 import {
@@ -368,6 +382,9 @@ interface PaletteSheetProps {
   readonly children: React.ReactNode;
 }
 
+/** One native step (no motion): resets the drag's value. */
+const JUMP = {type: 'jump'} as const;
+
 /** The phone form: B09 BottomSheet's panel in B09's Modal host, sliding with B09's presence motion, lifted above the keyboard. */
 function PaletteSheet({
   isOpen,
@@ -387,11 +404,63 @@ function PaletteSheet({
   const {presented, progress, reduced} = usePresence(isOpen && !isHidden);
   const drag = useAnimatedValue(0);
   const panelHeight = React.useRef(0);
+  const [measuredHeight, setMeasuredHeight] = React.useState(0);
   const latestClose = React.useRef(close);
   latestClose.current = close;
   // Swipe down on the handle strip (B09 BottomSheet's gesture): far or fast enough closes, else the panel settles back.
   // a11y-alternative: the Close button (drawn while a screen reader runs), the escape gesture (ModalHost onEscape) and
   // Android back run the same `close`.
+  // With the platform's drag-and-snap view the strip is that view (a motion drag spec, internal/motion/drag): it follows
+  // the finger and settles back on the UI thread and writes `dragY` natively; a release past the line (or a flick) closes,
+  // and the panel keeps going at the finger's speed. Without the view (the platform layer turned off, a binary without the
+  // controls package) the responder below drags the panel instead.
+  const NativeDrag = useNativeDragSnap();
+  const transitions = useMotionTransitions();
+  const dragY = useMotionValue(0);
+  const dragSpec = React.useMemo<MotionDragSpec>(
+    () => ({
+      axis: 'y',
+      claim: COMMAND_PALETTE_SWIPE.claim,
+      detents: [0],
+      rest: 0,
+      y: {
+        before: 'held',
+        after: 'free',
+        dismissAfter: measuredHeight * COMMAND_PALETTE_SWIPE.dismissFraction,
+      },
+      dismissFlick: {
+        velocity: COMMAND_PALETTE_SWIPE.dismissVelocity,
+        minTravel: 0,
+      },
+      isEnabled: isOpen && !isHidden,
+      settle: transitions.spring('smooth', {overshootClamping: true}),
+    }),
+    [measuredHeight, isOpen, isHidden, transitions],
+  );
+  const onNativeDismiss = React.useCallback(
+    ({velocity}: DragSnapDismissEvent) => {
+      // The panel keeps going down from where it was let go at the finger's speed while the palette closes (under
+      // Reduce Motion it goes back in place and fades with the palette).
+      animate(
+        dragY,
+        transitions.reduced ? 0 : panelHeight.current,
+        transitions.spring('smooth', {velocity: velocity * 1000}),
+      );
+      latestClose.current();
+    },
+    [dragY, transitions],
+  );
+  // An opening starts with the panel in place, whatever the last drag left (a dismissal carried it down).
+  React.useLayoutEffect(() => {
+    if (isOpen) {
+      animate(dragY, 0, JUMP);
+    }
+  }, [isOpen, dragY]);
+  const nativeDrag = useMotionDrag(
+    dragSpec,
+    {y: dragY},
+    {onDismiss: onNativeDismiss},
+  );
   const responder = React.useMemo(
     () =>
       PanResponder.create({
@@ -491,24 +560,68 @@ function PaletteSheet({
     opacity: reduced ? progress : 1,
     transform: [{translateY: Animated.add(enter, drag)}],
   };
+  // The native drag's panel motion: one style object across renders (the keyboard dock re-renders the panel while it
+  // moves), the presence's rise plus the drag.
+  const present = useDerivedMotion(
+    () => motionFromAnimated(progress),
+    [progress],
+  );
+  const nativeTranslate = useDerivedMotion(
+    () =>
+      reduced
+        ? add(dragY, 0)
+        : add(
+            interpolate(present, {
+              inputRange: [0, 1],
+              outputRange: [windowHeight, 0],
+            }),
+            dragY,
+          ),
+    [present, dragY, reduced, windowHeight],
+  );
+  const nativeMotion = useMotionStyle(
+    () => ({
+      opacity: reduced ? present : 1,
+      transform: [{translateY: nativeTranslate}],
+    }),
+    [present, nativeTranslate, reduced],
+  );
   const panel = (
     <Animated.View
       {...base}
       role="dialog"
       accessibilityLabel={label}
       accessibilityViewIsModal
-      onLayout={event =>
-        (panelHeight.current = event.nativeEvent.layout.height)
-      }
-      style={[s.panel.sheet, sizeStyle, isHidden ? null : motion, base.style]}>
-      <View
-        {...responder.panHandlers}
-        style={s.handle.strip}
-        accessible={false}
-        importantForAccessibility="no-hide-descendants"
-        {...(id !== undefined ? {testID: `${id}-handle`} : null)}>
-        <View style={s.handle.bar} />
-      </View>
+      onLayout={event => {
+        const next = event.nativeEvent.layout.height;
+        panelHeight.current = next;
+        setMeasuredHeight(previous => (previous === next ? previous : next));
+      }}
+      style={[
+        s.panel.sheet,
+        sizeStyle,
+        isHidden ? null : NativeDrag !== null ? nativeMotion : motion,
+        base.style,
+      ]}>
+      {NativeDrag !== null ? (
+        <NativeDrag
+          {...nativeDrag.viewProps}
+          style={s.handle.strip}
+          accessible={false}
+          importantForAccessibility="no-hide-descendants"
+          {...(id !== undefined ? {testID: `${id}-handle`} : null)}>
+          <View style={s.handle.bar} />
+        </NativeDrag>
+      ) : (
+        <View
+          {...responder.panHandlers}
+          style={s.handle.strip}
+          accessible={false}
+          importantForAccessibility="no-hide-descendants"
+          {...(id !== undefined ? {testID: `${id}-handle`} : null)}>
+          <View style={s.handle.bar} />
+        </View>
+      )}
       {showClose ? (
         <View style={s.close.row}>
           <IconButton

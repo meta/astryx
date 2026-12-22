@@ -8,7 +8,7 @@
 // - Children: the component's surface (it draws nothing). The view owns a position along one axis (pt: + down,
 //   + right) and emits it every frame for Animated's native driver (AstryxDragEmitFrame: the legacy event-dispatcher
 //   post unless the C++ Animated backend is on, as AstryxSwipeRow), so the surface moves with no frame crossing to
-//   JavaScript. JavaScript hears onDragStateChange, onDragSnap {index, chosen}, onDragDismiss, onDragDismissAttempt and
+//   JavaScript. JavaScript hears onDragStateChange, onDragSnap {index, chosen}, onDragDismiss {axis, direction, velocity}, onDragDismissAttempt and
 //   (r2) onDragThreshold {target, axis} when the release target changes during a drag (AstryxDragThreshold.h).
 // - Gesture: a UIPanGestureRecognizer that begins on UIKit's movement, on the view's axis (for `either`, sideways or
 //   vertical by `verticalIntent`; a vertical drag away from the only dismiss side is not taken). Its translation is
@@ -55,6 +55,7 @@
 
 #include <vector>
 
+#import "AstryxDragRelease.h"
 #import "AstryxDragThreshold.h"
 #import "AstryxDragTravel.h"
 #import "AstryxSpring.h"
@@ -1127,7 +1128,8 @@ typedef struct {
   if (dismiss != 0) {
     _velocity = 0;
     [self emitState:@"idle"];
-    if (emitter) emitter->onDragDismiss(AstryxDragSnapEventEmitter::OnDragDismiss{.axis = _axisX ? "x" : "y", .direction = (int)dismiss});
+    // The release velocity (pt/ms along the axis) rides along, so the component's exit continues at the finger's speed.
+    if (emitter) emitter->onDragDismiss(AstryxDragSnapEventEmitter::OnDragDismiss{.axis = _axisX ? "x" : "y", .direction = (int)dismiss, .velocity = AstryxDragDismissVelocity(vPtPerS)});
     return;
   }
   if (attempted && emitter) emitter->onDragDismissAttempt(AstryxDragSnapEventEmitter::OnDragDismissAttempt{});
