@@ -49,7 +49,8 @@ echo "$*" >> "$FAKE/calls.txt"
 jqexpr=; status=; prev=
 for a in "$@"; do [ "$prev" = --jq ] && jqexpr=$a; [ "$prev" = --status ] && status=$a; prev=$a; done
 case "$1 $2" in
-  "run list") jq -c --arg s "$status" '[.[] | select($s == "" or .conclusion == $s) | {databaseId}]' "$FAKE/runs.json" | jq -r "$jqexpr" ;;
+  "run list") [ -n "\${FAIL_LIST:-}" ] && { echo "HTTP 502" >&2; exit 1; }
+    jq -c --arg s "$status" '[.[] | select($s == "" or .conclusion == $s) | {databaseId}]' "$FAKE/runs.json" | jq -r "$jqexpr" ;;
   "run view") jq -c --argjson id "$3" '.[] | select(.databaseId == $id) | {jobs}' "$FAKE/runs.json" | jq -r "$jqexpr"
     [ -n "\${STRAY:-}" ] && touch stray.txt; true ;;
   "api --allow-escape-sequences") id=\${3%/logs}; cat "$FAKE/logs/\${id##*/}.log" ;;
@@ -63,7 +64,7 @@ afterEach(() => {
 });
 
 /** Runs the refresh step in a scratch clone of a tiny repository. */
-function refresh({runs, logs, record, stray = false}) {
+function refresh({runs, logs, record, stray = false, env = {}, branchRecord}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'a11y-record-refresh-'));
   dirs.push(dir);
   const repo = path.join(dir, 'repo');
@@ -101,6 +102,28 @@ export function openOrRefresh(gh, pr) {
   git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'base');
   git('remote', 'add', 'origin', path.join(dir, 'origin'));
   git('push', '--quiet', 'origin', 'main');
+  if (branchRecord) {
+    fs.writeFileSync(
+      path.join(repo, RECORD),
+      `${JSON.stringify(branchRecord, null, 2)}\n`,
+    );
+    git(
+      '-c',
+      'user.name=t',
+      '-c',
+      'user.email=t@t',
+      'commit',
+      '-qam',
+      'refresh',
+    );
+    git(
+      'push',
+      '--quiet',
+      'origin',
+      'HEAD:refs/heads/ci/a11y-durations-refresh',
+    );
+    git('reset', '--quiet', '--hard', 'HEAD^');
+  }
   const result = spawnSync('bash', ['-c', step.run], {
     cwd: repo,
     encoding: 'utf8',
@@ -110,6 +133,7 @@ export function openOrRefresh(gh, pr) {
       PATH: `${fake}:${process.env.PATH}`,
       FAKE: fake,
       STRAY: stray ? '1' : '',
+      ...env,
       RUNNER_TEMP: fake,
       GITHUB_SERVER_URL: 'https://github.com',
       GITHUB_REPOSITORY: 'meta/astryx',
@@ -269,6 +293,38 @@ describe(
       expect(result.stdout).toContain('changed more than the record');
       expect(remote('branch', '--list', 'ci/*')).toBe('');
       expect(pr).toBeNull();
+    });
+
+    it('keeps a refresh branch that already carries the record, so CI started on it stays', () => {
+      const recorded = {
+        ...record,
+        source: 'recorded contract leg logs',
+        seconds: {[A]: 7, [B]: 4},
+        tests: {[`${A} \u203a a`]: 7, [`${B} \u203a b`]: 4},
+      };
+      const {result, remote} = refresh({
+        runs: [passed],
+        logs,
+        record,
+        branchRecord: recorded,
+      });
+      expect(result.status, result.stderr).toBe(0);
+      expect(result.stdout).toContain('already carries this record');
+      expect(
+        remote('log', '--format=%s', 'ci/a11y-durations-refresh', '-1'),
+      ).toBe('refresh');
+    });
+
+    it('fails when the run list cannot be read, rather than calling it a quiet week', () => {
+      const {result, remote} = refresh({
+        runs: [passed],
+        logs,
+        record,
+        env: {FAIL_LIST: '1'},
+      });
+      expect(result.status).not.toBe(0);
+      expect(result.stdout).not.toContain('No passing release check');
+      expect(remote('branch', '--list', 'ci/*')).toBe('');
     });
   },
 );
