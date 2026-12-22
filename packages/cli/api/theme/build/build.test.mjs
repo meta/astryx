@@ -1195,7 +1195,7 @@ describe('themeBuild() — extends', () => {
     );
 
     expect(css).toContain('.astryx-switch {');
-    expect(css).toContain('--radius-element: 6px;');
+    expect(css).toContain('--radius-element: 0.375rem;');
   });
 
   it('preserves local-token enrollment when extending a built theme module', async () => {
@@ -1263,7 +1263,7 @@ describe('themeBuild() — extends', () => {
     await themeBuild('ext-plain.mjs', {}, {cwd: extDir});
 
     const css = fs.readFileSync(path.join(extDir, 'ext-plain.css'), 'utf8');
-    expect(css).toContain('--radius-element: 6px;');
+    expect(css).toContain('--radius-element: 0.375rem;');
     expect(css).toContain('.astryx-switch {');
   });
 
@@ -1320,7 +1320,7 @@ describe('themeBuild() — extends', () => {
     /** @param {string} dir */
     function expectBaseInherited(dir) {
       const css = fs.readFileSync(path.join(dir, 'styled-child.css'), 'utf8');
-      expect(css).toContain('--radius-element: 6px;');
+      expect(css).toContain('--radius-element: 0.375rem;');
       expect(css).toContain('.astryx-switch {');
       expect(css).toContain('--color-accent: #ff0000;');
       expect(Reflect.get(globalThis, STYLESHEET_RAN)).toBeUndefined();

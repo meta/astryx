@@ -25,6 +25,8 @@
  * - /packages/cli/assets/theme.template.ts (the annotated field reference)
  */
 
+import {pxToRem} from './expandTypeScale';
+
 // =============================================================================
 // Types
 // =============================================================================
@@ -71,14 +73,14 @@ export type RadiusScaleTokens = Record<string, string>;
  * ```
  * const tokens = expandRadiusScale({ base: 4, multiplier: 1 });
  * // tokens['--radius-none'] === '0px'
- * // tokens['--radius-inner'] === '4px'       (4 × 1 × 1)
- * // tokens['--radius-element'] === '8px'     (4 × 2 × 1)
- * // tokens['--radius-container'] === '12px'  (4 × 3 × 1)
- * // tokens['--radius-page'] === '28px'       (4 × 7 × 1)
+ * // tokens['--radius-inner'] === '0.25rem'      (4px × 1 × 1)
+ * // tokens['--radius-element'] === '0.5rem'     (4px × 2 × 1)
+ * // tokens['--radius-container'] === '0.75rem'  (4px × 3 × 1)
+ * // tokens['--radius-page'] === '1.75rem'       (4px × 7 × 1)
  * // tokens['--radius-full'] === '9999px'
  *
  * const sharp = expandRadiusScale({ base: 4, multiplier: 0 });
- * // All scalable tokens become '0px', none and full unchanged
+ * // All scalable tokens become '0rem', none and full unchanged
  * ```
  */
 export function expandRadiusScale(
@@ -87,10 +89,10 @@ export function expandRadiusScale(
   const {base, multiplier} = config;
   return {
     '--radius-none': '0px',
-    '--radius-inner': `${Math.round(base * 1 * multiplier)}px`,
-    '--radius-element': `${Math.round(base * 2 * multiplier)}px`,
-    '--radius-container': `${Math.round(base * 3 * multiplier)}px`,
-    '--radius-page': `${Math.round(base * 7 * multiplier)}px`,
+    '--radius-inner': pxToRem(Math.round(base * 1 * multiplier)),
+    '--radius-element': pxToRem(Math.round(base * 2 * multiplier)),
+    '--radius-container': pxToRem(Math.round(base * 3 * multiplier)),
+    '--radius-page': pxToRem(Math.round(base * 7 * multiplier)),
     '--radius-full': '9999px',
   };
 }

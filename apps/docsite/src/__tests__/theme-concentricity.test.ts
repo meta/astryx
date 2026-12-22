@@ -9,8 +9,6 @@ import {
   spacingToPx,
 } from '../app/playground/themeEditor/helpers';
 
-const px = (value: string): number => parseInt(value, 10);
-
 /**
  * Concentricity: two rounded rects nested with a gap between their edges look
  * concentric when `inner-radius = outer-radius - gap`. The theme editor nests
@@ -23,9 +21,9 @@ describe('theme editor presets — concentricity', () => {
     it(`${name} preset nests its radius rungs concentrically`, () => {
       const radii = expandRadiusScale({base: preset.radius, multiplier: 1});
       const gap = spacingToPx(buildSpacingScale(preset.spacing)['--spacing-1']);
-      const inner = px(radii['--radius-inner']);
-      const element = px(radii['--radius-element']);
-      const container = px(radii['--radius-container']);
+      const inner = spacingToPx(radii['--radius-inner']);
+      const element = spacingToPx(radii['--radius-element']);
+      const container = spacingToPx(radii['--radius-container']);
 
       // container ⊃ element
       expect(container - gap).toBe(element);

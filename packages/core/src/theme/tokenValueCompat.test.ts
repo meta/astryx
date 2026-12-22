@@ -143,7 +143,7 @@ describe('adaptation-authored token values are validated', () => {
     });
 
     const rule = theme.__adaptationRules?.[0];
-    expect(rule?.tokens?.['--size-element-md']).toBe('44px');
+    expect(rule?.tokens?.['--size-element-md']).toBe('2.75rem');
     expect(rule?.tokens?.['--color-border']).toBe('light-dark(#000, #fff)');
   });
 

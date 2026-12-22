@@ -358,7 +358,7 @@ describe('defineTheme', () => {
         '--radius-container': '16px',
       },
     });
-    expect(theme.tokens['--radius-container']).toBe('16px');
+    expect(theme.tokens['--radius-container']).toBe('1rem');
   });
 
   it('mixes tuples and strings', () => {
@@ -371,7 +371,7 @@ describe('defineTheme', () => {
       },
     });
     expect(theme.tokens['--color-accent']).toBe('light-dark(#0077B6, #48CAE4)');
-    expect(theme.tokens['--radius-container']).toBe('16px');
+    expect(theme.tokens['--radius-container']).toBe('1rem');
     expect(theme.tokens['--font-family-heading']).toBe('"Georgia", serif');
   });
 
@@ -555,7 +555,7 @@ describe('generateThemeCSS', () => {
     const css = generateThemeTestCSS(theme);
     expect(css).toContain('@scope');
     expect(css).toContain('--color-accent: light-dark(#0077B6, #48CAE4)');
-    expect(css).toContain('--radius-container: 16px');
+    expect(css).toContain('--radius-container: 1rem');
     // :scope should NOT contain non-overridden tokens
     expect(css).not.toContain('--color-background-surface:');
   });
@@ -732,7 +732,7 @@ describe('generateThemeCSS with components', () => {
     });
     const css = generateThemeTestCSS(theme);
     expect(css).toContain('@scope');
-    expect(css).toContain('--radius-container: 20px');
+    expect(css).toContain('--radius-container: 1.25rem');
     expect(css).toContain('.astryx-card {');
     expect(css).toContain('border-width: 1px');
   });
@@ -880,15 +880,53 @@ describe('typography.scale component auto-generation', () => {
 });
 
 describe('radius', () => {
+  it('compiles a px size step to its exact rem, in any case or number form', () => {
+    const theme = defineTheme({
+      name: 'px-forms',
+      tokens: {
+        '--radius-inner': '6.5px',
+        '--radius-element': '12PX',
+        '--size-element-md': '4e1px',
+        '--border-width': '1px',
+      },
+    });
+    expect(theme.tokens['--radius-inner']).toBe('0.40625rem');
+    expect(theme.tokens['--radius-element']).toBe('0.75rem');
+    expect(theme.tokens['--size-element-md']).toBe('2.5rem');
+    expect(theme.tokens['--border-width']).toBe('1px');
+  });
+
+  it('compiles px size steps in surface overrides and signed px values to rem', () => {
+    const theme = defineTheme({
+      name: 'px-surfaces',
+      tokens: {'--radius-page': '+24px'},
+      onDark: {tokens: {'--radius-element': '12px', '--border-width': '2px'}},
+      onLight: {tokens: {'--size-element-sm': '24px'}},
+    });
+    expect(theme.tokens['--radius-page']).toBe('1.5rem');
+    expect(theme.__onDark?.tokens['--radius-element']).toBe('0.75rem');
+    expect(theme.__onDark?.tokens['--border-width']).toBe('2px');
+    expect(theme.__onLight?.tokens['--size-element-sm']).toBe('1.5rem');
+  });
+
+  it('keeps a px value CSS rejects or cannot convert as written', () => {
+    const theme = defineTheme({
+      name: 'px-invalid',
+      tokens: {'--radius-inner': '5.px', '--radius-element': '1e400px'},
+    });
+    expect(theme.tokens['--radius-inner']).toBe('5.px');
+    expect(theme.tokens['--radius-element']).toBe('1e400px');
+  });
+
   it('generates radius tokens from radius', () => {
     const theme = defineTheme({
       name: 'rounded',
       radius: {base: 4, multiplier: 1.5},
     });
-    expect(theme.tokens['--radius-inner']).toBe('6px');
-    expect(theme.tokens['--radius-element']).toBe('12px');
-    expect(theme.tokens['--radius-container']).toBe('18px');
-    expect(theme.tokens['--radius-page']).toBe('42px');
+    expect(theme.tokens['--radius-inner']).toBe('0.375rem');
+    expect(theme.tokens['--radius-element']).toBe('0.75rem');
+    expect(theme.tokens['--radius-container']).toBe('1.125rem');
+    expect(theme.tokens['--radius-page']).toBe('2.625rem');
     expect(theme.tokens['--radius-none']).toBe('0px');
     expect(theme.tokens['--radius-full']).toBe('9999px');
   });
@@ -899,8 +937,8 @@ describe('radius', () => {
       radius: {base: 4, multiplier: 1},
       tokens: {'--radius-container': '20px'},
     });
-    expect(theme.tokens['--radius-container']).toBe('20px');
-    expect(theme.tokens['--radius-element']).toBe('8px'); // from radius
+    expect(theme.tokens['--radius-container']).toBe('1.25rem');
+    expect(theme.tokens['--radius-element']).toBe('0.5rem'); // from radius
   });
 
   it('radius with multiplier 0 produces sharp theme', () => {
@@ -908,10 +946,10 @@ describe('radius', () => {
       name: 'sharp',
       radius: {base: 4, multiplier: 0},
     });
-    expect(theme.tokens['--radius-inner']).toBe('0px');
-    expect(theme.tokens['--radius-element']).toBe('0px');
-    expect(theme.tokens['--radius-container']).toBe('0px');
-    expect(theme.tokens['--radius-page']).toBe('0px');
+    expect(theme.tokens['--radius-inner']).toBe('0rem');
+    expect(theme.tokens['--radius-element']).toBe('0rem');
+    expect(theme.tokens['--radius-container']).toBe('0rem');
+    expect(theme.tokens['--radius-page']).toBe('0rem');
     expect(theme.tokens['--radius-none']).toBe('0px');
     expect(theme.tokens['--radius-full']).toBe('9999px');
   });
@@ -932,7 +970,7 @@ describe('radius', () => {
     });
     expect(theme.tokens['--color-accent']).toBe('#CC0000');
     expect(theme.tokens['--text-heading-4-size']).toBe('var(--font-size-base)');
-    expect(theme.tokens['--radius-element']).toBe('8px');
+    expect(theme.tokens['--radius-element']).toBe('0.5rem');
   });
 });
 
@@ -1598,7 +1636,7 @@ describe('defineTheme extends', () => {
       extends: base,
     });
     expect(child.tokens['--color-accent']).toBe('#0077B6');
-    expect(child.tokens['--radius-container']).toBe('16px');
+    expect(child.tokens['--radius-container']).toBe('1rem');
   });
 
   it('inherits motion field by field: a field the child leaves unset keeps the base value (spec:AST-108 FR5)', () => {
@@ -1641,7 +1679,7 @@ describe('defineTheme extends', () => {
       tokens: {'--color-accent': '#FF0000'},
     });
     expect(child.tokens['--color-accent']).toBe('#FF0000');
-    expect(child.tokens['--radius-container']).toBe('16px');
+    expect(child.tokens['--radius-container']).toBe('1rem');
   });
 
   it('inherits component overrides from base theme', () => {

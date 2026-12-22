@@ -52,7 +52,7 @@ system_specs: [spec:AST-005, spec:AST-085, spec:AST-086, spec:AST-086/FR3]
 | Behavior                | A named native `<button type="button">` by default. Pending work shows a centered Spinner over content that keeps its space, sets `aria-busy`, and stays focusable. `href` renders a link unless the Button is truly disabled.                                    |
 | End-user impact         | Everyone gets one action control whose size does not move when it loads. Keyboard users keep focus on a busy Button. A disabled Button stays in the tab order, so keyboard users can find it and hear that it is disabled.                                        |
 | Builder impact          | A cut label shows in full in a tooltip on keyboard focus (FR18); a caller's tooltip wins.                                                                                                                                                                         |
-| Compatibility/readiness | Records shipped behavior, except FR15's press, FR18's cut-label tooltip, FR4's icon-only height and width under a larger root font size or a set text size, and FR20's icon press target (Compatibility and migration); no API or DOM change.                     |
+| Compatibility/readiness | Records shipped behavior, except FR15's press, FR18's cut-label tooltip, FR4's icon-only height and width under a set text size, and FR20's icon press target (Compatibility and migration); no API or DOM change.                                                |
 | Review checks           | Reject a Button with no accessible name, a pending state that changes outer size or drops focus, a fire-once `clickAction` that runs twice for one double-click, a disabled link that still navigates, or `data-*` theme state that disagrees with painted state. |
 | Governing rules         | `family:buttons` FR1–FR10; `family:navigation-destinations` FR1–FR7; `spec:AST-085` FR1–FR7; `spec:AST-086` FR3–FR4; `architecture:component-size-cascade` INV3–INV5; `architecture:interaction-modality` INV1, INV5; `design:reduced-motion` DR1, DR2.           |
 
@@ -72,7 +72,7 @@ link mode, and resting elevation. Consumer usage lives in `Button.doc.mjs`.
   `size="md"`, `elevation="none"`, and `type="button"` stay the defaults
 - Compatibility class: nonbreaking behavior change (FR18); behavior fix
   (`[fix]`) for FR4's icon-only height, which follows the label line under a
-  larger root font size or a set text size, and its width, which follows its
+  set text size, and its width, which follows its
   height, for every icon-only Button and so every `component:IconButton`; no
   public prop, default, export, or DOM change at rest, and no change at the
   default root size and the default text size; behavior fix (`[fix]`) for
@@ -346,13 +346,9 @@ anatomy-theming map.
   icon; it overlays all content (FR8). The Chinese `isLoading` text says
   loading disables interaction, and its `icon` text says an icon without
   children renders a square button; icon-only depends on `isIconOnly` (FR2).
-- FR4 gap: an icon-only Button keeps its element height under a larger browser
-  root font size, while its rem-sized icon slot grows, so at 310% an md
-  icon-only Button stays 32 by 32 around a 49.6 px slot and its glyph
-  overflows, beside labelled md Buttons 62 px tall in the same row. Under a set
-  text size (`spec:AST-102` FR3), with labels at 200% and a 16 px root, an md
-  icon-only Button stays 32 by 32 around its 16 px icon beside labelled md
-  Buttons 40 px tall.
+- FR4 gap: under a set text size (`spec:AST-102` FR3), with labels at 200% and
+  a 16 px root, an md icon-only Button stays 32 by 32 around its 16 px icon
+  beside labelled md Buttons 40 px tall.
 - **Self-colored end content while loading (FR8).** A Badge or other content
   that paints its own colors stays visible beside the Spinner.
 

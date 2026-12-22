@@ -39,19 +39,19 @@ export const docs = {
             ],
             [
               "--radius-inner",
-              "4px"
+              "0.25rem"
             ],
             [
               "--radius-element",
-              "8px"
+              "0.5rem"
             ],
             [
               "--radius-container",
-              "12px"
+              "0.75rem"
             ],
             [
               "--radius-page",
-              "28px"
+              "1.75rem"
             ],
             [
               "--radius-chat",

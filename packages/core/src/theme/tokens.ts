@@ -77,8 +77,9 @@ export const tokenVars: Record<TokenName, string> = Object.fromEntries(
  * Resolve all Astryx token values for a theme and effective color mode.
  *
  * The result starts with `tokenDefaults`, applies `theme.tokens`, then
- * reapplies `theme.__inputTokens` when available so explicit tuple overrides
- * retain their original light/dark sides instead of relying on CSS parsing.
+ * reapplies the light/dark pairs in `theme.__inputTokens` when available, so
+ * explicit tuple overrides keep their original sides instead of relying on CSS
+ * parsing.
  * A final pass resolves any `var()` references between tokens and evaluates
  * the CSS color functions the theme generator emits (e.g. `color-mix`), so
  * derived tokens like `--color-text-accent` return concrete values rather than
@@ -123,9 +124,11 @@ export function resolveThemeTokens(
     resolved[key] = resolveXDSTokenValue(value, mode);
   }
 
+  // Only a light/dark pair needs its input form. A string input is already
+  // in `theme.tokens` as the theme compiled it (a px size token as rem).
   if (theme.__inputTokens) {
     for (const [key, value] of Object.entries(theme.__inputTokens)) {
-      if (value !== undefined) {
+      if (value !== undefined && typeof value !== 'string') {
         resolved[key] = resolveXDSTokenValue(value, mode);
       }
     }

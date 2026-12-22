@@ -291,7 +291,7 @@ describe('rule order and writes', () => {
     // A bare :scope is filed with the rules every element tries.
     expect(css).not.toMatch(/^\s*:scope\s*\{/m);
     expect(css).toContain(
-      ':scope:where([data-astryx-theme]) {\n    --size-element-md: 40px;',
+      ':scope:where([data-astryx-theme]) {\n    --size-element-md: 2.5rem;',
     );
   });
 
@@ -898,7 +898,7 @@ describe('rule order and writes', () => {
       '1.25rem',
     );
     expect(complete.__adaptationRules?.[0].tokens['--radius-element']).toBe(
-      '24px',
+      '1.5rem',
     );
 
     expect(() =>

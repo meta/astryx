@@ -27,7 +27,7 @@ const FIELDS = /** @type {const} */ ({
  * Every problem in a theme's own radius scale: Core multiplies the base by
  * the multiplier for each corner token, so a scale with no base or no
  * multiplier, or one that is no number, builds every scaled corner as
- * NaNpx, which the browser drops (the corners go square). A falsy radius
+ * NaNrem, which the browser drops (the corners go square). A falsy radius
  * (0, '', false) Core skips: it builds no corner token, and the base's
  * corners stay.
  * @param {unknown} radius the raw `radius` input
@@ -49,7 +49,7 @@ export function radiusInputProblems(radius) {
   if (!isBlock(radius)) {
     out.push({
       path: ['radius'],
-      why: `radius is a block of a base and a multiplier, such as radius: {base: 4, multiplier: 1}, and Core reads ${JSON.stringify(radius) ?? String(radius)} as one with neither, so it builds every scaled corner as NaNpx, which the browser drops`,
+      why: `radius is a block of a base and a multiplier, such as radius: {base: 4, multiplier: 1}, and Core reads ${JSON.stringify(radius) ?? String(radius)} as one with neither, so it builds every scaled corner as NaNrem, which the browser drops`,
       value: radius,
     });
     return out;
@@ -61,14 +61,14 @@ export function radiusInputProblems(radius) {
     if (value === undefined && !r[UNREAD])
       out.push({
         path: ['radius'],
-        why: `the radius scale is given no ${field}, and Core builds each corner from the base and the multiplier together, so every scaled corner is NaNpx, which the browser drops (the corners go square): add ${FIELDS[field]}`,
+        why: `the radius scale is given no ${field}, and Core builds each corner from the base and the multiplier together, so every scaled corner is NaNrem, which the browser drops (the corners go square): add ${FIELDS[field]}`,
         value: radius,
       });
     // (Core multiplies what it is given: a boolean counts as 1 or 0.)
     else if (value !== undefined && !Number.isFinite(Number(value)))
       out.push({
         path: ['radius', field],
-        why: `the radius scale's ${field} is a number, and Core builds every scaled corner from ${JSON.stringify(value) ?? String(value)} as NaNpx, which the browser drops: give ${FIELDS[field]}`,
+        why: `the radius scale's ${field} is a number, and Core builds every scaled corner from ${JSON.stringify(value) ?? String(value)} as NaNrem, which the browser drops: give ${FIELDS[field]}`,
         value,
       });
   }

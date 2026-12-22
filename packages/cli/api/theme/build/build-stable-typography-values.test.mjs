@@ -317,7 +317,7 @@ describe('stable build typography values', () => {
     for (const [radius, why] of [
       [
         '{base: 8}',
-        /radius \(line 4\): the radius scale is given no multiplier.*NaNpx/,
+        /radius \(line 4\): the radius scale is given no multiplier.*NaNrem/,
       ],
       ['{multiplier: 2}', /given no base/],
       ["{base: 'x', multiplier: 1}", /radius\.base .*is a number/],
