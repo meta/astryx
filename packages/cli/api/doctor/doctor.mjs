@@ -885,6 +885,39 @@ function markupSchemeFile(root) {
 }
 
 /**
+ * The project stylesheet that imports a theme package's CSS whose built
+ * bundle sets `:root { color-scheme: light dark; }` (a two-mode theme).
+ * @param {string} root
+ * @param {(file: string) => boolean} skip
+ * @returns {{file: string, spec: string} | null}
+ */
+function twoModeThemeLoad(root, skip) {
+  for (const file of listProjectSourceFiles(root, '', {stylesheets: true})) {
+    if (!file.endsWith('.css') || skip(file)) continue;
+    let source;
+    try {
+      source = readTextFile(file);
+    } catch {
+      continue;
+    }
+    for (const spec of doctorStylesheetImports(source)) {
+      const name = /^@astryxdesign\/theme-[\w-]+(?=\/theme\.css$)/u.exec(
+        spec,
+      )?.[0];
+      if (!name) continue;
+      try {
+        const built = readTextFile(
+          path.join(root, 'node_modules', name, 'dist/theme.css'),
+        );
+        if (built.includes(':root { color-scheme: light dark; }'))
+          return {file, spec};
+      } catch {}
+    }
+  }
+  return null;
+}
+
+/**
  * The page's color scheme matches the colors the app paints. Core's reset
  * sets `color-scheme: light dark`, so the page follows the OS light/dark
  * setting: in OS dark mode, text with no color of its own turns light. An
@@ -905,7 +938,12 @@ export function checkPageColorScheme(ctx) {
       stylesheetLinkHrefs(page).some(href => RESET_STYLESHEET_HREF.test(href)),
     {skip: file => notAppPage(root, file), markup: true},
   );
-  if (!reset) return null;
+  // A two-mode theme's CSS sets the page's scheme as reset.css does.
+  const theme = reset
+    ? null
+    : twoModeThemeLoad(root, file => notAppPage(root, file));
+  const loader = reset ? {file: reset, spec: RESET_STYLESHEET} : theme;
+  if (!loader) return null;
   const id = 'page-color-scheme';
   const label = "Page color scheme matches the app's colors";
   const shown = (/** @type {string} */ file) => {
@@ -919,7 +957,7 @@ export function checkPageColorScheme(ctx) {
   };
   const where = (/** @type {{file: string, line: number}} */ place) =>
     `${shown(place.file)}:${place.line}`;
-  const loads = `${shown(reset)} loads ${RESET_STYLESHEET}, which makes the page follow the OS light/dark setting.`;
+  const loads = `${shown(loader.file)} loads ${loader.spec}, which makes the page follow the OS light/dark setting.`;
   const signals = doctorPageColorSignals(
     listProjectSourceFiles(root, '', {stylesheets: true}).filter(
       file => file.endsWith('.css') && !notAppPage(root, file),

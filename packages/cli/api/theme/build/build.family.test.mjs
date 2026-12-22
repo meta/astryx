@@ -185,8 +185,12 @@ describe('themeBuildFamily()', () => {
     expect(css).toContain('[data-astryx-media="dark"]');
     // prettier-ignore
     for (const text of [':where(:scope:not([data-theme]):is(html[data-theme="dark"] *))', 'html[data-theme="dark"]:where([data-astryx-theme="ocean-calm"], [data-astryx-theme="ocean-calm-deep"])']) expect(css).toContain(text);
-    // A member follows the page's scheme: no root or scope `light dark`.
-    expect(css).not.toMatch(/color-scheme:\s*light dark/);
+    // The two-mode members' page scheme is written once, and no scope sets
+    // `light dark`.
+    expect(count(css, ':root { color-scheme: light dark; }')).toBe(1);
+    expect(css.replace(':root { color-scheme: light dark; }', '')).not.toMatch(
+      /color-scheme:\s*light dark/,
+    );
     expect(css).not.toContain(':root:where(');
     // prettier-ignore
     expect(css).not.toContain('@scope (:where([data-astryx-theme="ocean-calm-deep"]))');

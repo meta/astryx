@@ -519,7 +519,13 @@ export function generateFamilyCSS(members) {
     ...factorSections(members, 'adaptation'),
     ...factorSections(members, 'onMedia'),
   ].filter(Boolean);
+  // Each member's page scheme, the two-mode rule written once.
+  const rootSchemes = [
+    ...new Set(members.map(member => member.css.rootScheme).filter(Boolean)),
+  ].map(rule => `  ${rule}`);
   const parts = [];
+  if (rootSchemes.length > 0)
+    parts.push(`@layer reset {\n${rootSchemes.join('\n')}\n}`);
   if (prose.length > 0) parts.push(`@layer reset {\n${prose.join('\n\n')}\n}`);
   const base = [root.css.base, ...schemes.base].filter(Boolean);
   if (base.length > 0)
