@@ -341,14 +341,17 @@ export interface RichTextEditorRef {
 /**
  * Named plugins for `RichTextEditor`. An entry whose key names a built-in
  * plugin takes that plugin's place: `history` (undo history), `list`, `link`,
- * `table` (see `RichTextEditorTablePlugin`) and `tabIndentation`. Every other
- * entry is an extra plugin, rendered after the built-in plugins in the
- * object's key order.
+ * `markdownShortcuts` (the Markdown shortcut plugins), `table` (see
+ * `RichTextEditorTablePlugin`) and `tabIndentation`. An absent, `null` or
+ * `false` entry keeps the built-in plugin; an entry that renders nothing, such
+ * as an empty fragment, leaves it out. Every other entry is an extra plugin,
+ * rendered after the built-in plugins in the object's key order.
  */
 export type RichTextEditorPlugins = Readonly<Record<string, ReactNode>> & {
   readonly history?: ReactNode;
   readonly list?: ReactNode;
   readonly link?: ReactNode;
+  readonly markdownShortcuts?: ReactNode;
   readonly table?: ReactNode;
   readonly tabIndentation?: ReactNode;
 };
@@ -474,6 +477,11 @@ export interface RichTextEditorProps extends Omit<
    * and tasks, and `# ` or `> ` takes a top-level item out of its list as a
    * heading or a quote.
    * @default true
+   * @deprecated Shortcuts are on by default. To replace them, pass a
+   * `markdownShortcuts` entry in named `plugins`; to turn them off, pass an
+   * entry that renders nothing, such as `plugins={{markdownShortcuts: <></>}}`.
+   * Still works as released; a `markdownShortcuts` entry wins when both are
+   * set.
    */
   hasMarkdownShortcuts?: boolean;
   /**
@@ -565,6 +573,7 @@ const BUILT_IN_PLUGIN_KEYS: ReadonlySet<string> = new Set([
   'history',
   'list',
   'link',
+  'markdownShortcuts',
   'table',
   'tabIndentation',
 ]);
@@ -806,11 +815,19 @@ export const RichTextEditor = function RichTextEditor({
               <TabFocusEscapePlugin />
               <SelectAllScopePlugin />
               <ImageSourceCaretPlugin />
-              {hasMarkdownShortcuts && (
-                <MarkdownShortcutPlugin transformers={markdownTransformers} />
-              )}
-              {hasMarkdownShortcuts && (
-                <ListItemShortcutsPlugin transformers={markdownTransformers} />
+              {pickBuiltInPlugin(
+                plugins,
+                'markdownShortcuts',
+                hasMarkdownShortcuts ? (
+                  <>
+                    <MarkdownShortcutPlugin
+                      transformers={markdownTransformers}
+                    />
+                    <ListItemShortcutsPlugin
+                      transformers={markdownTransformers}
+                    />
+                  </>
+                ) : null,
               )}
               {hasAutoFocus && <AutoFocusOnMount />}
               {onChange && (

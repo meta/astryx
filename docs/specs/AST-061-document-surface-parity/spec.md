@@ -381,14 +381,18 @@ that RichText and `Markdown` share.
 RichText is built on Lexical and says so: `nodes` and `transformers` take
 Lexical types, `plugins` takes Lexical React plugins, as JSX or as an object of
 named plugins. A named entry whose key names a built-in plugin takes that
-built-in's place: `history` (undo history), `list`, `link`, `table` and
-`tabIndentation` in `RichTextEditor`, and `table` in `RichTextView`; the
-exported `RichTextEditorTablePlugin` is the built-in table plugin. An absent or
-`null` entry keeps the built-in plugin. Every other entry renders after the
-built-in plugins, in the object's key order. The editor picks the entries as it
-renders and keeps no state for them. `onChange(editorState, editor)` and the
-editor ref's `getEditorState()` report Lexical types, so a caller extends the
-editor with Lexical directly.
+built-in's place: `history` (undo history), `list`, `link`, `markdownShortcuts`
+(the Markdown shortcut plugins), `table` and `tabIndentation` in
+`RichTextEditor`, and `table` in `RichTextView`; the exported
+`RichTextEditorTablePlugin` is the built-in table plugin. An absent, `null` or
+`false` entry keeps the built-in plugin. `hasMarkdownShortcuts` is deprecated:
+shortcuts are on by default, the `markdownShortcuts` key replaces the built-in
+shortcut plugins, and an entry that renders nothing, such as an empty fragment,
+turns them off. Every other entry renders after the built-in plugins, in the
+object's key order. The editor picks the entries as it renders and keeps no
+state for them. `onChange(editorState, editor)` and the editor ref's
+`getEditorState()` report Lexical types, so a caller extends the editor with
+Lexical directly.
 The package supports one Lexical minor and declares it in its Lexical peer
 ranges; `spec:AST-017` classifies a change to that minor. The package exports
 only what a caller builds with: the generated editor theme classes, the

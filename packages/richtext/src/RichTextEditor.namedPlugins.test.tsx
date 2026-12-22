@@ -24,6 +24,8 @@ import {
 import {
   $createTextNode,
   $getRoot,
+  $getSelection,
+  $isRangeSelection,
   $isElementNode,
   CAN_UNDO_COMMAND,
   COMMAND_PRIORITY_CRITICAL,
@@ -328,6 +330,72 @@ describe('RichTextEditor named built-in plugins', () => {
     });
     insertTableAndMergeFirstCell(editor);
     expect(firstCellColSpan(editor)).toBe(2);
+  });
+});
+
+async function typeAtStart(
+  editor: LexicalEditor,
+  ...keys: string[]
+): Promise<string> {
+  placeCaret(editor, 'start');
+  for (const key of keys) {
+    act(() => {
+      editor.update(
+        () => {
+          const selection = $getSelection();
+          if ($isRangeSelection(selection)) {
+            selection.insertText(key);
+          }
+        },
+        {discrete: true},
+      );
+    });
+  }
+  await act(async () => {});
+  return editor
+    .getEditorState()
+    .read(() => $getRoot().getFirstChild()?.getType() ?? '');
+}
+
+describe('RichTextEditor named entries that keep the built-in', () => {
+  it('keeps the built-in history for a false entry', async () => {
+    const editor = await mount({history: false});
+    const undoSteps = countUndoSteps(editor);
+    appendWorld(editor);
+    expect(undoSteps()).toBe(1);
+    expect(undo(editor)).toBe(true);
+  });
+});
+
+describe('RichTextEditor Markdown shortcuts', () => {
+  it('turns "# " into a heading with the built-in shortcuts', async () => {
+    const editor = await mount();
+    expect(await typeAtStart(editor, '#', ' ')).toBe('heading');
+  });
+
+  it('turns shortcuts off with an entry that renders nothing', async () => {
+    // An empty fragment is the documented entry that renders nothing.
+    // eslint-disable-next-line @eslint-react/jsx-no-useless-fragment
+    const editor = await mount({markdownShortcuts: <></>});
+    expect(await typeAtStart(editor, '#', ' ')).toBe('paragraph');
+  });
+
+  it('still turns shortcuts off with the deprecated hasMarkdownShortcuts', async () => {
+    const ref = createRef<RichTextEditorRef>();
+    render(
+      <RichTextEditor
+        label="Notes"
+        ref={ref}
+        defaultValue={START}
+        hasMarkdownShortcuts={false}
+      />,
+    );
+    await waitFor(() => expect(ref.current).not.toBeNull());
+    const editor = ref.current?.getEditor();
+    if (editor == null) {
+      throw new Error('The editor did not mount.');
+    }
+    expect(await typeAtStart(editor, '#', ' ')).toBe('paragraph');
   });
 });
 

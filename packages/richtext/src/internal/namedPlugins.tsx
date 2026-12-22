@@ -10,6 +10,7 @@
  */
 
 import {Fragment, type ReactNode} from 'react';
+import {isRenderable} from '@astryxdesign/core/utils';
 
 export type NamedPlugins = Readonly<Record<string, ReactNode>>;
 
@@ -29,15 +30,21 @@ export function isNamedPlugins(
   );
 }
 
-/** The caller's entry for a built-in plugin's key, else the built-in plugin. */
+/**
+ * The caller's entry for a built-in plugin's key, else the built-in plugin. An
+ * entry that is not renderable (absent, `null`, `false`) keeps the built-in, so
+ * `condition && <P />` never removes one by accident.
+ */
 export function pickBuiltInPlugin(
   plugins: ReactNode | NamedPlugins,
   key: string,
   builtIn: ReactNode,
 ): ReactNode {
-  return isNamedPlugins(plugins) && plugins[key] != null
-    ? plugins[key]
-    : builtIn;
+  if (!isNamedPlugins(plugins)) {
+    return builtIn;
+  }
+  const entry = plugins[key];
+  return isRenderable(entry) ? entry : builtIn;
 }
 
 /**
