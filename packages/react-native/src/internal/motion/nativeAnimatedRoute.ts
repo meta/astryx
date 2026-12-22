@@ -10,12 +10,14 @@
  *   the mapping reads the Fabric scroll event, whose offset counts from the content's left edge right to left (React
  *   Native 0.88 RCTScrollViewComponentView). A right-to-left consumer of a mapped horizontal offset
  *   (TopNav/internal/useEdgeFades) picks its ranges by route. React Native exports no public reading of the flag. This
- *   module reads it through React's private interface to React Native (its `ReactNativeFeatureFlags` getter), the
- *   entry React Native's package exports as `react-native/react-private-interface` (typed through tsconfig `paths`,
- *   since its export lists no types). When the module or the getter is missing, the default route (off) is assumed.
+ *   module reads the flag through `react-native/react-private-interface`, the entry React Native exports for React.
+ *   That entry lists no types, so tsconfig `paths` points TypeScript at React Native's own declaration of it. When the
+ *   module or the getter is missing, the default route (off) is assumed.
  */
 
-type FeatureFlags = {readonly cxxNativeAnimatedEnabled?: () => boolean};
+import type * as PrivateInterface from 'react-native/react-private-interface';
+
+type Entry = Partial<Pick<typeof PrivateInterface, 'ReactNativeFeatureFlags'>>;
 
 let readsFabricEvents: boolean | null = null;
 
@@ -25,13 +27,9 @@ export function nativeAnimationsReadFabricEvents(): boolean {
     readsFabricEvents = false;
     try {
       // eslint-disable-next-line @typescript-eslint/no-require-imports
-      const entry = require('react-native/react-private-interface') as {
-        readonly default?: {readonly ReactNativeFeatureFlags?: FeatureFlags};
-        readonly ReactNativeFeatureFlags?: FeatureFlags;
-      };
-      const flags =
-        entry.ReactNativeFeatureFlags ?? entry.default?.ReactNativeFeatureFlags;
-      readsFabricEvents = flags?.cxxNativeAnimatedEnabled?.() === true;
+      const entry = require('react-native/react-private-interface') as Entry;
+      const read = entry.ReactNativeFeatureFlags?.cxxNativeAnimatedEnabled;
+      readsFabricEvents = typeof read === 'function' && read() === true;
     } catch {
       readsFabricEvents = false;
     }

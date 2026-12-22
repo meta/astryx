@@ -16,8 +16,8 @@ import {useEdgeFades} from './useEdgeFades';
 
 let latest: ReturnType<typeof useEdgeFades> | null = null;
 
-function Strip() {
-  const fades = useEdgeFades(32, true);
+function Strip({isRTL = true}: {isRTL?: boolean}) {
+  const fades = useEdgeFades(32, isRTL);
   latest = fades;
   const {ref} = fades;
   React.useLayoutEffect(
@@ -91,3 +91,47 @@ it('right to left on the C++ Animated backend (iOS): a native read answered afte
     os.restore();
   }
 });
+
+it.each([
+  ['android', false],
+  ['ios', true],
+] as const)(
+  '%s (C++ Animated backend %s): the direction turning right to left after layout takes the resting step',
+  (platform, readsFabricEvents) => {
+    const os = jest.replaceProperty(Platform, 'OS', platform);
+    const route = jest
+      .spyOn(nativeAnimatedRoute, 'nativeAnimationsReadFabricEvents')
+      .mockReturnValue(readsFabricEvents);
+    const attach = jest
+      .spyOn(Animated, 'attachNativeEvent')
+      .mockImplementation(() => ({detach: () => undefined}));
+    const timing = jest.spyOn(Animated, 'timing');
+    const jumps = () =>
+      timing.mock.calls
+        .filter(([, config]) => (config as {duration?: unknown}).duration === 0)
+        .map(([, config]) => Number((config as {toValue?: unknown}).toValue))
+        .filter(toValue => toValue > 0);
+    try {
+      let tree!: ReactTestRenderer;
+      act(() => {
+        tree = create(<Strip isRTL={false} />);
+      });
+      act(() =>
+        latest?.onLayout({
+          nativeEvent: {layout: {x: 0, y: 0, width: 300, height: 44}},
+        } as Parameters<NonNullable<typeof latest>['onLayout']>[0]),
+      );
+      act(() => latest?.onContentSizeChange(520));
+      expect(jumps()).toEqual([]);
+      // The widths do not change; the strip's value takes its resting place from the left edge once.
+      act(() => tree.update(<Strip isRTL />));
+      expect(jumps()).toEqual([220]);
+      act(() => tree.unmount());
+    } finally {
+      timing.mockRestore();
+      attach.mockRestore();
+      route.mockRestore();
+      os.restore();
+    }
+  },
+);

@@ -93,15 +93,20 @@ export function useEdgeFades(distance: number, isRTL: boolean): EdgeFades {
   const start = useMotionStyle(() => ({opacity: startOpacity}), [startOpacity]);
   const end = useMotionStyle(() => ({opacity: endOpacity}), [endOpacity]);
   // Right to left, a strip at rest sits at the overflow from the left edge. Its scroll event can come before the
-  // mapping is live, so the value takes the overflow once, from the layout handler that first gives it. When the
-  // overflow changes, Android scrolls and the mapping sees it. iOS sends no event, so the value reads its offset and
-  // moves by the change. A read can answer after the strip unmounts; the answer is then ignored.
+  // mapping is live, so the value takes the overflow once: from the layout handler that first gives it, or when a
+  // strip attaches (a new strip, or the direction turning right to left) with the overflow known. When the overflow
+  // changes, Android scrolls and the mapping sees it. iOS sends no event, so the value reads its offset and moves by
+  // the change. A read can answer after the strip detaches; the answer is then ignored.
   const followsOverflowChange = fromLeftEdge && platform === 'ios';
   const placedFor = React.useRef<number | null>(null);
   const isAttached = React.useRef(false);
   const place = React.useCallback(
     (next: number) => {
-      if (!fromLeftEdge || next <= 0) {
+      if (!fromLeftEdge) {
+        placedFor.current = null;
+        return;
+      }
+      if (next <= 0) {
         return;
       }
       const previous = placedFor.current;
@@ -154,12 +159,16 @@ export function useEdgeFades(distance: number, isRTL: boolean): EdgeFades {
     (node: unknown) => {
       const detach = sourceRef(node);
       isAttached.current = node !== null;
+      if (node !== null) {
+        placedFor.current = null;
+        place(stripOverflow(extentNow.current));
+      }
       return () => {
         isAttached.current = false;
         detach();
       };
     },
-    [sourceRef],
+    [sourceRef, place],
   );
   return React.useMemo(
     () => ({
