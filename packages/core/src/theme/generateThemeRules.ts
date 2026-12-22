@@ -68,7 +68,7 @@ import {
   reachableAdaptationMatchSets,
   stringifyTokenValue,
   tokenValuesWouldHaveCycleWithValue,
-  controlEdgePins,
+  controlEdgeRuleWrites,
   hasGeneratedControlEdge,
 } from './statusRoleDefaults';
 import {readerTextSizeEntries} from './dynamicType';
@@ -794,7 +794,12 @@ function generatedAdaptationStatusRoleDefaults(
     ),
   }));
 
-  const pins = controlEdgePins(rootTokens, rootLocalTokens, rules);
+  const controlEdgeWrites = controlEdgeRuleWrites(
+    rootTokens,
+    rootLocalTokens,
+    rules,
+    generatedRoles.has('--color-border-control'),
+  );
   for (const [index, rule] of rules.entries()) {
     const authoredRule = createTokenCascade(
       rule.tokens,
@@ -815,17 +820,10 @@ function generatedAdaptationStatusRoleDefaults(
         }
       }
     }
-    // A rule whose border reaches the control edge keeps the root's derived
-    // edge. It writes the root border's value, not the alias. The alias would
-    // form a cycle with the rule's border.
-    const pin = pins.get(index);
-    const rootControl = rootValues['--color-border-control'];
-    if (
-      pin !== undefined &&
-      rootControl !== undefined &&
-      tokenValueIsAliasOf(rootControl, '--color-border')
-    ) {
-      aliases[index].push(['--color-border-control', pin]);
+    // Each rule writes its own control edge (controlEdgeRuleWrites).
+    const controlEdge = controlEdgeWrites.get(index);
+    if (controlEdge !== undefined) {
+      aliases[index].push(['--color-border-control', controlEdge]);
     }
     // Roles this rule derived count as set: they are not overwritten by an
     // alias, and roles that follow them (icon and border) alias them here.
@@ -834,15 +832,13 @@ function generatedAdaptationStatusRoleDefaults(
     for (const [role, source] of SCOPED_REFERENCE_DEFAULTS) {
       const alias = `var(${source})`;
       const rootRole = rootValues[role];
-      // A root value the theme's seed generated yields to a source this rule
-      // sets, as an authored root source would.
-      const generated = generatedRoles.has(role);
       if (
+        role === '--color-border-control' ||
         ruleRoles.has(role) ||
         authoredRule[role] !== undefined ||
         (ruleSources[source] === undefined &&
           !aliases[index].some(([emitted]) => emitted === source)) ||
-        (rootRole !== undefined && !generated)
+        rootRole !== undefined
       ) {
         continue;
       }
@@ -852,7 +848,7 @@ function generatedAdaptationStatusRoleDefaults(
       );
       const isSafe = matchingStates.every(
         ({values}) =>
-          (values[role] !== undefined && !generated) ||
+          values[role] !== undefined ||
           !tokenValuesWouldHaveCycleWithValue(values, role, alias),
       );
       if (isSafe) {

@@ -14,6 +14,7 @@
 
 import type {ResolvedThemeAdaptationRule} from './themeAdaptations';
 import {deriveStatusRoleTokens} from './statusRoleDerivation';
+import {colorDefaults} from './tokens.stylex';
 import {
   analyzeDeclarationValue,
   canonicalizeDeclarationName,
@@ -292,7 +293,6 @@ export function generatedScopedStatusRoleDefaults(
       indexes,
     ),
   }));
-  const pins = controlEdgePins(tokens, localTokens, rules);
 
   for (const [role, source] of SCOPED_REFERENCE_DEFAULTS) {
     const alias = `var(${source})`;
@@ -303,16 +303,17 @@ export function generatedScopedStatusRoleDefaults(
     ) {
       continue;
     }
-    // A pinned rule writes the root border's value as its control edge
-    // (generateThemeRules.ts). Its state then has no cycle.
-    const pinned = (indexes: ReadonlyArray<number>) =>
-      role === CONTROL_EDGE && indexes.some(index => pins.has(index));
-    const isSafe = states.every(
-      ({indexes, values}) =>
-        values[role] !== undefined ||
-        pinned(indexes) ||
-        !tokenValuesWouldHaveCycleWithValue(values, role, alias),
-    );
+    // Each adaptation rule writes its own control edge
+    // (controlEdgeRuleWrites), so the control edge's root alias only needs
+    // the root itself to be free of a cycle.
+    const isSafe =
+      role === CONTROL_EDGE
+        ? !tokenValuesWouldHaveCycleWithValue(authoredRoot, role, alias)
+        : states.every(
+            ({values}) =>
+              values[role] !== undefined ||
+              !tokenValuesWouldHaveCycleWithValue(values, role, alias),
+          );
     if (isSafe) {
       entries.push([role, alias]);
       for (const {values} of states) {
@@ -400,46 +401,117 @@ function substituteAll(
   );
 }
 
+function referencedTokens(values: TokenValues, from: string): Set<string> {
+  const reached = new Set<string>();
+  const stack = [from];
+  while (stack.length > 0) {
+    const token = stack.pop();
+    if (
+      token === undefined ||
+      reached.has(token) ||
+      !Object.prototype.hasOwnProperty.call(values, token)
+    ) {
+      continue;
+    }
+    reached.add(token);
+    stack.push(
+      ...analyzeDeclarationValue(stringifyTokenValue(values[token])).references,
+    );
+  }
+  return reached;
+}
+
 /**
- * The adaptation rules whose border reaches the control edge while the root's
- * border does not, each with the control edge it writes: the root border's
- * value with its references resolved. The root's derived alias would form a
- * cycle in such a rule. A rule that sets its own control edge needs none.
+ * The control edge each adaptation rule writes, by rule index. A rule that
+ * sets the border, or a token the border reads, writes `var(--color-border)`.
+ * If that border can reach the control edge in any state the rule can match
+ * in, alone or with other rules, it writes the theme root's edge as a plain
+ * value instead: the root border's value with its references resolved, the
+ * seed's computed edge, or `inherit` when the root has neither. A rule is
+ * judged in the states where no later rule writes, so the rule that decides a
+ * state never forms a cycle there. A rule that sets its own control edge, or a
+ * theme root that sets one, needs none.
  */
-export function controlEdgePins(
+export function controlEdgeRuleWrites(
   tokens: Record<string, string>,
   localTokens: Record<string, string> | undefined,
   rules: ReadonlyArray<ResolvedThemeAdaptationRule>,
+  isRootEdgeGenerated: boolean,
 ): Map<number, string> {
-  const pins = new Map<number, string>();
+  const writes = new Map<number, string>();
   const rootValues = createTokenCascade(tokens, {}, localTokens).values;
-  if (
-    rootValues['--color-border'] === undefined ||
-    borderReachesControlEdge(rootValues)
-  ) {
-    return pins;
+  const rootEdge = rootValues[CONTROL_EDGE];
+  if (rules.length === 0 || (rootEdge !== undefined && !isRootEdgeGenerated)) {
+    return writes;
   }
-  const pin = substituteAll(
-    rootValues,
-    stringifyTokenValue(rootValues['--color-border']),
+  const rootDerives =
+    rootEdge === undefined &&
+    rootValues['--color-border'] !== undefined &&
+    !borderReachesControlEdge(rootValues);
+  // The root border's value as the page reads it: its references resolved
+  // through the theme root, then through Core's colour defaults.
+  const rootEdgeValue = rootDerives
+    ? substituteAll(
+        {...colorDefaults, ...rootValues},
+        stringifyTokenValue(rootValues['--color-border']),
+      )
+    : rootEdge !== undefined
+      ? stringifyTokenValue(rootEdge)
+      : 'inherit';
+  const authoredEdge = rules.map(
+    rule =>
+      createTokenCascade(rule.tokens, rule.localTokens).values[CONTROL_EDGE] !==
+      undefined,
   );
-  for (const [index, rule] of rules.entries()) {
-    if (createTokenCascade(rule.tokens).values[CONTROL_EDGE] !== undefined) {
-      continue;
-    }
-    const values = effectiveAdaptationTokenValues(
+  const states = reachableAdaptationMatchSets(rules).map(indexes => ({
+    indexes,
+    values: effectiveAdaptationTokenValues(
       tokens,
       localTokens,
       [],
       rules,
-      [index],
-    );
-    if (
-      borderReachesControlEdge(values) &&
-      !tokenValuesWouldHaveCycleWithValue(values, CONTROL_EDGE, pin)
-    ) {
-      pins.set(index, pin);
+      indexes,
+    ),
+  }));
+  // From the last rule back: a later rule that writes the control edge (or
+  // sets its own) wins wherever it matches, so a rule is judged only in the
+  // states where no later rule writes.
+  for (let index = rules.length - 1; index >= 0; index--) {
+    if (authoredEdge[index]) {
+      continue;
     }
+    const own = Object.keys(
+      createTokenCascade(rules[index].tokens, rules[index].localTokens).values,
+    );
+    const decided = states.filter(
+      ({indexes}) =>
+        indexes.includes(index) &&
+        !indexes.some(
+          other => other > index && (authoredEdge[other] || writes.has(other)),
+        ),
+    );
+    const touchesBorder = decided.some(({values}) => {
+      const chain = referencedTokens(values, '--color-border');
+      return own.some(token => chain.has(token));
+    });
+    if (!touchesBorder) {
+      continue;
+    }
+    const canCycle = decided.some(
+      ({indexes, values}) =>
+        !indexes.some(other => authoredEdge[other]) &&
+        borderReachesControlEdge(values),
+    );
+    if (!canCycle) {
+      writes.set(index, CONTROL_EDGE_ALIAS);
+      continue;
+    }
+    const pinCycles =
+      rootDerives &&
+      decided.some(({values}) =>
+        tokenValuesWouldHaveCycleWithValue(values, CONTROL_EDGE, rootEdgeValue),
+      );
+    writes.set(index, pinCycles ? 'inherit' : rootEdgeValue);
   }
-  return pins;
+  return writes;
 }

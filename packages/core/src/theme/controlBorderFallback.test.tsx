@@ -6,6 +6,7 @@ import {defineTheme} from './defineTheme';
 import {generateThemeCSS, generateThemeRules} from './generateThemeRules';
 import {resolveThemeTokens} from './tokens';
 import {Theme} from './Theme';
+import type {ThemeAdaptationRule} from './themeAdaptations';
 
 const DERIVED = '--color-border-control: var(--color-border);';
 const SELF_BORDER =
@@ -425,4 +426,97 @@ it('keeps resolving other base-authored tokens as before', () => {
   for (const mode of ['light', 'dark'] as const) {
     expect(resolveThemeTokens(child, {mode})['--color-accent']).toBe('#123456');
   }
+});
+
+describe('adaptation rules that can match together', () => {
+  const ruleBlock = (out: string, query: string) =>
+    out.split(query)[1]?.split('[data-astryx-media')[0].split('@media')[0] ??
+    '';
+  const CONTRAST = '@media (prefers-contrast: more)';
+  const WIDE = '@media (width >= 768px)';
+
+  it('lets a later plain-border rule derive after a rule whose border reads the edge', () => {
+    const out = componentCss({
+      name: 'OverlapPinThenPlain',
+      tokens: {'--color-border': '#D0D4D9'},
+      adaptations: {
+        rules: [
+          {
+            when: {contrast: 'more'},
+            value: {tokens: {'--color-border': SELF_BORDER}},
+          },
+          {
+            when: {width: {from: 'md'}},
+            value: {tokens: {'--color-border': '#FF0000'}},
+          },
+        ],
+      },
+    });
+    expect(ruleBlock(out, CONTRAST)).toContain(
+      '--color-border-control: #D0D4D9;',
+    );
+    // The later rule wins where both match, so its edge follows its border.
+    expect(ruleBlock(out, WIDE)).toContain(DERIVED);
+  });
+
+  it("keeps the root's edge in a rule whose border reads the edge only with another rule", () => {
+    const out = componentCss({
+      name: 'OverlapCombinedCycle',
+      tokens: {'--color-border': '#D0D4D9'},
+      adaptations: {
+        rules: [
+          {
+            when: {contrast: 'more'},
+            value: {tokens: {'--color-border-emphasized': SELF_BORDER}},
+          },
+          {
+            when: {width: {from: 'md'}},
+            value: {
+              tokens: {'--color-border': 'var(--color-border-emphasized)'},
+            },
+          },
+        ],
+      },
+    });
+    // The root still derives its edge.
+    expect(out.split(':scope {')[1]?.split('}')[0]).toContain(DERIVED);
+    // The limit: the wide rule keeps the root's edge, even when it matches alone.
+    expect(ruleBlock(out, WIDE)).toContain('--color-border-control: #D0D4D9;');
+    expect(ruleBlock(out, WIDE)).not.toContain(DERIVED);
+  });
+
+  it('derives in a rule before a later rule whose border reads the edge (seed and plain themes)', () => {
+    const rules: ThemeAdaptationRule[] = [
+      {
+        when: {width: {from: 'md'}},
+        value: {tokens: {'--color-border': '#FF0000'}},
+      },
+      {
+        when: {contrast: 'more'},
+        value: {tokens: {'--color-border': SELF_BORDER}},
+      },
+    ];
+    const seeded = defineTheme({
+      name: 'OverlapSeed',
+      color: {accent: '#0064E0'},
+    });
+    const seedEdge = seeded.tokens['--color-border-control'];
+    const seedOut = componentCss({
+      name: 'OverlapSeedRules',
+      color: {accent: '#0064E0'},
+      adaptations: {rules},
+    });
+    expect(ruleBlock(seedOut, WIDE)).toContain(DERIVED);
+    expect(ruleBlock(seedOut, CONTRAST)).toContain(
+      `--color-border-control: ${seedEdge};`,
+    );
+    const plainOut = componentCss({
+      name: 'OverlapNoRoot',
+      adaptations: {rules},
+    });
+    expect(ruleBlock(plainOut, WIDE)).toContain(DERIVED);
+    expect(ruleBlock(plainOut, CONTRAST)).toContain(
+      '--color-border-control: inherit;',
+    );
+  });
 });
