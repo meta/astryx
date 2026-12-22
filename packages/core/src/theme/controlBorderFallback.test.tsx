@@ -8,6 +8,8 @@ import {resolveThemeTokens} from './tokens';
 import {Theme} from './Theme';
 
 const DERIVED = '--color-border-control: var(--color-border);';
+const SELF_BORDER =
+  'color-mix(in srgb, var(--color-border-control) 50%, transparent)';
 
 const css = (config: Parameters<typeof defineTheme>[0]) =>
   generateThemeRules(defineTheme(config)).join('\n');
@@ -198,5 +200,127 @@ describe('the control edge follows the theme border', () => {
       },
     });
     expect(out).not.toContain(DERIVED);
+  });
+
+  describe('a theme generated from a color seed', () => {
+    const SEED = {accent: '#0064E0'} as const;
+    const seedEdge = (mode: 'light' | 'dark') =>
+      resolveThemeTokens(defineTheme({name: 'SeedEdge', color: SEED}), {mode})[
+        '--color-border-control'
+      ];
+    const coreEdge = (mode: 'light' | 'dark') =>
+      resolveThemeTokens(defineTheme({name: 'CoreEdge'}), {mode})[
+        '--color-border-control'
+      ];
+
+    it("keeps the seed's computed edge when it sets neither token", () => {
+      expect(seedEdge('light')).not.toBe(coreEdge('light'));
+      const out = css({name: 'SeedNeither', color: SEED});
+      expect(out).not.toContain(DERIVED);
+      expect(out.toLowerCase()).toContain(
+        `--color-border-control: light-dark(${seedEdge('light')}`.toLowerCase(),
+      );
+    });
+
+    it("keeps the seed's edge when its border refers to the control edge", () => {
+      const theme = defineTheme({
+        name: 'SeedSelfBorder',
+        color: SEED,
+        tokens: {'--color-border': SELF_BORDER},
+      });
+      expect(generateThemeRules(theme).join('\n')).not.toContain(DERIVED);
+      for (const mode of ['light', 'dark'] as const) {
+        expect(
+          resolveThemeTokens(theme, {mode})['--color-border-control'],
+        ).toBe(seedEdge(mode));
+      }
+    });
+
+    it('derives the edge on an onDark surface that sets the border', () => {
+      const media = componentCss({
+        name: 'SeedBorderOnDark',
+        color: SEED,
+        onDark: {tokens: {'--color-border': '#55595F'}},
+      });
+      const blocks = media.split(
+        /\n(?=\s*(?:@media|\[data-astryx-media|:scope|:where))/,
+      );
+      const deriving = blocks.filter(block => block.includes(DERIVED));
+      expect(deriving.length).toBeGreaterThan(0);
+      for (const block of deriving) {
+        expect(block).toContain('[data-astryx-media="dark"]');
+      }
+    });
+
+    it('derives the edge in an adaptation rule that sets the border', () => {
+      const out = componentCss({
+        name: 'SeedBorderRule',
+        color: SEED,
+        adaptations: {
+          rules: [
+            {
+              when: {contrast: 'more'},
+              value: {tokens: {'--color-border': '#6A6F75'}},
+            },
+          ],
+        },
+      });
+      const [beforeRule, rule] = out.split('@media (prefers-contrast: more)');
+      expect(beforeRule).not.toContain(DERIVED);
+      expect(rule.split('[data-astryx-media')[0]).toContain(DERIVED);
+    });
+
+    it('derives nothing in a rule whose border refers to the control edge', () => {
+      const out = componentCss({
+        name: 'SeedSelfBorderRule',
+        color: SEED,
+        adaptations: {
+          rules: [
+            {
+              when: {contrast: 'more'},
+              value: {tokens: {'--color-border': SELF_BORDER}},
+            },
+          ],
+        },
+      });
+      expect(out).not.toContain(DERIVED);
+    });
+
+    it('derives the edge for a theme that extends a seed theme and sets the border', () => {
+      const base = defineTheme({name: 'SeedBase', color: SEED});
+      const child = defineTheme({
+        name: 'SeedChild',
+        extends: base,
+        tokens: {'--color-border': '#D0D4D9'},
+      });
+      expect(generateThemeRules(child).join('\n')).toContain(DERIVED);
+      expect(
+        resolveThemeTokens(child, {mode: 'light'})['--color-border-control'],
+      ).toBe('#D0D4D9');
+    });
+  });
+
+  // A rule whose border refers to the control edge keeps the edge the root
+  // derives, written as the root border's value; otherwise the root's alias
+  // and the rule's border would form a cycle and the root would derive
+  // nothing.
+  it("keeps the root's derived edge in a rule whose border refers to it", () => {
+    const out = componentCss({
+      name: 'RootBorderSelfRule',
+      tokens: {'--color-border': '#D0D4D9'},
+      adaptations: {
+        rules: [
+          {
+            when: {contrast: 'more'},
+            value: {tokens: {'--color-border': SELF_BORDER}},
+          },
+        ],
+      },
+    });
+    const [root, rule] = out.split('@media (prefers-contrast: more)');
+    expect(root.split(':scope {')[1]?.split('}')[0]).toContain(DERIVED);
+    const ruleBlock = rule.split('[data-astryx-media')[0];
+    expect(ruleBlock).not.toContain(DERIVED);
+    expect(ruleBlock).toContain('--color-border-control: #D0D4D9;');
   });
 });

@@ -147,7 +147,8 @@ export const myTheme = defineTheme({
    * is decided per control, in context (design:non-text-contrast DR3, DR6), so
    * check each control's identifying cue, not the token alone. A
    * --color-border you set below replaces that generated edge: the control
-   * edge then follows your border, unless you also set --color-border-control.
+   * edge then follows your border, unless you also set --color-border-control
+   * or your border refers to var(--color-border-control).
    *
    * Either way the check is the same: resolve the pair in BOTH modes and
    * measure it. `useTheme()` and `resolveThemeTokens()` return the resolved

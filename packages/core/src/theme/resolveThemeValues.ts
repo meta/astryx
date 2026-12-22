@@ -42,6 +42,7 @@ import {expandRadiusScale, type RadiusScaleConfig} from './expandRadiusScale';
 import {easeDefaults} from './tokens.stylex';
 import {expandColorScale, type ColorScaleConfig} from './expandColorScale';
 import {deepMergeComponents, withoutUnsetComponents} from './mergeComponents';
+import {refersToControlEdge} from './statusRoleDefaults';
 
 // =============================================================================
 // Types
@@ -288,8 +289,14 @@ export function resolveThemeValues(
     strictTokens = false,
     inheritedCharacter,
     standardBeneath,
+    generatedControlEdgeBeneath = false,
   }: {
     strictTokens?: boolean;
+    /**
+     * The layer beneath has a `--color-border-control` that its color seed
+     * generated, not one an author set.
+     */
+    generatedControlEdgeBeneath?: boolean;
     /**
      * The motion character in effect beneath this layer, from a base theme or
      * the theme an adaptation rule belongs to, for a layer that sets none.
@@ -305,7 +312,9 @@ export function resolveThemeValues(
   const typeScaleConfig = typo ? buildTypeScaleConfig(typo) : undefined;
 
   // 1. Color-generated tokens (lowest precedence for colors)
-  const controlBeneath = tokens['--color-border-control'];
+  const controlBeneath = generatedControlEdgeBeneath
+    ? undefined
+    : tokens['--color-border-control'];
   if (input.color) {
     Object.assign(tokens, expandColorScale(input.color));
   }
@@ -374,12 +383,15 @@ export function resolveThemeValues(
   }
 
   // A seed's computed control edge yields to a border the author sets. The
-  // compiler then derives the control edge from that border.
+  // compiler then derives the control edge from that border. A border that
+  // refers to the control edge keeps the seed's edge: deriving from it would
+  // be a cycle.
   const authored = input.tokens;
   if (
-    input.color &&
+    (input.color || generatedControlEdgeBeneath) &&
     authored?.['--color-border'] !== undefined &&
-    authored['--color-border-control'] === undefined
+    authored['--color-border-control'] === undefined &&
+    !refersToControlEdge(tokens['--color-border'])
   ) {
     if (controlBeneath === undefined) {
       delete tokens['--color-border-control'];

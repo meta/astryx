@@ -301,9 +301,15 @@ export function generatedScopedStatusRoleDefaults(
     ) {
       continue;
     }
+    // A rule whose border refers to the control edge pins the control edge
+    // it would inherit (generateThemeRules.ts), so its state is no cycle.
+    const pinned = (indexes: ReadonlyArray<number>) =>
+      role === CONTROL_EDGE &&
+      indexes.some(index => controlEdgePinnedIn(rules[index]));
     const isSafe = states.every(
-      ({values}) =>
+      ({indexes, values}) =>
         values[role] !== undefined ||
+        pinned(indexes) ||
         !tokenValuesWouldHaveCycleWithValue(values, role, alias),
     );
     if (isSafe) {
@@ -331,4 +337,46 @@ export function authoredStatusRoleEntries(
     const value = canonicalTokens[role];
     return value === undefined ? [] : [[role, stringifyTokenValue(value)]];
   });
+}
+
+const CONTROL_EDGE = '--color-border-control';
+
+/** Whether a token value reads `--color-border-control`. */
+export function refersToControlEdge(value: string | undefined): boolean {
+  return value !== undefined && /var\(\s*--color-border-control\b/.test(value);
+}
+
+/**
+ * Whether a resolved theme's `--color-border-control` came from its color seed
+ * (its own or one it extends) rather than from a token an author set.
+ */
+export function hasGeneratedControlEdge(theme: {
+  tokens?: Readonly<Record<string, string>>;
+  __axes?: {color?: unknown};
+  __inputTokens?: Readonly<Partial<Record<string, unknown>>>;
+}): boolean {
+  return (
+    theme.__axes?.color != null &&
+    theme.__inputTokens?.[CONTROL_EDGE] === undefined &&
+    theme.tokens?.[CONTROL_EDGE] !== undefined
+  );
+}
+
+/**
+ * Whether an adaptation rule sets a `--color-border` that refers to the control
+ * edge and no control edge of its own. Such a rule keeps the control edge the
+ * theme has outside it, written as a value so it does not form a cycle.
+ */
+export function controlEdgePinnedIn(
+  rule: ResolvedThemeAdaptationRule,
+): boolean {
+  const authored = createTokenCascade(rule.tokens).values;
+  return (
+    authored[CONTROL_EDGE] === undefined &&
+    refersToControlEdge(
+      authored['--color-border'] === undefined
+        ? undefined
+        : stringifyTokenValue(authored['--color-border']),
+    )
+  );
 }

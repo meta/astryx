@@ -68,6 +68,8 @@ import {
   reachableAdaptationMatchSets,
   stringifyTokenValue,
   tokenValuesWouldHaveCycleWithValue,
+  controlEdgePinnedIn,
+  hasGeneratedControlEdge,
 } from './statusRoleDefaults';
 import {readerTextSizeEntries} from './dynamicType';
 import {splitTopLevelWhitespace} from './tokenReferences';
@@ -760,11 +762,19 @@ function mediaRoleRestorationValue(role: string, value: string): string {
     : 'inherit';
 }
 
+/** Scoped-alias roles whose root value the theme's color seed generated. */
+function generatedScopedRoles(theme: ThemeRuleSource): ReadonlySet<string> {
+  return hasGeneratedControlEdge(theme)
+    ? new Set(['--color-border-control'])
+    : new Set();
+}
+
 function generatedAdaptationStatusRoleDefaults(
   rootTokens: Record<string, string>,
   rootLocalTokens: Record<string, string> | undefined,
   rules: ReadonlyArray<ResolvedThemeAdaptationRule>,
   rootAliases: ReadonlyArray<readonly [string, string]>,
+  generatedRoles: ReadonlySet<string> = new Set(),
 ): [string, string][][] {
   const aliases = rules.map((): [string, string][] => []);
   const rootValues = createTokenCascade(
@@ -804,6 +814,21 @@ function generatedAdaptationStatusRoleDefaults(
         }
       }
     }
+    // A rule whose border refers to the control edge keeps the control edge
+    // the root derives from its own border, as that border's value, so the
+    // root's alias does not form a cycle with the rule's border.
+    const rootControl = rootValues['--color-border-control'];
+    if (
+      controlEdgePinnedIn(rule) &&
+      rootControl !== undefined &&
+      tokenValueIsAliasOf(rootControl, '--color-border') &&
+      rootValues['--color-border'] !== undefined
+    ) {
+      aliases[index].push([
+        '--color-border-control',
+        stringifyTokenValue(rootValues['--color-border']),
+      ]);
+    }
     // Roles this rule derived count as set: they are not overwritten by an
     // alias, and roles that follow them (icon and border) alias them here.
     const ruleRoles = new Map(aliases[index]);
@@ -811,12 +836,15 @@ function generatedAdaptationStatusRoleDefaults(
     for (const [role, source] of SCOPED_REFERENCE_DEFAULTS) {
       const alias = `var(${source})`;
       const rootRole = rootValues[role];
+      // A root value the theme's seed generated yields to a source this rule
+      // sets, as an authored root source would.
+      const generated = generatedRoles.has(role);
       if (
         ruleRoles.has(role) ||
         authoredRule[role] !== undefined ||
         (ruleSources[source] === undefined &&
           !aliases[index].some(([emitted]) => emitted === source)) ||
-        rootRole !== undefined
+        (rootRole !== undefined && !generated)
       ) {
         continue;
       }
@@ -826,7 +854,7 @@ function generatedAdaptationStatusRoleDefaults(
       );
       const isSafe = matchingStates.every(
         ({values}) =>
-          values[role] !== undefined ||
+          (values[role] !== undefined && !generated) ||
           !tokenValuesWouldHaveCycleWithValue(values, role, alias),
       );
       if (isSafe) {
@@ -848,6 +876,7 @@ function generatedMediaStatusRoleDefaults(
   rootLocalTokens: Record<string, string> | undefined,
   rules: ReadonlyArray<ResolvedThemeAdaptationRule>,
   rootAliases: ReadonlyArray<readonly [string, string]>,
+  generatedRoles: ReadonlySet<string> = new Set(),
 ): [string, string][] {
   const aliases: [string, string][] = [];
   const rootValues = createTokenCascade(
@@ -895,7 +924,8 @@ function generatedMediaStatusRoleDefaults(
         !aliases.some(([emitted]) => emitted === source)) ||
       (rootRole !== undefined &&
         !tokenValueIsAliasOf(rootRole, source) &&
-        !rootDerived.has(role))
+        !rootDerived.has(role) &&
+        !generatedRoles.has(role))
     ) {
       continue;
     }
@@ -1098,6 +1128,7 @@ function adaptationStatusRoleDefaults(
     context.theme.localTokens,
     context.rules,
     context.rootAliases,
+    generatedScopedRoles(context.theme),
   );
   return context.adaptationAliases;
 }
@@ -2644,6 +2675,7 @@ export function generateOnMediaCSS(
       theme.localTokens,
       rules,
       rootAliases,
+      generatedScopedRoles(theme),
     );
     mediaStatusRoleDefaults.set(side, statusRoleDefaults);
     const ownNames = new Set([
