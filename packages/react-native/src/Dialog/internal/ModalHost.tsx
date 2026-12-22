@@ -22,8 +22,9 @@
  *   AccessibilityInfo is barred from component files).
  */
 import React from 'react';
-import {StyleSheet, View} from 'react-native';
+import {Animated, StyleSheet, View} from 'react-native';
 import type {ViewStyle} from 'react-native';
+import type {MotionBoundStyle} from '../../internal/motion/motion';
 import {
   useWindowInsetsSnapshot,
   WindowInsetsRestore,
@@ -39,6 +40,8 @@ export interface ModalHostProps {
   onBackdrop: (() => void) | undefined;
   /** Paint the scrim (false: the scrim area is transparent but still takes the backdrop tap). */
   hasScrim?: boolean;
+  /** A natively animated style for the scrim (one stable object, e.g. an exit's fade): the scrim is then an Animated.View. */
+  scrimStyle?: MotionBoundStyle;
   /** Layout of the area above the scrim: centred (Dialog) or caller-defined. */
   contentStyle: ViewStyle | readonly ViewStyle[];
   /** Apply the insets as padding to the content area. */
@@ -59,6 +62,7 @@ export function ModalHost({
   onEscape,
   onBackdrop,
   hasScrim = true,
+  scrimStyle,
   contentStyle,
   padInsets = true,
   testID,
@@ -95,17 +99,32 @@ export function ModalHost({
           style={styles.modal.root}
           {...(onEscape ? {onAccessibilityEscape: onEscape} : null)}
           {...(testID !== undefined ? {testID} : null)}>
-          <View
-            testID={testID !== undefined ? `${testID}-scrim` : undefined}
-            style={[
-              styles.modal.scrim,
-              hasScrim ? styles.modal.scrimPaint : null,
-            ]}
-            accessible={false}
-            importantForAccessibility="no"
-            onStartShouldSetResponder={() => true}
-            onResponderRelease={onBackdrop ?? NOTHING}
-          />
+          {scrimStyle !== undefined ? (
+            <Animated.View
+              testID={testID !== undefined ? `${testID}-scrim` : undefined}
+              style={[
+                styles.modal.scrim,
+                hasScrim ? styles.modal.scrimPaint : null,
+                scrimStyle,
+              ]}
+              accessible={false}
+              importantForAccessibility="no"
+              onStartShouldSetResponder={() => true}
+              onResponderRelease={onBackdrop ?? NOTHING}
+            />
+          ) : (
+            <View
+              testID={testID !== undefined ? `${testID}-scrim` : undefined}
+              style={[
+                styles.modal.scrim,
+                hasScrim ? styles.modal.scrimPaint : null,
+              ]}
+              accessible={false}
+              importantForAccessibility="no"
+              onStartShouldSetResponder={() => true}
+              onResponderRelease={onBackdrop ?? NOTHING}
+            />
+          )}
           <View
             style={[styles.modal.content, inset, contentStyle, inline]}
             pointerEvents="box-none">

@@ -2,7 +2,8 @@
 
 /**
  * @file ChartHeatmapGL.tsx
- * @output WebGL heatmap — 2D grid, canvas mounted outside SVG
+ * @output WebGL heatmap — 2D grid, canvas mounted outside SVG; a row whose
+ *   value is missing or non-finite draws no cell
  * @position Child of Chart; manages its own y band scale for rows
  */
 
@@ -96,7 +97,7 @@ export function ChartHeatmapGL({
       max = -Infinity;
     for (const d of data) {
       const v = d[valueKey];
-      if (typeof v === 'number') {
+      if (typeof v === 'number' && Number.isFinite(v)) {
         if (v < min) {
           min = v;
         }
@@ -171,7 +172,11 @@ export function ChartHeatmapGL({
         continue;
       }
 
-      const v = typeof d[valueKey] === 'number' ? (d[valueKey] as number) : 0;
+      // A missing value gets no cell, so it never reads as the color of 0.
+      const v = d[valueKey];
+      if (typeof v !== 'number' || !Number.isFinite(v)) {
+        continue;
+      }
       const t = (v - dMin) / range;
       const [r, g, b] = sampleRamp(ramp, t);
 

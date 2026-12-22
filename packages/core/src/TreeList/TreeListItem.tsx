@@ -40,6 +40,7 @@ import {Icon} from '../Icon';
 import {mergeProps} from '../utils/mergeProps';
 import {useFocusAcrossSwap} from '../utils/useFocusAcrossSwap';
 import {useLinkComponent} from '../Link/useLinkComponent';
+import {InteractiveHostContext} from '../internal/interactiveHost';
 import {TreeListBranches} from './TreeListBranches';
 import type {TreeListDensity, TreeListVariant} from './TreeListTypes';
 import {themeProps} from '../utils/themeProps';
@@ -654,8 +655,10 @@ export function TreeListItem({
     )
   ) : null;
 
+  // The row is the control, so a dot in its content takes no focus stop of
+  // its own.
   const innerContent = (
-    <>
+    <InteractiveHostContext value={true}>
       {chevron}
       {isRenderable(startContent) && (
         <span {...stylex.props(styles.startContent)}>{startContent}</span>
@@ -709,7 +712,7 @@ export function TreeListItem({
       {isRenderable(endContent) && (
         <span {...stylex.props(styles.endContent)}>{endContent}</span>
       )}
-    </>
+    </InteractiveHostContext>
   );
 
   return (

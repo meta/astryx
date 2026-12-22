@@ -439,6 +439,10 @@ This record does not own:
 
 - `generateThemeRules.ts` owns the web compiler and canonical CSS output,
   including portable and theme-local declarations in the same scoped block.
+  Every theme rule whose key contains `:hover`, compound keys included,
+  compiles inside `@media (hover: hover)`, so a theme's hover applies only
+  where the primary input can hover. A themed `:active` follows the press
+  model (`spec:AST-094` FR11).
 - `Theme.tsx` mounts compiled CSS for themes that were not built ahead of time.
 - `derivedVarRegistry.ts` owns checked mappings from guaranteed public properties
   to private component variables. A style key's pseudo-class blocks (`:hover`)

@@ -30,6 +30,10 @@ import React, {
 import * as stylex from '@stylexjs/stylex';
 import type {BaseProps} from '../BaseProps';
 import {
+  fieldBoxProps,
+  fieldEditorProps,
+} from '../privateAttributes/focusOwner.stylex';
+import {
   Tokenizer,
   type TokenizerHandle,
   type TokenizerOverflowBehavior,
@@ -1668,6 +1672,7 @@ export function PowerSearch({
           className={className}
           style={style}>
           <div
+            {...fieldBoxProps}
             ref={disabledMessageTooltip.ref}
             onClick={handleTriggerWrapperClick}
             onFocus={handleTriggerFocusWithin}
@@ -1708,6 +1713,7 @@ export function PowerSearch({
                 </React.Fragment>
               ))}
               <button
+                {...fieldEditorProps}
                 {...dataAttributes}
                 type="button"
                 id={triggerId}

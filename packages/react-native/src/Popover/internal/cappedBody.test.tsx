@@ -13,6 +13,7 @@ import {
   renderWithTheme,
   themedElement as renderWithThemeElement,
 } from '../../../test/render';
+import {boundOpacity, captureNativeScroll} from '../../../test/nativeScroll';
 import {findByTestID, press, queryByTestID} from '../../../test/tree';
 import {Button} from '../../Button/Button';
 import {Popover} from '../Popover';
@@ -83,27 +84,32 @@ it('a cap appearing and lifting while open never remounts the body: a focused fi
   expect(field().props.value).toBe('Hello');
 });
 
-it('capped: the body scrolls inside the cap; the bottom fade shows while content remains below and goes at the end', () => {
+it('capped: the body scrolls inside the cap; the bottom fade shows while content remains below and thins natively to clear at the end', () => {
   capMock.mockReturnValue(120.4);
-  const tree = renderWithTheme(body());
-  mounted.push(tree);
-  const scroll = scrollOf(tree)!;
-  expect(scroll).toBeDefined();
-  expect(StyleSheet.flatten(scroll.props.style)).toMatchObject({
-    maxHeight: 120.4,
-  });
-  act(() => scroll.props.onContentSizeChange(300, 360));
-  expect(queryByTestID(tree.root, 'b-fade')).not.toBeNull();
-  act(() =>
-    scrollOf(tree)!.props.onScroll({
-      nativeEvent: {
-        contentOffset: {y: 240},
-        layoutMeasurement: {height: 120.4},
-        contentSize: {height: 360},
-      },
-    }),
-  );
-  expect(queryByTestID(tree.root, 'b-fade')).toBeNull();
+  const capture = captureNativeScroll();
+  try {
+    const tree = renderWithTheme(body());
+    mounted.push(tree);
+    const scroll = scrollOf(tree)!;
+    expect(scroll).toBeDefined();
+    expect(StyleSheet.flatten(scroll.props.style)).toMatchObject({
+      maxHeight: 120.4,
+    });
+    // No JavaScript scroll handler: the offset is mapped natively onto the fade's value.
+    expect(scroll.props.onScroll).toBeUndefined();
+    act(() => scroll.props.onContentSizeChange(300, 360));
+    const fade = () => findByTestID(tree.root, 'b-fade');
+    const end = 360 - 120.4;
+    expect(boundOpacity(fade())).toBe(1);
+    act(() => capture.scrollTo({y: end / 2}));
+    expect(boundOpacity(fade())).toBe(1);
+    act(() => capture.scrollTo({y: end - 6}));
+    expect(boundOpacity(fade())).toBeCloseTo(0.25);
+    act(() => capture.scrollTo({y: end}));
+    expect(boundOpacity(fade())).toBe(0);
+  } finally {
+    capture.restore();
+  }
 });
 
 it('capped but the content fits the cap (fractional): no fade', () => {

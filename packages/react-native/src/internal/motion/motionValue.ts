@@ -16,7 +16,7 @@
  * Internal: nothing here is exported from a public entry (src/index.ts, src/platform/index.ts, `./internal`).
  */
 import {Animated} from 'react-native';
-import {keepAlive} from '../nativeDriver';
+import {keepAlive} from '../keepAlive';
 
 /** What a motion value carries: a plain number, an angle (`'12deg'`, `'0.5rad'`) or a colour. */
 export type MotionKind = 'number' | 'angle' | 'color';
