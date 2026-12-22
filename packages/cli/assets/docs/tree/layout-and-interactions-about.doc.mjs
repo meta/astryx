@@ -73,7 +73,7 @@ export const docs = {
           items: [
             'Reserve space for the widest visible labels, units, and reference labels. Recalculate after resizing, a locale change, or a text-size change.',
             'Try fewer representative ticks on continuous axes before making text smaller. Keep meaningful endpoints and enough context to read the scale.',
-            'For categories, prefer shorter display labels or wrapping. If labels are truncated, make the full names available through keyboard, touch, and the data view. Switch bars to horizontal only when the names still don\'t fit, as "Orientation" in {@link generic:chart-defaults} says.',
+            'For categories, prefer shorter display labels or wrapping. If labels are truncated, make the full names available through keyboard, touch, and the data view. Use horizontal bars only when the labels still can\'t fit comfortably below the bars, as "Orientation" in {@link generic:chart-defaults} says.',
             'If labels must be thinned, do not remove categories or marks from the data. Provide a way to identify every category. Rotated labels are a fallback only when they improve readability.',
             'Keep reference labels and detail panels inside a usable boundary. Reposition them when they would clip or obscure the value being read.',
           ],

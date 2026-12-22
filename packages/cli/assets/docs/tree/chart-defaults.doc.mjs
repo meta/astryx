@@ -53,7 +53,7 @@ export const docs = {
             ],
             [
               'Bar',
-              "Vertical. Horizontal only when the reader asks for it, or when the category names can't fit legibly after wrapping or shortening",
+              "Vertical. Horizontal only when the category labels can't fit comfortably below the bars",
               'None needed: one series has one color',
               'None for one series',
             ],
@@ -294,7 +294,19 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: 'Draw bars vertically by default: simple, grouped, stacked, and grouped and stacked bars, in every renderer. Keep time on the x-axis in every chart type; when the dates crowd, show fewer date labels before you change anything else. For categories, switch to horizontal bars only when the reader asks for them, or when the names can\'t fit legibly at the chart\'s intended width after wrapping and sensible shortening, such as a ranking of long product names. The number of bars alone is not a reason to switch, and the 8 named series in "How many series" in {@link generic:choose-a-chart} are a different limit.',
+          text: 'Use vertical bars by default. This applies to simple, grouped, stacked and grouped stacked bar charts, regardless of the charting library.',
+        },
+        {
+          type: 'prose',
+          text: 'Keep time on the horizontal axis. When date or time labels become crowded, show fewer labels before rotating them.',
+        },
+        {
+          type: 'prose',
+          text: 'For categorical data, use horizontal bars only when category labels cannot fit comfortably below the bars without excessive wrapping, rotation or truncation. Horizontal bars are particularly useful for rankings with long category names and survey responses.',
+        },
+        {
+          type: 'prose',
+          text: 'Do not switch orientation based solely on the number of categories. When in doubt, use vertical bars.',
         },
         {
           type: 'prose',
