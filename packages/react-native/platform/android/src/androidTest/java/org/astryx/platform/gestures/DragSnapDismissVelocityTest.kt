@@ -14,12 +14,14 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.test.platform.app.InstrumentationRegistry
+import com.facebook.react.soloader.OpenSourceMergedSoMapping
 import com.facebook.react.uimanager.DisplayMetricsHolder
+import com.facebook.react.uimanager.RootView
+import com.facebook.soloader.SoLoader
 import com.facebook.react.uimanager.ThemedReactContext
 import org.astryx.platform.seam.AstryxDragSnapEvents
 import org.astryx.platform.seam.AstryxDragSnapSeamDragAxis
 import org.astryx.platform.web.AstryxWebTestActivity
-import org.astryx.platform.web.NoInstanceReactHost
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -52,12 +54,13 @@ internal class DragSnapDismissVelocityTest {
 
   @Before
   fun setUp() {
+    SoLoader.init(instrumentation.targetContext, OpenSourceMergedSoMapping)
     DisplayMetricsHolder.initDisplayMetricsIfNotInitialized(instrumentation.targetContext)
     density = instrumentation.targetContext.resources.displayMetrics.density
     val intent = Intent(instrumentation.targetContext, AstryxWebTestActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     activity = instrumentation.startActivitySync(intent) as AstryxWebTestActivity
     instrumentation.runOnMainSync {
-      val themed = ThemedReactContext(NoInstanceReactHost(activity.applicationContext), activity, "Main", 1)
+      val themed = ThemedReactContext(BridgelessTestContext(activity.applicationContext), activity, "Main", 1)
       view = AstryxDragSnapView(themed)
       view.host.apply {
         // A Toast's sideways swipe: one rest, free past it both ways, dismiss lines at ±100 dp.
@@ -75,7 +78,10 @@ internal class DragSnapDismissVelocityTest {
       }
       // A touchable child takes the touch down, so the view claims the drag from its intercept, as over a Toast's face.
       view.addView(View(activity).apply { isClickable = true }, ViewGroup.LayoutParams(px(320f), px(80f)))
-      activity.root.addView(view, FrameLayout.LayoutParams(px(320f), px(80f)))
+      // A React root above the view, as in an app: the view tells it a native gesture started (NativeGestureUtil).
+      val root = TestRoot(activity)
+      root.addView(view, FrameLayout.LayoutParams(px(320f), px(80f)))
+      (activity.findViewById<android.view.ViewGroup>(android.R.id.content)).addView(root, FrameLayout.LayoutParams(px(320f), px(80f)))
     }
     instrumentation.waitForIdleSync()
   }
@@ -137,4 +143,13 @@ internal class DragSnapDismissVelocityTest {
     assertEquals(1, direction)
     assertTrue("velocity $velocity dp/ms is about 0", kotlin.math.abs(velocity) < 0.2)
   }
+}
+
+/** A React root view for the test: it hears the native gesture start and end, and rethrows. */
+private class TestRoot(context: android.content.Context) : FrameLayout(context), RootView {
+  override fun onChildStartedNativeGesture(childView: View?, ev: MotionEvent) = Unit
+
+  override fun onChildEndedNativeGesture(childView: View, ev: MotionEvent) = Unit
+
+  override fun handleException(t: Throwable) = throw t
 }

@@ -424,6 +424,11 @@ typedef struct {
   [super finalizeUpdates:updateMask];
   // Rest on `restIndex` (anchored without motion) while idle, and follow detents that moved.
   NSInteger wanted = MAX(0, MIN((NSInteger)_detents.size() - 1, _restIndexProp));
+  // A one-axis view's frames are on that axis from the start: a command or an index change before any drag moves it there.
+  if (_dragDriver == nil) {
+    if (_axisMode == 1) _axisX = YES;
+    else if (_axisMode == 0) _axisX = NO;
+  }
   // dragSnapIdleUpdate: a quick second toggle retargets a timed move; after a dismissal the view holds (the component's
   // exit runs on the values it drives) until the next drag or command; an index change moves on the timed curve.
   switch (AstryxDragIdleUpdate(_dragDriver != nil, _moving, _timed && !_goalChosen, _goalIndex, _dismissHold, _anchored, wanted,

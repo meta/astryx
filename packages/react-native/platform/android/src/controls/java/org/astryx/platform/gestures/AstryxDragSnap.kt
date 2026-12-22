@@ -1210,6 +1210,10 @@ public class AstryxDragSnapView(private val reactContext: ThemedReactContext) : 
   internal fun afterProps() {
     if (detents.isEmpty()) return
     val wanted = restIndexProp.coerceIn(0, detents.size - 1)
+    // A one-axis view's frames are on that axis from the start: a command or an index change before any drag moves it there.
+    if (!dragging && !nestedDragging) {
+      if (axisMode == "horizontal") axis = 'x' else if (axisMode == "vertical") axis = 'y'
+    }
     // dragSnapIdleUpdate: a quick second toggle retargets a timed move; after a dismissal the view holds (the component's
     // exit runs on the values it drives) until the next drag or command; an index change moves on the timed curve.
     when (
