@@ -358,12 +358,26 @@ async function typeAtStart(
 }
 
 describe('RichTextEditor named entries that keep the built-in', () => {
-  it('keeps the built-in history for a false entry', async () => {
-    const editor = await mount({history: false});
+  it.each([
+    ['null', null],
+    ['false', false],
+    ['true', true],
+    ['an empty string', ''],
+  ] as const)('keeps the built-in history for a %s entry', async (_, entry) => {
+    const editor = await mount({history: entry});
     const undoSteps = countUndoSteps(editor);
     appendWorld(editor);
     expect(undoSteps()).toBe(1);
     expect(undo(editor)).toBe(true);
+  });
+
+  it('turns the built-in history off with an empty fragment entry', async () => {
+    // eslint-disable-next-line @eslint-react/jsx-no-useless-fragment
+    const editor = await mount({history: <></>});
+    const undoSteps = countUndoSteps(editor);
+    appendWorld(editor);
+    expect(undoSteps()).toBe(0);
+    expect(undo(editor)).toBe(false);
   });
 });
 
