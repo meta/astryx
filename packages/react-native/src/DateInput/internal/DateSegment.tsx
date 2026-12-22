@@ -12,7 +12,7 @@
  *   screen reader's activation open it the same way. Clear returns focus to the field.
  *   With a mouse or trackpad (`pointer="fine"`, seen on the field): the typed field, as core draws it: a leading calendar
  *   toggle (a bare glyph with a hit slop) and an RN TextInput (type a date); the toggle opens the calendar in a
- *   BottomSheet, or in a Popover anchored to it; the text field is also an adjustable element (swipe up/down: a day;
+ *   BottomSheet, or in a Popover anchored to the whole field in a layer; the text field is also an adjustable element (swipe up/down: a day;
  *   custom actions: a month).
  * @position DateInput draws one inside its field shell; DateTimeInput draws one beside its time segment.
  *   Typing is never intercepted: the draft commits on blur or Enter when it reads as a date inside min/max (locale
@@ -91,7 +91,7 @@ export interface DateSegmentProps {
   readonly inputRef: React.RefObject<TextInputInstance | null>;
   readonly control: BaseTargetProps;
   readonly onFocusChange?: ((isFocused: boolean) => void) | undefined;
-  /** The Astryx surface the calendar opens in (useDatePresentation): the bottom sheet, or a popover anchored to the toggle. */
+  /** The Astryx surface the calendar opens in (useDatePresentation): the bottom sheet, or a popover anchored to the field. */
   readonly surface?: 'bottom-sheet' | 'popover';
   readonly onPointerDown?:
     ((event: {nativeEvent: {pointerType?: string}}) => void) | undefined;

@@ -20,8 +20,8 @@
   calendar glyph, over the field's text), and every date popover keeps the side it opened on while it is open: a month
   with one more week that does not fit there scrolls inside the popover instead of jumping to the other side of the
   field. Every Popover keeps its side the same way. Every drawn calendar's header row is as tall as its month arrows
-  (they keep the touch target by their own hit slop, which the popover keeps inside its scroll body; it was the
-  touch-target height), and its weekday row no longer grows with the text size beyond what its words need (it was an
+  (they keep the touch target by their own hit slop, whose top part the popover keeps inside its scroll body; it was
+  the touch-target height), and its weekday row no longer grows with the text size beyond what its words need (it was an
   empty band at the largest sizes). Day cells and the month arrows keep their touch targets.
 - **The typed field's calendar glyph is centred on the text in the popover form** (it sat at the top of the field), as
   in the bottom-sheet form, and the popover DateRangeInput field keeps the row's width.

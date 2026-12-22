@@ -85,10 +85,9 @@ export const useCalendarStyles = createStyles(a => {
       minWidth: DAYS_PER_WEEK * column + MIN_TOUCH_TARGET * WEEK_NUMBER_COLUMN,
     },
     /**
-     * As tall as a month arrow (an IconButton `md`, core's `size.elementMd` header): the arrows reach the touch floor by
-     * their own hit slop (ButtonFrame), into this row's bottom margin below and the room above the row, so the row adds
-     * no empty band around them. Where nothing sits above the row inside a clipping parent (the date popover's scroll
-     * body), `headerSlopInset` keeps that room inside it: a touch area never reaches past a clipping parent.
+     * As tall as a month arrow (core's `size.elementMd` header). The arrows reach the touch floor through their own hit
+     * slop. A touch area never reaches past a clipping parent, so where nothing sits above the row inside one,
+     * `headerSlopInset` keeps that room.
      */
     header: {
       flexDirection: 'row',
@@ -121,9 +120,8 @@ export const useCalendarStyles = createStyles(a => {
     navSpacer: {width: a.scaled(a.tokens.size.elementMd)},
     row: {flexDirection: 'row', alignItems: 'stretch'},
     /**
-     * Core monthGridStyles.dayName: `size.elementMd` + `space.s1` tall, the extra step as bottom padding. Not grown
-     * with the text size: the heads are not press targets, so at large text the row is as tall as its words need
-     * (they set the height past the minimum), not the scaled element height above them (an empty band in a popover).
+     * Core monthGridStyles.dayName: `size.elementMd` + `space.s1` tall, the extra step as bottom padding. The minimum
+     * does not grow with the text size, because the heads are not press targets. Larger words still grow the row.
      */
     weekdayCell: {
       flexGrow: 1,

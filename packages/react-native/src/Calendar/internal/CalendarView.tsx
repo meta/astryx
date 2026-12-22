@@ -82,8 +82,8 @@ export interface CalendarViewProps extends CalendarCoreProps {
   /** The public Calendar on a screen draws core's own inset; inside a picker's BottomSheet the sheet's padding replaces it. */
   readonly isStandalone?: boolean;
   /**
-   * The calendar is the first thing in a clipping parent (the date popover's scroll body): the header row keeps room
-   * for the month arrows' top hit slop inside it.
+   * The calendar is the first thing in a clipping parent, such as the date popover's scroll body. The header row keeps
+   * room above it for the month arrows' top hit slop.
    */
   readonly hasArrowSlopInset?: boolean;
 }

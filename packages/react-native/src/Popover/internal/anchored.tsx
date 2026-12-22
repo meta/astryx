@@ -78,9 +78,9 @@ export function useFloatingMaxHeight(): number | undefined {
 }
 
 /**
- * The view a Popover opened from inside it anchors to in a layer, instead of its own trigger: a date field's calendar
- * button opens the calendar below the whole field (core anchors its popover to the field), not below the glyph, so the
- * surface never covers the field's own text. In place (no LayerProvider) the trigger stays the anchor.
+ * The view that a Popover inside this provider anchors to in a layer, instead of its own trigger. A date field uses it
+ * to open the calendar below the whole field, never over its text. In place (no LayerProvider) the trigger stays the
+ * anchor.
  */
 export const PopoverAnchorContext =
   React.createContext<React.RefObject<HostInstance | null> | null>(null);
@@ -147,9 +147,9 @@ export interface FloatingSurfaceProps {
    */
   material?: boolean | undefined;
   /**
-   * With `capsContent`: the side the surface is first placed on (above or below its anchor) holds while it stays open.
-   * Content that grows (a calendar moved to a month with one more week row) is capped and scrolls there instead of
-   * jumping to the other side of its anchor. Popover keeps its side; the pickers' lists are fitted again each time.
+   * With `capsContent`: the surface keeps the side of its first placement while it stays open. Content that grows past
+   * the room there is capped and scrolls instead of jumping across the anchor. Popover keeps its side; the pickers fit
+   * their lists again each time.
    */
   keepsSide?: boolean | undefined;
   children: React.ReactNode;

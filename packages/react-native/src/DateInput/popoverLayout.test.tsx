@@ -8,7 +8,7 @@
  * driven by hand); what a device draws is the captures' evidence.
  */
 import React from 'react';
-import {StyleSheet, Text} from 'react-native';
+import {Dimensions, StyleSheet, Text} from 'react-native';
 import type {HostInstance} from 'react-native';
 import renderer, {act} from 'react-test-renderer';
 import type {ReactTestInstance, ReactTestRenderer} from 'react-test-renderer';
@@ -20,9 +20,44 @@ import {DateRangeInput} from '../DateRangeInput/DateRangeInput';
 import {DateTimeInput} from '../DateTimeInput/DateTimeInput';
 import type {LayerContextValue} from '../Layer/internal/context';
 import {LayerFrameContext} from '../Layer/internal/context';
+import {LayerProvider} from '../Layer/LayerProvider';
+import {Popover} from '../Popover/Popover';
 import {FloatingSurface, useAnchor} from '../Popover/internal/anchored';
 import {fitPanel} from '../Popover/internal/fit';
 import {DateInput} from './DateInput';
+
+type Measure = (
+  callback: (x: number, y: number, width: number, height: number) => void,
+) => void;
+/** Makes the view a host node belongs to report `rect` from measureInWindow (React Native's mocks never call back). */
+function stubWindowRect(
+  host: ReactTestInstance,
+  rect: {x: number; y: number; width: number; height: number},
+): void {
+  const owner = host.instance ? host : host.parent;
+  (owner?.instance as {measureInWindow: Measure}).measureInWindow = callback =>
+    callback(rect.x, rect.y, rect.width, rect.height);
+}
+const firstHost = (node: ReactTestInstance) =>
+  typeof node.type === 'string'
+    ? node
+    : node.findAll(child => typeof child.type === 'string')[0]!;
+/** The placed surfaces in the layer host (absolute, with a top or bottom). */
+const layerSurfaces = (root: ReactTestInstance) =>
+  root
+    .findAll(
+      node =>
+        typeof node.type === 'string' &&
+        node.props.testID === 'astryx-layer-host',
+    )[0]!
+    .findAll(
+      node =>
+        typeof node.type === 'string' &&
+        typeof node.props.onLayout === 'function' &&
+        typeof node.props.onTouchStart === 'function' &&
+        StyleSheet.flatten(node.props.style)?.position === 'absolute' &&
+        StyleSheet.flatten(node.props.style)?.borderRadius !== undefined,
+    );
 
 beforeEach(() => {
   jest.setSystemTime(new Date(2026, 2, 15, 12));
@@ -318,5 +353,124 @@ describe('drawn date popover layout', () => {
     // (44 − 36) / 2 on iOS (the test platform).
     expect(headerTop('popover')).toBe(Math.ceil((MIN_TOUCH_TARGET - 36) / 2));
     expect(headerTop('bottom-sheet')).toBe(0);
+  });
+
+  it('typed field: the popover anchors to the whole field box in a layer, not to the calendar glyph', () => {
+    const tree = renderWithTheme(
+      <LayerProvider id="layers">
+        <DateInput
+          label="Due date"
+          value="2026-03-21"
+          onChange={() => undefined}
+          presentation="popover"
+        />
+      </LayerProvider>,
+    );
+    pointWithMouse(tree.root);
+    const fieldBox = tree.root.findAll(
+      node =>
+        typeof node.type !== 'string' &&
+        typeof node.props.onPointerDown === 'function' &&
+        typeof node.props.onPress === 'function',
+    )[0]!;
+    const popover = tree.root.findAll(
+      node => (node.type as {name?: string}).name === 'Popover',
+    )[0]!;
+    // The field box at y 100..140; the glyph's Popover wrapper at y 112..128.
+    stubWindowRect(firstHost(fieldBox), {
+      x: 16,
+      y: 100,
+      width: 368,
+      height: 40,
+    });
+    stubWindowRect(firstHost(popover), {x: 24, y: 112, width: 16, height: 16});
+    act(() => popover.props.onOpenChange(true));
+    const [shown] = layerSurfaces(tree.root);
+    act(() =>
+      shown!.props.onLayout({
+        nativeEvent: {layout: {x: 0, y: 0, width: 300, height: 300}},
+      }),
+    );
+    const placed = StyleSheet.flatten(layerSurfaces(tree.root)[0]!.props.style);
+    // Below the field (its bottom 140 + the 4 dp gap), never over its text (below the glyph would be 132).
+    expect(placed.top).toBe(144);
+  });
+
+  it('DateRangeInput popover: two month-sized calendars (March and April 2026: 70 days, not 84) with the arrows’ slop room', () => {
+    const tree = renderWithTheme(
+      <DateRangeInput
+        label="Stay"
+        value={{start: '2026-03-09', end: '2026-03-13'}}
+        onChange={() => undefined}
+        presentation="popover"
+      />,
+    );
+    openPopover(tree.root);
+    expect(dayButtons(tree.root)).toHaveLength(70);
+    const previous = findAllByRole(tree.root, 'button').find(n =>
+      /^Previous/.test(String(n.props.accessibilityLabel)),
+    )!;
+    let row: ReactTestInstance | null = previous.parent;
+    while (
+      row &&
+      !(
+        typeof row.type === 'string' &&
+        StyleSheet.flatten(row.props.style)?.flexDirection === 'row' &&
+        StyleSheet.flatten(row.props.style)?.marginBottom !== undefined
+      )
+    ) {
+      row = row.parent;
+    }
+    expect(StyleSheet.flatten(row!.props.style)?.paddingTop).toBe(
+      Math.ceil((MIN_TOUCH_TARGET - 36) / 2),
+    );
+  });
+
+  it('Popover keeps the side it opened on: content that grows past the room below stays below, capped (it fits above)', () => {
+    const {height: H} = Dimensions.get('window');
+    const tree = renderWithTheme(
+      <LayerProvider id="layers">
+        <Popover id="p" label="Calendar" content={<Text>Body</Text>}>
+          <Text>Open</Text>
+        </Popover>
+      </LayerProvider>,
+    );
+    const popover = tree.root.findAll(
+      node => (node.type as {name?: string}).name === 'Popover',
+    )[0]!;
+    // The trigger 300 dp above the window's bottom: about 250 dp of room below, much more above.
+    const anchorTop = H - 300;
+    stubWindowRect(firstHost(popover), {
+      x: 16,
+      y: anchorTop,
+      width: 80,
+      height: 40,
+    });
+    act(() => popover.props.onOpenChange?.(true));
+    if (layerSurfaces(tree.root).length === 0) {
+      act(() =>
+        firstHost(popover).props.onTouchStart({
+          nativeEvent: {pageX: 20, pageY: anchorTop + 10, touches: [{}]},
+        }),
+      );
+      act(() => firstHost(popover).props.onTouchEnd({nativeEvent: {}}));
+    }
+    const box = () => layerSurfaces(tree.root)[0]!;
+    act(() =>
+      box().props.onLayout({
+        nativeEvent: {layout: {x: 0, y: 0, width: 200, height: 120}},
+      }),
+    );
+    const first = StyleSheet.flatten(box().props.style);
+    expect(first.top).toBe(anchorTop + 40 + 4);
+    // The content grows to a height that fits above but not below.
+    act(() =>
+      box().props.onLayout({
+        nativeEvent: {layout: {x: 0, y: 0, width: 200, height: H - 420}},
+      }),
+    );
+    const grown = StyleSheet.flatten(box().props.style);
+    expect(grown.top).toBe(first.top);
+    expect(grown.maxHeight).toBeLessThan(H - 420);
   });
 });
