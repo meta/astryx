@@ -80,6 +80,11 @@ Add the theme CSS to your stylesheet:
 @import '@astryxdesign/theme-neutral/theme.css';
 ```
 
+With `astryx theme add neutral`, the generated `astryx-themes` module already
+imports `theme.css`. Import it yourself only when you wire the theme by hand,
+or when your toolchain cannot import CSS from a JavaScript module; not in both
+places.
+
 This is required for component-level theme overrides (colors, radii, typography) to take effect.
 
 ## Fonts
@@ -97,6 +102,11 @@ This theme uses a custom typeface:
 ```css
 @import '@astryxdesign/theme-neutral/fonts.css';
 ```
+
+With `astryx theme add neutral`, the generated `astryx-themes` module already
+imports this stylesheet. Import it yourself only when you wire the theme by
+hand, or when your toolchain cannot import CSS from a JavaScript module; not
+in both places: two imports register each font face twice.
 
 To use Google Fonts' CDN instead, add its stylesheet to your page in place of the import: `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap" />`.
 

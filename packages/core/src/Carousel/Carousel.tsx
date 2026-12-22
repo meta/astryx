@@ -16,7 +16,7 @@
  *   aria-roledescription="carousel" and each item wrapper is a group with
  *   aria-roledescription="slide" named "Slide N of M". The scroll area is a
  *   group named like the carousel and a tab stop only while its content
- *   overflows (AST-025 FR12).
+ *   overflows.
  *
  * SYNC: When modified, update:
  * - /packages/core/src/Carousel/index.ts (exports)
@@ -169,10 +169,11 @@ export interface CarouselProps extends BaseProps<HTMLDivElement> {
    */
   padding?: SpacingStep;
   /**
-   * Accessible label for the carousel region.
+   * Names the carousel region for assistive technology, such as
+   * "Featured products".
    * @default 'Carousel'
    */
-  'aria-label'?: string;
+  label?: string;
   'data-testid'?: string;
 }
 
@@ -413,6 +414,7 @@ export function Carousel({
   hasLoop = false,
   hasSnap = false,
   padding,
+  label,
   'aria-label': ariaLabelFromProps,
   xstyle,
   className,
@@ -421,7 +423,7 @@ export function Carousel({
   ...htmlProps
 }: CarouselProps) {
   const t = useComponentTranslator();
-  const ariaLabel = ariaLabelFromProps ?? t('@astryx.carousel.label');
+  const ariaLabel = label ?? ariaLabelFromProps ?? t('@astryx.carousel.label');
   const scrollElRef = useRef<HTMLElement | null>(null);
   const runningOwnCallsRef = useRef(0);
   const startButtonRef = useRef<HTMLButtonElement>(null);
@@ -669,10 +671,9 @@ export function Carousel({
   // the scroll, the position before it plus the step, and the settled position
   // reported by `scrollend` -- were each wrong somewhere, under reduced motion,
   // under mandatory scroll-snap, and on a browser that never fires the event.
-  // Ruled acceptable by the
-  // maintainer, 2026-08-27, on the conditions encoded below: it acts only on
-  // the transition that newly disables the focused button, it moves focus and
-  // nothing else, and it cannot fire twice for one transition.
+  // The conditions below keep the Effect narrow: it acts only on the transition
+  // that newly disables the focused button, it moves focus and nothing else,
+  // and it cannot fire twice for one transition.
   //
   // Which button the person is on is tracked by the buttons' own focus and blur
   // handlers, and the blur has to ignore the one the commit itself causes: a
@@ -706,7 +707,7 @@ export function Carousel({
       return;
     }
 
-    // The scroll area is the receiver (component:Carousel FR2). It takes focus
+    // The scroll area is the receiver. It takes focus
     // programmatically even when it is out of the tab order.
     const receiver = scrollElRef.current;
     if (receiver == null) {

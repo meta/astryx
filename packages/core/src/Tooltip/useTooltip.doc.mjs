@@ -25,14 +25,14 @@ export const docs = {
       name: 'delay',
       type: 'number',
       description:
-        'Delay before showing on hover, in milliseconds. It starts when a mouse or pen first moves over the trigger, so a trigger that appears under a still pointer does not open.',
+        'Delay before showing on hover, in milliseconds. It starts when a mouse or pen first moves over the trigger, so a trigger that appears under a still pointer does not open. While a tooltip that a hover opened is still open, and keyboard focus has not reached its trigger since, moving the pointer to this trigger in the same document skips the delay.',
       default: '200',
     },
     {
       name: 'hideDelay',
       type: 'number',
       description:
-        'Delay before hiding after mouse or focus leaves, in milliseconds.',
+        'Delay before hiding after mouse or focus leaves, in milliseconds. At 0 the tooltip still waits 100 ms so the pointer can move onto the tooltip; a larger value replaces that wait.',
       default: '0',
     },
     {
@@ -66,6 +66,13 @@ export const docs = {
       type: 'boolean',
       description: 'Whether the tooltip should be shown on mount.',
       default: 'false',
+    },
+    {
+      name: 'maxWidth',
+      type: 'SizeValue',
+      description:
+        'Maximum width of the tooltip, padding included, before its content wraps. A number is pixels; a string is a plain positive length, an unsigned number with no exponent, then a unit, such as `24rem`. Any other value keeps the default 300 px cap: a number that is not positive and finite, or a string such as a percentage, a keyword, a function (`calc()`, `var()`), a zero or negative length, a number without a unit, or a unit the browser rejects.',
+      default: '300',
     },
     {
       name: 'onShow',
@@ -117,7 +124,7 @@ export const docs = {
       name: 'show',
       type: '() => void',
       description:
-        'Opens the tooltip now and keeps it open until hide(), Escape, a press outside, or focus leaving its trigger. Its text is announced once, and onShow fires. Under a controlled isOpen it only calls onShow. Does nothing while isEnabled is false.',
+        'Opens the tooltip now and keeps it open until hide(), Escape, a press or touch scroll outside, or focus leaving its trigger. When show() runs during a press on the trigger, the hold also ends if that press ends off the trigger. Its text is announced once, and onShow fires. Under a controlled isOpen it only calls onShow. Does nothing while isEnabled is false.',
     },
     {
       name: 'hide',
@@ -167,8 +174,8 @@ export const docsDense = {
       "position relative to trigger. logical: start/end follow the popover's inherited direction (RTL mirrors).",
     alignment:
       "alignment along placement axis. logical: start/end follow the popover's inherited direction (RTL mirrors).",
-    delay: 'show delay in ms, from the first pointer move over the trigger.',
-    hideDelay: 'hide delay after mouse/focus leave in ms.',
+    delay: 'show delay in ms, from the first pointer move over the trigger; skipped while a hover-opened tooltip in the same document is still open and keyboard focus has not reached it.',
+    hideDelay: 'hide delay after mouse/focus leave in ms. 0 still waits 100 ms so the pointer can reach the tooltip; larger replaces it.',
     focusTrigger:
       'when focus opens tooltip; auto = focus on the trigger, or inside a trigger focusable when focus arrives.',
     touchTrigger:
@@ -177,6 +184,8 @@ export const docsDense = {
     isOpen:
       'controlled open state: true force-show, false force-hide, undefined unmanaged.',
     isDefaultOpen: 'show on mount.',
+    maxWidth:
+      'max width before wrapping; number = px, string = unsigned positive length with a unit, no exponent, like 24rem. Anything else keeps 300.',
     onShow: 'fires when tooltip becomes visible.',
     onHide: 'fires when tooltip hides.',
   },
@@ -188,7 +197,7 @@ export const docsDense = {
     describedBy:
       "ID for aria-describedby: the tooltip's text description (a hidden copy until the first show, then its content), not the tooltip element.",
     renderTooltip: 'renders anchor-positioned tooltip content.',
-    show: 'opens + holds until hide()/Escape/outside press/focus leave; announces once; onShow. Controlled: onShow only. No-op when disabled.',
+    show: 'opens + holds until hide()/Escape/outside press or touch scroll/focus leave (called during a trigger press: also that press ending off the trigger); announces once; onShow. Controlled: onShow only. No-op when disabled.',
     hide: 'closes; onHide. Controlled: onHide only.',
   },
   usage: {

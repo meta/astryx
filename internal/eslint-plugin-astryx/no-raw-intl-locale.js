@@ -132,6 +132,10 @@ const APPROVED_IMPLEMENTATION_FILES = [
   // through Intl in the message's locale (INV7).
   'packages/core/src/i18n/messageFormat.ts',
   'packages/charts/src/formatters.ts',
+  // Word boundaries for wrapping category axis labels in scripts written
+  // without spaces, for the provider locale (architecture:internationalization
+  // INV8).
+  'packages/charts/src/internal/wordSegments.ts',
 ];
 
 const APPROVED_TEST_ORACLE_FILES = [

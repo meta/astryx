@@ -5,7 +5,8 @@
 /**
  * @file useTableInfinityVirtualization.tsx
  * @input Row and column providers indexed by position, with fixed or per-item sizes
- * @output Bounded data and an ordinary Table plugin with two logical scroll axes
+ * @output useTableInfinityVirtualization and its TableInfinityOptions type:
+ *   bounded data and an ordinary Table plugin with two logical scroll axes
  * @position Experimental Table windowing in Lab; stable Table stays unchanged
  */
 import {
@@ -26,7 +27,11 @@ import {
   type TableProps,
 } from '@astryxdesign/core/Table';
 import {colorVars, spacingVars} from '@astryxdesign/core/theme/tokens.stylex';
-import {mergeProps} from '@astryxdesign/core/utils';
+import {
+  PanGestureRecognizer,
+  useGestureRecognizer,
+} from '@astryxdesign/core/internal/touch';
+import {mergeProps, mergeRefs} from '@astryxdesign/core/utils';
 import {InfinityScrollbar} from './InfinityScrollbar';
 import {
   endPosition,
@@ -57,7 +62,9 @@ const styles = stylex.create({
   }),
   tableWidth: (width: number) => ({inlineSize: width}),
   cell: {boxSizing: 'border-box', paddingBlock: 0},
-  header: {
+  // The body rows scroll under the header, so each header cell paints over
+  // them.
+  headerCell: {
     position: 'relative',
     zIndex: 1,
     backgroundColor: colorVars['--color-background-surface'],
@@ -92,7 +99,8 @@ function Viewport({
 /** One size in CSS pixels for every item, or each item's size by its zero-based index. */
 type ItemSize = number | ((index: number) => number);
 
-interface TableInfinityOptions<T extends Record<string, unknown>> {
+/** Options of `useTableInfinityVirtualization`. */
+export interface TableInfinityOptions<T extends Record<string, unknown>> {
   rowCount: number;
   columnCount: number;
   rowHeight: ItemSize;
@@ -348,15 +356,39 @@ export function useTableInfinityVirtualization<
     moveAxis,
     readPosition,
     readInlineSign,
+    panBy,
     isRowAtEnd,
     refreshRows,
     startDrag,
     dragAxis,
     endDrag,
   } = useTableInfinityScroll(axes, direction, paint);
+  const viewportRef = useRef<HTMLDivElement | null>(null);
+  // The shared pan recognizer sets the viewport's touch-action. It follows the
+  // pointer outside the viewport.
+  useGestureRecognizer(
+    viewportRef,
+    () =>
+      new PanGestureRecognizer({
+        name: 'table-infinity-pan',
+        allowedPointerTypes: ['touch', 'pen'],
+      }),
+    pan => {
+      if (pan.state !== 'began' && pan.state !== 'changed') {
+        return;
+      }
+      const {x, y} = pan.translation();
+      pan.setTranslation({x: 0, y: 0});
+      // The content moves with the finger, so a move down shows earlier rows.
+      panBy(-x, -y);
+    },
+  );
   const [, refreshScrollbars] = useReducer((count: number) => count + 1, 0);
-  // Effect: gives measured rows the table, the row axis and the scroll
-  // position after each commit, before the browser paints.
+  // Effect: synchronizes the ResizeObserver-backed measured-rows object with
+  // the table, the row axis and the scroll position after each commit, before
+  // the browser paints. Not a callback, ref callback or CSS because every
+  // commit can change them, and the object diffs what it gets, so it runs
+  // idempotently after each commit.
   useLayoutEffect(() => {
     measuredRows?.update({
       table,
@@ -367,8 +399,10 @@ export function useTableInfinityVirtualization<
       refreshScrollbars,
     });
   });
-  // Effect: stops measuring, and removes the written row heights, when the
-  // measured rows change or go.
+  // Effect: releases the measured-rows object's ResizeObserver subscriptions,
+  // pending frame and written row heights when that object changes or goes.
+  // Not a callback, ref callback or CSS because the release follows the
+  // object's identity, which can change while the table frame stays mounted.
   useLayoutEffect(() => () => measuredRows?.detach(), [measuredRows]);
   // A new data generation reads the rows again, even through the same getRow.
   const data = useMemo(
@@ -405,7 +439,7 @@ export function useTableInfinityVirtualization<
       transformHeaderRow: render => ({
         ...render,
         htmlProps: {...render.htmlProps, 'aria-rowindex': 1},
-        xstyle: [...render.xstyle, styles.header, styles.height(headerHeight)],
+        xstyle: [...render.xstyle, styles.height(headerHeight)],
       }),
       transformHeaderCell: (render, _column, index) => ({
         ...render,
@@ -413,7 +447,7 @@ export function useTableInfinityVirtualization<
           ...render.htmlProps,
           'aria-colindex': range.column.start + index + 1,
         },
-        xstyle: [...render.xstyle, styles.cell],
+        xstyle: [...render.xstyle, styles.cell, styles.headerCell],
       }),
       transformBodyCell: (render, _column, _row, index) => ({
         ...render,
@@ -437,6 +471,10 @@ export function useTableInfinityVirtualization<
           id,
           role: 'group',
           'aria-label': viewportLabel,
+          ref:
+            render.htmlProps?.ref == null
+              ? viewportRef
+              : mergeRefs(render.htmlProps.ref, viewportRef),
         },
         xstyle: [
           ...render.xstyle,

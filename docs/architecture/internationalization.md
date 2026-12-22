@@ -24,6 +24,7 @@ applies_to:
     packages/core/src/PowerSearch/formatFilterValue.ts,
     packages/core/src/Timestamp/tooltipEntries.ts,
     packages/core/src/utils/characters.ts,
+    packages/core/src/internal/characters.ts,
     packages/core/src/hooks/useStreamingText.ts,
     packages/core/src/utils/typeaheadMatch.ts,
     packages/core/src/utils/textDirection.ts,
@@ -41,6 +42,7 @@ verified_by:
     packages/core/src/i18n/__tests__/calendarSystem.test.tsx,
     packages/core/src/utils/calendarSystem.test.ts,
     packages/core/src/utils/textDirection.test.ts,
+    packages/core/src/utils/characters.test.ts,
     packages/core/src/i18n/useTranslator.test.tsx,
     packages/core/src/i18n/__tests__/englishFallback.test.ts,
     scripts/i18n-english-fallback.test.mjs,
@@ -187,7 +189,7 @@ their public value/prop types, `useTranslator`, `TranslatorFn`, `useLocale`,
 `ProviderMessagesByLocale`, and `Overrides`, and the `Translator` interface.
 Shipped catalogs are published under `@astryxdesign/core/locales/`: `<tag>.json`
 is the rich authored catalog and `<tag>.generated.js` is its runtime string map,
-for all 30 shipped locales plus `pseudo`.
+for all 31 shipped locales plus `pseudo`.
 
 ## Boundaries and invariants
 
@@ -474,7 +476,19 @@ inferred from an implementation pull request.
 - `packages/core/src/utils/characters.ts`,
   `packages/core/src/hooks/useStreamingText.ts` — locale-independent grapheme
   segmentation; this does not admit locale-sensitive word/sentence segmentation
-  without the provider-locale helper contract.
+  without the provider-locale helper contract. Without `Intl.Segmenter`,
+  `characters.ts` splits by code point by default; a caller that must never
+  split a user-perceived character can ask it for the whole text as one unit
+  instead. The internal entry `@astryxdesign/core/internal/characters` gives
+  Astryx's own packages `splitCharacters(text, fallback)`, its
+  `CharacterFallback` type (`'code-points'`, the default, or `'whole'`), and
+  `hasGraphemeSegmenter`. When the runtime has `Intl.Segmenter`, the split is
+  by grapheme cluster and the fallback does not apply. With `'whole'`, a
+  non-empty text is one unit; an empty text has no units on every path. The
+  segmenter is captured when the module loads, and `hasGraphemeSegmenter`
+  reports that same segmenter, so the split and the flag always agree.
+- `packages/charts/src/internal/wordSegments.ts` — word boundaries for the
+  provider locale, which category axis labels wrap at.
 - `packages/core/src/utils/typeaheadMatch.ts` — the shared fold that
   type-to-select matching uses (INV17): it ignores marks and folds stroked
   letters and dotless or dotted i, and changes no sorting, filtering, or

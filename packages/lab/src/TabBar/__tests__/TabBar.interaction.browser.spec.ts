@@ -674,15 +674,17 @@ test('a finger landing before the last lift reaches the app keeps the lens headi
     },
   });
   await expect(tab(page, 'Library')).toHaveAttribute('aria-selected', 'true');
+  // Each frame is dated by the scene time it shows, so a frame the frozen
+  // scene's steps kept apart from the one before is that far apart.
   const samples = (await sampling).flatMap(sample =>
     sample.box == null
       ? []
-      : [{t: sample.t, x: sample.box.x + sample.box.width / 2}],
+      : [{t: sample.pageT, x: sample.box.x + sample.box.width / 2}],
   );
   const centers = samples.map(sample => sample.x);
-  // Only consecutive frames are compared, never samples a stall kept apart
-  // (software-rendered WebKit can present no frame for a while around a
-  // touch).
+  // Only consecutive frames are compared, never samples a stall or the
+  // frozen scene's steps kept apart (software-rendered WebKit can present no
+  // frame for a while around a touch).
   const steps = samples
     .slice(1)
     .flatMap((sample, i) =>
