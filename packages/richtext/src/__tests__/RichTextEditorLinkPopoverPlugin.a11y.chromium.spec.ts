@@ -101,9 +101,14 @@ test('Alt+F10 moves focus into the popover, and Escape gives the text back', asy
   await expect(popover).toBeVisible();
 
   await page.keyboard.press('Alt+F10');
-  await expect(
-    popover.getByRole('link', {name: 'example.com/docs/release-notes'}),
-  ).toBeFocused();
+  const address = popover.getByRole('link', {
+    name: 'example.com/docs/release-notes',
+  });
+  await expect(address).toBeFocused();
+  // Focus moved by the keyboard shows the focus indicator.
+  expect(await address.evaluate(node => node.matches(':focus-visible'))).toBe(
+    true,
+  );
 
   // Keyboard focus shows the address's tooltip, a layer of its own: Escape
   // closes it first, then the popover.
@@ -111,4 +116,59 @@ test('Alt+F10 moves focus into the popover, and Escape gives the text back', asy
   await page.keyboard.press('Escape');
   await expect(popover).toHaveCount(0);
   await expect(editable).toBeFocused();
+});
+
+test('in a wide table, the popover follows the table scroll and hides once the link scrolls out', async ({
+  page,
+}) => {
+  await page.setViewportSize({width: 420, height: 800});
+  await page.goto(
+    `${storybook.origin}/iframe.html?id=richtext-richtexteditor--with-link-popover-plugin-in-wide-table&viewMode=story`,
+    {waitUntil: 'load'},
+  );
+  const editable = page.locator('[contenteditable="true"]');
+  const link = editable.locator('a', {hasText: 'the release notes'});
+  const scroller = editable.locator('table').locator('xpath=..');
+  // Bring the link into view, then put the caret in it.
+  await scroller.evaluate(node => {
+    node.scrollLeft = node.scrollWidth;
+  });
+  await link.click();
+  const popover = page.getByRole('group', {name: 'Link'});
+  await expect(popover).toBeVisible();
+  const startOf = async () => {
+    const box = await popover.boundingBox();
+    return box?.x ?? Number.NaN;
+  };
+  // `position-visibility` hides a box from paint and hit testing without
+  // changing its computed visibility, so a hit test is what tells.
+  const isPainted = async () =>
+    popover.evaluate(node => {
+      const box = node.getBoundingClientRect();
+      const hit = document.elementFromPoint(
+        box.x + box.width / 2,
+        box.y + box.height / 2,
+      );
+      return node.contains(hit);
+    });
+  const before = await startOf();
+
+  // Scrolled back part of the way, the link moves and the popover with it.
+  await scroller.evaluate(node => {
+    node.scrollLeft -= 40;
+  });
+  await expect.poll(startOf).toBeGreaterThan(before + 20);
+  expect(await isPainted()).toBe(true);
+
+  // Scrolled fully out of the table's view, the popover hides.
+  await scroller.evaluate(node => {
+    node.scrollLeft = 0;
+  });
+  await expect.poll(isPainted).toBe(false);
+
+  // Scrolled back, it shows again.
+  await scroller.evaluate(node => {
+    node.scrollLeft = node.scrollWidth;
+  });
+  await expect.poll(isPainted).toBe(true);
 });

@@ -4,19 +4,11 @@
 
 /**
  * @file RichTextEditorLinkPopoverPlugin.tsx
- * @input Uses React (createPortal, useSyncExternalStore), @lexical/react
- *   (composer context), lexical, core Link, IconButton, Text, Layout, Icon,
- *   useLayer, useLayerDismissal and useTranslator, and RichText's
- *   linkEditing, linkForm, caretLineMarker and useEditorFocusAndDrag
- * @output Exports RichTextEditorLinkPopoverPlugin, an opt-in plugin for the
+ * @input The editor's caret link, focus and editable state
+ * @output RichTextEditorLinkPopoverPlugin, an opt-in plugin for the
  *   `plugins` prop, and its props type
- * @position The plugin's popover renders into the positioned element around
- *   the editable text, beside it and never inside it, and overlays the
- *   document without reflowing it. It is an anchored layer on a one-pixel
- *   marker at the caret's line; CSS anchor positioning keeps it there. Escape
- *   closes it through the shared layer dismissal stack. Without the plugin,
- *   the editor's links behave as they do with no plugin at all. A read-only
- *   or disabled editor shows no popover and follows no Cmd/Ctrl-click.
+ * @position The popover renders beside the editable text, never inside it,
+ *   so it never reflows the document.
  */
 
 import * as stylex from '@stylexjs/stylex';
@@ -83,7 +75,6 @@ function isPrimaryModifier(event: {metaKey: boolean; ctrlKey: boolean}) {
   return IS_APPLE ? event.metaKey : event.ctrlKey;
 }
 
-/** The popover's control size. */
 const SIZE = 'sm';
 
 /**
@@ -135,7 +126,6 @@ const styles = stylex.create({
   },
 });
 
-/** The link the popover is for. */
 interface LinkTarget {
   readonly key: NodeKey;
   readonly url: string;
@@ -455,11 +445,48 @@ function useLinkShortcuts(
   }, [editor, onEditCaretLink]);
 }
 
-/** The caret's line box in viewport coordinates, at its start edge. */
-function caretLineBox(editor: LexicalEditor, key: NodeKey): MarkerBox | null {
-  const line = caretLineOf(editor, key);
+/**
+ * The link's element when a scroller inside the editable text holds it, such
+ * as a wide table's scroll region.
+ */
+function scrolledLink(
+  editor: LexicalEditor,
+  key: NodeKey,
+  root: HTMLElement,
+): HTMLElement | null {
+  const link = editor.getElementByKey(key);
+  for (
+    let node = link?.parentElement ?? null;
+    node != null && node !== root;
+    node = node.parentElement
+  ) {
+    const {overflowX} = getComputedStyle(node);
+    if (overflowX === 'auto' || overflowX === 'scroll') {
+      return link;
+    }
+  }
+  return null;
+}
+
+/**
+ * Where the popover anchors: the caret's line box in viewport coordinates, at
+ * its start edge, or the link's own element inside a scroller, whose
+ * scrolling the browser then follows.
+ */
+function caretLineBox(
+  editor: LexicalEditor,
+  key: NodeKey,
+): MarkerBox | HTMLElement | null {
   const root = editor.getRootElement();
-  if (line == null || root == null) {
+  if (root == null) {
+    return null;
+  }
+  const scrolled = scrolledLink(editor, key, root);
+  if (scrolled != null) {
+    return scrolled;
+  }
+  const line = caretLineOf(editor, key);
+  if (line == null) {
     return null;
   }
   const isRtl = getComputedStyle(root).direction === 'rtl';
@@ -571,7 +598,10 @@ export function RichTextEditorLinkPopoverPlugin({
             return false;
           }
           event.preventDefault();
-          first.focus();
+          // A key with Alt held is no keyboard navigation to Chromium's
+          // focus heuristic, so the focus ring is asked for.
+          const options: FocusOptions = {focusVisible: true};
+          first.focus(options);
           return true;
         },
         COMMAND_PRIORITY_HIGH,

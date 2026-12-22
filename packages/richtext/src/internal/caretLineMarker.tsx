@@ -56,38 +56,53 @@ export function placeMarker(marker: HTMLElement, box: MarkerBox): void {
 }
 
 /**
- * A ref callback for the marker. As the marker mounts, it anchors the layer
- * to it, places it, and attaches the shared reposition scheduler, which
- * places it again after each editor update or resize. As the marker
- * unmounts, it detaches both. Pass a stable `measure` and `anchorTo`: a new
- * one attaches the marker again.
+ * A ref callback for the marker. As the marker mounts, it places the marker
+ * and anchors the layer to it, and attaches the shared reposition scheduler,
+ * which places it again after each editor update or resize. As the marker
+ * unmounts, it detaches both.
+ *
+ * When `measure` returns an element instead of a box, the layer anchors to
+ * that element itself: a link in a scroller inside the editable text. The
+ * browser then follows the scroller, and the layer's default
+ * `position-visibility: anchors-visible` hides it while the link is
+ * scrolled out of view.
+ *
+ * Pass a stable `measure` and `anchorTo`: a new one attaches the marker again.
  */
 export function useCaretLineMarker(
   editor: LexicalEditor,
-  measure: () => MarkerBox | null,
-  anchorTo: RefCallback<HTMLElement>,
+  measure: () => MarkerBox | HTMLElement | null,
+  anchorTo: (element: HTMLElement | null) => void,
 ): RefCallback<HTMLSpanElement> {
   return useCallback(
     (marker: HTMLSpanElement | null) => {
       if (marker == null) {
         return;
       }
-      const detachAnchor = anchorTo(marker);
+      let anchor: HTMLElement | null = null;
+      const anchorAt = (element: HTMLElement) => {
+        if (anchor !== element) {
+          anchor = element;
+          anchorTo(element);
+        }
+      };
       const place = () => {
-        const box = measure();
-        if (box != null) {
-          placeMarker(marker, box);
+        const measured = measure();
+        if (measured instanceof HTMLElement) {
+          anchorAt(measured);
+        } else if (measured != null) {
+          placeMarker(marker, measured);
+          anchorAt(marker);
         }
       };
       place();
+      if (anchor == null) {
+        anchorAt(marker);
+      }
       const reposition = registerEditorReposition(editor, place);
       return () => {
         reposition.unregister();
-        if (typeof detachAnchor === 'function') {
-          detachAnchor();
-        } else {
-          anchorTo(null);
-        }
+        anchorTo(null);
       };
     },
     [editor, measure, anchorTo],

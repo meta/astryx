@@ -9,9 +9,9 @@
  *   frame, whether a pointer is dragging a selection in its text, and a
  *   token for the current stay of focus in the frame
  * @position Internal to RichText, for chrome that shows beside the editable
- *   text (RichTextEditorLinkPopoverPlugin, the selection format bar). The
- *   frame is the positioned element around the content editable, which also
- *   holds that chrome, so focus in the chrome counts as focus in the editor.
+ *   text (RichTextEditorLinkPopoverPlugin). The frame is the positioned
+ *   element around the content editable, which also holds that chrome, so
+ *   focus in the chrome counts as focus in the editor.
  *   It reads the page's focus and pointer state as an external store
  *   (`useSyncExternalStore`); the listeners attach through
  *   `registerRootListener` while a component subscribes.
