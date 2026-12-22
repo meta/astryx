@@ -5,7 +5,7 @@
 /**
  * @file CommentComposer.tsx
  * @input Uses React, StyleX, ChatComposer, ChatComposerInput, ChatSendButton,
- *   Popover, IconButton, Card, EmojiPicker, Typeahead's static source
+ *   IconButton, Card, Typeahead's static source
  * @output Exports CommentComposer and its props, and the internal
  *   CommentComposerBase the family's threads and comments use
  * @position A comment's two-row composer: the input (growing to five lines,
@@ -856,7 +856,7 @@ export function CommentComposer({
             isSubmitting={isSubmitting ?? scope.isSubmitting}
             error={error ?? scope.replyError}
             onRetryError={
-              scope.replyError != null
+              error == null && scope.replyError != null
                 ? () => scope.submitReply(thread.thread.id, scope.replyDraft)
                 : onRetry
             }
@@ -896,7 +896,7 @@ export function CommentComposer({
       isSubmitting={isSubmitting ?? scope.isSubmitting}
       error={error ?? scope.commentError}
       onRetryError={
-        scope.commentError != null
+        error == null && scope.commentError != null
           ? () => scope.submitComment(scope.commentDraft, commentContext)
           : onRetry
       }

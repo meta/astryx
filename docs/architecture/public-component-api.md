@@ -820,10 +820,6 @@ Known verification gaps:
   and has no `create…` factory yet; no full inventory exists yet. Each conforms
   by adding its factory; a shipped hook's signature changes only when a real
   need arises (INV21a).
-- INV33 gap: Lab Comments takes six render overrides (`renderAnchor`,
-  `renderBody`, `renderVersionBody`, `renderAdditionalActions`,
-  `renderComposer`, `renderEvent`), each passing a product's piece through
-  instead of letting the product compose parts.
 - INV29 gap: no lint rule checks the `Ref` suffix or the ref type;
   public-API review is the only check. Eight shipped members break the rule:
   `useMenuPress`'s `getScroller` and `useLayerDismissal`'s `getContainer` take

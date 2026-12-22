@@ -1057,13 +1057,14 @@ describe('Comments threads', () => {
     expect(document.activeElement?.id).toBe('comment-root-2');
   });
 
-  it('keeps the timeline when its children render nothing', () => {
+  it('keeps the timeline when its children render nothing, an empty string included', () => {
     render(
       <Sized>
         <CommentLayout>
           <CommentList comments={COMMENTS} currentUser={VIEWER}>
             {COMMENTS.length === 0 && <p>Nothing here yet</p>}
             {null}
+            {''}
           </CommentList>
         </CommentLayout>
       </Sized>,

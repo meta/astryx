@@ -120,12 +120,12 @@ export function activationSourceOf(event?: {
 }
 
 /**
- * Whether `children` renders anything: not nothing, not a boolean, and not an
- * array of those. `{isEmpty && <Empty />}` with comments present is empty, so
- * the part keeps its default content.
+ * Whether `children` renders anything: not nothing, not a boolean, not an empty
+ * string, and not an array of those. `{note && <Row />}` with an empty note is
+ * empty, so the part keeps its default content.
  */
 export function hasContent(children: ReactNode): boolean {
-  if (children == null || typeof children === 'boolean') {
+  if (children == null || typeof children === 'boolean' || children === '') {
     return false;
   }
   return !Array.isArray(children) || children.some(hasContent);

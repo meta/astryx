@@ -138,7 +138,7 @@ export const docs = {
         category: 'Content',
         criterion: '4.1.3 Status Messages',
         description:
-          'A typing line placed in a thread inside the list is delivered by the list’s log, once per change in who is typing; the line itself carries no live role.',
+          'Inside a CommentLayout, the list’s log delivers a thread’s typing line once per change in who is typing. An embedded list has no log, so each open thread announces who is typing itself. The line itself carries no live role.',
       },
       {
         name: 'Thread toggle',
@@ -372,9 +372,9 @@ export const docs = {
         },
         {
           name: 'loadVersions',
-          type: '(commentId: string) => Promise<readonly CommentVersion[]>',
+          type: '(commentId: string) => readonly CommentVersion[] | Promise<readonly CommentVersion[]>',
           description:
-            'Loads a comment’s edit history, newest first. `previousVersions` works when the data is already loaded.',
+            'Returns a comment’s full edit history, newest first, current version included, at once or as a Promise. An edited comment opens its history only when this is set.',
         },
         {
           name: 'onUploadImages',
