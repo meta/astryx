@@ -90,7 +90,7 @@ public interface AstryxDragSnapEvents {
   public fun onDragFrame(x: Double, y: Double, progress: Double)
   public fun onDragStateChange(state: String, axis: String)
   public fun onDragSnap(index: Int, chosen: Boolean)
-  public fun onDragDismiss(axis: String, direction: Int)
+  public fun onDragDismiss(axis: String, direction: Int, velocity: Double)
   public fun onDragDismissAttempt()
   public fun onDragThreshold(target: Int, axis: String)
 }

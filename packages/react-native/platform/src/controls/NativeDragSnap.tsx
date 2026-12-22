@@ -225,6 +225,10 @@ export function createNativeDragSnap(
           onDismiss?.({
             axis: axisOf(event.nativeEvent.axis),
             direction: event.nativeEvent.direction < 0 ? -1 : 1,
+            // dp/ms; a binary without the dismiss-velocity feature sends none.
+            velocity: Number.isFinite(event.nativeEvent.velocity)
+              ? event.nativeEvent.velocity
+              : 0,
           })
         }
         onDragDismissAttempt={() => onDismissAttempt?.({})}

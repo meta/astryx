@@ -32,6 +32,8 @@ export type DragSnapEvent = Readonly<{
 export type DragDismissEvent = Readonly<{
   axis: string;
   direction: CodegenTypes.Int32;
+  /** The release velocity along the locked axis (dp/ms, + down / + right), so the component's exit carries the finger's speed. Older binaries send none (read as 0). */
+  velocity: CodegenTypes.Double;
 }>;
 export type DragAttemptEvent = Readonly<{}>;
 export type DragThresholdEvent = Readonly<{
