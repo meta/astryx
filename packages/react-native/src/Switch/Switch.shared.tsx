@@ -764,7 +764,11 @@ export function SwitchBody(props: SwitchBodyProps): React.JSX.Element {
     () =>
       interpolateColor(checked, {
         inputRange: [0, 1],
-        outputRange: [offTint ?? '#00000000', onTint ?? '#00000000'],
+        // Unused unless both are strings (below); a missing one stands in from the other, then the theme's accent token.
+        outputRange: [
+          offTint ?? onTint ?? a.tokens.color.accent,
+          onTint ?? offTint ?? a.tokens.color.accent,
+        ],
       }),
     [checked, offTint, onTint],
   );
