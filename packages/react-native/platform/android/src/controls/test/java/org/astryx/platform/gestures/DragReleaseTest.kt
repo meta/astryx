@@ -72,4 +72,16 @@ class DragReleaseTest {
     assertEquals(2, DragRelease.nearestIndex(150.0, doubleArrayOf(0.0, 100.0, 200.0), true))
     assertEquals(0, DragRelease.nearestIndex(-10.0, doubleArrayOf(-20.0, 0.0), false))
   }
+
+  @Test
+  fun aDismissalCancelsThePendingRestResendsSoNoOldFrameStopsTheExit() {
+    val resends = RestResend(3)
+    assertTrue(resends.start())
+    var sent = 0
+    assertTrue(resends.frame(true) { sent++ })
+    // The dismissal: the pending re-sends are cancelled (the view removes its frame callback) and send nothing more.
+    assertTrue(resends.cancel())
+    assertEquals(false, resends.frame(true) { sent++ })
+    assertEquals(1, sent)
+  }
 }

@@ -14,6 +14,9 @@
   `metrics.stepFlickVelocity` / `stepFlickMinTravel` (`AstryxDragSnap.step-flick`: a release that fast settles on the
   first detent beyond it in the fling's direction) and `metrics.move` (`AstryxDragSnap.timed-move`: the view's own moves,
   and with `isSettle` its releases, on a timed cubic-bezier curve). No app change is needed.
+- **`DragSnapView` holds after a dismissal**: until the next drag or a `snapTo` / `placeAt` command, a prop change no
+  longer puts the view back on its rest index (nor sends that frame), so a component's exit on the values the view
+  drives runs to its end (named contract feature `AstryxDragSnap.dismiss-hold`; the contract stays at revision 1).
 - **`DragSnapView`'s `onDismiss` carries the release `velocity`** (dp/ms along the locked axis, + down / + right), so
   a component's exit can continue at the finger's speed: iOS and Android send it (named contract feature
   `AstryxDragSnap.dismiss-velocity`; the contract stays at revision 1); a binary without it reads as 0. Toast's swipe on

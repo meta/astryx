@@ -37,6 +37,8 @@
   [AstryxPlatformRegistry.shared addFeature:@"timed-move" forContract:@"AstryxDragSnap"];
   // A release exactly between two detents can settle on the higher one (nearest-tie).
   [AstryxPlatformRegistry.shared addFeature:@"nearest-tie" forContract:@"AstryxDragSnap"];
+  // After a dismissal the view holds until the next drag or command (dismiss-hold).
+  [AstryxPlatformRegistry.shared addFeature:@"dismiss-hold" forContract:@"AstryxDragSnap"];
 }
 
 @end

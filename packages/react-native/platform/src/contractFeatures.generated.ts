@@ -53,6 +53,7 @@ export type ContractFeature =
   | 'AstryxCameraView.gestures'
   | 'AstryxCameraView.record-options'
   | 'AstryxCameraView.video'
+  | 'AstryxDragSnap.dismiss-hold'
   | 'AstryxDragSnap.dismiss-velocity'
   | 'AstryxDragSnap.nearest-tie'
   | 'AstryxDragSnap.step-flick'
@@ -87,6 +88,7 @@ export const CONTRACT_FEATURES: readonly ContractFeature[] = [
   'AstryxCameraView.gestures',
   'AstryxCameraView.record-options',
   'AstryxCameraView.video',
+  'AstryxDragSnap.dismiss-hold',
   'AstryxDragSnap.dismiss-velocity',
   'AstryxDragSnap.nearest-tie',
   'AstryxDragSnap.step-flick',

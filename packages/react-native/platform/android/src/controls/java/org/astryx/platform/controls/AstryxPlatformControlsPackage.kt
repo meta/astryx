@@ -37,6 +37,8 @@ internal class AstryxPlatformControlsPackage : BaseReactPackage() {
     AstryxPlatformRegistry.register(AstryxPlatformRegistry.Kind.CONTRACT_FEATURE, ContractFeature("AstryxDragSnap", "timed-move"))
     // A release exactly between two detents can settle on the higher one (nearest-tie).
     AstryxPlatformRegistry.register(AstryxPlatformRegistry.Kind.CONTRACT_FEATURE, ContractFeature("AstryxDragSnap", "nearest-tie"))
+    // After a dismissal the view holds until the next drag or command (dismiss-hold).
+    AstryxPlatformRegistry.register(AstryxPlatformRegistry.Kind.CONTRACT_FEATURE, ContractFeature("AstryxDragSnap", "dismiss-hold"))
   }
 
   override fun getModule(name: String, reactContext: ReactApplicationContext): NativeModule? =

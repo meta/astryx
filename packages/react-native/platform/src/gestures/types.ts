@@ -105,6 +105,11 @@ export interface DragSnapSnapEvent {
  * `onDismiss`: a release crossed a dismiss line on `axis`, toward the after end (1) or the before end (-1), at
  * `velocity` (dp/ms along the axis, + down / + right): the component's exit continues at the finger's speed. 0 from a
  * binary without the `dismiss-velocity` contract feature.
+ *
+ * After a dismissal the view holds where it was let go: a prop change does not move it back to its rest index (nor send
+ * that frame) until the next drag or a `snapTo` / `placeAt` command, so the component's exit on the values the view
+ * drives runs to its end. Contract feature `AstryxDragSnap.dismiss-hold`; a binary without it puts the view back on its
+ * rest index at the next prop change.
  */
 export interface DragSnapDismissEvent {
   readonly axis: DragSnapLockedAxis;
