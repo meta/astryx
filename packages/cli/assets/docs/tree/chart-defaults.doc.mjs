@@ -323,7 +323,7 @@ export const docs = {
               'Bar, stacked segment, heatmap step, candle',
               'Filled square',
               '8 × 8 px',
-              '`--radius-element`, within the shared corner limit',
+              '2px, fixed',
             ],
             ['Line, area', 'Short line', '10 × 3 px', 'Round ends'],
             [
@@ -336,11 +336,11 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'Leave `--spacing-1` between a key and its label and `--spacing-3` between items, as "Legends" under "Chart styling" in {@link generic:chart-color-guidance} says. The corner limit is in "Corner radius limits" under "Chart styling" in {@link generic:chart-color-guidance}.',
+          text: 'Leave `--spacing-1` between a key and its label and `--spacing-3` between items, as "Legends" under "Chart styling" in {@link generic:chart-color-guidance} says. That table also says why a filled key keeps fixed 2px corners instead of a radius token.',
         },
         {
           type: 'prose',
-          text: 'Render the legend as page text below the chart. With the default `--radius-element` of 8px, the corner limit makes an 8 × 8 key a circle. For a legend component that works with Recharts, D3, and Vega-Lite, see "Legend below the chart" under "Chart type recipes" in {@link generic:layout-and-interactions-about}.',
+          text: 'Render the legend as page text below the chart. For a legend component that works with Recharts, D3, and Vega-Lite, see "Legend below the chart" under "Chart type recipes" in {@link generic:layout-and-interactions-about}.',
         },
       ],
     },

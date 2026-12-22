@@ -428,7 +428,7 @@ export const docs = {
             ],
             [
               'Filled keys',
-              'Match the series color and any non-color cue. Use `--radius-element` within the shared corner limit ("Corner radius limits" under "Chart styling" in this guide). An 8 × 8 px key with 4 px corners becomes a circle. To keep it a rounded square, use a radius below half its width.',
+              "Match the series color and any non-color cue. Draw an 8 × 8 px square with fixed 2px corners, so the key stays a rounded square in every theme. No radius token fits: `--radius-inner` is 4px in the default theme, half the key's width, which makes a circle, and the radius tokens scale with the theme's radius multiplier. Astryx Charts uses these dimensions for its filled bar keys in legends and tooltips.",
               'Series color',
             ],
             [
@@ -518,7 +518,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'For bars and filled legend keys, cap the radius at the smallest of the theme’s element radius, half the rendered width, and half the rendered height. Round that final bounded radius down to a whole CSS pixel. Never round data values, bar dimensions, scales, or baselines as part of this rule. The half-size cap is a geometric ceiling, not a guarantee that the mark keeps a square shape.',
+          text: 'For bars, cap the radius at the smallest of the theme’s element radius, half the rendered width, and half the rendered height. Round that final bounded radius down to a whole CSS pixel. Never round data values, bar dimensions, scales, or baselines as part of this rule. The half-size cap is a geometric ceiling, not a guarantee that the mark keeps a square shape.',
         },
       ],
     },
