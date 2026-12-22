@@ -9,6 +9,7 @@
  * SYNC: When BottomSheet.tsx changes, update tests to match new behavior
  */
 
+import {isSmallViewportProbe} from '../privateAttributes/smallViewportProbe.stylex';
 import {
   describe,
   it,
@@ -2229,7 +2230,7 @@ describe('BottomSheet', () => {
       const sheet = getSheet();
       const probe = [
         ...document.body.querySelectorAll<HTMLElement>('div'),
-      ].find(element => element.style.blockSize === '100svh');
+      ].find(isSmallViewportProbe);
       if (probe == null) {
         throw new Error('small viewport probe not found');
       }

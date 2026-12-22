@@ -8,6 +8,7 @@
  * @position Internal presentation tests shared by standalone and switcher modes
  */
 
+import {isSmallViewportProbe} from '../privateAttributes/smallViewportProbe.stylex';
 import * as stylex from '@stylexjs/stylex';
 import {act, fireEvent, render, screen} from '@testing-library/react';
 import {Suspense, use, useLayoutEffect} from 'react';
@@ -141,7 +142,7 @@ function mockSmallViewportHeight(initialHeight: number) {
   const spy = vi
     .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
     .mockImplementation(function (this: HTMLElement) {
-      if (this.style.blockSize === '100svh') {
+      if (isSmallViewportProbe(this)) {
         return {
           x: 0,
           y: 0,
