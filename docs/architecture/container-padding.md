@@ -14,6 +14,7 @@ applies_to:
     packages/core/src/Layout/container.stylex.ts,
     packages/core/src/Layout/containerCorners.stylex.ts,
     packages/core/src/Layout/containerBlockBleed.stylex.ts,
+    packages/core/src/privateAttributes/sectionBleed.stylex.ts,
     packages/core/src/theme/derivedVarRegistry.ts,
     packages/core/src/theme/generateThemeRules.ts,
     packages/core/src/Layout/padding.stylex.ts,
@@ -343,6 +344,15 @@ wrapper it keeps that padding, so it never pulls its parent short and never
 overlaps the content after that parent. Inline bleed has no such rule: a
 Table cancels the inherited inline padding wherever it sits.
 
+A nested Section reads its block escape the same way, from
+`--_section-bleed-block-start` and `--_section-bleed-block-end`, which the
+same publishers set beside the Table values. A publisher sets its block-start
+value to its block-start padding only while a Section is its first child, and
+to 0 while a first-child Section sits under one of its children that is not
+a Section; the block-end value follows the same rule at the last child. The Section mark is separate
+from the Table reader, so a Section that holds a Table keeps its own escape
+(`component:Section` FR4).
+
 `--_section-padding-propagated` is separate from the public
 `--astryx-section-padding` property. The private value carries one ancestor
 Section's explicit padding. An overlay can therefore drop ancestor geometry
@@ -541,9 +551,12 @@ unit rather than as individually compensated buttons; it uses
   explicit padding into internal geometry.
 - `packages/core/src/Layout/containerCorners.stylex.ts` — holds the one corner
   publication rounded hosts share; the package does not export it.
-- `packages/core/src/Layout/containerBlockBleed.stylex.ts` — holds the one
-  block-edge bleed publication padding publishers share; the package does not
-  export it.
+- `packages/core/src/Layout/containerBlockBleed.stylex.ts` — holds the
+  block-edge bleed publication for Tables that padding publishers share; the
+  package does not export it.
+- `packages/core/src/privateAttributes/sectionBleed.stylex.ts` — owns the
+  private Section mark and holds the block-edge bleed publication for nested
+  Sections that padding publishers share; the package does not export it.
 - `packages/core/src/Layout/padding.stylex.ts` — owns public spacing-step maps,
   logical-edge setters, Section propagation, and the overlay reset.
 - `packages/core/src/Layout/edgeCompensation.internal.stylex.ts` — every

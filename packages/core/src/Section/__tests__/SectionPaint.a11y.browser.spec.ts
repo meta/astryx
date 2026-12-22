@@ -179,6 +179,117 @@ test('stacked nested Sections escape the top edge only as the first child and th
   expect(first.bottom).toBeLessThan(last.height);
 });
 
+test('a Section first or last in a wrapper inside its parent does not escape a block edge it does not sit on', async ({
+  page,
+}) => {
+  await open(page, 'nested-in-wrapper');
+  const read = async (evidence: string) =>
+    page.locator(`[data-evidence="${evidence}"]`).evaluate(wrapper => {
+      const parent = wrapper.firstElementChild as HTMLElement;
+      const nested = parent.querySelector('.astryx-section')
+        ?.parentElement as HTMLElement;
+      const paragraph = parent.querySelector('p[data-evidence]') as HTMLElement;
+      const box = (element: Element) => {
+        const rect = element.getBoundingClientRect();
+        return {top: rect.top, bottom: rect.bottom};
+      };
+      return {
+        nested: box(nested),
+        paragraph: box(paragraph),
+        marginTop: getComputedStyle(nested).marginTop,
+        marginBottom: getComputedStyle(nested).marginBottom,
+      };
+    });
+  const after = await read('wrapped-after-text');
+  // The wrapper is not at the parent's top edge, so the Section draws below
+  // the paragraph and does not pull up over it.
+  expect(after.marginTop).toBe('0px');
+  expect(after.nested.top).toBeGreaterThanOrEqual(after.paragraph.bottom);
+  const before = await read('wrapped-before-text');
+  expect(before.marginBottom).toBe('0px');
+  expect(before.nested.bottom).toBeLessThanOrEqual(before.paragraph.top);
+});
+
+test('a Section first in a wrapper at its parent edge does not escape it, and a direct first child does not while a Section sits deeper', async ({
+  page,
+}) => {
+  await open(page, 'nested-in-wrapper');
+  const tops = async (evidence: string) =>
+    page.locator(`[data-evidence="${evidence}"]`).evaluate(wrapper => {
+      const parent = wrapper.firstElementChild as HTMLElement;
+      const outer = parent.getBoundingClientRect().top;
+      return {
+        padding: getComputedStyle(parent).paddingTop,
+        sections: [...parent.querySelectorAll('.astryx-section')].map(
+          painted =>
+            (painted.parentElement as HTMLElement).getBoundingClientRect().top -
+            outer,
+        ),
+      };
+    });
+  // The padding reaches only a direct child, not one through a wrapper.
+  const stack = await tops('stack-at-edge');
+  expect(stack.padding).not.toBe('0px');
+  expect(stack.sections[0]).toBe(parseFloat(stack.padding));
+  // While a first-child Section sits deeper, no Section takes the padding, so
+  // the deeper one cannot pull up over the text above its wrapper.
+  const both = await tops('direct-and-deeper');
+  expect(both.sections[0]).toBe(parseFloat(both.padding));
+});
+
+test('a direct last child Section does not escape the bottom edge while a last-child Section sits deeper in a wrapper', async ({
+  page,
+}) => {
+  await open(page, 'nested-in-wrapper');
+  const edges = await page
+    .locator('[data-evidence="direct-and-deeper-end"]')
+    .evaluate(wrapper => {
+      const parent = wrapper.firstElementChild as HTMLElement;
+      const outer = parent.getBoundingClientRect().bottom;
+      return {
+        padding: getComputedStyle(parent).paddingBottom,
+        sections: [...parent.querySelectorAll('.astryx-section')].map(
+          painted => ({
+            gap:
+              outer -
+              (painted.parentElement as HTMLElement).getBoundingClientRect()
+                .bottom,
+            marginBottom: getComputedStyle(painted.parentElement as Element)
+              .marginBottom,
+          }),
+        ),
+      };
+    });
+  expect(edges.padding).not.toBe('0px');
+  const [deeper, direct] = edges.sections;
+  // The deeper Section is last only in its wrapper: it takes no padding.
+  expect(deeper.marginBottom).toBe('0px');
+  // While it sits there, the direct last child keeps the parent's bottom
+  // padding below it, the block-end mirror of the direct-and-deeper case.
+  expect(direct.marginBottom).toBe('0px');
+  expect(direct.gap).toBe(parseFloat(edges.padding));
+});
+
+test('a direct first child Section still escapes its parent top edge beside a wrapper that holds no Section', async ({
+  page,
+}) => {
+  await open(page, 'nested-in-wrapper');
+  const gap = await page
+    .locator('[data-evidence="direct-with-wrapper"]')
+    .evaluate(wrapper => {
+      const parent = wrapper.firstElementChild as HTMLElement;
+      const nested = parent.firstElementChild as HTMLElement;
+      return {
+        top:
+          nested.getBoundingClientRect().top -
+          parent.getBoundingClientRect().top,
+        padding: getComputedStyle(parent).paddingTop,
+      };
+    });
+  expect(gap.padding).not.toBe('0px');
+  expect(gap.top).toBe(0);
+});
+
 test('the painted container fills a set height, and a fixed and a percentage minHeight', async ({
   page,
 }) => {

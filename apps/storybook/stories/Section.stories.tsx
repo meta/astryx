@@ -283,6 +283,128 @@ export const NestedPaddingInheritance: Story = {
   ),
 };
 
+/** A nested Section escapes a block edge only as its parent's direct first or last child. */
+export const NestedInWrapper: Story = {
+  render: () => (
+    <div {...stylex.props(styles.storyWrapper)}>
+      <div>
+        <h4 {...stylex.props(styles.heading)}>
+          after a paragraph, first in a wrapper
+        </h4>
+        <Section
+          data-evidence="wrapped-after-text"
+          variant="section"
+          width={260}>
+          <p
+            data-evidence="wrapped-after-text-paragraph"
+            {...stylex.props(styles.text)}>
+            Text above the wrapper.
+          </p>
+          <div>
+            <Section variant="muted">
+              <p {...stylex.props(styles.text)}>
+                First in its wrapper, not at the parent&apos;s edge.
+              </p>
+            </Section>
+          </div>
+        </Section>
+      </div>
+      <div>
+        <h4 {...stylex.props(styles.heading)}>
+          before a paragraph, last in a wrapper
+        </h4>
+        <Section
+          data-evidence="wrapped-before-text"
+          variant="section"
+          width={260}>
+          <div>
+            <Section variant="muted">
+              <p {...stylex.props(styles.text)}>
+                Last in its wrapper, not at the parent&apos;s edge.
+              </p>
+            </Section>
+          </div>
+          <p
+            data-evidence="wrapped-before-text-paragraph"
+            {...stylex.props(styles.text)}>
+            Text below the wrapper.
+          </p>
+        </Section>
+      </div>
+      <div>
+        <h4 {...stylex.props(styles.heading)}>
+          first in a stack at the parent&apos;s edge
+        </h4>
+        <Section data-evidence="stack-at-edge" variant="section" width={260}>
+          <VStack>
+            <Section variant="muted">
+              <p {...stylex.props(styles.text)}>
+                First in a VStack that starts at the parent&apos;s edge.
+              </p>
+            </Section>
+          </VStack>
+        </Section>
+      </div>
+      <div>
+        <h4 {...stylex.props(styles.heading)}>
+          direct first child, and one deeper in a wrapper
+        </h4>
+        <Section
+          data-evidence="direct-and-deeper"
+          variant="section"
+          width={260}>
+          <Section variant="muted">
+            <p {...stylex.props(styles.text)}>Direct first child.</p>
+          </Section>
+          <p {...stylex.props(styles.text)}>Text between.</p>
+          <div>
+            <Section variant="muted">
+              <p {...stylex.props(styles.text)}>
+                First in its wrapper, deeper.
+              </p>
+            </Section>
+          </div>
+        </Section>
+      </div>
+      <div>
+        <h4 {...stylex.props(styles.heading)}>
+          direct last child, and one deeper in a wrapper
+        </h4>
+        <Section
+          data-evidence="direct-and-deeper-end"
+          variant="section"
+          width={260}>
+          <div>
+            <Section variant="muted">
+              <p {...stylex.props(styles.text)}>Last in its wrapper, deeper.</p>
+            </Section>
+          </div>
+          <p {...stylex.props(styles.text)}>Text between.</p>
+          <Section variant="muted">
+            <p {...stylex.props(styles.text)}>Direct last child.</p>
+          </Section>
+        </Section>
+      </div>
+      <div>
+        <h4 {...stylex.props(styles.heading)}>
+          direct first child beside a wrapper
+        </h4>
+        <Section
+          data-evidence="direct-with-wrapper"
+          variant="section"
+          width={260}>
+          <Section variant="muted">
+            <p {...stylex.props(styles.text)}>Direct first child.</p>
+          </Section>
+          <div>
+            <p {...stylex.props(styles.text)}>A wrapper with no Section.</p>
+          </div>
+        </Section>
+      </div>
+    </div>
+  ),
+};
+
 export const AsymmetricPadding: Story = {
   render: () => (
     <div {...stylex.props(styles.storyWrapper)}>
