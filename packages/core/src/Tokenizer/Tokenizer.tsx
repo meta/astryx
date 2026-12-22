@@ -42,6 +42,7 @@ import React, {
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {BaseTypeaheadFocusContext} from '../Typeahead/BaseTypeaheadFocusContext';
+import {fieldEditorProps} from '../privateAttributes/focusOwner.stylex';
 import {OpeningQueryContext} from '../Typeahead/OpeningQueryContext';
 import {
   BusyIndicatorLaneProvider,
@@ -2307,6 +2308,7 @@ export function Tokenizer<T extends SearchableItem>({
             </span>
           )}
           <button
+            {...fieldEditorProps}
             // The field-level pass-through props (`data-*`, `aria-*`) were typed
             // for the inline input; here the control is a button.
             {...(restWithoutClick as React.ButtonHTMLAttributes<HTMLButtonElement>)}

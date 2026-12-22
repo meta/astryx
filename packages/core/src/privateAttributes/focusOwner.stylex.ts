@@ -6,14 +6,16 @@
  * @output focusWithinOwner, the ring a wrapper draws only while its primary
  *   control has keyboard focus, and focusOwnerProps, which mark that control.
  *   focusOwnerGroupProps mark, with the same attribute, a layout cell that
- *   holds the control one level down
+ *   holds the control one level down. fieldEditorProps mark a status field's
+ *   editor, and fieldStatusFocusStyles draw the field's status focus only
+ *   while that editor has focus
  * @position Owner module of the private focus-owner attribute: the only file
  *   that writes its name or its selector. Core wrappers spread these exports.
  *   No package entry exports it.
  */
 
 import * as stylex from '@stylexjs/stylex';
-import {focusVars} from '../theme/tokens.stylex';
+import {colorVars, focusVars, shadowVars} from '../theme/tokens.stylex';
 
 /** Spread on the wrapper's primary control: the control the ring is for. */
 export const focusOwnerProps = {'data-astryx-focus-owner': ''} as const;
@@ -26,6 +28,26 @@ export const focusOwnerProps = {'data-astryx-focus-owner': ''} as const;
 export const focusOwnerGroupProps = {
   'data-astryx-focus-owner': 'group',
 } as const;
+
+/**
+ * Spread on a status field's editor: the input, text area or trigger that
+ * holds the field's value. The field's status focus paint follows only this
+ * element, so a clear, calendar or status button inside the field shows only
+ * its own indicator.
+ */
+export const fieldEditorProps = {
+  'data-astryx-focus-owner': 'field-editor',
+} as const;
+
+const FIELD_EDITOR = '[data-astryx-focus-owner="field-editor"]';
+// Any focus, as `:focus-within` was: a typed editor matches it on a click too.
+const EDITOR_FOCUSED = `:has(${FIELD_EDITOR}:focus)`;
+// A field that marks no editor, such as a custom field built on the exported
+// status styles, keeps its focus paint for any focus inside it.
+const UNMARKED_FIELD_FOCUSED = `:focus-within:not(:has(${FIELD_EDITOR}))`;
+const STATUS_HOVER =
+  ':hover:not(:focus-within):where(:not(:disabled,[aria-disabled="true"]))';
+const STATUS_FOCUS_RING = `inset 0px 0px 0px 2px ${colorVars['--color-accent-muted']}`;
 
 const OWNER_FOCUSED =
   ':has(> [data-astryx-focus-owner]:focus-visible, > [data-astryx-focus-owner="group"] > [data-astryx-focus-owner]:focus-visible)';
@@ -89,6 +111,100 @@ const styles = stylex.create({
     },
   },
 });
+
+// The status border stays on focus; the inset ring is the only focus sign,
+// and forced colors, which drop the ring, show a Highlight border instead.
+const statusFocus = stylex.create({
+  borderWarning: {
+    borderColor: {
+      default: colorVars['--color-border-warning'],
+      [EDITOR_FOCUSED]: {
+        default: colorVars['--color-border-warning'],
+        '@media (forced-colors: active)': 'Highlight',
+      },
+      [UNMARKED_FIELD_FOCUSED]: {
+        default: colorVars['--color-border-warning'],
+        '@media (forced-colors: active)': 'Highlight',
+      },
+    },
+  },
+  borderError: {
+    borderColor: {
+      default: colorVars['--color-border-error'],
+      [EDITOR_FOCUSED]: {
+        default: colorVars['--color-border-error'],
+        '@media (forced-colors: active)': 'Highlight',
+      },
+      [UNMARKED_FIELD_FOCUSED]: {
+        default: colorVars['--color-border-error'],
+        '@media (forced-colors: active)': 'Highlight',
+      },
+    },
+  },
+  borderSuccess: {
+    borderColor: {
+      default: colorVars['--color-border-success'],
+      [EDITOR_FOCUSED]: {
+        default: colorVars['--color-border-success'],
+        '@media (forced-colors: active)': 'Highlight',
+      },
+      [UNMARKED_FIELD_FOCUSED]: {
+        default: colorVars['--color-border-success'],
+        '@media (forced-colors: active)': 'Highlight',
+      },
+    },
+  },
+  ringWarning: {
+    boxShadow: {
+      default: 'none',
+      [STATUS_HOVER]: {
+        '@media (hover: hover)': shadowVars['--shadow-inset-warning'],
+      },
+      [EDITOR_FOCUSED]: STATUS_FOCUS_RING,
+      [UNMARKED_FIELD_FOCUSED]: STATUS_FOCUS_RING,
+    },
+  },
+  ringError: {
+    boxShadow: {
+      default: 'none',
+      [STATUS_HOVER]: {
+        '@media (hover: hover)': shadowVars['--shadow-inset-error'],
+      },
+      [EDITOR_FOCUSED]: STATUS_FOCUS_RING,
+      [UNMARKED_FIELD_FOCUSED]: STATUS_FOCUS_RING,
+    },
+  },
+  ringSuccess: {
+    boxShadow: {
+      default: 'none',
+      [STATUS_HOVER]: {
+        '@media (hover: hover)': shadowVars['--shadow-inset-success'],
+      },
+      [EDITOR_FOCUSED]: STATUS_FOCUS_RING,
+      [UNMARKED_FIELD_FOCUSED]: STATUS_FOCUS_RING,
+    },
+  },
+});
+
+/**
+ * A status field's focus paint, keyed by status type: `border` keeps the
+ * status border and turns it Highlight in forced colors, `ring` adds the
+ * status hover shadow and the inset focus ring. Both apply while the marked
+ * editor has focus, or, in a field that marks no editor, while anything
+ * inside it has focus.
+ */
+export const fieldStatusFocusStyles = {
+  border: {
+    warning: statusFocus.borderWarning,
+    error: statusFocus.borderError,
+    success: statusFocus.borderSuccess,
+  },
+  ring: {
+    warning: statusFocus.ringWarning,
+    error: statusFocus.ringError,
+    success: statusFocus.ringSuccess,
+  },
+} as const;
 
 /** The wrapper's focus ring. */
 export const focusWithinOwner = styles.focusWithinOwner;

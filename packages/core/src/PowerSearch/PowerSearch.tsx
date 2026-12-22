@@ -29,6 +29,7 @@ import React, {
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
 import type {BaseProps} from '../BaseProps';
+import {fieldEditorProps} from '../privateAttributes/focusOwner.stylex';
 import {
   Tokenizer,
   type TokenizerHandle,
@@ -1708,6 +1709,7 @@ export function PowerSearch({
                 </React.Fragment>
               ))}
               <button
+                {...fieldEditorProps}
                 {...dataAttributes}
                 type="button"
                 id={triggerId}

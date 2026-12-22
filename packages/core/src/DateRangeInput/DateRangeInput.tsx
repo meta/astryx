@@ -29,6 +29,7 @@ import {
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {inputRowSizeStyles} from '../Field/inputStyles.stylex';
+import {fieldEditorProps} from '../privateAttributes/focusOwner.stylex';
 import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
 import {
   isExistingISODate,
@@ -940,6 +941,7 @@ export function DateRangeInput({
           />
         </button>
         <button
+          {...fieldEditorProps}
           {...controlProps}
           ref={triggerButtonRef}
           id={id}

@@ -1,8 +1,6 @@
 ---
 '@astryxdesign/core': patch
-'@astryxdesign/theme-neutral': patch
-'@astryxdesign/cli': patch
 ---
 
-[feat] In standalone TextInput, TextArea, and desktop typed DateInput with a status, clear, status, and calendar buttons no longer also focus the field edge. Core keeps its status border and inset focus shadow for the editor. Neutral and its CLI template match the ordinary focused field when an icon or message still shows the status; otherwise they keep the status border and show a focus outline outside it. Themes can choose this treatment in `defineTheme({components})` on the `field` target with `'--status-field-focus-color': 'var(--color-accent)'`; leave it unset or set `initial` to keep the original treatment.
+[fix] In a field with a status, focusing its clear, calendar, stepper or status button no longer also lights up the whole field: only the field's own input, text area or trigger draws the field's focus ring. This applies to TextInput, TextArea, NumberInput, Typeahead, Tokenizer, PowerSearch, DateInput, DateRangeInput, DateTimeInput and TimeInput, in every presentation. Every theme keeps its status border, focus ring and forced-colors Highlight border. A custom field built on the exported status styles is unchanged.
 @rubyycheung

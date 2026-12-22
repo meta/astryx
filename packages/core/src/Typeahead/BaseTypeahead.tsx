@@ -44,6 +44,7 @@ import {
 } from './committedChoicesKey';
 import type {StyleXStyles} from '@stylexjs/stylex';
 import {usePopoverInternal} from '../Popover/usePopover';
+import {fieldEditorProps} from '../privateAttributes/focusOwner.stylex';
 import {useAnnounce} from '../hooks/useAnnounce';
 import {useAnnounceRenderedText} from '../hooks/useAnnounceRenderedText';
 import {useHighlightedOptionScroll} from '../hooks/useHighlightedOptionScroll';
@@ -2435,6 +2436,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   const content = (
     <>
       <input
+        {...fieldEditorProps}
         {...rest}
         ref={useMergedRefs(ref, inputRef, fallbackAnchorRef, placeOpeningCaret)}
         id={inputId}

@@ -34,6 +34,7 @@ import {
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {inputRowSizeStyles} from '../Field/inputStyles.stylex';
+import {fieldEditorProps} from '../privateAttributes/focusOwner.stylex';
 import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
 import {useEntryErrorBehavior} from '../Field/useEntryErrorBehavior';
 import type {EntryErrorBehavior} from '../FormLayout/FormLayoutContext';
@@ -1868,6 +1869,7 @@ function PointerDateTimeField({
                 />
               </button>
               <input
+                {...fieldEditorProps}
                 {...controlProps}
                 name={hiddenFormValue === null ? formControl.name : undefined}
                 ref={mergedDateInputRef}
@@ -2012,6 +2014,7 @@ function PointerDateTimeField({
                 />
               </div>
               <input
+                {...fieldEditorProps}
                 ref={timeInputRef}
                 id={timeInputId}
                 type="text"

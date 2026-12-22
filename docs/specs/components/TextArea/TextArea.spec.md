@@ -255,8 +255,7 @@ FieldStatus, while the tooltip variant delegates its rendered surface to Tooltip
   status placement, the focus-zoom floor, prop targets, and block-axis growth;
   TextArea adopts them and is not InputGroup-compatible.
 - The [input-fields spec](../../../families/input-fields.md#cross-component-invariants)
-  defines which control shows keyboard focus on a standalone field with status
-  and when a theme can use the ordinary field's focus stroke (FR8a–FR8b).
+  defines which control draws a status field's focus paint (FR8a).
 - `architecture:component-theming-surface` owns anatomy qualification, factual
   `none` dispositions, composition-preserving ownership, and alias exclusion.
 - Field, FieldStatus, Icon, Spinner, and Tooltip retain their own target
