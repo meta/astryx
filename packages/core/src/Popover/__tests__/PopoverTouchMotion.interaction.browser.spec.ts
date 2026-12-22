@@ -264,8 +264,8 @@ async function logScaleStarts(page: Page) {
 }
 
 /**
- * The rendering proof's motions: 1.2 s each, set on the layer and its exit
- * copy, which the dismissal clones from it.
+ * Motions of 1.2 s each for the proofs that need many frames, set on the layer
+ * and its exit copy, which the dismissal clones from it.
  */
 const LONG_MOTIONS =
   '[popover]:has(.astryx-popover) { --duration-medium-min: 1200ms; --duration-exit: 1200ms; }';
@@ -1041,15 +1041,14 @@ test('the task that opens it lays out no more than a mouse opening does: the pre
 });
 
 /**
- * The frames the compositor presents while `body` runs and for `ms` after it,
- * in order. Each says whether the frame was presented with content missing: a
- * tile not yet rasterized. It reads the compositor's own record of each frame
+ * The frames the compositor presents while `body` runs, in order. Each says
+ * whether the frame was presented with content missing: a tile not yet
+ * rasterized. It reads the compositor's own record of each frame
  * (`PipelineReporter`), so it is Chromium-only.
  */
 async function presentedFrames(
   page: Page,
   body: () => Promise<unknown>,
-  ms: number,
 ): Promise<{sequence: number; missingContent: boolean}[]> {
   const cdp = await page.context().newCDPSession(page);
   const events: {name: string; ph?: string; args?: Record<string, unknown>}[] =
@@ -1073,7 +1072,6 @@ async function presentedFrames(
     },
   });
   await body();
-  await page.waitForTimeout(ms);
   await cdp.send('Tracing.end');
   await complete;
   await cdp.detach();
@@ -1108,18 +1106,25 @@ for (const tapOutside of [false, true]) {
       browserName !== 'chromium',
       'the compositor frame record is Chromium-only',
     );
+    await logScaleStarts(page);
     const story = await openDefault(page);
     const outside = outsidePoint(page);
-    const frames = await presentedFrames(
-      page,
-      async () => {
-        await story.driver.tap(story.center);
-        if (tapOutside) {
-          await story.driver.tap(outside);
-        }
-      },
-      700,
-    );
+    // The growth runs 1.2 s here, so a loaded machine still presents five
+    // frames of it.
+    await page.addStyleTag({content: LONG_MOTIONS});
+    const entrance = await themeTiming(story.layer, POPOVER_ENTRANCE_TOKENS);
+    expect(entrance.ms).toBe(1200);
+    const frames = await presentedFrames(page, async () => {
+      const opened = await pageNow(page);
+      await story.driver.tap(story.center);
+      if (tapOutside) {
+        await story.driver.tap(outside);
+      }
+      // The record ends on the growth's own clock, not on a fixed wait after
+      // the tap. A busy machine can start the growth late, after a fixed
+      // wait has already ended the record.
+      await waitPastScaleStart(page, opened, entrance.ms + 150);
+    });
     // Chromium does not draw a layer at opacity 0. A growth that started
     // there showed its first frames without its content.
     const first = frames.slice(0, 5);

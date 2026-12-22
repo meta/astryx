@@ -69,7 +69,7 @@ export const doc = {
   throws: [
     {
       code: 'ERR_PATH_TRAVERSAL',
-      when: 'the target path escapes the project root (the nearest folder at or above cwd with a package.json)',
+      when: 'the target path escapes the project root (the nearest folder at or above cwd with a package.json) or its location cannot be checked',
     },
     {
       code: 'ERR_INVALID_ARGUMENT',

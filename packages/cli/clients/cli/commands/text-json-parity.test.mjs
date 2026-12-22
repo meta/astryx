@@ -33,6 +33,11 @@ import * as crypto from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {runCli} from '../../../test-utils/run-cli.mjs';
 import {writeIconPackage} from '../../../test-utils/icon-set-fixture.mjs';
+import {
+  BLOG_FEED_URL,
+  BLOG_POST_SLUGS,
+  pinnedBlogFetch,
+} from '../../../test-utils/blog-feed-fixture.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '../../../../..');
@@ -358,6 +363,10 @@ function jsonContainsKey(obj, target) {
  * @property {boolean} [errorExpected] - The command is expected to error.
  * @property {() => Promise<string>} [prepare] - Make the working directory (instead of `cwd`).
  * @property {(cwd: string) => Promise<void>} [beforeEachRun] - Run before the text run and before the JSON run.
+ * @property {typeof fetch} [fetch] - The fetch both runs use in place of the
+ *   network, so both read the same answers.
+ * @property {(data: any) => void} [checkData] - Checks the values of the
+ *   receipt the JSON run returns.
  */
 
 /** @type {ParityCase[]} */
@@ -365,9 +374,16 @@ const CASES = [
   {
     name: 'blog',
     args: ['blog'],
-    // Blog fetches the network feed.  In CI the feed is unreachable, so
-    // the command errors.  The envelope shape is still checked.
-    errorExpected: true,
+    // Both runs read the pinned feed, never the network: the receipt lists
+    // the pinned posts, which a live feed would not.
+    fetch: /** @type {typeof fetch} */ (pinnedBlogFetch),
+    expectData: ['feedUrl', 'posts'],
+    checkData: data => {
+      expect(data.feedUrl).toBe(BLOG_FEED_URL);
+      expect(
+        data.posts.map((/** @type {{slug: string}} */ post) => post.slug),
+      ).toEqual(BLOG_POST_SLUGS);
+    },
     skipFieldChecks: true,
   },
   {
@@ -1003,10 +1019,18 @@ describe('text-json-parity', () => {
 
         // Run sequentially: runCli uses process.chdir, which is global
         // state and races under Promise.all.
-        await tc.beforeEachRun?.(cwd);
-        const textResult = await runCli(tc.args, {cwd});
-        await tc.beforeEachRun?.(cwd);
-        const jsonResult = await runCli([...tc.args, '--json'], {cwd});
+        const realFetch = globalThis.fetch;
+        if (tc.fetch) globalThis.fetch = tc.fetch;
+        let textResult;
+        let jsonResult;
+        try {
+          await tc.beforeEachRun?.(cwd);
+          textResult = await runCli(tc.args, {cwd});
+          await tc.beforeEachRun?.(cwd);
+          jsonResult = await runCli([...tc.args, '--json'], {cwd});
+        } finally {
+          globalThis.fetch = realFetch;
+        }
 
         let jsonData;
         try {
@@ -1048,6 +1072,7 @@ describe('text-json-parity', () => {
           expect(run.json?.error).toBeUndefined();
           for (const field of tc.expectData ?? [])
             expect(run.json?.data, field).toHaveProperty(field);
+          tc.checkData?.(run.json?.data);
         });
 
       if (!tc.skipFieldChecks && !tc.errorExpected) {

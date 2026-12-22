@@ -16,7 +16,7 @@ import {
   generateThemeRules,
   type DefinedTheme,
 } from './index';
-import {radiusCorners} from './generateThemeRules';
+import {inlinePaddingSides, radiusCorners} from './generateThemeRules';
 
 /**
  * Inverted surfaces that keep one side in both page modes, so a test about
@@ -425,6 +425,84 @@ describe('generateThemeRules', () => {
     expect(outsideFineArm).not.toContain('.astryx-button:active');
   });
 
+  // Theme hover follows the device: a theme's `:hover` rules apply only where
+  // the primary input can hover, so a tap on a touch screen leaves no hover
+  // style behind. Every key that contains `:hover` takes the guard, the way
+  // every themed `:active` takes the press model.
+  describe('themed :hover applies only where the primary input can hover', () => {
+    /** The CSS with every `@media (hover: hover) { … }` block removed. */
+    function outsideHoverMedia(css: string): string {
+      let out = '';
+      let i = 0;
+      const open = '@media (hover: hover) {';
+      while (i < css.length) {
+        const at = css.indexOf(open, i);
+        if (at === -1) {
+          out += css.slice(i);
+          break;
+        }
+        out += css.slice(i, at);
+        let depth = 1;
+        let j = at + open.length;
+        while (j < css.length && depth > 0) {
+          if (css[j] === '{') {
+            depth++;
+          } else if (css[j] === '}') {
+            depth--;
+          }
+          j++;
+        }
+        i = j;
+      }
+      return out;
+    }
+
+    function themeCss(pseudo: string, component = 'button'): string {
+      return generateThemeRules(
+        defineTheme({
+          name: `hover-media-${component}`,
+          components: {
+            [component]: {base: {[pseudo]: {backgroundColor: 'rebeccapurple'}}},
+          },
+        }),
+      ).join('\n');
+    }
+
+    it.each([
+      [':hover'],
+      [':focus-visible:hover'],
+      [':hover:where(:not([data-selected="selected"]))'],
+      [':hover::before'],
+    ])('guards %s with @media (hover: hover)', pseudo => {
+      const css = themeCss(pseudo);
+      expect(css).toContain('@media (hover: hover)');
+      expect(css).toContain('background-color: rebeccapurple');
+      expect(outsideHoverMedia(css)).not.toContain(':hover');
+    });
+
+    it('nests the press model inside the hover query for a key with both', () => {
+      const css = themeCss(':hover:active');
+      expect(outsideHoverMedia(css)).not.toContain(':hover');
+      expect(css).toMatch(
+        /@media \(hover: hover\) \{\s*@media not all and \(pointer: coarse\)/,
+      );
+    });
+
+    it('leaves keys without :hover unguarded', () => {
+      const css = themeCss(':focus-visible');
+      expect(css).not.toContain('@media (hover: hover)');
+      expect(css).toContain('.astryx-button:focus-visible');
+    });
+
+    it('applies to every component target, not a chosen list', () => {
+      for (const component of ['button', 'calendar-day', 'card']) {
+        const css = themeCss(':hover', component);
+        expect(css).toContain(`.astryx-${component}:hover`);
+        expect(outsideHoverMedia(css)).not.toContain(':hover');
+      }
+    });
+  });
+
   // The press controller marks Switch's row, which wraps the themed
   // `astryx-switch`, so the coarse arm reaches a mark around the element.
   it('reaches a press marked on a wrapper or inside the themed element under a coarse pointer', () => {
@@ -494,13 +572,16 @@ describe('generateThemeRules', () => {
     const hoverRules = generateThemeRules(hoverTheme);
     const hoverRule = hoverRules.find(rule => rule.includes(':hover'));
     expect(hoverRule).toBeDefined();
+    expect(hoverRule).toMatch(/^\s*@media \(hover: hover\)/);
     expect(hoverRule).toContain(
       '.astryx-button:hover:where(:not(:disabled,[aria-disabled="true"]))',
     );
     // Every selector in a comma-separated list carries its own guard —
     // a trailing pseudo does not distribute over a selector list. (Counted,
     // not split: the guard contains a comma of its own.)
-    const selectorText = String(hoverRule).split('{')[0];
+    const selectorText = String(hoverRule)
+      .replace(/^\s*@media \(hover: hover\) \{\s*/, '')
+      .split('{')[0];
     const hovers = selectorText.match(/:hover/g) || [];
     const guards = selectorText.match(/:where\(:not\(:disabled/g) || [];
     expect(hovers.length).toBeGreaterThan(0);
@@ -1523,6 +1604,223 @@ describe('derived var expansion', () => {
         ).find(r => r.includes('.astryx-button')) ?? '';
       expect(css).toContain('--_button-radius: 4px 4px 0 0');
       expect(css).not.toContain('--_container-radius');
+    });
+  });
+
+  describe('each inline side of a tab padding', () => {
+    const rule = (name: string, tab: Record<string, string>) =>
+      generateThemeRules(
+        defineTheme({name, components: {tab: {base: tab}}}),
+      ).find(r => r.includes('.astryx-tab')) ?? '';
+
+    it('writes one value to both sides', () => {
+      const css = rule('test-tab-sides-one', {paddingInline: '16px'});
+      expect(css).toContain('padding-inline: 16px');
+      expect(css).toContain('--_tab-inset-inline-start: 16px');
+      expect(css).toContain('--_tab-inset-inline-end: 16px');
+    });
+
+    it('writes each of two values to its own side, and the pair to neither', () => {
+      const css = rule('test-tab-sides-two', {paddingInline: '8px 16px'});
+      expect(css).toContain('padding-inline: 8px 16px');
+      expect(css).toContain('--_tab-inset-inline-start: 8px;');
+      expect(css).toContain('--_tab-inset-inline-end: 16px');
+      expect(css).not.toMatch(/--_tab-inset-inline[^:]*: 8px 16px/);
+    });
+
+    it('writes a unitless zero side as a length, which a calculation can read', () => {
+      const css = rule('test-tab-sides-zero', {paddingInline: '0'});
+      expect(css).toContain('padding-inline: 0');
+      expect(css).toContain('--_tab-inset-inline-start: 0px');
+      expect(css).toContain('--_tab-inset-inline-end: 0px');
+      const sided = rule('test-tab-sides-zero-start', {
+        paddingInline: '0 16px',
+        paddingInlineEnd: '0',
+      });
+      expect(sided).toContain('--_tab-inset-inline-start: 0px');
+      expect(sided).toContain('--_tab-inset-inline-end: 0px');
+    });
+
+    it('keeps a calculation as one side', () => {
+      const css = rule('test-tab-sides-calc', {
+        paddingInline: 'calc(4px + 4px) 16px',
+      });
+      expect(css).toContain('--_tab-inset-inline-start: calc(4px + 4px)');
+      expect(css).toContain('--_tab-inset-inline-end: 16px');
+    });
+
+    it('writes a side longhand to its own side, after the padding it follows', () => {
+      const css = rule('test-tab-sides-longhand', {
+        paddingInline: '12px',
+        paddingInlineStart: '20px',
+      });
+      expect(css).toContain('--_tab-inset-inline-start: 20px');
+      expect(css).not.toContain('--_tab-inset-inline-start: 12px');
+      expect(css).toContain('--_tab-inset-inline-end: 12px');
+    });
+
+    it('gives a TabMenu trigger the same sides', () => {
+      const css =
+        generateThemeRules(
+          defineTheme({
+            name: 'test-tab-menu-sides',
+            components: {'tab-menu': {base: {paddingInline: '8px 16px'}}},
+          }),
+        ).find(r => r.includes('.astryx-tab-menu')) ?? '';
+      expect(css).toContain('--_tab-inset-inline-start: 8px');
+      expect(css).toContain('--_tab-inset-inline-end: 16px');
+    });
+
+    const rootRule = (name: string, components: Record<string, unknown>) =>
+      generateThemeRules(
+        defineTheme({
+          name,
+          components: components as Parameters<
+            typeof defineTheme
+          >[0]['components'],
+        }),
+      ).find(r => r.includes('.astryx-tab-list')) ?? '';
+
+    it('writes the base padding to the TabList root too, so its edge follows the tabs', () => {
+      const css = rootRule('test-tab-root-sides', {
+        tab: {base: {paddingInline: '8px 16px'}},
+      });
+      expect(css).toContain('--_tab-list-inset-start: 8px');
+      expect(css).toContain('--_tab-list-inset-end: 16px');
+      expect(css).not.toContain('padding-inline');
+    });
+
+    it('writes a side longhand on the base block to that side of the root', () => {
+      const css = rootRule('test-tab-root-longhand', {
+        tab: {base: {paddingInlineEnd: '10px'}},
+      });
+      expect(css).toContain('--_tab-list-inset-end: 10px');
+      expect(css).not.toContain('--_tab-list-inset-start');
+    });
+
+    it('writes a padding shorthand whose left and right match to both sides, and to the root', () => {
+      const tabCss = rule('test-tab-shorthand', {padding: '6px 20px'});
+      expect(tabCss).toContain('--_tab-inset-inline-start: 20px');
+      expect(tabCss).toContain('--_tab-inset-inline-end: 20px');
+      const css = rootRule('test-tab-root-shorthand', {
+        tab: {base: {padding: '6px 20px 4px'}},
+      });
+      expect(css).toContain('--_tab-list-inset-start: 20px');
+      expect(css).toContain('--_tab-list-inset-end: 20px');
+    });
+
+    it('writes no side for a padding whose left and right differ, which flip with the direction', () => {
+      const tabCss = rule('test-tab-shorthand-physical', {
+        padding: '4px 10px 4px 30px',
+      });
+      expect(tabCss).not.toContain('--_tab-inset-inline');
+      expect(
+        rootRule('test-tab-root-physical', {
+          tab: {base: {paddingLeft: '30px'}},
+        }),
+      ).toBe('');
+    });
+
+    it('clears the sides when a later physical side follows, so the stop keeps the default inset', () => {
+      const css = rule('test-tab-physical-after', {
+        padding: '6px 20px',
+        paddingRight: '4px',
+      });
+      expect(css).toContain('padding-right: 4px');
+      expect(css).not.toContain('--_tab-inset-inline');
+      expect(
+        rootRule('test-tab-root-physical-after', {
+          tab: {base: {paddingInline: '20px', padding: '6px 4px 6px 20px'}},
+        }),
+      ).toBe('');
+      const later = rule('test-tab-logical-after-physical', {
+        paddingLeft: '30px',
+        paddingInline: '10px',
+      });
+      expect(later).toContain('--_tab-inset-inline-start: 10px');
+      expect(later).toContain('--_tab-inset-inline-end: 10px');
+    });
+
+    it('writes a color-mode block padding to the TabList root under the same mode', () => {
+      const rules = generateThemeRules(
+        defineTheme({
+          name: 'test-tab-root-mode',
+          components: {
+            tab: {base: {'@dark': {paddingInline: '8px 20px'}}},
+          },
+        }),
+      );
+      const rootModeRules = rules.filter(
+        r =>
+          r.includes('.astryx-tab-list') &&
+          r.includes('--_tab-list-inset-start: 8px'),
+      );
+      expect(rootModeRules.length).toBeGreaterThan(0);
+      for (const css of rootModeRules) {
+        expect(css).toContain('--_tab-list-inset-end: 20px');
+        // Only under a dark-mode condition, never on the resting root.
+        expect(css).toMatch(/dark/);
+        expect(css).toMatch(/:where\(/);
+      }
+      // The tab's own rule in the same mode keeps its sides.
+      const tabModeRule =
+        rules.find(
+          r =>
+            r.includes('.astryx-tab') &&
+            !r.includes('.astryx-tab-list') &&
+            r.includes('--_tab-inset-inline-start: 8px'),
+        ) ?? '';
+      expect(tabModeRule).toContain('--_tab-inset-inline-end: 20px');
+    });
+
+    it('leaves the root to the base block: a state or TabMenu padding sets only its own stop', () => {
+      const css = rootRule('test-tab-root-state', {
+        tab: {selected: {paddingInline: '20px'}},
+        'tab-menu': {base: {paddingInline: '16px'}},
+      });
+      expect(css).toBe('');
+    });
+  });
+
+  it('reads the inline sides of a padding declaration', () => {
+    expect(inlinePaddingSides('paddingInline', '8px 16px')).toEqual({
+      start: '8px',
+      end: '16px',
+    });
+    expect(inlinePaddingSides('paddingInline', '4px')).toEqual({
+      start: '4px',
+      end: '4px',
+    });
+    expect(inlinePaddingSides('paddingInlineEnd', '2px')).toEqual({end: '2px'});
+    expect(inlinePaddingSides('paddingInline', '0 16px')).toEqual({
+      start: '0px',
+      end: '16px',
+    });
+    expect(inlinePaddingSides('paddingInlineStart', '-0.0')).toEqual({
+      start: '0px',
+    });
+    expect(inlinePaddingSides('paddingInline', '0.5px')).toEqual({
+      start: '0.5px',
+      end: '0.5px',
+    });
+    expect(inlinePaddingSides('paddingInline', '1px 2px 3px')).toBeNull();
+    expect(inlinePaddingSides('padding', '4px')).toEqual({
+      start: '4px',
+      end: '4px',
+    });
+    expect(inlinePaddingSides('padding', '4px 0')).toEqual({
+      start: '0px',
+      end: '0px',
+    });
+    expect(inlinePaddingSides('padding', '1px 2px 3px 2px')).toEqual({
+      start: '2px',
+      end: '2px',
+    });
+    expect(inlinePaddingSides('padding', '1px 2px 3px 4px')).toBeNull();
+    expect(inlinePaddingSides('paddingLeft', '4px')).toBeNull();
+    expect(inlinePaddingSides('padding', '4px 8px')).toEqual({
+      start: '8px',
+      end: '8px',
     });
   });
 

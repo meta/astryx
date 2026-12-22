@@ -43,6 +43,7 @@ import {
   LOGICAL_RADIUS_CORNERS,
   PHYSICAL_RADIUS_CORNERS,
   getDerivedVars,
+  inlineSideVars,
 } from './derivedVarRegistry';
 import {
   STATUS_NAMES,
@@ -232,13 +233,32 @@ function appendPseudoToSelectorList(selector: string, pseudo: string): string {
  */
 const COARSE_POINTER_QUERY = '(pointer: coarse)';
 const ACTIVE_PSEUDO = /:active(?![-\w])/g;
+/**
+ * A themed `:hover` applies only where the primary input can hover. A touch
+ * screen keeps `:hover` on the last element a finger tapped, so without the
+ * query a theme's hover style stays behind after a tap.
+ */
+const HOVER_QUERY = '(hover: hover)';
+const ANY_HOVER_PSEUDO = /:hover(?![-\w])/;
 
 /**
  * The rules for one themed pseudo-class override. A themed `:active` follows
  * the press model: the `:active` rule applies only off a coarse pointer, and
- * under one the press attribute takes `:active`'s place.
+ * under one the press attribute takes `:active`'s place. A key that contains
+ * `:hover` applies only under the hover query.
  */
 function pseudoRules(
+  baseSelector: string,
+  pseudo: string,
+  declarations: string,
+): string[] {
+  const rules = pressRules(baseSelector, pseudo, declarations);
+  return ANY_HOVER_PSEUDO.test(pseudo)
+    ? rules.map(rule => `  @media ${HOVER_QUERY} {\n${rule}\n  }`)
+    : rules;
+}
+
+function pressRules(
   baseSelector: string,
   pseudo: string,
   declarations: string,
@@ -409,6 +429,73 @@ export function radiusCorners(value: string): string[] | null {
   }
   const [h, v] = sides as string[][];
   return h.map((x, i) => (v && v[i] !== x ? `${x} ${v[i]}` : x));
+}
+
+/**
+ * The inline sides that a padding declaration gives, for a component whose
+ * parts read each side on its own (`inlineSideVars`). A `paddingInline` of one value
+ * gives both sides, and one of two values gives each. `paddingInlineStart`
+ * and `paddingInlineEnd` give their own side. A `padding` shorthand gives
+ * both sides when its left and right are the same, because then they are
+ * the same in either direction. Any other declaration gives none: a
+ * `paddingInline` of more than two values, and a physical left or right
+ * that differs from the other side, which is the start side in one
+ * direction and the end side in the other. A side reaches a length
+ * calculation, where a unitless zero is a number and not a length, so a
+ * zero side is written as `0px`.
+ *
+ * @example inlinePaddingSides('paddingInline', '8px 16px') -> {start: '8px', end: '16px'}
+ * @example inlinePaddingSides('paddingInline', '0 16px') -> {start: '0px', end: '16px'}
+ * @example inlinePaddingSides('paddingInlineEnd', '4px') -> {end: '4px'}
+ * @example inlinePaddingSides('padding', '4px 20px') -> {start: '20px', end: '20px'}
+ */
+export function inlinePaddingSides(
+  prop: string,
+  value: string,
+): {start?: string; end?: string} | null {
+  const length = (side: string) =>
+    /^[+-]?(0+(\.0*)?|\.0+)$/.test(side.trim()) ? '0px' : side;
+  if (prop === 'paddingInlineStart') {
+    return {start: length(value)};
+  }
+  if (prop === 'paddingInlineEnd') {
+    return {end: length(value)};
+  }
+  if (prop === 'padding') {
+    const box = splitTopLevelWhitespace(value.trim()).map(length);
+    if (box.length < 1 || box.length > 4) {
+      return null;
+    }
+    const right = box[1] ?? box[0];
+    const left = box[3] ?? right;
+    return left === right ? {start: left, end: left} : null;
+  }
+  if (prop !== 'paddingInline') {
+    return null;
+  }
+  const parts = splitTopLevelWhitespace(value.trim()).map(length);
+  if (parts.length === 1) {
+    return {start: parts[0], end: parts[0]};
+  }
+  if (parts.length === 2) {
+    return {start: parts[0], end: parts[1]};
+  }
+  return null;
+}
+
+/**
+ * Whether a padding declaration sets a physical inline side that
+ * `inlinePaddingSides` cannot read: a `paddingLeft` or `paddingRight`, or a
+ * `padding` shorthand whose left and right differ. The side variables then
+ * no longer match the padding, so the declaration clears what an earlier
+ * one in the block gave them.
+ */
+export function setsPhysicalInlineSide(prop: string, value: string): boolean {
+  return (
+    prop === 'paddingLeft' ||
+    prop === 'paddingRight' ||
+    (prop === 'padding' && inlinePaddingSides(prop, value) == null)
+  );
 }
 
 interface ParsedPadding {
@@ -1222,6 +1309,39 @@ interface ComponentRuleOptions {
 }
 
 /**
+ * The declarations that a base block's inline padding gives the root target
+ * of its component's `inlineSideVars`, such as TabList's root for a tab. A
+ * color-mode block of the base block gives them too.
+ */
+function rootSideDeclarations(
+  component: string,
+  props: [string, string][],
+): {target: string; declarations: [string, string][]} | null {
+  const root = inlineSideVars[component]?.root;
+  if (!root) {
+    return null;
+  }
+  const [startVar, endVar] = root.vars;
+  const sides = new Map<string, string>();
+  for (const [prop, value] of props) {
+    if (setsPhysicalInlineSide(prop, value)) {
+      sides.clear();
+      continue;
+    }
+    const side = inlinePaddingSides(prop, value);
+    if (side?.start !== undefined) {
+      sides.set(startVar, side.start);
+    }
+    if (side?.end !== undefined) {
+      sides.set(endVar, side.end);
+    }
+  }
+  return sides.size > 0
+    ? {target: root.target, declarations: [...sides]}
+    : null;
+}
+
+/**
  * Generate component override rules using stable `.astryx-*` target classes
  * and reflected `data-*` selectors for prop/state keys. Handles derived var
  * expansion and container padding mapping for every theme layer.
@@ -1250,6 +1370,7 @@ function generateComponentRules(
         location: string,
         wrap: (rule: string) => string,
         withModes: boolean,
+        rootSelector?: string,
       ): void => {
         const props: [string, string][] = [];
         const nested: [string, StyleBlock][] = [];
@@ -1287,6 +1408,21 @@ function generateComponentRules(
             toKebabCase,
           );
           parts.push(wrap(`  ${selector} {\n${declarations}\n  }`));
+        }
+        // The base block's inline padding, and that of its color-mode blocks,
+        // also reaches the root target whose edge math reads it.
+        const root =
+          rootSelector !== undefined && key === 'base'
+            ? rootSideDeclarations(component, props)
+            : null;
+        if (root && rootSelector !== undefined) {
+          const declarations = joinDeclarations(
+            root.declarations,
+            location,
+            sink,
+            toKebabCase,
+          );
+          parts.push(wrap(`  ${rootSelector} {\n${declarations}\n  }`));
         }
         for (const [pseudo, pseudoStyles] of nested) {
           // A pseudo-class block expands like its resting rule. A hovered
@@ -1349,29 +1485,36 @@ function generateComponentRules(
           if (!modeStyles) {
             continue;
           }
-          const modeEmit = (at: string, modeWrap: (rule: string) => string) =>
+          // `at` builds the mode's selector from a resting one, so the root
+          // target's rule takes the same mode condition as the component's.
+          const modeEmit = (
+            at: (resting: string) => string,
+            modeWrap: (rule: string) => string,
+          ) =>
             emit(
               modeStyles,
-              at,
+              at(selector),
               `${location}[${JSON.stringify(`@${name}`)}]`,
               modeWrap,
               false,
+              rootSelector === undefined ? undefined : at(rootSelector),
             );
           if (surface) {
             // A media surface fixes the mode: only its own block applies.
             if (sideOf(surface) === name) {
-              modeEmit(selector, wrap);
+              modeEmit(resting => resting, wrap);
             }
             continue;
           }
           // The theme root decides outside media surfaces. Inside them, the
           // nearest surface decides, by ancestor conditions at the root's
           // weight (no scope proximity).
-          const inside = (ancestor: string) =>
-            `:is(${selector}):where(${ancestor} *)`;
+          const inside = (resting: string, ancestor: string) =>
+            `:is(${resting}):where(${ancestor} *)`;
           const outsideSurfaces = `:where(:not(:scope [data-${dataAttrNamespace}-media] *))`;
           modeEmit(
-            `${inside(`:scope[${THEME_MODE_ATTR}="${name}"]`)}${outsideSurfaces}`,
+            resting =>
+              `${inside(resting, `:scope[${THEME_MODE_ATTR}="${name}"]`)}${outsideSurfaces}`,
             wrap,
           );
           // A system root under no forced mode draws in the page's scheme.
@@ -1382,17 +1525,25 @@ function generateComponentRules(
           const forcedAround = `:is([${THEME_MODE_ATTR}="light"], [${THEME_MODE_ATTR}="dark"])`;
           const preference = (rule: string) =>
             wrap(`  @media (prefers-color-scheme: ${name}) {\n${rule}\n  }`);
-          const unforcedSystem = `${inside(`${system}:not(${forcedAround} *)`)}${outsideSurfaces}`;
-          modeEmit(`${unforcedSystem}:where(${rootSchemeIs(name)} *)`, wrap);
+          const unforcedSystem = (resting: string) =>
+            `${inside(resting, `${system}:not(${forcedAround} *)`)}${outsideSurfaces}`;
           modeEmit(
-            `${unforcedSystem}:where(${ROOT_SCHEME_UNNAMED} *)`,
+            resting =>
+              `${unforcedSystem(resting)}:where(${rootSchemeIs(name)} *)`,
+            wrap,
+          );
+          modeEmit(
+            resting =>
+              `${unforcedSystem(resting)}:where(${ROOT_SCHEME_UNNAMED} *)`,
             preference,
           );
           modeEmit(
-            `${inside(`${forcedAround} ${system}`)}${outsideSurfaces}`,
+            resting =>
+              `${inside(resting, `${forcedAround} ${system}`)}${outsideSurfaces}`,
             preference,
           );
-          const nearest = `:is(${selector}):where(${nearestSurfaceIs(name).join(', ')})`;
+          const nearest = (resting: string) =>
+            `:is(${resting}):where(${nearestSurfaceIs(name).join(', ')})`;
           // A surface that takes another side on a dark page draws
           // that side's block inside it there, and not this one, before any
           // script names its side in `data-astryx-media`. A surface nested
@@ -1409,34 +1560,43 @@ function generateComponentRules(
           } else {
             const plain = others.flatMap(side => onDarkPage(side, false));
             const preferred = others.flatMap(side => onDarkPage(side, true));
-            modeEmit(`${nearest}:where(:not(${plain.join(', ')}))`, rule =>
-              wrap(
-                `  @media not all and (prefers-color-scheme: dark) {\n${rule}\n  }`,
-              ),
+            modeEmit(
+              resting => `${nearest(resting)}:where(:not(${plain.join(', ')}))`,
+              rule =>
+                wrap(
+                  `  @media not all and (prefers-color-scheme: dark) {\n${rule}\n  }`,
+                ),
             );
             modeEmit(
-              `${nearest}:where(:not(${[...plain, ...preferred].join(', ')}))`,
+              resting =>
+                `${nearest(resting)}:where(:not(${[...plain, ...preferred].join(', ')}))`,
               byPreference,
             );
           }
           if (darkPageSides.has(name)) {
             modeEmit(
-              `:is(${selector}):where(${onDarkPage(name, false).join(', ')})`,
+              resting =>
+                `:is(${resting}):where(${onDarkPage(name, false).join(', ')})`,
               wrap,
             );
             modeEmit(
-              `:is(${selector}):where(${onDarkPage(name, true).join(', ')})`,
+              resting =>
+                `:is(${resting}):where(${onDarkPage(name, true).join(', ')})`,
               byPreference,
             );
           }
         }
       };
+      const rootTarget = inlineSideVars[component]?.root?.target;
       emit(
         styles,
         componentSelector(component, parseStyleKey(key), surface),
         componentLocation(locationPrefix, component, key),
         rule => rule,
         true,
+        rootTarget === undefined
+          ? undefined
+          : componentSelector(rootTarget, '', surface),
       );
     }
   }
@@ -1537,6 +1697,14 @@ function expandComponentDeclarations(
     entry => entry.corners,
   );
 
+  // Each inline side of a padding, written to the start and end variables
+  // of the component's `inlineSideVars`. A later declaration in the block
+  // replaces what an earlier one gave a side, as the cascade does on the
+  // element.
+  const sideProps = new Map<string, string>();
+  const sideVars = inlineSideVars[component]?.vars;
+  const sideVarPairs = sideVars ? [sideVars] : [];
+
   for (const [prop, value] of props) {
     if (writesRadiusCorners) {
       if (prop === 'borderRadius') {
@@ -1562,6 +1730,27 @@ function expandComponentDeclarations(
         cornerProps.set(name, value);
       }
     }
+    if (sideVarPairs.length > 0 && setsPhysicalInlineSide(prop, value)) {
+      for (const pair of sideVarPairs) {
+        for (const sideVar of pair) {
+          sideProps.delete(sideVar);
+        }
+      }
+    }
+    const sides =
+      sideVarPairs.length > 0 ? inlinePaddingSides(prop, value) : null;
+    if (sides) {
+      for (const [startVar, endVar] of sideVarPairs) {
+        if (sides.start !== undefined) {
+          sideProps.delete(startVar);
+          sideProps.set(startVar, sides.start);
+        }
+        if (sides.end !== undefined) {
+          sideProps.delete(endVar);
+          sideProps.set(endVar, sides.end);
+        }
+      }
+    }
     const derived = getDerivedVars(component, prop);
     // Padding longhands (paddingBlock, paddingInline, etc.) also
     // match the 'padding' derived entry for container expansion.
@@ -1576,8 +1765,9 @@ function expandComponentDeclarations(
       if (entry.replaces) {
         replacedProps.add(prop);
       }
-      if (entry.vars) {
-        for (const varName of entry.vars) {
+      // A side variable takes its side above, never the value as written.
+      for (const varName of entry.vars ?? []) {
+        if (!sideVars?.includes(varName)) {
           derivedProps.push([varName, value]);
         }
       }
@@ -1615,7 +1805,7 @@ function expandComponentDeclarations(
     finalProps = finalProps.filter(([p]) => !replacedProps.has(p));
   }
 
-  derivedProps.push(...cornerProps);
+  derivedProps.push(...cornerProps, ...sideProps);
   if (derivedProps.length > 0) {
     finalProps = [...finalProps, ...derivedProps];
   }
@@ -2445,16 +2635,26 @@ export function generateOnMediaCSS(
   // One surface's token and component rules, into `out`.
   // A dark-page copy repeats rules already checked, so it reports nothing.
   const quiet: DiagnosticSink = () => {};
-  const emitSurface = (surface: MediaSurface, out: string[]): void => {
-    const surfaceSink =
-      surface.includes('@') && !surface.endsWith('@unflipped') ? quiet : sink;
-    const side = sideOf(surface);
+  /**
+   * One side's own token entries and its re-declarations of the root's
+   * scheme-dependent values. The generator works each side out once, and
+   * every surface of that side writes the same entries.
+   */
+  const sideTokens = new Map<
+    MediaSide,
+    {own: [string, string][]; replayed: [string, string][]}
+  >();
+  const tokensOf = (
+    side: MediaSide,
+  ): {own: [string, string][]; replayed: [string, string][]} | null => {
+    const known = sideTokens.get(side);
+    if (known) {
+      return known;
+    }
     const onMedia = side === 'dark' ? theme.__onDark : theme.__onLight;
     if (!onMedia) {
-      return;
+      return null;
     }
-    const location = side === 'dark' ? 'onDark.' : 'onLight.';
-
     // Token overrides. MediaTheme writes on a descendant surface, so a source
     // alias must be local unless an authored root/adaptation role owns it.
     const statusRoleDefaults = generatedMediaStatusRoleDefaults(
@@ -2470,11 +2670,11 @@ export function generateOnMediaCSS(
       ...statusRoleDefaults.map(([role]) => role),
     ]);
     surfaceOwnNames.set(side, ownNames);
-    const ownEntries = [
+    const own: [string, string][] = [
       ...Object.entries(onMedia.tokens),
       ...statusRoleDefaults,
     ];
-    const replayedEntries = withRootAliases(
+    const replayed = withRootAliases(
       withoutDeclarationCycles(
         surfaceValues(
           schemeDependentEntries(rootValues, Object.keys(rootValues), ownNames),
@@ -2482,14 +2682,60 @@ export function generateOnMediaCSS(
           rootValues,
           aliases,
         ),
-        ownEntries,
+        own,
       ),
       [],
       ownNames,
       aliases,
     );
-    surfaceReplays.set(side, replayedEntries);
-    const tokenEntries = [...replayedEntries, ...ownEntries];
+    surfaceReplays.set(side, replayed);
+    const result = {own, replayed};
+    sideTokens.set(side, result);
+    return result;
+  };
+
+  // One rule for both sides holds each base re-declaration that both sides
+  // write with the same value. With both sides defined, every surface also
+  // matches a side rule, so it still gets that value. Font sizes stay in the
+  // side rules: there the reader's text size reads them together. The
+  // restatements under adaptation queries stay in each side rule.
+  const darkTokens = tokensOf('dark');
+  const lightTokens = tokensOf('light');
+  const lightReplayed = new Map(lightTokens?.replayed ?? []);
+  const shared =
+    darkTokens && lightTokens
+      ? darkTokens.replayed.filter(
+          ([name, value]) =>
+            lightReplayed.get(name) === value &&
+            !/^--(?:font-size-|text-.*-size$)/.test(name),
+        )
+      : [];
+  const sharedNames = new Set(shared.map(([name]) => name));
+  if (shared.length > 0) {
+    parts.push(
+      `  ${mediaSelector('dark')}, ${mediaSelector('light')} {\n${joinDeclarations(
+        shared,
+        'onDark.tokens',
+        quiet,
+      )}\n  }`,
+    );
+  }
+
+  const emitSurface = (surface: MediaSurface, out: string[]): void => {
+    const surfaceSink =
+      surface.includes('@') && !surface.endsWith('@unflipped') ? quiet : sink;
+    const side = sideOf(surface);
+    const onMedia = side === 'dark' ? theme.__onDark : theme.__onLight;
+    const tokens = tokensOf(side);
+    if (!onMedia || !tokens) {
+      return;
+    }
+    const location = side === 'dark' ? 'onDark.' : 'onLight.';
+
+    const tokenEntries = [
+      ...tokens.replayed.filter(([name]) => !sharedNames.has(name)),
+      ...tokens.own,
+    ];
     if (tokenEntries.length > 0) {
       // The surface re-declares font sizes the way a theme's root does, so they
       // keep following the reader's text size there (see dynamicType.ts).

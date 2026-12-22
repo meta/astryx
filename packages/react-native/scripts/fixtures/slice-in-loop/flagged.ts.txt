@@ -1,0 +1,91 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+// check-slice-in-loop fixtures: every line marked `expect: slice-in-loop` is a finding; no other line is.
+// Scanner input, not code: the .txt extension keeps a formatter from moving the lines the markers name.
+
+export function lexRest(code: string): number {
+  let i = 0;
+  let count = 0;
+  while (i < code.length) {
+    const rest = code.slice(i); // expect: slice-in-loop
+    const m = /^\w+|^./.exec(rest);
+    i += m ? m[0].length : 1;
+    count += 1;
+  }
+  return count;
+}
+
+export function substringPerToken(text: string): string[] {
+  const out: string[] = [];
+  for (let p = 0; p < text.length; p += 2) {
+    if (text.substring(p).startsWith('ab')) out.push('ab'); // expect: slice-in-loop
+    if (text.substr(p, text.length).startsWith('c')) out.push('c'); // expect: slice-in-loop
+  }
+  return out;
+}
+
+export function sliceToLength(text: string): number {
+  let n = 0;
+  for (let p = 0; p < text.length; p += 1) n += text.slice(p, text.length).length; // expect: slice-in-loop
+  return n;
+}
+
+export function consume(input: string): string[] {
+  let rest = input;
+  const words: string[] = [];
+  while (rest.length > 0) {
+    const space = rest.indexOf(' ');
+    words.push(space < 0 ? rest : rest.slice(0, space));
+    rest = space < 0 ? '' : rest.slice(space + 1); // expect: slice-in-loop
+  }
+  return words;
+}
+
+export function trimTail(candidate: string): string {
+  let out = candidate;
+  for (;;) {
+    const last = out[out.length - 1];
+    if (last === '.' || last === ')') {
+      out = out.slice(0, -1); // expect: slice-in-loop
+      continue;
+    }
+    return out;
+  }
+}
+
+export function doLoop(text: string): number {
+  let i = 0;
+  let total = 0;
+  do {
+    total += text.slice(i).length; // expect: slice-in-loop
+    i += 1;
+  } while (i < text.length);
+  return total;
+}
+
+class Reader {
+  private readonly text: string;
+  private at = 0;
+
+  constructor(text: string) {
+    this.text = text;
+  }
+
+  all(): string[] {
+    const out: string[] = [];
+    while (this.at < this.text.length) {
+      out.push(this.text.slice(this.at)[0] ?? ''); // expect: slice-in-loop
+      this.at += 1;
+    }
+    return out;
+  }
+}
+
+export const reader = Reader;
+
+export function parseRecursive(source: string, depth = 0): number {
+  if (source === '' || depth > 1000) return depth;
+  return parseRecursive(source.slice(1 + (depth % 2)), depth + 1); // expect: slice-in-loop
+}
+
+export const arrowRecursive = (source: string, n: number): number => (n <= 0 ? 0 : 1 + arrowRecursive(source.substring(n), n - 1)); // expect: slice-in-loop

@@ -60,12 +60,14 @@ const ink = {light: ['#1b1b1b', '#474747'], dark: ['#f2f2f2', '#b9b9b9']};
 const page = {light: ['#f2f2f2', '#ffffff'], dark: ['#1a1a1a', '#242424']};
 
 describe('derived look colors', () => {
-  it('grows from the official neutral palette’s own category seeds', () => {
+  it('uses exactly the official Neutral palette’s chromatic seeds', () => {
     const config = JSON.parse(
       fs.readFileSync(path.join(THEMES, 'neutral/palette.config.json'), 'utf8'),
     );
-    for (const f of config.families)
-      if (f.id !== 'neutral') expect(HUE_SEEDS[f.id], f.id).toBe(f.seed);
+    const expected = Object.fromEntries(
+      config.families.filter(f => f.id !== 'neutral').map(f => [f.id, f.seed]),
+    );
+    expect(HUE_SEEDS).toEqual(expected);
   });
 
   it('starts each token where the official neutral theme maps it', () => {

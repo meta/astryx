@@ -55,6 +55,28 @@ import {isElement, isHTMLElement} from '../utils/nodeType';
 export const PRESSABLE_CONTAINER_ATTRIBUTE = 'data-pressable-container';
 
 /**
+ * ARIA roles that make an element a control. INTERACTIVE_SELECTORS matches
+ * them in the DOM; a component that knows its own role, such as an Item row,
+ * reads the list directly.
+ */
+export const INTERACTIVE_ROLES: ReadonlyArray<string> = [
+  'button',
+  'link',
+  'checkbox',
+  'radio',
+  'switch',
+  'tab',
+  'menuitem',
+  'menuitemcheckbox',
+  'menuitemradio',
+  'option',
+  'combobox',
+  'listbox',
+  'slider',
+  'spinbutton',
+];
+
+/**
  * Canonical list of interactive element selectors — native controls plus
  * role-based interactive elements. Clicks on these (or their descendants)
  * should NOT bubble to a clickable container's click handler.
@@ -73,20 +95,7 @@ export const INTERACTIVE_SELECTORS = [
   'textarea',
   'summary',
   '[contenteditable]:not([contenteditable="false"])',
-  '[role="button"]',
-  '[role="link"]',
-  '[role="checkbox"]',
-  '[role="radio"]',
-  '[role="switch"]',
-  '[role="tab"]',
-  '[role="menuitem"]',
-  '[role="menuitemcheckbox"]',
-  '[role="menuitemradio"]',
-  '[role="option"]',
-  '[role="combobox"]',
-  '[role="listbox"]',
-  '[role="slider"]',
-  '[role="spinbutton"]',
+  ...INTERACTIVE_ROLES.map(role => `[role="${role}"]`),
   `[${PRESSABLE_CONTAINER_ATTRIBUTE}]`,
 ].join(',');
 
@@ -419,6 +428,13 @@ interface ClickableContainerProxyOptions extends UseClickableContainerOptions {
    * container hears the press in the capture phase.
    */
   ignoresPressFrom?: string;
+  /**
+   * Whether a press on `target` belongs to a control inside `container`, so
+   * it does not activate or paint the container. Defaults to
+   * `hasInteractiveAncestor`; a container whose record counts more elements
+   * as nested controls passes a wider test.
+   */
+  belongsToControl?: (target: Element, container: Element) => boolean;
 }
 
 interface ClickableContainerProxyResult extends ClickableContainerResult {
@@ -455,6 +471,7 @@ export function useClickableContainerProxy({
   disabled = false,
   isPaddingTouchOnly = false,
   ignoresPressFrom,
+  belongsToControl = hasInteractiveAncestor,
 }: ClickableContainerProxyOptions): ClickableContainerProxyResult {
   // Where the press that ends in the next click started, and with which
   // pointer.
@@ -510,7 +527,7 @@ export function useClickableContainerProxy({
 
       if (
         eventTarget !== event.currentTarget &&
-        hasInteractiveAncestor(eventTarget, containerEl)
+        belongsToControl(eventTarget, containerEl)
       ) {
         return;
       }
@@ -539,7 +556,6 @@ export function useClickableContainerProxy({
         }
       }
 
-      // Proxy click to the interactive ref if no explicit handler
       if (href == null && onClickProp == null && interactiveRef?.current) {
         const clickEvent = new MouseEvent('click', {
           bubbles: event.bubbles,
@@ -562,6 +578,7 @@ export function useClickableContainerProxy({
       target,
       disabled,
       isPaddingTouchOnly,
+      belongsToControl,
     ],
   );
 
@@ -589,12 +606,12 @@ export function useClickableContainerProxy({
         href != null &&
         isSafeUrl(href) &&
         (eventTarget === event.currentTarget ||
-          !hasInteractiveAncestor(eventTarget, containerEl))
+          !belongsToControl(eventTarget, containerEl))
       ) {
         window.open(href, '_blank', 'noopener');
       }
     },
-    [containerRef, href, disabled],
+    [containerRef, href, disabled, belongsToControl],
   );
 
   // The press-state counterpart of onClick's rule: a press that would not
@@ -608,9 +625,10 @@ export function useClickableContainerProxy({
         event,
         containerRef.current,
         interactiveRef?.current ?? null,
+        belongsToControl,
       );
     },
-    [containerRef, interactiveRef, disabled],
+    [containerRef, interactiveRef, disabled, belongsToControl],
   );
 
   return {onClick, onMouseUp, onPointerDown, onPointerDownCapture};
