@@ -3,6 +3,7 @@
 // Instrumented: the drag-and-snap view's step flick (named contract feature AstryxDragSnap.step-flick) with real touch
 // streams: a release on the far side of the midpoint, moving back fast, settles on the detent beyond it in the fling's
 // direction (a switch thrown back toward off turns off); the same release moving slowly settles on the nearest detent.
+// A finger held still before lifting carries no flick: the landing is by position (DragRelease.releaseVelocity).
 // Runs on an emulator (needs the `controls` capability): `:astryxdesign_react-native:connectedDebugAndroidTest`.
 package org.astryx.platform.gestures
 
@@ -129,6 +130,68 @@ internal class DragSnapStepFlickTest {
   fun theSameReleaseMovingSlowlySettlesOnTheNearestDetent() {
     outAndBack(farDp = 90f, releaseDp = 80f, backSteps = 10, backMs = 60)
     assertEquals("snaps $snaps", 1 to true, snaps.last())
+  }
+
+  private fun rest(index: Int) {
+    instrumentation.runOnMainSync {
+      view.host.restIndex = index
+      view.host.didUpdateProps()
+    }
+    instrumentation.waitForIdleSync()
+    SystemClock.sleep(600)
+    instrumentation.waitForIdleSync()
+  }
+
+  /** A fast move from [fromDp] to [toDp] (5 moves 8 ms apart), then [holdMs] still (a move every 16 ms at the same point), and lift. */
+  private fun throwThenHold(fromDp: Float, toDp: Float, holdMs: Long) {
+    val down = SystemClock.uptimeMillis()
+    send(down, down, MotionEvent.ACTION_DOWN, fromDp)
+    var t = down
+    for (i in 1..5) {
+      t += 8
+      send(down, t, MotionEvent.ACTION_MOVE, fromDp + (toDp - fromDp) * i / 5)
+    }
+    var held = 0L
+    while (held < holdMs) {
+      t += 16
+      held += 16
+      send(down, t, MotionEvent.ACTION_MOVE, toDp)
+    }
+    send(down, t + 4, MotionEvent.ACTION_UP, toDp)
+    instrumentation.waitForIdleSync()
+    SystemClock.sleep(1200)
+    instrumentation.waitForIdleSync()
+  }
+
+  @Test
+  fun aFastMoveTowardOnStoppedShortOfTheMidpointLandsByPositionNotByTheFlick() {
+    // The view travels with the finger: from 10 dp to 50 dp puts it at 40 (short of the midpoint, 50), moving fast toward
+    // the far detent. Held still 200 ms before lifting: no flick is left, so it lands on the nearest (0).
+    throwThenHold(fromDp = 10f, toDp = 50f, holdMs = 200)
+    assertEquals("snaps $snaps", 0 to true, snaps.last())
+  }
+
+  @Test
+  fun theSameFastMoveLiftedWithoutAStopStepsOnByTheFlick() {
+    throwThenHold(fromDp = 10f, toDp = 50f, holdMs = 0)
+    assertEquals("snaps $snaps", 1 to true, snaps.last())
+  }
+
+  @Test
+  fun aFastMoveBackStoppedAboveTheMidpointStaysByPosition() {
+    rest(1)
+    snaps.clear()
+    // From the far detent (100): the finger back 40 dp puts the view at 60, past the midpoint toward 100; held still 200 ms.
+    throwThenHold(fromDp = 110f, toDp = 70f, holdMs = 200)
+    assertEquals("snaps $snaps", 1 to true, snaps.last())
+  }
+
+  @Test
+  fun theSameFastMoveBackLiftedWithoutAStopStepsBackByTheFlick() {
+    rest(1)
+    snaps.clear()
+    throwThenHold(fromDp = 110f, toDp = 70f, holdMs = 0)
+    assertEquals("snaps $snaps", 0 to true, snaps.last())
   }
 }
 

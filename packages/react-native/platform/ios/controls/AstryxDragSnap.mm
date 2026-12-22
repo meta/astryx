@@ -281,6 +281,8 @@ typedef struct {
   double _downFromBottom;
   /** The finger's travel since touch-down as view steps (the first one catches up: AstryxDragTravel.h). */
   AstryxDragTravel _steps;
+  /** When the finger last moved the drag (CACurrentMediaTime): the release velocity clears after a stop. */
+  CFTimeInterval _lastMoveAt;
   /** The release target during a drag, for onDragThreshold (r2: AstryxDragThreshold.h). */
   AstryxDragThreshold _threshold;
   /** Where the touch went down, in the window (the travel at recognition is measured from it), while a touch is down. */
@@ -1055,7 +1057,7 @@ typedef struct {
     case UIGestureRecognizerStateCancelled:
     case UIGestureRecognizerStateFailed: {
       CGPoint vel = [pan velocityInView:self.window];
-      double v = _axisX ? vel.x : vel.y; // pt/s
+      double v = [self panReleaseVelocity:(_axisX ? vel.x : vel.y) now:CACurrentMediaTime()]; // pt/s
       if (pan.state != UIGestureRecognizerStateEnded) {
         [self unpin];
         _velocity = 0;
@@ -1142,6 +1144,7 @@ typedef struct {
     [self cancelReactTouches];
   }
   _viewMoved = YES;
+  _lastMoveAt = CACurrentMediaTime();
   _travel += delta;
   double next = _raw + delta;
   // Over the content, the view stops at its first detent going up: the rest of the step is the content's (split).
@@ -1164,6 +1167,12 @@ typedef struct {
   if (auto emitter = [self dragEmitter]) {
     emitter->onDragThreshold(AstryxDragSnapEventEmitter::OnDragThreshold{.target = target, .axis = _axisX ? "x" : "y"});
   }
+}
+
+/** UIKit's release velocity, or none once the finger has been still before lifting (dragSnapReleaseVelocity). */
+- (double)panReleaseVelocity:(double)vPtPerS now:(CFTimeInterval)now
+{
+  return AstryxDragReleaseVelocity(vPtPerS, (now - _lastMoveAt) * 1000.0);
 }
 
 - (void)releaseWithVelocity:(double)vPtPerS

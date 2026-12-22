@@ -180,6 +180,15 @@ internal object DragRelease {
     return best
   }
 
+  /** How long a finger held still before lifting clears the release velocity (ms; dragSnap.ts DRAG_SNAP_STOP_MS). */
+  const val STOP_MS = 100L
+
+  /**
+   * The release velocity the view decides with (dragSnap.ts dragSnapReleaseVelocity): none once the finger has been
+   * still for [STOP_MS] before lifting, so an earlier flick does not change the landing.
+   */
+  fun releaseVelocity(velocity: Double, sinceLastMoveMs: Long): Double = if (sinceLastMoveMs >= STOP_MS) 0.0 else velocity
+
   /** The step flick's detent (dragSnap.ts dragSnapStepFlickIndex): the first beyond [at] (by more than half a point) in [direction], else the end that way. */
   fun stepFlickIndex(at: Double, direction: Double, detents: DoubleArray): Int {
     val onStop = 0.5
@@ -568,6 +577,8 @@ public class AstryxDragSnapView(private val reactContext: ThemedReactContext) : 
   private var base = 0.0
   private var raw = 0.0
   private var travel = 0.0
+  /** When the finger last moved the drag (event time, ms): the release velocity clears after a stop. */
+  private var lastMoveAt = 0L
   private val steps = DragTravel()
   private val threshold = DragThreshold()
   private var scrollTarget: View? = null
@@ -907,7 +918,11 @@ public class AstryxDragSnapView(private val reactContext: ThemedReactContext) : 
     }
     tracker?.let { track(it, event) }
     when (event.actionMasked) {
-      MotionEvent.ACTION_MOVE -> follow(if (axis == 'x') dp(event.rawX - downX) else dp(event.rawY - downY))
+      MotionEvent.ACTION_MOVE -> {
+        val finger = if (axis == 'x') dp(event.rawX - downX) else dp(event.rawY - downY)
+        if (abs(finger - travel) > 0.01) lastMoveAt = event.eventTime
+        follow(finger)
+      }
       MotionEvent.ACTION_UP -> finishDrag(false, event)
       MotionEvent.ACTION_CANCEL -> finishDrag(true, event)
     }
@@ -925,6 +940,7 @@ public class AstryxDragSnapView(private val reactContext: ThemedReactContext) : 
 
   private fun beginDrag(event: MotionEvent?) {
     dragging = true
+    if (event != null) lastMoveAt = event.eventTime
     interrupted = false
     stop()
     parent?.requestDisallowInterceptTouchEvent(true)
@@ -989,7 +1005,7 @@ public class AstryxDragSnapView(private val reactContext: ThemedReactContext) : 
     NativeGestureUtil.notifyNativeGestureEnded(this, event)
     val t = tracker
     t?.computeCurrentVelocity(1000)
-    val v = dp((if (axis == 'x') t?.xVelocity else t?.yVelocity) ?: 0f) // dp/s
+    val v = DragRelease.releaseVelocity(dp((if (axis == 'x') t?.xVelocity else t?.yVelocity) ?: 0f), event.eventTime - lastMoveAt) // dp/s
     t?.recycle()
     tracker = null
     if (cancelled) {

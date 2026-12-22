@@ -17,7 +17,8 @@
   `metrics.move` (`AstryxDragSnap.timed-move`: the view's own moves, and with `isSettle` its releases, on a timed
   cubic-bezier curve; a new rest index during such a move retargets it) and `metrics.nearestTie`
   (`AstryxDragSnap.nearest-tie`: a release exactly between two detents settles on the higher one). A one-axis view's
-  frames are on its axis before any drag. No app change is needed.
+  frames are on its axis before any drag, and a finger held still for 100 ms before lifting carries no flick on either
+  platform (iOS used the pan's last speed), so such a release lands by position. No app change is needed.
 - **`DragSnapView` holds after a dismissal**: until the next drag or a `snapTo` / `placeAt` command, a prop change no
   longer puts the view back on its rest index (nor sends that frame), so a component's exit on the values the view
   drives runs to its end (named contract feature `AstryxDragSnap.dismiss-hold`; the contract stays at revision 1).

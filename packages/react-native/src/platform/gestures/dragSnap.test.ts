@@ -29,6 +29,8 @@ import {
   dragSnapRubber,
   dragSnapSplit,
   dragSnapIdleUpdate,
+  dragSnapReleaseVelocity,
+  DRAG_SNAP_STOP_MS,
   dragSnapNearestIndex,
   dragSnapStepFlickIndex,
   type DragSnapMetrics,
@@ -588,6 +590,17 @@ describe('dragSnapRelease ≡ Switch switchDragRelease (the step flick)', () => 
     expect(release(0.124, 0)).toMatchObject({index: 0});
     expect(release(0.125, 0)).toMatchObject({index: 1});
     expect(release(0.5, 8)).toMatchObject({index: 0});
+  });
+});
+
+describe('dragSnapReleaseVelocity (both native views port it)', () => {
+  it.each([
+    [1.2, 0, 1.2],
+    [-0.8, DRAG_SNAP_STOP_MS - 1, -0.8],
+    [1.2, DRAG_SNAP_STOP_MS, 0],
+    [-0.8, 1300, 0],
+  ])('velocity %p, still for %p ms before lifting → %p', (v, still, out) => {
+    expect(dragSnapReleaseVelocity(v, still)).toBe(out);
   });
 });
 

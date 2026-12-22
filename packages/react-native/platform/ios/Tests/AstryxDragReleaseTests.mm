@@ -87,4 +87,13 @@
   XCTAssertEqual(AstryxDragIdleUpdate(false, false, false, 0, true, true, 1, 0, true, true), AstryxDragIdleNone, @"after a dismissal an index change holds too");
 }
 
+
+- (void)testAFingerStillForTheStopTimeBeforeLiftingCarriesNoVelocity
+{
+  XCTAssertEqual(AstryxDragReleaseVelocity(1200, 0), 1200);
+  XCTAssertEqual(AstryxDragReleaseVelocity(-800, 99), -800);
+  XCTAssertEqual(AstryxDragReleaseVelocity(1200, 100), 0);
+  XCTAssertEqual(AstryxDragReleaseVelocity(-800, 1300), 0);
+}
+
 @end

@@ -226,6 +226,21 @@ export function dragSnapNearestIndex(
   return best;
 }
 
+/** How long a finger held still before lifting clears the release velocity (ms). */
+export const DRAG_SNAP_STOP_MS = 100;
+
+/**
+ * The release velocity the view decides with: none once the finger has been still for DRAG_SNAP_STOP_MS before lifting,
+ * so an earlier flick does not change the landing. AstryxDragRelease.h AstryxDragReleaseVelocity and
+ * DragRelease.releaseVelocity port it.
+ */
+export function dragSnapReleaseVelocity(
+  velocity: number,
+  sinceLastMoveMs: number,
+): number {
+  return sinceLastMoveMs >= DRAG_SNAP_STOP_MS ? 0 : velocity;
+}
+
 /**
  * The step flick's detent: the first one beyond `at` (by more than half a point) in `direction`, else the end detent that
  * way. AstryxDragRelease.h AstryxDragStepFlickIndex and DragRelease.stepFlickIndex port it.
