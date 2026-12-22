@@ -201,7 +201,7 @@ export const doc = {
     {
       value: 'ERR_PATH_TRAVERSAL',
       description:
-        'A path escaped its allowed root, or a name contained traversal markers.',
+        'A path escaped its allowed root or its location cannot be checked, or a name contained traversal markers.',
     },
     {
       value: 'ERR_WRITE_FAILED',

@@ -1,0 +1,92 @@
+{
+  "$schema": "./schema.json",
+  "schemaVersion": 1,
+  "capability": "camera",
+  "summary": "CameraView (live preview, photos, video, QR and barcode detection) and AstryxBarcode (codes in a still image).",
+  "testing": {
+    "interface": {
+      "entry": "./camera",
+      "name": "CameraCapabilityModule"
+    },
+    "double": {
+      "entry": "./testing",
+      "name": "mockCameraCapability"
+    },
+    "contract": {
+      "entry": "./testing",
+      "name": "describeCameraContract"
+    }
+  },
+  "ios": {
+    "frameworks": [
+      "AVFoundation",
+      "ImageIO",
+      "Vision"
+    ],
+    "usageStrings": [
+      {
+        "key": "NSCameraUsageDescription",
+        "option": "camera",
+        "default": "Allow $(PRODUCT_NAME) to use the camera to take photos and scan codes.",
+        "owner": "plugin"
+      },
+      {
+        "key": "NSMicrophoneUsageDescription",
+        "option": "microphone",
+        "default": "Allow $(PRODUCT_NAME) to use the microphone to record sound with videos.",
+        "when": "camera.videoAudio",
+        "owner": "plugin"
+      }
+    ],
+    "backgroundModes": [],
+    "infoPlist": [
+      {
+        "key": "AstryxCameraVideoAudio",
+        "value": true,
+        "option": "camera.videoAudio",
+        "owner": "plugin",
+        "note": "Absent: video records no sound (every take silent, never `microphone-required`). Written with NSMicrophoneUsageDescription only through the option."
+      }
+    ],
+    "privacy": {
+      "accessedApiTypes": []
+    }
+  },
+  "android": {
+    "libraries": [
+      "androidx.camera:camera-camera2",
+      "androidx.camera:camera-lifecycle",
+      "androidx.camera:camera-view",
+      "androidx.camera:camera-video",
+      "com.google.zxing:core"
+    ],
+    "permissions": [
+      {
+        "name": "android.permission.CAMERA",
+        "owner": "plugin",
+        "note": "Asked when the app calls AstryxPermissions.request('camera'); CameraView itself never asks."
+      },
+      {
+        "name": "android.permission.RECORD_AUDIO",
+        "when": "camera.videoAudio",
+        "owner": "plugin",
+        "note": "Video's sound: asked when the app calls AstryxPermissions.request('microphone'); CameraView itself never asks."
+      }
+    ],
+    "components": [],
+    "features": [
+      "android.hardware.camera.any (required=false)"
+    ],
+    "manifestEntries": [
+      {
+        "kind": "meta-data",
+        "name": "org.astryx.platform.camera.videoAudio",
+        "on": "application",
+        "value": "on",
+        "option": "camera.videoAudio",
+        "owner": "plugin",
+        "note": "Absent: video records no sound (every take silent, never `microphone-required`). Written with RECORD_AUDIO only through the option."
+      }
+    ]
+  }
+}

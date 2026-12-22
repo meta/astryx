@@ -41,7 +41,10 @@ import {
 import {cliError} from '../lib/cli-error.mjs';
 import {markNotReady} from '../lib/not-ready.mjs';
 import {defineCommand} from '../lib/define-command.mjs';
-import {search as searchApi} from '../../../api/search/search.mjs';
+import {
+  search as searchApi,
+  LISTING_COMMANDS,
+} from '../../../api/search/search.mjs';
 import {Project} from '../../../foundation/config/project.mjs';
 import {firstSentence} from '../../../foundation/text/string-utils.mjs';
 import {warnOnIntegrationIssues} from '../../../foundation/integrations/integration-warnings.mjs';
@@ -141,7 +144,7 @@ export function registerSearch(program) {
           text(`No results for "${q}".`),
           ...note,
           text(
-            `Try a broader term, or browse: ${run} ${note.length > 0 ? 'docs' : 'component --list'}`,
+            `Try a broader term, or browse: ${run} ${browseCommand(options.type, Boolean(partial))}`,
           ),
           ...discoverHint(run, q, options.type, await addable()),
           ...icons,
@@ -267,6 +270,19 @@ async function discoverAnswers(query, type) {
   } catch {
     return null;
   }
+}
+
+/**
+ * The command that lists the domain a `--type` search covered. An open search
+ * points at the component list, or at the docs when Core could not be found.
+ * @param {import('../../../api/search/search.type.mjs').SearchDomain | undefined} type
+ * @param {boolean} partial - components, hooks and templates were not searched
+ */
+function browseCommand(type, partial) {
+  if (!type) {
+    return partial ? LISTING_COMMANDS.doc : LISTING_COMMANDS.component;
+  }
+  return LISTING_COMMANDS[type];
 }
 
 /**

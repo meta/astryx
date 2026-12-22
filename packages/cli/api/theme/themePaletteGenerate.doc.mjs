@@ -72,7 +72,7 @@ export const doc = {
     },
     {
       code: 'ERR_PATH_TRAVERSAL',
-      when: 'an input or output path escapes cwd, or output would replace input',
+      when: 'an input or output path escapes cwd or its location cannot be checked, or output would replace input',
     },
     {
       code: 'ERR_WRITE_FAILED',
