@@ -48,6 +48,7 @@ import {themeProps} from '../utils/themeProps';
 import {focusOutlineProps} from '../utils/focusOutline.stylex';
 import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
 import {usePressFeedback} from '../hooks/usePressFeedback';
+import {cancelNestedPress} from '../hooks/useClickableContainer';
 import {
   registerEnglishFallback,
   useComponentTranslator,
@@ -201,19 +202,34 @@ const styles = stylex.create({
     // stylesheet and a flat one alike. A custom property's attribute arm
     // does not: a layered build emits the property's default outside the
     // priority layers its attribute arms land in, and the default wins.
+    // A press that starts on Remove sets `--_nested-press-paint` on the
+    // container (useClickableContainer). The container then paints its rest
+    // overlay, not a mouse press.
+    '--_nested-press-paint': 'initial',
+    '--_nested-press-rest': {
+      default: 'transparent',
+      ':where(:not(:disabled,[aria-disabled="true"]))': {
+        default: null,
+        '@media (hover: hover)': {
+          default: null,
+          ':hover:where(:not(:disabled,[aria-disabled="true"]))':
+            colorVars['--color-overlay-hover'],
+        },
+      },
+    },
     '--_press-overlay': {
       default: 'transparent',
       ':where(:not(:disabled,[aria-disabled="true"]))': {
         default: null,
         ':active': {
-          default: colorVars['--color-overlay-pressed'],
+          default: `var(--_nested-press-paint, ${colorVars['--color-overlay-pressed']})`,
           '@media (pointer: coarse)': 'transparent',
         },
         '@media (hover: hover)': {
           default: null,
           ':hover:where(:not(:disabled,[aria-disabled="true"]))':
             colorVars['--color-overlay-hover'],
-          ':active': colorVars['--color-overlay-pressed'],
+          ':active': `var(--_nested-press-paint, ${colorVars['--color-overlay-pressed']})`,
         },
       },
     },
@@ -414,6 +430,11 @@ export function Thumbnail({
   // disabled, so a focused one keeps focus.
   const hasOpen = onClick != null;
   const hasRemove = onRemove != null;
+  const openRef = useRef<HTMLButtonElement>(null);
+  // A press on Remove does not open the thumbnail, so the image container
+  // shows no press for it. A press on Open, its own action, does.
+  const onImagePointerDown = (event: React.PointerEvent<HTMLDivElement>) =>
+    cancelNestedPress(event, event.currentTarget, openRef.current);
   const isHoverReveal = hasRemove && showRemoveOn === 'hover';
   const {getContainerProps, getContentRevealProps} = useContainerReveal({
     isEnabled: isHoverReveal,
@@ -513,6 +534,7 @@ export function Thumbnail({
       role="group">
       <div
         {...(isInteractive ? pressable : undefined)}
+        onPointerDown={isInteractive ? onImagePointerDown : undefined}
         {...mergeProps(
           focusOutlineProps.focusWithin(
             styles.imageContainer,
@@ -526,6 +548,7 @@ export function Thumbnail({
         )}>
         {hasOpen ? (
           <button
+            ref={openRef}
             type="button"
             onClick={isInteractive ? onClick : stopInertPress}
             onKeyDown={isInteractive ? undefined : suppressActivationKeys}
