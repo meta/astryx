@@ -190,7 +190,7 @@ const sortStyles = stylex.create({
   buttonUnsorted: {
     opacity: {
       default: 0.35,
-      ':is(th:hover *)': {default: 0.35, '@media (hover: hover)': 1},
+      ':is(th:hover *)': {'@media (hover: hover)': 1},
       ':focus-visible': 1,
     },
   },

@@ -364,7 +364,6 @@ const treeStyles = stylex.create({
     color: {
       default: colorVars['--color-icon-secondary'],
       ':hover:where(:not(:disabled,[aria-disabled="true"]))': {
-        default: colorVars['--color-icon-secondary'],
         '@media (hover: hover)': colorVars['--color-icon-primary'],
       },
     },
