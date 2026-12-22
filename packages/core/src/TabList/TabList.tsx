@@ -380,8 +380,10 @@ const styles = stylex.create({
     boxShadow: shadowVars['--shadow-low'],
     color: {
       default: colorVars['--color-text-secondary'],
-      ':hover:where(:not(:disabled,[aria-disabled="true"]))':
-        colorVars['--color-text-primary'],
+      ':hover:where(:not(:disabled,[aria-disabled="true"]))': {
+        default: colorVars['--color-text-secondary'],
+        '@media (hover: hover)': colorVars['--color-text-primary'],
+      },
     },
     cursor: {
       default: 'pointer',
