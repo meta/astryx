@@ -73,8 +73,10 @@ export const docs = {
           items: [
             'Reserve space for the widest visible labels, units, and reference labels. Recalculate after resizing, a locale change, or a text-size change.',
             'Try fewer representative ticks on continuous axes before making text smaller. Keep meaningful endpoints and enough context to read the scale.',
-            'For categories, prefer shorter display labels or wrapping. If labels are truncated, make the full names available through keyboard, touch, and the data view. Use horizontal bars only when the labels still can\'t fit comfortably below the bars, as "Orientation" in {@link generic:chart-defaults} says.',
-            'If labels must be thinned, do not remove categories or marks from the data. Provide a way to identify every category. Rotated labels are a fallback only when they improve readability.',
+            'For dates and times, keep the labels horizontal and show fewer of them, at meaningful intervals such as each week, month, or quarter, before you rotate them. Keep the period readable, such as the year on the first label and where it changes, and keep the first and last dates where they fit.',
+            'For unordered categories, wrap the labels first, then shorten them, then rotate them, and thin them only as a last resort. If labels are truncated, make the full names available through keyboard, touch, and the data view. Use horizontal bars only when the labels still can\'t fit comfortably below the bars, as "Orientation" in {@link generic:chart-defaults} says.',
+            'If labels must be thinned, do not remove categories or marks from the data. Provide a way to identify every category.',
+            'Astryx Charts fits band-axis labels the same way for dates and for categories: it keeps every few labels by position, plus the first and last, and never rotates them. Date strings on a band axis, such as the weeks under a bar chart, get this category fitting, not thinning to calendar intervals. When the kept dates land at odd intervals, shorten them, such as "Jun 8" with the year in the subtitle.',
             'Keep reference labels and detail panels inside a usable boundary. Reposition them when they would clip or obscure the value being read.',
           ],
         },

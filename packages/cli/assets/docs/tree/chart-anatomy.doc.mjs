@@ -135,7 +135,7 @@ export const docs = {
             ],
             [
               'Tick labels',
-              'Labels need room to stay readable. When they don\'t fit, **make room for labels** (see "Labels and available space" under "Layout & responsiveness" in {@link generic:layout-and-interactions-about}) before rotating them.',
+              'Keep labels horizontal when they fit. When they don\'t, **make room for labels** (see "Labels and available space" under "Layout & responsiveness" in {@link generic:layout-and-interactions-about}): a date or time axis and a category axis fit their labels differently.',
             ],
             [
               'Units and formats',
@@ -156,8 +156,9 @@ export const docs = {
           type: 'list',
           style: 'do',
           items: [
-            'Keep labels horizontal and readable; thin them before rotating them.',
+            'Keep tick labels horizontal and readable. Hide labels to make room, never data or marks.',
             'State the unit once, where readers look first: in the axis label, subtitle, tick format, or series name. Repeat it in tooltip rows and table headers.',
+            'Let the value axis show magnitude, and leave value labels off bars unless readers need exact numbers without interacting, as "Dots and value labels" in {@link generic:chart-defaults} says.',
           ],
         },
         {

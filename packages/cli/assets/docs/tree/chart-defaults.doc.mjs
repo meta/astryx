@@ -131,28 +131,28 @@ export const docs = {
             [
               'Bar',
               'None',
-              'Optional at the bar end, for 12 bars or fewer',
+              'Off. Add them when readers need exact numbers without interacting, such as in a static report',
               'None',
               'End away from the baseline',
             ],
             [
               'Stacked bar',
               'None',
-              'The total at the end of each stack only',
+              'Off. When added, one total at the end of each stack',
               '1px, in the surface color',
               'Outer end of each stack only',
             ],
             [
               'Grouped bar',
               'None',
-              'None',
+              'Off, as for bars',
               'None',
               'End away from the baseline, on each bar',
             ],
             [
               'Grouped and stacked bar',
               'None',
-              'None',
+              'Off. When added, one total at the end of each stack',
               '1px, in the surface color',
               'Outer end of each stack only',
             ],
@@ -167,7 +167,7 @@ export const docs = {
             [
               'Bars and a line',
               'Off. A dot on hover',
-              'None',
+              'Off, as for bars',
               'None',
               'End away from the baseline, on each bar',
             ],
@@ -328,7 +328,23 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'Simple bars can show values at the end of each bar when there are 12 bars or fewer. Stacked bars show only the total, at the end of each stack. Grouped bars, lines, areas, and heatmaps show no value labels by default. Put a label inside a segment or a cell only when the text fits, and color it as "Text on data colors" in this guide says.',
+          text: 'Leave value labels off bars by default. Use the value axis to communicate magnitude and provide exact values through an accessible tooltip and data table.',
+        },
+        {
+          type: 'prose',
+          text: 'Add value labels when readers need to compare exact numbers without interacting with the chart, such as in a static report or presentation.',
+        },
+        {
+          type: 'prose',
+          text: 'For stacked bars, prefer a single total at the end of each stack rather than individual segment labels.',
+        },
+        {
+          type: 'prose',
+          text: 'Only show labels when they remain legible at the smallest supported chart width. Never shrink, rotate or overlap value labels to make them fit.',
+        },
+        {
+          type: 'prose',
+          text: 'Lines, areas, and heatmaps show no value labels by default. Put a label inside a segment or a cell only when the text fits, and color it as "Text on data colors" in this guide says.',
         },
       ],
     },
