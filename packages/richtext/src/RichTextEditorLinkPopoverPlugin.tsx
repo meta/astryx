@@ -4,38 +4,37 @@
 
 /**
  * @file RichTextEditorLinkPopoverPlugin.tsx
- * @input Uses React (createPortal), @lexical/react (composer context),
- *   lexical, core Link, IconButton, Text, Layout, Icon, useLayerDismissal and
- *   useTranslator, and RichText's linkEditing, linkForm, editorReposition and
- *   useEditorFocusAndDrag
+ * @input Uses React (createPortal, useSyncExternalStore), @lexical/react
+ *   (composer context), lexical, core Link, IconButton, Text, Layout, Icon,
+ *   useLayer, useLayerDismissal and useTranslator, and RichText's
+ *   linkEditing, linkForm, caretLineMarker and useEditorFocusAndDrag
  * @output Exports RichTextEditorLinkPopoverPlugin, an opt-in plugin for the
  *   `plugins` prop, and its props type
  * @position The plugin's popover renders into the positioned element around
  *   the editable text, beside it and never inside it, and overlays the
- *   document without reflowing it. It places itself once per link and
- *   through the shared reposition scheduler, with no scroll listening.
- *   Escape closes it through the shared layer dismissal stack. Without the
- *   plugin, the editor's links behave as they do with no plugin at all. A
- *   read-only or disabled editor shows no popover and follows no Cmd/Ctrl-click.
+ *   document without reflowing it. It is an anchored layer on a one-pixel
+ *   marker at the caret's line; CSS anchor positioning keeps it there. Escape
+ *   closes it through the shared layer dismissal stack. Without the plugin,
+ *   the editor's links behave as they do with no plugin at all. A read-only
+ *   or disabled editor shows no popover and follows no Cmd/Ctrl-click.
  */
 
 import * as stylex from '@stylexjs/stylex';
 import {
   useCallback,
   useEffect,
-  useLayoutEffect,
-  useReducer,
+  useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type JSX,
   type Ref,
 } from 'react';
 import {createPortal} from 'react-dom';
 import {useLexicalComposerContext} from '@lexical/react/LexicalComposerContext';
-import {$isLinkNode} from '@lexical/link';
+import {mergeRegister} from '@lexical/utils';
 import {
   $getNearestNodeFromDOMNode,
-  $getNodeByKey,
   COMMAND_PRIORITY_HIGH,
   IS_APPLE,
   KEY_DOWN_COMMAND,
@@ -50,7 +49,7 @@ import {IconButton} from '@astryxdesign/core/IconButton';
 import {Text} from '@astryxdesign/core/Text';
 import {HStack, StackItem} from '@astryxdesign/core/Layout';
 import {Icon} from '@astryxdesign/core/Icon';
-import {useLayerDismissal} from '@astryxdesign/core/Layer';
+import {useLayer, useLayerDismissal} from '@astryxdesign/core/Layer';
 import {useTranslator} from '@astryxdesign/core/i18n';
 import {
   colorVars,
@@ -58,7 +57,6 @@ import {
   shadowVars,
   spacingVars,
 } from '@astryxdesign/core/theme/tokens.stylex';
-import {registerEditorReposition} from './editorReposition';
 import {
   $caretLink,
   $linkOf,
@@ -69,8 +67,16 @@ import {
 } from './linkEditing';
 import {LinkForm, REMOVE_LINK_GLYPH} from './linkForm';
 import {isOpenableUrl} from './linkUtils';
-import {useEditorFocusAndDrag} from './useEditorFocusAndDrag';
+import {
+  useEditorFocusAndDrag,
+  type EditorFocusAndDrag,
+} from './useEditorFocusAndDrag';
 import {isInsertLink} from './internal/ToolbarLinkPopover';
+import {
+  CaretLineMarker,
+  useCaretLineMarker,
+  type MarkerBox,
+} from './internal/caretLineMarker';
 
 /** Whether the primary modifier is held: Cmd on Apple platforms, else Ctrl. */
 function isPrimaryModifier(event: {metaKey: boolean; ctrlKey: boolean}) {
@@ -101,15 +107,15 @@ const EDIT_LINK_GLYPH = (
   </svg>
 );
 
+/** Room between the caret's line and the popover. */
+const GAP = 4;
+
 const styles = stylex.create({
   popover: {
-    position: 'absolute',
-    zIndex: 1,
     boxSizing: 'border-box',
     // Its own width wherever it sits, so the width it is placed by holds.
     width: 'max-content',
     maxWidth: 'min(100%, 25rem)',
-    marginBlockStart: spacingVars['--spacing-1'],
     padding: spacingVars['--spacing-2'],
     backgroundColor: colorVars['--color-background-popover'],
     borderRadius: radiusVars['--radius-container'],
@@ -119,9 +125,6 @@ const styles = stylex.create({
   editing: {
     width: 'min(100%, 25rem)',
   },
-  unplaced: {
-    visibility: 'hidden',
-  },
   // A long address ends in an ellipsis; the tooltip carries all of it.
   address: {
     display: 'block',
@@ -130,44 +133,12 @@ const styles = stylex.create({
     textOverflow: 'ellipsis',
     whiteSpace: 'nowrap',
   },
-  placement: (top: number, left: number) => ({
-    top,
-    // eslint-disable-next-line @astryx/no-physical-properties -- intentional: `left` is measured from the link's line box, already resolved for direction in linkPopoverPlacement. `insetInlineStart` would flip the anchor edge again in RTL.
-    left,
-  }),
 });
 
 /** The link the popover is for. */
 interface LinkTarget {
   readonly key: NodeKey;
   readonly url: string;
-}
-
-type Place = {readonly top: number; readonly left: number};
-
-/**
- * Where the popover sits in its container (the positioned element around the
- * content editable): under the link's line, start-aligned with it, and kept
- * inside the container's width. All rectangles are in viewport coordinates.
- */
-export function linkPopoverPlacement({
-  line,
-  container,
-  width,
-  isRtl,
-}: {
-  readonly line: DOMRectReadOnly;
-  readonly container: DOMRectReadOnly;
-  readonly width: number;
-  readonly isRtl: boolean;
-}): Place {
-  const start = isRtl
-    ? line.right - container.left - width
-    : line.left - container.left;
-  return {
-    top: line.bottom - container.top,
-    left: Math.max(0, Math.min(start, container.width - width)),
-  };
 }
 
 /** The line box of the link `key` that holds the caret, else its last. */
@@ -203,11 +174,6 @@ function readCaretLink(editor: LexicalEditor): LinkTarget | null {
     const link = $caretLink();
     return link == null ? null : {key: link.getKey(), url: link.getURL()};
   });
-}
-
-/** Whether `key` still names a link in the editor state. */
-function isLinkKey(editor: LexicalEditor, key: NodeKey): boolean {
-  return editor.getEditorState().read(() => $isLinkNode($getNodeByKey(key)));
 }
 
 function LinkDetails({
@@ -364,6 +330,146 @@ function followLinkClicks(
   return () => root.removeEventListener('click', follow);
 }
 
+/** The caret's link. */
+interface CaretLink extends LinkTarget {
+  /**
+   * A new object each time the caret enters a link. Escape and an edit keep
+   * it, so they end when the caret leaves that link or the link goes.
+   */
+  readonly visit: object;
+}
+
+/** What the plugin reads from the editor: its caret link, editability, root. */
+interface EditorFacts {
+  readonly caret: CaretLink | null;
+  readonly isEditable: boolean;
+  readonly root: HTMLElement | null;
+}
+
+const NO_EDITOR: EditorFacts = {caret: null, isEditable: false, root: null};
+
+interface EditorFactsStore {
+  readonly subscribe: (notify: () => void) => () => void;
+  readonly getSnapshot: () => EditorFacts;
+}
+
+/**
+ * The editor as an external store. A snapshot changes only when the caret's
+ * link, its address, the editability or the root changes, so typing outside
+ * a link renders nothing.
+ */
+function createEditorFactsStore(editor: LexicalEditor): EditorFactsStore {
+  let facts = NO_EDITOR;
+  let readFrom: unknown = null;
+  return {
+    subscribe: notify =>
+      mergeRegister(
+        editor.registerUpdateListener(notify),
+        editor.registerEditableListener(notify),
+        editor.registerRootListener(notify),
+      ),
+    getSnapshot: () => {
+      const state = editor.getEditorState();
+      const isEditable = editor.isEditable();
+      const root = editor.getRootElement();
+      if (
+        state === readFrom &&
+        isEditable === facts.isEditable &&
+        root === facts.root
+      ) {
+        return facts;
+      }
+      readFrom = state;
+      const link = readCaretLink(editor);
+      const previous = facts.caret;
+      const caret =
+        link == null
+          ? null
+          : previous?.key !== link.key
+            ? {...link, visit: {}}
+            : previous.url === link.url
+              ? previous
+              : {...previous, url: link.url};
+      if (
+        caret !== facts.caret ||
+        isEditable !== facts.isEditable ||
+        root !== facts.root
+      ) {
+        facts = {caret, isEditable, root};
+      }
+      return facts;
+    },
+  };
+}
+
+const getServerFacts = () => NO_EDITOR;
+
+/** The link being edited, with the caret visit and focus stay it began in. */
+interface Editing extends LinkTarget {
+  readonly visit: object;
+  readonly focusEntry: object;
+}
+
+function isAltF10(event: KeyboardEvent): boolean {
+  return (
+    event.key === 'F10' &&
+    event.altKey &&
+    !event.ctrlKey &&
+    !event.metaKey &&
+    !event.shiftKey
+  );
+}
+
+/**
+ * Cmd-click (Ctrl-click off Apple platforms) on a link opens it in a new
+ * tab, and Cmd/Ctrl+K with the caret in a link calls `onEditCaretLink`.
+ * Pass a stable callback.
+ */
+function useLinkShortcuts(
+  editor: LexicalEditor,
+  onEditCaretLink: () => boolean,
+): void {
+  // Syncs with Lexical's root element and key commands. Both keep working
+  // while the popover is closed or dismissed, and the plugin renders no
+  // element of its own then, so no ref callback or CSS can hold them.
+  useEffect(() => {
+    let detach: (() => void) | null = null;
+    return mergeRegister(
+      editor.registerRootListener(root => {
+        detach?.();
+        detach = root == null ? null : followLinkClicks(editor, root);
+      }),
+      () => detach?.(),
+      editor.registerCommand(
+        KEY_DOWN_COMMAND,
+        event => {
+          if (!isInsertLink(event) || !onEditCaretLink()) {
+            return false;
+          }
+          event.preventDefault();
+          return true;
+        },
+        COMMAND_PRIORITY_HIGH,
+      ),
+    );
+  }, [editor, onEditCaretLink]);
+}
+
+/** The caret's line box in viewport coordinates, at its start edge. */
+function caretLineBox(editor: LexicalEditor, key: NodeKey): MarkerBox | null {
+  const line = caretLineOf(editor, key);
+  const root = editor.getRootElement();
+  if (line == null || root == null) {
+    return null;
+  }
+  const isRtl = getComputedStyle(root).direction === 'rtl';
+  return {
+    top: line.top,
+    bottom: line.bottom,
+    left: isRtl ? line.right - 1 : line.left,
+  };
+}
+
 /**
  * An opt-in plugin for `RichTextEditor`'s `plugins` prop. With the caret in a
  * link (a click on it, or arrowing into it) while the editor has focus, it
@@ -391,160 +497,93 @@ export function RichTextEditorLinkPopoverPlugin({
   const [editor] = useLexicalComposerContext();
   const t = useTranslator();
 
-  const [caret, setCaret] = useState(() => readCaretLink(editor));
-  const [isEditable, setIsEditable] = useState(() => editor.isEditable());
-  // Escape keeps the caret's popover away until the caret is in another link.
-  const [dismissedKey, setDismissedKey] = useState<NodeKey | null>(null);
-  // The link being edited, while the form is open.
-  const [editing, setEditing] = useState<LinkTarget | null>(null);
-  // Focus that leaves the editor and the popover ends the edit, so the form
-  // never comes back on its own.
-  const endEditing = useCallback(() => setEditing(null), []);
-  const {isFocusWithin, isDragging} = useEditorFocusAndDrag(editor, endEditing);
-  // Bumped as Lexical attaches a root element, so the portal container is
-  // read again. The root itself is never kept in state.
-  const [, rerenderForRoot] = useReducer((count: number) => count + 1, 0);
-  const popoverRef = useRef<HTMLDivElement>(null);
-  const surfaceRef = useMergedRefs(popoverRef, ref);
-  const [place, setPlace] = useState<Place | null>(null);
+  const factsStore = useMemo(() => createEditorFactsStore(editor), [editor]);
+  const {caret, isEditable, root} = useSyncExternalStore(
+    factsStore.subscribe,
+    factsStore.getSnapshot,
+    getServerFacts,
+  );
+  const focus: EditorFocusAndDrag = useEditorFocusAndDrag(editor);
+  // The caret visit Escape dismissed.
+  const [dismissed, setDismissed] = useState<object | null>(null);
+  const [editing, setEditing] = useState<Editing | null>(null);
 
-  // The form goes when focus leaves the editor and the popover, or when its
-  // link no longer exists.
+  // The form shows while the caret is still in the link it began on and
+  // focus has stayed in the editor and the popover since it began.
   const editingTarget =
     editing != null &&
     isEditable &&
-    isFocusWithin &&
-    isLinkKey(editor, editing.key)
+    caret?.visit === editing.visit &&
+    focus.focusEntry === editing.focusEntry
       ? editing
       : null;
   const caretTarget =
     isEditable &&
-    isFocusWithin &&
-    !isDragging &&
+    focus.isFocusWithin &&
+    !focus.isDragging &&
     caret != null &&
-    caret.key !== dismissedKey
+    caret.visit !== dismissed
       ? caret
       : null;
   const target = editingTarget ?? caretTarget;
-  const container = editor.getRootElement()?.parentElement ?? null;
+  const container = root?.parentElement ?? null;
+  const isEditing = editingTarget != null;
 
-  // Syncs the caret's link and the editable state from Lexical, and the
-  // portal container from the root element Lexical attaches.
-  useEffect(() => {
-    const unregisterEditable = editor.registerEditableListener(setIsEditable);
-    let last = readCaretLink(editor);
-    const unregisterUpdate = editor.registerUpdateListener(() => {
-      // An edited link that is gone ends the edit.
-      setEditing(current =>
-        current != null && !isLinkKey(editor, current.key) ? null : current,
-      );
-      const next = readCaretLink(editor);
-      if (next?.key === last?.key && next?.url === last?.url) {
+  const editCaretLink = useCallback((): boolean => {
+    const current = factsStore.getSnapshot().caret;
+    const entry = focus.focusEntry;
+    if (current == null || entry == null) {
+      return false;
+    }
+    setEditing({...current, focusEntry: entry});
+    return true;
+  }, [factsStore, focus.focusEntry]);
+  useLinkShortcuts(editor, editCaretLink);
+
+  const layer = useLayer({mode: 'context'});
+  const {ref: anchorTo, show: showLayer, hide: hideLayer} = layer;
+  const targetKey = target?.key ?? null;
+  const measure = useCallback(
+    () => (targetKey == null ? null : caretLineBox(editor, targetKey)),
+    [editor, targetKey],
+  );
+  const markerRef = useCaretLineMarker(editor, measure, anchorTo);
+
+  // As the surface mounts, the layer shows, and Alt+F10 in the text moves
+  // focus to the popover's first control. Both end as it unmounts.
+  const surfaceKeysRef = useCallback(
+    (surface: HTMLDivElement | null) => {
+      if (surface == null) {
         return;
       }
-      // A caret that leaves the dismissed link ends the dismissal.
-      if (next?.key !== last?.key) {
-        setDismissedKey(null);
-      }
-      last = next;
-      setCaret(next);
-    });
-    const unregisterRoot = editor.registerRootListener(() => rerenderForRoot());
-    return () => {
-      unregisterEditable();
-      unregisterUpdate();
-      unregisterRoot();
-    };
-  }, [editor]);
-
-  // Syncs with the root element Lexical attaches: Cmd-click (Ctrl-click off
-  // Apple platforms) on a link in an editable editor opens it in a new tab.
-  useEffect(() => {
-    let detach: (() => void) | null = null;
-    const unregister = editor.registerRootListener(root => {
-      detach?.();
-      detach = null;
-      if (root == null) {
-        return;
-      }
-      detach = followLinkClicks(editor, root);
-    });
-    return () => {
-      unregister();
-      detach?.();
-    };
-  }, [editor]);
-
-  // Syncs Lexical's key command: Cmd/Ctrl+K with the caret in a link edits
-  // it. Anywhere else the shortcut stays the toolbar's.
-  useEffect(
-    () =>
-      editor.registerCommand(
+      showLayer();
+      const unregister = editor.registerCommand(
         KEY_DOWN_COMMAND,
         event => {
-          if (!isInsertLink(event)) {
+          if (!isAltF10(event)) {
             return false;
           }
-          const link = readCaretLink(editor);
-          if (link == null) {
+          const first = surface.querySelector<HTMLElement>(
+            'a[href], button:not([disabled]), input',
+          );
+          if (first == null) {
             return false;
           }
           event.preventDefault();
-          setEditing(link);
+          first.focus();
           return true;
         },
         COMMAND_PRIORITY_HIGH,
-      ),
-    [editor],
+      );
+      return () => {
+        unregister();
+        hideLayer();
+      };
+    },
+    [editor, showLayer, hideLayer],
   );
-
-  const measure = useCallback((): Place | null => {
-    const popover = popoverRef.current;
-    const box = editor.getRootElement()?.parentElement;
-    if (target == null || popover == null || box == null) {
-      return null;
-    }
-    const line = caretLineOf(editor, target.key);
-    return line == null
-      ? null
-      : linkPopoverPlacement({
-          line,
-          container: box.getBoundingClientRect(),
-          width: popover.offsetWidth,
-          isRtl: getComputedStyle(box).direction === 'rtl',
-        });
-  }, [editor, target]);
-
-  const applyPlace = useCallback((next: Place | null) => {
-    // eslint-disable-next-line @eslint-react/set-state-in-effect -- the popover's place is measured from DOM layout before it paints
-    setPlace(previous =>
-      previous != null &&
-      next != null &&
-      previous.top === next.top &&
-      previous.left === next.left
-        ? previous
-        : next,
-    );
-  }, []);
-
-  const targetKey = target?.key ?? null;
-  const isEditing = editingTarget != null;
-  // Places the popover once per target before it paints. Editing changes its
-  // width, so the clamp is redone then too.
-  useLayoutEffect(() => {
-    applyPlace(measure());
-  }, [applyPlace, measure, targetKey, isEditing]);
-
-  // Syncs the placement with the editor's layout through the shared
-  // reposition scheduler, while the popover shows.
-  useEffect(
-    () =>
-      targetKey == null
-        ? undefined
-        : registerEditorReposition(editor, () => applyPlace(measure()))
-            .unregister,
-    [applyPlace, editor, measure, targetKey],
-  );
+  const popoverRef = useRef<HTMLDivElement>(null);
+  const surfaceRef = useMergedRefs(surfaceKeysRef, popoverRef, ref);
 
   const returnToEditor = () => {
     editor.getRootElement()?.focus({preventScroll: true});
@@ -554,7 +593,7 @@ export function RichTextEditorLinkPopoverPlugin({
     if (editingTarget != null) {
       setEditing(null);
     } else if (caret != null) {
-      setDismissedKey(caret.key);
+      setDismissed(caret.visit);
     }
     returnToEditor();
   };
@@ -569,52 +608,57 @@ export function RichTextEditorLinkPopoverPlugin({
     return null;
   }
   return createPortal(
-    <div
-      {...rest}
-      ref={surfaceRef}
-      role="group"
-      aria-label={t('@astryx.richTextEditor.linkPopover.label')}
-      {...mergeProps(
-        stylex.props(
-          styles.popover,
-          isEditing && styles.editing,
-          place == null
-            ? styles.unplaced
-            : styles.placement(place.top, place.left),
-          xstyle,
-        ),
-        className,
-        style,
+    <>
+      <CaretLineMarker markerRef={markerRef} />
+      {layer.render(
+        <div
+          {...rest}
+          ref={surfaceRef}
+          role="group"
+          aria-label={t('@astryx.richTextEditor.linkPopover.label')}
+          // eslint-disable-next-line @astryx/no-hardcoded-i18n-string -- aria-keyshortcuts takes ARIA key names, which are not translated
+          aria-keyshortcuts="Alt+F10"
+          {...mergeProps(
+            stylex.props(styles.popover, isEditing && styles.editing, xstyle),
+            className,
+            style,
+          )}
+          // Keeps the editor's focus and selection, except in the field.
+          onMouseDown={event => {
+            onMouseDown?.(event);
+            if (!(event.target instanceof HTMLInputElement)) {
+              event.preventDefault();
+            }
+          }}>
+          {isEditing ? (
+            <EditLink
+              key={target.key}
+              editor={editor}
+              target={target}
+              hasNewTabLinks={hasNewTabLinks}
+              onDone={() => {
+                setEditing(null);
+                returnToEditor();
+              }}
+            />
+          ) : (
+            <LinkDetails
+              url={target.url}
+              onEdit={() => {
+                if (caret != null && focus.focusEntry != null) {
+                  setEditing({...caret, focusEntry: focus.focusEntry});
+                }
+              }}
+              onRemove={() => {
+                removeLinkAt(editor, target.key);
+                returnToEditor();
+              }}
+            />
+          )}
+        </div>,
+        {placement: 'below', alignment: 'start', offset: GAP},
       )}
-      // Keeps the editor's focus and selection, except in the field.
-      onMouseDown={event => {
-        onMouseDown?.(event);
-        if (!(event.target instanceof HTMLInputElement)) {
-          event.preventDefault();
-        }
-      }}>
-      {isEditing ? (
-        <EditLink
-          key={target.key}
-          editor={editor}
-          target={target}
-          hasNewTabLinks={hasNewTabLinks}
-          onDone={() => {
-            setEditing(null);
-            returnToEditor();
-          }}
-        />
-      ) : (
-        <LinkDetails
-          url={target.url}
-          onEdit={() => setEditing(target)}
-          onRemove={() => {
-            removeLinkAt(editor, target.key);
-            returnToEditor();
-          }}
-        />
-      )}
-    </div>,
+    </>,
     container,
   );
 }

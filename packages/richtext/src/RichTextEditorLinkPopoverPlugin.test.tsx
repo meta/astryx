@@ -32,7 +32,6 @@ import {RichTextEditor, type RichTextEditorProps} from './RichTextEditor';
 import {RichTextEditorToolbar} from './RichTextEditorToolbar';
 import {
   RichTextEditorLinkPopoverPlugin,
-  linkPopoverPlacement,
   type RichTextEditorLinkPopoverPluginProps,
 } from './RichTextEditorLinkPopoverPlugin';
 
@@ -598,45 +597,4 @@ describe('the link popover plugin', () => {
       expect(opened).not.toHaveBeenCalled();
     },
   );
-});
-
-describe('linkPopoverPlacement', () => {
-  // The link's line spans 100–220px in a 400px-wide editor at x = 50.
-  const container = new DOMRect(50, 10, 400, 300);
-  const line = new DOMRect(150, 40, 120, 20);
-
-  it('sits under the line, start-aligned with it', () => {
-    expect(
-      linkPopoverPlacement({line, container, width: 200, isRtl: false}),
-    ).toEqual({top: 50, left: 100});
-  });
-
-  it('aligns with the line end in right-to-left text', () => {
-    expect(
-      linkPopoverPlacement({line, container, width: 200, isRtl: true}),
-    ).toEqual({top: 50, left: 20});
-  });
-
-  it('stays inside the editor at either edge', () => {
-    expect(
-      linkPopoverPlacement({
-        line: new DOMRect(400, 40, 40, 20),
-        container,
-        width: 200,
-        isRtl: false,
-      }).left,
-    ).toBe(200);
-    expect(
-      linkPopoverPlacement({
-        line: new DOMRect(60, 40, 40, 20),
-        container,
-        width: 200,
-        isRtl: true,
-      }).left,
-    ).toBe(0);
-    // A popover wider than the editor starts at its start edge.
-    expect(
-      linkPopoverPlacement({line, container, width: 500, isRtl: false}).left,
-    ).toBe(0);
-  });
 });
