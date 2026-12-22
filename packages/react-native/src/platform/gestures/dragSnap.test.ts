@@ -16,6 +16,7 @@ import {
   rubberBand,
   sheetRelease,
 } from '../../BottomSheet/internal/detents';
+import {SWITCH_DRAG, switchDragRelease} from '../../Switch/internal/drag';
 import {toastLeaves} from '../../Toast/internal/swipe';
 import {TOAST_SWIPE} from '../../Toast/Toast.styles';
 import {
@@ -23,11 +24,15 @@ import {
   DRAG_SNAP_UNBOUNDED,
   dragSnapBand,
   dragSnapHandoff,
-  dragSnapIdleUpdate,
   dragSnapLatchesContent,
   dragSnapRelease,
   dragSnapRubber,
   dragSnapSplit,
+  dragSnapIdleUpdate,
+  dragSnapReleaseVelocity,
+  DRAG_SNAP_STOP_MS,
+  dragSnapNearestIndex,
+  dragSnapStepFlickIndex,
   type DragSnapMetrics,
 } from './dragSnap';
 import {iosSheetTarget} from './iosSheetRelease';
@@ -471,6 +476,137 @@ describe('dragSnapRelease ≡ Toast toastLeaves', () => {
         }
       }
     }
+  });
+});
+
+describe('dragSnapRelease ≡ Switch switchDragRelease (the step flick)', () => {
+  const TRAVEL = 20;
+  const switchMetrics: DragSnapMetrics = {
+    ...sheetMetrics,
+    projectionFactor: 0,
+    stepPerFling: false,
+    flickVelocity: 0,
+    stepFlickVelocity: SWITCH_DRAG.flickVelocity,
+    stepFlickMinTravel: 0,
+    nearestTie: 'higher',
+  };
+  it('a flick toward an end commits that way wherever the thumb is; otherwise the midpoint decides', () => {
+    for (const base of [0, TRAVEL]) {
+      for (const at of [0, 2, 6, 9.9, TRAVEL / 2, 10.1, 14, 18, TRAVEL]) {
+        for (const velocity of [
+          -1, -0.2, -0.125, -0.1, 0, 0.1, 0.125, 0.2, 1,
+        ]) {
+          const drawn = switchDragRelease({progress: at / TRAVEL, velocity});
+          const x = dragSnapRelease(
+            {
+              position: at,
+              raw: at,
+              velocity,
+              travel: at - base,
+              base,
+              detents: [0, TRAVEL],
+              edges: {dismissBefore: Number.NaN, dismissAfter: Number.NaN},
+              canDismiss: false,
+            },
+            switchMetrics,
+          );
+          expect({
+            at,
+            base,
+            velocity,
+            on: x.kind === 'settle' && x.index === 1,
+          }).toEqual({
+            at,
+            base,
+            velocity,
+            on: drawn,
+          });
+        }
+      }
+    }
+  });
+
+  it('right to left (on is the lower detent, the tie the lower too) the midpoint turns the switch on as well', () => {
+    for (const velocity of [-0.1, 0, 0.1]) {
+      for (const base of [-TRAVEL, 0]) {
+        const at = -TRAVEL / 2;
+        const x = dragSnapRelease(
+          {
+            position: at,
+            raw: at,
+            velocity,
+            travel: at - base,
+            base,
+            detents: [-TRAVEL, 0],
+            edges: {dismissBefore: Number.NaN, dismissAfter: Number.NaN},
+            canDismiss: false,
+          },
+          {...switchMetrics, nearestTie: 'lower'},
+        );
+        // Mirrored: progress toward on is −at / TRAVEL; the drawn rule turns it on at 0.5.
+        expect(x).toMatchObject({kind: 'settle', index: 0});
+        expect(switchDragRelease({progress: 0.5, velocity: -velocity})).toBe(
+          true,
+        );
+      }
+    }
+  });
+
+  it('the nearest detent breaks an exact tie toward the higher index when asked, else the lower', () => {
+    expect(dragSnapNearestIndex(10, [0, 20], false)).toBe(0);
+    expect(dragSnapNearestIndex(10, [0, 20], true)).toBe(1);
+    expect(dragSnapNearestIndex(9.99, [0, 20], true)).toBe(0);
+    expect(dragSnapNearestIndex(150, [0, 100, 200], true)).toBe(2);
+    expect(dragSnapNearestIndex(50, [0, 100, 200], false)).toBe(0);
+  });
+
+  it('the step flick picks the first detent beyond the release that way, else the end', () => {
+    const stops = [0, 100, 200];
+    expect(dragSnapStepFlickIndex(40, 1, stops)).toBe(1);
+    expect(dragSnapStepFlickIndex(140, 1, stops)).toBe(2);
+    expect(dragSnapStepFlickIndex(200, 1, stops)).toBe(2);
+    expect(dragSnapStepFlickIndex(100.2, 1, stops)).toBe(2);
+    expect(dragSnapStepFlickIndex(160, -1, stops)).toBe(1);
+    expect(dragSnapStepFlickIndex(60, -1, stops)).toBe(0);
+    expect(dragSnapStepFlickIndex(-5, -1, stops)).toBe(0);
+    expect(dragSnapStepFlickIndex(5, 1, [])).toBe(0);
+  });
+
+  it('a slower release, or one short of the minimum travel, is no step flick', () => {
+    const release = (velocity: number, minTravel: number) =>
+      dragSnapRelease(
+        {
+          position: 6,
+          raw: 6,
+          velocity,
+          travel: 6,
+          base: 0,
+          detents: [0, TRAVEL],
+          edges: {dismissBefore: Number.NaN, dismissAfter: Number.NaN},
+          canDismiss: false,
+        },
+        {...switchMetrics, stepFlickMinTravel: minTravel},
+      );
+    expect(release(0.124, 0)).toMatchObject({index: 0});
+    expect(release(0.125, 0)).toMatchObject({index: 1});
+    expect(release(0.5, 8)).toMatchObject({index: 0});
+  });
+});
+
+describe('dragSnapReleaseVelocity (both native views port it; the drawn Switch drag calls it)', () => {
+  it('is the drawn drag’s stop time', () => {
+    expect(DRAG_SNAP_STOP_MS).toBe(SWITCH_DRAG.stoppedMs);
+  });
+
+  it.each([
+    [1.2, 0, 1.2],
+    [-0.8, 39, -0.8],
+    [1.2, DRAG_SNAP_STOP_MS, 1.2],
+    [1.2, 41, 0],
+    [-0.8, 99, 0],
+    [-0.8, 1300, 0],
+  ])('velocity %p, still for %p ms before lifting → %p', (v, still, out) => {
+    expect(dragSnapReleaseVelocity(v, still)).toBe(out);
   });
 });
 

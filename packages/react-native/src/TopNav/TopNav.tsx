@@ -15,7 +15,7 @@
 import React from 'react';
 import {Animated, View} from 'react-native';
 import {OwnedScrollView} from '../internal/OwnedScrollView';
-import type {HostInstance, LayoutChangeEvent} from 'react-native';
+import type {HostInstance} from 'react-native';
 import type {RNBaseProps} from '../contract/base';
 import {baseTargetProps} from '../internal/base';
 import {useIsSafeAreaOwned} from '../Layout/internal/safeArea';
@@ -24,11 +24,7 @@ import {useStackAtLargeText} from '../platform/useSystemSettings';
 import {useAstryx} from '../theme/useAstryx';
 import {VisuallyHidden} from '../VisuallyHidden/VisuallyHidden';
 import {TopNavBarContext, type TopNavBarValue} from './internal/context';
-import {
-  edgeFadeImage,
-  stripOverflow,
-  type StripExtent,
-} from './internal/edgeFade';
+import {edgeFadeImage} from './internal/edgeFade';
 import {useEdgeFades} from './internal/useEdgeFades';
 import {TOP_NAV_CONTRACT, type TopNavCoreProps} from './TopNav.contract';
 import {useTopNavStyles} from './TopNav.styles';
@@ -87,21 +83,9 @@ export function TopNav({
   // Start items that do not fit scroll sideways; a fade at each edge with items out of view shows there is more (a
   // touch screen has no hover arrows). The items stay elements in the scroll view, so a screen reader reaches them in
   // order (VoiceOver and TalkBack scroll a scroll view to the item they move to; not measured here). The widths are
-  // layout (state); the offset is not: each fade's opacity follows it natively (internal/useEdgeFades).
-  const [extent, setExtent] = React.useState<StripExtent>({
-    viewport: 0,
-    content: 0,
-  });
-  const setWidth = React.useCallback(
-    (key: keyof StripExtent, value: number) => {
-      setExtent(current =>
-        current[key] === value ? current : {...current, [key]: value},
-      );
-    },
-    [],
-  );
-  const overflow = stripOverflow(extent);
-  const fades = useEdgeFades(overflow, a.tokens.space.s8, a.isRTL);
+  // layout (state); the offset is not: each fade's opacity follows it natively (internal/useEdgeFades owns both).
+  const fades = useEdgeFades(a.tokens.space.s8, a.isRTL);
+  const {overflow} = fades;
   const surface = s.fadeSurface.backgroundColor;
   const startFade =
     surface !== undefined
@@ -168,10 +152,8 @@ export function TopNav({
                   style={s.start.fill}
                   contentContainerStyle={s.start.content}
                   scrollEventThrottle={fades.scrollEventThrottle}
-                  onLayout={(event: LayoutChangeEvent) =>
-                    setWidth('viewport', event.nativeEvent.layout.width)
-                  }
-                  onContentSizeChange={width => setWidth('content', width)}
+                  onLayout={fades.onLayout}
+                  onContentSizeChange={fades.onContentSizeChange}
                   {...testID('start')}>
                   {start}
                 </OwnedScrollView>

@@ -10,12 +10,16 @@
  *   the mapping reads the Fabric scroll event, whose offset counts from the content's left edge right to left (React
  *   Native 0.88 RCTScrollViewComponentView). A right-to-left consumer of a mapped horizontal offset
  *   (TopNav/internal/useEdgeFades) picks its ranges by route. React Native exports no public reading of the flag. This
- *   module reads it through React's private interface to React Native (its `ReactNativeFeatureFlags` getter). That is
- *   a deep import of the pinned version under its exported `./Libraries/*`, as internal/modalWindow reads the Modal host
- *   view. When the module or the getter is missing, the default route (off) is assumed.
+ *   module reads the flag through `react-native/react-private-interface`, the entry React Native exports for React.
+ *   When the module or the getter is missing, the default route (off) is assumed.
  */
 
-type FeatureFlags = {readonly cxxNativeAnimatedEnabled?: () => boolean};
+/** The part of the entry this module reads (the entry's export lists no types). */
+type Entry = {
+  readonly ReactNativeFeatureFlags?: {
+    readonly cxxNativeAnimatedEnabled?: () => boolean;
+  };
+};
 
 let readsFabricEvents: boolean | null = null;
 
@@ -25,14 +29,9 @@ export function nativeAnimationsReadFabricEvents(): boolean {
     readsFabricEvents = false;
     try {
       // eslint-disable-next-line @typescript-eslint/no-require-imports
-      const entry =
-        require('react-native/Libraries/ReactPrivate/ReactNativePrivateInterface') as {
-          readonly default?: {readonly ReactNativeFeatureFlags?: FeatureFlags};
-          readonly ReactNativeFeatureFlags?: FeatureFlags;
-        };
-      const flags =
-        entry.ReactNativeFeatureFlags ?? entry.default?.ReactNativeFeatureFlags;
-      readsFabricEvents = flags?.cxxNativeAnimatedEnabled?.() === true;
+      const entry = require('react-native/react-private-interface') as Entry;
+      const read = entry.ReactNativeFeatureFlags?.cxxNativeAnimatedEnabled;
+      readsFabricEvents = typeof read === 'function' && read() === true;
     } catch {
       readsFabricEvents = false;
     }

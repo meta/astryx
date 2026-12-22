@@ -32,6 +32,10 @@ import React, {
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {isolatedText, withTextDirection} from '../utils/textDirection';
+import {
+  fieldBoxProps,
+  fieldEditorProps,
+} from '../privateAttributes/focusOwner.stylex';
 import {InteractiveHostContext} from '../internal/interactiveHost';
 import {isElement} from '../utils/nodeType';
 import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
@@ -42,6 +46,7 @@ import {
   Field,
   inputStatusBorderStyles,
   inputStatusHoverShadowStyles,
+  inputStatusFocusWithinStyles,
   inputWrapperStyles,
 } from '../Field';
 import {
@@ -2842,6 +2847,7 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
   const multiSelectorContent = (
     <>
       <div
+        {...fieldBoxProps}
         ref={el => {
           popover.triggerRef(el);
           // Anchor + hover/focus listeners for the disabled-message tooltip.
@@ -2897,6 +2903,9 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
               status &&
               !isDisabled &&
               inputStatusHoverShadowStyles[status.type],
+            variant === 'input' &&
+              status &&
+              inputStatusFocusWithinStyles[status.type],
             // Grouped secondary triggers keep their neutral fill but take the
             // group's row height, connected edge radii, and focus stacking.
             variant !== 'ghost' && inputGroup && groupStyles.inGroup,
@@ -2925,6 +2934,7 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
         <button
           {...triggerSharedProps}
           ref={triggerButtonRef}
+          {...fieldEditorProps}
           type="button"
           // The read-only trigger stays a combobox even when hasSearch is set:
           // no search input is rendered in that state, and preserving the role

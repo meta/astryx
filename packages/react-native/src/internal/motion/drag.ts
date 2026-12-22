@@ -75,6 +75,14 @@ export interface MotionDragSpec {
   readonly release?: {
     readonly project?: {readonly factor: number; readonly minTravel: number};
     readonly stepPerFling?: boolean;
+    /**
+     * A release at least `velocity` dp/ms (after `minTravel` dp) settles on the first detent beyond it in the fling's
+     * direction, else the end detent (Compose's velocity threshold; a switch thrown toward on turns on). Not with
+     * `stepPerFling`.
+     */
+    readonly flick?: {readonly velocity: number; readonly minTravel?: number};
+    /** Which detent a release exactly between two settles on: the lower (default) or the higher index. */
+    readonly tie?: 'lower' | 'higher';
   };
   /** false: a release past a dismiss line settles back (onDismissAttempt). Default true. */
   readonly canDismiss?: boolean;
@@ -87,6 +95,14 @@ export interface MotionDragSpec {
    * velocity with its numbers. Under Reduce Motion the transitions give a jump, and the view lands at once.
    */
   readonly settle: MotionTransition;
+  /**
+   * How the view moves on its own (a `snapTo`, or `rest` changing while idle): a timing from the theme
+   * (`useMotionTransitions().timing(…)`) runs its curve natively. Omitted (or a spring): `snapTo` springs and a `rest`
+   * change anchors without motion. Under Reduce Motion the view lands at once.
+   */
+  readonly move?: MotionTransition;
+  /** A release settles on `move`'s timing too (a switch's thumb lands as a tap moves it), instead of `settle`. */
+  readonly isMoveSettle?: boolean;
 }
 
 /** What `compileDragSpec` reads from the component's surroundings. */
@@ -176,6 +192,24 @@ export function compileDragSpec(
     rubberDimension: spec.rubber?.dimension ?? 0,
     rubberCoefficient: spec.rubber?.coefficient ?? 0.55,
     spring,
+    ...(spec.release?.tie === 'higher'
+      ? {nearestTie: 'higher' as const}
+      : null),
+    ...(spec.release?.flick
+      ? {
+          stepFlickVelocity: spec.release.flick.velocity,
+          stepFlickMinTravel: spec.release.flick.minTravel ?? 0,
+        }
+      : null),
+    ...(spec.move?.type === 'timing'
+      ? {
+          move: {
+            durationMs: spec.move.duration,
+            easing: spec.move.bezier,
+            ...(spec.isMoveSettle === true ? {isSettle: true} : null),
+          },
+        }
+      : null),
   };
   return {
     axis:

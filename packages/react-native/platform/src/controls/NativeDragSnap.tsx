@@ -44,6 +44,8 @@ const HELD: DragSnapEdges = {
   dismissBefore: Number.NaN,
   dismissAfter: Number.NaN,
 };
+/** No timed-move easing (moveDuration 0 ignores it); one array so a re-render sends the same prop. */
+const MOVE_EASING_NONE: readonly number[] = [];
 const axisOf = (axis: string): DragSnapLockedAxis => (axis === 'x' ? 'x' : 'y');
 const stateOf = (state: string): DragSnapState =>
   state === 'dragging' || state === 'settling' ? state : 'idle';
@@ -208,6 +210,12 @@ export function createNativeDragSnap(
         springStiffness={metrics.spring.stiffness}
         springDamping={metrics.spring.damping}
         springMass={metrics.spring.mass}
+        stepFlickVelocity={metrics.stepFlickVelocity ?? 0}
+        stepFlickMinTravel={metrics.stepFlickMinTravel ?? 0}
+        moveDuration={metrics.move?.durationMs ?? 0}
+        moveEasing={metrics.move ? [...metrics.move.easing] : MOVE_EASING_NONE}
+        moveSettles={metrics.move?.isSettle ?? false}
+        nearestTieHigher={metrics.nearestTie === 'higher'}
         // One object per event (principle 9); the spec's `chosen` crosses as `isChosen`.
         onDragStateChange={(event: {nativeEvent: DragStateEvent}) =>
           onDragStateChange?.({
