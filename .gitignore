@@ -112,8 +112,6 @@ apps/storybook/.storybook/lab-readiness/
 /pr-a11y-output/
 
 # Generated from their sources at install (prepare), build and pack; never committed.
-packages/themes/neutral/src/neutralPaletteRefs.generated.ts
-packages/cli/assets/templates/themes/neutral/neutralPaletteRefs.generated.ts
 packages/cli/foundation/doc-compiler/swatch-colors.generated.mjs
 packages/cli/api/theme/palette/generate/color.mjs
 packages/cli/api/theme/palette/generate/derive-look.mjs
