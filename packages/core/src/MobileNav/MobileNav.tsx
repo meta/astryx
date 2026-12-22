@@ -718,7 +718,8 @@ export function MobileNav({
         closeAndRestoreFocus(dialog, triggerElementRef, shellFocusRef.current);
       }
     };
-  }, [shellFocusRef]);
+    // eslint-disable-next-line @eslint-react/exhaustive-deps -- unmount-only: shellFocusRef is a committed ref whose identity never changes
+  }, []);
 
   const {shouldDismissOnCloseRequest} = useLayerDismissal({
     isActive: isOpen,
