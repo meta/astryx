@@ -480,13 +480,6 @@ describe('generateThemeRules', () => {
       expect(outsideHoverMedia(css)).not.toContain(':hover');
     });
 
-    it('keeps the disabled guard inside the hover query', () => {
-      const css = themeCss(':hover');
-      const guarded = css.match(/@media \(hover: hover\) \{\s*([^{]+)\{/);
-      expect(guarded?.[1]).toContain('.astryx-button:hover');
-      expect(guarded?.[1]).toContain(':not(:disabled');
-    });
-
     it('nests the press model inside the hover query for a key with both', () => {
       const css = themeCss(':hover:active');
       expect(outsideHoverMedia(css)).not.toContain(':hover');
@@ -579,6 +572,7 @@ describe('generateThemeRules', () => {
     const hoverRules = generateThemeRules(hoverTheme);
     const hoverRule = hoverRules.find(rule => rule.includes(':hover'));
     expect(hoverRule).toBeDefined();
+    expect(hoverRule).toMatch(/^\s*@media \(hover: hover\)/);
     expect(hoverRule).toContain(
       '.astryx-button:hover:where(:not(:disabled,[aria-disabled="true"]))',
     );
