@@ -129,7 +129,7 @@ export function getResolve(
         return result;
       }
       try {
-        return getFormatter(result, locale).format() as string;
+        return formatMessage(result, {}, locale);
       } catch {
         // The formatter throws when an argument has no value.
         return result;
