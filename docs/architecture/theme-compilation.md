@@ -37,6 +37,8 @@ verified_by:
     packages/cli/api/theme/build/build.media-lowered-scheme.test.mjs,
     packages/core/src/theme/declarationBoundary.test.ts,
     packages/core/src/theme/Theme.test.tsx,
+    packages/core/src/theme/controlBorderFallback.test.tsx,
+    packages/cli/clients/cli/commands/build-theme.control-border.test.mjs,
     packages/core/src/theme/__tests__/ThemeInheritedText.a11y.chromium.spec.ts,
     packages/core/src/theme/derivedVarRegistry.test.ts,
     packages/cli/clients/cli/commands/build-theme.adaptations.test.mjs,
@@ -269,18 +271,6 @@ Platform-specific details stay inside that compiler.
   one. A derived value is emitted in the scope where its source is set
   (INV16), and runtime and static output derive the same values.
 
-- **INV22 — Theme generation gives the control edge the theme's border.** When a
-  theme sets `--color-border` and does not set `--color-border-control`, the web
-  compiler derives `--color-border-control` as the theme's `--color-border` in
-  the theme's generated CSS, at runtime and in the theme build; non-CSS
-  resolution (`architecture:theme-tokens` INV6) applies the same derivation. A
-  `--color-border-control` the theme sets always wins, including one inherited
-  through `extends`; with neither set, the control edge is Core's. A
-  seed-generated theme's computed control edge yields to a `--color-border` the
-  author sets. The derived value is emitted in the scope and color mode where
-  `--color-border` is set (INV16, INV18): a border set in one mode only derives
-  the control edge in that mode, the other mode keeps the theme's or Core's
-  control edge, and a nested theme derives from its own border.
 - **INV18 — A color-mode block applies only in its mode.** The web compiler
   writes a component style key's `@light` or `@dark` block (properties,
   pseudo-class overrides, and pseudo-elements) as rules that match only where
@@ -361,6 +351,21 @@ var(--text-body-leading)` for its own theme (`component:Theme` FR1), so text
   `--color-background-error-inverted`, and its attribute's owner is
   `privateAttributes/mediaDarkPage.ts`, which MediaTheme writes beside its
   own side when `theme/MediaDarkPage` gives it one.
+- **INV22 — Theme generation gives the control edge the theme's border.** When a
+  theme sets `--color-border` and does not set `--color-border-control`, the web
+  compiler derives `--color-border-control` as the theme's `--color-border` in
+  the theme's generated CSS, at runtime and in the theme build; non-CSS
+  resolution (`architecture:theme-tokens` INV6) applies the same derivation. A
+  `--color-border-control` the theme sets always wins, including one inherited
+  through `extends`; with neither set, the control edge is Core's. A
+  seed-generated theme's computed control edge yields to a `--color-border` the
+  author sets. The derived value is emitted in the scope, color mode and `onDark` or
+  `onLight` media surface where `--color-border` is set (INV16, INV18): a border
+  set in one mode only derives the control edge in that mode, the other mode
+  keeps the theme's or Core's control edge, and a nested theme derives from its
+  own border. A `--color-border` that refers to `--color-border-control` derives
+  nothing, because the reference would be a cycle; that theme keeps its own or
+  Core's control edge.
 
 This record does not own:
 
@@ -480,12 +485,12 @@ tiers.
 | INV19            | `generateThemeRules.test.ts` (the scope-root font rule), `reset.test.ts` (the `html` font rule, no font on `body`), and `reset.font.a11y.chromium.spec.ts` (a label measured in a span in `body` has its drawn width in the theme root; a page with no token keeps its font)                                                                                                                                                                           | Text measured or drawn in `body` uses a different font from the token at the page root, or a page with no token changes font                                                                                                                                                                      |
 | INV20            | `ThemeInheritedText.a11y.chromium.spec.ts` (inherited text draws at 14px under Core's default scale and at a theme's own body size), `Theme.test.tsx` (the wrapper's body leading) and `reset.test.ts` (no font size on `html` or `body`)                                                                                                                                                                                                              | Text inside a Theme with no size or line height of its own                                                                                                                                                                                                                                        |
 | INV21            | `generateThemeRules.test.ts` ("a media surface that flips with the page") and `Toast.mediaFallback.test.tsx` (server markup under a system, a forced and a non-flipping theme)                                                                                                                                                                                                                                                                         | A system-mode page's first paint draws a flipping surface on the wrong side, or a theme whose surfaces keep their side gains dark-page rules                                                                                                                                                      |
+| INV22            | `controlBorderFallback.test.tsx` (border only, control only, both, neither, `extends`, a seed theme with an authored border, an adaptation rule, an `onDark` surface, a Theme inside a Theme, a border that refers to the control edge) and `build-theme.control-border.test.mjs` (CLI-built: border only, control only, both, neither, a seed theme with an authored border)                                                                          | A set control edge loses to the border, a derived edge escapes its scope or surface, or runtime and built output differ                                                                                                                                                                           |
 | INV13, INV14     | Declaration scanner, generator, Theme mounting, CLI receipt tests, and the existing theme-family Chromium guard                                                                                                                                                                                                                                                                                                                                        | One unsafe declaration corrupts neighbors, valid CSS changes, legacy token generation crashes, or reporting changes CSS                                                                                                                                                                           |
 | Built themes     | Theme and CLI build tests                                                                                                                                                                                                                                                                                                                                                                                                                              | Runtime recompiles a built theme, or built output omits canonical rules                                                                                                                                                                                                                           |
 | INV15            | CLI build fixtures with function entries, slot functions, a variant list, and an inherited entry under a replaced list, compared with runtime resolution                                                                                                                                                                                                                                                                                               | Built and runtime icons differ, a function is dropped silently, or tooling enumerates a variant an entry cannot receive                                                                                                                                                                           |
 | INV16            | Root, adaptation, media, nested-theme, and CLI-built status-alias fixtures                                                                                                                                                                                                                                                                                                                                                                             | A generated role escapes its source scope, overrides an authored role, changes cascade meaning, cycles, or differs by output path                                                                                                                                                                 |
 | INV17            | A minimal custom theme that sets only its four status fills, compiled at runtime and through the CLI build, plus themes that set a light fill, a grey fill, an unresolved fill, an unresolved card surface, only a surface, only a hue text token, a fill only inside an adaptation rule, and one that `extends` a theme setting a status role, each also read through non-CSS resolution                                                              | A content or text role is missing, misses an INV11 floor in light or dark mode, is grey, ignores a value the theme set, or differs between runtime, build, and non-CSS resolution; an icon or border role does not follow the text role; a fill is derived; or an inherited role is derived again |
-| INV22            | runtime and CLI-built fixtures: border only, control only, both, neither; border in one mode only; nested theme with its own border; a seed theme with an authored border                                                                                                                                                                                                                                                                              | A set control edge loses to the border, a derived edge escapes its scope or mode, or runtime and built output differ                                                                                                                                                                              |
 
 ## Known conformance and verification gaps
 

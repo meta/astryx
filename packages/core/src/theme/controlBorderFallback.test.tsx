@@ -1,9 +1,11 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
+import {render} from '@testing-library/react';
 import {describe, it, expect} from 'vitest';
 import {defineTheme} from './defineTheme';
 import {generateThemeCSS, generateThemeRules} from './generateThemeRules';
 import {resolveThemeTokens} from './tokens';
+import {Theme} from './Theme';
 
 const DERIVED = '--color-border-control: var(--color-border);';
 
@@ -145,20 +147,56 @@ describe('the control edge follows the theme border', () => {
     }
   });
 
-  // The derived value is declared in the theme's own scope, so a theme nested
-  // inside another resolves var(--color-border) to its own border.
+  // A theme rendered inside another declares the derived control edge in its
+  // own scope, next to its own border, so var(--color-border) there resolves
+  // to the inner theme's border.
   it('derives from its own border inside a nested theme', () => {
-    const outer = css({
+    const outer = defineTheme({
       name: 'OuterBorder',
       tokens: {'--color-border': '#111111'},
     });
-    const inner = css({
+    const inner = defineTheme({
       name: 'InnerBorder',
-      tokens: {'--color-border': '#ABCDEF'},
+      tokens: {'--color-border': '#abcdef'},
     });
-    for (const out of [outer, inner]) {
-      const scope = out.split(':scope {')[1]?.split('}')[0] ?? '';
-      expect(scope).toContain(DERIVED);
-    }
+    const {container} = render(
+      <Theme theme={outer}>
+        <Theme theme={inner}>
+          <span>inside</span>
+        </Theme>
+      </Theme>,
+    );
+    const innerRoot = container.querySelector(
+      '[data-astryx-theme="InnerBorder"]',
+    );
+    expect(
+      innerRoot?.parentElement?.closest('[data-astryx-theme="OuterBorder"]'),
+    ).toBeTruthy();
+    const css = Array.from(document.querySelectorAll('style'))
+      .map(tag => tag.textContent ?? '')
+      .join('\n');
+    const scopeOf = (name: string) => {
+      const at = css.indexOf(`@scope ([data-astryx-theme="${name}"])`);
+      expect(at).toBeGreaterThan(-1);
+      const block = css.slice(at).split(':scope {')[1]?.split('}')[0] ?? '';
+      return block;
+    };
+    const innerScope = scopeOf('InnerBorder');
+    expect(innerScope).toContain('--color-border: #abcdef;');
+    expect(innerScope).toContain(DERIVED);
+    expect(scopeOf('OuterBorder')).toContain('--color-border: #111111;');
+  });
+
+  // A border built from the control edge would make the alias a cycle, so the
+  // theme keeps its own or Core's control edge.
+  it('does not derive the control edge from a border that refers to it', () => {
+    const out = css({
+      name: 'BorderFromControl',
+      tokens: {
+        '--color-border':
+          'color-mix(in srgb, var(--color-border-control) 50%, transparent)',
+      },
+    });
+    expect(out).not.toContain(DERIVED);
   });
 });

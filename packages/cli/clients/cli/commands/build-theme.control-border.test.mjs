@@ -29,9 +29,12 @@ afterEach(() => {
 });
 
 /** Build a theme file and read its stylesheet. */
-async function build(name, tokens) {
+async function build(name, tokens, extra = {}) {
   const file = path.join(tmpDir, `${name}.mjs`);
-  fs.writeFileSync(file, `export default ${JSON.stringify({name, tokens})};\n`);
+  fs.writeFileSync(
+    file,
+    `export default ${JSON.stringify({name, tokens, ...extra})};\n`,
+  );
   const result = await runCli(
     ['theme', 'build', path.relative(tmpDir, file)],
     tmpDir,
@@ -60,5 +63,22 @@ describe('theme build: the control edge follows the theme border', () => {
   it('writes no control edge for a theme that sets neither', async () => {
     const css = await build('edge-neither', {'--color-accent': '#0064e0'});
     expect(css).not.toContain('--color-border-control');
+  });
+
+  it('keeps a control edge the theme sets without a border', async () => {
+    const css = await build('edge-control', {
+      '--color-border-control': '#222222',
+    });
+    expect(css).not.toContain(DERIVED);
+    expect(css).toContain('--color-border-control: #222222;');
+  });
+
+  it('derives the control edge for a seed theme whose author sets the border', async () => {
+    const css = await build(
+      'edge-seed',
+      {'--color-border': '#d0d4d9'},
+      {color: {accent: '#0064e0'}},
+    );
+    expect(css).toContain(DERIVED);
   });
 });

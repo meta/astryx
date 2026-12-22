@@ -20,9 +20,9 @@ import {
 } from './declarationBoundary';
 
 /**
- * Public tokens whose canonical default references another public token: the
- * status roles, `--duration-exit` and `--radius-chat`; and
- * `--color-border-control`, which follows a theme's own `--color-border`. StyleX owns the
+ * Public tokens whose value follows another public token where a theme sets
+ * the source: the status roles, `--duration-exit`, `--radius-chat` and
+ * `--color-border-control`. StyleX owns the
  * document defaults. A theme that authors a source repeats its omitted token
  * at the theme root so nested Theme regions bind the alias locally without
  * changing authored-token metadata.
