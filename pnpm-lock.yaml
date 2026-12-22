@@ -53,7 +53,6 @@ overrides:
   terser: ^5.51.3
   ws: ^8.23.0
   semver@^7: '>=7.8.6 <8'
-  '@lexical/headless>happy-dom': ^21.0.4
 
 importers:
 
@@ -486,9 +485,6 @@ importers:
         specifier: ^2.2.0
         version: 2.2.0(react@19.3.1)
       '@lexical/extension':
-        specifier: ^0.52.0
-        version: 0.52.0(typescript@6.0.3)
-      '@lexical/headless':
         specifier: ^0.52.0
         version: 0.52.0(typescript@6.0.3)
       '@lexical/markdown':
@@ -1179,9 +1175,6 @@ importers:
         specifier: ^0.52.0
         version: 0.52.0(typescript@6.0.3)
       '@lexical/extension':
-        specifier: ^0.52.0
-        version: 0.52.0(typescript@6.0.3)
-      '@lexical/headless':
         specifier: ^0.52.0
         version: 0.52.0(typescript@6.0.3)
       '@lexical/html':
@@ -2999,14 +2992,6 @@ packages:
 
   '@lexical/hashtag@0.52.0':
     resolution: {integrity: sha512-y0d7fLhIItJHGdw+bulvzXBNrb0wkppvDkR9jqAp8w0s53zlRLn4egucLkSEWqd0kSAN3jjmSoxcWeC4sF6I0A==}
-    peerDependencies:
-      typescript: '>=5.2'
-    peerDependenciesMeta:
-      typescript:
-        optional: true
-
-  '@lexical/headless@0.52.0':
-    resolution: {integrity: sha512-/AvKTFBHUzGWqRuWEMGOOizlGTBrnGuu0O3g+IKj+var657uazbheDknhSq3lQGxDosOeesTM52II0kV65mEEQ==}
     peerDependencies:
       typescript: '>=5.2'
     peerDependenciesMeta:
@@ -12320,17 +12305,6 @@ snapshots:
     optionalDependencies:
       typescript: 6.0.3
 
-  '@lexical/headless@0.52.0(typescript@6.0.3)':
-    dependencies:
-      '@lexical/internal': 0.52.0(typescript@6.0.3)
-      happy-dom: 21.0.4
-      lexical: 0.52.0(typescript@6.0.3)
-    optionalDependencies:
-      typescript: 6.0.3
-    transitivePeerDependencies:
-      - bufferutil
-      - utf-8-validate
-
   '@lexical/history@0.52.0(typescript@6.0.3)':
     dependencies:
       '@lexical/extension': 0.52.0(typescript@6.0.3)
@@ -14189,7 +14163,8 @@ snapshots:
 
   '@types/validate-npm-package-name@4.0.2': {}
 
-  '@types/whatwg-mimetype@3.0.2': {}
+  '@types/whatwg-mimetype@3.0.2':
+    optional: true
 
   '@types/ws@7.4.7':
     dependencies:
@@ -14198,6 +14173,7 @@ snapshots:
   '@types/ws@8.18.1':
     dependencies:
       '@types/node': 26.6.5
+    optional: true
 
   '@types/yargs-parser@21.0.3': {}
 
@@ -14990,6 +14966,7 @@ snapshots:
   buffer-image-size@0.6.4:
     dependencies:
       '@types/node': 26.6.5
+    optional: true
 
   bundle-name@4.1.0:
     dependencies:
@@ -16632,6 +16609,7 @@ snapshots:
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
+    optional: true
 
   has-bigints@1.1.0: {}
 
@@ -20614,7 +20592,8 @@ snapshots:
 
   whatwg-fetch@3.6.20: {}
 
-  whatwg-mimetype@3.0.0: {}
+  whatwg-mimetype@3.0.0:
+    optional: true
 
   whatwg-mimetype@4.0.0: {}
 
