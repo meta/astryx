@@ -11,13 +11,15 @@
  *   Native 0.88 RCTScrollViewComponentView). A right-to-left consumer of a mapped horizontal offset
  *   (TopNav/internal/useEdgeFades) picks its ranges by route. React Native exports no public reading of the flag. This
  *   module reads the flag through `react-native/react-private-interface`, the entry React Native exports for React.
- *   That entry lists no types, so tsconfig `paths` points TypeScript at React Native's own declaration of it. When the
- *   module or the getter is missing, the default route (off) is assumed.
+ *   When the module or the getter is missing, the default route (off) is assumed.
  */
 
-import type * as PrivateInterface from 'react-native/react-private-interface';
-
-type Entry = Partial<Pick<typeof PrivateInterface, 'ReactNativeFeatureFlags'>>;
+/** The part of the entry this module reads (the entry's export lists no types). */
+type Entry = {
+  readonly ReactNativeFeatureFlags?: {
+    readonly cxxNativeAnimatedEnabled?: () => boolean;
+  };
+};
 
 let readsFabricEvents: boolean | null = null;
 
