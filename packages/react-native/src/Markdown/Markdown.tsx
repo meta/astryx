@@ -27,7 +27,7 @@
  *   crosses blocks within a group, not from one group into the next. A screen reader running mounts every block.
  */
 import React from 'react';
-import {Animated, Text as RNText, View} from 'react-native';
+import {Animated, Text as RNText, View, useAnimatedValue} from 'react-native';
 import type {RNBaseProps} from '../contract/base';
 import {baseTargetProps} from '../internal/base';
 import {useSurroundingText} from '../internal/surroundingText';
@@ -116,7 +116,7 @@ function BlockFrame({
   const [animate] = React.useState(
     () => fadeIn && !motion.reduced && motion.duration > 0,
   );
-  const opacity = React.useRef(new Animated.Value(animate ? 0 : 1)).current;
+  const opacity = useAnimatedValue(animate ? 0 : 1);
   React.useEffect(
     () => {
       if (!animate) {

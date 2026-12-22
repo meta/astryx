@@ -664,6 +664,8 @@ const styles = stylex.create({
   },
 });
 
+const narrowLegendMargins = {left: 48, right: 24};
+
 /**
  * Both charts are at most 358 px wide: a 390 px phone screen less the page
  * padding. A legend at the top or bottom wraps and keeps the full plot. A
@@ -695,14 +697,16 @@ export const NarrowSideLegend: Story = {
           tooltip
           grid={<ChartGrid />}
           axes={<CompactAxes />}
+          margin={narrowLegendMargins}
           height={240}
         />
       ))}
     </VStack>
   ),
   play: async ({canvasElement}) => {
-    // The default margins: 48 px at the start and 24 px at the end.
-    const horizontalMargin = 48 + 24;
+    // Keep title alignment from changing the insets in this legend test.
+    const horizontalMargin =
+      narrowLegendMargins.left + narrowLegendMargins.right;
     const tolerance = 0.5;
     const positions = ['bottom', 'end'] as const;
     const fixture = (position: (typeof positions)[number]) => {

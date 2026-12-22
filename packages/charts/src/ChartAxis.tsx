@@ -23,19 +23,25 @@
  * Ticks use CSS transitions for smooth sliding during streaming updates.
  */
 
-import {useCallback, useContext, useId, useMemo} from 'react';
+import {useCallback, useContext, useId, useMemo, useState} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {useLocale} from '@astryxdesign/core';
 import {useCalendarSystem} from '@astryxdesign/core/internal/calendar-system';
-import {characterCount, truncateCharacters} from '@astryxdesign/core/utils';
-import {colorVars} from '@astryxdesign/core/theme/tokens.stylex';
+import {
+  characterCount,
+  observeResize,
+  truncateCharacters,
+} from '@astryxdesign/core/utils';
+import {
+  colorVars,
+  spacingVars,
+  typeScaleVars,
+} from '@astryxdesign/core/theme/tokens.stylex';
 import {cutTextDirection} from '@astryxdesign/core/internal/text-direction';
 import {
-  FLAT_BASELINE,
-  LABEL_FONT_SIZE,
-  LABEL_LINE_HEIGHT,
-  LABEL_OFFSET,
-  TOP_BASELINE,
+  DEFAULT_LABEL_METRICS,
+  estimatedLineBox,
+  type LabelMetrics,
   planCategoryLabels,
   resolveMaxLabelLines,
   thinTicks,
@@ -50,6 +56,7 @@ import {
   type LabelTarget,
 } from './labelRoom';
 import {CategoryLabelTargetsInSvg} from './categoryLabelTargets';
+import {chartAxisEdgeProps} from './privateAttributes/chartAxisEdge.stylex';
 import type {ChartValueFormat} from './types';
 import {isBandScale} from './utils';
 import {defaultValueText} from './valueText';
@@ -109,6 +116,37 @@ const styles = stylex.create({
     stroke: colorVars['--color-text-primary'],
     strokeWidth: 1,
   },
+  labelType: {
+    fontSize: typeScaleVars['--text-supporting-size'],
+    fontWeight: typeScaleVars['--text-supporting-weight'],
+    lineHeight: typeScaleVars['--text-supporting-leading'],
+  },
+  labelColor: {
+    fill: colorVars['--color-text-secondary'],
+  },
+  topGap: {
+    transform: `translateY(calc(-1 * ${spacingVars['--spacing-2']}))`,
+  },
+  bottomGap: {
+    transform: `translateY(${spacingVars['--spacing-2']})`,
+  },
+  leftGap: {
+    transform: `translateX(calc(-1 * ${spacingVars['--spacing-2']}))`,
+  },
+  rightGap: {
+    transform: `translateX(${spacingVars['--spacing-2']})`,
+  },
+  metricProbe: {
+    visibility: 'hidden',
+  },
+  gapAndLeading: {
+    width: spacingVars['--spacing-2'],
+    height: '1lh',
+  },
+  fontSize: {
+    width: '1em',
+    height: 1,
+  },
   // SVG resolves `start` and `end` against the text's direction. The axis
   // edge is physical, so a left label ends at its tick and a right label
   // starts at it in both directions. The label text keeps the inherited
@@ -122,6 +160,48 @@ const styles = stylex.create({
 });
 
 const TICK_SIZE = 6;
+const CONTINUOUS_SIDE_LABEL_STEP = 18;
+
+function cssPixels(value: string): number {
+  return value.endsWith('px') ? Number.parseFloat(value) : Number.NaN;
+}
+
+function useLabelMetrics() {
+  const [metrics, setMetrics] = useState(DEFAULT_LABEL_METRICS);
+  const probeRef = useCallback((node: SVGGElement | null) => {
+    if (!node) {
+      return;
+    }
+    const [gapAndLeading, size] = node.children;
+    const read = () => {
+      const box = getComputedStyle(gapAndLeading);
+      const gap = cssPixels(box.width);
+      const lineHeight = cssPixels(box.height);
+      const fontSize = cssPixels(getComputedStyle(size).width);
+      if (!Number.isFinite(gap) || !(fontSize > 0) || !(lineHeight > 0)) {
+        return;
+      }
+      setMetrics(previous =>
+        gap === previous.gap &&
+        lineHeight === previous.lineHeight &&
+        fontSize === previous.fontSize
+          ? previous
+          : {gap, fontSize, lineHeight},
+      );
+    };
+    const stopBox = observeResize(gapAndLeading, read);
+    const stopSize = observeResize(size, entry => {
+      if (entry.contentRect) {
+        read();
+      }
+    });
+    return () => {
+      stopBox();
+      stopSize();
+    };
+  }, []);
+  return {metrics, probeRef};
+}
 
 /**
  * Chart axis. Always draws tick labels; the axis edge line and tick marks
@@ -150,6 +230,7 @@ export function ChartAxis({
   const renderAxisLine = showAxisLine || showTicks;
   const {width, height, xScale, yScale, yBandScale, margin} = useChart();
   const labelRoom = useContext(ChartLabelRoomContext);
+  const {metrics, probeRef} = useLabelMetrics();
   const axisId = useId();
   const locale = useLocale();
   const calendar = useCalendarSystem(undefined, 'Chart');
@@ -217,6 +298,7 @@ export function ChartAxis({
           maxLines,
           maxTicks,
           locale,
+          metrics,
         })
       : planSideLabels();
     function planSideLabels() {
@@ -234,6 +316,7 @@ export function ChartAxis({
           maxLines,
           maxTicks,
           locale,
+          metrics,
         });
       }
       const planHeight = labelRoom.sidePlotHeight;
@@ -248,6 +331,7 @@ export function ChartAxis({
         maxLines,
         maxTicks,
         locale,
+        metrics,
       });
     }
     return {values, labels, plan};
@@ -265,14 +349,21 @@ export function ChartAxis({
     width,
     height,
     maxTicks,
+    metrics,
   ]);
 
   const labelTargets = useMemo(
     () =>
       category
-        ? categoryTargets(category.plan, category.labels, position, axisId)
+        ? categoryTargets(
+            category.plan,
+            category.labels,
+            position,
+            axisId,
+            metrics,
+          )
         : [],
-    [category, position, axisId],
+    [category, position, axisId, metrics],
   );
 
   // The axis reports its labels' room and targets when it commits, so Chart
@@ -310,9 +401,10 @@ export function ChartAxis({
     ],
   );
 
-  const ticks = useMemo(() => {
+  const minSideHeight = labelRoom?.sidePlotHeight ?? height;
+  const {ticks, canAlignHeading} = useMemo(() => {
     if (isBandScale(scale)) {
-      return [];
+      return {ticks: [], canAlignHeading: false};
     }
     // Format each generated tick once so density and rendering share the same
     // grapheme-safe label instead of repeating consumer formatting/segmentation.
@@ -331,6 +423,13 @@ export function ChartAxis({
     // horizontal (e.g. 30 daily categories), height ÷ line-height for vertical
     // (e.g. a categorical y-axis on a horizontal bar chart). Labels are then
     // thinned down to the cap; the first and last labels stay.
+    // The heading inset changes plot width, which can change how many lines
+    // the horizontal labels need. Only a stable tick set may drive that inset.
+    const canAlignHeading =
+      !isHorizontal &&
+      (maxTicks != null ||
+        allTicks.length <=
+          Math.max(1, Math.floor(minSideHeight / CONTINUOUS_SIDE_LABEL_STEP)));
     let cap = maxTicks;
     if (cap == null && allTicks.length > 1) {
       if (isHorizontal && width > 0) {
@@ -342,15 +441,24 @@ export function ChartAxis({
         cap = Math.max(1, Math.floor(width / approxLabelPx));
       } else if (!isHorizontal && height > 0) {
         // ~12px glyph + breathing room keeps stacked labels from touching.
-        cap = Math.max(1, Math.floor(height / 18));
+        cap = Math.max(1, Math.floor(height / CONTINUOUS_SIDE_LABEL_STEP));
       }
     }
     if (cap && allTicks.length > cap) {
       allTicks = thinTicks(allTicks, cap);
     }
 
-    return allTicks;
-  }, [scale, safeTickCount, maxTicks, isHorizontal, width, height, format]);
+    return {ticks: allTicks, canAlignHeading};
+  }, [
+    scale,
+    safeTickCount,
+    maxTicks,
+    isHorizontal,
+    width,
+    height,
+    format,
+    minSideHeight,
+  ]);
 
   const transform =
     position === 'bottom'
@@ -395,6 +503,15 @@ export function ChartAxis({
             {...stylex.props(styles.axisLine)}
           />
         )}
+        {category.labels.some(label => label.text.trim() !== '') && (
+          <g
+            ref={probeRef}
+            aria-hidden="true"
+            {...stylex.props(styles.metricProbe, styles.labelType)}>
+            <rect {...stylex.props(styles.gapAndLeading)} />
+            <rect {...stylex.props(styles.fontSize)} />
+          </g>
+        )}
         {category.plan.labels.map(label => {
           const value = category.values[label.index];
           const blankCategory =
@@ -412,6 +529,7 @@ export function ChartAxis({
               blankCategory={blankCategory}
               position={position}
               angle={category.plan.angle}
+              metrics={metrics}
               showTicks={showTicks}
               transition={tickTransition}
             />
@@ -423,7 +541,15 @@ export function ChartAxis({
   }
 
   return (
-    <g transform={transform} role="group" aria-label={`${position} axis`}>
+    <g
+      transform={transform}
+      role="group"
+      aria-label={`${position} axis`}
+      {...chartAxisEdgeProps(
+        canAlignHeading && (position === 'left' || position === 'right')
+          ? position
+          : undefined,
+      )}>
       {renderAxisLine && (
         <line
           x1={0}
@@ -453,10 +579,15 @@ export function ChartAxis({
               }}>
               {showTicks && <line y2={y} {...stylex.props(styles.tickMark)} />}
               <text
-                y={position === 'bottom' ? TICK_SIZE + 12 : -(TICK_SIZE + 4)}
+                dominantBaseline={
+                  position === 'bottom' ? 'text-before-edge' : 'text-after-edge'
+                }
                 textAnchor="middle"
-                fill="var(--color-text-secondary)"
-                fontSize={12}>
+                {...stylex.props(
+                  styles.labelType,
+                  styles.labelColor,
+                  position === 'bottom' ? styles.bottomGap : styles.topGap,
+                )}>
                 {label}
               </text>
             </g>
@@ -474,11 +605,11 @@ export function ChartAxis({
             }}>
             {showTicks && <line x2={x} {...stylex.props(styles.tickMark)} />}
             <text
-              x={position === 'left' ? -(TICK_SIZE + 4) : TICK_SIZE + 4}
               dy="0.32em"
-              fill="var(--color-text-secondary)"
-              fontSize={12}
               {...stylex.props(
+                styles.labelType,
+                styles.labelColor,
+                position === 'left' ? styles.leftGap : styles.rightGap,
                 position === 'left' ? styles.leftLabel : styles.rightLabel,
               )}>
               {label}
@@ -498,16 +629,29 @@ type Direction = 'ltr' | 'rtl' | undefined;
  * left-to-right text and `start` for right-to-left text. A label that
  * follows the page takes its anchor from the page's direction in CSS.
  */
-function rightEndAnchor(direction: Direction) {
-  return direction === undefined
-    ? stylex.props(styles.leftLabel)
-    : {textAnchor: direction === 'rtl' ? ('start' as const) : ('end' as const)};
-}
-
-function leftEndAnchor(direction: Direction) {
-  return direction === undefined
-    ? stylex.props(styles.rightLabel)
-    : {textAnchor: direction === 'rtl' ? ('end' as const) : ('start' as const)};
+function categoryLabelStyle(
+  anchor: 'left' | 'right' | 'middle',
+  direction: Direction,
+) {
+  return {
+    ...stylex.props(
+      styles.labelType,
+      styles.labelColor,
+      direction === undefined &&
+        (anchor === 'right'
+          ? styles.leftLabel
+          : anchor === 'left' && styles.rightLabel),
+    ),
+    direction,
+    textAnchor:
+      anchor === 'middle'
+        ? ('middle' as const)
+        : direction === undefined
+          ? undefined
+          : (anchor === 'right') === (direction === 'rtl')
+            ? ('start' as const)
+            : ('end' as const),
+  };
 }
 
 function CategoryTick({
@@ -516,6 +660,7 @@ function CategoryTick({
   blankCategory,
   position,
   angle,
+  metrics,
   showTicks,
   transition,
 }: {
@@ -525,6 +670,7 @@ function CategoryTick({
   blankCategory: boolean;
   position: ChartAxisProps['position'];
   angle: number;
+  metrics: LabelMetrics;
   showTicks: boolean;
   transition: string | undefined;
 }) {
@@ -563,6 +709,7 @@ function CategoryTick({
           lines={lines.length > 0 ? lines : [input.fullText]}
           position={position}
           angle={angle}
+          metrics={metrics}
           direction={direction}
         />
       )}
@@ -574,69 +721,57 @@ function CategoryText({
   lines,
   position,
   angle,
+  metrics: {gap, lineHeight},
   direction,
 }: {
   lines: readonly string[];
   position: ChartAxisProps['position'];
   angle: number;
+  metrics: LabelMetrics;
   direction: Direction;
 }) {
-  const common = {
-    fill: 'var(--color-text-secondary)',
-    fontSize: LABEL_FONT_SIZE,
-    direction,
-  };
   if (angle > 0) {
-    // A rotated label ends at its tick and reaches away from the plot toward
-    // the axis's left end: a bottom label turns counterclockwise, a top
-    // label clockwise.
+    // Bottom labels turn down and left; top labels turn up and left.
     const transform =
       position === 'bottom'
-        ? `translate(0,${LABEL_OFFSET}) rotate(${-angle})`
-        : `translate(0,${-LABEL_OFFSET}) rotate(${angle})`;
+        ? `translate(0,${gap}) rotate(${-angle})`
+        : `translate(0,${-gap}) rotate(${angle})`;
     return (
       <text
         transform={transform}
-        dy="0.32em"
-        {...rightEndAnchor(direction)}
-        {...common}>
+        dominantBaseline="central"
+        {...categoryLabelStyle('right', direction)}>
         {lines[0]}
       </text>
     );
   }
-  const content =
-    lines.length === 1
-      ? lines[0]
-      : lines.map((line, i) => (
-          <tspan key={i} x={0} dy={i === 0 ? undefined : LABEL_LINE_HEIGHT}>
-            {line}
-          </tspan>
-        ));
-  if (position === 'bottom' || position === 'top') {
-    const y =
-      position === 'bottom'
-        ? FLAT_BASELINE
-        : -(TOP_BASELINE + (lines.length - 1) * LABEL_LINE_HEIGHT);
-    return (
-      <text y={y} textAnchor="middle" {...common}>
-        {content}
-      </text>
-    );
-  }
-  const x = position === 'left' ? -LABEL_OFFSET : LABEL_OFFSET;
+  const span = (lines.length - 1) * lineHeight;
+  const isSide = position === 'left' || position === 'right';
+  const x = position === 'left' ? -gap : position === 'right' ? gap : 0;
+  const y = isSide ? -span / 2 : position === 'top' ? -gap - span : gap;
   return (
     <text
       x={x}
-      y={(-(lines.length - 1) * LABEL_LINE_HEIGHT) / 2}
-      dy={lines.length === 1 ? '0.32em' : undefined}
-      {...(position === 'left'
-        ? rightEndAnchor(direction)
-        : leftEndAnchor(direction))}
-      {...common}>
+      y={y}
+      dominantBaseline={
+        isSide
+          ? 'central'
+          : position === 'top'
+            ? 'text-after-edge'
+            : 'text-before-edge'
+      }
+      {...categoryLabelStyle(
+        position === 'left'
+          ? 'right'
+          : position === 'right'
+            ? 'left'
+            : 'middle',
+        direction,
+      )}>
       {lines.length === 1
         ? lines[0]
         : lines.map((line, i) => (
-            <tspan key={i} x={x} dy={i === 0 ? '0.32em' : LABEL_LINE_HEIGHT}>
+            <tspan key={i} x={x} dy={i === 0 ? undefined : lineHeight}>
               {line}
             </tspan>
           ))}
@@ -653,7 +788,9 @@ function categoryTargets(
   labels: readonly CategoryLabelInput[],
   position: ChartAxisProps['position'],
   axisId: string,
+  {gap, fontSize, lineHeight}: LabelMetrics,
 ): LabelTarget[] {
+  const lineBox = estimatedLineBox(fontSize);
   const targets: LabelTarget[] = [];
   for (const label of plan.labels) {
     if (!label.shortened || label.lines.length === 0) {
@@ -664,28 +801,22 @@ function categoryTargets(
     const key = `${axisId}-${label.index}`;
     const w = label.width;
     if (plan.angle > 0) {
-      const y =
-        position === 'bottom'
-          ? LABEL_OFFSET - LABEL_LINE_HEIGHT / 2
-          : -LABEL_OFFSET - LABEL_LINE_HEIGHT / 2;
+      const y = (position === 'bottom' ? gap : -gap) - lineBox / 2;
       targets.push({
         key,
-        box: {x: input.offset - w, y, width: w, height: LABEL_LINE_HEIGHT},
+        box: {x: input.offset - w, y, width: w, height: lineBox},
         rotation: {
           angle: position === 'bottom' ? -plan.angle : plan.angle,
           originX: w,
-          originY: LABEL_LINE_HEIGHT / 2,
+          originY: lineBox / 2,
         },
         text: input.fullText,
       });
       continue;
     }
-    const blockHeight = (n - 1) * LABEL_LINE_HEIGHT + LABEL_FONT_SIZE + 4;
+    const blockHeight = (n - 1) * lineHeight + lineBox;
     if (position === 'bottom' || position === 'top') {
-      const y =
-        position === 'bottom'
-          ? FLAT_BASELINE - LABEL_FONT_SIZE
-          : -(TOP_BASELINE + (n - 1) * LABEL_LINE_HEIGHT) - LABEL_FONT_SIZE;
+      const y = position === 'bottom' ? gap : -gap - blockHeight;
       targets.push({
         key,
         box: {x: input.offset - w / 2, y, width: w, height: blockHeight},
@@ -696,10 +827,10 @@ function categoryTargets(
     targets.push({
       key,
       box: {
-        x: position === 'left' ? -LABEL_OFFSET - w : LABEL_OFFSET,
-        y: input.offset - (n * LABEL_LINE_HEIGHT) / 2,
+        x: position === 'left' ? -gap - w : gap,
+        y: input.offset - blockHeight / 2,
         width: w,
-        height: n * LABEL_LINE_HEIGHT,
+        height: blockHeight,
       },
       text: input.fullText,
     });

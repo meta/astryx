@@ -129,6 +129,8 @@ const selectionPlugin = useTableSelection({
   onSelectItem: ({item, isSelected}) => setRows([item], isSelected),
   onSelectAll: ({isAllSelected}) => setRows(pageRows, isAllSelected),
   getIsAllSelected: () => isPageSelected,
+  // A partly selected page shows the header checkbox as partly checked.
+  getIsIndeterminate: () => !isPageSelected && pageRows.some(isSelected),
 });
 
 <TableSelectionToolbar
@@ -143,6 +145,7 @@ const selectionPlugin = useTableSelection({
       setExcluded(new Set());
     },
   }}
+  // The app owns this label. Localize it, with plural rules for the counts.
   renderSelectionLabel={count =>
     !isAllMatching
       ? count + ' selected'

@@ -34,8 +34,10 @@
  *     scrolling by the same delta, without animation, in the layout pass that reported it.
  *   - Only the reader moves the "at the latest" state: it changes on user drags and their momentum (and a status-bar
  *     tap, which scrolls to the top), and on the scrolls keyboard focus makes while it is on a view in the list (a Tab
- *     walk up the thread stops following; back on the newest row it follows). It never changes on the list's own
- *     scrolls (an append, a stream step, an inset delta), so following never switches itself off.
+ *     walk up the thread stops following). Keyboard focus landing on the newest row turns following on, wherever its
+ *     focus scroll stops (a walk back down). While the focus stays there, a scroll with no drag keeps it on only while
+ *     any of that row is on screen. It never changes on the list's own scrolls (an append, a stream step, an inset
+ *     delta), so following never switches itself off.
  *   - The reader's scroll is never interrupted: while a finger is on the list or the fling it let go with is moving, no
  *     follow scrolls (a size report, a frame or dock change, its settle); a follow passed over is made once the scroll
  *     rests, if the reader is still at the latest. Scrolling commits nothing in React per frame: the short thread's
@@ -65,6 +67,7 @@ import {
   type ListRenderItemInfo,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
+  useAnimatedValue,
 } from 'react-native';
 import type {RNBaseProps} from '../contract/base';
 import {useStrings} from '../i18n/strings';
@@ -103,6 +106,7 @@ import {OwnScroller} from './internal/ownScroller';
 import {
   MeasuredCell,
   RowMetrics,
+  RowFocusContext,
   RowMetricsContext,
 } from './internal/rowMetrics';
 import {USE_NATIVE_DRIVER} from '../internal/nativeDriver';
@@ -225,7 +229,7 @@ export function ChatMessageList({
   const shown = React.useRef(false);
   const revealCap = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const revealFrame = React.useRef<number | null>(null);
-  const opacity = React.useRef(new Animated.Value(0)).current;
+  const opacity = useAnimatedValue(0);
   const settled = React.useRef(false);
   const [windowed, setWindowed] = React.useState(false);
   // ---- The visible height ------------------------------------------------------------------------------------------------
@@ -434,6 +438,17 @@ export function ChatMessageList({
   // into view with no drag. That scroll is the reader's, so it judges "at the latest" as a drag does. The list's own
   // follow scrolls judge nothing (`ownScrollAt`). With the focus outside the list, no scroll without a drag judges.
   const focusInside = React.useRef(false);
+  // Keyboard focus on the newest row is at the latest. The focus scroll that brings that row into view can stop short
+  // of the end, so the end test alone never passes.
+  const focusedKey = React.useRef<string | null>(null);
+  // The rows' keys as last committed (the rows Effect below writes them).
+  const previousKeys = React.useRef<readonly string[]>(keys);
+  const isNewestKey = React.useCallback(
+    (key: string | null) =>
+      key !== null &&
+      key === previousKeys.current[previousKeys.current.length - 1],
+    [],
+  );
   // When the list last started its own scroll to the end, or null when none is in flight.
   const ownScrollAt = React.useRef<number | null>(null);
   const onFocusInside = React.useCallback(() => {
@@ -441,6 +456,7 @@ export function ChatMessageList({
   }, []);
   const onBlurInside = React.useCallback(() => {
     focusInside.current = false;
+    focusedKey.current = null;
   }, []);
   const reportScroll = layout?.reportScroll;
   const setAtLatest = React.useCallback(
@@ -452,6 +468,16 @@ export function ChatMessageList({
       reportScroll?.(next);
     },
     [reportScroll],
+  );
+  // A Tab walk back down the thread: the scroll view scrolls the newest row into view before its focus event.
+  const onRowFocus = React.useCallback(
+    (key: string) => {
+      focusedKey.current = key;
+      if (isNewestKey(key) && shown.current) {
+        setAtLatest(true);
+      }
+    },
+    [isNewestKey, setAtLatest],
   );
   // The reader's drag ended in a fling that is still moving (`momentum`), and whether a pin was passed over while the
   // reader held the scroll — the finger or its fling, `userScrolling` (made once the scroll rests at the latest:
@@ -468,6 +494,20 @@ export function ChatMessageList({
     setWindowed(true);
   }, []);
   const lastOffset = React.useRef<number | null>(null);
+  // Whether any of the newest row is on screen: its top is above the frame's bottom. A scroll with no drag can leave the
+  // focus on the row. Once the row leaves the screen, the reader has scrolled away.
+  const newestRowInView = React.useCallback(
+    (event: NativeScrollEvent): boolean => {
+      const rowsMetrics = metrics.current;
+      const count = previousKeys.current.length;
+      if (rowsMetrics === null || count === 0) {
+        return false;
+      }
+      const top = rowsMetrics.layout(count - 1).offset;
+      return top < event.contentOffset.y + event.layoutMeasurement.height;
+    },
+    [],
+  );
   // Whether a scroll event belongs to the list's own scroll to the end. An animated follow sends an event per frame
   // short of the end. The scroll is done when an event reaches the end or the time is over.
   const ownScrollInFlight = React.useCallback((event: NativeScrollEvent) => {
@@ -528,14 +568,20 @@ export function ChatMessageList({
         // Read first: an event at the end closes the list's own scroll whatever the focus does.
         const own = ownScrollInFlight(event.nativeEvent);
         if (focusInside.current && shown.current && !own) {
-          setAtLatest(isAtEnd(event.nativeEvent));
+          setAtLatest(
+            isAtEnd(event.nativeEvent) ||
+              (isNewestKey(focusedKey.current) &&
+                newestRowInView(event.nativeEvent)),
+          );
         }
         return;
       }
       setAtLatest(isAtEnd(event.nativeEvent));
     },
     [
+      isNewestKey,
       layout?.overlay,
+      newestRowInView,
       ownScrollInFlight,
       reveal,
       setAtLatest,
@@ -749,7 +795,6 @@ export function ChatMessageList({
   }, [registerList, scrollToLatest]);
 
   // Rows changed: an append follows (or lights the button), a prepend keeps the place, a stream step follows.
-  const previousKeys = React.useRef<readonly string[]>(keys);
   const change = React.useRef<'append' | 'prepend' | 'same' | 'replaced'>(
     'same',
   );
@@ -1125,86 +1170,94 @@ export function ChatMessageList({
       ) : null}
       <ChatListContext.Provider value={listValue}>
         <RowMetricsContext.Provider value={recordRow}>
-          <RowGapContext.Provider value={rowGap}>
-            {rows.length === 0 ? (
-              isRenderable(emptyState) ? (
-                <View style={s.empty}>{emptyState}</View>
-              ) : null
-            ) : (
-              <OwnScroller>
-                <Animated.FlatList
-                  ref={listRef}
-                  // Transparent until the mount's scroll to the end landed (one frame; the rows are already in place, so a
-                  // screen reader that reaches them in that frame reads the right row), then shown on the native driver.
-                  style={[s.list, {opacity}]}
-                  data={data}
-                  // The first render region is the tail: from the initial index, the newest rows. Both are read once.
-                  initialNumToRender={tail}
-                  // Offsets from the measured cells (MeasuredCell reports each cell's height); rows never laid out (the
-                  // region above the first one at mount) are assumed CHAT_LIST_ROW_ESTIMATE tall, so the leading region
-                  // has its room from the first commit, and the offsets FlatList reasons over follow the real layout.
-                  getItemLayout={itemLayout}
-                  CellRendererComponent={MeasuredCell}
-                  {...(windowed ? null : {windowSize: CHAT_LIST_OPEN_WINDOW})}
-                  {...(initialScrollIndex !== undefined &&
-                  initialScrollIndex > 0
-                    ? {initialScrollIndex}
-                    : null)}
-                  onScrollToIndexFailed={onScrollToIndexFailed}
-                  keyboardDismissMode={keyboardDismissMode}
-                  {...KEYBOARD_PERSIST_TAPS}
-                  {...(renderScrollComponent ? {renderScrollComponent} : null)}
-                  keyExtractor={keyOf}
-                  renderItem={renderItem}
-                  ItemSeparatorComponent={RowGap}
-                  contentContainerStyle={[
-                    s.content,
-                    s.pad[density],
-                    align === 'bottom' && [
-                      s.alignBottomRows,
-                      visibleHeight === null
-                        ? null
-                        : {minHeight: visibleHeight},
-                    ],
-                    overlayPadding,
-                  ]}
-                  // Rows put above the first visible one (older messages loaded, the tail's earlier rows at mount) keep it in
-                  // place; the list's own end-following is the follow logic above, so no autoscroll threshold here. From
-                  // the second child: the native scroll views anchor on the first CONTENT CHILD from this index whose bottom
-                  // is past the offset, and VirtualizedList's leading spacer (the unrendered rows above the window) is the
-                  // first child whenever the window does not start at the first row. A spacer anchor never moves (rows
-                  // render into it, its top stays), so the rows filling in above went uncompensated: on the reader's first
-                  // drag, which reveals the spacer at once, the transcript jumped by the rows' measured-minus-assumed
-                  // height (iOS: 131 pt, the newest row left behind the composer after dragging back). From index 1 the
-                  // anchor is the first rendered row; with no spacer (the window at the first row) it is the second row,
-                  // which moves with everything put above the first.
-                  {...(holdsFirstRow
-                    ? {maintainVisibleContentPosition: {minIndexForVisible: 1}}
-                    : null)}
-                  onLayout={onLayout}
-                  onContentSizeChange={onContentSizeChange}
-                  onScroll={onScroll}
-                  onFocus={onFocusInside}
-                  onBlur={onBlurInside}
-                  onScrollBeginDrag={onScrollBeginDrag}
-                  onScrollEndDrag={onScrollEndDrag}
-                  onMomentumScrollBegin={onMomentumScrollBegin}
-                  onMomentumScrollEnd={onMomentumScrollEnd}
-                  onScrollToTop={onScrollToTop}
-                  scrollEventThrottle={CHAT_LIST_SCROLL_THROTTLE}
-                  onStartReached={onStartReached}
-                  onStartReachedThreshold={CHAT_LIST_START_REACHED_THRESHOLD}
-                  ListHeaderComponent={
-                    isLoadingOlder ? (
-                      <View style={s.loading} onLayout={onHeaderLayout}>
-                        <Spinner size="sm" label={strings.loading} />
-                      </View>
-                    ) : undefined
-                  }
-                />
-              </OwnScroller>
-            )}
-          </RowGapContext.Provider>
+          <RowFocusContext.Provider value={onRowFocus}>
+            <RowGapContext.Provider value={rowGap}>
+              {rows.length === 0 ? (
+                isRenderable(emptyState) ? (
+                  <View style={s.empty}>{emptyState}</View>
+                ) : null
+              ) : (
+                <OwnScroller>
+                  <Animated.FlatList
+                    ref={listRef}
+                    // Transparent until the mount's scroll to the end landed (one frame; the rows are already in place, so a
+                    // screen reader that reaches them in that frame reads the right row), then shown on the native driver.
+                    style={[s.list, {opacity}]}
+                    data={data}
+                    // The first render region is the tail: from the initial index, the newest rows. Both are read once.
+                    initialNumToRender={tail}
+                    // Offsets from the measured cells (MeasuredCell reports each cell's height); rows never laid out (the
+                    // region above the first one at mount) are assumed CHAT_LIST_ROW_ESTIMATE tall, so the leading region
+                    // has its room from the first commit, and the offsets FlatList reasons over follow the real layout.
+                    getItemLayout={itemLayout}
+                    CellRendererComponent={MeasuredCell}
+                    {...(windowed ? null : {windowSize: CHAT_LIST_OPEN_WINDOW})}
+                    {...(initialScrollIndex !== undefined &&
+                    initialScrollIndex > 0
+                      ? {initialScrollIndex}
+                      : null)}
+                    onScrollToIndexFailed={onScrollToIndexFailed}
+                    keyboardDismissMode={keyboardDismissMode}
+                    {...KEYBOARD_PERSIST_TAPS}
+                    {...(renderScrollComponent
+                      ? {renderScrollComponent}
+                      : null)}
+                    keyExtractor={keyOf}
+                    renderItem={renderItem}
+                    ItemSeparatorComponent={RowGap}
+                    contentContainerStyle={[
+                      s.content,
+                      s.pad[density],
+                      align === 'bottom' && [
+                        s.alignBottomRows,
+                        visibleHeight === null
+                          ? null
+                          : {minHeight: visibleHeight},
+                      ],
+                      overlayPadding,
+                    ]}
+                    // Rows put above the first visible one (older messages loaded, the tail's earlier rows at mount) keep it in
+                    // place; the list's own end-following is the follow logic above, so no autoscroll threshold here. From
+                    // the second child: the native scroll views anchor on the first CONTENT CHILD from this index whose bottom
+                    // is past the offset, and VirtualizedList's leading spacer (the unrendered rows above the window) is the
+                    // first child whenever the window does not start at the first row. A spacer anchor never moves (rows
+                    // render into it, its top stays), so the rows filling in above went uncompensated: on the reader's first
+                    // drag, which reveals the spacer at once, the transcript jumped by the rows' measured-minus-assumed
+                    // height (iOS: 131 pt, the newest row left behind the composer after dragging back). From index 1 the
+                    // anchor is the first rendered row; with no spacer (the window at the first row) it is the second row,
+                    // which moves with everything put above the first.
+                    {...(holdsFirstRow
+                      ? {
+                          maintainVisibleContentPosition: {
+                            minIndexForVisible: 1,
+                          },
+                        }
+                      : null)}
+                    onLayout={onLayout}
+                    onContentSizeChange={onContentSizeChange}
+                    onScroll={onScroll}
+                    onFocus={onFocusInside}
+                    onBlur={onBlurInside}
+                    onScrollBeginDrag={onScrollBeginDrag}
+                    onScrollEndDrag={onScrollEndDrag}
+                    onMomentumScrollBegin={onMomentumScrollBegin}
+                    onMomentumScrollEnd={onMomentumScrollEnd}
+                    onScrollToTop={onScrollToTop}
+                    scrollEventThrottle={CHAT_LIST_SCROLL_THROTTLE}
+                    onStartReached={onStartReached}
+                    onStartReachedThreshold={CHAT_LIST_START_REACHED_THRESHOLD}
+                    ListHeaderComponent={
+                      isLoadingOlder ? (
+                        <View style={s.loading} onLayout={onHeaderLayout}>
+                          <Spinner size="sm" label={strings.loading} />
+                        </View>
+                      ) : undefined
+                    }
+                  />
+                </OwnScroller>
+              )}
+            </RowGapContext.Provider>
+          </RowFocusContext.Provider>
         </RowMetricsContext.Provider>
       </ChatListContext.Provider>
     </View>

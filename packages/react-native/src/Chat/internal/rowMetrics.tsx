@@ -109,6 +109,11 @@ export const RowMetricsContext = React.createContext<
   ((key: string, length: number) => void) | null
 >(null);
 
+/** The list's row-focus report: the key of the cell that keyboard focus moved into (focus events bubble from its views). */
+export const RowFocusContext = React.createContext<
+  ((key: string) => void) | null
+>(null);
+
 type CellProps = {
   cellKey: string;
   index?: number;
@@ -123,7 +128,8 @@ type CellProps = {
 
 /**
  * FlatList's `CellRendererComponent`: the cell's View (as VirtualizedList renders it), reporting its laid-out height to
- * the list's row metrics, and passing the layout on when VirtualizedList asks for it too.
+ * the list's row metrics, and passing the layout on when VirtualizedList asks for it too. It reports keyboard focus
+ * moving into the cell to the list (RowFocusContext).
  */
 export function MeasuredCell({
   cellKey,
@@ -133,6 +139,11 @@ export function MeasuredCell({
   children,
 }: CellProps): React.JSX.Element {
   const record = React.useContext(RowMetricsContext);
+  const reportFocus = React.useContext(RowFocusContext);
+  const handleFocus = React.useCallback(
+    () => reportFocus?.(cellKey),
+    [cellKey, reportFocus],
+  );
   const handleLayout = React.useCallback(
     (event: LayoutChangeEvent) => {
       record?.(cellKey, event.nativeEvent.layout.height);
@@ -144,6 +155,7 @@ export function MeasuredCell({
     <View
       style={style}
       onLayout={handleLayout}
+      {...(reportFocus ? {onFocus: handleFocus} : null)}
       {...(onFocusCapture ? {onFocusCapture: onFocusCapture as never} : null)}>
       {children}
     </View>
