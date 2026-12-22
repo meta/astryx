@@ -10,9 +10,9 @@
  *   the mapping reads the Fabric scroll event, whose offset counts from the content's left edge right to left (React
  *   Native 0.88 RCTScrollViewComponentView). A right-to-left consumer of a mapped horizontal offset
  *   (TopNav/internal/useEdgeFades) picks its ranges by route. React Native exports no public reading of the flag. This
- *   module reads it through React's private interface to React Native (its `ReactNativeFeatureFlags` getter). That is
- *   a deep import of the pinned version under its exported `./Libraries/*`, as internal/modalWindow reads the Modal host
- *   view. When the module or the getter is missing, the default route (off) is assumed.
+ *   module reads it through React's private interface to React Native (its `ReactNativeFeatureFlags` getter), the
+ *   entry React Native's package exports as `react-native/react-private-interface` (typed through tsconfig `paths`,
+ *   since its export lists no types). When the module or the getter is missing, the default route (off) is assumed.
  */
 
 type FeatureFlags = {readonly cxxNativeAnimatedEnabled?: () => boolean};
@@ -25,11 +25,10 @@ export function nativeAnimationsReadFabricEvents(): boolean {
     readsFabricEvents = false;
     try {
       // eslint-disable-next-line @typescript-eslint/no-require-imports
-      const entry =
-        require('react-native/Libraries/ReactPrivate/ReactNativePrivateInterface') as {
-          readonly default?: {readonly ReactNativeFeatureFlags?: FeatureFlags};
-          readonly ReactNativeFeatureFlags?: FeatureFlags;
-        };
+      const entry = require('react-native/react-private-interface') as {
+        readonly default?: {readonly ReactNativeFeatureFlags?: FeatureFlags};
+        readonly ReactNativeFeatureFlags?: FeatureFlags;
+      };
       const flags =
         entry.ReactNativeFeatureFlags ?? entry.default?.ReactNativeFeatureFlags;
       readsFabricEvents = flags?.cxxNativeAnimatedEnabled?.() === true;

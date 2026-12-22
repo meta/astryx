@@ -10,6 +10,9 @@
       "react-native": [
         "./node_modules/react-native/types_generated/index.d.ts"
       ],
+      "react-native/react-private-interface": [
+        "./node_modules/react-native/types_generated/src/react-private-interface.d.ts"
+      ],
       "@astryxdesign/react-native/host": [
         "./src/host/index.ts"
       ],

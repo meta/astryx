@@ -14,8 +14,11 @@ import * as nativeAnimatedRoute from '../../internal/motion/nativeAnimatedRoute'
 import {motionLiveCountForTesting} from '../../internal/motion/motion';
 import {useEdgeFades} from './useEdgeFades';
 
-function Strip({overflow}: {overflow: number}) {
-  const fades = useEdgeFades(overflow, 32, true);
+let latest: ReturnType<typeof useEdgeFades> | null = null;
+
+function Strip() {
+  const fades = useEdgeFades(32, true);
+  latest = fades;
   const {ref} = fades;
   React.useLayoutEffect(
     () => ref({getNativeScrollRef: () => ({__nativeTag: 41})}),
@@ -58,18 +61,21 @@ it('right to left on the C++ Animated backend (iOS): a native read answered afte
     act(() => {
       tree = create(
         <React.StrictMode>
-          <Strip overflow={220} />
+          <Strip />
         </React.StrictMode>,
       );
     });
+    const layout = (width: number) =>
+      ({
+        nativeEvent: {layout: {x: 0, y: 0, width, height: 44}},
+      }) as Parameters<NonNullable<typeof latest>['onLayout']>[0];
+    // The layout handlers give the overflow: the value takes it once, with no Effect.
+    act(() => latest?.onLayout(layout(300)));
+    act(() => latest?.onContentSizeChange(520));
+    expect(latest?.overflow).toBe(220);
     expect(jumps()).toEqual([220]);
-    act(() =>
-      tree.update(
-        <React.StrictMode>
-          <Strip overflow={340} />
-        </React.StrictMode>,
-      ),
-    );
+    act(() => latest?.onContentSizeChange(640));
+    expect(latest?.overflow).toBe(340);
     expect(pending).toHaveLength(1);
     act(() => tree.unmount());
     act(() => pending.forEach(answer => answer()));
