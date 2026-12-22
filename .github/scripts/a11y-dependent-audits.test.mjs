@@ -116,14 +116,22 @@ describe("a Button change runs its dependents' audits", () => {
     );
   });
 
-  it('fits at most three legs of ten minutes at the recorded times', () => {
-    const {count, shares, longestMs, files} = plan([
+  it('fits three legs of ten minutes, or four that run every owed audit, at the recorded times', () => {
+    const {count, shares, longestMs, files, complete} = plan([
       'packages/core/src/Button/Button.tsx',
     ]);
     expect(count).toBeGreaterThan(0);
-    expect(count).toBeLessThanOrEqual(MAX_LEGS);
+    expect(count).toBeLessThanOrEqual(COMPLETING_MAX_LEGS);
     expect(longestMs).toBeLessThanOrEqual(LEG_BUDGET_MS);
     expect(shares.flat().sort()).toEqual([...files].sort());
+    // A fourth leg only when three legs of ten minutes cannot hold the
+    // audits and the four run every owed one.
+    if (count > MAX_LEGS) {
+      expect(complete).toBe(true);
+      expect(fitLegs(files, seconds, MAX_LEGS).longestMs).toBeGreaterThan(
+        LEG_BUDGET_MS,
+      );
+    }
   });
 
   it('plans nothing for a change to no component source', () => {
@@ -390,8 +398,10 @@ describe('the dependent-audits jobs', () => {
   const legs = ci.jobs['pr-a11y-dependent-audits'];
   const step = (job, name) => job.steps.find(s => s.name === name);
 
-  it('plan once on a slim runner, from the changed files at the merge commit', () => {
-    expect(planJob['runs-on']).toBe('ubuntu-slim');
+  it('plan once on a standard runner, from the changed files at the merge commit', () => {
+    expect(planJob['runs-on']).toBe(
+      "${{ (github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'chore/merge-v') && endsWith(github.head_ref, '-to-main')) && '4-core-ubuntu' || 'ubuntu-latest' }}",
+    );
     expect(planJob.needs).toContain('build-storybook');
     const run = step(planJob, 'Plan the dependent audits');
     expect(run.run).toContain(
@@ -506,9 +516,7 @@ describe('the dependent-audits jobs', () => {
     expect(legsFor(3)).toEqual([1, 2, 3]);
     expect(legsFor(LATER_MAX_LEGS)).toEqual([1, 2, 3, 4, 5, 6]);
     expect(legs.strategy['fail-fast']).toBe(false);
-    expect(legs['runs-on']).toBe(
-      "${{ needs.a11y-dependent-audits-plan.outputs.count >= matrix.leg && 'ubuntu-latest' || 'ubuntu-slim' }}",
-    );
+    expect(legs['runs-on']).toBe('ubuntu-latest');
     expect(step(legs, 'Require the dependent-audit plan').if).toBe(
       "needs.a11y-dependent-audits-plan.result != 'success'",
     );

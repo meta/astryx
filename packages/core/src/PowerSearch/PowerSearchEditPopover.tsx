@@ -13,16 +13,18 @@
  * - /packages/core/src/PowerSearch/index.ts
  */
 
-import React, {useState, useCallback, useEffect, useMemo, useRef} from 'react';
+import React, {useState, useCallback, useMemo, useRef} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {Button} from '../Button';
 import {Selector} from '../Selector';
 import {HStack, VStack} from '../Stack';
 import {Icon} from '../Icon';
 import {TreeList, type TreeListItemData} from '../TreeList';
+import {FOCUSABLE_SELECTOR} from '../hooks/focusableSelector';
 import {isImeKeyEvent} from '../utils/ime';
 import {spacingVars, typeScaleVars} from '../theme/tokens.stylex';
 import {
+  CustomEditorSaveContext,
   PowerSearchValueEditor,
   type PowerSearchValueEditorProps,
 } from './PowerSearchValueEditor';
@@ -46,9 +48,9 @@ import type {ThemeDataAttributes} from '../utils/themeProps';
 registerEnglishFallback(english);
 
 // Below the popover layer's 400px floor (see popoverLayerStyles in
-// PowerSearch.tsx) the chip rows collapse from one line to wrapped lines.
-// A container query, not a viewport one, so the rows track the width the
-// popover actually got (#4761).
+// PowerSearch.tsx) the chip rows collapse from one line to wrapped lines. A
+// container query, not a viewport one, so the rows track the width the popover
+// actually got.
 const CHIP_ROW_COLLAPSE = '@container (max-width: 399px)';
 
 const styles = stylex.create({
@@ -80,8 +82,8 @@ const styles = stylex.create({
   operatorSelector: {
     flexGrow: 1,
     flexShrink: 0,
-    // Long translated operator labels truncate in the Selector trigger
-    // instead of pushing the row wider than the popover (#4761).
+    // Long translated operator labels truncate in the Selector trigger instead
+    // of pushing the row wider than the popover.
     maxWidth: '100%',
   },
   valueEditor: {
@@ -676,31 +678,23 @@ function valueEditorKey(filter: {field: string; operator?: string}): string {
   return `${filter.field}\u0000${filter.operator ?? ''}`;
 }
 
+// Focus waits one frame, so the value editor's controls are laid out first.
+function focusFirstControl(container: HTMLDivElement) {
+  const frame = requestAnimationFrame(() => {
+    container.querySelector<HTMLElement>(FOCUSABLE_SELECTOR)?.focus();
+  });
+  return () => cancelAnimationFrame(frame);
+}
+
 // Keyed on field + operator, so this also mounts on a field switch, not just
-// when the popover opens; the focus handoff below runs for both.
+// when the popover opens; the focus handoff runs for both.
 function ValueEditorCell({
   isFullWidth = false,
   ...props
 }: PowerSearchValueEditorProps & {isFullWidth?: boolean}) {
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const frame = requestAnimationFrame(() => {
-      const container = ref.current;
-      if (!container) {
-        return;
-      }
-      const focusable = container.querySelector<HTMLElement>(
-        'input:not([disabled]), button:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
-      );
-      focusable?.focus();
-    });
-    return () => cancelAnimationFrame(frame);
-  }, []);
-
   return (
     <div
-      ref={ref}
+      ref={focusFirstControl}
       {...stylex.props(
         styles.valueEditor,
         isFullWidth && styles.valueEditorFullWidth,
@@ -826,6 +820,13 @@ export function PowerSearchEditPopover({
     ],
   );
 
+  // A custom editor can call `onSave` from an Enter it does not prevent. That
+  // Enter must not save again.
+  const editorSavedDuringKeyRef = useRef(false);
+  const handleEditorSave = useCallback(() => {
+    editorSavedDuringKeyRef.current = true;
+  }, []);
+
   const handleValueChange = useCallback(
     (value: FilterValue, shouldSave?: boolean) => {
       setPartialFilter(prev => ({...prev, value}));
@@ -870,6 +871,10 @@ export function PowerSearchEditPopover({
       if (e.key === 'Enter' && e.target instanceof HTMLButtonElement) {
         return;
       }
+      if (e.key === 'Enter' && editorSavedDuringKeyRef.current) {
+        e.preventDefault();
+        return;
+      }
       if (e.key === 'Enter' && !isSaveDisabled && !e.defaultPrevented) {
         e.preventDefault();
         handleSave();
@@ -880,6 +885,12 @@ export function PowerSearchEditPopover({
     },
     [isSaveDisabled, handleSave, onCancel],
   );
+
+  // Runs before the value editor's own key handlers, so the flag covers only
+  // the key event in progress.
+  const handleKeyDownCapture = useCallback(() => {
+    editorSavedDuringKeyRef.current = false;
+  }, []);
 
   const operatorValue: OperatorValue | undefined = currentOperator?.value;
   const isEmptyType = operatorValue?.type === 'empty';
@@ -896,6 +907,7 @@ export function PowerSearchEditPopover({
       <div
         {...dataAttributes}
         {...stylex.props(styles.container)}
+        onKeyDownCapture={handleKeyDownCapture}
         onKeyDown={handleKeyDown}>
         <div {...stylex.props(styles.content)}>
           <VStack gap={2}>
@@ -912,16 +924,18 @@ export function PowerSearchEditPopover({
                 />
               </div>
             </HStack>
-            <NestedEditor
-              config={config}
-              partialFilter={partialFilter}
-              operatorOptions={operatorOptions}
-              onOperatorChange={handleOperatorChange}
-              onPartialFilterChange={setPartialFilter}
-              maxMenuItems={maxMenuItems}
-              timezoneID={timezoneID}
-              isReadOnly={isReadOnly}
-            />
+            <CustomEditorSaveContext value={handleEditorSave}>
+              <NestedEditor
+                config={config}
+                partialFilter={partialFilter}
+                operatorOptions={operatorOptions}
+                onOperatorChange={handleOperatorChange}
+                onPartialFilterChange={setPartialFilter}
+                maxMenuItems={maxMenuItems}
+                timezoneID={timezoneID}
+                isReadOnly={isReadOnly}
+              />
+            </CustomEditorSaveContext>
           </VStack>
         </div>
         <div {...stylex.props(styles.footer)}>
@@ -961,6 +975,7 @@ export function PowerSearchEditPopover({
     <div
       {...dataAttributes}
       {...stylex.props(styles.container)}
+      onKeyDownCapture={handleKeyDownCapture}
       onKeyDown={handleKeyDown}>
       <div {...stylex.props(styles.content)}>
         <HStack
@@ -992,18 +1007,20 @@ export function PowerSearchEditPopover({
           )}
           {operatorValue && !isEmptyType && (
             <OpeningQueryContext value={valueEditorOpening}>
-              <ValueEditorCell
-                key={valueEditorKey(partialFilter)}
-                isFullWidth={hasDateTimeValue}
-                operatorValue={operatorValue}
-                filterValue={partialFilter.value}
-                onChange={handleValueChange}
-                onEnter={handleSave}
-                config={config}
-                maxMenuItems={maxMenuItems}
-                timezoneID={timezoneID}
-                isDisabled={isReadOnly}
-              />
+              <CustomEditorSaveContext value={handleEditorSave}>
+                <ValueEditorCell
+                  key={valueEditorKey(partialFilter)}
+                  isFullWidth={hasDateTimeValue}
+                  operatorValue={operatorValue}
+                  filterValue={partialFilter.value}
+                  onChange={handleValueChange}
+                  onEnter={handleSave}
+                  config={config}
+                  maxMenuItems={maxMenuItems}
+                  timezoneID={timezoneID}
+                  isDisabled={isReadOnly}
+                />
+              </CustomEditorSaveContext>
             </OpeningQueryContext>
           )}
         </HStack>

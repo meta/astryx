@@ -41,6 +41,51 @@ describe('Carousel', () => {
     expect(region).toHaveAttribute('aria-roledescription', 'carousel');
   });
 
+  it('names the region and its scroll area from label', () => {
+    render(
+      <Carousel label="Featured products">
+        <div>Item</div>
+      </Carousel>,
+    );
+    expect(
+      screen.getByRole('region', {name: 'Featured products'}),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('group', {name: 'Featured products'}),
+    ).toBeInTheDocument();
+  });
+
+  it('lets a caller aria-labelledby name the region beside label', () => {
+    render(
+      <>
+        <h2 id="carousel-heading">Recent work</h2>
+        <Carousel label="Team members" aria-labelledby="carousel-heading">
+          <div>Item</div>
+        </Carousel>
+      </>,
+    );
+    expect(
+      screen.getByRole('region', {name: 'Recent work'}),
+    ).toBeInTheDocument();
+  });
+
+  it('takes label over a caller aria-label, and falls back to the translated name', () => {
+    const view = render(
+      <Carousel label="Team members" aria-label="Ignored">
+        <div>Item</div>
+      </Carousel>,
+    );
+    expect(
+      screen.getByRole('region', {name: 'Team members'}),
+    ).toBeInTheDocument();
+    view.rerender(
+      <Carousel>
+        <div>Item</div>
+      </Carousel>,
+    );
+    expect(screen.getByRole('region', {name: 'Carousel'})).toBeInTheDocument();
+  });
+
   it('exposes each slide as a group with aria-roledescription="slide" and a positional name', () => {
     render(
       <Carousel aria-label="Photos">

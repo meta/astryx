@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- AstryxFiles' FileProvider (AndroidManifest.xml, `${applicationId}.astryxfiles`): the directories whose files the
+     module may hand to another app through the share sheet, one URI at a time with a read grant. The app's cache
+     (AstryxFiles' own cache files, downloads) and its files directory; never external storage. -->
+<paths>
+    <cache-path name="cache" path="." />
+    <files-path name="files" path="." />
+</paths>
