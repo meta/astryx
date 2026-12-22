@@ -281,8 +281,9 @@ internal object ContextMenuKey {
     /** The id the menu's surfaces carry ([MENU_LAYER_ID_PREFIX]); its flyouts carry the same one. */
     private var menuId: String? = null
     /**
-     * FOCUS_FORWARD or FOCUS_BACKWARD when a Tab or Shift+Tab closes the menu: the control that takes the focus back
-     * passes it on one step in that direction, as a Tab from it would. 0 for any other close (Back, Escape).
+     * FOCUS_FORWARD or FOCUS_BACKWARD while a Tab or Shift+Tab closes the menu: the control that takes the focus back
+     * passes it on one step in that direction, as a Tab from it would. 0 for any other close (Back, Escape, a pick), and
+     * again once the Tab's close stops with the menu still open (closeAll).
      */
     var moveOnAfterClose = 0
     /** The rows a sub-menu opened from, newest last: one of them takes the focus back when its sub-menu goes. */
@@ -382,7 +383,15 @@ internal object ContextMenuKey {
      * press reaches past the menu.
      */
     fun closeAll(row: View, pressesLeft: Int = MAX_LEVELS) {
-      if (pressesLeft == 0 || !isOpen() || !row.isAttachedToWindow) return
+      if (!isOpen()) {
+        // Closed before the first press (another close): this Tab did not close it.
+        if (pressesLeft == MAX_LEVELS) moveOnAfterClose = 0
+        return
+      }
+      if (pressesLeft == 0 || !row.isAttachedToWindow) {
+        stopShort()
+        return
+      }
       closeThroughBack(row)
       val deadline = SystemClock.uptimeMillis() + LEVEL_WAIT_MS
       Choreographer.getInstance().postFrameCallback(
@@ -391,12 +400,17 @@ internal object ContextMenuKey {
               if (!isOpen()) return
               if (!row.isAttachedToWindow || !row.isShown) {
                 val next = window.get()?.findFocus()?.takeIf { holds(it) && it !== row } ?: layers.asReversed().filter { shown(it) }.firstNotNullOfOrNull { firstShownRow(it) }
-                if (next != null) closeAll(next, pressesLeft - 1)
+                if (next != null) closeAll(next, pressesLeft - 1) else stopShort()
                 return
               }
-              if (SystemClock.uptimeMillis() < deadline) Choreographer.getInstance().postFrameCallback(this)
+              if (SystemClock.uptimeMillis() < deadline) Choreographer.getInstance().postFrameCallback(this) else stopShort()
             }
           })
+    }
+
+    /** The Tab's close stopped with the menu still open: a later close (Escape, Back, a pick) gives the focus back only. */
+    private fun stopShort() {
+      moveOnAfterClose = 0
     }
 
     /** Whether [view] is in a layer of the open menu. */
@@ -470,6 +484,7 @@ internal object ContextMenuKey {
     private fun giveBack() {
       val control = focusedAtKey.get()?.takeIf { it.isAttachedToWindow && it.isShown } ?: target.get() ?: return
       val moveOn = moveOnAfterClose
+      moveOnAfterClose = 0
       if (control.isAttachedToWindow && control.isShown && !control.isInTouchMode) {
         control.post {
           if (control.requestFocus() && moveOn != 0) ForwardFocusOrder.tab(control.rootView, moveOn)

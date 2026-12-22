@@ -47,6 +47,8 @@ internal class ContextMenuKeyTest {
   private var menuRows: List<View> = emptyList()
   private var actionsRun = 0
   private var backPresses = 0
+  /** While true, the menu's Back consumer takes a Back press and changes nothing (a menu whose Back does not close it). */
+  private var backChangesNothing = false
   /** A drilled-in level's rows while it is open (they replace the menu's rows inside its layer). */
   private var subRows: List<View> = emptyList()
 
@@ -91,6 +93,7 @@ internal class ContextMenuKeyTest {
           object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
               backPresses += 1
+              if (backChangesNothing) return
               // A drilled-in level goes up one level (its rows go, the menu's rows show again), as the drawn menu's
               // Back does; else the menu closes.
               if (subRows.isNotEmpty()) {
@@ -412,6 +415,27 @@ internal class ContextMenuKeyTest {
     waitForClosed("Shift+Tab on a row closes the menu")
     assertEquals("the menu closed through one Back press", 1, backPresses)
     waitForFocus(before, "after Shift+Tab closed the menu, the focus moved back from the bubble to the control before it")
+  }
+
+  @Test
+  fun aTabCloseThatStopsShortLeavesALaterCloseGivingTheFocusBackOnly() {
+    focusBubble()
+    press(KeyEvent.KEYCODE_MENU)
+    waitForFocus(firstMenuRow(), "the menu's first row has the focus")
+    // The Tab's Back press changes nothing, so its close stops after the per-level wait with the menu still open.
+    backChangesNothing = true
+    press(KeyEvent.KEYCODE_TAB)
+    SystemClock.sleep(1_500)
+    instrumentation.waitForIdleSync()
+    assertEquals("the Tab sent one Back press", 1, backPresses)
+    assertTrue("the menu is still open", menu != null)
+    backChangesNothing = false
+    // Then the menu closes another way (Escape, a pick): the focus goes back to the bubble and stays there.
+    closeMenu()
+    waitForFocus(bubble, "the bubble has the focus back after the menu closed")
+    SystemClock.sleep(300)
+    instrumentation.waitForIdleSync()
+    assertSame("the focus stays on the bubble: the stopped Tab does not move it on", bubble, focused())
   }
 
   @Test
