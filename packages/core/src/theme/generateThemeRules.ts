@@ -75,7 +75,6 @@ import {withoutUnsetComponents} from './mergeComponents';
 import {PRESS_BELIEVED_SELECTOR} from '../privateAttributes/press';
 import {ROOT_SCHEME_UNNAMED, rootSchemeIs} from '../privateAttributes/scheme';
 import {mediaDarkPageIs} from '../privateAttributes/mediaDarkPage';
-import {primaryHoverTargets} from './componentTargetHover.generated';
 import {darkPageSides} from './invertedSurfaceSide';
 
 /**
@@ -234,14 +233,32 @@ function appendPseudoToSelectorList(selector: string, pseudo: string): string {
  */
 const COARSE_POINTER_QUERY = '(pointer: coarse)';
 const ACTIVE_PSEUDO = /:active(?![-\w])/g;
-const HOVER_PSEUDO = /^:hover(?![-\w])/;
+/**
+ * A themed `:hover` applies only where the primary input can hover. A touch
+ * screen keeps `:hover` on the last element a finger tapped, so without the
+ * query a theme's hover style stays behind after a tap.
+ */
+const HOVER_QUERY = '(hover: hover)';
+const ANY_HOVER_PSEUDO = /:hover(?![-\w])/;
 
 /**
  * The rules for one themed pseudo-class override. A themed `:active` follows
  * the press model: the `:active` rule applies only off a coarse pointer, and
- * under one the press attribute takes `:active`'s place.
+ * under one the press attribute takes `:active`'s place. A key that contains
+ * `:hover` applies only under the hover query.
  */
 function pseudoRules(
+  baseSelector: string,
+  pseudo: string,
+  declarations: string,
+): string[] {
+  const rules = pressRules(baseSelector, pseudo, declarations);
+  return ANY_HOVER_PSEUDO.test(pseudo)
+    ? rules.map(rule => `  @media ${HOVER_QUERY} {\n${rule}\n  }`)
+    : rules;
+}
+
+function pressRules(
   baseSelector: string,
   pseudo: string,
   declarations: string,
@@ -260,7 +277,7 @@ function pseudoRules(
 
 /** Insert the disabled guard into a `:hover` pseudo, keeping any pseudo-element last. */
 function guardHoverPseudo(pseudo: string): string {
-  if (!HOVER_PSEUDO.test(pseudo) || pseudo.includes('[aria-disabled')) {
+  if (!/^:hover(?![-\w])/.test(pseudo) || pseudo.includes('[aria-disabled')) {
     return pseudo;
   }
   const pseudoElement = pseudo.indexOf('::');
@@ -1341,7 +1358,6 @@ function generateComponentRules(
   }: ComponentRuleOptions = {},
 ): void {
   for (const [component, rules] of Object.entries(components)) {
-    const primaryHoverOnly = primaryHoverTargets.has(component);
     for (const [key, styles] of Object.entries(rules)) {
       /**
        * Emit a style block on a selector: its declarations, then its
@@ -1453,11 +1469,7 @@ function generateComponentRules(
               toKebabCase,
             );
             for (const rule of pseudoRules(selector, pseudo, declarations)) {
-              const guardedRule =
-                primaryHoverOnly && HOVER_PSEUDO.test(pseudo)
-                  ? `  @media (hover: hover) {\n${rule}\n  }`
-                  : rule;
-              parts.push(wrap(guardedRule));
+              parts.push(wrap(rule));
             }
           }
         }

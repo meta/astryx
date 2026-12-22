@@ -236,7 +236,6 @@ export const docs = {
       {
         className: 'astryx-date-range-input-preset',
         states: ['selected', 'disabled'],
-        hover: 'primary-hover',
       },
     ],
   },
