@@ -29,6 +29,10 @@ import {
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {inputRowSizeStyles} from '../Field/inputStyles.stylex';
+import {
+  fieldBoxProps,
+  fieldEditorProps,
+} from '../privateAttributes/focusOwner.stylex';
 import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
 import {
   isExistingISODate,
@@ -879,6 +883,7 @@ export function DateRangeInput({
       labelTooltip={labelTooltip}
       width={width}>
       <div
+        {...fieldBoxProps}
         ref={el => {
           fieldRef.current = el;
           popover.triggerRef(el);
@@ -940,6 +945,7 @@ export function DateRangeInput({
           />
         </button>
         <button
+          {...fieldEditorProps}
           {...controlProps}
           ref={triggerButtonRef}
           id={id}

@@ -1052,6 +1052,11 @@
       "aliases": []
     },
     {
+      "name": "component-richtext-rich-text-editor-table-plugin",
+      "path": "components/richtext/rich-text-editor-table-plugin",
+      "aliases": []
+    },
+    {
       "name": "component-richtext-rich-text-editor-toolbar",
       "path": "components/richtext/rich-text-editor-toolbar",
       "aliases": []
@@ -3115,6 +3120,11 @@
       "aliases": []
     },
     {
+      "name": "example-selectable-card-checkbox-indicator-through-render-indicator",
+      "path": "examples/selectable-card/checkbox-indicator-through-render-indicator",
+      "aliases": []
+    },
+    {
       "name": "example-selectable-card-elevated",
       "path": "examples/selectable-card/elevated",
       "aliases": []
@@ -3122,6 +3132,11 @@
     {
       "name": "example-selectable-card-multi",
       "path": "examples/selectable-card/multi",
+      "aliases": []
+    },
+    {
+      "name": "example-selectable-card-radio-indicator-through-render-indicator",
+      "path": "examples/selectable-card/radio-indicator-through-render-indicator",
       "aliases": []
     },
     {
