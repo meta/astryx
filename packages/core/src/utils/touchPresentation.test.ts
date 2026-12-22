@@ -287,6 +287,8 @@ describe('touch presentation', () => {
       touchKeys.iosSupports,
       '@media (any-pointer: coarse)',
       '@media (pointer: fine)',
+      // Every pointer is coarse: a Button's label on a phone (AST-094 DEC-9).
+      '@media (pointer: coarse) and (not (any-pointer: fine))',
       reducedMotionKeys.fade,
       reducedMotionKeys.instant,
     ]);
