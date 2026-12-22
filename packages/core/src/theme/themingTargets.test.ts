@@ -14,9 +14,11 @@
  *   (INV5), against stackedTargets.test.baseline.json. It follows these
  *   shapes within one file: a spread, `className`, a variable's initializer,
  *   a helper declared with `function`, and an imported component (named or
- *   aliased) whose tag is a component declared with `function`. A target
- *   placed through a hook-returned component, a forwarded prop, a later
- *   assignment or an arrow-function component is outside it.
+ *   aliased); a component declared with `function` whose top-level return is
+ *   one element composes that element's target. Names resolve as TypeScript
+ *   scopes them. A target placed through a hook-returned component, a
+ *   forwarded prop or a later assignment, and a component written as an
+ *   arrow function or returning through a condition, are outside it.
  * @position Sibling of derivedVarRegistry.test.ts, which already validates the
  *   OTHER fields of the same `theming` block (`vars`, `derived`). `targets` was
  *   the one field with no machine check, so it drifted — twice (#3652, #3680).
@@ -1111,196 +1113,117 @@ function themePropsNames(node: ts.Node, out: string[]): void {
 }
 
 interface ParsedSource {
-  where: (node: ts.Node) => string;
   sourceFile: ts.SourceFile;
-  /** Local name → imported name, for each name imported from another module. */
-  imported: Map<string, string>;
-  /**
-   * For each block or file, its variable or function names → each one's
-   * initializer or body, for `const p = themeProps(…)` and helpers that
-   * return `themeProps(…)`.
-   */
-  initializers: Map<ts.Node, Map<string, ts.Node>>;
+  where: (node: ts.Node) => string;
 }
 
-/** The block or file a declaration's name belongs to. */
-function enclosingScope(node: ts.Node): ts.Node {
-  for (let at = node.parent; at != null; at = at.parent) {
-    if (ts.isBlock(at) || ts.isSourceFile(at) || ts.isModuleBlock(at)) {
-      return at;
-    }
-    // An arrow function with an expression body declares nothing of its own,
-    // but its parameters shadow outer names; treat it as a scope.
-    if (ts.isArrowFunction(at) && !ts.isBlock(at.body)) {
-      return at;
-    }
-  }
-  return node.getSourceFile();
-}
-
-/** Whether a node is the name a declaration binds, not a value. */
-function isBindingName(node: ts.Node): boolean {
-  const parent = node.parent;
-  return (
-    ts.isIdentifier(node) &&
-    parent != null &&
-    (ts.isParameter(parent) ||
-      ts.isBindingElement(parent) ||
-      ts.isVariableDeclaration(parent)) &&
-    parent.name === node
+/**
+ * One program over every source, with no imports resolved and no library:
+ * TypeScript's binder and checker answer which declaration each name refers
+ * to, so parameters, loop and catch bindings, `var`, accessors and shadowed
+ * imports follow the language's own scoping.
+ */
+function createProgram(
+  sources: ReadonlyArray<{text: string; fileName: string}>,
+): {checker: ts.TypeChecker; parsed: ParsedSource[]} {
+  const options: ts.CompilerOptions = {
+    noResolve: true,
+    noLib: true,
+    allowJs: true,
+    jsx: ts.JsxEmit.Preserve,
+    target: ts.ScriptTarget.Latest,
+  };
+  const files = new Map(
+    sources.map(({text, fileName}) => [
+      fileName,
+      ts.createSourceFile(
+        fileName,
+        text,
+        ts.ScriptTarget.Latest,
+        true,
+        fileName.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+      ),
+    ]),
   );
+  const host: ts.CompilerHost = {
+    ...ts.createCompilerHost(options),
+    getSourceFile: fileName => files.get(fileName),
+    fileExists: fileName => files.has(fileName),
+    readFile: () => undefined,
+    writeFile: () => {},
+  };
+  const program = ts.createProgram([...files.keys()], options, host);
+  const parsed = [...files.values()].map(sourceFile => ({
+    sourceFile,
+    where: (node: ts.Node) =>
+      `${sourceFile.fileName}:${sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1}`,
+  }));
+  return {checker: program.getTypeChecker(), parsed};
 }
 
-/** The node a function's parameters are scoped to: its body. */
-function functionBodyOf(node: ts.Node): ts.Node | undefined {
-  return ts.isFunctionLike(node) && 'body' in node
-    ? ((node as {body?: ts.Node}).body ?? undefined)
-    : undefined;
+/** The declaration a name refers to, through a shorthand property too. */
+function declarationOf(
+  node: ts.Identifier,
+  checker: ts.TypeChecker,
+): ts.Declaration | undefined {
+  const symbol = ts.isShorthandPropertyAssignment(node.parent)
+    ? checker.getShorthandAssignmentValueSymbol(node.parent)
+    : checker.getSymbolAtLocation(node);
+  return symbol?.declarations?.[0];
 }
 
-/** Whether an identifier names a value here, not a property or attribute. */
-function isValueReference(node: ts.Identifier): boolean {
-  const parent = node.parent;
-  if (ts.isPropertyAccessExpression(parent) && parent.name === node) {
-    return false;
+/**
+ * What a declaration holds that a target can come from: a variable's
+ * initializer (each name of a destructuring included), or a helper's body.
+ * A parameter, a loop or catch binding, a property or an accessor holds
+ * nothing to follow.
+ */
+function valueOf(declaration: ts.Declaration): ts.Node | undefined {
+  let at: ts.Node = declaration;
+  while (ts.isBindingElement(at)) {
+    at = at.parent.parent;
+  }
+  if (ts.isVariableDeclaration(at)) {
+    const list = at.parent;
+    const isLoopBinding =
+      ts.isVariableDeclarationList(list) &&
+      (ts.isForOfStatement(list.parent) || ts.isForInStatement(list.parent));
+    return isLoopBinding ? undefined : at.initializer;
   }
   if (
-    (ts.isPropertyAssignment(parent) ||
-      ts.isBindingElement(parent) ||
-      ts.isJsxAttribute(parent) ||
-      ts.isPropertySignature(parent) ||
-      ts.isPropertyDeclaration(parent) ||
-      ts.isMethodDeclaration(parent)) &&
-    (parent as {name?: ts.Node}).name === node
+    ts.isFunctionDeclaration(declaration) &&
+    declaration.name != null &&
+    // A component is a tag, not a helper: its own targets are its own.
+    !/^[A-Z]/.test(declaration.name.text)
   ) {
-    return false;
-  }
-  if (ts.isBindingElement(parent) && parent.propertyName === node) {
-    return false;
-  }
-  return true;
-}
-
-/** The initializer a name refers to at `at`: the nearest enclosing declaration. */
-function resolveName(
-  at: ts.Identifier,
-  source: ParsedSource,
-): ts.Node | undefined {
-  for (
-    let scope: ts.Node | undefined = at;
-    scope != null;
-    scope = scope.parent
-  ) {
-    const init = source.initializers.get(scope)?.get(at.text);
-    if (init != null) {
-      return init;
-    }
+    return declaration.body;
   }
   return undefined;
 }
 
-function parseSource(sourceText: string, fileName: string): ParsedSource {
-  const sourceFile = ts.createSourceFile(
-    fileName,
-    sourceText,
-    ts.ScriptTarget.Latest,
-    true,
-    fileName.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
-  );
-  const imported = new Map<string, string>();
-  for (const statement of sourceFile.statements) {
-    const clause = ts.isImportDeclaration(statement)
-      ? statement.importClause
-      : undefined;
-    if (clause?.name != null) {
-      imported.set(clause.name.text, clause.name.text);
-    }
-    if (
-      clause?.namedBindings != null &&
-      ts.isNamedImports(clause.namedBindings)
-    ) {
-      for (const element of clause.namedBindings.elements) {
-        imported.set(
-          element.name.text,
-          (element.propertyName ?? element.name).text,
-        );
-      }
-    }
+/** The imported name a JSX tag refers to, or null for a local name. */
+function importedName(
+  tag: ts.JsxTagNameExpression,
+  checker: ts.TypeChecker,
+): string | null {
+  if (!ts.isIdentifier(tag)) {
+    return null;
   }
-  // Every variable's initializer, each name of a destructuring included:
-  // `const {className} = themeProps('x')` binds `className` to the call.
-  const initializers = new Map<ts.Node, Map<string, ts.Node>>();
-  const declare = (at: ts.Node, name: string, init: ts.Node): void => {
-    const scope = enclosingScope(at);
-    const names = initializers.get(scope) ?? new Map<string, ts.Node>();
-    names.set(name, init);
-    initializers.set(scope, names);
-  };
-  const bindIn = (scope: ts.Node | undefined, name: ts.BindingName): void => {
-    if (scope == null) {
-      return;
-    }
-    if (ts.isIdentifier(name)) {
-      const names = initializers.get(scope) ?? new Map<string, ts.Node>();
-      names.set(name.text, name);
-      initializers.set(scope, names);
-    } else {
-      for (const element of name.elements) {
-        if (!ts.isOmittedExpression(element)) {
-          bindIn(scope, element.name);
-        }
-      }
-    }
-  };
-  const bind = (at: ts.Node, name: ts.BindingName, init: ts.Node): void => {
-    if (ts.isIdentifier(name)) {
-      declare(at, name.text, init);
-    } else {
-      for (const element of name.elements) {
-        if (!ts.isOmittedExpression(element)) {
-          bind(at, element.name, init);
-        }
-      }
-    }
-  };
-  // A name bound with no value we can follow (a parameter, a catch
-  // variable, a for-of or for-in binding, `let p;`) still shadows outer
-  // names: it resolves to itself, which reaches no target.
-  const collect = (node: ts.Node): void => {
-    if (ts.isVariableDeclaration(node)) {
-      bind(node, node.name, node.initializer ?? node.name);
-    }
-    if (ts.isParameter(node)) {
-      bindIn(functionBodyOf(node.parent), node.name);
-    }
-    if (ts.isCatchClause(node) && node.variableDeclaration != null) {
-      bindIn(node.block, node.variableDeclaration.name);
-    }
-    if (
-      ts.isFunctionDeclaration(node) &&
-      node.name != null &&
-      node.body != null &&
-      // A component is a tag, not a helper: its own targets are its own.
-      !/^[A-Z]/.test(node.name.text)
-    ) {
-      declare(node, node.name.text, node.body);
-    }
-    ts.forEachChild(node, collect);
-  };
-  collect(sourceFile);
-  return {
-    sourceFile,
-    imported,
-    initializers,
-    where: node =>
-      `${fileName}:${sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1}`,
-  };
+  const declaration = declarationOf(tag, checker);
+  if (declaration != null && ts.isImportSpecifier(declaration)) {
+    return (declaration.propertyName ?? declaration.name).text;
+  }
+  if (declaration != null && ts.isImportClause(declaration)) {
+    return declaration.name?.text ?? null;
+  }
+  return null;
 }
 
 /**
- * For each function component that returns one JSX element directly
- * (`return <Button {...props} isIconOnly />`), the tag it returns. A tag with
- * no target of its own composes the target of the element it returns.
+ * For each component declared with `function` whose body returns one JSX
+ * element at its top level (`return <Button {...props} isIconOnly />`), the
+ * tag it returns. A tag with no target of its own composes the target of the
+ * element it returns.
  */
 function returnedTags(parsed: ParsedSource, out: Map<string, string>): void {
   const visit = (node: ts.Node): void => {
@@ -1335,22 +1258,22 @@ function returnedTags(parsed: ParsedSource, out: Map<string, string>): void {
 
 /**
  * The `themeProps()` names an expression reaches: calls written in it, and
- * calls in the initializers of the variables it names, followed a few steps.
+ * calls in what the names it uses hold, followed a few steps.
  */
 function reachedThemeNames(
   expression: ts.Node,
-  source: ParsedSource,
+  checker: ts.TypeChecker,
   depth = 0,
 ): string[] {
   const names: string[] = [];
   themePropsNames(expression, names);
   if (depth < 4) {
     const visit = (node: ts.Node): void => {
-      if (ts.isIdentifier(node) && isValueReference(node)) {
-        const init = resolveName(node, source);
-        // A name bound to itself (a parameter, `let p;`) reaches nothing.
-        if (init != null && init !== expression && !isBindingName(init)) {
-          names.push(...reachedThemeNames(init, source, depth + 1));
+      if (ts.isIdentifier(node)) {
+        const declaration = declarationOf(node, checker);
+        const value = declaration == null ? undefined : valueOf(declaration);
+        if (value != null && value !== expression) {
+          names.push(...reachedThemeNames(value, checker, depth + 1));
         }
       }
       ts.forEachChild(node, visit);
@@ -1367,7 +1290,7 @@ function reachedThemeNames(
 function findStackedSites(
   sources: ReadonlyArray<{text: string; fileName: string}>,
 ): StackedSite[] {
-  const parsed = sources.map(({text, fileName}) => parseSource(text, fileName));
+  const {checker, parsed} = createProgram(sources);
   const targets = new Set<string>();
   const returns = new Map<string, string>();
   for (const source of parsed) {
@@ -1391,7 +1314,7 @@ function findStackedSites(
     const visit = (node: ts.Node): void => {
       if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
         const tag = node.tagName.getText(source.sourceFile);
-        const importedAs = source.imported.get(tag);
+        const importedAs = importedName(node.tagName, checker);
         const composes =
           /^[A-Z]/.test(tag) && importedAs != null
             ? rootTarget(importedAs)
@@ -1409,7 +1332,7 @@ function findStackedSites(
             if (placed == null) {
               continue;
             }
-            for (const target of reachedThemeNames(placed, source)) {
+            for (const target of reachedThemeNames(placed, checker)) {
               if (target !== composes) {
                 sites.push({target, composes, tag, where: source.where(node)});
               }
@@ -1676,6 +1599,41 @@ describe('findStackedSites', () => {
       },
     ]);
     expect(sites.map(stackedKey)).toEqual(['chain-row on button']);
+  });
+
+  it.each([
+    [
+      'a loop binding that hides a later variable of the same name',
+      `function A(items) { const out = []; for (const p of items) { out.push(<Button {...p} />); } const p = themeProps('late-row'); return out; }`,
+    ],
+    [
+      'a parameter named like an imported component',
+      `function Row({Button}) { return <Button {...themeProps('row')} />; }`,
+    ],
+    [
+      'a getter named like an outer variable',
+      `function A() { const className = themeProps('outer-row').className; void className; return <Button {...{get className() { return 'x'; }}} />; }`,
+    ],
+  ])('blames no target for %s', (_shape, body) => {
+    const sites = findStackedSites([
+      BUTTON,
+      {
+        fileName: 'Scope.tsx',
+        text: `import {Button} from '../Button';\n${body}`,
+      },
+    ]);
+    expect(sites).toEqual([]);
+  });
+
+  it('follows a var out of the block it is written in', () => {
+    const sites = findStackedSites([
+      BUTTON,
+      {
+        fileName: 'Var.tsx',
+        text: `import {Button} from '../Button';\nfunction A(c) { if (c) { var p = themeProps('var-row'); } return <Button {...p} />; }`,
+      },
+    ]);
+    expect(sites.map(stackedKey)).toEqual(['var-row on button']);
   });
 
   it('does not follow a property name to a variable of the same name', () => {

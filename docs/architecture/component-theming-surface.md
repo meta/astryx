@@ -495,14 +495,15 @@ how themes become output, or the design rationale for a component's appearance.
 Known conformance and verification gaps:
 
 - INV5 gap: shipped targets sit on another component's target without meeting
-  (a) or (b); `stackedTargets.test.baseline.json` lists each one the check sees, with its gap.
-  They are of three kinds: targets with no anatomy entry of their own (such as
-  `radio-list-item`, `toggle-button`, `checkbox-label`, Lab's MediaPlayer
-  controls and Lab's Comments roots); mapped targets whose Theming anatomy
-  prose does not yet name the target each sits on (such as `checkbox-list`,
-  `clickable-card` and `switch-label`, and the icon, close-button and
-  clear-button targets); and `file-input-icon`, whose prose names `icon` but
-  states no visual contract.
+  (a) or (b); `stackedTargets.test.baseline.json` lists each one the check sees,
+  with its gap. They are of three kinds: targets with no anatomy entry of their
+  own (such as `radio-list-item`, `list-item`, `transfer-list-item`,
+  `toggle-button`, `chat-send-button`, `toast-close`, `checkbox-label`, Lab's
+  MediaPlayer controls and Lab's Comments and EmojiPicker roots); mapped targets
+  whose Theming anatomy prose does not yet name the target each sits on (such
+  as `checkbox-list`, `clickable-card`, `switch-label` and `banner-close`, and
+  the indicator, status, toggle, close and clear icons and buttons); and
+  `file-input-icon`, whose prose names `icon` but states no visual contract.
   The check does not see a target that reaches its element through a
   component a hook returns or through a forwarded prop:
   `dropdown-menu-radio` on RadioIndicator's `radio-indicator` and
