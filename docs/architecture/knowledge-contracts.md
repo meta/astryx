@@ -355,6 +355,10 @@ Every record is either:
   individual run inventories. Accepted visual baselines, reusable stories and
   test fixtures, shipped documentation media, and repository-owned receipts
   explicitly permitted by their current owner remain versioned with the code.
+  A device or emulator clip that a verification row needs is kept by the
+  maintainers who checked it; the pull request states it in text (device or
+  emulator, browser, head, animation scale or slow-device profile, result) and
+  does not attach or link it.
 - **INV23 — Cleanup preserves historical evidence.** Removing disposable assets
   from the current tree MUST NOT rewrite history or break existing commit-pinned
   evidence links. Before deletion, every removed file has a verified public
@@ -367,7 +371,9 @@ Every record is either:
   the remote anchor, exact bytes, and existing links before removing source files.
 - **INV24 — Storage does not change proof or authority.** The pull request's text
   states the claim, tested build, relevant state, observed result, and evidence
-  links; an image or expiring artifact is not the only record of the conclusion.
+  links (none for a device or emulator clip that INV22 keeps with the
+  maintainers); an image or expiring artifact is not the only record of the
+  conclusion.
   Attachments remain evidence under INV16, not authority. Owner-specific receipt
   requirements, operational audit stores, and CI artifact lifetimes remain with
   their current owners. [AST-009](../specs/AST-009/spec.md) owns real-AT receipts;
@@ -1041,8 +1047,9 @@ this flow passes the historical review benchmark and is enforced on pull request
   creation of its first check suite. GitHub can re-bind an older review to a
   new head. An unreadable push time counts no review. The direct reconciler clears only a current-head
   gate already owned by `review-signal`; an effective ENGOWNER
-  `CHANGES_REQUESTED` or `DISMISSED` state first restores the hard status gate to
-  pending, then restores its advisory label. A failed status write performs no
+  `CHANGES_REQUESTED` state first fails the hard status gate, and a `DISMISSED`
+  state first restores it to pending (`spec:AST-030` FR15); then it restores its
+  advisory label. A failed status write performs no
   preceding label mutation.
   Approval, withdrawal, and dismissal all recheck the head immediately before
   mutation, and an ungated head never acquires a gate from review state alone.
@@ -1249,6 +1256,11 @@ commit makes it pending again. An effective ENGOWNER request for changes on the
 exact head keeps the gate pending over an app approval, and an ENGOWNER approval
 still clears the gate for every author.
 
+Amended by `spec:AST-030` DEC-35: a request for changes at the exact head, from
+an engineering owner or from the review app where its verdict counts, fails the
+gate instead of keeping it pending; a dismissal or a new commit still makes it
+pending.
+
 Authors without write permission, including read-only members and fork
 contributors, keep ENGOWNER approval as the only way to clear the gate. The
 permission comes from the repository's collaborator permission at evaluation
@@ -1348,7 +1360,8 @@ supplies it.
 - **One review gate.** `review-required` carries both the code review and the
   spec approval. Code review leads while it is missing; once it is satisfied, a
   missing spec approval shows on the same status; success needs both. A missing
-  approval is `pending`, never a failure. The status names who can approve:
+  approval is `pending`, never a failure; a request for changes on the code
+  review fails it (`spec:AST-030` FR15). The status names who can approve:
 
   | Spec groups still missing                | `review-required` text                                                                    |
   | ---------------------------------------- | ----------------------------------------------------------------------------------------- |

@@ -35,6 +35,7 @@ import React, {
 import {useCommittedRefInto} from '../hooks/useCommittedRef';
 import * as stylex from '@stylexjs/stylex';
 import {withTextDirection} from '../utils/textDirection';
+import {InteractiveHostContext} from '../internal/interactiveHost';
 import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
 import {useTooltip} from '../Tooltip';
 import {Icon, renderIconSlot, type IconType} from '../Icon';
@@ -790,7 +791,7 @@ interface SelectorPropsBase<
 
   /**
    * Placeholder text when no value is selected.
-   * @default 'Select...'
+   * @default 'Select…'
    */
   placeholder?: string;
 
@@ -894,7 +895,7 @@ interface SelectorPropsBase<
 
   /**
    * Placeholder text for the search input.
-   * @default 'Search...'
+   * @default 'Search…'
    */
   searchPlaceholder?: string;
 
@@ -1060,9 +1061,12 @@ const SelectorOptionRow = memo(function SelectorOptionRow({
     </span>
   );
 
+  // An option is the control, so a dot in it takes no focus stop of its own.
   const optionContent = (
     <span {...stylex.props(styles.itemContent)}>
-      {renderOption ? renderOption(item) : <DefaultOption option={item} />}
+      <InteractiveHostContext value={true}>
+        {renderOption ? renderOption(item) : <DefaultOption option={item} />}
+      </InteractiveHostContext>
     </span>
   );
 
@@ -2461,7 +2465,9 @@ export function Selector<T extends SelectorOptionType>(
           // aria-disabled; the isDisabled guards in useCombobox block every way
           // of opening it.
           aria-disabled={isDisabled ? 'true' : undefined}>
-          {valueContent}
+          <InteractiveHostContext value={true}>
+            {valueContent}
+          </InteractiveHostContext>
         </button>
         {/* A disabled selector submits no value. */}
         {htmlName != null && !isDisabled && (

@@ -23,6 +23,9 @@ import {
   $getRoot,
   $getSelection,
   $isElementNode,
+  $isRangeSelection,
+  $isTextNode,
+  $setSelection,
   type LexicalEditor,
   type LexicalNode,
 } from 'lexical';
@@ -454,5 +457,181 @@ describe('RichTextEditorToolbar link popover', () => {
         {url: 'https://example.com/', target: '_blank', text: 'Ship'},
       ]),
     );
+  });
+
+  /**
+   * jsdom has no highlight registry: stand in for one, so the cases can read
+   * what the browser would paint.
+   */
+  function stubHighlights(): () => void {
+    const globals = globalThis as Record<string, unknown>;
+    const hadCss = 'CSS' in globals;
+    const previousCss = globals.CSS;
+    const hadHighlight = 'Highlight' in globals;
+    const previousHighlight = globals.Highlight;
+    class FakeHighlight {
+      readonly ranges: Range[];
+      constructor(...ranges: Range[]) {
+        this.ranges = ranges;
+      }
+    }
+    globals.Highlight = FakeHighlight;
+    globals.CSS = {
+      ...(typeof previousCss === 'object' ? previousCss : {}),
+      highlights: new Map<string, FakeHighlight>(),
+    };
+    return () => {
+      if (hadCss) {
+        globals.CSS = previousCss;
+      } else {
+        delete globals.CSS;
+      }
+      if (hadHighlight) {
+        globals.Highlight = previousHighlight;
+      } else {
+        delete globals.Highlight;
+      }
+    };
+  }
+
+  function highlightedText(): string[] {
+    const registry = (
+      globalThis as unknown as {
+        CSS: {highlights: Map<string, {ranges: Range[]}>};
+      }
+    ).CSS.highlights;
+    const highlight = registry.get('astryx-richtext-link-selection');
+    return (highlight?.ranges ?? []).map(range => range.toString());
+  }
+
+  it('marks the text it will link while the URL field holds the selection', async () => {
+    const restore = stubHighlights();
+
+    try {
+      const editor = await renderEditor();
+      await seed(editor);
+      await openFromLinkButton();
+
+      // The browser paints the range itself, so there is no element over the
+      // text: the words keep the contrast the system pairs with its own
+      // selection, and a scroll or a reflow moves the mark with them.
+      await waitFor(() => expect(highlightedText()).toEqual(['Ship']));
+
+      fireEvent.click(screen.getByRole('button', {name: 'Cancel', ...h}));
+
+      await waitFor(() => expect(highlightedText()).toEqual([]));
+    } finally {
+      restore();
+    }
+  });
+
+  it('marks the words it will link, not the ones the editor holds now', async () => {
+    const restore = stubHighlights();
+
+    try {
+      const editor = await renderEditor();
+      await seed(editor);
+      // The editor's own selection goes; the popover still links the words
+      // it noted, so it marks those and not what the editor holds now.
+      act(() => {
+        editor.update(
+          () => {
+            $setSelection(null);
+          },
+          {discrete: true},
+        );
+      });
+      await act(async () => {});
+
+      await openFromLinkButton();
+
+      expect(highlightedText()).toEqual(['Ship']);
+    } finally {
+      restore();
+    }
+  });
+
+  it('marks the whole link a caret sits in, which Apply re-addresses', async () => {
+    const restore = stubHighlights();
+
+    try {
+      const editor = await renderEditor();
+      await seed(editor, {link: true});
+      act(() => {
+        editor.update(
+          () => {
+            const selection = $getSelection();
+            if ($isRangeSelection(selection)) {
+              selection.focus.set(
+                selection.anchor.key,
+                selection.anchor.offset,
+                selection.anchor.type,
+              );
+            }
+          },
+          {discrete: true},
+        );
+      });
+      await act(async () => {});
+
+      await openFromLinkButton();
+
+      expect(highlightedText()).toEqual(['the docs']);
+    } finally {
+      restore();
+    }
+  });
+
+  it('marks the whole link when part of it is selected, which Apply re-addresses', async () => {
+    const restore = stubHighlights();
+
+    try {
+      const editor = await renderEditor();
+      await seed(editor, {link: true});
+      act(() => {
+        editor.update(
+          () => {
+            const selection = $getSelection();
+            if ($isRangeSelection(selection)) {
+              const [node] = selection.getNodes();
+              if ($isTextNode(node)) {
+                node.select(0, 3);
+              }
+            }
+          },
+          {discrete: true},
+        );
+      });
+      await act(async () => {});
+
+      await openFromLinkButton();
+
+      expect(highlightedText()).toEqual(['the docs']);
+    } finally {
+      restore();
+    }
+  });
+
+  it('marks nothing at a caret, which has no text to link', async () => {
+    const restore = stubHighlights();
+
+    try {
+      const editor = await renderEditor();
+      await seed(editor);
+      act(() => {
+        editor.update(
+          () => {
+            $getSelection()?.getNodes()[0]?.selectEnd();
+          },
+          {discrete: true},
+        );
+      });
+      await act(async () => {});
+      await openFromLinkButton();
+
+      expect(highlightedText()).toEqual([]);
+    } finally {
+      restore();
+    }
   });
 });

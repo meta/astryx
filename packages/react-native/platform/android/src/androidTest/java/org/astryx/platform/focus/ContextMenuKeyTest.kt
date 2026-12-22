@@ -5,7 +5,7 @@
 // installs it (it takes the keys no view handled, ContextMenuKey among them). The control's accessibility delegate stands in for React Native's: it lists the named
 // action under a custom id and, when the action runs, mounts a menu with two rows in a layer above the screen (as the
 // drawn ContextMenu does, inside a layer host that is always mounted, as a LayerProvider's is). The key's down runs the action, the menu's first row takes the keyboard focus, and when
-// the menu closes the control has the focus again. Runs on an emulator: `:astryxdesign_react-native:connectedDebugAndroidTest`,
+// the menu closes the control has the focus again. While it is open, Up and Down at its ends wrap inside it (held too), Left and Right stay in it, and Tab or Shift+Tab closes it, a drilled-in level included, through Back, then moves the focus one step on from the control (after it for Tab, before it for Shift+Tab). Runs on an emulator: `:astryxdesign_react-native:connectedDebugAndroidTest`,
 // or the test APK through `am instrument`.
 package org.astryx.platform.focus
 
@@ -19,6 +19,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import androidx.activity.OnBackPressedCallback
 import androidx.test.platform.app.InstrumentationRegistry
 import com.facebook.react.R
 import com.facebook.react.bridge.JavaOnlyArray
@@ -45,6 +46,11 @@ internal class ContextMenuKeyTest {
   private lateinit var layerHost: FrameLayout
   private var menuRows: List<View> = emptyList()
   private var actionsRun = 0
+  private var backPresses = 0
+  /** While true, the menu's Back consumer takes a Back press and changes nothing (a menu whose Back does not close it). */
+  private var backChangesNothing = false
+  /** A drilled-in level's rows while it is open (they replace the menu's rows inside its layer). */
+  private var subRows: List<View> = emptyList()
 
   /** Up and down keys a view in the window saw (the release of a press that opened the menu must reach none). */
   private val keysSeenByViews = ArrayList<String>()
@@ -82,6 +88,24 @@ internal class ContextMenuKeyTest {
       layerHost = FrameLayout(activity)
       activity.root.addView(layerHost, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
       ForwardFocusOrder.install(activity.window.decorView, screen) { false }
+      // The menu's Back consumer, as the drawn menu's back dismiss is: a Back press closes the open menu.
+      activity.onBackPressedDispatcher.addCallback(
+          object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+              backPresses += 1
+              if (backChangesNothing) return
+              // A drilled-in level goes up one level (its rows go, the menu's rows show again), as the drawn menu's
+              // Back does; else the menu closes.
+              if (subRows.isNotEmpty()) {
+                for (row in subRows) menu?.removeView(row)
+                subRows = emptyList()
+                for (row in menuRows) row.visibility = View.VISIBLE
+                return
+              }
+              menu?.let { layerHost.removeView(it) }
+              menu = null
+            }
+          })
     }
     instrumentation.waitForIdleSync()
   }
@@ -109,9 +133,21 @@ internal class ContextMenuKeyTest {
           }
         }
     for (row in rows) layer.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ROW_PX))
+    // React Native's nativeID on the menu's surface: the id its flyouts carry too (src/DropdownMenu/internal/menuLayerOwner).
+    layer.setTag(R.id.view_tag_native_id, MENU_LAYER_ID)
     layerHost.addView(layer, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 2 * ROW_PX).apply { topMargin = 3 * ROW_PX })
     menu = layer
     menuRows = rows
+  }
+
+  private fun waitForClosed(what: String) {
+    val deadline = SystemClock.uptimeMillis() + 3_000
+    var open = true
+    while (open && SystemClock.uptimeMillis() < deadline) {
+      instrumentation.runOnMainSync { open = menu != null }
+      if (open) SystemClock.sleep(20)
+    }
+    assertFalse(what, open)
   }
 
   private fun closeMenu() {
@@ -283,6 +319,7 @@ internal class ContextMenuKeyTest {
     lateinit var row: View
     instrumentation.runOnMainSync {
       val layer = FrameLayout(activity)
+      layer.setTag(R.id.view_tag_native_id, MENU_LAYER_ID)
       row = View(activity).apply { isFocusable = true }
       layer.addView(row, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ROW_PX))
       layerHost.addView(layer, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ROW_PX).apply { topMargin = 6 * ROW_PX })
@@ -340,6 +377,256 @@ internal class ContextMenuKeyTest {
   }
 
   @Test
+  fun upAndDownAtTheMenusEndsWrapInsideTheOpenMenu() {
+    focusBubble()
+    press(KeyEvent.KEYCODE_MENU)
+    val first = firstMenuRow()
+    waitForFocus(first, "the menu's first row has the focus")
+    val last = menuRows.last()
+    // Up on the first row: the screen's last control is above the menu, and the window would move the focus there.
+    press(KeyEvent.KEYCODE_DPAD_UP)
+    assertSame("Up on the first row goes to the last row, in the open menu", last, focused())
+    press(KeyEvent.KEYCODE_DPAD_DOWN)
+    assertSame("Down on the last row goes to the first row", first, focused())
+    press(KeyEvent.KEYCODE_DPAD_DOWN)
+    assertSame("Down inside the menu is the window's own move", last, focused())
+    closeMenu()
+    waitForFocus(bubble, "the bubble has the focus back after the menu closed")
+  }
+
+  @Test
+  fun tabOnARowClosesTheMenuThroughBackAndMovesOnToTheControlAfterTheBubble() {
+    focusBubble()
+    press(KeyEvent.KEYCODE_MENU)
+    waitForFocus(firstMenuRow(), "the menu's first row has the focus")
+    press(KeyEvent.KEYCODE_TAB)
+    waitForClosed("Tab on a row closes the menu")
+    assertEquals("the menu closed through one Back press", 1, backPresses)
+    waitForFocus(plain, "after Tab closed the menu, the focus moved on from the bubble to the control after it, as on the web")
+  }
+
+  @Test
+  fun shiftTabOnARowClosesTheMenuAndMovesBackToTheControlBeforeTheBubble() {
+    focusBubble()
+    press(KeyEvent.KEYCODE_MENU)
+    waitForFocus(firstMenuRow(), "the menu's first row has the focus")
+    instrumentation.runOnMainSync { assertTrue(menuRows.last().requestFocus()) }
+    press(KeyEvent.KEYCODE_TAB, KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON)
+    waitForClosed("Shift+Tab on a row closes the menu")
+    assertEquals("the menu closed through one Back press", 1, backPresses)
+    waitForFocus(before, "after Shift+Tab closed the menu, the focus moved back from the bubble to the control before it")
+  }
+
+  @Test
+  fun aTabCloseThatStopsShortLeavesALaterCloseGivingTheFocusBackOnly() {
+    focusBubble()
+    press(KeyEvent.KEYCODE_MENU)
+    waitForFocus(firstMenuRow(), "the menu's first row has the focus")
+    // The Tab's Back press changes nothing, so its close stops after the per-level wait with the menu still open.
+    backChangesNothing = true
+    press(KeyEvent.KEYCODE_TAB)
+    SystemClock.sleep(1_500)
+    instrumentation.waitForIdleSync()
+    assertEquals("the Tab sent one Back press", 1, backPresses)
+    assertTrue("the menu is still open", menu != null)
+    backChangesNothing = false
+    // Then the menu closes another way (Escape, a pick): the focus goes back to the bubble and stays there.
+    closeMenu()
+    waitForFocus(bubble, "the bubble has the focus back after the menu closed")
+    SystemClock.sleep(300)
+    instrumentation.waitForIdleSync()
+    assertSame("the focus stays on the bubble: the stopped Tab does not move it on", bubble, focused())
+  }
+
+  @Test
+  fun tabInADrilledInSubMenuClosesTheWholeMenuAndMovesOn() {
+    focusBubble()
+    press(KeyEvent.KEYCODE_MENU)
+    waitForFocus(firstMenuRow(), "the menu's first row has the focus")
+    lateinit var subRow: View
+    instrumentation.runOnMainSync {
+      subRow = View(activity).apply { isFocusable = true }
+      menu!!.addView(subRow, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ROW_PX))
+      subRows = listOf(subRow)
+      for (row in menuRows) row.visibility = View.GONE
+    }
+    waitForFocus(subRow, "the sub-menu's row has the focus")
+    press(KeyEvent.KEYCODE_TAB)
+    waitForClosed("Tab in the drilled-in sub-menu closes the whole menu")
+    assertEquals("one Back press per level: the sub-menu, then the menu", 2, backPresses)
+    waitForFocus(plain, "after Tab closed the menu from its sub-menu, the focus moved on to the control after the bubble")
+  }
+
+  @Test
+  fun rightIntoAnOpenFlyoutBesideTheMenuIsTheWindowsMove() {
+    focusBubble()
+    press(KeyEvent.KEYCODE_MENU)
+    val first = firstMenuRow()
+    waitForFocus(first, "the menu's first row has the focus")
+    // A flyout sub-menu opens beside the first row (a new layer in the host); the keyboard focus stays on the row.
+    val flyoutRow = layerBesideFirstRow(first, MENU_LAYER_ID)
+    assertSame("the row keeps the focus while the flyout opens", first, focused())
+    press(KeyEvent.KEYCODE_DPAD_RIGHT)
+    assertSame("Right from the row moves into the open flyout", flyoutRow, focused())
+    instrumentation.runOnMainSync {
+      flyout?.let { layerHost.removeView(it) }
+      flyout = null
+    }
+    closeMenu()
+    waitForFocus(bubble, "the bubble has the focus back after the menu closed")
+  }
+
+  @Test
+  fun rightStaysOnTheRowWithAToastBesideIt() {
+    focusBubble()
+    press(KeyEvent.KEYCODE_MENU)
+    val first = firstMenuRow()
+    waitForFocus(first, "the menu's first row has the focus")
+    // A toast raised beside the first row, where a flyout would be: a new layer in the host that this menu did not open.
+    val toastRow = layerBesideFirstRow(first, null)
+    press(KeyEvent.KEYCODE_DPAD_RIGHT)
+    assertSame("Right on the row stays on it, not in the toast", first, focused())
+    assertFalse("the toast's row did not take the focus", toastRow.isFocused)
+    instrumentation.runOnMainSync {
+      flyout?.let { layerHost.removeView(it) }
+      flyout = null
+    }
+    closeMenu()
+    waitForFocus(bubble, "the bubble has the focus back after the menu closed")
+  }
+
+  /** A new layer in the host beside [first] (the menu's rows narrowed to the left half), with [nativeId]; its row. */
+  private fun layerBesideFirstRow(first: View, nativeId: String?): View {
+    lateinit var flyoutRow: View
+    instrumentation.runOnMainSync {
+      val layer = FrameLayout(activity)
+      if (nativeId != null) layer.setTag(R.id.view_tag_native_id, nativeId)
+      flyoutRow = View(activity).apply { isFocusable = true }
+      layer.addView(flyoutRow, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ROW_PX))
+      val at = IntArray(2)
+      first.getLocationInWindow(at)
+      val host = IntArray(2)
+      layerHost.getLocationInWindow(host)
+      layerHost.addView(
+          layer,
+          FrameLayout.LayoutParams(layerHost.width / 2, ROW_PX).apply {
+            leftMargin = layerHost.width / 2
+            topMargin = at[1] - host[1]
+          })
+      flyout = layer
+      // The menu's rows take the left half, so the new layer lies to their right.
+      for (row in menuRows) row.layoutParams = (row.layoutParams as LinearLayout.LayoutParams).apply { width = layerHost.width / 2 - 10 }
+      menu!!.requestLayout()
+    }
+    instrumentation.waitForIdleSync()
+    return flyoutRow
+  }
+
+  @Test
+  fun downOnTheLastRowWrapsEvenWithAnOpenFlyoutBelowIt() {
+    focusBubble()
+    press(KeyEvent.KEYCODE_MENU)
+    val first = firstMenuRow()
+    waitForFocus(first, "the menu's first row has the focus")
+    // A flyout layer below the menu (openFlyout's place), not focused.
+    instrumentation.runOnMainSync {
+      val layer = FrameLayout(activity)
+      layer.addView(View(activity).apply { isFocusable = true }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ROW_PX))
+      layerHost.addView(layer, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ROW_PX).apply { topMargin = 6 * ROW_PX })
+      flyout = layer
+      assertTrue(menuRows.last().requestFocus())
+    }
+    instrumentation.waitForIdleSync()
+    press(KeyEvent.KEYCODE_DPAD_DOWN)
+    assertSame("Down on the last row wraps to the first row, not into the layer below", first, focused())
+    instrumentation.runOnMainSync {
+      flyout?.let { layerHost.removeView(it) }
+      flyout = null
+    }
+    closeMenu()
+    waitForFocus(bubble, "the bubble has the focus back after the menu closed")
+  }
+
+  @Test
+  fun upOnTheFirstRowWrapsWithAnUnrelatedLayerAboveIt() {
+    focusBubble()
+    press(KeyEvent.KEYCODE_MENU)
+    val first = firstMenuRow()
+    waitForFocus(first, "the menu's first row has the focus")
+    // A layer that is not the menu's (a toast) raised in the same host above the menu while it is open.
+    lateinit var toastRow: View
+    instrumentation.runOnMainSync {
+      val toast = FrameLayout(activity)
+      toastRow = View(activity).apply { isFocusable = true }
+      toast.addView(toastRow, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ROW_PX))
+      layerHost.addView(toast, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ROW_PX).apply { topMargin = ROW_PX })
+      flyout = toast
+    }
+    instrumentation.waitForIdleSync()
+    press(KeyEvent.KEYCODE_DPAD_UP)
+    assertSame("Up on the first row wraps to the last row, not into the toast", menuRows.last(), focused())
+    instrumentation.runOnMainSync {
+      flyout?.let { layerHost.removeView(it) }
+      flyout = null
+    }
+    closeMenu()
+    waitForFocus(bubble, "the bubble has the focus back after the menu closed")
+  }
+
+  @Test
+  fun leftAndRightStayInTheOpenMenu() {
+    focusBubble()
+    press(KeyEvent.KEYCODE_MENU)
+    val first = firstMenuRow()
+    waitForFocus(first, "the menu's first row has the focus")
+    press(KeyEvent.KEYCODE_DPAD_LEFT)
+    assertSame("Left on a row with nothing of the menu beside it stays", first, focused())
+    press(KeyEvent.KEYCODE_DPAD_RIGHT)
+    assertSame("Right on a row with nothing of the menu beside it stays", first, focused())
+    closeMenu()
+    waitForFocus(bubble, "the bubble has the focus back after the menu closed")
+  }
+
+  @Test
+  fun aHeldArrowKeepsWrappingInsideTheOpenMenu() {
+    focusBubble()
+    press(KeyEvent.KEYCODE_MENU)
+    val first = firstMenuRow()
+    waitForFocus(first, "the menu's first row has the focus")
+    val last = menuRows.last()
+    instrumentation.runOnMainSync { assertTrue(last.requestFocus()) }
+    // Down held on the last row: the press wraps to the first row, its repeats go on (to the last, then the first).
+    val now = SystemClock.uptimeMillis()
+    instrumentation.sendKeySync(KeyEvent(now, now, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_DOWN, 0))
+    instrumentation.waitForIdleSync()
+    assertSame("Down on the last row goes to the first row", first, focused())
+    instrumentation.sendKeySync(KeyEvent(now, SystemClock.uptimeMillis(), KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_DOWN, 1))
+    instrumentation.waitForIdleSync()
+    assertSame("the first repeat moves on to the last row", last, focused())
+    instrumentation.sendKeySync(KeyEvent(now, SystemClock.uptimeMillis(), KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_DOWN, 2))
+    instrumentation.waitForIdleSync()
+    assertSame("the second repeat wraps to the first row again", first, focused())
+    instrumentation.sendKeySync(KeyEvent(now, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_DOWN, 0))
+    instrumentation.waitForIdleSync()
+    closeMenu()
+    waitForFocus(bubble, "the bubble has the focus back after the menu closed")
+  }
+
+  @Test
+  fun theEndsStillWrapAfterTheFocusLeftTheOpenMenuAndCameBack() {
+    focusBubble()
+    press(KeyEvent.KEYCODE_MENU)
+    val first = firstMenuRow()
+    waitForFocus(first, "the menu's first row has the focus")
+    instrumentation.runOnMainSync { assertTrue(before.requestFocus()) }
+    instrumentation.runOnMainSync { assertTrue(first.requestFocus()) }
+    press(KeyEvent.KEYCODE_DPAD_UP)
+    assertSame("Up on the first row still goes to the last row", menuRows.last(), focused())
+    closeMenu()
+    waitForFocus(bubble, "the bubble has the focus back after the menu closed")
+  }
+
+  @Test
   fun otherKeysAndControlsWithoutTheActionAreLeftAlone() {
     focusBubble()
     // F10 alone and the Menu key with Ctrl are not context-menu keys.
@@ -365,5 +652,7 @@ internal class ContextMenuKeyTest {
     /** React Native numbers custom actions from 0x3f000000. */
     const val CUSTOM_ID = 0x3f000001
     const val ROW_PX = 120
+    /** The menu's id as React Native sets it (ContextMenuKey.MENU_LAYER_ID_PREFIX plus React's useId). */
+    const val MENU_LAYER_ID = "astryx-menu-layer::r1:"
   }
 }

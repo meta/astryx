@@ -14,24 +14,11 @@
  * in JavaScript adds its own listener, which still works.
  */
 import React from 'react';
-import {Animated} from 'react-native';
-import type {HostInstance} from 'react-native';
+import type {Animated, HostInstance} from 'react-native';
+import {attachNativeEventMapping} from '../nativeEvent';
 
-/**
- * The host view's native tag (Fabric's public instance `__nativeTag`, the legacy renderer's `_nativeTag`; React Native's
- * private fields, as src/platform/chromeScroll reads them): attachNativeEvent given the number never resolves the
- * instance through findNodeHandle (React's StrictMode deprecation log). Null: pass the instance.
- */
-export function nativeTagOf(value: unknown): number | null {
-  if (value === null || typeof value !== 'object') {
-    return null;
-  }
-  const v = value as Record<string, unknown>;
-  if (typeof v.__nativeTag === 'number') {
-    return v.__nativeTag;
-  }
-  return typeof v._nativeTag === 'number' ? v._nativeTag : null;
-}
+export {nativeTagOf} from '../nativeEvent';
+export type {NativeEventMapping} from '../nativeEvent';
 
 /** A frame event's mapping: the event's field → the value it drives (null: no value given, nothing attached). */
 export type FrameMapping = Readonly<Record<string, Animated.Value>> | null;
@@ -47,24 +34,10 @@ export function useNativeFrameEvent(
 ): void {
   React.useLayoutEffect(() => {
     const target = host.current;
-    if (
-      target === null ||
-      mapping === null ||
-      Object.keys(mapping).length === 0
-    ) {
+    if (target === null || mapping === null) {
       return undefined;
     }
-    let attached: {detach: () => void} | null = null;
-    try {
-      attached = Animated.attachNativeEvent(
-        nativeTagOf(target) ?? (target as never),
-        eventName,
-        [{nativeEvent: {...mapping}}],
-        undefined,
-      );
-    } catch {
-      attached = null;
-    }
+    const attached = attachNativeEventMapping(target, eventName, mapping);
     return () => attached?.detach();
   }, [host, eventName, mapping]);
 }

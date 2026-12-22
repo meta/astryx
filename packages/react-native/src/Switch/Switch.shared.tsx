@@ -15,7 +15,12 @@
  *   Switch.android.tsx (labelPosition/labelSpacing from the caller) and the shared-view Switch.tsx (core defaults).
  */
 import React from 'react';
-import {Animated, Switch as RNSwitch, View} from 'react-native';
+import {
+  Animated,
+  Switch as RNSwitch,
+  View,
+  useAnimatedValue,
+} from 'react-native';
 import {Pressable} from '../platform/Pressable';
 import type {
   AccessibilityActionEvent,
@@ -86,7 +91,7 @@ const DECORATIVE = {
  */
 function useThumbMotion(isOn: boolean, size: 'sm' | 'md', isRTL: boolean) {
   const motion = useMotion();
-  const progress = React.useRef(new Animated.Value(isOn ? 1 : 0)).current;
+  const progress = useAnimatedValue(isOn ? 1 : 0);
   const previous = React.useRef(isOn);
   const settle = React.useCallback(
     (to: boolean) => {
