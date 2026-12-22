@@ -16,7 +16,7 @@
  * Composition: none.
  */
 import React from 'react';
-import {Animated, View} from 'react-native';
+import {Animated, View, useAnimatedValue} from 'react-native';
 import {Button} from '../Button/Button';
 import type {RNBaseProps} from '../contract/base';
 import {useStrings} from '../i18n/strings';
@@ -58,7 +58,7 @@ export function ChatLayoutScrollButton({
   const s = useChatLayoutScrollButtonStyles();
   const strings = useStrings();
   const motion = useMotion();
-  const opacity = React.useRef(new Animated.Value(isVisible ? 1 : 0)).current;
+  const opacity = useAnimatedValue(isVisible ? 1 : 0);
   React.useEffect(() => {
     const animation = Animated.timing(opacity, {
       toValue: isVisible ? 1 : 0,

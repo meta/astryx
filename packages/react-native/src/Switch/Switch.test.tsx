@@ -6,6 +6,7 @@
  * Android view is loaded with Platform mocked (section 8.1 item 6).
  */
 import React from 'react';
+import {processColor} from 'react-native';
 import renderer, {act} from 'react-test-renderer';
 import type {ReactTestInstance} from 'react-test-renderer';
 import {expectAccessible, expectSingleFocusable} from '../../test/a11y';
@@ -53,6 +54,14 @@ import {switchThumbRest, switchThumbTravel} from './Switch.styles';
 
 // The test renderer has no native animation driver: a natively driven value never re-renders the view it moves.
 jest.mock('../internal/nativeDriver', () => ({USE_NATIVE_DRIVER: false}));
+
+/** A colour in any notation (the track's motion value reads as rgba()) as #rrggbbaa. */
+function hexOf(color: unknown): string {
+  const argb = (processColor(color as string) as number) >>> 0;
+  const part = (shift: number) =>
+    ((argb >>> shift) & 0xff).toString(16).padStart(2, '0');
+  return `#${part(16)}${part(8)}${part(0)}${part(24)}`;
+}
 
 /** The drawn thumb's transform (translateX, scale) as the test renderer resolves it. */
 function thumbTransform(thumb: ReactTestInstance): {
@@ -514,8 +523,11 @@ describe('Switch under a theme whose full radius is no pill (round T1: Y2K)', ()
       padding: SWITCH_TRACK_DP.md.inset,
       borderRadius: 0,
       justifyContent: 'flex-start',
-      backgroundColor: themeFixtures.y2k.light.color.accent,
     });
+    // The track's colour is a motion value (it fades on a value change): the same colour, in the node's own notation.
+    expect(processColor(flattenedStyle(track).backgroundColor as string)).toBe(
+      processColor(themeFixtures.y2k.light.color.accent),
+    );
     expect([
       SWITCH_TRACK_DP.md.width,
       SWITCH_TRACK_DP.md.height,
@@ -666,8 +678,10 @@ describe('Switch: drawn by default (Astryx draws; native only where a theme or t
       padding: 4,
       borderRadius: t.radius.full,
       justifyContent: 'flex-start',
-      backgroundColor: t.color.accent,
     });
+    expect(processColor(flattenedStyle(track).backgroundColor as string)).toBe(
+      processColor(t.color.accent),
+    );
     expect(t.radius.full * 2).toBeGreaterThanOrEqual(24);
     expect(flattenedStyle(thumbOf(track))).toMatchObject({
       width: 20,
@@ -690,7 +704,7 @@ describe('Switch: drawn by default (Astryx draws; native only where a theme or t
     });
     expect(
       contrastOf(
-        flattenedStyle(offTrack).backgroundColor as string,
+        hexOf(flattenedStyle(offTrack).backgroundColor),
         themeFixtures.matcha.dark.color.backgroundSurface,
       )!,
     ).toBeGreaterThanOrEqual(3);

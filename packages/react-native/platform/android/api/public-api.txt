@@ -1106,6 +1106,10 @@ fun org.astryx.platform.gestures.AstryxDragSnapManager.setHorizontalAfter  # `@R
 fun org.astryx.platform.gestures.AstryxDragSnapManager.setHorizontalBefore  # `@ReactProp` setter React Native finds by reflection on `AstryxDragSnapManager`
 fun org.astryx.platform.gestures.AstryxDragSnapManager.setHorizontalDismissAfter  # `@ReactProp` setter React Native finds by reflection on `AstryxDragSnapManager`
 fun org.astryx.platform.gestures.AstryxDragSnapManager.setHorizontalDismissBefore  # `@ReactProp` setter React Native finds by reflection on `AstryxDragSnapManager`
+fun org.astryx.platform.gestures.AstryxDragSnapManager.setMoveDuration  # `@ReactProp` setter React Native finds by reflection on `AstryxDragSnapManager`
+fun org.astryx.platform.gestures.AstryxDragSnapManager.setMoveEasing  # `@ReactProp` setter React Native finds by reflection on `AstryxDragSnapManager`
+fun org.astryx.platform.gestures.AstryxDragSnapManager.setMoveSettles  # `@ReactProp` setter React Native finds by reflection on `AstryxDragSnapManager`
+fun org.astryx.platform.gestures.AstryxDragSnapManager.setNearestTieHigher  # `@ReactProp` setter React Native finds by reflection on `AstryxDragSnapManager`
 fun org.astryx.platform.gestures.AstryxDragSnapManager.setProjectionFactor  # `@ReactProp` setter React Native finds by reflection on `AstryxDragSnapManager`
 fun org.astryx.platform.gestures.AstryxDragSnapManager.setProjectionMinTravel  # `@ReactProp` setter React Native finds by reflection on `AstryxDragSnapManager`
 fun org.astryx.platform.gestures.AstryxDragSnapManager.setReduceMotion  # `@ReactProp` setter React Native finds by reflection on `AstryxDragSnapManager`
@@ -1117,6 +1121,8 @@ fun org.astryx.platform.gestures.AstryxDragSnapManager.setScrollHandoff  # `@Rea
 fun org.astryx.platform.gestures.AstryxDragSnapManager.setSpringDamping  # `@ReactProp` setter React Native finds by reflection on `AstryxDragSnapManager`
 fun org.astryx.platform.gestures.AstryxDragSnapManager.setSpringMass  # `@ReactProp` setter React Native finds by reflection on `AstryxDragSnapManager`
 fun org.astryx.platform.gestures.AstryxDragSnapManager.setSpringStiffness  # `@ReactProp` setter React Native finds by reflection on `AstryxDragSnapManager`
+fun org.astryx.platform.gestures.AstryxDragSnapManager.setStepFlickMinTravel  # `@ReactProp` setter React Native finds by reflection on `AstryxDragSnapManager`
+fun org.astryx.platform.gestures.AstryxDragSnapManager.setStepFlickVelocity  # `@ReactProp` setter React Native finds by reflection on `AstryxDragSnapManager`
 fun org.astryx.platform.gestures.AstryxDragSnapManager.setStepPerFling  # `@ReactProp` setter React Native finds by reflection on `AstryxDragSnapManager`
 fun org.astryx.platform.gestures.AstryxDragSnapManager.setVerticalAfter  # `@ReactProp` setter React Native finds by reflection on `AstryxDragSnapManager`
 fun org.astryx.platform.gestures.AstryxDragSnapManager.setVerticalBefore  # `@ReactProp` setter React Native finds by reflection on `AstryxDragSnapManager`
@@ -2140,6 +2146,10 @@ var org.astryx.platform.seam.AstryxDragSnapHost.horizontalAfter  # native seam, 
 var org.astryx.platform.seam.AstryxDragSnapHost.horizontalBefore  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 var org.astryx.platform.seam.AstryxDragSnapHost.horizontalDismissAfter  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 var org.astryx.platform.seam.AstryxDragSnapHost.horizontalDismissBefore  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
+var org.astryx.platform.seam.AstryxDragSnapHost.moveDuration  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
+var org.astryx.platform.seam.AstryxDragSnapHost.moveEasing  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
+var org.astryx.platform.seam.AstryxDragSnapHost.moveSettles  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
+var org.astryx.platform.seam.AstryxDragSnapHost.nearestTieHigher  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 var org.astryx.platform.seam.AstryxDragSnapHost.projectionFactor  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 var org.astryx.platform.seam.AstryxDragSnapHost.projectionMinTravel  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 var org.astryx.platform.seam.AstryxDragSnapHost.reduceMotion  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
@@ -2151,6 +2161,8 @@ var org.astryx.platform.seam.AstryxDragSnapHost.scrollHandoff  # native seam, ge
 var org.astryx.platform.seam.AstryxDragSnapHost.springDamping  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 var org.astryx.platform.seam.AstryxDragSnapHost.springMass  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 var org.astryx.platform.seam.AstryxDragSnapHost.springStiffness  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
+var org.astryx.platform.seam.AstryxDragSnapHost.stepFlickMinTravel  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
+var org.astryx.platform.seam.AstryxDragSnapHost.stepFlickVelocity  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 var org.astryx.platform.seam.AstryxDragSnapHost.stepPerFling  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 var org.astryx.platform.seam.AstryxDragSnapHost.verticalAfter  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 var org.astryx.platform.seam.AstryxDragSnapHost.verticalBefore  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds

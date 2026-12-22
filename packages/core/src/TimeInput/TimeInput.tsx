@@ -33,6 +33,10 @@ import {
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {inputRowSizeStyles} from '../Field/inputStyles.stylex';
+import {
+  fieldBoxProps,
+  fieldEditorProps,
+} from '../privateAttributes/focusOwner.stylex';
 import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
 import {useEntryErrorBehavior} from '../Field/useEntryErrorBehavior';
 import type {EntryErrorBehavior} from '../FormLayout/FormLayoutContext';
@@ -810,6 +814,7 @@ function TimeField({
 
   const inputWrapper = (
     <div
+      {...fieldBoxProps}
       ref={el => {
         containerRef.current = el;
         // Anchor + hover/focus listeners for the disabled-message tooltip.
@@ -893,6 +898,7 @@ function TimeField({
             <Icon icon="clock" size="sm" color="secondary" />
           </div>
           <input
+            {...fieldEditorProps}
             {...controlProps}
             ref={mergedInputRef}
             id={id}

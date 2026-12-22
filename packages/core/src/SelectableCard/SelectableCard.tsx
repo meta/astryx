@@ -15,6 +15,8 @@
  * - /packages/cli/assets/templates/blocks/components/Card/SelectableCardShowcase.tsx (showcase block)
  * - /packages/cli/assets/templates/blocks/components/Card/SelectableCardMulti.tsx (block)
  * - /packages/cli/assets/templates/blocks/components/Card/SelectableCardElevated.tsx (block)
+ * - /packages/cli/assets/templates/blocks/components/SelectableCard/SelectableCardRadioIndicator.tsx (block)
+ * - /packages/cli/assets/templates/blocks/components/SelectableCard/SelectableCardCheckboxIndicator.tsx (block)
  *
  * Composes Card for all visual styling. Adds selection state with
  * an inset box-shadow (zero layout jitter) and useClickableContainerProxy
@@ -31,19 +33,27 @@
  */
 
 import {
+  type ReactElement,
   type ReactNode,
   type MouseEvent,
   type KeyboardEvent,
   useRef,
   useCallback,
+  useMemo,
   use,
   type Ref,
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
 import type {StyleXStyles} from '@stylexjs/stylex';
-import {colorVars, durationVars, easeVars} from '../theme/tokens.stylex';
+import {
+  colorVars,
+  durationVars,
+  easeVars,
+  spacingVars,
+} from '../theme/tokens.stylex';
 import type {Elevation, SizeValue, SpacingStep} from '../utils/types';
-import {isImeKeyEvent, mergeProps} from '../utils';
+import {isImeKeyEvent, isRenderable, mergeProps} from '../utils';
+import {handleClearableRadioSpace} from '../utils/clearableRadioSpace';
 import {chainEventHandlers} from '../utils/chainEventHandlers';
 import {Card} from '../Card/Card';
 import type {CardVariant} from '../Card/Card';
@@ -61,11 +71,15 @@ import {
   focusOwnerProps,
   focusWithinOwner,
 } from '../privateAttributes/focusOwner.stylex';
+import {pressOwnActionProps} from '../privateAttributes/pressOwnAction.stylex';
 import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
 import {usePressFeedback} from '../hooks/usePressFeedback';
 
 import {useMergedRefs} from '../hooks/useMergedRefs';
+import {useIndicator} from '../Indicator/useIndicator';
+import type {IndicatorState} from '../Indicator/types';
 import {SelectableCardInputContext} from './selectableCardInput';
+import {SelectableCardPartsContext} from './selectableCardParts';
 // =============================================================================
 // Styles — selection + interaction; Card handles the rest
 // =============================================================================
@@ -92,6 +106,23 @@ function belongsToCardControl(target: Element, card: Element): boolean {
 }
 
 const styles = stylex.create({
+  withIndicator: {
+    display: 'flex',
+    alignItems: 'flex-start',
+    gap: spacingVars['--spacing-2'],
+  },
+  indicator: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+    minWidth: spacingVars['--spacing-6'],
+    minHeight: spacingVars['--spacing-6'],
+  },
+  content: {
+    flexGrow: 1,
+    minWidth: 0,
+  },
   interactive: {
     // Declared here, on the element that carries the `astryx-selectable-card`
     // target, so a theme has something to override — the ring for a variant
@@ -397,6 +428,19 @@ export interface SelectableCardProps extends Omit<BaseProps, 'onChange'> {
   children?: ReactNode;
 
   /**
+   * Draws the card's Indicator part, at its start before the content. Its
+   * first argument is the props Core's `RadioIndicator` and `CheckboxIndicator`
+   * take, so `props => <RadioIndicator {...props} />` draws one. Without it,
+   * the card draws `defaultIndicator`: the theme's radio for a radio input or
+   * checkbox for a checkbox input. `() => null` draws none. The part is
+   * decorative: the card's hidden input keeps the role, name and state.
+   */
+  renderIndicator?: (
+    props: SelectableCardIndicatorProps,
+    details: SelectableCardIndicatorDetails,
+  ) => ReactNode;
+
+  /**
    * Internal padding of the card using the spacing scale.
    * @default 4 (16px)
    */
@@ -423,6 +467,25 @@ export interface SelectableCardProps extends Omit<BaseProps, 'onChange'> {
 
   /** Maximum width of the card. */
   maxWidth?: SizeValue;
+}
+
+/**
+ * The first argument of `renderIndicator`: the props Core's selection
+ * indicators take (`IndicatorProps`), with the same names and types, so
+ * `RadioIndicator` and `CheckboxIndicator` take them by spread.
+ */
+export type SelectableCardIndicatorProps = {
+  /** The card's selection. A card is never partly chosen. */
+  state: IndicatorState<'singleSelection'>;
+  isDisabled: boolean;
+};
+
+/** The second argument of `renderIndicator`. */
+export interface SelectableCardIndicatorDetails {
+  /** The card's input: a radio in a single-choice group, else a checkbox. */
+  inputType: 'radio' | 'checkbox';
+  /** The theme's indicator for `inputType`, drawn for this card's state. */
+  defaultIndicator: ReactElement;
 }
 
 /**
@@ -539,6 +602,7 @@ export function SelectableCard({
   onPointerDown: onPointerDownProp,
   isDisabled: isDisabledProp = false,
   children,
+  renderIndicator,
   padding,
   variant = 'default',
   elevation = 'none',
@@ -579,6 +643,25 @@ export function SelectableCard({
   const isRadio = group?.inputType === 'radio';
   const clearsWhenChecked =
     isRadio && isSelected && group?.isClearable === true;
+  const state = isSelected ? 'checked' : 'unchecked';
+  const RadioIndicator = useIndicator('radio');
+  const CheckboxIndicator = useIndicator('checkbox');
+  const DefaultIndicator = isRadio ? RadioIndicator : CheckboxIndicator;
+  const defaultIndicator = (
+    <DefaultIndicator state={state} isDisabled={isDisabled} />
+  );
+  const groupRef = group?.rootRef;
+  const parts = useMemo(
+    () => ({cardRef: containerRef, inputRef: interactiveRef, groupRef}),
+    [groupRef],
+  );
+  const indicator =
+    renderIndicator == null
+      ? defaultIndicator
+      : renderIndicator(
+          {state, isDisabled},
+          {inputType: isRadio ? 'radio' : 'checkbox', defaultIndicator},
+        );
   const requestChange = useCallback(() => {
     if (memberValue == null) {
       onChange?.(!isSelected);
@@ -603,8 +686,7 @@ export function SelectableCard({
   );
 
   // A native checkbox or radio reacts to Space but not to Enter. This handler
-  // adds Enter. On a checked radio that clears, the browser sends no click for
-  // Space, so this handler sends one, and the clear follows the click.
+  // adds Enter, and Space on a checked radio in a clearable group clears.
   const handleKeyDown = useCallback(
     (event: KeyboardEvent<HTMLInputElement>) => {
       if (isImeKeyEvent(event.nativeEvent)) {
@@ -622,12 +704,11 @@ export function SelectableCard({
         if (!clearsWhenChecked) {
           requestChange();
         }
-      } else if (event.key === ' ' && clearsWhenChecked) {
-        event.preventDefault();
-        event.currentTarget.click();
+      } else if (event.key === ' ' && isRadio && group?.isClearable === true) {
+        handleClearableRadioSpace(event, clearsWhenChecked);
       }
     },
-    [isDisabled, requestChange, clearsWhenChecked],
+    [isDisabled, requestChange, clearsWhenChecked, isRadio, group],
   );
 
   const {onClick, onMouseUp, onPointerDown} = useClickableContainerProxy({
@@ -751,6 +832,7 @@ export function SelectableCard({
         // it out of the tab order.
         tabIndex={isRadio && isSelected ? 0 : undefined}
         {...focusOwnerProps}
+        {...pressOwnActionProps}
         aria-label={label}
         aria-disabled={isDisabled ? 'true' : undefined}
         onChange={() => {
@@ -765,7 +847,22 @@ export function SelectableCard({
       {group != null && isRadio && isSelected && !isDisabled ? (
         <input type="hidden" name={group.submitName} value={memberValue} />
       ) : null}
-      {children}
+      {!isRenderable(indicator) ? (
+        children
+      ) : (
+        <div {...stylex.props(styles.withIndicator)}>
+          <span aria-hidden="true" {...stylex.props(styles.indicator)}>
+            {renderIndicator == null ? (
+              indicator
+            ) : (
+              <SelectableCardPartsContext value={parts}>
+                {indicator}
+              </SelectableCardPartsContext>
+            )}
+          </span>
+          <div {...stylex.props(styles.content)}>{children}</div>
+        </div>
+      )}
     </Card>
   );
 }

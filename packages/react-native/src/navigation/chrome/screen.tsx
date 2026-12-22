@@ -342,7 +342,8 @@ export type ScreenRefresh = {
  * Includes the screen's scroll target (`nativeID`, the feeding `ref`, the size reports of its keyed chrome scroll
  * source): spread these on the screen's MAIN scroll view so the native bar collapses its large title, draws scroll-edge
  * effects and the tab bar minimizes / scrolls to top with it. An `onLayout` / `onContentSizeChange` of your own composes
- * with these (call both), never replaces them: the size reports feed the chrome and `fill: 'visible'`'s frame.
+ * with these (call both), never replaces them: the size reports feed the chrome and `fill: 'visible'`'s frame. The
+ * same holds for a touch, drag or momentum handler of your own: the source's reports tell when the scroll rests.
  */
 export type ScreenScrollProps = {
   nativeID: string;
@@ -350,17 +351,27 @@ export type ScreenScrollProps = {
   onLayout: ChromeScrollBoundsProps['onLayout'];
   onContentSizeChange: ChromeScrollBoundsProps['onContentSizeChange'];
 } & Pick<
-  ScrollViewProps,
-  | 'contentInsetAdjustmentBehavior'
-  | 'automaticallyAdjustKeyboardInsets'
-  | 'scrollToOverflowEnabled'
-  | 'keyboardDismissMode'
-  | 'keyboardShouldPersistTaps'
-  | 'refreshControl'
-  | 'contentInset'
-  | 'scrollIndicatorInsets'
-  | 'StickyHeaderComponent'
-> & {
+  ChromeScrollBoundsProps,
+  | 'onTouchStart'
+  | 'onTouchEnd'
+  | 'onTouchCancel'
+  | 'onScrollBeginDrag'
+  | 'onScrollEndDrag'
+  | 'onMomentumScrollBegin'
+  | 'onMomentumScrollEnd'
+> &
+  Pick<
+    ScrollViewProps,
+    | 'contentInsetAdjustmentBehavior'
+    | 'automaticallyAdjustKeyboardInsets'
+    | 'scrollToOverflowEnabled'
+    | 'keyboardDismissMode'
+    | 'keyboardShouldPersistTaps'
+    | 'refreshControl'
+    | 'contentInset'
+    | 'scrollIndicatorInsets'
+    | 'StickyHeaderComponent'
+  > & {
     style?: StyleProp<ViewStyle>;
     contentContainerStyle?: StyleProp<ViewStyle>;
   };
@@ -650,6 +661,13 @@ export function ScreenScroll({
   onScroll,
   onLayout,
   onContentSizeChange,
+  onTouchStart,
+  onTouchEnd,
+  onTouchCancel,
+  onScrollBeginDrag,
+  onScrollEndDrag,
+  onMomentumScrollBegin,
+  onMomentumScrollEnd,
   ...props
 }: ScreenScrollComponentProps): React.JSX.Element {
   const {props: screenProps, fill: visibleFill} = useScreenScrollPropsWithFill(
@@ -680,6 +698,35 @@ export function ScreenScroll({
         onContentSizeChange={(width: number, height: number) => {
           screen.onContentSizeChange(width, height);
           onContentSizeChange?.(width, height);
+        }}
+        // The source's touch, drag and momentum reports (when the scroll rests), with the caller's own.
+        onTouchStart={event => {
+          screen.onTouchStart?.(event);
+          onTouchStart?.(event);
+        }}
+        onTouchEnd={event => {
+          screen.onTouchEnd?.(event);
+          onTouchEnd?.(event);
+        }}
+        onTouchCancel={event => {
+          screen.onTouchCancel?.(event);
+          onTouchCancel?.(event);
+        }}
+        onScrollBeginDrag={event => {
+          screen.onScrollBeginDrag?.(event);
+          onScrollBeginDrag?.(event);
+        }}
+        onScrollEndDrag={event => {
+          screen.onScrollEndDrag?.(event);
+          onScrollEndDrag?.(event);
+        }}
+        onMomentumScrollBegin={event => {
+          screen.onMomentumScrollBegin?.(event);
+          onMomentumScrollBegin?.(event);
+        }}
+        onMomentumScrollEnd={event => {
+          screen.onMomentumScrollEnd?.(event);
+          onMomentumScrollEnd?.(event);
         }}
         {...(screen.contentContainerStyle !== undefined ||
         contentContainerStyle !== undefined ||

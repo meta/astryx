@@ -1222,8 +1222,6 @@
    "label": "string",
    "isLabelHidden": "boolean",
    "description": "string",
-   "value": "string",
-   "onChange": "fn(string) => void",
    "orientation": "'horizontal' | 'vertical'",
    "isDisabled": "boolean",
    "disabledMessage": "string",
@@ -1232,7 +1230,9 @@
    "status": "{message?:string, type:'error'|'success'|'warning'}",
    "size": "'md' | 'sm'",
    "labelTooltip": "string",
-   "children": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string"
+   "children": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
+   "value": "string",
+   "onChange": "fn(string) => void"
   },
   "RadioListItem": {
    "align": "'center' | 'first-line' | 'start'",

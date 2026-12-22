@@ -34,6 +34,7 @@ import React, {
   type RefObject,
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
+import {InteractiveHostContext} from '../internal/interactiveHost';
 import {BaseTypeaheadFocusContext} from './BaseTypeaheadFocusContext';
 import {OpeningQueryContext} from './OpeningQueryContext';
 import {useBusyIndicatorLane} from './busyIndicatorLane';
@@ -44,6 +45,7 @@ import {
 } from './committedChoicesKey';
 import type {StyleXStyles} from '@stylexjs/stylex';
 import {usePopoverInternal} from '../Popover/usePopover';
+import {fieldEditorProps} from '../privateAttributes/focusOwner.stylex';
 import {useAnnounce} from '../hooks/useAnnounce';
 import {useAnnounceRenderedText} from '../hooks/useAnnounceRenderedText';
 import {useHighlightedOptionScroll} from '../hooks/useHighlightedOptionScroll';
@@ -2380,11 +2382,13 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
                   ),
                 )}>
                 <span {...stylex.props(styles.itemContent)}>
-                  {renderItem ? (
-                    renderItem(item)
-                  ) : (
-                    <TypeaheadItem item={item} xstyle={styles.defaultItem} />
-                  )}
+                  <InteractiveHostContext value={true}>
+                    {renderItem ? (
+                      renderItem(item)
+                    ) : (
+                      <TypeaheadItem item={item} xstyle={styles.defaultItem} />
+                    )}
+                  </InteractiveHostContext>
                 </span>
                 {isSelected && <Icon icon="check" size="sm" color="primary" />}
               </div>
@@ -2435,6 +2439,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   const content = (
     <>
       <input
+        {...fieldEditorProps}
         {...rest}
         ref={useMergedRefs(ref, inputRef, fallbackAnchorRef, placeOpeningCaret)}
         id={inputId}

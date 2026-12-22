@@ -207,7 +207,7 @@ export function SelectableCardGroup(props: SelectableCardGroupProps) {
     },
     [isClearedSingle, generatedName],
   );
-
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const membership = useMemo<SelectableCardInput>(() => {
     if (type === 'multiple') {
       return {
@@ -216,6 +216,7 @@ export function SelectableCardGroup(props: SelectableCardGroupProps) {
         submitName,
         isDisabled,
         isClearable: false,
+        rootRef,
         isSelected: v => value.includes(v),
         onMemberChange: (v, isSelected) =>
           onChange(
@@ -233,6 +234,7 @@ export function SelectableCardGroup(props: SelectableCardGroupProps) {
       submitName,
       isDisabled,
       isClearable: type === 'singleClearable',
+      rootRef,
       isSelected: v => value === v,
       onMemberChange: (v, isSelected) => {
         if (isSelected) {
@@ -258,7 +260,7 @@ export function SelectableCardGroup(props: SelectableCardGroupProps) {
       {...container}>
       <div
         {...otherGroupProps}
-        ref={useMergedRefs(ref, keepTabStopAfterClear)}
+        ref={useMergedRefs(ref, keepTabStopAfterClear, rootRef)}
         role={isMultiple ? 'group' : 'radiogroup'}
         aria-labelledby={labelledBy}
         aria-describedby={describedBy}
