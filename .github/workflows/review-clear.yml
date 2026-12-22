@@ -235,6 +235,7 @@ jobs:
             let codeApproved = false;
             let codeApprovedBy = null;
             let codeWithdrawn = false;
+            let codeRejectedBy = null;
             let gateOwned = false;
             let appClearedStatus = false;
             let shownSatisfied = false;
@@ -246,7 +247,7 @@ jobs:
               const headPushedAt = await decision.readHeadPushedAt({
                 github, owner, repo, sha: headSha,
               });
-              ({codeApproved, codeApprovedBy, codeWithdrawn} =
+              ({codeApproved, codeApprovedBy, codeWithdrawn, codeRejectedBy} =
                 decision.resolveReviewApprovals({
                   reviews,
                   headSha,
@@ -282,7 +283,8 @@ jobs:
                 code != null &&
                 ((code.gated &&
                   (description.startsWith('Waiting on code review:') ||
-                    description === 'Waiting on code review after approval withdrawal.')) ||
+                    description === 'Waiting on code review after approval withdrawal.' ||
+                    description.startsWith(decision.CODE_REJECTED_PREFIX))) ||
                   (!code.gated && (description === OWNER_CLEARED || appClearedStatus)));
               gateOwned =
                 full.labels.some((label) => label.name === CODE) || statusOwnsGate;
@@ -343,7 +345,7 @@ jobs:
             const labels = current.labels.map((l) => l.name);
 
             // One review gate (DEC-14): code review leads; success needs both.
-            async function publishReviewGate(codeGated, codeDescription) {
+            async function publishReviewGate(codeGated, codeDescription, codeRejected = false) {
               // Write, then read the spec half once more: the spec-owner job
               // writes its half before it reads this one, so one of the two
               // always sees the other's latest write.
@@ -360,6 +362,7 @@ jobs:
                 const next = decision.composeReviewGate({
                   codeGated,
                   codeDescription,
+                  codeRejected,
                   spec: decision.readSpecGate(statuses),
                 });
                 if (gate && next.state === gate.state && next.description === gate.description) break;
@@ -378,8 +381,15 @@ jobs:
             if (codeWithdrawn) {
               // The commit status is the hard gate; publish it before the advisory
               // label. If this POST fails, throw without any label-only mutation.
-              await publishReviewGate(true, 'Waiting on code review after approval withdrawal.');
-              core.info(`review-required status → pending on #${prNumber}.`);
+              // A request for changes fails it; a dismissal leaves it waiting
+              // (spec:AST-030 FR15).
+              if (codeRejectedBy) {
+                await publishReviewGate(true, decision.rejectedDescription(codeRejectedBy), true);
+                core.info(`review-required status → failure on #${prNumber}.`);
+              } else {
+                await publishReviewGate(true, 'Waiting on code review after approval withdrawal.');
+                core.info(`review-required status → pending on #${prNumber}.`);
+              }
               if (!labels.includes(CODE)) {
                 await github.rest.issues.addLabels({
                   owner, repo, issue_number: prNumber, labels: [CODE],

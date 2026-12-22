@@ -68,6 +68,7 @@ import {
   type ListRenderItemInfo,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
+  useAnimatedValue,
 } from 'react-native';
 import type {RNBaseProps} from '../contract/base';
 import {useStrings} from '../i18n/strings';
@@ -229,7 +230,7 @@ export function ChatMessageList({
   const shown = React.useRef(false);
   const revealCap = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const revealFrame = React.useRef<number | null>(null);
-  const opacity = React.useRef(new Animated.Value(0)).current;
+  const opacity = useAnimatedValue(0);
   const settled = React.useRef(false);
   const [windowed, setWindowed] = React.useState(false);
   // ---- The visible height ------------------------------------------------------------------------------------------------
@@ -547,6 +548,21 @@ export function ChatMessageList({
       setAtLatest(focusScrollAtLatest(last));
     }
   }, [focusScrollAtLatest, setAtLatest]);
+  // Keyboard focus is on a row that is not the newest.
+  const olderRowFocused = React.useCallback(
+    (): boolean =>
+      focusInside.current &&
+      focusedKey.current !== null &&
+      !isNewestKey(focusedKey.current),
+    [isNewestKey],
+  );
+  // "At the latest" where the reader's drag or fling rests. With keyboard focus on an older row (it entered before or
+  // during that scroll), only the very end counts, as for a focus scroll.
+  const readerScrollAtLatest = React.useCallback(
+    (event: NativeScrollEvent): boolean =>
+      olderRowFocused() ? isAtEnd(event, 1) : isAtEnd(event),
+    [olderRowFocused],
+  );
   const lastInsetBottom = React.useRef(0);
   const onScroll = React.useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -599,28 +615,21 @@ export function ChatMessageList({
         }
         return;
       }
-      setAtLatest(isAtEnd(event.nativeEvent));
+      // With keyboard focus on an older row, the reader's drag or fling is judged where it rests, so the button does not
+      // hide and show again on the way.
+      if (!olderRowFocused()) {
+        setAtLatest(isAtEnd(event.nativeEvent));
+      }
     },
     [
       focusScrollAtLatest,
       layout?.overlay,
+      olderRowFocused,
       ownScrollInFlight,
       reveal,
       setAtLatest,
       updateVisibleHeight,
     ],
-  );
-  // "At the latest" where the reader's drag or fling rests. With keyboard focus on an older row (it entered before or
-  // during that scroll), only the very end counts, as for a focus scroll.
-  const readerScrollAtLatest = React.useCallback(
-    (event: NativeScrollEvent): boolean => {
-      const olderRow =
-        focusInside.current &&
-        focusedKey.current !== null &&
-        !isNewestKey(focusedKey.current);
-      return olderRow ? isAtEnd(event, 1) : isAtEnd(event);
-    },
-    [isNewestKey],
   );
   const onScrollEnd = React.useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {

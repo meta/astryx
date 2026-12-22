@@ -11,6 +11,23 @@
   at the very end too. The scroll-to-latest button shows as soon as the focus enters an older row short of the end. With
   the list at the very end, it keeps following. Focus on the newest row still turns following on. No app change is
   needed.
+- **`check:motion-render`**: motion values stay out of render. `check:source` now refuses, in library and platform
+  components: an animated value read (`__getValue()`, `_value`) or any `addListener(` in render: a component or hook
+  body (a Capitalized function, a `use…` hook, a class's `render()`, an unnamed default export), or a callback that
+  runs during render (a `useMemo` / `useState` initializer, an array `.map`, an immediately invoked function) (on the
+  native driver a value's JavaScript reading is stale until a listener is attached, and a subscription made in render
+  leaks); a `new Animated.Value|ValueXY|Color` in render outside a lazy initializer (a ref guard, `??=` on a ref, a
+  `useMemo` / `useState` initializer; or React Native's `useAnimatedValue`); and an animated value the same file makes
+  (`new Animated.*`, `useAnimatedValue`, Animated math or `interpolate`, bound by `const` directly, through a
+  `useMemo` / `useState` initializer or a lazily set ref) in a style key that React Native's native driver does not
+  animate (width, height, margin, padding, position, flex, border widths, font metrics), in an inline style or a
+  `const` style of the same file, on an `Animated.*` element or a component this file makes with
+  `createAnimatedComponent`. Not seen: a value from props or from another module's hook, an animated component made in
+  another module, a spread (`{...pos.getLayout()}`) or a style a call returns. The key list is React Native 0.88's,
+  with a test that fails when it drifts. Each rule has its own allowlist
+  (`scripts/motion-render-read|motion-render-create|motion-layout-slot-allowlist.json`, a reason per entry, stale
+  entries fail); all three start empty. The 28 library sites that built a new `Animated.Value` on every render
+  (`useRef(new Animated.Value(x)).current`) now use `useAnimatedValue`, with no change in behaviour.
 - **Android: the drawn tab bar settles shown or away when a scroll comes to rest part-way.** With `minimize`, the bar
   (and a bottom accessory above it, such as a mini player) slides with the content's scroll. A scroll that is not a
   drag (the keyboard focus revealing a control, a programmatic scroll) moved it too and could stop with the bar half
@@ -27,7 +44,10 @@
   finger held still that long mid-drag settles the bar under it. An app that passes its own handler of one of these
   names beside the spread props calls the source's handler from its own; a missing end report only delays each settle
   (to a second of stillness). iOS minimizes in steps and never stopped part-way. Apps that spread the source's props
-  and pass no touch, drag or momentum handler of their own need no change.
+  and pass no touch, drag or momentum handler of their own need no change. The touch, drag and momentum handlers take
+  React Native's event, as ScrollView's do (`NativeSyntheticEvent<NativeScrollEvent>`, or `GestureResponderEvent` for
+  the touch reports), so a scroll view's own handler calls the source's with its event
+  (`scroll.onScrollEndDrag?.(event)`).
 - **Android: Shift+Tab entering a stack screen's scroll view takes its last mounted view again.** Shift+Tab from a
   control after the scroll view (a tab bar, a floating button, or the wrap from the window's first control) took the
   last view on screen, so the views below the screen were left out of the Shift+Tab walk (a watch page's "Up next"

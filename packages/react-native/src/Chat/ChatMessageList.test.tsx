@@ -877,6 +877,48 @@ describe('ChatMessageList', () => {
     expect(scrolls).toEqual([true]);
   });
 
+  it('keyboard focus on an older row, a drag or fling back toward the end that rests short: the scroll-to-latest state does not change on the way (the button does not hide and show again)', () => {
+    for (const withFling of [false, true]) {
+      const scrolls: boolean[] = [];
+      const layout: ChatLayoutValue = {
+        density: 'balanced',
+        registerList: () => undefined,
+        reportScroll: atLatest => scrolls.push(atLatest),
+        reportAdded: () => undefined,
+      };
+      const {tree, list} = mountList(
+        <ChatLayoutContext.Provider value={layout}>
+          <ChatMessageList>
+            {['a', 'b', 'c'].map((text, i) => (
+              <Row key={i} id={String(i)} text={text} />
+            ))}
+          </ChatMessageList>
+        </ChatLayoutContext.Provider>,
+      );
+      reveal(list);
+      ownScroll(list(), 500);
+      focusCell(tree, 0);
+      act(() => list().props.onFocus({nativeEvent: {}}));
+      drag(list(), 300);
+      expect(scrolls).toEqual([false]);
+      // Back toward the end: frames 450, 490 (inside the 24 pt distance), resting at 490.
+      act(() => list().props.onScrollBeginDrag(event(300)));
+      act(() => list().props.onScroll(event(450)));
+      act(() => list().props.onScroll(event(490)));
+      if (withFling) {
+        act(() => list().props.onMomentumScrollBegin(event(490)));
+        act(() => list().props.onScrollEndDrag(event(490)));
+        act(() => list().props.onScroll(event(492)));
+        act(() => list().props.onMomentumScrollEnd(event(492)));
+      } else {
+        act(() => list().props.onScrollEndDrag(event(490)));
+      }
+      act(() => jest.runOnlyPendingTimers());
+      expect(scrolls).toEqual([false]);
+      act(() => tree.unmount());
+    }
+  });
+
   // The focus × scroll case table (the pull request's description lists the same cells): what starts the scroll, when
   // keyboard focus lands (before it starts, while it moves, after it rests), on the newest or an older row. Each cell
   // ends with a 76 pt re-measure: a pin means the list is still following.

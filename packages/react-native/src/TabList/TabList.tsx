@@ -19,7 +19,7 @@
  *   B03 stack it sits in (as Divider does) and pads back by what the edge tabs do not supply.
  */
 import React from 'react';
-import {Animated, View} from 'react-native';
+import {Animated, View, useAnimatedValue} from 'react-native';
 import {OwnedScrollView} from '../internal/OwnedScrollView';
 import {MoreMenu} from '../MoreMenu/MoreMenu';
 import {useStrings} from '../i18n/strings';
@@ -187,8 +187,8 @@ export function TabList({
     overflow === 'scroll' || (overflow === 'auto' && layout === 'hug');
 
   const selected = layouts[value];
-  const start = React.useRef(new Animated.Value(0)).current;
-  const width = React.useRef(new Animated.Value(0)).current;
+  const start = useAnimatedValue(0);
+  const width = useAnimatedValue(0);
   const placed = React.useRef(false);
   /** The value the strip last checked scroll-into-view for (null before the first check). */
   const scrolledFor = React.useRef<string | null>(null);
