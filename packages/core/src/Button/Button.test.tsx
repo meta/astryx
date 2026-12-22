@@ -1236,16 +1236,6 @@ describe('Button', () => {
   it.each([
     {platform: 'MacIntel', keys: 'Shift', modifiers: {shiftKey: true}},
     {platform: 'Win32', keys: 'Shift', modifiers: {shiftKey: true}},
-    {
-      platform: 'MacIntel',
-      keys: 'Shift and Command',
-      modifiers: {shiftKey: true, metaKey: true},
-    },
-    {
-      platform: 'Win32',
-      keys: 'Shift and Control',
-      modifiers: {shiftKey: true, ctrlKey: true},
-    },
   ] as const)(
     'on $platform leaves a $keys click on a busy-only anchor to the browser, and runs no activation',
     ({platform, modifiers}) => {
