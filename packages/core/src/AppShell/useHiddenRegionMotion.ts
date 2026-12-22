@@ -5,16 +5,16 @@
 /**
  * @file useHiddenRegionMotion.ts
  * @input A region's committed hidden state, its edge reports and elements
- * @output Exports `useHiddenRegionMotion`: plays a shell region's hide or
- *   show after the commit, puts back its scroll on a show, and pauses it
- *   once its hide has ended
+ * @output Exports `useHiddenRegionMotion`: plays the shell regions' hide or
+ *   show after the commit, puts back a region's scroll on a show, and pauses
+ *   it once its hide has ended
  * @position Internal to Core, not exported from the AppShell entry. AppShell
- *   calls it once for the top nav and once for the side nav with the phone
- *   bar.
+ *   calls it once, for the top nav and for the side nav with the phone bar.
  */
 
 import {useLayoutEffect, type RefObject} from 'react';
 
+import {useCommittedRef} from '../hooks/useCommittedRef';
 import {scrollToOffsets, type ScrollOffsets} from '../motion/scrollOffsets';
 import {HasActivity} from './appShellActivity';
 
@@ -61,30 +61,46 @@ function restoreScroll(scrollRef: {current: ScrollOffsets}): void {
 }
 
 /**
- * Plays a region's edge motion after its hidden state commits. On a show it
- * puts back the scroll offsets read before the hide, because the pause
- * dropped them. On a hide it pauses the region once the motion ends.
+ * One shell region the motion plays for: whether it is hidden in this commit,
+ * the scroll offsets read before its hide, the setter that pauses it once its
+ * hide has ended, the edge reports measured before its change, and its
+ * elements, whose motion the pause waits for.
  */
-export function useHiddenRegionMotion(
+export type HiddenRegion = readonly [
   isHidden: boolean,
   scrollRef: {current: ScrollOffsets},
   onPaused: (isPaused: true) => void,
-  edge: EdgeMotion,
-  region: Region,
-  otherEdge?: EdgeMotion,
-  otherRegion?: Region,
+  edges: ReadonlyArray<EdgeMotion>,
+  elements: ReadonlyArray<Region>,
+];
+
+/**
+ * Plays each region's edge motion after its hidden state commits. An edge
+ * that measured nothing before the commit plays nothing, so only a region
+ * that changed moves. On a show it puts back the scroll offsets read before
+ * the hide, because the pause dropped them. On a hide it pauses the region
+ * once the motion ends.
+ */
+export function useHiddenRegionMotion(
+  topNav: HiddenRegion,
+  sideNav: HiddenRegion,
 ): void {
-  // Effect: synchronizes a shell region's edge motion, scroll offsets and pause with its committed hidden state. Not a callback, ref callback or CSS because hiddenRegions is a controlled prop that changes with no callback, and the motion starts after the commit.
+  const regionsRef = useCommittedRef([topNav, sideNav]);
+  // Effect: synchronizes the shell regions' edge motion, scroll offsets and pause with their committed hidden state. Not a callback, ref callback or CSS because hiddenRegions is a controlled prop that changes with no callback, and the motion starts after the commit.
   useLayoutEffect(() => {
-    edge.animate();
-    otherEdge?.animate();
-    if (!isHidden) {
-      restoreScroll(scrollRef);
-      return;
-    }
-    return pauseAfterMotion(
-      [region.current, otherRegion?.current ?? null],
-      () => onPaused(true),
+    const cancels = regionsRef.current.map(
+      ([isHidden, scrollRef, onPaused, edges, elements]) => {
+        edges.forEach(edge => edge.animate());
+        if (!isHidden) {
+          restoreScroll(scrollRef);
+          return undefined;
+        }
+        return pauseAfterMotion(
+          elements.map(element => element.current),
+          () => onPaused(true),
+        );
+      },
     );
-  }, [isHidden, scrollRef, onPaused, edge, region, otherEdge, otherRegion]);
+    return () => cancels.forEach(cancel => cancel?.());
+  }, [topNav[0], sideNav[0], regionsRef]);
 }

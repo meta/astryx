@@ -2206,6 +2206,54 @@ describe('AppShell hiddenRegions', () => {
     expect(offset).toBe(74);
   });
 
+  it("keeps a sliding side nav's pause waiting when the top nav hides during the slide", async () => {
+    const log: string[] = [];
+    const {rerender} = render(<LoggingShell log={log} />);
+    let finish: () => void = () => {};
+    const exit = {
+      finished: new Promise<void>(resolve => {
+        finish = resolve;
+      }),
+    } as unknown as Animation;
+    const restoreAnimations = stubExitMotion(exit);
+    rerender(<LoggingShell log={log} hiddenRegions={['sideNav']} />);
+    // The top nav hides while the side nav still slides: the side nav's pause
+    // waits for its own motion again, and nothing pauses early.
+    rerender(<LoggingShell log={log} hiddenRegions={['sideNav', 'topNav']} />);
+    expect(log).toEqual(['run']);
+    await act(async () => {
+      finish();
+      await exit.finished;
+    });
+    expect(log).toEqual(['run', 'clean']);
+    restoreAnimations();
+  });
+
+  it('keeps one region paused, with no scroll put back, when the other shows', () => {
+    const {rerender} = render(<Shell />);
+    const nav = screen.getByText('Count 0').closest('nav') as HTMLElement;
+    const home = screen.getByText('Home');
+    let offset = 74;
+    Object.defineProperty(nav, 'scrollTop', {
+      configurable: true,
+      get: () => offset,
+      set: (value: number) => {
+        offset = value;
+      },
+    });
+    rerender(<Shell hiddenRegions={['topNav', 'sideNav']} />);
+    expect(isPausedInActivity(nav)).toBe(true);
+    expect(isPausedInActivity(home)).toBe(true);
+    offset = 0;
+    rerender(<Shell hiddenRegions={['sideNav']} />);
+    expect(isPausedInActivity(home)).toBe(false);
+    expect(isPausedInActivity(nav)).toBe(true);
+    expect(offset).toBe(0);
+    rerender(<Shell />);
+    expect(isPausedInActivity(nav)).toBe(false);
+    expect(offset).toBe(74);
+  });
+
   it('starts a region that mounts hidden paused, and runs it when it shows', () => {
     const log: string[] = [];
     const {rerender} = render(

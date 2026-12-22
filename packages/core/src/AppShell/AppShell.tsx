@@ -1428,20 +1428,20 @@ export function AppShell({
     [noteSideNavFocus, sideNavEdge, mobileBarEdge],
   );
   useHiddenRegionMotion(
-    isTopNavHidden,
-    topNavScrollRef,
-    setIsTopNavPaused,
-    topNavEdge,
-    topNavRegionRef,
-  );
-  useHiddenRegionMotion(
-    isSideNavHidden,
-    sideNavScrollRef,
-    setIsSideNavPaused,
-    sideNavEdge,
-    railRef,
-    mobileBarEdge,
-    mobileBarRef,
+    [
+      isTopNavHidden,
+      topNavScrollRef,
+      setIsTopNavPaused,
+      [topNavEdge],
+      [topNavRegionRef],
+    ],
+    [
+      isSideNavHidden,
+      sideNavScrollRef,
+      setIsSideNavPaused,
+      [sideNavEdge, mobileBarEdge],
+      [railRef, mobileBarRef],
+    ],
   );
 
   // Build sideNav content
