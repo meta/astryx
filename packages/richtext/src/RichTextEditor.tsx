@@ -26,7 +26,6 @@
  */
 
 import {
-  Fragment,
   useEffect,
   useId,
   useImperativeHandle,
@@ -75,15 +74,12 @@ import {LinkPlugin} from '@lexical/react/LexicalLinkPlugin';
 import {TabIndentationPlugin} from '@lexical/react/LexicalTabIndentationPlugin';
 import {MarkdownShortcutPlugin} from '@lexical/react/LexicalMarkdownShortcutPlugin';
 import {OnChangePlugin} from '@lexical/react/LexicalOnChangePlugin';
+// Where Lexical's TablePlugin was imported, so the bundle keeps its order.
+import {RichTextEditorTablePlugin} from './RichTextEditorTablePlugin';
 import {HorizontalRuleExtension} from '@lexical/extension';
 import {TextSemanticsExtension} from './textSemantics';
 import {TableColumnFloorPlugin} from './internal/TableColumnFloorPlugin';
-import {
-  builtInPluginEntry,
-  pickBuiltInPlugin,
-  renderAddedPlugins,
-} from './internal/namedPlugins';
-import {RichTextEditorTablePlugin} from './RichTextEditorTablePlugin';
+import {pickBuiltInPlugin, renderAddedPlugins} from './internal/namedPlugins';
 import {TablePastePlugin} from './internal/TablePastePlugin';
 import {CodeBackspacePlugin} from './internal/CodeBackspacePlugin';
 import {CodeBlockHeaderPlugin} from './internal/CodeBlockHeaderPlugin';
@@ -623,7 +619,7 @@ export const RichTextEditor = function RichTextEditor({
 }: RichTextEditorProps) {
   const size = useSize(sizeProp, 'md');
   const t = useTranslator();
-  const historyEntry = builtInPluginEntry(plugins, 'history');
+  const historyEntry = pickBuiltInPlugin(plugins, 'history', null);
   const tabEscapeHint =
     tabEscapeHintFromProps ?? t('@astryx.richTextEditor.tabEscapeHint');
   const inputID = useId();
@@ -795,18 +791,12 @@ export const RichTextEditor = function RichTextEditor({
                 editorRef={ref}
                 editable={editable}
                 historyType={historyEntry?.type ?? null}
-                historyKey={historyEntry == null ? null : historyEntry.key}
+                historyKey={historyEntry?.key ?? null}
                 transformers={markdownTransformers}
               />
-              {/* Keyed apart, so an entry never takes over the built-in
-                  history's instance and its undo steps. */}
-              {historyEntry ? (
-                <Fragment key="history-entry">{historyEntry}</Fragment>
-              ) : (
-                <Fragment key="built-in-history">
-                  <HistoryPlugin />
-                </Fragment>
-              )}
+              {/* The built-in's own key keeps an entry from taking over its
+                  instance and its undo steps. */}
+              {historyEntry ?? <HistoryPlugin key="built-in-history" />}
               {pickBuiltInPlugin(plugins, 'list', <ListPlugin />)}
               <TaskCheckboxPlugin isReadOnly={isReadOnly || isDisabled} />
               {pickBuiltInPlugin(plugins, 'link', <LinkPlugin />)}
@@ -1045,11 +1035,11 @@ function EditorRefBridge({
   //   follow the props. Mount is skipped so a plugin that sets editability
   //   during its own mount keeps it.
   // - The history slot's component and key: Lexical's `HistoryPlugin`
-  //   announces Undo and Redo only when it records or replays a step. It says
-  //   nothing as it unmounts. RichText cannot read a history's steps, so when
-  //   the slot's component or key changes, Undo and Redo turn off. This bridge
-  //   renders before the plugins, so the reset runs after the old history
-  //   unmounts and before the new history's mount Effect, which can announce
+  //   announces Undo and Redo when it records, replays or clears steps. It
+  //   says nothing as it unmounts. RichText cannot read a history's steps, so
+  //   when the slot's component or key changes, Undo and Redo turn off. This
+  //   bridge renders before the plugins. So the reset runs after the old
+  //   history unmounts, and before the new history's mount Effect can announce
   //   its own steps.
   const syncedEditableRef = useRef(editable);
   const syncedHistoryRef = useRef({type: historyType, key: historyKey});

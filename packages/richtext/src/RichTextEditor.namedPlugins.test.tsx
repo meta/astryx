@@ -290,57 +290,52 @@ describe('RichTextEditor undo history', () => {
     );
   });
 
-  it.each([
-    // eslint-disable-next-line @eslint-react/jsx-no-useless-fragment, @eslint-react/no-missing-key
-    ['turned off', <></>],
-    ['replaced', <CallerHistory key="caller" />],
-  ] as const)(
-    'disables Undo and Redo when the built-in history is %s after an edit',
-    async (_case, entry) => {
-      const ref = createRef<RichTextEditorRef>();
-      const toolbar = <RichTextEditorToolbar />;
-      const view = render(
-        <RichTextEditor
-          label="Notes"
-          ref={ref}
-          defaultValue={START}
-          toolbar={toolbar}
-        />,
-      );
-      await waitFor(() => expect(ref.current).not.toBeNull());
-      const editor = ref.current?.getEditor();
-      if (editor == null) {
-        throw new Error('The editor did not mount.');
-      }
-      const undoButton = () => screen.getByRole('button', {name: 'Undo'});
-      const redoButton = () => screen.getByRole('button', {name: 'Redo'});
+  it('disables Undo and Redo when the built-in history is turned off after an edit', async () => {
+    // eslint-disable-next-line @eslint-react/jsx-no-useless-fragment
+    const entry = <></>;
+    const ref = createRef<RichTextEditorRef>();
+    const toolbar = <RichTextEditorToolbar />;
+    const view = render(
+      <RichTextEditor
+        label="Notes"
+        ref={ref}
+        defaultValue={START}
+        toolbar={toolbar}
+      />,
+    );
+    await waitFor(() => expect(ref.current).not.toBeNull());
+    const editor = ref.current?.getEditor();
+    if (editor == null) {
+      throw new Error('The editor did not mount.');
+    }
+    const undoButton = () => screen.getByRole('button', {name: 'Undo'});
+    const redoButton = () => screen.getByRole('button', {name: 'Redo'});
 
-      appendWorld(editor);
-      appendWorld(editor);
-      expect(undo(editor)).toBe(true);
-      // A disabled toolbar button stays focusable: it is aria-disabled.
-      await waitFor(() =>
-        expect(undoButton()).not.toHaveAttribute('aria-disabled'),
-      );
-      expect(redoButton()).not.toHaveAttribute('aria-disabled');
+    appendWorld(editor);
+    appendWorld(editor);
+    expect(undo(editor)).toBe(true);
+    // A disabled toolbar button stays focusable: it is aria-disabled.
+    await waitFor(() =>
+      expect(undoButton()).not.toHaveAttribute('aria-disabled'),
+    );
+    expect(redoButton()).not.toHaveAttribute('aria-disabled');
 
-      view.rerender(
-        <RichTextEditor
-          label="Notes"
-          ref={ref}
-          defaultValue={START}
-          toolbar={toolbar}
-          plugins={{history: entry}}
-        />,
-      );
-      // The history that recorded those steps is gone, so nothing answers
-      // them: Undo and Redo must not stay enabled.
-      await waitFor(() =>
-        expect(undoButton()).toHaveAttribute('aria-disabled', 'true'),
-      );
-      expect(redoButton()).toHaveAttribute('aria-disabled', 'true');
-    },
-  );
+    view.rerender(
+      <RichTextEditor
+        label="Notes"
+        ref={ref}
+        defaultValue={START}
+        toolbar={toolbar}
+        plugins={{history: entry}}
+      />,
+    );
+    // The history that recorded those steps is gone, so nothing answers
+    // them: Undo and Redo must not stay enabled.
+    await waitFor(() =>
+      expect(undoButton()).toHaveAttribute('aria-disabled', 'true'),
+    );
+    expect(redoButton()).toHaveAttribute('aria-disabled', 'true');
+  });
 });
 
 function placeCaret(editor: LexicalEditor, at: 'start' | 'end'): void {

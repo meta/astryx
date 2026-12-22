@@ -35,10 +35,11 @@ import {useLexicalComposerContext} from '@lexical/react/LexicalComposerContext';
 import {RichTextPlugin} from '@lexical/react/LexicalRichTextPlugin';
 import {ContentEditable} from '@lexical/react/LexicalContentEditable';
 import {LexicalErrorBoundary} from '@lexical/react/LexicalErrorBoundary';
+// Where Lexical's TablePlugin was imported, so the bundle keeps its order.
+import {RichTextEditorTablePlugin} from './RichTextEditorTablePlugin';
 import {TableScrollRegionPlugin} from './internal/TableScrollRegionPlugin';
 import {TableColumnFloorPlugin} from './internal/TableColumnFloorPlugin';
 import {pickBuiltInPlugin, renderAddedPlugins} from './internal/namedPlugins';
-import {RichTextEditorTablePlugin} from './RichTextEditorTablePlugin';
 import {CodeBlockHeaderPlugin} from './internal/CodeBlockHeaderPlugin';
 import {CodeSyntaxPlugin} from './internal/CodeSyntaxPlugin';
 import {BlockDirectionPlugin} from './internal/BlockDirectionPlugin';
