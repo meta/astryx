@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- **`DragSnapView` holds after a dismissal**: until the next drag or a `snapTo` / `placeAt` command, a prop change no
+  longer puts the view back on its rest index (nor sends that frame), so a component's exit on the values the view
+  drives runs to its end (named contract feature `AstryxDragSnap.dismiss-hold`; the contract stays at revision 1).
+- **`DragSnapView`'s `onDismiss` carries the release `velocity`** (dp/ms along the locked axis, + down / + right), so
+  a component's exit can continue at the finger's speed: iOS and Android send it (named contract feature
+  `AstryxDragSnap.dismiss-velocity`; the contract stays at revision 1); a binary without it reads as 0. Toast's swipe on
+  the native view now leaves the way it was thrown at that speed (a spring from the release velocity on the theme's
+  `quick` spring, instead of a fixed-length slide from rest), and CommandPalette's phone sheet swipe runs on the native
+  view too: the handle strip follows the finger and settles back on the UI thread (it jumped back before), and a
+  dismissal carries the panel down at the finger's speed with the scrim fading alongside. The palette now calls
+  `onOpenChange(false)` once the panel has left, not at the release. Without the native view (the platform layer turned
+  off) both keep their drawn swipe unchanged. No app change is needed.
 - **Android: a key-opened `ContextMenu` keeps the keyboard focus while it is open, and Tab closes it.** With a menu the
   Menu key or Shift+F10 opened, Up on its first row moved the keyboard focus to the screen under it while the menu
   stayed open. Up on the first row and Down on the last now move to the other end, as the web menu's arrow keys wrap,
