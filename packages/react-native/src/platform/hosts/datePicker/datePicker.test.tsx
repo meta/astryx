@@ -193,8 +193,17 @@ describe('availability (hosts/controls.tsx over the controls package)', () => {
     const tree = mount(
       <DateInput label="Due" value="2026-03-21" onChange={() => undefined} />,
     );
+    // On touch the Astryx field is one press target that opens the calendar (no text input).
     expect(
       tree.root.findAll(node => (node.type as unknown) === 'TextInput'),
+    ).toHaveLength(0);
+    expect(
+      tree.root.findAll(
+        node =>
+          typeof node.type === 'string' &&
+          node.props.accessibilityRole === 'button' &&
+          node.props.accessibilityLabel === 'Due',
+      ),
     ).toHaveLength(1);
     expect(warn).not.toHaveBeenCalled();
   });

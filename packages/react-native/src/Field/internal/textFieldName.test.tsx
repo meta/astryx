@@ -14,7 +14,7 @@ import type {ReactTestInstance, ReactTestRenderer} from 'react-test-renderer';
 import {expectAccessible} from '../../../test/a11y';
 import {selectingPlatform} from '../../../test/platform';
 import {renderWithTheme} from '../../../test/render';
-import {findByTestID, textContent} from '../../../test/tree';
+import {findByTestID, pointWithMouse, textContent} from '../../../test/tree';
 import {CommandPaletteInput} from '../../CommandPalette/CommandPaletteInput';
 import {DateInput} from '../../DateInput/DateInput';
 import {DateRangeInput} from '../../DateRangeInput/DateRangeInput';
@@ -314,6 +314,8 @@ describe('Field family: the edit field is labelled by its name on Android', () =
           isRequired
         />,
       );
+      // The typed date field (a mouse or trackpad on the field); on touch the date field is a press control.
+      pointWithMouse(date.root);
       expectAccessible(
         expectLabelledByName(date.root)[0] as ReactTestInstance,
         {role: 'adjustable', label: 'Due, required'},
@@ -333,6 +335,7 @@ describe('Field family: the edit field is labelled by its name on Android', () =
           onChange={none}
         />,
       );
+      pointWithMouse(both.root);
       expect(expectLabelledByName(both.root)).toHaveLength(2);
       expect(
         new Set(
