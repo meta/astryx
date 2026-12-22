@@ -40,8 +40,7 @@
           "full",
           "compact",
           "brief"
-        ],
-        "default": "<text>"
+        ]
       },
       {
         "flag": "--base <package>",

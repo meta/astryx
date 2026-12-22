@@ -50,6 +50,14 @@ affects_consumer_docs:
 
 # Focusable disabled controls system spec
 
+<!-- path-applicability:v1 -->
+
+```json
+{
+  "paths": ["packages/core/src/Field/inputDisabledFocus.ts"]
+}
+```
+
 ## Intent
 
 Keyboard and screen-reader users can always reach a disabled control. They can
@@ -123,10 +131,8 @@ non-operable control. No component renders the native `disabled` attribute.
   becomes "focusable".
 - `component:DateRangeInput` AR3 and its disabled-preset state, and
   `component:Tokenizer`'s disabled state and verification, follow this record
-  instead of native `disabled`. Their tests that assert native disabled are
-  pending conformance.
-- `component:Slider` AR1: a disabled thumb without a message gains a Tab stop;
-  its disabled-thumb tests are pending conformance.
+  instead of native `disabled`.
+- `component:Slider` AR1: a disabled thumb without a message gains a Tab stop.
 - `component:Selector`: a disabled trigger with a reason keeps its Tab stop, as
   every disabled trigger now does.
 - Consumer docs that describe disabled controls as natively disabled, not
@@ -139,8 +145,6 @@ non-operable control. No component renders the native `disabled` attribute.
   removes it.
 - `useIndicatorFocusRing`: its `isDisabled` input suppresses the keyboard focus
   ring. Under FR6 a focused disabled control still shows it.
-- `family:buttons` and `component:Tokenizer` tests that assert native disabled
-  are pending conformance.
 - Draft records for ClickableCard, BaseTypeahead, CheckboxInput, ChatComposer,
   and CommentPin describe native `disabled` as observed behavior; they change
   with conformance work.

@@ -21,17 +21,17 @@ import {themeProps} from '../utils/themeProps';
 import {__resetInteractionModalityForTest} from '../utils/interactionModality';
 
 describe('FieldLabel', () => {
-  it('sets the label in the semibold weight', () => {
+  it('sets the label in the medium weight', () => {
     // A 500 weight resolves to the regular face in fonts with no 500 face.
     render(<FieldLabel label="Email" inputID="email-input" />);
     const label = screen.getByText('Email').closest('label');
     expect(label).not.toBeNull();
     expect(declaredValue(label as Element, 'font-weight')).toBe(
-      'var(--font-weight-semibold)',
+      'var(--font-weight-medium)',
     );
   });
 
-  it('draws the label in the primary text colour and its description in the secondary', () => {
+  it('draws the label, its description and its optionality marker in the secondary text colour', () => {
     render(
       <FieldLabel
         label="Email"
@@ -41,7 +41,7 @@ describe('FieldLabel', () => {
       />,
     );
     const label = screen.getByText('Email').closest('label') as Element;
-    expect(declaredValue(label, 'color')).toBe('var(--color-text-primary)');
+    expect(declaredValue(label, 'color')).toBe('var(--color-text-secondary)');
     expect(
       declaredValue(
         screen.getByText('We never share it').parentElement!,
