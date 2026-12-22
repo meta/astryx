@@ -157,6 +157,56 @@ function passedIndex(
 }
 
 /**
+ * What a prop update does to the view (both native views port it: AstryxDragRelease.h AstryxDragIdleUpdate and
+ * DragRelease.idleUpdate):
+ * - `retarget`: a timed move of the view's own (not a release's) heads for a newer rest index at once;
+ * - `none`: a drag or a move runs, the view holds after a dismissal (the component's exit runs on the values it drives;
+ *   until the next drag or command), or the view already rests on its index;
+ * - `move`: an index change while anchored moves there on the timed curve (with a timed move);
+ * - `anchor`: the view rests on its index at once (first props, detents that moved, an index change without a timed move).
+ */
+export type DragSnapIdleUpdate = 'retarget' | 'none' | 'move' | 'anchor';
+
+export function dragSnapIdleUpdate(state: {
+  readonly isDragging: boolean;
+  readonly isMoving: boolean;
+  /** The running move is the view's own on the timed curve (a command or an index change), not a release's settle. */
+  readonly isOwnTimedMove: boolean;
+  readonly goalIndex: number;
+  readonly isDismissHeld: boolean;
+  readonly isAnchored: boolean;
+  readonly wanted: number;
+  readonly restIndex: number;
+  /** The position is off the wanted detent (by more than 0.01). */
+  readonly isOffRest: boolean;
+  readonly hasTimedMove: boolean;
+}): DragSnapIdleUpdate {
+  if (
+    state.isMoving &&
+    state.isOwnTimedMove &&
+    !state.isDragging &&
+    state.wanted !== state.goalIndex
+  ) {
+    return 'retarget';
+  }
+  if (state.isDragging || state.isMoving || state.isDismissHeld) {
+    return 'none';
+  }
+  if (
+    !state.isAnchored ||
+    state.wanted !== state.restIndex ||
+    state.isOffRest
+  ) {
+    return state.isAnchored &&
+      state.hasTimedMove &&
+      state.wanted !== state.restIndex
+      ? 'move'
+      : 'anchor';
+  }
+  return 'none';
+}
+
+/**
  * The detent nearest `at`; exactly between two, the higher with `tieHigher`, else the lower. AstryxDragRelease.h
  * AstryxDragNearestIndex and DragRelease.nearestIndex port it.
  */

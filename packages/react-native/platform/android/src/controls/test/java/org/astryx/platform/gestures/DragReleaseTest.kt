@@ -74,6 +74,22 @@ class DragReleaseTest {
   }
 
   @Test
+  fun aPropUpdateFollowsTheSharedIdleRuleRetargetHoldMoveAnchor() {
+    fun check(name: String, expected: DragRelease.IdleUpdate, actual: DragRelease.IdleUpdate) = assertEquals(name, expected, actual)
+    check("first props anchor", DragRelease.IdleUpdate.ANCHOR, DragRelease.idleUpdate(false, false, false, 0, false, false, 0, 0, false, true))
+    check("an index change moves on the timed curve", DragRelease.IdleUpdate.MOVE, DragRelease.idleUpdate(false, false, false, 0, false, true, 1, 0, true, true))
+    check("an index change without a timed move anchors", DragRelease.IdleUpdate.ANCHOR, DragRelease.idleUpdate(false, false, false, 0, false, true, 1, 0, true, false))
+    check("detents that moved anchor", DragRelease.IdleUpdate.ANCHOR, DragRelease.idleUpdate(false, false, false, 0, false, true, 0, 0, true, true))
+    check("at rest: nothing", DragRelease.IdleUpdate.NONE, DragRelease.idleUpdate(false, false, false, 0, false, true, 1, 1, false, true))
+    check("a second toggle retargets the view's own timed move", DragRelease.IdleUpdate.RETARGET, DragRelease.idleUpdate(false, true, true, 1, false, true, 0, 0, true, true))
+    check("the same index during the move: nothing", DragRelease.IdleUpdate.NONE, DragRelease.idleUpdate(false, true, true, 1, false, true, 1, 0, true, true))
+    check("a release's settle is not retargeted", DragRelease.IdleUpdate.NONE, DragRelease.idleUpdate(false, true, false, 1, false, true, 0, 0, true, true))
+    check("a drag: nothing", DragRelease.IdleUpdate.NONE, DragRelease.idleUpdate(true, false, false, 0, false, true, 1, 0, true, true))
+    check("after a dismissal the view holds", DragRelease.IdleUpdate.NONE, DragRelease.idleUpdate(false, false, false, 0, true, true, 0, 0, true, true))
+    check("after a dismissal an index change holds too", DragRelease.IdleUpdate.NONE, DragRelease.idleUpdate(false, false, false, 0, true, true, 1, 0, true, true))
+  }
+
+  @Test
   fun aDismissalCancelsThePendingRestResendsSoNoOldFrameStopsTheExit() {
     val resends = RestResend(3)
     assertTrue(resends.start())

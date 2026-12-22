@@ -424,23 +424,22 @@ typedef struct {
   [super finalizeUpdates:updateMask];
   // Rest on `restIndex` (anchored without motion) while idle, and follow detents that moved.
   NSInteger wanted = MAX(0, MIN((NSInteger)_detents.size() - 1, _restIndexProp));
-  // A timed move of the view's own (not a release's) follows a newer index at once: a quick second toggle retargets it.
-  if (_moving && _timed && !_goalChosen && _dragDriver == nil && wanted != _goalIndex) {
-    [self moveToIndex:wanted chosen:NO];
-    return;
-  }
-  if (_dragDriver != nil || _moving) return;
-  if (_dismissHold) return;
-  if (!_anchored || wanted != _restIndex || fabs(_position - [self detent:wanted]) > 0.01) {
-    // A timed move (moveDuration): an index change while idle and anchored moves there on the curve, as a command does.
-    if (_anchored && _moveDuration > 0 && wanted != _restIndex) {
+  // dragSnapIdleUpdate: a quick second toggle retargets a timed move; after a dismissal the view holds (the component's
+  // exit runs on the values it drives) until the next drag or command; an index change moves on the timed curve.
+  switch (AstryxDragIdleUpdate(_dragDriver != nil, _moving, _timed && !_goalChosen, _goalIndex, _dismissHold, _anchored, wanted,
+                               _restIndex, fabs(_position - [self detent:wanted]) > 0.01, _moveDuration > 0)) {
+    case AstryxDragIdleRetarget:
+    case AstryxDragIdleMove:
       [self moveToIndex:wanted chosen:NO];
       return;
-    }
-    _anchored = YES;
-    _restIndex = wanted;
-    _position = [self detent:wanted];
-    [self emitFrame];
+    case AstryxDragIdleAnchor:
+      _anchored = YES;
+      _restIndex = wanted;
+      _position = [self detent:wanted];
+      [self emitFrame];
+      return;
+    case AstryxDragIdleNone:
+      return;
   }
 }
 

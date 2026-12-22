@@ -181,6 +181,51 @@ describe('Switch thumb on the native drag-and-snap view', () => {
     expect(gestures.dragCommands).toEqual([]);
   });
 
+  it('a value change keeps the thumb’s style objects (Android puts a re-sent animated prop back to its stale value)', () => {
+    const {tree} = mount();
+    const thumbStyle = () => drag(tree).props.children.props.style;
+    const before = [thumbStyle(), drag(tree).props.style];
+    act(() => setValue(true));
+    expect([thumbStyle(), drag(tree).props.style]).toEqual(before);
+    expect(thumbStyle()).toBe(before[0]);
+    expect(drag(tree).props.style).toBe(before[1]);
+  });
+
+  it('a tap 50 ms after a drag’s release counts from the value the drag commits when the thumb lands', () => {
+    const {tree, onChange} = mount();
+    act(() =>
+      drag(tree).props.onDragStateChange({state: 'dragging', axis: 'x'}),
+    );
+    act(() =>
+      drag(tree).props.onDragStateChange({state: 'settling', axis: 'x'}),
+    );
+    act(() => jest.advanceTimersByTime?.(50));
+    act(() => {
+      stamp += 1;
+      track(tree).props.onResponderGrant(touch(10));
+      track(tree).props.onResponderRelease(touch(10));
+    });
+    // Nothing yet: the thumb is still landing.
+    expect(onChange).not.toHaveBeenCalled();
+    act(() => drag(tree).props.onSnap({index: 1, isChosen: true}));
+    // The drag turned it on; the tap turns it back off.
+    expect(onChange.mock.calls.map(([next]) => next)).toEqual([true, false]);
+  });
+
+  it('two taps before a re-render turn the switch on and back off', () => {
+    const {tree, onChange} = mount({keeps: true});
+    const t = track(tree);
+    act(() => {
+      stamp += 1;
+      t.props.onResponderGrant(touch(10));
+      t.props.onResponderRelease(touch(10));
+      stamp += 1;
+      t.props.onResponderGrant(touch(10));
+      t.props.onResponderRelease(touch(10));
+    });
+    expect(onChange.mock.calls.map(([next]) => next)).toEqual([true, false]);
+  });
+
   it('a quick double toggle hands the view the newest rest each time (the view retargets its timed move), with no command', () => {
     const {tree, gestures} = mount();
     gestures.dragCommands.length = 0;

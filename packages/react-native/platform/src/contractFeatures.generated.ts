@@ -21,7 +21,11 @@ export type ContractFeatures = {
   readonly AstryxAudioRecorder: 'wav';
   readonly AstryxCameraView: 'gestures' | 'record-options' | 'video';
   readonly AstryxDragSnap:
-    'dismiss-velocity' | 'nearest-tie' | 'step-flick' | 'timed-move';
+    | 'dismiss-hold'
+    | 'dismiss-velocity'
+    | 'nearest-tie'
+    | 'step-flick'
+    | 'timed-move';
   readonly AstryxFilePicker: 'media-details';
   readonly AstryxImageView: 'hash-placeholder';
   readonly AstryxNativeTextField: 'search-field';

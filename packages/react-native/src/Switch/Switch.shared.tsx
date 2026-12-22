@@ -451,6 +451,8 @@ function useNativeSwitchDrag({
   live.current = {isEnabled, isOn, lock, toggle, haptics, onIndex};
   // A commit re-renders (`commits`); the layout effect then puts the thumb back when the parent kept its value.
   const [commits, setCommits] = React.useState(0);
+  // A released drag's landing: the drag commits when the thumb lands, so a tap meanwhile waits for that value.
+  const release = React.useRef({dragging: false, settling: false, taps: 0});
   const expected = React.useRef<boolean | null>(null);
   const commit = React.useCallback((next: boolean, source: 'row' | 'drag') => {
     expected.current = next;
@@ -483,15 +485,24 @@ function useNativeSwitchDrag({
       onStateChange: ({state}) => {
         if (state === 'dragging') {
           live.current.haptics.prepare('toggle');
+          release.current = {dragging: true, settling: false, taps: 0};
+        } else if (state === 'settling' && release.current.dragging) {
+          release.current = {dragging: false, settling: true, taps: 0};
         }
       },
       onSnap: ({index, isChosen}) => {
         if (!isChosen) {
           return;
         }
+        const {taps} = release.current;
+        release.current = {dragging: false, settling: false, taps: 0};
         const next = index === live.current.onIndex;
         if (next !== live.current.isOn) {
           commit(next, 'drag');
+        }
+        // Taps while the released thumb was landing count from the value the drag committed.
+        for (let tap = 0; tap < taps; tap++) {
+          commit(!(expected.current ?? live.current.isOn), 'row');
         }
       },
     },
@@ -581,7 +592,12 @@ function useNativeSwitchDrag({
           t.axis === 'pending' &&
           (registry?.claimant(t.key) ?? null) === null
         ) {
-          commit(!live.current.isOn, 'row');
+          if (release.current.settling) {
+            release.current.taps += 1;
+            return;
+          }
+          // Two taps before the first one's re-render: the second turns back from the value just committed.
+          commit(!(expected.current ?? live.current.isOn), 'row');
         }
       },
       onResponderTerminate: () => {
@@ -784,10 +800,41 @@ export function SwitchBody(props: SwitchBodyProps): React.JSX.Element {
     () => ({backgroundColor: trackTint}),
     [trackTint],
   );
-  const trackTintStyle =
+  const staticTint =
     offTint !== null && onTint !== null
-      ? fadingTint
-      : {backgroundColor: value ? track.true : track.false};
+      ? null
+      : value
+        ? track.true
+        : track.false;
+  // One style object per input across renders: on Android a re-render puts a natively animated prop back to its stale
+  // JavaScript value (the thumb's position is written by the native view only), so a value change must not rebuild it.
+  const trackStyle = React.useMemo(
+    () => [
+      s.tokenTrack.box,
+      s.tokenTrack[size],
+      staticTint === null ? fadingTint : {backgroundColor: staticTint},
+    ],
+    [s, size, staticTint, fadingTint],
+  );
+  const laneStyle = React.useMemo(
+    () => [
+      nativeThumbLane,
+      {
+        margin: -SWITCH_TRACK_DP[size].inset,
+        padding: SWITCH_TRACK_DP[size].inset,
+      },
+    ],
+    [size],
+  );
+  const nativeThumbStyle = React.useMemo(
+    () => [
+      s.tokenThumb.box,
+      s.tokenThumb[size],
+      s.thumb,
+      nativeDrag.thumbStyle,
+    ],
+    [s, size, nativeDrag.thumbStyle],
+  );
 
   return (
     <FieldShell
@@ -890,27 +937,14 @@ export function SwitchBody(props: SwitchBodyProps): React.JSX.Element {
               {...(baseProps.testID !== undefined
                 ? {testID: `${baseProps.testID}-track`}
                 : null)}
-              style={[s.tokenTrack.box, s.tokenTrack[size], trackTintStyle]}>
+              style={trackStyle}>
               {NativeDrag !== null ? (
                 <NativeDrag
                   {...nativeDrag.viewProps}
-                  style={[
-                    nativeThumbLane,
-                    {
-                      margin: -SWITCH_TRACK_DP[size].inset,
-                      padding: SWITCH_TRACK_DP[size].inset,
-                    },
-                  ]}
+                  style={laneStyle}
                   accessible={false}
                   importantForAccessibility="no-hide-descendants">
-                  <Animated.View
-                    style={[
-                      s.tokenThumb.box,
-                      s.tokenThumb[size],
-                      s.thumb,
-                      nativeDrag.thumbStyle,
-                    ]}
-                  />
+                  <Animated.View style={nativeThumbStyle} />
                 </NativeDrag>
               ) : (
                 <Animated.View

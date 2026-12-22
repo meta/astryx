@@ -141,6 +141,34 @@ internal class RestResend(private val frames: Int = REST_RESEND_FRAMES) {
 internal object DragRelease {
   fun dismissVelocity(dpPerSecond: Double): Double = if (dpPerSecond.isFinite()) dpPerSecond / 1000.0 else 0.0
 
+  /** What a prop update does to the view (dragSnap.ts dragSnapIdleUpdate). */
+  enum class IdleUpdate {
+    NONE,
+    RETARGET,
+    MOVE,
+    ANCHOR,
+  }
+
+  fun idleUpdate(
+      dragging: Boolean,
+      moving: Boolean,
+      ownTimedMove: Boolean,
+      goalIndex: Int,
+      dismissHeld: Boolean,
+      anchored: Boolean,
+      wanted: Int,
+      restIndex: Int,
+      offRest: Boolean,
+      hasTimedMove: Boolean,
+  ): IdleUpdate {
+    if (moving && ownTimedMove && !dragging && wanted != goalIndex) return IdleUpdate.RETARGET
+    if (dragging || moving || dismissHeld) return IdleUpdate.NONE
+    if (!anchored || wanted != restIndex || offRest) {
+      return if (anchored && hasTimedMove && wanted != restIndex) IdleUpdate.MOVE else IdleUpdate.ANCHOR
+    }
+    return IdleUpdate.NONE
+  }
+
   /** The detent nearest [at] (dragSnap.ts dragSnapNearestIndex); exactly between two, the higher with [tieHigher], else the lower. */
   fun nearestIndex(at: Double, detents: DoubleArray, tieHigher: Boolean): Int {
     var best = 0
@@ -1182,24 +1210,31 @@ public class AstryxDragSnapView(private val reactContext: ThemedReactContext) : 
   internal fun afterProps() {
     if (detents.isEmpty()) return
     val wanted = restIndexProp.coerceIn(0, detents.size - 1)
-    // A timed move of the view's own (not a release's) follows a newer index at once: a quick second toggle retargets it.
-    if (moving && timed && !targetChosen && !dragging && !nestedDragging && wanted != targetIndex) {
-      moveTo(wanted, false)
-      return
-    }
-    if (dragging || nestedDragging || moving) return
-    if (dismissHold) return
-    if (!anchored || wanted != restIndex || abs(position - detent(wanted)) > 0.01) {
-      // A timed move (moveDuration): an index change while idle and anchored moves there on the curve, as a command does.
-      if (anchored && moveDuration > 0 && wanted != restIndex) {
-        moveTo(wanted, false)
-        return
+    // dragSnapIdleUpdate: a quick second toggle retargets a timed move; after a dismissal the view holds (the component's
+    // exit runs on the values it drives) until the next drag or command; an index change moves on the timed curve.
+    when (
+        DragRelease.idleUpdate(
+            dragging = dragging || nestedDragging,
+            moving = moving,
+            ownTimedMove = timed && !targetChosen,
+            goalIndex = targetIndex,
+            dismissHeld = dismissHold,
+            anchored = anchored,
+            wanted = wanted,
+            restIndex = restIndex,
+            offRest = abs(position - detent(wanted)) > 0.01,
+            hasTimedMove = moveDuration > 0,
+        )) {
+      DragRelease.IdleUpdate.RETARGET,
+      DragRelease.IdleUpdate.MOVE -> moveTo(wanted, false)
+      DragRelease.IdleUpdate.ANCHOR -> {
+        anchored = true
+        restIndex = wanted
+        position = detent(wanted)
+        emitFrame()
+        resendRest()
       }
-      anchored = true
-      restIndex = wanted
-      position = detent(wanted)
-      emitFrame()
-      resendRest()
+      DragRelease.IdleUpdate.NONE -> Unit
     }
   }
 
