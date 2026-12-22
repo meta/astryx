@@ -11,7 +11,8 @@
  *   it, and its footer, emoji button and a product's picker read it
  */
 
-import {createContext, use} from 'react';
+import {use} from 'react';
+import {createSharedContext} from '@astryxdesign/core/internal/shared-context';
 import {useOptionalCommentsContext} from './CommentsScope';
 import {appendDraftInline} from './utils';
 import type {CommentComposerContext} from './types';
@@ -31,12 +32,16 @@ export interface ComposerScope {
   focusInput: () => void;
 }
 
-export const ComposerContext = createContext<ComposerScope | null>(null);
+export const ComposerContext = createSharedContext<ComposerScope | null>(
+  'LabCommentComposerContext',
+  1,
+  null,
+);
 
 /** Set by an emoji button around its picker: an insert closes the picker. */
-export const PickerInsertContext = createContext<
+export const PickerInsertContext = createSharedContext<
   ((text: string) => void) | null
->(null);
+>('LabCommentPickerInsertContext', 1, null);
 
 /** What `useCommentComposer` gives a piece inside a composer. */
 export interface UseCommentComposerReturn {

@@ -5,13 +5,13 @@
 /**
  * @file CommentParts.tsx
  * @input Uses React, StyleX, theme tokens, and Astryx primitives (Avatar,
- *   Badge, Banner, Blockquote, Button, Card, Dialog, EmptyState, Item, Link,
- *   Section, Skeleton, Text, Thumbnail, Timestamp, Tooltip), plus Lab's
- *   loading-message and shared status-announcement helpers
+ *   Badge, Banner, Blockquote, Button, Card, Item, Link, Section, Skeleton,
+ *   Text, Thumbnail, Timestamp, Tooltip), plus Lab's shared
+ *   status-announcement helper
  * @output Exports the public parts CommentQuote, CommentEvent,
  *   CommentHistoryVersion and CommentAvatarColumn, and the internal pieces of
  *   a comment: author name and avatar, metadata, progress, clamped body, error
- *   banner, reply rail, edit history dialog, and loading skeletons
+ *   banner, reply rail, and loading skeletons
  * @position Building blocks of the Comments family
  */
 
@@ -30,15 +30,7 @@ import {Blockquote} from '@astryxdesign/core/Blockquote';
 import {Button} from '@astryxdesign/core/Button';
 import {Card} from '@astryxdesign/core/Card';
 import {Center} from '@astryxdesign/core/Center';
-import {Dialog, DialogHeader} from '@astryxdesign/core/Dialog';
-import {EmptyState} from '@astryxdesign/core/EmptyState';
-import {
-  HStack,
-  Layout,
-  LayoutContent,
-  StackItem,
-  VStack,
-} from '@astryxdesign/core/Layout';
+import {HStack, StackItem, VStack} from '@astryxdesign/core/Layout';
 import {Link} from '@astryxdesign/core/Link';
 import {Section} from '@astryxdesign/core/Section';
 import {Skeleton} from '@astryxdesign/core/Skeleton';
@@ -55,16 +47,12 @@ import {
   radiusVars,
   spacingVars,
 } from '@astryxdesign/core/theme/tokens.stylex';
-import {type AnyComment} from './utils';
 import type {
   CommentHighlightColor,
   CommentProgress,
   CommentUser,
-  CommentVersion,
 } from './types';
-import {LoadingMessage} from '../internal/LoadingMessage';
 import {useStatusAnnouncement} from '../useStatusAnnouncement';
-import {CommentHistoryVersion} from './CommentHistoryVersion';
 
 /** The 28px avatar column every comment row, reply, and event aligns to. */
 export const AVATAR_SIZE = `calc(${spacingVars['--spacing-6']} + ${spacingVars['--spacing-1']})`;
@@ -612,99 +600,12 @@ export function CommentAvatarFrame({user}: {user: CommentUser}) {
   );
 }
 
-/** Runs beneath Dialog so useAnnounce reaches its modal scope. */
-function BusyStatus({isBusy, message}: {isBusy: boolean; message: string}) {
-  useStatusAnnouncement(isBusy ? message : null, 'polite', {
-    skipPageLoad: true,
-  });
-  return null;
-}
-
 /** The empty 28px avatar column, for rows without an avatar. */
 export function AvatarSpacer() {
   return (
     <Center xstyle={partStyles.avatarSpacer} aria-hidden="true">
       {null}
     </Center>
-  );
-}
-
-export type HistoryState = {
-  comment: AnyComment;
-  versions: readonly CommentVersion[];
-  isLoading: boolean;
-  error?: string;
-};
-
-export function HistoryDialog({
-  history,
-  onClose,
-}: {
-  history: HistoryState | null;
-  onClose: () => void;
-}) {
-  const t = useTranslator();
-  if (history == null) {
-    return null;
-  }
-  return (
-    <Dialog isOpen onOpenChange={open => !open && onClose()} purpose="info">
-      <Layout
-        height="auto"
-        header={
-          <DialogHeader
-            title={t('@astryx.comments.historyTitle')}
-            subtitle={t('@astryx.comments.historySubtitle', {
-              name: history.comment.author.name,
-            })}
-            onOpenChange={open => !open && onClose()}
-            hasDivider
-          />
-        }
-        content={
-          <LayoutContent>
-            {/* Keep the announcement owner beneath Dialog: the shared channel
-                routes its busy start into this modal. */}
-            <BusyStatus
-              isBusy={history.isLoading}
-              message={t('@astryx.comments.historyLoading')}
-            />
-            {/* The shared channel is not available while a native modal is
-                open (spec:AST-086). A persistent alert slot inside the dialog
-                delivers the failure. The slot mounts empty, and the Banner
-                renders into it (FR3). */}
-            <div role="alert">
-              {!history.isLoading && history.error != null && (
-                <Banner
-                  status="error"
-                  title={t('@astryx.comments.historyFailed')}
-                  description={history.error}
-                  container="section"
-                />
-              )}
-            </div>
-            {history.isLoading ? (
-              <LoadingMessage
-                size="lg"
-                label={t('@astryx.comments.historyLoading')}
-              />
-            ) : history.error != null ? null : history.versions.length === 0 ? (
-              <EmptyState
-                title={t('@astryx.comments.historyEmptyTitle')}
-                description={t('@astryx.comments.historyEmptyDescription')}
-                isCompact
-              />
-            ) : (
-              <VStack gap={3}>
-                {history.versions.map(version => (
-                  <CommentHistoryVersion key={version.id} version={version} />
-                ))}
-              </VStack>
-            )}
-          </LayoutContent>
-        }
-      />
-    </Dialog>
   );
 }
 

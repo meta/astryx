@@ -11,7 +11,8 @@
  *   history dialog
  */
 
-import {createContext, useContext, useMemo, useState} from 'react';
+import {useContext, useMemo, useState} from 'react';
+import {createSharedContext} from '@astryxdesign/core/internal/shared-context';
 import * as stylex from '@stylexjs/stylex';
 import {Avatar} from '@astryxdesign/core/Avatar';
 import {
@@ -99,9 +100,9 @@ function agentCommandPlugin(
 }
 
 /* One Lightbox per body, opened at whichever of its images is pressed. */
-const CommentImageContext = createContext<
+const CommentImageContext = createSharedContext<
   ((media: LightboxMedia) => void) | null
->(null);
+>('LabCommentImageContext', 1, null);
 
 function CommentImage({src, alt}: {src: string; alt: string}) {
   const openImage = useContext(CommentImageContext);

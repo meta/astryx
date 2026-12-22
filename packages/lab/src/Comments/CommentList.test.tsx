@@ -886,6 +886,65 @@ describe('Comments threads', () => {
     expect(onDelete).toHaveBeenCalledWith('root-1');
   });
 
+  it('keeps the timeline when its children render nothing', () => {
+    render(
+      <Sized>
+        <CommentList comments={COMMENTS} currentUser={VIEWER}>
+          {COMMENTS.length === 0 && <p>Nothing here yet</p>}
+          {null}
+        </CommentList>
+      </Sized>,
+    );
+    expect(articleByAuthor('Avery Kim')).toBeInTheDocument();
+    expect(screen.queryByText('Nothing here yet')).toBeNull();
+    expect(screen.queryByText('No comments yet')).toBeNull();
+  });
+
+  it('moves focus to the next thread after a thread is deleted', async () => {
+    const second: CommentThreadData = {
+      id: 'root-2',
+      author: VIEWER,
+      body: 'A second thread',
+      createdAt: '2026-09-30T20:00:00Z',
+    };
+    function Host() {
+      const [threads, setThreads] = useState<readonly CommentThreadData[]>([
+        {...COMMENTS[0], replies: []},
+        second,
+      ]);
+      return (
+        <CommentList
+          comments={threads}
+          currentUser={VIEWER}
+          onDelete={async id => {
+            setThreads(current => current.filter(thread => thread.id !== id));
+          }}
+        />
+      );
+    }
+    render(
+      <Sized>
+        <Host />
+      </Sized>,
+    );
+    await click(
+      within(screen.getAllByRole('article', {name: /Avery Kim/})[0]).getByRole(
+        'button',
+        {name: "Actions for Avery Kim's comment"},
+      ),
+    );
+    await flush();
+    await click(menuItem('Delete'));
+    const dialog = document.querySelector('dialog[open]');
+    if (!(dialog instanceof HTMLDialogElement)) {
+      throw new Error('Delete confirmation not found');
+    }
+    await click(within(dialog).getByRole('button', {name: 'Delete'}));
+    await flush();
+    await flush();
+    expect(document.activeElement?.id).toBe('comment-root-2');
+  });
+
   it('toggles a reaction and picks a new one from Add reaction', async () => {
     const onReact = vi.fn().mockResolvedValue(undefined);
     render(
@@ -1099,6 +1158,8 @@ describe('Comments threads', () => {
       </Sized>,
     );
     await click(screen.getByRole('button', {name: 'View edit history'}));
+    // The dialog's code loads when a history first opens.
+    await screen.findByRole('dialog');
     await flush();
     expect(loadVersions).toHaveBeenCalledWith('root-1');
     expect(document.body.textContent).toContain('Previous wording');
@@ -1113,6 +1174,8 @@ describe('Comments threads', () => {
       </Sized>,
     );
     await click(screen.getByRole('button', {name: 'View edit history'}));
+    // The dialog's code loads when a history first opens.
+    await screen.findByRole('dialog');
     await flush();
     const dialog = screen.getByRole('dialog');
     const region = await waitFor(() => {
@@ -2091,6 +2154,8 @@ describe('Comments status announcements (spec:AST-086)', () => {
       </Sized>,
     );
     await click(screen.getByRole('button', {name: 'View edit history'}));
+    // The dialog's code loads when a history first opens.
+    await screen.findByRole('dialog');
     await flush();
     // While the history loads, the slot is already mounted, and empty.
     const slot = document.querySelector<HTMLElement>('dialog [role="alert"]');

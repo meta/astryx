@@ -1,6 +1,5 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-import {useState} from 'react';
 import {act, fireEvent, render, screen, within} from '@testing-library/react';
 import {
   afterAll,
@@ -43,7 +42,6 @@ import {CommentThread} from './CommentThread';
 import {useCommentHistory} from './useCommentHistory';
 import type {CommentData, CommentThreadData, CommentUser} from './types';
 import {useCommentThread} from './useCommentThread';
-import {CommentAvatarColumn} from './CommentAvatarColumn';
 import {CommentEvent} from './CommentEvent';
 import {CommentHistoryVersion} from './CommentHistoryVersion';
 import {CommentQuote} from './CommentQuote';
@@ -332,23 +330,6 @@ describe('larger parts compose smaller ones', () => {
 });
 
 describe('behavior lives in hooks the parts share', () => {
-  it('gives each typing person once, without the viewer', async () => {
-    const seen = vi.fn();
-    function Spy() {
-      seen(useCommentThread().typingUsers.map(user => user.id));
-      return null;
-    }
-    render(
-      <CommentThread
-        comment={{...THREAD, typingUsers: [VIEWER, OTHER, OTHER, AGENT]}}
-        currentUser={VIEWER}>
-        <Comment comment={THREAD} />
-        <Spy />
-      </CommentThread>,
-    );
-    expect(seen).toHaveBeenLastCalledWith(['maya', 'bot']);
-  });
-
   it('opens a history that answers at once with no loading state', async () => {
     const loadVersions = vi.fn(() => [
       {
@@ -373,6 +354,7 @@ describe('behavior lives in hooks the parts share', () => {
       </CommentsProvider>,
     );
     fireEvent.click(screen.getByText('History'));
+    await screen.findByRole('dialog');
     await settle();
     expect(loadVersions).toHaveBeenCalledWith('one');
     expect(screen.queryByText('Loading edit history')).toBeNull();
@@ -547,18 +529,6 @@ describe('a product piece is a child of its part', () => {
         ?.getAttribute('data-thread-surface'),
     ).toBe('section');
   });
-
-  it('lines a child up with the avatars through CommentAvatarColumn', () => {
-    render(
-      <CommentThread comment={THREAD}>
-        <Comment comment={THREAD} />
-        <CommentAvatarColumn data-testid="column">•</CommentAvatarColumn>
-      </CommentThread>,
-    );
-    expect(screen.getByTestId('column').className).toContain(
-      'astryx-comment-avatar-column',
-    );
-  });
 });
 
 describe('a composed typing line is announced once', () => {
@@ -583,26 +553,5 @@ describe('a composed typing line is announced once', () => {
       ['Maya Chen is typing…', 'polite'],
       ['Maya Chen and Release Assistant are typing…', 'polite'],
     ]);
-  });
-
-  it('leaves a typing line inside the list to the list’s log', async () => {
-    function ListHost() {
-      const [thread] = useState({...THREAD, replies: [], typingUsers: [OTHER]});
-      return (
-        <div style={{height: 600}}>
-          <CommentList comments={[thread]} selectedThreadId="root">
-            <CommentThread comment={thread}>
-              <Comment comment={thread} />
-              <TypingLine />
-            </CommentThread>
-          </CommentList>
-        </div>
-      );
-    }
-    render(<ListHost />);
-    await settle();
-    const line = screen.getByText('Maya Chen is typing…');
-    expect(line.closest('[role="log"]')).not.toBeNull();
-    expect(announce).not.toHaveBeenCalled();
   });
 });

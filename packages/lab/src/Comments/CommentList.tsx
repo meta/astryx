@@ -133,10 +133,10 @@ const NO_EVENTS: readonly CommentActivityEvent[] = [];
 
 /** Empty children, as ChatLayout reads them: nothing, or an empty array. */
 function hasContent(children: ReactNode): boolean {
-  if (children == null || children === false) {
+  if (children == null || typeof children === 'boolean') {
     return false;
   }
-  return !(Array.isArray(children) && children.length === 0);
+  return !Array.isArray(children) || children.some(hasContent);
 }
 const styles = stylex.create({
   root: {
@@ -331,19 +331,20 @@ function CommentListView({
         !(divider === 'bottom' && index === timelineEntries.length - 1),
     );
   };
-  const content =
-    children !== undefined
-      ? children
-      : timelineEntries.map(entry =>
-          entry.kind === 'event' ? (
-            <CommentEvent key={`event-${entry.value.id}`} event={entry.value} />
-          ) : (
-            <CommentThread
-              key={`comment-${entry.value.id}`}
-              comment={entry.value}
-            />
-          ),
-        );
+  // Children that render nothing, such as `{isEmpty && <Empty />}` with
+  // comments present, keep the default timeline.
+  const content = hasContent(children)
+    ? children
+    : timelineEntries.map(entry =>
+        entry.kind === 'event' ? (
+          <CommentEvent key={`event-${entry.value.id}`} event={entry.value} />
+        ) : (
+          <CommentThread
+            key={`comment-${entry.value.id}`}
+            comment={entry.value}
+          />
+        ),
+      );
   const emptyState = (
     <EmptyState
       title={t('@astryx.comments.emptyTitle')}

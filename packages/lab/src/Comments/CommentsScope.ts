@@ -11,7 +11,8 @@
  *   provides it
  */
 
-import {createContext, useContext} from 'react';
+import {useContext} from 'react';
+import {createSharedContext} from '@astryxdesign/core/internal/shared-context';
 import type {ChatComposerTrigger} from '@astryxdesign/core/Chat';
 import type {MarkdownInlinePlugin} from '@astryxdesign/core/Markdown';
 import type {MarkdownPluginEntry} from '@astryxdesign/core/Markdown/plugins';
@@ -113,7 +114,11 @@ export interface CommentsContextValue {
   composerActionPendingChange: (isPending: boolean) => void;
 }
 
-const CommentsContext = createContext<CommentsContextValue | null>(null);
+const CommentsContext = createSharedContext<CommentsContextValue | null>(
+  'LabCommentsContext',
+  1,
+  null,
+);
 
 export const CommentsContextProvider = CommentsContext.Provider;
 

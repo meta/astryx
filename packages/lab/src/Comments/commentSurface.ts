@@ -12,7 +12,8 @@
  *   where it is an outlined Card
  */
 
-import {createContext, use} from 'react';
+import {use} from 'react';
+import {createSharedContext} from '@astryxdesign/core/internal/shared-context';
 import {
   LayoutContainerContext,
   useLayerDepth,
@@ -38,6 +39,9 @@ export interface CommentListContextValue {
   dividersFor: (threadId: string) => readonly ThreadDivider[];
 }
 
-export const CommentListContext = createContext<CommentListContextValue | null>(
-  null,
-);
+export const CommentListContext =
+  createSharedContext<CommentListContextValue | null>(
+    'LabCommentListContext',
+    1,
+    null,
+  );

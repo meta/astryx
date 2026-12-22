@@ -17,7 +17,8 @@
  * - /packages/lab/src/Comments/CommentsProvider.doc.mjs
  */
 
-import {createContext, use, type ReactNode, type RefObject} from 'react';
+import {use, type ReactNode, type RefObject} from 'react';
+import {createSharedContext} from '@astryxdesign/core/internal/shared-context';
 import {useCommentsController} from './CommentsContext';
 import {
   CommentsContextProvider,
@@ -25,7 +26,11 @@ import {
 } from './CommentsScope';
 import type {CommentsProviderProps} from './types';
 
-const DialogsContext = createContext<ReactNode>(null);
+const DialogsContext = createSharedContext<ReactNode>(
+  'LabCommentsDialogsContext',
+  1,
+  null,
+);
 
 function OwnScope({
   behavior,

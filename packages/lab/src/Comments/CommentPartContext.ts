@@ -10,7 +10,8 @@
  *   which comment they belong to and what its viewer may do with it
  */
 
-import {createContext, type CSSProperties} from 'react';
+import type {CSSProperties} from 'react';
+import {createSharedContext} from '@astryxdesign/core/internal/shared-context';
 import type {DropdownMenuOption} from '@astryxdesign/core/DropdownMenu';
 import type {ResolveAction} from './CommentActions';
 import type {AnyComment} from './utils';
@@ -33,6 +34,10 @@ export interface CommentPartContextValue {
   isUnread: boolean;
 }
 
-export const CommentPartContext = createContext<CommentPartContextValue | null>(
-  null,
-);
+// A shared context, so a swizzled copy of a part reads the package's comment.
+export const CommentPartContext =
+  createSharedContext<CommentPartContextValue | null>(
+    'LabCommentPartContext',
+    1,
+    null,
+  );

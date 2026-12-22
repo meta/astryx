@@ -18,6 +18,7 @@ import {
   useEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
   type RefObject,
 } from 'react';
@@ -26,7 +27,8 @@ import {AlertDialog} from '@astryxdesign/core/AlertDialog';
 import {useAnnounce} from '@astryxdesign/core/hooks';
 import {useTranslator} from '@astryxdesign/core/i18n';
 import {commentMoreMenuTrigger, visibleCommentAction} from './CommentActions';
-import {HistoryDialog, type HistoryState} from './CommentParts';
+import type {HistoryState} from './CommentHistoryDialog';
+import {createModuleLoader} from '@astryxdesign/core/internal/module-loader';
 import type {
   ActionFailure,
   CommentsContextValue,
@@ -113,8 +115,13 @@ function focusTargetAfterDelete(target: AnyComment): {
   const surface = threadSurfaceOf(
     document.getElementById(commentAnchorId(target.id)),
   );
-  const fallback =
+  // The thread's own root leaves with the thread; the list region around it
+  // stays, so the neighbor search and the fallback start there.
+  const threadRoot =
     surface?.parentElement?.closest<HTMLElement>('[tabindex="-1"]') ?? null;
+  const listRegion =
+    threadRoot?.parentElement?.closest<HTMLElement>('[tabindex="-1"]') ?? null;
+  const fallback = listRegion ?? threadRoot;
   const threadId = surface?.getAttribute('data-thread-id') ?? null;
   if (surface == null || threadId == null) {
     return {commentId: null, fallback};
@@ -135,6 +142,14 @@ function focusTargetAfterDelete(target: AnyComment): {
 }
 
 type MaybePromise = void | Promise<void>;
+
+// The history dialog loads when a history opens, so a page that opens no
+// history loads none of its code.
+const historyDialog = createModuleLoader(
+  async () => import('./CommentHistoryDialog'),
+);
+const loadedHistoryDialog = () => historyDialog.loaded()?.HistoryDialog ?? null;
+const noHistoryDialog = () => null;
 
 const NO_AGENT_COMMANDS: readonly CommentAgentCommand[] = [];
 
@@ -210,6 +225,11 @@ export function useCommentsController({
   const [deleteTarget, setDeleteTarget] = useState<AnyComment | null>(null);
   const [deleteError, setDeleteError] = useState<string>();
   const [history, setHistory] = useState<HistoryState | null>(null);
+  const HistoryDialog = useSyncExternalStore(
+    historyDialog.subscribe,
+    loadedHistoryDialog,
+    noHistoryDialog,
+  );
   const replyFocusRequestRef = useRef(0);
   const announce = useAnnounce();
   const t = useTranslator();
@@ -428,6 +448,16 @@ export function useCommentsController({
     if (loadVersions == null) {
       return;
     }
+    // The dialog's code loads beside the versions. A failed load closes the
+    // history and says so; the next open asks again.
+    void historyDialog.tryLoad().then(isLoaded => {
+      if (!isLoaded) {
+        setHistory(current =>
+          current?.comment.id === comment.id ? null : current,
+        );
+        announce(t('@astryx.comments.historyLoadFailed'), 'assertive');
+      }
+    });
     const failed = () =>
       setHistory(current =>
         current?.comment.id === comment.id
@@ -696,7 +726,9 @@ export function useCommentsController({
           onAction={() => void confirmDelete()}
         />
       )}
-      <HistoryDialog history={history} onClose={closeHistory} />
+      {HistoryDialog != null && (
+        <HistoryDialog history={history} onClose={closeHistory} />
+      )}
     </>
   );
 

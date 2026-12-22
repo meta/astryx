@@ -12,7 +12,8 @@
  *   show
  */
 
-import {createContext, use, type MouseEvent} from 'react';
+import {use, type MouseEvent} from 'react';
+import {createSharedContext} from '@astryxdesign/core/internal/shared-context';
 import type {CommentThreadData, CommentUser} from './types';
 
 export interface CommentThreadContextValue {
@@ -34,7 +35,11 @@ export interface CommentThreadContextValue {
 }
 
 export const CommentThreadContext =
-  createContext<CommentThreadContextValue | null>(null);
+  createSharedContext<CommentThreadContextValue | null>(
+    'LabCommentThreadContext',
+    1,
+    null,
+  );
 
 /** The CommentThread around the caller, or null outside every thread. */
 export function useOptionalCommentThreadContext(): CommentThreadContextValue | null {
