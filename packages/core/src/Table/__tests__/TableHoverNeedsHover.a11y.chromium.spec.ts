@@ -8,7 +8,8 @@
  * @output In real Chromium: with a mouse, hovering a header shows its
  *   unsorted Sort button at full opacity and hovering a group toggle darkens
  *   its chevron; on a touch screen (no hover), a tap on a header leaves its
- *   Filter button at rest and a tap on a toggle leaves no darker chevron
+ *   Filter button at rest (and at full opacity once keyboard focus reaches
+ *   it), and a tap on a toggle leaves no darker chevron
  * @position Real-browser check that Table's hover styles apply only where the
  *   primary input can hover: jsdom does not evaluate `(hover: hover)`.
  */
@@ -87,6 +88,12 @@ test('an inactive Filter button after a tap on its header', async ({
   expect(await opacity()).toBeCloseTo(0.35, 2);
   await header.tap({position: {x: 8, y: 8}});
   expect(await opacity()).toBeCloseTo(0.35, 2);
+  // Keyboard focus after the tap still shows the button at full opacity.
+  await filter.evaluate(node => {
+    const options: FocusOptions = {focusVisible: true};
+    node.focus(options);
+  });
+  await expect.poll(opacity).toBeCloseTo(1, 2);
   await context.close();
 });
 
