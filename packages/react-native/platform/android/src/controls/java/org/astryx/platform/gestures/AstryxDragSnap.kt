@@ -139,6 +139,8 @@ internal class RestResend(private val frames: Int = REST_RESEND_FRAMES) {
  * from the tracker's dp/s; one it could not measure (not finite) is 0, so the component's exit starts from rest.
  */
 internal object DragRelease {
+  fun dismissVelocity(dpPerSecond: Double): Double = if (dpPerSecond.isFinite()) dpPerSecond / 1000.0 else 0.0
+
   /** What a prop update does to the view (dragSnap.ts dragSnapIdleUpdate). */
   enum class IdleUpdate {
     NONE,
@@ -167,7 +169,67 @@ internal object DragRelease {
     return IdleUpdate.NONE
   }
 
-  fun dismissVelocity(dpPerSecond: Double): Double = if (dpPerSecond.isFinite()) dpPerSecond / 1000.0 else 0.0
+  /** The detent nearest [at] (dragSnap.ts dragSnapNearestIndex); exactly between two, the higher with [tieHigher], else the lower. */
+  fun nearestIndex(at: Double, detents: DoubleArray, tieHigher: Boolean): Int {
+    var best = 0
+    for (i in 1 until detents.size) {
+      val d = abs(detents[i] - at)
+      val b = abs(detents[best] - at)
+      if (d < b || (tieHigher && d == b)) best = i
+    }
+    return best
+  }
+
+  /** A finger still for longer than this (ms) before lifting has stopped (dragSnap.ts DRAG_SNAP_STOP_MS). */
+  const val STOP_MS = 40L
+
+  /**
+   * The release velocity the view decides with (dragSnap.ts dragSnapReleaseVelocity): none once the finger has been
+   * still for longer than [STOP_MS] before lifting, so an earlier flick does not change the landing.
+   */
+  fun releaseVelocity(velocity: Double, sinceLastMoveMs: Long): Double = if (sinceLastMoveMs > STOP_MS) 0.0 else velocity
+
+  /** The step flick's detent (dragSnap.ts dragSnapStepFlickIndex): the first beyond [at] (by more than half a point) in [direction], else the end that way. */
+  fun stepFlickIndex(at: Double, direction: Double, detents: DoubleArray): Int {
+    val onStop = 0.5
+    if (detents.isEmpty()) return 0
+    if (direction > 0) {
+      val beyond = detents.indexOfFirst { it > at + onStop }
+      return if (beyond < 0) detents.size - 1 else beyond
+    }
+    for (i in detents.indices.reversed()) if (detents[i] < at - onStop) return i
+    return 0
+  }
+
+  /**
+   * A timed move's eased share at [t] (0…1) on the cubic bezier (x1, y1, x2, y2), as CSS and React Native's
+   * Easing.bezier: x(s) solved for s by Newton's method with a bisection fallback, then y(s).
+   */
+  fun cubicBezier(x1: Double, y1: Double, x2: Double, y2: Double, t: Double): Double {
+    if (t <= 0.0) return 0.0
+    if (t >= 1.0) return 1.0
+    fun bx(s: Double) = ((1 - 3 * x2 + 3 * x1) * s + (3 * x2 - 6 * x1)) * s * s + 3 * x1 * s
+    fun by(s: Double) = ((1 - 3 * y2 + 3 * y1) * s + (3 * y2 - 6 * y1)) * s * s + 3 * y1 * s
+    fun dx(s: Double) = 3 * (1 - 3 * x2 + 3 * x1) * s * s + 2 * (3 * x2 - 6 * x1) * s + 3 * x1
+    var s = t
+    for (i in 0 until 8) {
+      val err = bx(s) - t
+      if (abs(err) < 1e-7) return by(s)
+      val slope = dx(s)
+      if (abs(slope) < 1e-6) break
+      s -= err / slope
+    }
+    var lo = 0.0
+    var hi = 1.0
+    s = t
+    for (i in 0 until 40) {
+      val x = bx(s)
+      if (abs(x - t) < 1e-7) break
+      if (x < t) lo = s else hi = s
+      s = (lo + hi) / 2
+    }
+    return by(s)
+  }
 }
 
 /**
@@ -251,6 +313,14 @@ public class AstryxDragSnapView(private val reactContext: ThemedReactContext) : 
   internal var stiffness = 158.0
   internal var damping = 25.0
   internal var mass = 1.0
+  internal var stepFlickVelocity = 0.0
+  internal var stepFlickMinTravel = 0.0
+  /** The view's own moves (snapTo, an idle restIndex change) on a timed curve: ms (0: spring / anchor) and the bezier. */
+  internal var moveDuration = 0.0
+  internal var moveEasing = doubleArrayOf(0.42, 0.0, 0.58, 1.0)
+  internal var moveSettles = false
+  /** A release exactly between two detents settles on the higher one (else the lower). */
+  internal var nearestTieHigher = false
 
   /**
    * The engine-neutral seam (org.astryx.platform.seam): every prop is a typed member that writes this view's state,
@@ -426,6 +496,42 @@ public class AstryxDragSnapView(private val reactContext: ThemedReactContext) : 
             this@AstryxDragSnapView.mass = value
           }
 
+        override var stepFlickVelocity: Double
+          get() = this@AstryxDragSnapView.stepFlickVelocity
+          set(value) {
+            this@AstryxDragSnapView.stepFlickVelocity = value
+          }
+
+        override var stepFlickMinTravel: Double
+          get() = this@AstryxDragSnapView.stepFlickMinTravel
+          set(value) {
+            this@AstryxDragSnapView.stepFlickMinTravel = value
+          }
+
+        override var moveDuration: Double
+          get() = this@AstryxDragSnapView.moveDuration
+          set(value) {
+            this@AstryxDragSnapView.moveDuration = max(0.0, value)
+          }
+
+        override var nearestTieHigher: Boolean
+          get() = this@AstryxDragSnapView.nearestTieHigher
+          set(value) {
+            this@AstryxDragSnapView.nearestTieHigher = value
+          }
+
+        override var moveSettles: Boolean
+          get() = this@AstryxDragSnapView.moveSettles
+          set(value) {
+            this@AstryxDragSnapView.moveSettles = value
+          }
+
+        override var moveEasing: List<Double>
+          get() = this@AstryxDragSnapView.moveEasing.toList()
+          set(value) {
+            this@AstryxDragSnapView.moveEasing = if (value.size == 4) value.toDoubleArray() else doubleArrayOf(0.42, 0.0, 0.58, 1.0)
+          }
+
         override var eventSink: AstryxDragSnapEvents? = null
 
         override fun snapTo(index: Int, animated: Boolean) = this@AstryxDragSnapView.snapTo(index, animated)
@@ -471,6 +577,8 @@ public class AstryxDragSnapView(private val reactContext: ThemedReactContext) : 
   private var base = 0.0
   private var raw = 0.0
   private var travel = 0.0
+  /** When the finger last moved the drag (event time, ms): the release velocity clears after a stop. */
+  private var lastMoveAt = 0L
   private val steps = DragTravel()
   private val threshold = DragThreshold()
   private var scrollTarget: View? = null
@@ -488,6 +596,10 @@ public class AstryxDragSnapView(private val reactContext: ThemedReactContext) : 
   private var targetIndex = 0
   private var targetChosen = false
   private var lastFrame = 0L
+  /** The current move is timed (moveDuration): from [timedFrom], started at [timedStart] (System.nanoTime). */
+  private var timed = false
+  private var timedFrom = 0.0
+  private var timedStart = 0L
   private val springOut = DoubleArray(2)
   private var interrupted = false
   /**
@@ -659,7 +771,11 @@ public class AstryxDragSnapView(private val reactContext: ThemedReactContext) : 
     }
     val attempted = !dismissible && release(rawAt, rawAt, v, travelled, true).first != 0
     val clamped = project(at).coerceIn(first(), last())
-    if (!stepPerFling) return Triple(0, nearestIndex(clamped), attempted)
+    // A step flick (a switch's): the first detent beyond the release in the fling's direction, else the end detent.
+    if (!stepPerFling && stepFlickVelocity > 0 && abs(travelled) >= stepFlickMinTravel && abs(v) >= stepFlickVelocity) {
+      return Triple(0, DragRelease.stepFlickIndex(at, sign(v), detents), attempted)
+    }
+    if (!stepPerFling) return Triple(0, DragRelease.nearestIndex(clamped, detents, nearestTieHigher), attempted)
     val ahead = detents.indices.filter { i -> if (dir > 0) detents[i] >= base else if (dir < 0) detents[i] <= base else true }
     val pool = if (ahead.isNotEmpty()) ahead else detents.indices.toList()
     var targetIdx = pool.first()
@@ -802,7 +918,11 @@ public class AstryxDragSnapView(private val reactContext: ThemedReactContext) : 
     }
     tracker?.let { track(it, event) }
     when (event.actionMasked) {
-      MotionEvent.ACTION_MOVE -> follow(if (axis == 'x') dp(event.rawX - downX) else dp(event.rawY - downY))
+      MotionEvent.ACTION_MOVE -> {
+        val finger = if (axis == 'x') dp(event.rawX - downX) else dp(event.rawY - downY)
+        if (abs(finger - travel) > 0.01) lastMoveAt = event.eventTime
+        follow(finger)
+      }
       MotionEvent.ACTION_UP -> finishDrag(false, event)
       MotionEvent.ACTION_CANCEL -> finishDrag(true, event)
     }
@@ -820,6 +940,7 @@ public class AstryxDragSnapView(private val reactContext: ThemedReactContext) : 
 
   private fun beginDrag(event: MotionEvent?) {
     dragging = true
+    if (event != null) lastMoveAt = event.eventTime
     interrupted = false
     stop()
     parent?.requestDisallowInterceptTouchEvent(true)
@@ -884,7 +1005,7 @@ public class AstryxDragSnapView(private val reactContext: ThemedReactContext) : 
     NativeGestureUtil.notifyNativeGestureEnded(this, event)
     val t = tracker
     t?.computeCurrentVelocity(1000)
-    val v = dp((if (axis == 'x') t?.xVelocity else t?.yVelocity) ?: 0f) // dp/s
+    val v = DragRelease.releaseVelocity(dp((if (axis == 'x') t?.xVelocity else t?.yVelocity) ?: 0f), event.eventTime - lastMoveAt) // dp/s
     t?.recycle()
     tracker = null
     if (cancelled) {
@@ -1039,6 +1160,10 @@ public class AstryxDragSnapView(private val reactContext: ThemedReactContext) : 
     }
     lastFrame = System.nanoTime()
     moving = true
+    // The view's own moves (not a release's settle) run on the timed curve when it has one (moveDuration).
+    timed = (!chosen || moveSettles) && moveDuration > 0
+    timedFrom = position
+    timedStart = lastFrame
     dispatchState("settling")
     Choreographer.getInstance().postFrameCallback(frameCallback)
   }
@@ -1046,6 +1171,7 @@ public class AstryxDragSnapView(private val reactContext: ThemedReactContext) : 
   private fun stop() {
     if (moving) Choreographer.getInstance().removeFrameCallback(frameCallback)
     moving = false
+    timed = false
   }
 
   private fun step() {
@@ -1055,6 +1181,22 @@ public class AstryxDragSnapView(private val reactContext: ThemedReactContext) : 
     // took, so the settle ends in the same wall time however few frames are drawn.
     val dt = (now - lastFrame) / 1e9
     lastFrame = now
+    if (timed) {
+      val share = min(1.0, (now - timedStart) / 1e6 / moveDuration)
+      position = timedFrom + (target - timedFrom) * DragRelease.cubicBezier(moveEasing[0], moveEasing[1], moveEasing[2], moveEasing[3], share)
+      velocity = 0.0
+      if (share >= 1.0) {
+        position = target
+        moving = false
+        timed = false
+        emitFrame()
+        finish()
+        return
+      }
+      emitFrame()
+      Choreographer.getInstance().postFrameCallback(frameCallback)
+      return
+    }
     val from = position
     DragSpring.advance(position, velocity, target, stiffness, damping, mass, dt, springOut)
     position = springOut[0]
@@ -1088,20 +1230,20 @@ public class AstryxDragSnapView(private val reactContext: ThemedReactContext) : 
     if (!dragging && !nestedDragging) {
       if (axisMode == "horizontal") axis = 'x' else if (axisMode == "vertical") axis = 'y'
     }
-    // dragSnapIdleUpdate: after a dismissal the view holds (the component's exit runs on the values it drives) until the
-    // next drag or command; otherwise it anchors on a changed index. This view has no timed moves (no retarget or move).
+    // dragSnapIdleUpdate: a quick second toggle retargets a timed move; after a dismissal the view holds (the component's
+    // exit runs on the values it drives) until the next drag or command; an index change moves on the timed curve.
     when (
         DragRelease.idleUpdate(
             dragging = dragging || nestedDragging,
             moving = moving,
-            ownTimedMove = false,
+            ownTimedMove = timed && !targetChosen,
             goalIndex = targetIndex,
             dismissHeld = dismissHold,
             anchored = anchored,
             wanted = wanted,
             restIndex = restIndex,
             offRest = abs(position - detent(wanted)) > 0.01,
-            hasTimedMove = false,
+            hasTimedMove = moveDuration > 0,
         )) {
       DragRelease.IdleUpdate.RETARGET,
       DragRelease.IdleUpdate.MOVE -> moveTo(wanted, false)
@@ -1421,6 +1563,37 @@ public class AstryxDragSnapManager : ReactViewManager() {
   @ReactProp(name = "springMass", defaultDouble = 1.0)
   public fun setSpringMass(view: ReactViewGroup, value: Double) {
     drag(view)?.host?.springMass = value
+  }
+
+  @ReactProp(name = "stepFlickVelocity", defaultDouble = 0.0)
+  public fun setStepFlickVelocity(view: ReactViewGroup, value: Double) {
+    drag(view)?.host?.stepFlickVelocity = value
+  }
+
+  @ReactProp(name = "stepFlickMinTravel", defaultDouble = 0.0)
+  public fun setStepFlickMinTravel(view: ReactViewGroup, value: Double) {
+    drag(view)?.host?.stepFlickMinTravel = value
+  }
+
+  @ReactProp(name = "moveDuration", defaultDouble = 0.0)
+  public fun setMoveDuration(view: ReactViewGroup, value: Double) {
+    drag(view)?.host?.moveDuration = value
+  }
+
+  @ReactProp(name = "nearestTieHigher", defaultBoolean = false)
+  public fun setNearestTieHigher(view: ReactViewGroup, value: Boolean) {
+    drag(view)?.host?.nearestTieHigher = value
+  }
+
+  @ReactProp(name = "moveSettles", defaultBoolean = false)
+  public fun setMoveSettles(view: ReactViewGroup, value: Boolean) {
+    drag(view)?.host?.moveSettles = value
+  }
+
+  @ReactProp(name = "moveEasing")
+  public fun setMoveEasing(view: ReactViewGroup, value: ReadableArray?) {
+    val list = value ?: return
+    drag(view)?.host?.moveEasing = List(list.size()) { list.getDouble(it) }
   }
 
   override fun receiveCommand(root: ReactViewGroup, commandId: String, args: ReadableArray?) {

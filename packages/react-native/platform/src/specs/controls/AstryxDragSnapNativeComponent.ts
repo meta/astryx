@@ -86,6 +86,16 @@ export interface NativeProps extends ViewProps {
   springStiffness?: CodegenTypes.WithDefault<CodegenTypes.Double, 158>;
   springDamping?: CodegenTypes.WithDefault<CodegenTypes.Double, 25>;
   springMass?: CodegenTypes.WithDefault<CodegenTypes.Double, 1>;
+  /** A release at least this fast (dp/ms; 0: none), after stepFlickMinTravel, settles on the first detent beyond it in its direction (else the end detent); without stepPerFling only. */
+  stepFlickVelocity?: CodegenTypes.WithDefault<CodegenTypes.Double, 0>;
+  stepFlickMinTravel?: CodegenTypes.WithDefault<CodegenTypes.Double, 0>;
+  /** The view's own moves (snapTo, an idle restIndex change) over this many ms on moveEasing (a cubic bezier's x1, y1, x2, y2); 0: the spring for snapTo, and an idle restIndex change anchors without motion. */
+  moveDuration?: CodegenTypes.WithDefault<CodegenTypes.Double, 0>;
+  moveEasing?: ReadonlyArray<CodegenTypes.Double>;
+  /** A release's settle runs on the timed curve too (moveDuration > 0), from where it was let go. */
+  moveSettles?: CodegenTypes.WithDefault<boolean, false>;
+  /** A release exactly between two detents settles on the higher one (else the lower). */
+  nearestTieHigher?: CodegenTypes.WithDefault<boolean, false>;
   /** Every frame of the position (dp) and the share of the view's size travelled: for Animated's native driver. */
   onDragFrame?: CodegenTypes.DirectEventHandler<DragFrameEvent>;
   onDragStateChange?: CodegenTypes.DirectEventHandler<DragStateEvent>;
