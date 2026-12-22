@@ -7,7 +7,8 @@
  * @input Uses a resolved Toast edge direction, timer pause/resume hooks,
  *   dismissal callback, enabled state, and interactive-descendant policy
  * @output Returns the Toast card root ref, a callback ref that holds a
- *   finger's touch, and touch/pen gesture bindings
+ *   finger's touch through the gestures module's one-way touch hold, and
+ *   touch/pen gesture bindings
  * @position Internal Toast gesture unit; attached to the Toast card root
  */
 
@@ -18,7 +19,8 @@ import type {
   Touch as ReactTouch,
   TouchEvent as ReactTouchEvent,
 } from 'react';
-import {holdsTouch} from '../Layer/inputHold';
+import {holdOneWayTouch, type OneWayTouchHold} from '../gestures/touchHold';
+import {useCommittedRef} from '../hooks/useCommittedRef';
 
 const DRAG_PROMOTION_SLOP = 8;
 const SWIPE_DISMISS_RATIO = 0.4;
@@ -86,36 +88,9 @@ interface ToastGestureBindings {
 
 interface UseToastGestureResult {
   rootRef: RefObject<HTMLDivElement | null>;
-  /** Puts the root in `rootRef` and holds a finger's touch on it. */
+  /** Puts the card in `rootRef` and holds a finger's touch on it. */
   setRoot: (node: HTMLDivElement | null) => (() => void) | undefined;
   bindings: ToastGestureBindings;
-}
-
-/**
- * How a finger's first move reads the touch, as a one-way pan toward the
- * dismiss edge reads it: a move mostly toward the edge holds the touch, a
- * move mostly across or away from it leaves the touch to the page, and a
- * move exactly between them decides nothing.
- */
-function firstMoveVerdict(
-  dx: number,
-  dy: number,
-  direction: ToastGestureDirection,
-): 'hold' | 'release' | 'undecided' {
-  const along = dy * direction;
-  const across = Math.abs(dx);
-  if (Math.abs(dy) > across) {
-    return along > 0 ? 'hold' : 'release';
-  }
-  return across > Math.abs(dy) ? 'release' : 'undecided';
-}
-
-/** One finger's touch on the card, from its start. */
-interface TouchHold {
-  identifier: number;
-  startX: number;
-  startY: number;
-  verdict: 'hold' | 'release' | 'undecided' | null;
 }
 
 function swipeProgressValue(travel: number, surfaceSize: number): number {
@@ -145,123 +120,33 @@ export function useToastGesture({
   const shouldIgnoreTargetRef = useRef(shouldIgnoreTarget);
   shouldIgnoreTargetRef.current = shouldIgnoreTarget;
 
-  // The card holds a finger's touch itself: a first move toward the dismiss
-  // edge keeps the page from scrolling for the rest of that touch. Any other
-  // first move leaves the touch to the page, and the swipe ends. The
-  // listener is non-passive and sits on the card before any touch starts,
-  // because Safari honours a blocking listener only when it was there first.
-  const holdRef = useRef<TouchHold | null>(null);
-  const directionRef = useRef(direction);
-  directionRef.current = direction;
-  const enabledRef = useRef(enabled);
-  enabledRef.current = enabled;
-  const setRoot = useCallback((node: HTMLDivElement | null) => {
-    rootRef.current = node;
-    if (node == null) {
-      return undefined;
-    }
-    const onTouchStart = (event: TouchEvent) => {
-      const touch = event.changedTouches[0];
-      holdRef.current =
-        enabledRef.current &&
-        event.touches.length === 1 &&
-        touch != null &&
-        !(event.target instanceof Node && holdsTouch(event.target)) &&
-        !shouldIgnoreTargetRef.current(event.target, node)
-          ? {
-              identifier: touch.identifier,
-              startX: touch.clientX,
-              startY: touch.clientY,
-              verdict: null,
-            }
-          : null;
-    };
-    const onTouchMove = (event: TouchEvent) => {
-      const hold = holdRef.current;
-      if (hold == null) {
-        return;
+  // The card holds a finger's touch from a first move toward the dismiss
+  // edge, so the page does not scroll under the swipe. This hook draws the
+  // swipe.
+  const directionRef = useCommittedRef(direction);
+  const enabledRef = useCommittedRef(enabled);
+  const holdRef = useRef<OneWayTouchHold | null>(null);
+  const setRoot = useCallback(
+    (node: HTMLDivElement | null) => {
+      rootRef.current = node;
+      if (node == null) {
+        return undefined;
       }
-      if (event.touches.length !== 1) {
-        holdRef.current = null;
-        return;
-      }
-      const touch = Array.from(event.changedTouches).find(
-        candidate => candidate.identifier === hold.identifier,
-      );
-      if (touch == null) {
-        return;
-      }
-      if (hold.verdict == null) {
-        const dx = touch.clientX - hold.startX;
-        const dy = touch.clientY - hold.startY;
-        if (dx === 0 && dy === 0) {
-          return;
+      const hold = holdOneWayTouch(node, {
+        direction: () => (directionRef.current === 1 ? 'down' : 'up'),
+        shouldReceive: target =>
+          enabledRef.current && !shouldIgnoreTargetRef.current(target, node),
+      });
+      holdRef.current = hold;
+      return () => {
+        hold.stop();
+        if (holdRef.current === hold) {
+          holdRef.current = null;
         }
-        hold.verdict = firstMoveVerdict(dx, dy, directionRef.current);
-      }
-      if (hold.verdict !== 'hold') {
-        return;
-      }
-      if (event.cancelable) {
-        event.preventDefault();
-      } else {
-        // An uncancelable move means the browser took the touch.
-        hold.verdict = 'release';
-      }
-    };
-    // Chromium sends a finger's pointermoves inside its touch slop and holds
-    // back the touchmoves, so the first pointermove can be the first move.
-    let fingerStart: {pointerId: number; x: number; y: number} | null = null;
-    const onPointerDown = (event: PointerEvent) => {
-      fingerStart =
-        event.pointerType === 'touch' && event.isPrimary
-          ? {pointerId: event.pointerId, x: event.clientX, y: event.clientY}
-          : null;
-    };
-    const onPointerMove = (event: PointerEvent) => {
-      const hold = holdRef.current;
-      if (
-        hold == null ||
-        hold.verdict != null ||
-        fingerStart == null ||
-        event.pointerId !== fingerStart.pointerId
-      ) {
-        return;
-      }
-      const dx = event.clientX - fingerStart.x;
-      const dy = event.clientY - fingerStart.y;
-      if (dx !== 0 || dy !== 0) {
-        hold.verdict = firstMoveVerdict(dx, dy, directionRef.current);
-      }
-    };
-    const onTouchEnd = () => {
-      holdRef.current = null;
-      fingerStart = null;
-    };
-    // The browser taking the finger ends its hold, and so the swipe.
-    const onPointerCancel = (event: PointerEvent) => {
-      const hold = holdRef.current;
-      if (hold != null && fingerStart?.pointerId === event.pointerId) {
-        hold.verdict = 'release';
-      }
-    };
-    node.addEventListener('pointerdown', onPointerDown, {passive: true});
-    node.addEventListener('pointermove', onPointerMove, {passive: true});
-    node.addEventListener('pointercancel', onPointerCancel, {passive: true});
-    node.addEventListener('touchstart', onTouchStart, {passive: true});
-    node.addEventListener('touchmove', onTouchMove, {passive: false});
-    node.addEventListener('touchend', onTouchEnd, {passive: true});
-    node.addEventListener('touchcancel', onTouchEnd, {passive: true});
-    return () => {
-      node.removeEventListener('pointerdown', onPointerDown);
-      node.removeEventListener('pointermove', onPointerMove);
-      node.removeEventListener('pointercancel', onPointerCancel);
-      node.removeEventListener('touchstart', onTouchStart);
-      node.removeEventListener('touchmove', onTouchMove);
-      node.removeEventListener('touchend', onTouchEnd);
-      node.removeEventListener('touchcancel', onTouchEnd);
-    };
-  }, []);
+      };
+    },
+    [directionRef, enabledRef],
+  );
 
   const resetGesture = useCallback(
     (shouldResume: boolean) => {
@@ -499,8 +384,8 @@ export function useToastGesture({
     [resetGesture],
   );
 
-  // A finger's swipe is drawn from React's touch events. The card's own
-  // listener holds the touch (setRoot), so nothing here prevents a default.
+  // A finger's swipe is drawn from React's touch events. The card's touch
+  // hold (setRoot) holds the touch, so nothing here prevents a default.
   const touchPoint = useCallback(
     (
       touch: ReactTouch,
@@ -557,12 +442,9 @@ export function useToastGesture({
         resetGesture(true);
         return;
       }
-      // The touch is decided by its first move. Once it is the page's, the
-      // swipe ends too.
-      if (
-        gestureRef.current != null &&
-        holdRef.current?.verdict === 'release'
-      ) {
+      // The touch hold decides the touch from its first move. Once the page
+      // has the touch, the swipe ends too.
+      if (gestureRef.current != null && holdRef.current?.state === 'released') {
         resetGesture(true);
         return;
       }
