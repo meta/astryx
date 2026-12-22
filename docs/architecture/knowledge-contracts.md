@@ -1463,7 +1463,7 @@ approvers follow the normal gates.
 **Reference:** `architecture:knowledge-contracts/DEC-19`
 **Decider:** `cixzhang`, `2026-11-04`
 
-The owner said: "Anything lab only gets an ok". A Lab-only pull request, as `spec:AST-030` FR26 defines it, needs no owner decision (INV4) for its Lab behavior or Lab API. A Lab record it changes still takes an engineering owner's `/approve-spec` at the pull request's head (DEC-14). A pull request that is not Lab-only under FR26 follows the normal owner rules for every part it changes; splitting out the non-Lab part makes the rest Lab-only.
+The owner said: "Anything lab only gets an ok". A Lab-only pull request, as `spec:AST-030` FR26 defines it, needs no owner decision (INV4) for its Lab behavior or Lab API. A Lab record it changes still takes an engineering owner's `/approve-spec` at the pull request's head (DEC-14). A pull request outside a lab area (`packages/lab/` under FR26, and React Native lab under DEC-25) follows the normal owner rules for every part it changes; splitting out the non-Lab part makes the rest Lab-only.
 
 Rejected: treating a pull request that also changes Core or another package as Lab-only.
 
@@ -1524,30 +1524,29 @@ caller rule is restated when its record next changes.
 
 Rejected: a caller rule that works around a limit Astryx has.
 
-### DEC-25 — React Native lab: an engineering owner's lab-only pull request needs no owner decision
+### DEC-25 — React Native lab is a lab area with its own code gate
 
 **Reference:** `architecture:knowledge-contracts/DEC-25`
 **Decider:** `imdreamrunner`, `2026-12-09`
 
 React Native lab is `packages/react-native/` and `packages/react-native-expo/`
 while their `package.json` carries `"astryx": {"canaryOnly": true}`
-(`spec:AST-033/FR4`): a lab space beside `packages/lab/`. The review gate reads
-it from the two folders.
+(`spec:AST-033/FR4`): a lab area like `packages/lab/`. DEC-19 applies to a pull
+request whose every changed path is in React Native lab, beside any Changesets
+and draft records, as it applies to a Lab-only pull request. The review gate
+reads React Native lab from the two folders.
 
-A pull request whose author is listed in `.github/ENGOWNERS`, and whose every
-changed path is in React Native lab, beside any Changesets and draft records,
-needs no owner decision (INV4) for the lab's behavior or API.
-
-Every other author's pull request that changes a path in React Native lab, a
-bot's included, follows the normal owner rules and is code-gated whatever it
-changes. Only an engineering owner's approval of the exact head clears its code
-gate; the review app's approval does not, since DEC-11 applies outside React
-Native lab. For a write-access author, the review app's approval does not start
-its heavy suites either, since they follow the review gate (`spec:AST-030`
-FR20); a maintainer-admitted fork keeps FR20's route, which starts the suites
-only and clears no gate. A React Native-only pull request (`spec:AST-030`
-FR33) defers nothing, so its React Native jobs run on every push that may run
-CI, whoever the author is; only its merge waits for the review gate.
+React Native lab's code gate: a pull request that changes a path in React
+Native lab, a bot's included, is code-gated whatever it changes, unless its
+author is listed in `.github/ENGOWNERS`. Only an engineering owner's approval
+of the exact head clears its code gate; the review app's approval does not,
+since DEC-11 applies outside React Native lab. For a write-access author, the
+review app's approval does not start its heavy suites either, since they follow
+the review gate (`spec:AST-030` FR20); a maintainer-admitted fork keeps FR20's
+route, which starts the suites only and clears no gate. A React Native-only
+pull request (`spec:AST-030` FR33) defers nothing, so its React Native jobs run
+on every push that may run CI, whoever the author is; only its merge waits for
+the review gate.
 
 Amended by `spec:AST-030` DEC-34: every push runs the heavy suites whatever
 the review state, so no approval, the review app's included, starts them,
@@ -1604,7 +1603,7 @@ request made it worse.
 | DEC-14                            | `.github/scripts/spec-owner-reconcile.test.mjs`, `.github/scripts/spec-owner-decision.test.mjs`, `.github/scripts/spec-owner-workflow.test.mjs`, and `.github/scripts/knowledge-paths.test.mjs`                          | A non-spec commit, base merge, rebase, or status flip resets approval; changed spec text or a new spec path keeps it; a command naming other spec content, a reaction, a non-owner act, or an author review approves; `review-required` succeeds while spec approval is missing or before the spec decision is published; a revoke or request for changes naming other spec content is ignored; a missing approval reports failure; an evaluation leaves its head without a terminal state; or a current record `check:knowledge` discovers, or an owner-gated Markdown file with no authority of its own, changes without an owner |
 | DEC-14 (design owner's own PR)    | `.github/scripts/spec-owner-reconcile.test.mjs` "accepts a DESIGNOWNER author's own /approve-spec on a design record"; the accessibility-requirement and deprecation limit has no gate check (the Current gap in DEC-14) | A DESIGNOWNER author's own `/approve-spec` does not approve a current design record on their own pull request; the accessibility-requirement and deprecation limit has no failure signal because the gate does not check it (Current gap)                                                                                                                                                                                                                                                                                                                                                                                           |
 | DEC-11                            | `.github/scripts/review-signal-decision.test.mjs`, `.github/scripts/review-clear-workflow.test.mjs`, and `.github/scripts/review-signal-workflow.test.mjs`                                                               | An app approval clears a read-only or fork author or an earlier head; a later app request for changes or dismissal leaves the gate clear; an app approval overrides an ENGOWNER request for changes; or an unset app or unreadable permission clears the gate                                                                                                                                                                                                                                                                                                                                                                       |
-| DEC-25                            | `.github/scripts/review-signal-decision.test.mjs`, `review-signal-workflow.test.mjs`, `review-clear-workflow.test.mjs` and `ci-review-pass.test.mjs`; review of owner, mixed-path and non-owner cases                    | The review app clears a non-owner's pull request in React Native lab (a write-access author's, a mixed-path one, or one whose file list cannot be read) or starts a write-access non-owner's heavy suites there, a non-owner's change in React Native lab (a design owner's low-risk one or a bot's included) is not code-gated, an engineering owner's approval does not clear it, or a reviewer asks for an owner decision on an engineering owner's lab-only pull request there or skips it on a mixed one                                                                                                                       |
+| DEC-25                            | `.github/scripts/review-signal-decision.test.mjs`, `review-signal-workflow.test.mjs`, `review-clear-workflow.test.mjs` and `ci-review-pass.test.mjs`; review of owner, mixed-path and non-owner cases                    | The review app clears a non-owner's pull request in React Native lab (a write-access author's, a mixed-path one, or one whose file list cannot be read) or starts a write-access non-owner's heavy suites there, a non-owner's change in React Native lab (a design owner's low-risk one or a bot's included) is not code-gated, an engineering owner's approval does not clear it, or a reviewer asks for an owner decision on a pull request that DEC-19 covers there or skips it on a mixed one                                                                                                                                  |
 
 | Invariant            | Evidence                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Failure signal                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
