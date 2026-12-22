@@ -355,3 +355,40 @@ test('with no insets nothing moves', async ({page}) => {
   expect(g.spacer).toBe(g.contentPadding);
   expect(g.published).toBe(g.contentPadding);
 });
+
+// An unfolded iPhone Duo in Safari with the compact bar: the page already
+// starts below Safari's bar, but Safari reports a 31 px top inset and the
+// cover screen (466 x 678) as the device while the viewport is 951 wide.
+test.describe('unfolded iPhone Duo', () => {
+  test.use({
+    viewport: {width: 951, height: 618},
+    contextOptions: {screen: {width: 466, height: 678}},
+    deviceScaleFactor: 3,
+    isMobile: true,
+    hasTouch: true,
+  });
+
+  test('the header ignores the reported top inset', async ({page}) => {
+    await emulateInsets(page, {top: 31, bottom: 34, left: 0, right: 0});
+    await openStory(page, 'core-appshell--auto-height');
+    const {padding} = await geometry(page);
+    expect(padding.top).toBe(0);
+  });
+});
+
+test.describe('a phone whose viewport is not wider than its screen', () => {
+  test.use({
+    viewport: {width: 874, height: 402},
+    contextOptions: {screen: {width: 402, height: 874}},
+    deviceScaleFactor: 3,
+    isMobile: true,
+    hasTouch: true,
+  });
+
+  test('keeps a reported top inset', async ({page}) => {
+    await emulateInsets(page, {top: 31, bottom: 21, left: 62, right: 62});
+    await openStory(page, 'core-appshell--auto-height');
+    const {padding} = await geometry(page);
+    expect(padding.top).toBe(31);
+  });
+});

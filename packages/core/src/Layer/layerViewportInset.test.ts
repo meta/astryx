@@ -30,6 +30,8 @@ const GUTTER_OWNERS = new Set([
   'Drawer/Drawer.tsx',
   'Stepper/Step.tsx',
   'Tokenizer/useEndLaneReserve.ts',
+  // The top inset every top-inset reader clears, with the unfolded-Duo flag.
+  'utils/unfoldedDuo.stylex.ts',
 ]);
 
 function sourceFiles(dir: string): string[] {
@@ -48,7 +50,7 @@ function sourceFiles(dir: string): string[] {
 describe('layerViewportInset (spec:AST-059)', () => {
   it('reads the spacing step, the safe-area inset, and the app-declared inset for every edge (FR1, FR6)', () => {
     expect(layerViewportInset.gutterBlockStart).toBe(
-      'calc(max(var(--spacing-4), env(safe-area-inset-top, 0px)) + var(--astryx-layer-inset-block-start, 0px))',
+      'calc(max(var(--spacing-4), calc(env(safe-area-inset-top, 0px) * (1 - var(--_is-unfolded-duo, 0)))) + var(--astryx-layer-inset-block-start, 0px))',
     );
     expect(layerViewportInset.gutterBlockEnd).toBe(
       'calc(max(var(--spacing-4), env(safe-area-inset-bottom, 0px)) + var(--astryx-layer-inset-block-end, 0px))',

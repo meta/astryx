@@ -31,6 +31,7 @@ import {
 } from '../hooks/focusableSelector';
 import {useCommittedRef, useCommittedRefInto} from '../hooks/useCommittedRef';
 import * as stylex from '@stylexjs/stylex';
+import {unfoldedDuo} from '../utils/unfoldedDuo.stylex';
 import type {StyleXStyles} from '@stylexjs/stylex';
 import {createPortal} from 'react-dom';
 import {LayerContentBoundary} from './layerScopedContext';
@@ -136,6 +137,8 @@ const styles = stylex.create({
     overflow: 'visible',
     // Override browser default [popover] background (canvas color)
     backgroundColor: 'transparent',
+    // The top gutter reads it (layerViewportInset.stylex.ts).
+    '--_is-unfolded-duo': {default: null, [unfoldedDuo.query]: '1'},
   },
   // The coordinates are physical viewport coordinates. The browser's popover
   // style sets every inset to 0. Then a right-to-left page ignores `left`. A

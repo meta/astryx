@@ -32,6 +32,7 @@ import {
   type ReactNode,
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
+import {unfoldedDuo} from '../utils/unfoldedDuo.stylex';
 import {
   colorVars,
   focusVars,
@@ -497,7 +498,8 @@ const styles = stylex.create({
   // background goes under the status bar and to the screen sides, as a UIKit
   // bar does.
   headerSafeAreaTop: {
-    paddingBlockStart: 'env(safe-area-inset-top, 0px)',
+    paddingBlockStart: unfoldedDuo.topInset,
+    '--_is-unfolded-duo': {default: null, [unfoldedDuo.query]: '1'},
   },
   // The insets are physical sides, so a right-to-left context swaps them on
   // the inline sides.
@@ -515,7 +517,8 @@ const styles = stylex.create({
   // banner, the bar sticks under the top inset, so its items stay clear of the
   // status bar.
   headerStickyBelowTopInset: {
-    top: 'env(safe-area-inset-top, 0px)',
+    top: unfoldedDuo.topInset,
+    '--_is-unfolded-duo': {default: null, [unfoldedDuo.query]: '1'},
   },
   // Main adds the bottom inset to the padding that LayoutContent publishes for
   // `contentPadding`. The published value excludes the inset, so a bleed child
