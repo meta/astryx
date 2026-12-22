@@ -14,7 +14,7 @@
  *   calendar button when it closes (the events are sent; what VoiceOver/TalkBack do is not measured).
  */
 import React from 'react';
-import {TextInput as RNTextInput} from 'react-native';
+import {TextInput as RNTextInput, View} from 'react-native';
 import type {
   AccessibilityActionEvent,
   HostInstance,
@@ -48,7 +48,8 @@ import {composeLabel, useAccessibilityFocusReturn} from '../../internal/a11y';
 import type {BaseTargetProps} from '../../internal/base';
 import {useFormInteraction} from '../../internal/interaction';
 import {Popover} from '../../Popover/Popover';
-import {DATE_TOGGLE_ICON} from '../DateInput.styles';
+import {PopoverAnchorContext} from '../../Popover/internal/anchored';
+import {DATE_TOGGLE_ICON, useDateInputStyles} from '../DateInput.styles';
 
 export interface DateSegmentProps {
   readonly component: string;
@@ -117,6 +118,9 @@ export function DateSegment(props: DateSegmentProps): React.JSX.Element {
   const [draft, setDraft] = React.useState<string | null>(null);
   const [isOpen, setOpen] = React.useState(false);
   const toggle = React.useRef<HostInstance>(null);
+  // The control box: the popover's anchor (core anchors the calendar to the field, never over its text).
+  const box = React.useRef<HostInstance>(null);
+  const own = useDateInputStyles();
   const reportToggle = React.useCallback((node: HostInstance | null) => {
     toggle.current = node;
   }, []);
@@ -227,22 +231,30 @@ export function DateSegment(props: DateSegmentProps): React.JSX.Element {
       {...(max !== undefined ? {max} : null)}
       numberOfMonths={numberOfMonths}
       weekStartsOn={weekStartsOn}
+      // The popover sizes to the month it shows (four to six week rows); the sheet keeps six, so it never changes height.
+      hasVariableRowCount={surface === 'popover'}
       isAutoFocus
     />
   ) : null;
   const start =
     surface === 'popover' ? (
-      <Popover
-        label={label}
-        presentation="popover"
-        placement="below"
-        alignment="start"
-        isOpen={isOpen && editable}
-        onOpenChange={next => setOpen(next && editable)}
-        isEnabled={editable}
-        content={calendar}>
-        {toggleButton}
-      </Popover>
+      // The Popover's wrapper hugs its trigger at the top of its parent; this slot centres the glyph in the field row as
+      // the bare toggle sits (the box centres its children). The surface anchors to the whole field (PopoverAnchorContext).
+      <View style={own.popoverToggle}>
+        <PopoverAnchorContext.Provider value={box}>
+          <Popover
+            label={label}
+            presentation="popover"
+            placement="below"
+            alignment="start"
+            isOpen={isOpen && editable}
+            onOpenChange={next => setOpen(next && editable)}
+            isEnabled={editable}
+            content={calendar}>
+            {toggleButton}
+          </Popover>
+        </PopoverAnchorContext.Provider>
+      </View>
     ) : (
       toggleButton
     );
@@ -252,6 +264,7 @@ export function DateSegment(props: DateSegmentProps): React.JSX.Element {
       <ControlBox
         component={component}
         size={size}
+        boxRef={box}
         isGrouped={isGrouped}
         isFocused={draft !== null}
         isDisabled={isDisabled}

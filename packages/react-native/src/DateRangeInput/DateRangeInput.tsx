@@ -333,6 +333,8 @@ export function DateRangeInput(props: DateRangeInputProps): React.JSX.Element {
         }}
         numberOfMonths={numberOfMonths}
         weekStartsOn={weekStartsOn}
+        // The popover sizes to the months it shows (four to six week rows each); the sheet keeps six rows.
+        hasVariableRowCount={surface === 'popover'}
         {...(min !== undefined ? {min} : null)}
         {...(max !== undefined ? {max} : null)}
         {...(minRangeSpan !== undefined ? {minRangeSpan} : null)}
@@ -361,6 +363,8 @@ export function DateRangeInput(props: DateRangeInputProps): React.JSX.Element {
         isOpen={isOpen && editable}
         onOpenChange={next => setOpen(next && editable)}
         isEnabled={editable}
+        // The field keeps the row's width, as it does without the popover (the Popover's trigger hugs by default).
+        triggerWidth="fill"
         content={content}>
         {box}
       </Popover>
