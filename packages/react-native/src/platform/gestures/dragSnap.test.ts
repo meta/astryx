@@ -593,11 +593,17 @@ describe('dragSnapRelease ≡ Switch switchDragRelease (the step flick)', () => 
   });
 });
 
-describe('dragSnapReleaseVelocity (both native views port it)', () => {
+describe('dragSnapReleaseVelocity (both native views port it; the drawn Switch drag calls it)', () => {
+  it('is the drawn drag’s stop time', () => {
+    expect(DRAG_SNAP_STOP_MS).toBe(SWITCH_DRAG.stoppedMs);
+  });
+
   it.each([
     [1.2, 0, 1.2],
-    [-0.8, DRAG_SNAP_STOP_MS - 1, -0.8],
-    [1.2, DRAG_SNAP_STOP_MS, 0],
+    [-0.8, 39, -0.8],
+    [1.2, DRAG_SNAP_STOP_MS, 1.2],
+    [1.2, 41, 0],
+    [-0.8, 99, 0],
     [-0.8, 1300, 0],
   ])('velocity %p, still for %p ms before lifting → %p', (v, still, out) => {
     expect(dragSnapReleaseVelocity(v, still)).toBe(out);

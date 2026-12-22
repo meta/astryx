@@ -46,16 +46,16 @@ static inline long AstryxDragNearestIndex(double at, const double *detents, long
   return best;
 }
 
-/** How long a finger held still before lifting clears the release velocity (ms; dragSnap.ts DRAG_SNAP_STOP_MS). */
-static const double AstryxDragStopMs = 100;
+/** A finger still for longer than this (ms) before lifting has stopped (dragSnap.ts DRAG_SNAP_STOP_MS). */
+static const double AstryxDragStopMs = 40;
 
 /**
  * The release velocity the view decides with (dragSnap.ts dragSnapReleaseVelocity): none once the finger has been still
- * for AstryxDragStopMs before lifting, so an earlier flick does not change the landing.
+ * for longer than AstryxDragStopMs before lifting, so an earlier flick does not change the landing.
  */
 static inline double AstryxDragReleaseVelocity(double velocity, double sinceLastMoveMs)
 {
-  return sinceLastMoveMs >= AstryxDragStopMs ? 0 : velocity;
+  return sinceLastMoveMs > AstryxDragStopMs ? 0 : velocity;
 }
 
 /**

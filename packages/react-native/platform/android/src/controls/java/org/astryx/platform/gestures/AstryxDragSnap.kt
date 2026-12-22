@@ -180,14 +180,14 @@ internal object DragRelease {
     return best
   }
 
-  /** How long a finger held still before lifting clears the release velocity (ms; dragSnap.ts DRAG_SNAP_STOP_MS). */
-  const val STOP_MS = 100L
+  /** A finger still for longer than this (ms) before lifting has stopped (dragSnap.ts DRAG_SNAP_STOP_MS). */
+  const val STOP_MS = 40L
 
   /**
    * The release velocity the view decides with (dragSnap.ts dragSnapReleaseVelocity): none once the finger has been
-   * still for [STOP_MS] before lifting, so an earlier flick does not change the landing.
+   * still for longer than [STOP_MS] before lifting, so an earlier flick does not change the landing.
    */
-  fun releaseVelocity(velocity: Double, sinceLastMoveMs: Long): Double = if (sinceLastMoveMs >= STOP_MS) 0.0 else velocity
+  fun releaseVelocity(velocity: Double, sinceLastMoveMs: Long): Double = if (sinceLastMoveMs > STOP_MS) 0.0 else velocity
 
   /** The step flick's detent (dragSnap.ts dragSnapStepFlickIndex): the first beyond [at] (by more than half a point) in [direction], else the end that way. */
   fun stepFlickIndex(at: Double, direction: Double, detents: DoubleArray): Int {

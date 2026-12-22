@@ -91,8 +91,10 @@
 - (void)testAFingerStillForTheStopTimeBeforeLiftingCarriesNoVelocity
 {
   XCTAssertEqual(AstryxDragReleaseVelocity(1200, 0), 1200);
-  XCTAssertEqual(AstryxDragReleaseVelocity(-800, 99), -800);
-  XCTAssertEqual(AstryxDragReleaseVelocity(1200, 100), 0);
+  XCTAssertEqual(AstryxDragReleaseVelocity(-800, 39), -800);
+  XCTAssertEqual(AstryxDragReleaseVelocity(1200, 40), 1200);
+  XCTAssertEqual(AstryxDragReleaseVelocity(1200, 41), 0);
+  XCTAssertEqual(AstryxDragReleaseVelocity(-800, 99), 0);
   XCTAssertEqual(AstryxDragReleaseVelocity(-800, 1300), 0);
 }
 

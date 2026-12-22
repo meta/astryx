@@ -226,19 +226,22 @@ export function dragSnapNearestIndex(
   return best;
 }
 
-/** How long a finger held still before lifting clears the release velocity (ms). */
-export const DRAG_SNAP_STOP_MS = 100;
+/**
+ * A finger still for longer than this (ms) before lifting has stopped: Android's VelocityTracker assumes a pointer
+ * stopped after 40 ms without movement. The drawn drags (the Switch's) use the same number.
+ */
+export const DRAG_SNAP_STOP_MS = 40;
 
 /**
- * The release velocity the view decides with: none once the finger has been still for DRAG_SNAP_STOP_MS before lifting,
- * so an earlier flick does not change the landing. AstryxDragRelease.h AstryxDragReleaseVelocity and
- * DragRelease.releaseVelocity port it.
+ * The release velocity a drag decides with: none once the finger has been still for longer than DRAG_SNAP_STOP_MS
+ * before lifting, so an earlier flick does not change the landing. AstryxDragRelease.h AstryxDragReleaseVelocity and
+ * DragRelease.releaseVelocity port it; the drawn Switch drag calls it.
  */
 export function dragSnapReleaseVelocity(
   velocity: number,
   sinceLastMoveMs: number,
 ): number {
-  return sinceLastMoveMs >= DRAG_SNAP_STOP_MS ? 0 : velocity;
+  return sinceLastMoveMs > DRAG_SNAP_STOP_MS ? 0 : velocity;
 }
 
 /**

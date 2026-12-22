@@ -104,8 +104,10 @@ class DragReleaseTest {
   @Test
   fun aFingerStillForTheStopTimeBeforeLiftingCarriesNoVelocity() {
     assertEquals(1.2, DragRelease.releaseVelocity(1.2, 0), 0.0)
-    assertEquals(-0.8, DragRelease.releaseVelocity(-0.8, 99), 0.0)
-    assertEquals(0.0, DragRelease.releaseVelocity(1.2, 100), 0.0)
+    assertEquals(-0.8, DragRelease.releaseVelocity(-0.8, 39), 0.0)
+    assertEquals(1.2, DragRelease.releaseVelocity(1.2, 40), 0.0)
+    assertEquals(0.0, DragRelease.releaseVelocity(1.2, 41), 0.0)
+    assertEquals(0.0, DragRelease.releaseVelocity(-0.8, 99), 0.0)
     assertEquals(0.0, DragRelease.releaseVelocity(-0.8, 1300), 0.0)
   }
 }

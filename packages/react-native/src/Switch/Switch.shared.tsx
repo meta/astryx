@@ -66,7 +66,10 @@ import {
   useSwitchStyles,
 } from './Switch.styles';
 import {useAstryx} from '../theme/useAstryx';
-import {useNativeDragSnap} from '../platform/gestures/dragSnap';
+import {
+  dragSnapReleaseVelocity,
+  useNativeDragSnap,
+} from '../platform/gestures/dragSnap';
 import {hasContractFeature} from '../../platform/src/revisionEpoch';
 import {
   interpolate,
@@ -344,10 +347,12 @@ function useSwitchDrag({
         }
         return;
       }
-      const stopped = at - t.movedAt > SWITCH_DRAG.stoppedMs;
       const next = switchDragRelease({
         progress: t.last,
-        velocity: stopped ? 0 : velocity.velocity().vx * towardEnd(),
+        velocity: dragSnapReleaseVelocity(
+          velocity.velocity().vx * towardEnd(),
+          at - t.movedAt,
+        ),
       });
       if (next === l.isOn) {
         l.settle(l.isOn);
