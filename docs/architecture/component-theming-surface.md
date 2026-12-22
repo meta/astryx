@@ -204,8 +204,9 @@ but acceptance alone is best effort, not a compatibility promise.
 
   A component's own root target, which its current record maps as the
   component's root part (for example CheckboxList's Group part, `checkbox-list`,
-  on the Field it renders), names that component and is its anatomy part; it
-  meets (a), and (b) does not apply to it. A compound child whose record hands its theming anatomy
+  on the Field it renders), names that component and is its anatomy part: its
+  root mapping is its own `target` entry, so it meets (a) once its prose names
+  the composed target, and (b) does not apply to it. A compound child whose record hands its theming anatomy
   to a parent component (CheckboxListItem to CheckboxList) is a sub-part of that
   parent, so its root is not a component root here. A name whose purpose is to
   let a theme select, include or exclude elements is not a target. Themes reach
