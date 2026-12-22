@@ -3,7 +3,8 @@
 /**
  * @file ChartHeatmapGL.tsx
  * @output WebGL heatmap — 2D grid, canvas mounted outside SVG; a row whose
- *   value is missing or non-finite draws no cell
+ *   value is missing or non-finite draws no cell. Shares its cells with Chart
+ *   (hover tint) and ChartTooltip (cell content).
  * @position Child of Chart; manages its own y band scale for rows
  */
 
