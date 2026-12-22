@@ -2,6 +2,101 @@
 
 ## Unreleased
 
+- **`check:motion-render`**: motion values stay out of render. `check:source` now refuses, in library and platform
+  components: an animated value read (`__getValue()`, `_value`) or any `addListener(` in render: a component or hook
+  body (a Capitalized function, a `use…` hook, a class's `render()`, an unnamed default export), or a callback that
+  runs during render (a `useMemo` / `useState` initializer, an array `.map`, an immediately invoked function) (on the
+  native driver a value's JavaScript reading is stale until a listener is attached, and a subscription made in render
+  leaks); a `new Animated.Value|ValueXY|Color` in render outside a lazy initializer (a ref guard, `??=` on a ref, a
+  `useMemo` / `useState` initializer; or React Native's `useAnimatedValue`); and an animated value the same file makes
+  (`new Animated.*`, `useAnimatedValue`, Animated math or `interpolate`, bound by `const` directly, through a
+  `useMemo` / `useState` initializer or a lazily set ref) in a style key that React Native's native driver does not
+  animate (width, height, margin, padding, position, flex, border widths, font metrics), in an inline style or a
+  `const` style of the same file, on an `Animated.*` element or a component this file makes with
+  `createAnimatedComponent`. Not seen: a value from props or from another module's hook, an animated component made in
+  another module, a spread (`{...pos.getLayout()}`) or a style a call returns. The key list is React Native 0.88's,
+  with a test that fails when it drifts. Each rule has its own allowlist
+  (`scripts/motion-render-read|motion-render-create|motion-layout-slot-allowlist.json`, a reason per entry, stale
+  entries fail); all three start empty. The 28 library sites that built a new `Animated.Value` on every render
+  (`useRef(new Animated.Value(x)).current`) now use `useAnimatedValue`, with no change in behaviour.
+- **Android: the drawn tab bar settles shown or away when a scroll comes to rest part-way.** With `minimize`, the bar
+  (and a bottom accessory above it, such as a mini player) slides with the content's scroll. A scroll that is not a
+  drag (the keyboard focus revealing a control, a programmatic scroll) moved it too and could stop with the bar half
+  away, the accessory partly under the system navigation bar. Now, when the scroll comes to rest with the bar part-way
+  (a scroll that is not a drag, or a drag let go mid-travel, after any momentum), and when the bar starts following a
+  list that already rests part-way, the bar settles shown or away on the native driver: it follows the last movement,
+  down hides and up shows, or the nearer end for a movement within the slop. A chrome scroll source's `scrollProps`
+  and `boundsProps` now also carry the scroll view's touch, drag and momentum handlers (`onTouchStart`, `onTouchEnd`,
+  `onTouchCancel`, `onScrollBeginDrag`, `onScrollEndDrag`, `onMomentumScrollBegin`, `onMomentumScrollEnd`), which tell
+  when a finger holds the list: Android's scroll view can scroll a drag without a drag report, so a finger on the
+  content counts too. While a finger drags a scroll view that passes them on, the bar follows it as before, but a
+  finger held still for longer than a second settles the bar once (it follows the finger again as soon as the finger
+  moves). A scroll view fed through `scrollViewRef` that does not spread them comes to rest on a 120 ms pause, so a
+  finger held still that long mid-drag settles the bar under it. An app that passes its own handler of one of these
+  names beside the spread props calls the source's handler from its own; a missing end report only delays each settle
+  (to a second of stillness). iOS minimizes in steps and never stopped part-way. Apps that spread the source's props
+  and pass no touch, drag or momentum handler of their own need no change. The touch, drag and momentum handlers take
+  React Native's event, as ScrollView's do (`NativeSyntheticEvent<NativeScrollEvent>`, or `GestureResponderEvent` for
+  the touch reports), so a scroll view's own handler calls the source's with its event
+  (`scroll.onScrollEndDrag?.(event)`).
+- **Android: Shift+Tab entering a stack screen's scroll view takes its last mounted view again.** Shift+Tab from a
+  control after the scroll view (a tab bar, a floating button, or the wrap from the window's first control) took the
+  last view on screen, so the views below the screen were left out of the Shift+Tab walk (a watch page's "Up next"
+  list). It now takes the scroll view's last mounted view (the last on screen in a list that clips its rows, such as a
+  FlatList on Android), which the focus reveal scrolls into sight (a scroll view with `scrollsChildToFocus={false}` does
+  not scroll for focus, so there the view can stay off screen). Tab entering a scroll view still takes the first view on
+  screen. No app change is needed.
+- **ChatMessageList: a keyboard-focus walk back down the thread follows new messages again.** A walk up the thread with
+  Tab or Shift+Tab stops the list following its newest row, as a drag away does. Walking back down, the focus scroll
+  that brings the newest row into view can stop short of the list's end, so the list kept not following and a message
+  sent next stayed below the screen. Keyboard focus landing on the newest row now turns following back on, wherever its
+  scroll stops. While the focus stays there, a scroll with no drag keeps following on only while any of that row is on
+  screen. No app change is needed.
+- **Android: keyboard focus in a Modal's window stays in sight, a sheet at a partial stop included.** A drawn
+  BottomSheet at a partial stop is a panel moved down in its Modal's window, so its body's frame runs below the
+  window's edge, and React Native's scroll view scrolls a focused row into its own frame only: Tab moved onto rows below
+  the screen's edge with nothing shown (seen on Android 15). The platform's focus reveal, which keeps a focused view
+  clear of the system bars and of bars drawn over it, watched only the activity's window and windows with a stack or
+  tabs host; it now also watches every React Native Modal's window as React Native reports it, so the sheet's body
+  scrolls the focused row into the window's uncovered part. No app change is needed.
+- **ChatMessageList: a keyboard-focus walk up the thread stays where the focus is.** The list follows its newest row
+  only while the reader is at the latest messages, and only a drag (or its fling) moved that state. Tab and Shift+Tab
+  through the rows scroll the focused row into view with no drag, so the list still followed the end: the next size
+  report (the rows rendering above as the focus went up) pinned it back to the bottom, and the focused row was left off
+  screen. While keyboard focus is on a view inside the list, the scroll the focus makes now moves "at the latest" as a
+  drag does: a walk up the thread stops following, and focus back on the newest row follows again. The list's own
+  scrolls to the end (following a new message, animated or not) still never change that state. With the focus outside
+  the list (the composer focused), the list's own scrolls and the keyboard keep their rules. Android, in a stack
+  screen's scroll views (where the library orders Tab by reading order): Tab entering such a scroll view from outside it
+  takes its first view in sight (on screen and clear of a header or bar drawn over it), not a mounted row out of sight;
+  with none in sight, the nearest one. Other scroll views keep Android's own order. No app change is needed.
+- **Android: the Menu key and Shift+F10 open a `ContextMenu` from a hardware keyboard.** A keyboard-only user (no
+  screen reader) could not open a context menu: it opened from a touch hold, from the screen reader's "Show menu"
+  action and from the More button a screen reader adds, and no key opened it. Now, on the focused trigger, the Menu
+  key or Shift+F10 opens the menu against the trigger, as the web's keyboard-opened menu does: the key runs the
+  trigger's "Show menu" action. The popover menu's first row then takes the keyboard focus (a bottom-sheet menu opens
+  in its own window, which this does not reach). Back closes the menu, and so does Escape in the generated shell's
+  activity or a Modal's window, and the trigger, if it is still on screen, takes the focus back; focus that the person
+  moved out of the open menu stays where they put it. It works in a window that holds a stack screen, on a focused
+  element that carries the "Show menu" action (the ContextMenu's single child when it passes accessibility props to
+  its native view: a React Native `Pressable`, `View` or `Text`, the library's `Pressable`, or an app component that
+  does; an interactive `Item` or `ListItem`, a `ClickableCard` or a `SelectableCard` inside it; or an element using
+  `useContextMenuAccessibilityActions`; a library `Button`, `IconButton`, `Link`, `Text`, `CheckboxListItem`,
+  `RadioListItem`, `TableRow` or `SideNavItem` carries none), and only when no view handled the key (a text field
+  keeps its own); a trigger in a window without a stack screen (a Dialog, or a Drawer or BottomSheet with its scrim)
+  gets no key, nor does a ContextMenu whose several children carry no element with the action. Other keys, and a
+  focused control with no context menu, are left alone. iOS is not built (no key opens the menu there). No app change
+  is needed.
+- **Android: a hardware keyboard's Escape on a stack screen in the activity's main window is the same press as
+  Back.** Escape already went back one level inside a Modal's window, but on a stack screen in the app's main window it
+  did nothing while Back went up a level. Now, in the generated shell's activity, an Escape that no view or the activity
+  handles goes to the activity's back dispatcher once, on the key's release: an open menu or other back consumer closes
+  first, a stack that can go back pops one screen, and the software keyboard, when it shows, hides first. A Modal,
+  dialog or sheet still answers its own Escape. Escape never leaves the app: when nothing in the app takes back it stays
+  unhandled, and when a `BackHandler` listener gets the press but none takes it, nothing happens. An activity subclass
+  whose `onKeyDown` handles Escape before calling `super` keeps it, and an app's own React Native activity keeps Escape as
+  before. No app change is needed.
+
 - **Android 9 and later: read-only views are no keyboard focus stops.** React Native makes an `accessible` view
   keyboard-focusable on Android, so Tab, the arrow keys and a D-pad stopped on views that are only a picture, a status,
   words or a row with no action: a labelled Icon, an Image or Thumbnail with `alt` and no press, a labelled Vector,

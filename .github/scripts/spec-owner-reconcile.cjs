@@ -822,6 +822,7 @@ async function reconcileWithinBudget({
       const gate = composeReviewGate({
         codeGated: code.gated,
         codeDescription: code.description,
+        codeRejected: code.rejected === true,
         spec: specHalf,
       });
       // The details link names the spec decision run: a newer one on yield,
@@ -986,6 +987,7 @@ async function reconcileWithinBudget({
       composeReviewGate({
         codeGated: code.gated,
         codeDescription: code.description,
+        codeRejected: code.rejected === true,
         spec: decided,
       });
     const current = statuses.find(

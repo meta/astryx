@@ -22,8 +22,9 @@
 // such a scroll is where the card shows, not a snap point; the next drag snaps. Touch focus (a tapped text field) is
 // left to the window's own soft-keyboard handling.
 //
-// Installed on every activity's window from process start (AstryxActivities), and on any window a stack or tabs host is
-// attached to (a React Native Modal's dialog window, which holds a full-screen modal route). A dialog with neither is not
+// Installed on every activity's window from process start (AstryxActivities). Also installed on every React Native
+// Modal's window as React Native reports it (AstryxBack: ReactContext.onExtraWindowCreate), and on any window a stack or
+// tabs host is attached to. A dialog the app opens itself, outside React Native's Modal and with neither host, is not
 // covered. Emulator evidence only.
 package org.astryx.platform.focus
 
@@ -65,6 +66,22 @@ internal object AstryxFocusReveal {
     return band.takeIf { it.width() > 0 && it.height() > 0 }
   }
 
+  /**
+   * The part of [scroller]'s frame (window coordinates) in sight: not under the window's system bars, display cutout or
+   * soft keyboard, nor under a bar drawn over it (a header, a tab bar, a docked player; see the file comment) across its
+   * whole width. Null when nothing of it is in sight.
+   */
+  internal fun inSight(scroller: ViewGroup): Rect? {
+    if (!scroller.isAttachedToWindow || scroller.width == 0 || scroller.height == 0) return null
+    val at = IntArray(2)
+    scroller.getLocationInWindow(at)
+    val frame = Rect(at[0], at[1], at[0] + scroller.width, at[1] + scroller.height)
+    val chrome = drawnOver(scroller, frame, frame.left until frame.right)
+    val sight = Rect(frame.left, frame.top + chrome.top, frame.right, frame.bottom - chrome.bottom)
+    uncovered(scroller.rootView)?.let { band -> if (!sight.intersect(band)) return null }
+    return sight.takeIf { it.width() > 0 && it.height() > 0 }
+  }
+
   private fun scrolls(group: ViewGroup): Boolean = group is ScrollView || group is HorizontalScrollView || group is NestedScrollView
 
   /**
@@ -93,17 +110,33 @@ internal object AstryxFocusReveal {
   }
 
   /** How much of [frame] (a scroll view's, window coordinates) is covered at its top and bottom by views drawn over it. */
-  private data class Cover(val top: Int, val bottom: Int)
+  internal data class Cover(val top: Int, val bottom: Int)
+
+  /**
+   * Splits [bands] into the covered top and bottom of a frame from [frameTop] to [frameBottom]. A band whose middle is
+   * below the middle of the frame's part in the window covers the bottom; any other band covers the top. A frame wholly
+   * outside the window uses its own middle.
+   */
+  internal fun splitCovers(frameTop: Int, frameBottom: Int, windowTop: Int, windowBottom: Int, bands: List<Pair<Int, Int>>): Cover {
+    val visibleTop = maxOf(frameTop, windowTop)
+    val visibleBottom = minOf(frameBottom, windowBottom)
+    val middle = if (visibleTop < visibleBottom) (visibleTop + visibleBottom) / 2 else (frameTop + frameBottom) / 2
+    var top = 0
+    var bottom = 0
+    for ((bandTop, bandBottom) in bands) {
+      if ((bandTop + bandBottom) / 2 >= middle) bottom = maxOf(bottom, frameBottom - bandTop)
+      else top = maxOf(top, bandBottom - frameTop)
+    }
+    return Cover(top, bottom)
+  }
 
   /**
    * The top and bottom of [scroller]'s [frame] covered by views drawn over it in its window (see the file comment):
    * the siblings of the scroll view and of each view above it that are drawn over that branch (drawnAbove), searched
-   * down to the views that draw. A covering view whose middle is in the frame's lower half covers from its top to the frame's bottom; else from
-   * the frame's top to its bottom.
+   * down to the views that draw, split by splitCovers. The middle is the visible part's. A sheet at a partial stop
+   * moves its body's frame partly below the window, so the navigation bar lies in the upper half of the whole frame.
    */
   private fun drawnOver(scroller: View, frame: Rect, columns: IntRange): Cover {
-    var top = 0
-    var bottom = 0
     val found = ArrayList<Rect>()
     var node: View = scroller
     var parent = node.parent
@@ -114,11 +147,7 @@ internal object AstryxFocusReveal {
       node = parent
       parent = parent.parent
     }
-    for (rect in found) {
-      if (rect.centerY() >= frame.centerY()) bottom = maxOf(bottom, frame.bottom - rect.top)
-      else top = maxOf(top, rect.bottom - frame.top)
-    }
-    return Cover(top, bottom)
+    return splitCovers(frame.top, frame.bottom, 0, scroller.rootView.height, found.map { it.top to it.bottom })
   }
 
   /**

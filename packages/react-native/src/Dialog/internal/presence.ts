@@ -9,7 +9,7 @@
  * under Reduce Motion they are still immediate.
  */
 import React from 'react';
-import {Animated} from 'react-native';
+import {Animated, useAnimatedValue} from 'react-native';
 import {USE_NATIVE_DRIVER} from '../../internal/nativeDriver';
 import {useMotion} from '../../platform/useMotion';
 
@@ -31,7 +31,7 @@ export function usePresence(
   },
 ): {presented: boolean; progress: Animated.Value; reduced: boolean} {
   const motion = useMotion();
-  const progress = React.useRef(new Animated.Value(0)).current;
+  const progress = useAnimatedValue(0);
   const [presented, setPresented] = React.useState(isOpen);
   const curve = options?.curve;
   const onEntered = React.useRef(options?.onEntered);

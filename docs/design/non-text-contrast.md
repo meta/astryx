@@ -58,8 +58,11 @@ block that, so it does not have to reach the non-text threshold itself.
   does not establish that a border is necessary. A label's presence alone is
   not an exemption: the review confirms that it identifies the control, not
   merely describes the surrounding content. A hidden accessible name supplies
-  no visible cue. Focus, selection, and checked state are reviewed separately;
-  text that names a control does not necessarily identify its state.
+  no visible cue. Check the outline actually displayed in the current state,
+  including default, error, warning, and success. A status border can identify
+  a field without a second outline. Review focus, status, selection, and
+  checked state separately: a cue that identifies a control does not
+  necessarily identify its state.
 - **DR7 — The chosen visible cue can carry selection.** Selection may be
   conveyed by a checkmark, radio dot, changed state icon, font-weight change,
   explicit state text, or another clear visual cue. A font-weight change
@@ -108,13 +111,14 @@ block that, so it does not have to reach the non-text threshold itself.
 - **DR5 — Evidence names what it measured.** Non-text contrast evidence MUST
   name the exact component, state, or graphic part; its adjacent colors; the
   treatment under review; the independent cue and its measured contrast, when
-  DR3 is used; and the visual or manual evidence layer. Where the treatment
-  and its adjacent colors are theme tokens, the evidence MUST include a scripted
-  test that computes their contrast in each mode and state it names. For a
-  treatment exempted under DR3, the scripted check verifies the independent
-  cue's applicable threshold; it does not impose 3:1 on the exempted treatment.
-  A visual or manual review covers only what such a test cannot compute,
-  such as the DR2 suppression judgment.
+  DR3 is used; and the visual or manual evidence layer. An exception covers
+  only the control, state, mode, and surface named in that evidence. Where
+  the treatment and its adjacent colors are theme tokens, the evidence MUST
+  include a scripted test that computes their contrast in each mode and state
+  it names. For a treatment exempted under DR3, the scripted check verifies the
+  independent cue's applicable threshold; it does not impose 3:1 on the
+  exempted treatment. Visual or manual review covers what the test cannot
+  compute, such as the DR2 suppression judgment.
 
 ## Accessibility intent
 

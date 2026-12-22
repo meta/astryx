@@ -477,6 +477,10 @@
       "status": "open",
       "group": "triage"
     },
+    "packages/core/src/utils/hitArea.ts:stopSkipChange": {
+      "status": "open",
+      "group": "triage"
+    },
     "packages/core/src/utils/hitArea.ts:view": {
       "status": "open",
       "group": "triage"

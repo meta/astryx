@@ -56,4 +56,59 @@ class ForwardFocusOrderTest {
     assertEquals(false, ForwardFocusOrder.comesAfter(share, photo, View.FOCUS_FORWARD, rtl = false))
     assertEquals(true, ForwardFocusOrder.comesAfter(share, nextAuthor, View.FOCUS_FORWARD, rtl = false))
   }
+
+  // Entering a list from outside it (ForwardFocusOrder.entered), on a chat thread's rows (px): the list's sight is
+  // y 304..1329 (under the header, above the composer); rows mounted above and below it are out of sight.
+  private val sight = Frame(0, 304, 1080, 1329)
+  private val aboveSight = Frame(121, -436, 817, -247)
+  private val underHeader = Frame(121, 110, 817, 299)
+  private val firstShown = Frame(255, 304, 1018, 493)
+  private val middle = Frame(121, 640, 729, 766)
+  private val lastShown = Frame(556, 1118, 1018, 1244)
+  private val belowSight = Frame(121, 1400, 459, 1526)
+
+  @Test
+  fun enteringTakesTheFirstRowInSightOrTheLastRow() {
+    val rows = listOf(aboveSight, underHeader, firstShown, middle, lastShown, belowSight)
+    assertEquals(2, ForwardFocusOrder.entered(rows, sight, View.FOCUS_FORWARD))
+    // Shift+Tab takes the last row, below the sight too: the rows there come next going back.
+    assertEquals(5, ForwardFocusOrder.entered(rows, sight, View.FOCUS_BACKWARD))
+  }
+
+  @Test
+  fun aRowHalfInSightCountsAndOneLessDoesNot() {
+    val halfIn = Frame(0, 241, 500, 367)
+    val lessIn = Frame(0, 240, 500, 366)
+    assertEquals(0, ForwardFocusOrder.entered(listOf(halfIn, middle), sight, View.FOCUS_FORWARD))
+    assertEquals(1, ForwardFocusOrder.entered(listOf(lessIn, middle), sight, View.FOCUS_FORWARD))
+  }
+
+  @Test
+  fun aRowTallerThanTheSightCountsWhenItFillsHalfOfIt() {
+    val tall = Frame(0, 800, 1080, 3000)
+    assertEquals(0, ForwardFocusOrder.entered(listOf(tall), sight, View.FOCUS_FORWARD))
+  }
+
+  @Test
+  fun withNoRowInSightTabTakesTheNearestOne() {
+    val far = Frame(0, -2000, 500, -1900)
+    // Above the sight by 551 px, below it by 71 px: the one below.
+    assertEquals(2, ForwardFocusOrder.entered(listOf(far, aboveSight, belowSight), sight, View.FOCUS_FORWARD))
+  }
+
+  @Test
+  fun shiftTabTakesTheLastRowWhereverItIs() {
+    // A row in sight, then one below it: the one below (the last in sight would be index 0).
+    assertEquals(1, ForwardFocusOrder.entered(listOf(firstShown, belowSight), sight, View.FOCUS_BACKWARD))
+    // Above, in sight, below: the one below (the last in sight would be index 1).
+    assertEquals(2, ForwardFocusOrder.entered(listOf(aboveSight, firstShown, belowSight), sight, View.FOCUS_BACKWARD))
+  }
+
+  @Test
+  fun withNoSightKnownTheFirstOrLastMountedIsTaken() {
+    val rows = listOf(aboveSight, firstShown, belowSight)
+    assertEquals(0, ForwardFocusOrder.entered(rows, null, View.FOCUS_FORWARD))
+    assertEquals(2, ForwardFocusOrder.entered(rows, null, View.FOCUS_BACKWARD))
+    assertEquals(null, ForwardFocusOrder.entered(emptyList(), sight, View.FOCUS_FORWARD))
+  }
 }

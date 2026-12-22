@@ -141,6 +141,52 @@ describe('Timer', () => {
     expect(timer).toHaveTextContent(formatElapsedDuration('ja-JP', parts));
   });
 
+  it('keeps a left-to-right reading in order on a right-to-left page', () => {
+    render(
+      <div dir="rtl">
+        <InternationalizationProvider locale="de-DE" dir="rtl">
+          <Timer data-testid="german" />
+        </InternationalizationProvider>
+        <InternationalizationProvider locale="ar" dir="rtl">
+          <Timer data-testid="arabic" />
+        </InternationalizationProvider>
+      </div>,
+    );
+    expect(screen.getByTestId('german')).toHaveAttribute('dir', 'ltr');
+    expect(screen.getByTestId('arabic')).toHaveAttribute('dir', 'rtl');
+  });
+
+  it('keeps a right-to-left reading in order on a left-to-right page', () => {
+    render(
+      <div dir="ltr">
+        <InternationalizationProvider locale="ar" dir="ltr">
+          <Timer data-testid="arabic" />
+        </InternationalizationProvider>
+        <InternationalizationProvider locale="he" dir="ltr">
+          <Timer data-testid="hebrew" />
+        </InternationalizationProvider>
+      </div>,
+    );
+    expect(screen.getByTestId('arabic')).toHaveAttribute('dir', 'rtl');
+    expect(screen.getByTestId('hebrew')).toHaveAttribute('dir', 'rtl');
+  });
+
+  it('leaves a clock reading on the page direction', () => {
+    render(
+      <div dir="rtl">
+        <InternationalizationProvider locale="de-DE" dir="rtl">
+          <Timer format="clock" data-testid="clock" />
+        </InternationalizationProvider>
+      </div>,
+    );
+    expect(screen.getByTestId('clock')).not.toHaveAttribute('dir');
+  });
+
+  it('lets a caller dir replace the locale direction', () => {
+    render(<Timer dir="auto" data-testid="timer" />);
+    expect(screen.getByTestId('timer')).toHaveAttribute('dir', 'auto');
+  });
+
   it('formats clock durations across minutes and hours', () => {
     const now = Date.now();
     const {rerender} = render(

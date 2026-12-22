@@ -71,10 +71,12 @@ beforeEach(() => {
   vi.stubGlobal(
     'ResizeObserver',
     class {
-      constructor(cb: ResizeObserverCallback) {
-        resizeCallback = cb;
+      constructor(private readonly callback: ResizeObserverCallback) {}
+      observe(element: Element) {
+        if (element.localName === 'div') {
+          resizeCallback = this.callback;
+        }
       }
-      observe() {}
       unobserve() {}
       disconnect() {}
     },
@@ -295,12 +297,40 @@ describe('ChartAxis top and right positions', () => {
 
     const top = screen.getByRole('group', {name: 'top axis'});
     expect(top).not.toHaveAttribute('transform');
-    expect(within(top).getByText('Jan')).toHaveAttribute('y', '-10');
+    const topLabel = within(top).getByText('Jan');
+    expect(topLabel).toHaveAttribute('y', '-8');
+    expect(topLabel).toHaveAttribute('dominant-baseline', 'text-after-edge');
 
     const right = screen.getByRole('group', {name: 'right axis'});
     expect(right).toHaveAttribute('transform', 'translate(528,0)');
-    expect(within(right).getByText('0')).toHaveAttribute('x', '10');
+    expect(getComputedStyle(within(right).getByText('0')).transform).toBe(
+      'translateX(var(--spacing-2))',
+    );
     expect(sideOfTick(within(right).getByText('0'))).toBe('right');
+  });
+});
+
+describe('ChartAxis tick label style', () => {
+  it('uses Supporting type and Secondary color on category and numeric ticks', () => {
+    renderChart(
+      <>
+        <ChartAxis position="bottom" />
+        <ChartAxis position="left" />
+      </>,
+    );
+    const bottom = within(screen.getByRole('group', {name: 'bottom axis'}));
+    const left = within(screen.getByRole('group', {name: 'left axis'}));
+    for (const label of [bottom.getByText('Jan'), left.getByText('0')]) {
+      const css = getComputedStyle(label);
+      expect(css.fontSize).toBe('var(--text-supporting-size)');
+      expect(css.fontWeight).toBe('var(--text-supporting-weight)');
+      expect(css.lineHeight).toBe('var(--text-supporting-leading)');
+      expect(css.getPropertyValue('fill')).toBe('var(--color-text-secondary)');
+    }
+    expect(bottom.getByText('Jan')).toHaveAttribute('y', '8');
+    expect(getComputedStyle(left.getByText('0')).transform).toBe(
+      'translateX(calc(-1 * var(--spacing-2)))',
+    );
   });
 });
 
@@ -977,8 +1007,8 @@ describe('ChartAxis category label fit', () => {
     // Slot 1328 / 8 - 8 = 158: "Enterprise Analytics" (130.68) fits, and
     // " Suite" (33.84) does not.
     expect(labels[0]).toEqual(['Enterprise Analytics', 'Suite']);
-    // Two lines: first baseline 18 + 14 + descent 6 = 38 > the base 32.
-    expect(bottomInset()).toBe(38);
+    // Two lines: gap 8 + estimated line box 16 + leading 20.
+    expect(bottomInset()).toBe(44);
   });
 
   it('keeps one line and the base inset with maxLabelLines 1 (FR7)', () => {
@@ -1009,7 +1039,7 @@ describe('ChartAxis category label fit', () => {
     expect(texts).toHaveLength(PRODUCTS.length);
     for (const text of texts) {
       expect(text.getAttribute('transform')).toMatch(
-        /^translate\(0,10\) rotate\(-(\d+(\.\d+)?)\)$/,
+        /^translate\(0,8\) rotate\(-(\d+(\.\d+)?)\)$/,
       );
       expect(text).toHaveAttribute('text-anchor', 'end');
     }
@@ -1024,7 +1054,7 @@ describe('ChartAxis category label fit', () => {
       .getByRole('group', {name: 'top axis'})
       .querySelectorAll('text')) {
       expect(text.getAttribute('transform')).toMatch(
-        /^translate\(0,-10\) rotate\((\d+(\.\d+)?)\)$/,
+        /^translate\(0,-8\) rotate\((\d+(\.\d+)?)\)$/,
       );
     }
   });
@@ -1164,7 +1194,7 @@ describe('ChartAxis category label fit', () => {
     renderProducts(<ChartAxis position="bottom" animated={false} />, 1400, {
       bottomAxisTitle: 'Product',
     });
-    expect(bottomInset()).toBe(38 + 24);
+    expect(bottomInset()).toBe(44 + 24);
   });
 
   it('shares the larger room of two axes on one edge and drops a removed axis room (FR9)', async () => {
@@ -1194,7 +1224,7 @@ describe('ChartAxis category label fit', () => {
       );
       return 300 - 24 - plotHeight;
     };
-    expect(insetOf()).toBe(38);
+    expect(insetOf()).toBe(44);
     await act(async () => {
       rerender(
         <Chart
