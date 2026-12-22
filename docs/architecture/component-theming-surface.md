@@ -194,7 +194,7 @@ but acceptance alone is best effort, not a compatibility promise.
 - **INV5 — Composition preserves ownership.** A part rendered by a shared Astryx
   primitive delegates to that primitive's target. A composing component adds its
   own target to an element that already carries another component's target only
-  when both hold:
+  when both hold (for the component's own root target, only (a), as below):
   - (a) its current component record maps that element to its own anatomy entry
     with `target`, and the record's Theming anatomy prose names the composed
     target it sits on;
@@ -213,7 +213,8 @@ but acceptance alone is best effort, not a compatibility promise.
   such elements through existing targets: an ancestor's part target, the
   composed target and its reflected states (for example
   `.astryx-checkbox-list .astryx-item[data-selected]`). Changing an entry from
-  `delegatesTo` to `target` adds a target and must meet (a) and (b).
+  `delegatesTo` to `target` adds a target and must meet (a), and (b) unless
+  the entry becomes the component's own root target.
 
 - **INV6 — State stays on the owning target.** Variant, size, selection, disabled,
   and interaction state are reflected as target capabilities through
