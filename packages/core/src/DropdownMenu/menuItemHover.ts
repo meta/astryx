@@ -11,7 +11,7 @@
  * highlight source. Mouse hover moves focus onto the pointed-at item so the
  * one focus highlight follows the pointer — instead of a separate `:hover`
  * background leaving the keyboard-focused item highlighted at the same time.
- * That focus follows the last input (`architecture:interaction-modality` INV1):
+ * That focus follows the last input:
  * after a pointer press it does not match `:focus-visible`, so a keyboard-only
  * focus style does not paint on the row under the mouse.
  *

@@ -13,6 +13,7 @@
  */
 
 import type {Locale} from '../i18n/types';
+import {plainDateDiffDays, plainDateFromDate} from '../utils/plainDate';
 
 const MINUTE = 60;
 const HOUR = 3600;
@@ -87,7 +88,22 @@ export function formatRelativeTime(
   }
 
   // Intl uses positive values for the future and negative values for the past.
-  const value = diffSeconds < 0 ? count : -count;
+  let value = diffSeconds < 0 ? count : -count;
+  // Past days count local calendar days, not 24-hour blocks. On a 25-hour day
+  // an instant from earlier today can be over 24 hours old. It stays in hours.
+  // The count stays below the month tier.
+  if (style === 'long' && unit === 'day' && value < 0) {
+    const calendarDays = plainDateDiffDays(
+      plainDateFromDate(date),
+      plainDateFromDate(now),
+    );
+    if (calendarDays < 1) {
+      unit = 'hour';
+      value = -Math.floor(absDiff / HOUR);
+    } else {
+      value = -Math.min(calendarDays, MONTH / DAY - 1);
+    }
+  }
   // Preserve the long form's existing "yesterday" idiom. The compact form is
   // deliberately numeric, so English remains "1d ago" rather than "yesterday".
   const numeric =

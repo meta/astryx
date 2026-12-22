@@ -27,6 +27,7 @@ applies_to:
     packages/core/src/theme/resolveThemeValues.ts,
     packages/core/src/theme/localTokens.ts,
     packages/themes/,
+    packages/cli/assets/templates/themes/,
     packages/cli/assets/theme.template.ts,
   ]
 verified_by:

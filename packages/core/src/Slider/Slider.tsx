@@ -42,6 +42,7 @@ import {
   easeVars,
   typographyVars,
   typeScaleVars,
+  borderVars,
 } from '../theme/tokens.stylex';
 import {Field} from '../Field/Field';
 import {useTooltip} from '../Tooltip';
@@ -276,6 +277,39 @@ const styles = stylex.create({
     WebkitUserSelect: 'none',
     userSelect: 'none',
     isolation: 'isolate',
+  },
+  // The horizontal track's preferred width where its container sizes to its
+  // content: a text field's default box, from the same tokens. The sizer adds
+  // to the max-content width only. So no container gets a new minimum, and a
+  // container with its own width still sets the track's width.
+  rowSizer: {
+    display: 'grid',
+    gridTemplateColumns: 'minmax(0, 1fr)',
+    flexGrow: 1,
+    minWidth: 0,
+    height: 0,
+    overflow: 'hidden',
+    visibility: 'hidden',
+    pointerEvents: 'none',
+  },
+  rowSizerBox: {
+    boxSizing: 'content-box',
+    minWidth: 0,
+    height: 0,
+    margin: 0,
+    paddingBlock: 0,
+    paddingInline: spacingVars['--spacing-2'],
+    borderBlockWidth: 0,
+    borderInlineWidth: borderVars['--border-width'],
+    borderStyle: 'solid',
+    fontFamily: typographyVars['--font-family-body'],
+    fontSize: {
+      default: typeScaleVars['--text-body-size'],
+      '@media (pointer: coarse)': {
+        '@supports (-webkit-touch-callout: none)': `max(1rem, ${typeScaleVars['--text-body-size']})`,
+      },
+    },
+    lineHeight: typeScaleVars['--text-body-leading'],
   },
   // Every part of the control sits in this box, which fills the control's
   // padding box. So padding on the control (a theme rule, `controlStyle`)
@@ -656,11 +690,11 @@ function getPercent(val: number, min: number, max: number): number {
 
 /**
  * Thumb travel is inset by half a thumb at each end — the geometry a native
- * `input[type=range]` uses — so the thumb stays inside the component box at
- * min and max instead of overhanging it by half its width (#5050). The fill
- * and the marks map through the same inset, and `travelFraction` inverts it,
- * so the thumb tracks the pointer that grabbed it. Both directions read
- * THUMB_SIZE, so a theme cannot resize the thumb through CSS alone.
+ * `input[type=range]` uses — so the thumb stays inside the component box at min
+ * and max instead of overhanging it by half its width. The fill and the marks
+ * map through the same inset, and `travelFraction` inverts it, so the thumb
+ * tracks the pointer that grabbed it. Both directions read THUMB_SIZE, so a
+ * theme cannot resize the thumb through CSS alone.
  */
 const THUMB_INSET = THUMB_SIZE / 2;
 
@@ -889,7 +923,7 @@ export function Slider({ref, ...props}: SliderProps) {
 
   const handleThumbFocus = useCallback(
     (thumbIndex: number, _e: FocusEvent<HTMLDivElement>) => {
-      // A focused disabled thumb still shows the ring (spec:AST-085 FR6).
+      // A focused disabled thumb still shows the ring.
       setKeyboardFocusThumb(readModality() === 'keyboard' ? thumbIndex : null);
     },
     [readModality],
@@ -974,6 +1008,9 @@ export function Slider({ref, ...props}: SliderProps) {
         percent = 1 - travelFraction(clientY - rect.top, rect.height);
       }
       percent = clamp(percent, 0, 1);
+      if (percent === 1) {
+        return max;
+      }
       const raw = min + percent * (max - min);
       return clamp(snapToStep(raw, min, step), min, max);
     },
@@ -1015,9 +1052,9 @@ export function Slider({ref, ...props}: SliderProps) {
       if (isDisabled) {
         return;
       }
-      // Home and End pass the bound itself (`snap: false`). The step grid is
-      // anchored at `min`, so Home always landed there; `max` may lie off the
-      // grid (max 100 with step 3 snapped End to 99, not 100).
+      // Home, End, and a pointer that selects `max` skip snapping.
+      // The step grid starts at `min`, so `max` can fall between steps.
+      // With a minimum of 0 and a step of 3, snapping rounds 100 down to 99.
       const clamped = clamp(
         snap ? snapToStep(newVal, min, step) : newVal,
         min,
@@ -1089,7 +1126,7 @@ export function Slider({ref, ...props}: SliderProps) {
 
   // Removes the document lostpointercapture listener of the drag in progress.
   // It exists only while a drag does, so an idle slider holds no document
-  // listener (react-component-runtime INV5).
+  // listener.
   const detachLostCaptureRef = useRef<(() => void) | null>(null);
 
   const endDrag = useCallback(
@@ -1198,7 +1235,8 @@ export function Slider({ref, ...props}: SliderProps) {
       }
       draggingThumbRef.current = thumbIndex;
       setDraggingThumb(thumbIndex);
-      updateValue(thumbIndex, parks ? values[thumbIndex] : newVal);
+      const nextValue = parks ? values[thumbIndex] : newVal;
+      updateValue(thumbIndex, nextValue, nextValue !== max);
 
       // Focus the thumb that owns this drag.
       thumbs?.[thumbIndex]?.focus();
@@ -1235,6 +1273,7 @@ export function Slider({ref, ...props}: SliderProps) {
       getClosestThumb,
       updateValue,
       endDrag,
+      max,
     ],
   );
 
@@ -1286,13 +1325,13 @@ export function Slider({ref, ...props}: SliderProps) {
           const from = [...current];
           from[dragging] = current[other];
           handTo(other);
-          updateValue(other, newVal, true, from);
+          updateValue(other, newVal, newVal !== max, from);
           return;
         }
       }
-      updateValue(draggingThumbRef.current, newVal);
+      updateValue(draggingThumbRef.current, newVal, newVal !== max);
     },
-    [isDisabled, getValueFromPosition, updateValue, valuesRef],
+    [isDisabled, getValueFromPosition, updateValue, valuesRef, max],
   );
 
   const handlePointerUp = useCallback(
@@ -1312,7 +1351,8 @@ export function Slider({ref, ...props}: SliderProps) {
     values: () => valuesRef.current,
     // The value updateValue would report for this thumb.
     constrain: (index, raw) => {
-      const next = clamp(snapToStep(raw, min, step), min, max);
+      const next =
+        raw >= max ? max : clamp(snapToStep(raw, min, step), min, max);
       if (!isRange) {
         return next;
       }
@@ -1333,7 +1373,7 @@ export function Slider({ref, ...props}: SliderProps) {
         : [clamp(v0 + minGap, min, max), max];
     },
     change: (index, next, from) =>
-      updateValueRef.current(index, next, true, from),
+      updateValueRef.current(index, next, next !== max, from),
     // A finger paints the thumb pressed and opens its value tooltip.
     // `handlePointerDown` already focused it.
     press: index => {
@@ -1358,7 +1398,7 @@ export function Slider({ref, ...props}: SliderProps) {
       // eslint-disable-next-line @eslint-react/dom-no-flush-sync -- the owner must render the interaction's last value before the parts return to the stylesheet and onChangeEnd reads it
       flushSync(() => {
         if (next !== null) {
-          updateValueRef.current(index, next);
+          updateValueRef.current(index, next, next !== max);
         }
         setDraggingThumb(null);
       });
@@ -1616,7 +1656,7 @@ export function Slider({ref, ...props}: SliderProps) {
         ref={trigger != null ? trigger.ref : !isRange ? ref : undefined}
         id={!isRange ? id : undefined}
         role="slider"
-        // A disabled thumb keeps its Tab stop (spec:AST-085 FR1).
+        // A disabled thumb keeps its Tab stop.
         tabIndex={0}
         aria-valuemin={ariaValueMin}
         aria-valuemax={ariaValueMax}
@@ -1791,7 +1831,7 @@ export function Slider({ref, ...props}: SliderProps) {
               styles.sliderRowMarkLabels,
           ),
         )}>
-        {/* A disabled slider submits no value (spec:AST-085 FR3). */}
+        {/* A disabled slider submits no value. */}
         {htmlName != null &&
           !isDisabled &&
           values.map((v, i) => (
@@ -1850,6 +1890,20 @@ export function Slider({ref, ...props}: SliderProps) {
             controlClassName,
             controlStyle,
           )}>
+          {isHorizontal && (
+            <div aria-hidden="true" {...stylex.props(styles.rowSizer)}>
+              <input
+                size={20}
+                disabled
+                tabIndex={-1}
+                autoComplete="off"
+                // An id no form has: the sizer has no form owner, so an
+                // enclosing form's elements, data and validation skip it.
+                form={`${id}-sizer-no-form`}
+                {...stylex.props(styles.rowSizerBox)}
+              />
+            </div>
+          )}
           <div {...stylex.props(styles.travelBox)}>
             {/* Background track */}
             <div
