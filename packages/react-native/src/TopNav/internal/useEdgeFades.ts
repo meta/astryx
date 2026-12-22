@@ -79,13 +79,18 @@ export function useEdgeFades(
   );
   const start = useMotionStyle(() => ({opacity: startOpacity}), [startOpacity]);
   const end = useMotionStyle(() => ({opacity: endOpacity}), [endOpacity]);
-  // Seen from the left edge, a strip at rest right to left sits at the overflow (the first item at the leading edge),
-  // and its scroll event for that can come before the mapping is live (Android opens scrolled to its right end). Once
-  // the overflow is first known, the value takes that resting position in one native step. Later, when the overflow
-  // changes, Android's scroll view keeps its logical position by scrolling, and that scroll event reaches the mapping.
-  // An iOS scroll view keeps its logical offset and sends no event, so the left-edge offset moves by the overflow's
-  // change without the mapping seeing it: the value takes that change in one native step from its current reading.
+  // Right to left, a strip at rest sits at the overflow from the left edge. Its scroll event can come before the
+  // mapping is live, so the value takes the overflow once. When the overflow changes, Android scrolls and the mapping
+  // sees it. iOS sends no event, so the value reads its offset and moves by the change. A read can answer after the
+  // strip unmounts; the answer is then ignored, because the value is released.
   const placedFor = React.useRef<number | null>(null);
+  const isMounted = React.useRef(false);
+  React.useLayoutEffect(() => {
+    isMounted.current = true;
+    return () => {
+      isMounted.current = false;
+    };
+  }, []);
   const restsAtOverflow = fromLeftEdge && overflow > 0;
   const followsOverflowChange = fromLeftEdge && platform === 'ios';
   React.useLayoutEffect(() => {
@@ -102,6 +107,9 @@ export function useEdgeFades(
       return;
     }
     stopMotion(offset, current => {
+      if (!isMounted.current) {
+        return;
+      }
       const moved = Math.min(
         overflow,
         Math.max(0, current + overflow - previous),
