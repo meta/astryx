@@ -14,16 +14,12 @@
 import * as stylex from '@stylexjs/stylex';
 
 // Safari on an unfolded iPhone Duo reports a top safe-area inset under its
-// compact bar, though the page already starts below the bar. It also reports
-// the cover screen as the device, so its landscape viewport is wider than the
-// device. 466 x 678, in both postures, comes from the iOS 27.1 simulator.
-// The device bounds (440-700 wide, 600-700 tall) fit only that size among
-// published device sizes. Landscape keeps out the folded Duo showing a page
-// without width=device-width (a 980 px portrait viewport). Measured in the
-// simulator: unfolded matches; folded, a folded page without that meta, and
-// an iPhone 11 do not. Inferred: other phones, iPads and desktops are outside
-// the bounds, and the folded Duo in landscape, which can match, reports no top
-// inset there because its status bar is at the side.
+// compact bar, though the page already starts below it. Only the device-size
+// features tell that state apart: Safari reports the cover screen (466 x 678
+// in the iOS 27.1 simulator) as the device, in a wider landscape viewport.
+// The bounds fit no other published device size; landscape keeps out a
+// folded Duo page without width=device-width. A folded Duo in landscape can
+// match, but its status bar is at the side, so its top inset is 0.
 // Review at each iOS major release. Remove when Safari on the unfolded Duo
 // stops reporting a top inset under its compact bar, or stops reporting the
 // cover screen as the device.

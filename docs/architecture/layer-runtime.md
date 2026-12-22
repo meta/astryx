@@ -977,13 +977,13 @@ it on the surface inside the layer and run no layout while it plays.
   `Layer/layerStructureReset.stylex.ts` owns the named structural custom-property
   reset applied on layer content roots.
 - `Layer/layerViewportInset.stylex.ts` owns the gutter and the viewport caps;
-- `Layer/unfoldedDuoInset.stylex.ts` owns the unfolded-Duo flag's query and scaled top inset; it is internal to Core and not exported;
   `Layer/layerSlideRules.ts` owns the slide options' `@position-try` rules
   and the anchor-clear list's beside and fit rules;
   `LayerProvider` publishes the declared inset through `LayerContext`, and
   `Layer/layerInset.ts` owns the `--astryx-layer-inset-*` properties a layer or
   the toast viewport writes on itself to carry it; `Layer/clampInlineSize.ts`
   owns the clamp a consumer applies to a size of its own.
+- `Layer/unfoldedDuoInset.stylex.ts` owns the unfolded-Duo flag's query and scaled top inset; it is internal to Core and not exported;
 - `Layer/useLayerKeyboardClearance.ts` owns the software keyboard's cap on an
   open anchor-mode layer; the runtime imports it through `Layer/LayerTouch.ts`,
   its one touch module. `Layer/layerKeyboardClearance.ts` holds the clearance
