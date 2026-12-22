@@ -779,6 +779,11 @@
     "dims": []
   },
   {
+    "component": "richtext/RichTextEditorTablePlugin",
+    "storyId": "richtext-richtexteditor--with-table",
+    "dims": []
+  },
+  {
     "component": "richtext/RichTextEditorToolbar",
     "storyId": "richtext-richtexteditor--with-toolbar",
     "dims": ["D2"],

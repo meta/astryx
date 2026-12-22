@@ -71,6 +71,7 @@ import {
   MENU_ITEM_ROLES,
   MENU_ITEM_SELECTOR,
   MENU_BOUNDARY_SELECTOR,
+  takeMenuActivationKey,
 } from '../DropdownMenu/menuItemRoles';
 import type {DropdownMenuOption} from '../DropdownMenu/DropdownMenu';
 
@@ -626,7 +627,9 @@ function BreadcrumbMenuTrigger({
         return;
       }
       if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
+        if (!takeMenuActivationKey(e)) {
+          return;
+        }
         const focused = document.activeElement as HTMLElement | null;
         if (
           focused &&

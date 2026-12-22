@@ -751,6 +751,11 @@ export const samples = {
       plugins: React.createElement(C),
     });
   },
+  richtext__RichTextEditorTablePlugin: ({C, React, Pkg}) =>
+    React.createElement(Pkg.RichTextEditor, {
+      label: 'Notes',
+      plugins: {table: React.createElement(C, {hasCellMerge: true})},
+    }),
   // Folders swizzle offers whose own name is not a component: each renders
   // a component the folder exports.
   core__Chat: ({React, mod}) =>

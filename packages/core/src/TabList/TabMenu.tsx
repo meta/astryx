@@ -34,7 +34,10 @@ import {
 import {focusOutlineProps} from '../utils/focusOutline.stylex';
 import {usePopoverInternal} from '../Popover/usePopover';
 import {holdMenuTouchOutside} from '../Layer/inputHold';
-import {MENU_ITEM_SELECTOR} from '../DropdownMenu/menuItemRoles';
+import {
+  MENU_ITEM_SELECTOR,
+  takeMenuActivationKey,
+} from '../DropdownMenu/menuItemRoles';
 import {useListFocus} from '../hooks/useListFocus';
 import {useMenuPress} from '../hooks/useMenuPress';
 import {menuTouchActionStyles} from '../DropdownMenu/menuTouchAction.stylex';
@@ -506,8 +509,10 @@ export function TabMenu({
                 aria-checked={isSelected}
                 onClick={() => handleSelect(option.value)}
                 onKeyDown={e => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
+                  if (
+                    (e.key === 'Enter' || e.key === ' ') &&
+                    takeMenuActivationKey(e)
+                  ) {
                     handleSelect(option.value);
                   }
                 }}

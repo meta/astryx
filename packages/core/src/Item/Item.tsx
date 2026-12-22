@@ -81,7 +81,6 @@ import {
 import {pressOwnActionProps} from '../privateAttributes/pressOwnAction.stylex';
 import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
 import {rowPressLayerStyles} from '../privateAttributes/press.stylex';
-import {isCoarsePointer} from '../utils/coarsePointer';
 import {disabledInteractionProps} from '../utils/disabledInteraction';
 import {usePressFeedback} from '../hooks/usePressFeedback';
 import {
@@ -953,20 +952,10 @@ export function Item({
       return;
     }
     if (isLinkRow) {
-      // Under a coarse primary pointer, a tap in the row's padding or band
-      // follows its link, with the click's modifier keys. The primary pointer
-      // decides, as it decides the band, not the pointer that made the click.
-      const row = e.currentTarget as HTMLElement;
-      const box = row.getBoundingClientRect();
-      const isInBand =
-        e.clientX < box.left ||
-        e.clientX > box.right ||
-        e.clientY < box.top ||
-        e.clientY > box.bottom;
-      if (
-        e.detail > 0 &&
-        (isInBand || isCoarsePointer(row.ownerDocument.defaultView))
-      ) {
+      // Any pointer's click on the row follows the link, with its modifier
+      // keys. This covers the padding, the end content and a coarse pointer's
+      // touch band. A click with no pointer (detail 0) does not follow.
+      if (e.detail > 0) {
         containerOnClick(e as React.MouseEvent<HTMLElement>);
       }
       return;
@@ -1149,9 +1138,11 @@ export function Item({
               ),
             }
           : null)}
-      // Only a delegate row is a pressable container. So a mouse click in a
-      // link row's padding still reaches a clickable container around it.
-      {...(isDelegate ? {[PRESSABLE_CONTAINER_ATTRIBUTE]: 'true'} : undefined)}
+      // A delegate row and a List link row are pressable containers. A click
+      // on either is the row's, not a clickable container's around it.
+      {...(isDelegate || isLinkRow
+        ? {[PRESSABLE_CONTAINER_ATTRIBUTE]: 'true'}
+        : undefined)}
       aria-selected={(allowsAriaSelected && isSelected) || undefined}
       // aria-selected is invalid on roles that don't permit it (listitem, a
       // bare div, etc.). For those, convey selection via aria-current — valid
