@@ -2688,6 +2688,52 @@ describe('presentation values, retargeting, velocity (spec:AST-094 FR6)', () => 
       );
     });
 
+    it('a second call before an on-time frame starts on its own clock from the curve the screen still shows', async () => {
+      const {animator} = await moving();
+      animator.animate({x: -100}, {spring: springs.emphasis});
+      // A later task: the second call opens a clock of its own.
+      await Promise.resolve();
+      clock += 20;
+      const call = clock;
+      animator.animate({x: -100}, {spring: springs.emphasis});
+      // The frame that commits both comes within LATE_START_MS of the first.
+      clock += 8;
+      await commitFrame(clock);
+      const [made] = live('translate');
+      expect(made.startTime).toBe(call);
+      expect(sampleAt(made, 'translate', call)[0]).toBeCloseTo(
+        shownAt(call),
+        2,
+      );
+      const curve = solveSpring(toSpring(springs.emphasis), {
+        from: shownAt(call),
+        to: -100,
+        velocity: shownVelocityAt(call),
+      });
+      expect(animator.get('x', clock + 90)).toBeCloseTo(
+        curve.value((clock + 90 - call) / 1000),
+        6,
+      );
+    });
+
+    it('a second call after a rebase before an on-time frame starts from the moved place on screen', async () => {
+      const {animator} = await moving();
+      animator.animate({x: -100}, {spring: springs.emphasis});
+      await Promise.resolve();
+      clock += 20;
+      animator.rebase({x: -40});
+      const call = clock;
+      animator.animate({x: -100}, {spring: springs.emphasis});
+      clock += 8;
+      await commitFrame(clock);
+      const [made] = live('translate');
+      expect(made.startTime).toBe(call);
+      expect(sampleAt(made, 'translate', call)[0]).toBeCloseTo(
+        shownAt(call) - 40,
+        2,
+      );
+    });
+
     it('calls before a late frame start there from the curve that the screen still shows', async () => {
       const {animator} = await moving();
       animator.animate({x: -100}, {spring: springs.emphasis});

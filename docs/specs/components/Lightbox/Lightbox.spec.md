@@ -253,13 +253,7 @@ under `spec:AST-020` FR1; reduced motion cites `design:reduced-motion`.
   accessibility tree. Focus reaching a control, from the keyboard or from
   assistive technology, and any key press inside the viewer bring them back. A
   zoom from the keyboard never hides them.
-- **AR6 — Reduced motion (`design:reduced-motion` DR1–DR3).** Under reduced
-  motion, the thumbnail transition, the touch exit, the page settle, the dismiss
-  and pinch-close settles, and the controls fade change opacity only and finish
-  within 200 ms when the primary pointer is coarse or when the release of a
-  touch drag starts them (DR2), including a mouse, pen, or trackpad release
-  where the primary pointer is coarse (`spec:AST-094` FR43). Otherwise they
-  complete at once (DR3). The momentum coast of a thrown zoomed photo is direct
+- **AR6 — Reduced motion (`design:reduced-motion` DR1, DR2).** Under reduced motion, the thumbnail transition, the touch exit, the page settle, the dismiss and pinch-close settles, and the controls fade change opacity only and finish within 200 ms under every pointer (DR2). AR6 gap: under a fine primary pointer, except after a touch drag's release, they complete at once. The momentum coast of a thrown zoomed photo is direct
   movement and continues (DR2). These motions read the named motion roles (FR5), which carry the
   reduced-motion path.
 - **AR7 — Focus visible and not obscured (WCAG 2.2 2.4.7, 2.4.11).** Every
@@ -288,7 +282,7 @@ under `spec:AST-020` FR1; reduced motion cites `design:reduced-motion`.
 | Next button      | Moves gallery presentation to the following item.                    | `component:Button`             | Supporting        | FR1, FR3, AR1      |
 | Caption          | Presents caller-provided context below the active Media.             | Current source and public docs | Context-dependent | FR1, FR2           |
 | Counter          | Presents current gallery position and total.                         | Current source and tests       | Supporting        | FR1, FR2           |
-| Reduced motion   | `design:reduced-motion/DR1`–`DR3`                                    | prescribed                     | Supporting        | AR6                |
+| Reduced motion   | `design:reduced-motion/DR1`, `DR2`                                   | prescribed                     | Supporting        | AR6                |
 
 Media, Caption, and Counter are stable visible parts, but no current public
 target reaches them. Their `none` dispositions record factual reachability, not

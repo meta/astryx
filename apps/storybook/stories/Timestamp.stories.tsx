@@ -32,6 +32,7 @@ const meta: Meta<typeof Timestamp> = {
         'system_date',
         'system_date_time',
         'system_time',
+        'unix_seconds',
       ],
       description: 'Display format',
     },

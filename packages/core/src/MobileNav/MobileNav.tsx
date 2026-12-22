@@ -134,17 +134,17 @@ const styles = stylex.create({
     // pinch-zoom is how phone readers resize text (WCAG 1.4.4).
     touchAction: 'pinch-zoom',
     outline: 'none',
-    // Native <dialog> uses display:none when closed.
-    // Open state applied via isOpen prop to avoid :where([open]) specificity issues.
-    // `display` participates in the transition with allow-discrete so it flips
-    // to none only after the slide-out finishes. That also keeps the dialog
-    // rendered until close() has actually run: an open modal dialog that isn't
-    // rendered still blocks the whole document, and a browser that fails to
-    // un-block it on close leaves the page inert with no error (#4290).
-    // Deliberately not shortened under reduced motion: `display` is discrete,
-    // so a long hold animates nothing — it is only the window the close has to
-    // land inside. The visible transitions (the drawer's transform and the
-    // backdrop's opacity) are the ones that respect the preference.
+    // Native <dialog> uses display:none when closed. Open state applied via
+    // isOpen prop to avoid :where([open]) specificity issues. `display`
+    // participates in the transition with allow-discrete so it flips to none
+    // only after the slide-out finishes. That also keeps the dialog rendered
+    // until close() has actually run: an open modal dialog that isn't rendered
+    // still blocks the whole document, and a browser that fails to un-block it
+    // on close leaves the page inert with no error. Deliberately not shortened
+    // under reduced motion: `display` is discrete, so a long hold animates
+    // nothing — it is only the window the close has to land inside. The visible
+    // transitions (the drawer's transform and the backdrop's opacity) are the
+    // ones that respect the preference.
     display: 'none',
     transitionProperty: 'display',
     transitionDuration: durationVars['--duration-medium'],
@@ -338,10 +338,10 @@ export function parseShortestDurationMs(value: string): number | null {
  * How long to wait before closing the native dialog.
  *
  * The drawer is only rendered for as long as its `display` transition runs, and
- * closing an unrendered modal dialog is what leaves the page inert (#4290). So
- * the close has to land inside that hold. The hold is `--duration-medium`,
- * which themes rewrite — the shipped y2k theme sets it to exactly 250ms — so
- * read the hold in effect rather than assuming it.
+ * closing an unrendered modal dialog is what leaves the page inert. So the
+ * close has to land inside that hold. The hold is `--duration-medium`, which
+ * themes rewrite — the shipped y2k theme sets it to exactly 250ms — so read the
+ * hold in effect rather than assuming it.
  */
 function resolveCloseDelay(dialog: HTMLDialogElement): number {
   // Reduced motion makes the close sooner; it must not make the hold shorter.
