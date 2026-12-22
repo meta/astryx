@@ -84,13 +84,6 @@ export interface RichTextEditorSelectionToolbarProps extends BaseProps<HTMLDivEl
    */
   ref?: Ref<HTMLDivElement>;
   /**
-   * Whether to offer Link, which opens the same link popover as
-   * `RichTextEditorToolbar`'s Link button, anchored to this one. A
-   * selection of table cells offers no Link.
-   * @default true
-   */
-  hasLink?: boolean;
-  /**
    * Whether links created here open in a new tab: `target="_blank"` and
    * `rel="noopener noreferrer"` are written into the link node's data. Match
    * the value given to `RichTextEditorToolbar`.
@@ -343,7 +336,6 @@ function isAltF10(event: KeyboardEvent): boolean {
  * ```
  */
 export function RichTextEditorSelectionToolbar({
-  hasLink = true,
   hasNewTabLinks = true,
   xstyle,
   ref,
@@ -508,11 +500,7 @@ export function RichTextEditorSelectionToolbar({
       editor.registerCommand(
         KEY_DOWN_COMMAND,
         event => {
-          if (
-            !hasLink ||
-            factsRef.current?.isTable !== false ||
-            !isInsertLink(event)
-          ) {
+          if (factsRef.current?.isTable !== false || !isInsertLink(event)) {
             return false;
           }
           event.preventDefault();
@@ -522,7 +510,7 @@ export function RichTextEditorSelectionToolbar({
         COMMAND_PRIORITY_LOW,
       ),
     );
-  }, [editor, focusToolbar, hasLink, isShown, toggleLink]);
+  }, [editor, focusToolbar, isShown, toggleLink]);
 
   const returnToEditor = () => {
     const held = heldSelectionRef.current;
@@ -598,7 +586,7 @@ export function RichTextEditorSelectionToolbar({
                       onPressedChange={() => formatSelection(editor, format)}
                     />
                   ))}
-                  {hasLink && !isTable && (
+                  {!isTable && (
                     // The link popover anchors to this wrapper, which a press
                     // never scales, and finds the button inside it.
                     <span
@@ -620,7 +608,7 @@ export function RichTextEditorSelectionToolbar({
             {/* A sibling of the toolbar, not inside it: the toolbar is one
                 roving tab stop, which would leave the form's controls out of
                 Tab. */}
-            {hasLink && !isTable && (
+            {!isTable && (
               <ToolbarLinkPopover
                 link={link}
                 anchorRef={linkAnchorRef}

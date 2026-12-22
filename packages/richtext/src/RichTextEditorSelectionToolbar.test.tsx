@@ -202,22 +202,6 @@ describe('RichTextEditorSelectionToolbar', () => {
     ]);
   });
 
-  it('leaves Link out with hasLink={false}', async () => {
-    const editor = await renderEditor({bar: {hasLink: false}});
-    await seed(editor);
-    const toolbar = await screen.findByRole('toolbar', {
-      name: 'Selected text',
-      ...h,
-    });
-    expect(labels(toolbar)).toEqual([
-      'Bold',
-      'Italic',
-      'Underline',
-      'Strikethrough',
-      'Inline code',
-    ]);
-  });
-
   it('formats the selection with the toolbar’s commands and shows the format as pressed', async () => {
     const editor = await renderEditor();
     await seed(editor);
