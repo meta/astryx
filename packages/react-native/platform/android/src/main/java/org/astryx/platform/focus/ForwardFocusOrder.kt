@@ -57,7 +57,7 @@ internal object ForwardFocusOrder {
   }
 
   /** Per window root: the views that asked for the key listener, and the listener (one per window). */
-  private class Installed(val listener: ViewCompat.OnUnhandledKeyEventListenerCompat) {
+  private class Installed(val listener: ViewCompat.OnUnhandledKeyEventListenerCompat, val inScope: (ViewGroup) -> Boolean) {
     val owners = java.util.Collections.newSetFromMap(java.util.WeakHashMap<View, Boolean>())
   }
 
@@ -89,7 +89,7 @@ internal object ForwardFocusOrder {
                 }
               }
           ViewCompat.addOnUnhandledKeyEventListener(root, listener)
-          Installed(listener)
+          Installed(listener, inScope)
         }
     entry.owners.add(owner)
   }
@@ -132,6 +132,21 @@ internal object ForwardFocusOrder {
     if (!moveFocus(root, event, inScope)) return false
     if (event.keyCode == KeyEvent.KEYCODE_TAB && event.action == KeyEvent.ACTION_DOWN) hold.held = true
     return true
+  }
+
+  /**
+   * Moves the focus one step from [root]'s focused view in [direction] (FOCUS_FORWARD for Tab, FOCUS_BACKWARD for
+   * Shift+Tab), as an unhandled Tab there would: by reading order inside a scroll view, else as the window would. Used
+   * after a Tab that closed a key-opened menu (ContextMenuKey). True when the focus moved.
+   */
+  fun tab(root: View, direction: Int): Boolean {
+    val group = root as? ViewGroup ?: return false
+    val inScope = installed[root]?.inScope ?: { _: ViewGroup -> true }
+    val meta = if (direction == View.FOCUS_BACKWARD) KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON else 0
+    val event = KeyEvent(0L, 0L, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_TAB, 0, meta)
+    if (moveFocus(group, event, inScope)) return true
+    val focused = group.findFocus() ?: return false
+    return focused.focusSearch(direction)?.requestFocus(direction) == true
   }
 
   /** How many owners hold the listener on [root] (0: none installed). For tests. */

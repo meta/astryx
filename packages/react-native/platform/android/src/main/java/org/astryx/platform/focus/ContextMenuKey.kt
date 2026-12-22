@@ -29,8 +29,8 @@
 // close no sub-menu level. They may enter a flyout this menu opened, which carries the menu's id
 // (MENU_LAYER_ID_PREFIX); a toast or another layer never counts. A held arrow repeats the same moves. The rule holds while the menu is open,
 // also after the focus left the menu (a touch) and came back. Tab and Shift+Tab on a row close the whole menu, as on
-// the web: one Back press per level, so the focus goes back to the control. Unlike the web, that Tab does not also move
-// on to the next control; the next Tab does.
+// the web: one Back press per level, so the focus goes back to the control, and then one step on from it in the
+// window's Tab order (the control after it for Tab, the one before it for Shift+Tab), as a Tab from the control would.
 //
 // Installed with ForwardFocusOrder's listener: one per window that holds a stack screen, for the keys no view in the
 // window handled, so a Menu key or Shift+F10 that a control (a text field) handles stays with that control. Emulator
@@ -148,9 +148,10 @@ internal object ContextMenuKey {
         return kept
       }
       if (tab) {
-        // Tab and Shift+Tab on a row close the whole menu, a drilled-in level included, as on the web; its focus goes
-        // back to the control it opened from.
+        // Tab and Shift+Tab on a row close the whole menu, a drilled-in level included, as on the web: the focus goes
+        // back to the control it opened from and moves on from there, one step in the window's Tab order.
         keptAt = event.downTime
+        open.moveOnAfterClose = direction
         root.post { open.closeAll(focused) }
         return true
       }
@@ -279,6 +280,11 @@ internal object ContextMenuKey {
     private var movedOut = false
     /** The id the menu's surfaces carry ([MENU_LAYER_ID_PREFIX]); its flyouts carry the same one. */
     private var menuId: String? = null
+    /**
+     * FOCUS_FORWARD or FOCUS_BACKWARD when a Tab or Shift+Tab closes the menu: the control that takes the focus back
+     * passes it on one step in that direction, as a Tab from it would. 0 for any other close (Back, Escape).
+     */
+    var moveOnAfterClose = 0
     /** The rows a sub-menu opened from, newest last: one of them takes the focus back when its sub-menu goes. */
     private val openedFrom = ArrayList<WeakReference<View>>()
 
@@ -457,11 +463,17 @@ internal object ContextMenuKey {
       if (!movedOut) giveBack()
     }
 
-    /** The view focused at the key (else the trigger) takes the focus back, if it is still on screen. */
+    /**
+     * The view focused at the key (else the trigger) takes the focus back, if it is still on screen. After a Tab or
+     * Shift+Tab close it passes the focus on one step, through the window's Tab order (ForwardFocusOrder.tab).
+     */
     private fun giveBack() {
       val control = focusedAtKey.get()?.takeIf { it.isAttachedToWindow && it.isShown } ?: target.get() ?: return
+      val moveOn = moveOnAfterClose
       if (control.isAttachedToWindow && control.isShown && !control.isInTouchMode) {
-        control.post { control.requestFocus() }
+        control.post {
+          if (control.requestFocus() && moveOn != 0) ForwardFocusOrder.tab(control.rootView, moveOn)
+        }
       }
     }
 

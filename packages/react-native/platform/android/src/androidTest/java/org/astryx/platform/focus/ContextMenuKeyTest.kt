@@ -5,7 +5,7 @@
 // installs it (it takes the keys no view handled, ContextMenuKey among them). The control's accessibility delegate stands in for React Native's: it lists the named
 // action under a custom id and, when the action runs, mounts a menu with two rows in a layer above the screen (as the
 // drawn ContextMenu does, inside a layer host that is always mounted, as a LayerProvider's is). The key's down runs the action, the menu's first row takes the keyboard focus, and when
-// the menu closes the control has the focus again. While it is open, Up and Down at its ends wrap inside it (held too), Left and Right stay in it, and Tab or Shift+Tab closes it, a drilled-in level included, through Back. Runs on an emulator: `:astryxdesign_react-native:connectedDebugAndroidTest`,
+// the menu closes the control has the focus again. While it is open, Up and Down at its ends wrap inside it (held too), Left and Right stay in it, and Tab or Shift+Tab closes it, a drilled-in level included, through Back, then moves the focus one step on from the control (after it for Tab, before it for Shift+Tab). Runs on an emulator: `:astryxdesign_react-native:connectedDebugAndroidTest`,
 // or the test APK through `am instrument`.
 package org.astryx.platform.focus
 
@@ -392,18 +392,18 @@ internal class ContextMenuKeyTest {
   }
 
   @Test
-  fun tabOnARowClosesTheMenuThroughBackAndTheBubbleHasTheFocus() {
+  fun tabOnARowClosesTheMenuThroughBackAndMovesOnToTheControlAfterTheBubble() {
     focusBubble()
     press(KeyEvent.KEYCODE_MENU)
     waitForFocus(firstMenuRow(), "the menu's first row has the focus")
     press(KeyEvent.KEYCODE_TAB)
     waitForClosed("Tab on a row closes the menu")
     assertEquals("the menu closed through one Back press", 1, backPresses)
-    waitForFocus(bubble, "the bubble has the focus back after Tab closed the menu")
+    waitForFocus(plain, "after Tab closed the menu, the focus moved on from the bubble to the control after it, as on the web")
   }
 
   @Test
-  fun shiftTabOnARowClosesTheMenuToo() {
+  fun shiftTabOnARowClosesTheMenuAndMovesBackToTheControlBeforeTheBubble() {
     focusBubble()
     press(KeyEvent.KEYCODE_MENU)
     waitForFocus(firstMenuRow(), "the menu's first row has the focus")
@@ -411,11 +411,11 @@ internal class ContextMenuKeyTest {
     press(KeyEvent.KEYCODE_TAB, KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON)
     waitForClosed("Shift+Tab on a row closes the menu")
     assertEquals("the menu closed through one Back press", 1, backPresses)
-    waitForFocus(bubble, "the bubble has the focus back after Shift+Tab closed the menu")
+    waitForFocus(before, "after Shift+Tab closed the menu, the focus moved back from the bubble to the control before it")
   }
 
   @Test
-  fun tabInADrilledInSubMenuClosesTheWholeMenu() {
+  fun tabInADrilledInSubMenuClosesTheWholeMenuAndMovesOn() {
     focusBubble()
     press(KeyEvent.KEYCODE_MENU)
     waitForFocus(firstMenuRow(), "the menu's first row has the focus")
@@ -430,7 +430,7 @@ internal class ContextMenuKeyTest {
     press(KeyEvent.KEYCODE_TAB)
     waitForClosed("Tab in the drilled-in sub-menu closes the whole menu")
     assertEquals("one Back press per level: the sub-menu, then the menu", 2, backPresses)
-    waitForFocus(bubble, "the bubble has the focus back after Tab closed the menu from its sub-menu")
+    waitForFocus(plain, "after Tab closed the menu from its sub-menu, the focus moved on to the control after the bubble")
   }
 
   @Test
