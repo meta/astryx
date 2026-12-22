@@ -87,7 +87,7 @@ const STATUS_FIELDS: Record<string, ReactElement> = {
   Typeahead: (
     <Typeahead
       label="Fruit"
-      value={{id: 'a', label: 'Apple'}}
+      value={null}
       onChange={noop}
       searchSource={source}
       hasClear

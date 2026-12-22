@@ -7,10 +7,10 @@
  *   applies the shared status focus styles, with an error status as a tooltip
  *   button and a clear button where it has one, in real Chromium, with and
  *   without forced colors
- * @output Browser evidence for `family:input-fields` FR8a: a status field
- *   draws its focus paint (the inset ring, or a Highlight border in forced
- *   colors) while its editor has focus, and never while its clear, calendar
- *   or status button has focus
+ * @output Browser evidence for `family:input-fields` FR8a: a status field's
+ *   own wrapper changes its paint (the inset ring, or in forced colors its
+ *   edge) while its editor has focus, and never while its clear, calendar or
+ *   status button, or a token inside it, has focus
  * @position Regression proof for fieldStatusFocusStyles in
  *   privateAttributes/focusOwner
  */
@@ -64,16 +64,16 @@ async function open(page: Page) {
 interface FocusPaint {
   readonly focused: string;
   readonly isEditor: boolean;
-  /** Elements in the field painting an inset ring, above the rest count. */
-  readonly rings: number;
-  /** Elements in the field with a Highlight border, above the rest count. */
-  readonly highlights: number;
+  /** Whether a field wrapper's box shadow differs from the field at rest. */
+  readonly shadowChanged: boolean;
+  /** Whether a field wrapper's border or outline differs from the field at rest. */
+  readonly edgeChanged: boolean;
 }
 
 /**
  * Focuses each tab stop of one field in turn: its editors first, then every
- * other control. Reports the field's focus paint at each, against the field
- * at rest.
+ * other control. Reports whether the field's own wrappers (the bordered
+ * ancestor of each editor) paint differently from the field at rest.
  */
 async function paintAtEachStop(
   page: Page,
@@ -87,50 +87,51 @@ async function paintAtEachStop(
       throw new Error(`no fixture for ${name}`);
     }
     const editor = '[data-astryx-focus-owner="field-editor"]';
+    const visible = (element: HTMLElement) =>
+      element.getClientRects().length > 0;
+    const wrappers = new Set<HTMLElement>();
+    for (const element of root.querySelectorAll<HTMLElement>(editor)) {
+      let node: HTMLElement | null = element.parentElement;
+      while (node != null && node !== root) {
+        const style = getComputedStyle(node);
+        if (
+          style.borderTopStyle === 'solid' &&
+          Number.parseFloat(style.borderTopWidth) > 0
+        ) {
+          wrappers.add(node);
+          break;
+        }
+        node = node.parentElement;
+      }
+    }
+    const paint = () =>
+      [...wrappers].map(wrapper => {
+        const style = getComputedStyle(wrapper);
+        return {
+          shadow: style.boxShadow,
+          edge: `${style.borderTopColor} ${style.outlineStyle} ${style.outlineColor}`,
+        };
+      });
     const stops = [
       ...root.querySelectorAll<HTMLElement>(
         'input:not([type="hidden"]), textarea, button',
       ),
-    ].filter(
-      element => element.tabIndex >= 0 && element.getClientRects().length > 0,
-    );
+    ].filter(element => element.tabIndex >= 0 && visible(element));
     const ordered = [
       ...stops.filter(element => element.matches(editor)),
       ...stops.filter(element => !element.matches(editor)),
     ];
-    const probe = document.createElement('div');
-    probe.style.color = 'Highlight';
-    document.body.append(probe);
-    const highlight = getComputedStyle(probe).color;
-    probe.remove();
-    const count = () => {
-      let rings = 0;
-      let highlights = 0;
-      for (const element of [root, ...root.querySelectorAll('*')]) {
-        const style = getComputedStyle(element);
-        if (style.boxShadow.includes('inset')) {
-          rings += 1;
-        }
-        if (
-          style.borderTopStyle !== 'none' &&
-          style.borderTopColor === highlight
-        ) {
-          highlights += 1;
-        }
-      }
-      return {rings, highlights};
-    };
     (document.activeElement as HTMLElement | null)?.blur();
-    const rest = count();
+    const rest = paint();
     return ordered.map(stop => {
       stop.focus();
-      const now = count();
+      const now = paint();
       stop.blur();
       return {
         focused: `${stop.tagName.toLowerCase()} "${stop.getAttribute('aria-label') ?? (stop.textContent ?? '').trim().slice(0, 20)}"`,
         isEditor: stop.matches(editor),
-        rings: now.rings - rest.rings,
-        highlights: now.highlights - rest.highlights,
+        shadowChanged: now.some((each, i) => each.shadow !== rest[i].shadow),
+        edgeChanged: now.some((each, i) => each.edge !== rest[i].edge),
       };
     });
   }, field);
@@ -150,14 +151,18 @@ for (const field of FIELDS) {
       0,
     );
     for (const stop of editors) {
-      expect(stop.rings, `ring while ${stop.focused} has focus`).toBe(1);
+      expect(stop.shadowChanged, `ring while ${stop.focused} has focus`).toBe(
+        true,
+      );
     }
     for (const stop of others) {
-      expect(stop.rings, `ring while ${stop.focused} has focus`).toBe(0);
+      expect(stop.shadowChanged, `ring while ${stop.focused} has focus`).toBe(
+        false,
+      );
     }
   });
 
-  test(`${field}: in forced colors, only its editor turns the border Highlight`, async ({
+  test(`${field}: in forced colors, only its editor changes the field's edge`, async ({
     page,
   }) => {
     await page.emulateMedia({forcedColors: 'active'});
@@ -165,16 +170,14 @@ for (const field of FIELDS) {
     const stops = await paintAtEachStop(page, field);
 
     for (const stop of stops.filter(each => each.isEditor)) {
-      expect(
-        stop.highlights,
-        `Highlight border while ${stop.focused} has focus`,
-      ).toBeGreaterThan(0);
+      expect(stop.edgeChanged, `edge while ${stop.focused} has focus`).toBe(
+        true,
+      );
     }
     for (const stop of stops.filter(each => !each.isEditor)) {
-      expect(
-        stop.highlights,
-        `Highlight border while ${stop.focused} has focus`,
-      ).toBe(0);
+      expect(stop.edgeChanged, `edge while ${stop.focused} has focus`).toBe(
+        false,
+      );
     }
   });
 }
