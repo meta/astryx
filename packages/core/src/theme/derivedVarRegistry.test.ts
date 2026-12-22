@@ -377,6 +377,9 @@ const PRIVATE_SYSTEM_VARS = new Set([
   // clear band at the edge and the fade length on its viewport.
   '--_scroll-fade-inset',
   '--_scroll-fade-length',
+  // Button's size style holds its size token here, and the label box reads
+  // it to size its cut. It follows the size token; it is not a theme surface.
+  '--_button-size',
 ]);
 
 const CROSS_COMPONENT_VARS: Record<string, string[]> = {

@@ -139,13 +139,23 @@ Membership follows public responsibility, not an import of Button or a rendered
   expose its effective state with `aria-pressed` and request the next controlled
   value on activation. Pending state may be optimistic, but a new activation MUST
   derive from the effective in-flight value rather than a stale committed value.
-- **FR7 — Shared size preserves family geometry.** Members using the family size
-  axis MUST map `sm`, `md`, and `lg` to the same control-height contract. An
-  icon-only member is square at the resolved size. Button and IconButton MUST
-  default an Astryx Icon in their owned icon slot to `sm` for `sm` and `md`
-  controls and to `md` for `lg` controls; an explicit Icon size MUST win. Label
-  weight, pressed state, loading, or icon replacement MUST NOT change the outer
-  control dimensions.
+- **FR7 — Shared size preserves family geometry.** Every member's minimum
+  height is its size's element-size token (`--size-element-sm|md|lg`), unless
+  a caller's `xstyle` sets `minHeight`, which replaces that floor. A caller's
+  `height` or `minHeight` above the token makes the member that tall; below
+  the token, `height` alone or `minHeight` alone leaves it at the token, and
+  the two together size it. A caller's `blockSize` and `minBlockSize` count as
+  `height` and `minHeight` in this rule. Its block padding is
+  `(element size − the label's line height) / 2`, derived from the token and
+  the label's line height either way. A member whose label does not wrap and
+  whose caller sets nothing on the block axis (no `height`, `minHeight`, `blockSize`, `minBlockSize`, block padding, block border or `boxSizing`) is exactly its size token, at every zoom level
+  and text size and under any theme. An icon-only member is square at that size. Implementation gap: in
+  the Butter theme an `sm` icon-only member is 34 by 32, because the theme's
+  inline padding is wider than the token leaves. Button and IconButton
+  MUST default an Astryx Icon in their owned icon slot to `sm` for `sm` and
+  `md` controls and to `md` for `lg` controls; an explicit Icon size MUST win.
+  Label weight, pressed state, loading, or icon replacement MUST NOT change the
+  outer control dimensions (DEC-1).
 - **FR8 — Elevation belongs to the painted surface.** A standalone member that
   paints its visible surface owns its resting elevation. A connected group that
   paints one continuous surface owns one shared elevation and its members paint
@@ -229,19 +239,40 @@ and any later fill or outline treatment requires separate visual review.
 
 ## Verification map
 
-| Contract  | Verification                                                                                                                                          | Representative members and states                                                                              | Mutation or failure expectation                                                                  |
-| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| FR1–FR3   | role/name, keyboard, callback, disabled, and disabled-reason tests; native-disabled assertions pending conformance (`spec:AST-085`)                   | text Button, IconButton, ToggleButton, link mode, member/group disabled                                        | a member loses its name, keyboard path, or invokes while disabled                                |
-| FR4–FR6   | `ToggleButton.test.tsx`: callback/Action order and cancellation, callback-only no-pending path, Action-only settlement, and optimistic re-click tests | standalone ToggleButton with either/both callbacks; Button fire-once Action                                    | callback is dropped, an empty Action reports busy, cancellation is bypassed, or stale state wins |
-| FR7       | unit plus real-browser geometry checks                                                                                                                | all sizes; text/icon-only; pressed/unpressed; loading                                                          | family heights diverge, icon-only stops being square, or state shifts outer size                 |
-| FR8–FR10  | data attribute, theme metadata, and computed-shadow tests                                                                                             | standalone Button/IconButton/ToggleButton; connected and spaced groups; every elevation tier                   | shadow lands on the wrong box, state changes depth, or public/theme/rendered values disagree     |
-| FR11–FR12 | group semantics, propagation, DOM, keyboard, and rendered-surface tests; `ToggleButton.test.tsx` group ownership cases                                | single/multiple selection with member callbacks/Actions and delayed parent acceptance; connected/spaced groups | member callback or Action competes with group state, or surface ownership is conflated           |
+| Contract  | Verification                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Representative members and states                                                                              | Mutation or failure expectation                                                                                                                                                |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| FR1–FR3   | role/name, keyboard, callback, disabled, and disabled-reason tests; native-disabled assertions pending conformance (`spec:AST-085`)                                                                                                                                                                                                                                                                                                                                                                                                                                         | text Button, IconButton, ToggleButton, link mode, member/group disabled                                        | a member loses its name, keyboard path, or invokes while disabled                                                                                                              |
+| FR4–FR6   | `ToggleButton.test.tsx`: callback/Action order and cancellation, callback-only no-pending path, Action-only settlement, and optimistic re-click tests                                                                                                                                                                                                                                                                                                                                                                                                                       | standalone ToggleButton with either/both callbacks; Button fire-once Action                                    | callback is dropped, an empty Action reports busy, cancellation is bypassed, or stale state wins                                                                               |
+| FR7       | `ButtonTextSize.interaction.browser.spec.ts`: every unwrapped member (Button, IconButton, ToggleButton, and ButtonGroup and ToggleButtonGroup members) at `sm`, `md` and `lg` is exactly its token's resolved height at 16, 32 and 48px roots, at 200% and 300% zoom, in the Butter and Chocolate themes and under a theme that sets `--size-element-*`; a caller's `minHeight` replaces the token and its `height` alone does not; Core's 20px Table Sort trigger keeps 20px; a label line taller than the token, at a set text size, holds the token and the label is cut | all sizes; text/icon-only; pressed/unpressed; loading; a theme's size tokens; default and 200% root text size  | family heights diverge, a member taller or shorter than its token at any text size, a label that wraps or is not cut, icon-only stops being square, or state shifts outer size |
+| FR8–FR10  | data attribute, theme metadata, and computed-shadow tests                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | standalone Button/IconButton/ToggleButton; connected and spaced groups; every elevation tier                   | shadow lands on the wrong box, state changes depth, or public/theme/rendered values disagree                                                                                   |
+| FR11–FR12 | group semantics, propagation, DOM, keyboard, and rendered-surface tests; `ToggleButton.test.tsx` group ownership cases                                                                                                                                                                                                                                                                                                                                                                                                                                                      | single/multiple selection with member callbacks/Actions and delayed parent acceptance; connected/spaced groups | member callback or Action competes with group state, or surface ownership is conflated                                                                                         |
 
 ## Decision links
 
 - `spec:AST-002/DEC-1` — public API admission is explicit and evidence-backed.
 - `family:navigation-destinations` — Button link mode retains the shared
   navigation safety contract.
+
+### DEC-1 — A member's minimum height is its size token
+
+**Decider:** `cixzhang`, `2026-12-05 22:13 PT` and `22:14 PT`, and
+`2026-12-05 23:17 PT` (option B)
+
+The owner said: "I expect button sizes to eork this way: Min height one of size
+tokens which should be in ems Vertical Padding equsl to size token minus
+lineheight of text divided by 2 Screen test that buttons withoit wrap will
+equal the size token at all zoom levels snd custom themes", then "You can ise
+rem". The size tokens are `rem` (`architecture:theme-tokens` INV16), so the
+token grows with the browser's default font size and an unwrapped member stays
+exactly the token. A set text size (iOS Dynamic Type, Android's font scale)
+leaves the root and the token unchanged: the member holds the token and its
+label is cut, as her answer "Always hold the size token" (2026-12-05 22:06 PT,
+option B) says.
+On a caller's own sizing she chose "Yes: an app's minHeight in xstyle replaces
+the floor"; a caller's `height` alone below the token does not.
+
+Rejected: a member that grows past its token with its label line; the token as
+a floor no caller can lower.
 
 ## Open questions
 

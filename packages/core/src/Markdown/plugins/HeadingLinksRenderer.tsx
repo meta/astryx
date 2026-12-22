@@ -84,6 +84,10 @@ const styles = stylex.create({
       default: sizeVars['--size-element-sm'],
       '@media (any-pointer: coarse)': COARSE_TARGET,
     },
+    minBlockSize: {
+      default: sizeVars['--size-element-sm'],
+      '@media (any-pointer: coarse)': COARSE_TARGET,
+    },
     paddingBlock: 0,
     paddingInline: 0,
     color: 'inherit',
