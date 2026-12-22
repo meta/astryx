@@ -66,6 +66,14 @@ pass it to change a table setting and keep RichText's table layout:
 
 Other entries render after the built-in plugins, in the object's key order.
 
+When the plugin in the `history` slot changes to another component or key, the
+toolbar's Undo and Redo turn off until the new history records an edit.
+RichText cannot see a history's saved steps, so a history that brings saved
+steps (such as `HistoryPlugin` with an `externalHistoryState` that already has
+some), or whose `externalHistoryState` you switch, announces them itself: run
+`editor.dispatchCommand(CAN_UNDO_COMMAND, state.undoStack.length > 0)` (and the
+same for `CAN_REDO_COMMAND`) after the switch.
+
 RichText supports one Lexical minor at a time, named by its `lexical` and
 `@lexical/*` peer ranges. Those are **optional** peer dependencies, so your
 package manager does not add them: install them at that minor alongside

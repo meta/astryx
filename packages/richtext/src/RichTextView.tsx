@@ -7,7 +7,8 @@
  * @input Uses React, Lexical (lexical + @lexical/react, composed through
  *   LexicalExtensionComposer), mergeProps from core utils, design tokens,
  *   TableScrollRegionPlugin
- * @output Exports RichTextView component and RichTextViewProps
+ * @output Exports RichTextView component, RichTextViewProps and
+ *   RichTextViewPlugins
  * @position Read-only renderer for serialized Lexical editor state, exposed to
  *   assistive technology as document content rather than a form field;
  *   exported from @astryxdesign/richtext
