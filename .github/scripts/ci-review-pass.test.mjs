@@ -10,7 +10,10 @@
  */
 
 import fs from 'node:fs';
+import {createRequire} from 'node:module';
+import os from 'node:os';
 import path from 'node:path';
+import {pathToFileURL} from 'node:url';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import yaml from 'yaml';
 
@@ -84,6 +87,8 @@ function stubGithub({
   pushReadFails = false,
   // Each pull request's changed files; an Error makes the list read fail.
   files = [{filename: 'README.md', status: 'modified'}],
+  // The checked-in rosters a fork's run reads on the base branch.
+  rosters = {},
 }) {
   const calls = {reRunWorkflow: [], listWorkflowRuns: []};
   const github = {
@@ -125,6 +130,13 @@ function stubGithub({
         getCommit: async () => ({
           data: {commit: {committer: {date: '2026-11-19T08:00:00Z'}}},
         }),
+        getContent: async ({path: file, ref}) => {
+          if (ref !== 'main' || rosters[file] == null)
+            throw new Error(`no ${file} at ${ref}`);
+          return {
+            data: {content: Buffer.from(rosters[file]).toString('base64')},
+          };
+        },
         // One permission for everyone, or one per login.
         getCollaboratorPermissionLevel: async ({username}) => ({
           data: {
@@ -524,6 +536,173 @@ describe('starting the heavy suites', () => {
   });
 });
 
+describe('an owner approval starts the full suites (Cindy, 2026-12-16: "for design and eng owner reviews, you can always run full CI without exception")', () => {
+  const ownerApproval = (login, sha, submittedAt = AFTER) => ({
+    user: {login, type: 'User'},
+    commit_id: sha,
+    state: 'APPROVED',
+    submitted_at: submittedAt,
+  });
+  // A head whose spec gate has not decided: no spec status yet.
+  const specPending = [{context: 'review-required', state: 'pending'}];
+  const passes = async (reviews, statuses) => {
+    const pr = pull(1, 'h1');
+    const stub = stubGithub({
+      pulls: [pr],
+      statuses: {h1: statuses},
+      reviews: {1: reviews},
+    });
+    return turn.heavyReviewPasses({
+      ...REVIEW,
+      designOwners: ['designer1'],
+      ...stub,
+      owner: 'o',
+      repo: 'r',
+      pull: pr,
+    });
+  };
+
+  it("starts them at an engineering owner's approval, whatever the spec gate", async () => {
+    expect(await passes([ownerApproval('owner1', 'h1')], specPending)).toBe(
+      true,
+    );
+    expect(await passes([ownerApproval('owner1', 'h1')], passed)).toBe(true);
+  });
+
+  it("starts them at a design owner's approval, whatever the spec gate", async () => {
+    expect(await passes([ownerApproval('designer1', 'h1')], specPending)).toBe(
+      true,
+    );
+    expect(await passes([ownerApproval('designer1', 'h1')], passed)).toBe(true);
+  });
+
+  it("starts a run the per-author caps held again in full at an owner approval, never at the review app's", async () => {
+    // The caps held the run: test reports its held name, and the deferral
+    // step did not run.
+    const heldJobs = [
+      {
+        name: 'test (held by the heavy-suite cap)',
+        steps: [{name: 'Heavy CI deferred', conclusion: 'skipped'}],
+      },
+    ];
+    const start = async reviews => {
+      const pr = pull(1, 'h1');
+      const stub = stubGithub({
+        pulls: [pr],
+        runs: [ciRun(10, 'h1')],
+        jobs: {10: heldJobs},
+        statuses: {h1: passed},
+        reviews: {1: reviews},
+      });
+      const said = await turn.startHeavy({
+        ...REVIEW,
+        designOwners: ['designer1'],
+        ...stub,
+        owner: 'o',
+        repo: 'r',
+        pull: pr,
+      });
+      return [stub.calls.reRunWorkflow, said];
+    };
+    for (const login of ['owner1', 'designer1']) {
+      const [reruns, said] = await start([ownerApproval(login, 'h1')]);
+      expect(reruns, login).toEqual([10]);
+      expect(said, login).toMatch(/started run 10 again in full/);
+    }
+    // The review app's approval leaves a held run to a later head or the
+    // pre-merge re-run (FR16).
+    const [reruns] = await start([appApproval('h1')]);
+    expect(reruns).toEqual([]);
+  });
+
+  it("starts a held run two hours old again at an owner's approval, never one more than six hours old", async () => {
+    const heldJobs = [
+      {
+        name: 'test (held by the heavy-suite cap)',
+        steps: [{name: 'Heavy CI deferred', conclusion: 'skipped'}],
+      },
+    ];
+    const start = async createdAt => {
+      const pr = pull(1, 'h1');
+      const stub = stubGithub({
+        pulls: [pr],
+        runs: [ciRun(10, 'h1', {created_at: createdAt})],
+        jobs: {10: heldJobs},
+        statuses: {h1: specPending},
+        reviews: {1: [ownerApproval('owner1', 'h1')]},
+      });
+      const said = await turn.startHeavy({
+        ...REVIEW,
+        ...stub,
+        owner: 'o',
+        repo: 'r',
+        pull: pr,
+      });
+      return [stub.calls.reRunWorkflow, said];
+    };
+    // Two hours old: the owner's approval starts it again in full.
+    const [fresh, freshSaid] = await start('2026-11-17T12:00:00Z');
+    expect(fresh).toEqual([10]);
+    expect(freshSaid).toMatch(/started run 10 again in full/);
+    // More than six hours old: its merge with main is stale, so it needs a
+    // fresh run and the approval starts nothing.
+    const [stale, staleSaid] = await start('2026-11-17T07:59:00Z');
+    expect(stale).toEqual([]);
+    expect(staleSaid).toMatch(/more than 6 hours ago/);
+  });
+
+  it('starts a held run again at most once per owner approval, so a hold of the re-run never repeats it', async () => {
+    const heldJobs = [
+      {
+        name: 'test (held by the heavy-suite cap)',
+        steps: [{name: 'Heavy CI deferred', conclusion: 'skipped'}],
+      },
+    ];
+    const approval = ownerApproval('owner1', 'h1');
+    const look = async run => {
+      const pr = pull(1, 'h1');
+      const stub = stubGithub({
+        pulls: [pr],
+        runs: [run],
+        jobs: {10: heldJobs},
+        statuses: {h1: passed},
+        reviews: {1: [approval]},
+      });
+      await turn.startHeavy({
+        ...REVIEW,
+        ...stub,
+        owner: 'o',
+        repo: 'r',
+        pull: pr,
+      });
+      return stub.calls.reRunWorkflow;
+    };
+    // The held attempt started before the approval: it starts again.
+    const first = ciRun(10, 'h1', {
+      created_at: '2026-11-20T10:30:00Z',
+      run_started_at: '2026-11-20T10:30:00Z',
+    });
+    expect(await look(first)).toEqual([10]);
+    // The re-run started after the approval. If the caps hold it again, each
+    // later look (the re-run's end, the sweep) starts nothing.
+    const again = {
+      ...first,
+      run_attempt: 2,
+      run_started_at: '2026-11-20T11:05:00Z',
+    };
+    expect(await look(again)).toEqual([]);
+    expect(await look(again)).toEqual([]);
+  });
+
+  it("keeps the review app's verdict behind the spec gate, and ignores anyone else", async () => {
+    expect(await passes([appApproval('h1')], specPending)).toBe(false);
+    expect(await passes([appApproval('h1')], passed)).toBe(true);
+    expect(await passes([ownerApproval('someone', 'h1')], passed)).toBe(false);
+    // An owner's approval of an older head starts nothing at this one.
+    expect(await passes([ownerApproval('owner1', 'h0')], passed)).toBe(false);
+  });
+});
+
 describe('reviews GitHub re-binds to a new head', () => {
   // [heavy turn, merge gate] for a write-access author's pull request.
   const both = async (reviews, extra = {}) => {
@@ -916,14 +1095,145 @@ describe('the workflow', () => {
     expect(job.if).toContain(
       "startsWith(github.event.comment.body, '/approve-spec')",
     );
-    const checkout = job.steps.find(step =>
-      step.uses?.startsWith('actions/checkout'),
+    // No git checkout: main's helper comes through the API.
+    expect(
+      job.steps.filter(step => step.uses?.startsWith('actions/checkout')),
+    ).toEqual([]);
+    const load = job.steps.find(step => step.name === "Load main's helper");
+    expect(job.steps.indexOf(load)).toBe(0);
+    expect(load['timeout-minutes']).toBe(3);
+    expect(load.env).toEqual({
+      HELPER_DIR: '${{ runner.temp }}/heavy-turn',
+      DEFAULT_BRANCH: '${{ github.event.repository.default_branch }}',
+    });
+    expect(
+      job.steps.find(
+        step => step.name === 'Start the heavy suites where review passed',
+      ).env.HEAVY_MODULE,
+    ).toBe('${{ runner.temp }}/heavy-turn/.github/scripts/lib/heavy-turn.mjs');
+  });
+
+  describe("main's helper", () => {
+    const load = workflow.jobs.start.steps.find(
+      step => step.name === "Load main's helper",
     );
-    expect(checkout.with).toEqual({
-      ref: '${{ github.event.repository.default_branch }}',
-      'sparse-checkout': '.github/scripts/lib',
-      path: '.heavy-turn',
-      'persist-credentials': false,
+    const repoFile = file => fs.readFileSync(path.join(root, file));
+
+    /** heavy-turn.mjs and every local file it imports or requires, repository-relative. */
+    function helperFiles() {
+      const found = new Set();
+      const visit = file => {
+        if (found.has(file)) return;
+        found.add(file);
+        const text = repoFile(file).toString('utf8');
+        const specifiers = [
+          ...text.matchAll(/from '(\.\.?\/[^']+)'/g),
+          ...text.matchAll(
+            /createRequire\(import\.meta\.url\)\(\s*'(\.\.?\/[^']+)'/g,
+          ),
+          ...text.matchAll(/require\('(\.\.?\/[^']+)'\)/g),
+        ].map(([, specifier]) => specifier);
+        for (const specifier of specifiers)
+          visit(path.posix.join(path.posix.dirname(file), specifier));
+      };
+      visit('.github/scripts/lib/heavy-turn.mjs');
+      return [...found].sort();
+    }
+
+    /** Runs the step's script against a stub API that serves this checkout's files. */
+    async function loadHelper({branch = 'main', fail = null} = {}) {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'heavy-turn-'));
+      const requests = [];
+      const github = {
+        rest: {
+          repos: {
+            getContent: async params => {
+              requests.push(params);
+              if (params.path === fail) throw new Error('Not Found');
+              return {
+                data: {
+                  type: 'file',
+                  encoding: 'base64',
+                  content: repoFile(params.path).toString('base64'),
+                },
+              };
+            },
+          },
+        },
+      };
+      process.env.HELPER_DIR = dir;
+      process.env.DEFAULT_BRANCH = branch;
+      const run = new AsyncFunction(
+        'github',
+        'context',
+        'require',
+        load.with.script,
+      )(
+        github,
+        {
+          repo: {owner: 'o', repo: 'r'},
+          payload: {
+            pull_request: {number: 1, head: {sha: 'head1', ref: 'topic'}},
+          },
+        },
+        createRequire(import.meta.url),
+      );
+      return {dir, requests, run};
+    }
+
+    it('lists exactly heavy-turn.mjs and every file it imports, transitively', async () => {
+      // A file heavy-turn.mjs or its imports start to need, or one they stop
+      // needing, makes the list wrong; the helper would fail in the job.
+      const {dir, requests, run} = await loadHelper();
+      try {
+        await run;
+        expect(requests.map(request => request.path).sort()).toEqual(
+          helperFiles(),
+        );
+      } finally {
+        fs.rmSync(dir, {recursive: true, force: true});
+      }
+    });
+
+    it('reads each file from the default branch, never the pull request, and runs from the copy', async () => {
+      const {dir, requests, run} = await loadHelper();
+      try {
+        await run;
+        for (const request of requests)
+          expect(request).toEqual({
+            owner: 'o',
+            repo: 'r',
+            path: request.path,
+            ref: 'main',
+          });
+        // The helper runs from the copy: its own imports resolve beside it.
+        const copy = await import(
+          pathToFileURL(path.join(dir, '.github/scripts/lib/heavy-turn.mjs'))
+            .href
+        );
+        expect(typeof copy.startHeavy).toBe('function');
+      } finally {
+        fs.rmSync(dir, {recursive: true, force: true});
+      }
+    });
+
+    it('reads the default branch when the event names none, and fails on a file it cannot read', async () => {
+      const unnamed = await loadHelper({branch: ''});
+      try {
+        await unnamed.run;
+        for (const request of unnamed.requests)
+          expect(request.ref).toBeUndefined();
+      } finally {
+        fs.rmSync(unnamed.dir, {recursive: true, force: true});
+      }
+      const missing = await loadHelper({
+        fail: '.github/scripts/lib/workflow-run-pulls.mjs',
+      });
+      try {
+        await expect(missing.run).rejects.toThrow('Not Found');
+      } finally {
+        fs.rmSync(missing.dir, {recursive: true, force: true});
+      }
     });
   });
 
@@ -1003,8 +1313,8 @@ describe('the workflow', () => {
       info: m => logs.info.push(m),
       warning: m => logs.warning.push(m),
     };
-    const step = workflow.jobs.start.steps.find(s =>
-      s.uses?.startsWith('actions/github-script'),
+    const step = workflow.jobs.start.steps.find(
+      s => s.name === 'Start the heavy suites where review passed',
     );
     process.env.HEAVY_MODULE = HEAVY_MODULE;
     process.env.ENG_OWNERS = '@owner1 @owner2';
@@ -1044,6 +1354,44 @@ describe('the workflow', () => {
     );
     vi.useRealTimers();
     expect(calls.reRunWorkflow).toEqual([11]);
+  });
+
+  it("does not wait for the gate after an owner's approval, which passes whatever the spec gate says", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+    let looks = 0;
+    const {calls} = await pass(
+      'pull_request_review',
+      {pull_request: {number: 1}},
+      {
+        // A branch in this repository reads the owners from the variables.
+        pulls: [pull(1, 'h1', {head: {sha: 'h1', repo: {full_name: 'o/r'}}})],
+        runs: [ciRun(11, 'h1')],
+        jobs: {11: deferredJobs},
+        // The spec gate never passes at this head.
+        statuses: {
+          h1: () => {
+            looks += 1;
+            return pending;
+          },
+        },
+        reviews: {
+          1: [
+            {
+              user: {login: 'owner1', type: 'User'},
+              commit_id: 'h1',
+              state: 'APPROVED',
+              submitted_at: AFTER,
+            },
+          ],
+        },
+      },
+    );
+    vi.useRealTimers();
+    expect(calls.reRunWorkflow).toEqual([11]);
+    // The reads that see the owner's approval and start the run, and none of
+    // the ten looks of the five-minute wait on the gate.
+    expect(looks).toBeLessThanOrEqual(3);
   });
 
   it('starts nothing for a pull request into a release branch', async () => {
@@ -1112,6 +1460,46 @@ describe('the workflow', () => {
     );
     vi.useRealTimers();
     expect(calls.reRunWorkflow).toEqual([11, 13, 14]);
+  });
+
+  it("counts a fork's owners from the base branch's rosters, as the fork's own run does", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+    // ENG_OWNERS names owner1 and owner2; the base branch's roster names only
+    // base-owner.
+    const approvedBy = login => [
+      {
+        user: {login, type: 'User'},
+        commit_id: 'h6',
+        state: 'APPROVED',
+        submitted_at: AFTER,
+      },
+    ];
+    const startFor = async login => {
+      const run = forkRun(16, 'h6');
+      const {calls} = await pass(
+        'workflow_run',
+        {workflow_run: run},
+        {
+          pulls: [forkPull(6, 'h6')],
+          runs: [run],
+          jobs: {16: deferredJobs},
+          statuses: {h6: pending},
+          reviews: {6: approvedBy(login)},
+          rosters: {
+            '.github/ENGOWNERS': '@base-owner\n',
+            '.github/DESIGNOWNERS': '',
+          },
+        },
+      );
+      return calls.reRunWorkflow;
+    };
+    // An approver only the repository variable names starts nothing: the
+    // fork's caps would not count it, and would hold the run again.
+    expect(await startFor('owner1')).toEqual([]);
+    // The base branch's owner starts every suite, whatever the spec gate.
+    expect(await startFor('base-owner')).toEqual([16]);
+    vi.useRealTimers();
   });
 
   it('starts a fork head admitted after its gates passed, once its deferred run ends', async () => {
@@ -1193,8 +1581,8 @@ describe('the workflow', () => {
     // For a fork's review the Review signal job is the one with a write
     // token, so a failed API call is retried rather than lost.
     expect(
-      workflow.jobs.start.steps.find(step =>
-        step.uses?.startsWith('actions/github-script'),
+      workflow.jobs.start.steps.find(
+        step => step.name === 'Start the heavy suites where review passed',
       ).with.retries,
     ).toBe(3);
     // A fork's run lists no pull request, so its head names its group.
@@ -1222,5 +1610,36 @@ describe('the workflow', () => {
     );
     vi.useRealTimers();
     expect(calls.reRunWorkflow).toEqual([17]);
+  });
+});
+
+describe('a draft runs no CI until it is marked ready (spec:AST-030 FR20)', () => {
+  it("starts nothing for a draft at an owner's approval, even when its run deferred before it became a draft", async () => {
+    const draft = pull(1, 'h1', {draft: true});
+    const stub = stubGithub({
+      pulls: [draft],
+      runs: [ciRun(11, 'h1')],
+      jobs: {11: deferredJobs},
+      statuses: {h1: pending},
+      reviews: {
+        1: [
+          {
+            user: {login: 'owner1', type: 'User'},
+            commit_id: 'h1',
+            state: 'APPROVED',
+            submitted_at: AFTER,
+          },
+        ],
+      },
+    });
+    const said = await turn.startHeavy({
+      ...REVIEW,
+      ...stub,
+      owner: 'o',
+      repo: 'r',
+      pull: draft,
+    });
+    expect(stub.calls.reRunWorkflow).toEqual([]);
+    expect(said).toContain('a draft runs no CI until it is marked ready');
   });
 });

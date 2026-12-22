@@ -124,8 +124,8 @@ export function toggleButtonAccessibility({
 
 /** What `withExpandedState` reads: the open state of the menu or popover a control opens, and the words. */
 export interface ExpandedStateOptions {
-  /** Whether the menu or popover is showing; undefined says no expanded state. */
-  readonly isExpanded: boolean | undefined;
+  /** Whether the menu or popover is showing (`aria-expanded`); undefined says no expanded state. */
+  readonly expanded: boolean | undefined;
   readonly strings: {readonly collapsed: string};
 }
 
@@ -136,9 +136,9 @@ export interface ExpandedStateOptions {
  */
 export function withExpandedState(
   value: AccessibilityValue | undefined,
-  {isExpanded, strings}: ExpandedStateOptions,
+  {expanded, strings}: ExpandedStateOptions,
 ): AccessibilityValue | undefined {
-  if (isExpanded !== false || !isIOS()) {
+  if (expanded !== false || !isIOS()) {
     return value;
   }
   const own = value?.text;

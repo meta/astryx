@@ -29,6 +29,7 @@ import {
   useState,
   useCallback,
   useLayoutEffect,
+  useSyncExternalStore,
 } from 'react';
 import type {ChartValueFormat, SeriesDef, YBaseline} from './types';
 import type {ChartContext, ChartMargin, ChartPointerEvent} from './types';
@@ -69,6 +70,20 @@ import {
   axisTitleEntries,
   fitAxisTitles,
 } from './axisTitle';
+import {getChartSideAxes} from './privateAttributes/chartAxisEdge.stylex';
+import {isBandScale} from './utils';
+import {CategoryLabelTargetLayer} from './categoryLabelTargets';
+import {
+  applyLabelRooms,
+  ChartLabelRoomContext,
+  createLabelRoomStore,
+  getNoRooms,
+  getNoTargets,
+  labelRoomCaps,
+  sideAxisPlotHeight,
+  type ChartLabelRoomValue,
+  type LabelRoomStore,
+} from './labelRoom';
 
 export interface ChartProps extends BaseProps<HTMLDivElement> {
   /** Ref forwarded to the root chart container. */
@@ -144,6 +159,47 @@ export interface ChartProps extends BaseProps<HTMLDivElement> {
 }
 
 const DEFAULT_MARGIN: ChartMargin = {top: 24, right: 24, bottom: 32, left: 48};
+
+type TitleLabelInset = {edge: 'left' | 'right'; value: number};
+
+function insetForTitleLabels(
+  heading: HTMLElement,
+  svg: SVGSVGElement,
+  axes: readonly SVGGElement[],
+  edge: TitleLabelInset['edge'],
+  currentInset: number,
+  plotAreaWidth: number,
+  cap: number,
+): TitleLabelInset | null {
+  const scale = svg.getBoundingClientRect().width / plotAreaWidth;
+  if (!Number.isFinite(scale) || scale <= 0) {
+    return null;
+  }
+  const titleEdge = heading.getBoundingClientRect()[edge];
+  let outmost = edge === 'left' ? Infinity : -Infinity;
+  for (const axis of axes) {
+    for (const label of axis.querySelectorAll('text')) {
+      if (label.parentElement?.style.opacity === '0') {
+        continue;
+      }
+      const box = label.getBoundingClientRect();
+      if (box.width > 0) {
+        outmost =
+          edge === 'left'
+            ? Math.min(outmost, box.left)
+            : Math.max(outmost, box.right);
+      }
+    }
+  }
+  if (!Number.isFinite(outmost)) {
+    return null;
+  }
+  const shift = edge === 'left' ? titleEdge - outmost : outmost - titleEdge;
+  const inset = currentInset + shift / scale;
+  // Snap the measured outcome so subpixel layout cannot keep changing it.
+  const value = Math.min(cap, Math.max(0, Math.round(inset * 64) / 64));
+  return {edge, value};
+}
 
 /**
  * Maximum number of data points (rows × data keys) for which the visually
@@ -288,6 +344,9 @@ export function Chart({
   const containerRef = useRef<HTMLDivElement>(null);
   const mergedContainerRef = useMergedRefs(containerRef, ref);
   const svgRef = useRef<SVGSVGElement>(null);
+  const titleRef = useRef<HTMLDivElement>(null);
+  const [titleLabelInset, setTitleLabelInset] =
+    useState<TitleLabelInset | null>(null);
   const t = useTranslator();
   const locale = useLocale();
   const calendar = useCalendarSystem(undefined, 'Chart');
@@ -354,19 +413,66 @@ export function Chart({
     [recordWidth],
   );
 
-  const margin = useMemo(
-    () =>
-      addTitleAllowance(
-        {...DEFAULT_MARGIN, ...marginOverride},
-        {bottom: bottomAxisTitle, left: leftAxisTitle},
-      ),
-    [marginOverride, bottomAxisTitle, leftAxisTitle],
-  );
   // Clamp plot dimensions to finite, non-negative values. layout.ts hardens
   // against NaN in the *data*, but a non-finite `height` prop or margin override
   // would still collapse every scale range — and the clipPath/event-rect
   // geometry — into NaN. Measured widths are always finite (from ResizeObserver).
   const safeHeight = Number.isFinite(height) ? Math.max(0, height) : 0;
+
+  // Category axes report the room their labels need when they commit. Each
+  // edge's inset is that room, between its base inset and its cap; the title
+  // allowance adds outside it.
+  const [labelStore] = useState(createLabelRoomStore);
+  const labelRooms = useSyncExternalStore(
+    labelStore.subscribe,
+    labelStore.getRooms,
+    getNoRooms,
+  );
+  const mayAlignTitle = Boolean(
+    title &&
+    axes &&
+    legendPosition !== 'start' &&
+    // Category axes own their inset so their label fitting stays render-derived.
+    !series.some(mark => mark.layout.yBandKey != null),
+  );
+  const baseMargin = useMemo(() => {
+    const base = {...DEFAULT_MARGIN, ...marginOverride};
+    if (
+      mayAlignTitle &&
+      titleLabelInset &&
+      marginOverride?.[titleLabelInset.edge] === undefined &&
+      (titleLabelInset.edge !== 'left' || !leftAxisTitle)
+    ) {
+      base[titleLabelInset.edge] = titleLabelInset.value;
+    }
+    return base;
+  }, [marginOverride, mayAlignTitle, titleLabelInset, leftAxisTitle]);
+  const labelCaps = useMemo(
+    () => labelRoomCaps(baseMargin, safeHeight, plotAreaWidth),
+    [baseMargin, safeHeight, plotAreaWidth],
+  );
+  const labelMargin = useMemo(
+    () => applyLabelRooms(baseMargin, labelRooms, labelCaps),
+    [baseMargin, labelRooms, labelCaps],
+  );
+  const margin = useMemo(
+    () =>
+      addTitleAllowance(labelMargin, {
+        bottom: bottomAxisTitle,
+        left: leftAxisTitle,
+      }),
+    [labelMargin, bottomAxisTitle, leftAxisTitle],
+  );
+  const sidePlotHeight = sideAxisPlotHeight({
+    height: safeHeight,
+    base: baseMargin,
+    caps: labelCaps,
+    rooms: labelRooms,
+    allowance: {
+      top: margin.top - labelMargin.top,
+      bottom: margin.bottom - labelMargin.bottom,
+    },
+  });
   const rawInnerWidth = plotAreaWidth - margin.left - margin.right;
   const rawInnerHeight = safeHeight - margin.top - margin.bottom;
   const innerWidth = Number.isFinite(rawInnerWidth)
@@ -549,6 +655,82 @@ export function Chart({
   const axisTitles = {bottom: bottomAxisTitle, left: leftAxisTitle};
   const hasAxisTitle = Boolean(bottomAxisTitle || leftAxisTitle);
   const plotAnchorName = `--astryx-chart-plot-${chartId.replace(/[^\w-]/g, '')}`;
+  const hasCategoryScale =
+    isBandScale(layout.xScale) || layout.yBandScale != null;
+  const labelRoomValue = useMemo<ChartLabelRoomValue>(
+    () => ({
+      store: labelStore,
+      caps: labelCaps,
+      sidePlotHeight,
+      base: baseMargin,
+      anchorName: plotAnchorName,
+    }),
+    [labelStore, labelCaps, sidePlotHeight, baseMargin, plotAnchorName],
+  );
+  // The chart heading stays at the content edge. Fit the automatic side
+  // inset to the rendered numeric labels, which can change with theme fonts.
+  const observeTitleInset = useCallback(
+    (svg: SVGSVGElement | null) => {
+      const heading = titleRef.current;
+      if (!svg) {
+        return;
+      }
+      if (!mayAlignTitle || !heading) {
+        if (titleLabelInset !== null) {
+          setTitleLabelInset(null);
+        }
+        return;
+      }
+      const edge =
+        getComputedStyle(heading).direction === 'rtl' ? 'right' : 'left';
+      if (
+        marginOverride?.[edge] !== undefined ||
+        (edge === 'left' && leftAxisTitle)
+      ) {
+        if (titleLabelInset !== null) {
+          setTitleLabelInset(null);
+        }
+        return;
+      }
+      const sideAxes = getChartSideAxes(svg, edge);
+      const observeLabels = () => {
+        const next = insetForTitleLabels(
+          heading,
+          svg,
+          sideAxes,
+          edge,
+          margin[edge],
+          plotAreaWidth,
+          labelCaps[edge],
+        );
+        if (
+          titleLabelInset?.edge !== next?.edge ||
+          titleLabelInset?.value !== next?.value
+        ) {
+          setTitleLabelInset(next);
+        }
+      };
+      if (sideAxes.length === 0) {
+        observeLabels();
+        return;
+      }
+      const stops = sideAxes.map(axis => observeResize(axis, observeLabels));
+      return () => stops.forEach(stop => stop());
+    },
+    [
+      axes,
+      mayAlignTitle,
+      titleLabelInset,
+      marginOverride,
+      leftAxisTitle,
+      margin,
+      plotAreaWidth,
+      labelCaps,
+      layout,
+      rest.dir,
+    ],
+  );
+  const chartSvgRef = useMergedRefs(svgRef, observeTitleInset);
   const axisTitleFit = fitAxisTitles(axisTitles, innerWidth, innerHeight);
   const titleEntries = axisTitleEntries(axisTitles, (edge, axisTitle) =>
     edge === 'bottom'
@@ -593,7 +775,7 @@ export function Chart({
       {...mergeProps(stylex.props(styles.container, xstyle), className, style)}
       {...rest}>
       {(title || subtitle) && (
-        <div {...stylex.props(styles.title)}>
+        <div ref={titleRef} {...stylex.props(styles.title)}>
           {/* Text in one script reads in its own direction, so punctuation
               stays at its end. Mixed text follows the region. The block
               keeps the region's direction and alignment. */}
@@ -610,31 +792,35 @@ export function Chart({
         </div>
       )}
       <ChartProvider value={ctx}>
-        <ChartValueTextContext.Provider value={textContext}>
-          <ChartPointModeContext.Provider value={pointModeValue}>
-            {legendConfig == null ? (
-              renderPlot()
-            ) : isLegendHorizontal ? (
-              <HStack gap={4}>
-                {legendPosition === 'start' && legendElement}
-                <div ref={chartAreaRef} {...stylex.props(styles.chartArea)}>
-                  {plotAreaWidth > 0 ? (
-                    renderPlot()
-                  ) : (
-                    <div {...stylex.props(styles.reservedHeight(safeHeight))} />
-                  )}
-                </div>
-                {legendPosition === 'end' && legendElement}
-              </HStack>
-            ) : (
-              <VStack gap={4}>
-                {legendPosition === 'top' && legendElement}
-                {renderPlot()}
-                {legendPosition === 'bottom' && legendElement}
-              </VStack>
-            )}
-          </ChartPointModeContext.Provider>
-        </ChartValueTextContext.Provider>
+        <ChartLabelRoomContext.Provider value={labelRoomValue}>
+          <ChartValueTextContext.Provider value={textContext}>
+            <ChartPointModeContext.Provider value={pointModeValue}>
+              {legendConfig == null ? (
+                renderPlot()
+              ) : isLegendHorizontal ? (
+                <HStack gap={4}>
+                  {legendPosition === 'start' && legendElement}
+                  <div ref={chartAreaRef} {...stylex.props(styles.chartArea)}>
+                    {plotAreaWidth > 0 ? (
+                      renderPlot()
+                    ) : (
+                      <div
+                        {...stylex.props(styles.reservedHeight(safeHeight))}
+                      />
+                    )}
+                  </div>
+                  {legendPosition === 'end' && legendElement}
+                </HStack>
+              ) : (
+                <VStack gap={4}>
+                  {legendPosition === 'top' && legendElement}
+                  {renderPlot()}
+                  {legendPosition === 'bottom' && legendElement}
+                </VStack>
+              )}
+            </ChartPointModeContext.Provider>
+          </ChartValueTextContext.Provider>
+        </ChartLabelRoomContext.Provider>
       </ChartProvider>
       {titleEntries.map(entry => (
         <span key={entry.edge} id={axisTitleEntryId(entry.edge)} hidden>
@@ -665,6 +851,12 @@ export function Chart({
             height={innerHeight}
           />
         )}
+        {hasCategoryScale && (
+          <CategoryLabelTargets
+            store={labelStore}
+            anchorName={plotAnchorName}
+          />
+        )}
       </>
     );
   }
@@ -672,13 +864,16 @@ export function Chart({
   function renderSvg() {
     return (
       <svg
-        ref={svgRef}
+        ref={mayAlignTitle ? chartSvgRef : svgRef}
         role="img"
         width="100%"
         height={safeHeight}
         aria-label={accessibleLabel}
         aria-describedby={describedBy}
-        {...stylex.props(hasAxisTitle && styles.plotAnchor(plotAnchorName))}>
+        {...stylex.props(
+          (hasAxisTitle || hasCategoryScale) &&
+            styles.plotAnchor(plotAnchorName),
+        )}>
         {title && <title>{title}</title>}
         {subtitle && <desc id={descId}>{subtitle}</desc>}
         <defs>
@@ -792,3 +987,23 @@ export function Chart({
 }
 
 Chart.displayName = 'Chart';
+
+/**
+ * The targets of shortened category labels, after the svg. It reads them
+ * from the axes' reports on its own, so a change of targets re-renders only
+ * this layer.
+ */
+function CategoryLabelTargets({
+  store,
+  anchorName,
+}: {
+  store: LabelRoomStore;
+  anchorName: string;
+}) {
+  const targets = useSyncExternalStore(
+    store.subscribe,
+    store.getTargets,
+    getNoTargets,
+  );
+  return <CategoryLabelTargetLayer targets={targets} anchorName={anchorName} />;
+}

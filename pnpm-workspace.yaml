@@ -25,8 +25,11 @@ minimumReleaseAgeExclude:
   - '@astryxdesign/*'
 
 # Single source of truth for the workspace's vite version: every consumer
-# (root test config, packages/build) declares "vite": "catalog:", so a bump
-# lands here once and cannot split the workspace across two vite majors.
+# declares "vite": "catalog:", so a bump lands here once and cannot split the
+# workspace across two vite majors. Two packages are exceptions. packages/build
+# publishes vite as a peer, and a narrower published peer range is a breaking
+# change (spec:AST-017 FR12), so its peer stays a literal range at the oldest
+# vite it supports. apps/template-viewer pins its own literal range.
 # vite 8 requires @vitejs/plugin-react >= 5 (4.x peers stop at vite 7) —
 # bump them together. The standalone example apps and the vibe-tests
 # preview app pin their own vite; keep them on the same major by hand.
@@ -40,10 +43,10 @@ minimumReleaseAgeExclude:
 # ranges in packages/* stay loose on purpose; those are consumer contracts,
 # not workspace pins.
 catalog:
-  vite: ^8.1.3
-  '@stylexjs/stylex': ^0.19.1
-  '@stylexjs/babel-plugin': ^0.19.1
-  '@stylexjs/postcss-plugin': ^0.19.1
+  vite: ^8.4.2
+  '@stylexjs/stylex': ^0.19.2
+  '@stylexjs/babel-plugin': ^0.19.2
+  '@stylexjs/postcss-plugin': ^0.19.2
   # Keep all four on the same Babel major. Dependabot raised cli (#4067) and
   # preset-react (#3839) to 8.x on their own while core and preset-typescript
   # stayed on 7.x, and 8.x peers on `@babel/core: ^8.0.0` — a combination no
@@ -54,7 +57,7 @@ catalog:
   '@babel/preset-typescript': ^7.29.7
   '@testing-library/react': ^16.3.3
   '@testing-library/jest-dom': ^6.6.0
-  prettier: ^3.9.10
+  prettier: ^3.10.2
   esbuild: ^0.28.2
   # The CLI's `experimental export` builds with a native esbuild in this
   # range, the project's own or one beside the CLI, else with this one, which
@@ -72,9 +75,25 @@ overrides:
   # Receipt JavaScript bytes mirror shadcn 4.19.0's transform. Keep its floating
   # parser/printer aligned with the exact runtime pins in packages/cli.
   'shadcn@4.19.0>@babel/core': 7.29.7
-  'shadcn@4.19.0>@babel/parser': 7.29.8
+  'shadcn@4.19.0>@babel/parser': 7.29.17
   'shadcn@4.19.0>@babel/plugin-transform-typescript': 7.29.7
   'shadcn@4.19.0>recast': 0.23.21
+  # The CLI, Core and shadcn reach one @babel/parser and one @babel/types
+  # (apps/docsite/scripts/lockfile-overrides.test.mjs). Keep these equal to
+  # the CLI's `@babel/parser` and `@babel/types` pins; `source-variants.test.mjs`
+  # checks it. Drop them, with that check, when the graph keeps one version of
+  # each without them.
+  '@babel/parser': 7.29.17
+  '@babel/types': 7.29.17
+  # One StyleX copy in the workspace: Core's `@stylexjs/stylex` peer (^0.19.0)
+  # and build's `@stylexjs/babel-plugin`/`unplugin` peers (>=0.18.0) stay as
+  # published (spec:AST-017 FR12), and 0.19.1 already satisfies them, so these
+  # pin every workspace range to the catalog's 0.19.2. Drop them when every
+  # workspace range resolves 0.19.2 without them.
+  '@stylexjs/stylex': 0.19.2
+  '@stylexjs/babel-plugin': 0.19.2
+  '@stylexjs/postcss-plugin': 0.19.2
+  '@stylexjs/unplugin': 0.19.2
 
   # Every entry below is a LIVE security floor, annotated with the dependent that
   # pins the vulnerable version and the condition for deleting it. To re-verify
@@ -82,7 +101,7 @@ overrides:
   # Entries the graph now reaches on its own get pruned — no alignment or dedup
   # forces.
   # next@15 pins postcss 8.4.31. Drop when Next raises its postcss dep.
-  postcss: ^8.5.23
+  postcss: ^8.5.35
   # tsup@8.5 resolves esbuild 0.27.7. Drop when tsup raises its range.
   esbuild: '>=0.28.1'
   # read-yaml-file 1.x is stuck on js-yaml 3.x (`safeLoad`, no CVE-2026-53550
@@ -95,12 +114,14 @@ overrides:
   # minimizer-webpack-plugin 5.14 and vite's terser peer keep terser 5.51.2.
   # Drop when a lockfile refresh resolves them to 5.51.3 or later on its own.
   terser: ^5.51.3
-  # postcss 8.5.25 keeps source-map-js 1.2.1. Drop when postcss resolves 1.2.2
-  # or later on its own.
-  source-map-js: ^1.2.2
   # happy-dom 20.14 keeps ws 8.22.0 beside the fix, inside its own ^8.21.0. Drop
   # when a lockfile refresh resolves it to 8.23.0 or later on its own.
   ws: ^8.23.0
+  # semver 7.8.5 has GHSA-rfgr-cjwv-66j6. The @expo/* config and CLI packages,
+  # @changesets/*, react-native, storybook and others keep it inside ranges
+  # (^7.1.3 to ^7.7.4) that admit 7.8.6. semver 5.x and 6.x are not affected.
+  # Drop when no lockfile entry resolves semver 7.8.5 without it.
+  'semver@^7': '>=7.8.6 <8'
 
 # pnpm 11 replaced the onlyBuiltDependencies allowlist with an allowBuilds map
 # (managed via `pnpm approve-builds`). These are the same packages previously

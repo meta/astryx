@@ -11,6 +11,7 @@ import path from 'node:path';
 import React from 'react';
 import {Animated, ScrollView} from 'react-native';
 import renderer, {act} from 'react-test-renderer';
+import type {NativeScrollEvent, NativeSyntheticEvent} from 'react-native';
 import {
   CHROME_SCROLL_SLOP,
   ChromeScrollProvider,
@@ -27,6 +28,13 @@ import {
   type ChromeScroll,
   type ChromeScrollState,
 } from './chromeScroll';
+import {
+  CHROME_SCROLL_REST_MS,
+  subscribeChromeScrollRest,
+} from './internal/chromeScrollRest';
+
+// The source's handlers take React Native's event and ignore it.
+const SCROLL = {} as NativeSyntheticEvent<NativeScrollEvent>;
 
 const read = (value: Animated.AnimatedInterpolation<number>) =>
   (value as unknown as {__getValue(): number}).__getValue();
@@ -714,5 +722,66 @@ describe('router independence', () => {
       imports.test("import {navigationThing} from './navigationThing';"),
     ).toBe(false);
     expect(offenders).toEqual([]);
+  });
+});
+
+describe('the rest detector (subscribeChromeScrollRest)', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  it("subscribing reads the native offset and then sends React Native's queued native operations (one zero-length native animation)", () => {
+    const source = createChromeScroll();
+    const read = jest.spyOn(source.scrollY, 'stopAnimation');
+    const timing = jest.spyOn(Animated, 'timing');
+    const stop = subscribeChromeScrollRest(source, jest.fn());
+    expect(read).toHaveBeenCalledTimes(1);
+    const kicks = timing.mock.calls.filter(
+      ([, config]) => config.duration === 0 && config.useNativeDriver === true,
+    );
+    expect(kicks).toHaveLength(1);
+    expect(timing.mock.invocationCallOrder[0]!).toBeGreaterThan(
+      read.mock.invocationCallOrder[0]!,
+    );
+    stop();
+    timing.mockRestore();
+    read.mockRestore();
+  });
+
+  it('fires once the offset stays still for the rest time, never while a finger drags or momentum carries the scroll', () => {
+    const source = createChromeScroll();
+    const rested = jest.fn();
+    const stop = subscribeChromeScrollRest(source, rested);
+    const props = source.boundsProps;
+    source.scrollY.setValue(40);
+    jest.advanceTimersByTime(CHROME_SCROLL_REST_MS - 1);
+    source.scrollY.setValue(50);
+    jest.advanceTimersByTime(CHROME_SCROLL_REST_MS - 1);
+    expect(rested).not.toHaveBeenCalled();
+    jest.advanceTimersByTime(1);
+    expect(rested).toHaveBeenCalledTimes(1);
+    // A finger holding the list still is not rest.
+    props.onScrollBeginDrag?.(SCROLL);
+    source.scrollY.setValue(70);
+    jest.advanceTimersByTime(CHROME_SCROLL_REST_MS * 4);
+    expect(rested).toHaveBeenCalledTimes(1);
+    // Let go into momentum: still not rest until the momentum ends.
+    props.onScrollEndDrag?.(SCROLL);
+    props.onMomentumScrollBegin?.(SCROLL);
+    source.scrollY.setValue(90);
+    jest.advanceTimersByTime(CHROME_SCROLL_REST_MS * 4);
+    expect(rested).toHaveBeenCalledTimes(1);
+    props.onMomentumScrollEnd?.(SCROLL);
+    jest.advanceTimersByTime(CHROME_SCROLL_REST_MS);
+    expect(rested).toHaveBeenCalledTimes(2);
+    // Unsubscribed: nothing more, and no listener left on the value.
+    stop();
+    source.scrollY.setValue(120);
+    jest.advanceTimersByTime(CHROME_SCROLL_REST_MS * 2);
+    expect(rested).toHaveBeenCalledTimes(2);
+    expect(
+      (
+        source.scrollY as unknown as {hasListeners: () => boolean}
+      ).hasListeners(),
+    ).toBe(false);
   });
 });

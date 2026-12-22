@@ -11,6 +11,7 @@
 // reconciles (RCTMountingTransactionObserving). A back swipe that begins cancels React Native's touch: the surface asks
 // this view (AstryxStackHostEngine).
 #import "AstryxStackHostView.h"
+#import "AstryxScrollOffsetSync.h"
 #import "AstryxStackHostSurfaceView.h"
 #import "AstryxStackScreenView.h"
 #import "AstryxStackScreenSurfaceView.h"
@@ -150,6 +151,8 @@ static_assert((int)AstryxStackHostColorScheme::Dark == AstryxStackHostSeamColorS
 {
   if (_mountStart != 0) [self logMountOf:transaction];
   [_surface contentDidChange];
+  // A scroll view whose drawn offset Fabric does not hold (AstryxScrollOffsetSync.h).
+  AstryxReportStaleMountedScrollOffsets(transaction, self);
 }
 
 /**

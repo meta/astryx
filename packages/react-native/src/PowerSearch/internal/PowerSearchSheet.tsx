@@ -80,6 +80,7 @@ import {
 } from './filters';
 import {applyEdits, sameFilters, type DraftEdit} from './draft';
 import {carryInspect, withInspectRef} from '../../platform/inspect/registry';
+import {screenReaderElementProps} from '../../internal/screenReaderElement';
 
 const NOOP = () => undefined;
 /** A private-use code point the row formats `labelValue` with, then splits on (core): never part of a label or value. */
@@ -998,7 +999,7 @@ function FilterRow({
     return (
       <View
         style={frame}
-        accessible
+        {...screenReaderElementProps()}
         accessibilityLabel={spoken}
         {...(testID !== undefined ? {testID} : null)}>
         {words}

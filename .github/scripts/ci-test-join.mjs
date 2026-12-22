@@ -18,6 +18,7 @@
 
 const requiredSuccess = [
   ['test-ui', process.env.TEST_UI_RESULT],
+  ['repo-checks', process.env.REPO_CHECKS_RESULT],
   ['test-node', process.env.TEST_NODE_RESULT],
   ['node-browser-contracts', process.env.NODE_BROWSER_CONTRACTS_RESULT],
   ['swizzle-proof-scope', process.env.SWIZZLE_PROOF_SCOPE_RESULT],

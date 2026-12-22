@@ -32,6 +32,7 @@ import {PresentationHostProvider} from '../presentationHost';
 import {SystemMenuProvider} from '../systemMenu';
 import {NativeGestureOwnerProvider} from './NativeGestureOwnerProvider';
 import {astryxSystemMenuHost} from './systemMenuHost';
+import {reportUnknownProps} from '../../../platform/src/warnings';
 
 export interface NativeHostsProviderProps {
   /** `false`: every component takes its JavaScript fallback as if the platform were absent. Default: true. */
@@ -55,18 +56,34 @@ export interface NativeHostsProviderProps {
   children?: React.ReactNode;
 }
 
-export function NativeHostsProvider({
-  isPlatformEnabled,
-  isHapticsEnabled,
-  iconSource,
-  surfaceMaterial,
-  nativePresentation,
-  onHaptic,
-  presentationHost = nativePresentationHost,
-  systemMenuHost,
-  actionSheetHost,
-  children,
-}: NativeHostsProviderProps): React.JSX.Element {
+export function NativeHostsProvider(
+  props: NativeHostsProviderProps,
+): React.JSX.Element {
+  if (__DEV__) {
+    reportUnknownProps('NativeHostsProvider', props);
+  }
+  return NativeHostsProviderContent(props);
+}
+
+/**
+ * @internal NativeHostsProvider without the unknown-props check: for AstryxAppRoot, which checks its `nativeHosts`
+ * under its own name first.
+ */
+export function NativeHostsProviderContent(
+  props: NativeHostsProviderProps,
+): React.JSX.Element {
+  const {
+    isPlatformEnabled,
+    isHapticsEnabled,
+    iconSource,
+    surfaceMaterial,
+    nativePresentation,
+    onHaptic,
+    presentationHost = nativePresentationHost,
+    systemMenuHost,
+    actionSheetHost,
+    children,
+  } = props;
   let menuHost = systemMenuHost;
   let sheetHost = actionSheetHost;
   let hapticsEnabled = isHapticsEnabled;

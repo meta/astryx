@@ -1187,6 +1187,27 @@
       "specHash": "sha256:9c8369e3ee0d072c761eb375640e2f4598a719e42438db8bf92d66827a0f57f4",
       "typesHash": "sha256:03a7ea9ac6eadb2a71d85278dc0a52726e43b029f4d1522575353e9ba2884c88"
     },
+    "view:AstryxInertView": {
+      "capability": "core",
+      "commands": [],
+      "events": [],
+      "host": false,
+      "kind": "view",
+      "name": "AstryxInertView",
+      "platforms": [
+        "android"
+      ],
+      "props": [
+        "inert"
+      ],
+      "revision": 1,
+      "revisions": {
+        "android": 1
+      },
+      "spec": "platform/src/specs/AstryxInertViewNativeComponent.ts",
+      "specHash": "sha256:d0afd5950aff8d6cb0e9b51d7bbc74359eb73b864ea95cf9c705cfe1417fbbef",
+      "typesHash": "sha256:411ba54039bbd752b5a2f91901e892f4fb2505d29494db953323c0fe400fafd2"
+    },
     "view:AstryxKeyboardDock": {
       "capability": "core",
       "commands": [],

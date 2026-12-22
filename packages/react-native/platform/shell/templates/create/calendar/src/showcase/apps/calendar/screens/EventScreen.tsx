@@ -252,12 +252,14 @@ export function EventScreen({
           {event.attendees.map(attendee => {
             const who = person(attendee.personId);
             return (
+              // One stop per attendee: the row names them, so the face inside is decorative (`alt=""`, and no tooltip, whose long
+              // press would keep it a stop of its own).
               <View
                 key={attendee.personId}
                 style={s.attendee}
                 accessible
                 accessibilityLabel={`${who.name}, ${RESPONSE_LABELS[attendee.response]}`}>
-                <Avatar name={who.name} size="sm" />
+                <Avatar name={who.name} alt="" size="sm" tooltip={false} />
                 <View style={s.attendeeName}>
                   <Text type="body">{who.name}</Text>
                 </View>

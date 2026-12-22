@@ -48,7 +48,7 @@
  *   direction to the back gesture (`always`, `atLeadingEdge`) or keeps it without leading entries (`never`).
  */
 import React from 'react';
-import {Animated, Text as RNText, View} from 'react-native';
+import {Animated, Text as RNText, View, useAnimatedValue} from 'react-native';
 import {Pressable} from '../../platform/Pressable';
 import type {
   AccessibilityActionEvent,
@@ -315,7 +315,7 @@ export function useItemSwipe({
   const motion = useMotion();
   const layer = useLayerContext();
   const inlineSign: 1 | -1 = a.isRTL ? -1 : 1;
-  const travel = React.useRef(new Animated.Value(0)).current;
+  const travel = useAnimatedValue(0);
   const styles = useItemStyles();
   const [phase, setPhaseState] = React.useState<SwipePhase>('idle');
   // The row's List holds a reorder while this row is dragged (List/internal/reorderHold): from the drag's begin to where it rests.

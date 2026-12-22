@@ -42,6 +42,7 @@ import {pillSide} from './internal/pill';
 import {useInspectable} from '../platform/inspect/InspectProvider';
 import {withInspectRef} from '../platform/inspect/registry';
 import {activateTapProps} from '../internal/accessibility/activateTap';
+import {reportUnknownProps} from '../../platform/src/warnings';
 
 export type ResizeHandleProps = ResizeHandleCoreProps & RNBaseProps;
 
@@ -62,6 +63,9 @@ export function ResizeHandle({
   ...base
 }: ResizeHandleProps): React.JSX.Element {
   useInspectable('ResizeHandle', base);
+  if (__DEV__) {
+    reportUnknownProps('ResizeHandle', base);
+  }
   const s = useResizeHandleStyles();
   const a = useAstryx();
   const strings = useStrings();

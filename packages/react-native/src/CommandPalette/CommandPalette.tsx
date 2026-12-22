@@ -19,6 +19,7 @@ import {
   StyleSheet,
   View,
   useWindowDimensions,
+  useAnimatedValue,
 } from 'react-native';
 import {
   KeyboardDockView,
@@ -384,7 +385,7 @@ function PaletteSheet({
 }: PaletteSheetProps): React.JSX.Element | null {
   const s = useCommandPaletteStyles();
   const {presented, progress, reduced} = usePresence(isOpen && !isHidden);
-  const drag = React.useRef(new Animated.Value(0)).current;
+  const drag = useAnimatedValue(0);
   const panelHeight = React.useRef(0);
   const latestClose = React.useRef(close);
   latestClose.current = close;

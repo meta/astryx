@@ -40,8 +40,10 @@ export const additions: RNAdditions = {
   },
   slots: {icon: 'icon'},
   divergesFromUpstream: {
-    isExpanded:
-      "for a menu or popover trigger: core's IconButton takes the web's aria-expanded from DropdownMenu's renderTrigger props; React Native has no aria-expanded on a library control, so the state is a prop named as the renderTrigger argument that carries it",
+    'aria-expanded':
+      "core's own attribute name: the web IconButton takes aria-expanded as a standard HTML attribute (DropdownMenu's renderTrigger hands it), and core's doc does not list attributes. React Native takes aria-expanded as a boolean and aria-haspopup as 'menu' or 'dialog' (the web also takes true and false, as booleans or strings, and listbox, tree and grid, which no React Native control here opens)",
+    'aria-haspopup':
+      "core's own attribute name: the web IconButton takes aria-haspopup as a standard HTML attribute (DropdownMenu's renderTrigger hands it), and core's doc does not list attributes. React Native takes aria-expanded as a boolean and aria-haspopup as 'menu' or 'dialog' (the web also takes true and false, as booleans or strings, and listbox, tree and grid, which no React Native control here opens)",
     onPress: ON_PRESS_REASON,
     icon: 'icon slot declared ahead of upstream, DECISIONS A1; it also takes a React element (core types it ReactNode: an Astryx Icon element or an SVG component)',
     size: "library value `xl`: core's sizes stop at lg (an element-size square with a md glyph); media transport rows need a larger square and glyph",
@@ -68,10 +70,15 @@ export const additions: RNAdditions = {
   libraryValues: {size: ['xl']},
   elementSlots: ['icon', 'pressedIcon'],
   libraryProps: {
-    isExpanded: {
+    'aria-expanded': {
       type: {kind: 'boolean'},
       optional: true,
-      doc: "Says whether the menu or popover this button opens is showing (the web's aria-expanded): screen readers hear expanded or collapsed. As a DropdownMenu `renderTrigger` control, pass the trigger's `isExpanded` and its `accessibilityHint` (the menu word); for a menu or popover the app opens itself, pass its open state. Leave it undefined for an ordinary button.",
+      doc: 'The web\'s aria-expanded: whether the menu or popover this button opens is showing. Screen readers hear expanded or collapsed (on iOS the button also says collapsed while closed, which React Native\'s view does not say). DropdownMenu\'s renderTrigger hands it, so `renderTrigger={props => <IconButton icon="moreHorizontal" label="More" {...props} />}` says the menu\'s state; for a menu or popover the app opens itself, pass its open state. Leave it undefined for an ordinary button. Inside an AppHeader, the header decides how the button is drawn and what it says.',
+    },
+    'aria-haspopup': {
+      type: {kind: 'enum', values: ['menu', 'dialog']},
+      optional: true,
+      doc: "The web's aria-haspopup: what pressing opens. 'menu' gives the hint \"Menu\" (React Native has no popup attribute, so the hint says it) unless the button has its own hint (the menu word comes before a tooltip's words); 'dialog' gives none. DropdownMenu's renderTrigger hands it. Inside an AppHeader, the header decides how the button is drawn and what it says.",
     },
     onPress: ON_PRESS_PROP,
     accessibilityLabel: {

@@ -28,11 +28,7 @@ import type {VideoRootParams} from '../routes';
 import {useVideoStore} from '../store';
 import {STRINGS} from '../strings';
 import {VideoCard, VideoRow} from '../components/VideoCard';
-import {
-  useSafeAreaInsets,
-  useScreenContentStyle,
-  useScreenScrollProps,
-} from '../../../../nav';
+import {useScreenContentStyle, useScreenScrollProps} from '../../../../nav';
 import type {StackScreenProps} from '../../../../nav';
 
 type ChannelTab = 'home' | 'videos' | 'about';
@@ -61,11 +57,13 @@ export function ChannelScreen({
 }: StackScreenProps<VideoRootParams, 'Channel'>): React.JSX.Element {
   const a = useAstryx();
   const s = useChannelStyles();
-  const insets = useSafeAreaInsets();
   const {clearance} = useMiniClearance();
   // iOS (Astryx router): the stack host finds the screen's scroll view only by its scroll target; Android keeps its props.
   const scroll = useScreenScrollProps();
-  const bottom = insets.bottom + clearance + a.tokens.space.s4;
+  // The end already clears the bottom safe area once (Android: the screen's padding pads the navigation bar; iOS: the
+  // automatic adjustment insets it), and src/nav keeps it clear of the floating tools button (at least its room, never
+  // added on top), so ours is only the docked mini player's room and the gap there.
+  const bottom = clearance + a.tokens.space.s4;
   const contentStyle = useScreenContentStyle(
     useMemo(() => ({paddingBottom: bottom}), [bottom]),
   );

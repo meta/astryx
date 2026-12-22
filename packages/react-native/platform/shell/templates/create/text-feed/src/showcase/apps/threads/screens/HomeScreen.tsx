@@ -2,7 +2,9 @@
 
 /**
  * Home: For you and Following. On iOS the switch is the header's title (the library SegmentedControl as a custom
- * `headerTitle`, compact header); on Android it is the library TabList under the top app bar (rulebook R30). Both
+ * `headerTitle`, compact header); on Android it is the library TabList at the top of the shown feed, under the top app
+ * bar (rulebook R30): inside the list, so the screen's content padding seats it below the drawn bar (spacing audit G4:
+ * as a fixed child above the lists it sat behind the bar, leaving an empty band over the first post). Both
  * feeds stay mounted — switching shows the other list where you left it, with no remount flash — and each is a
  * FlatList with the navigation tier's scroll props: pull to refresh (React Native's RefreshControl tinted from tokens;
  * the first refresh brings two new posts in at the top of For you) and, on For you, infinite scroll that appends a page
@@ -143,15 +145,13 @@ export function HomeScreen({
       });
     }
   }, [navigation, feedSwitch, isSwitchInBar]);
-  // iOS: the feed's own header, so UIKit's inset puts it below the bar (only the shown feed carries it: one switch).
+  // Off the bar (Android, or iOS at large text) the switch is the feed's own header, so the screen's inset puts it below
+  // the bar (only the shown feed carries it: one switch).
   const listSwitch = (of: HomeFeed) =>
-    Platform.OS === 'ios' && !isSwitchInBar && feed === of
-      ? feedSwitch('fill')
-      : null;
+    !isSwitchInBar && feed === of ? feedSwitch('fill') : null;
 
   return (
     <View style={s.screen} testID="threads-home">
-      {Platform.OS === 'ios' ? null : feedSwitch('fill')}
       <View
         style={[s.list, feed === 'forYou' ? null : s.hiddenList]}
         testID="threads-feed-forYou-frame">
