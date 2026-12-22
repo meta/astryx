@@ -193,7 +193,7 @@ export const docs = {
           type: 'list',
           style: 'unordered',
           items: [
-            '**How many series** (see "How many series" in {@link generic:choose-a-chart}): at most 5 or 6 named series, and the rest in "Other".',
+            '**How many series** (see "How many series" in {@link generic:choose-a-chart}): at most 8 named series, and the rest in "Other".',
             '**Area charts** (see "Area charts" in {@link generic:common-chart-types}): when an area fits better than a line.',
             '**One plot or two** (see "Combining marks" in {@link generic:common-chart-types}): bars and a line share a plot only when they share a unit, and never get a second y-axis.',
             '**Legend layout** (see "Legend layout" under "Layout & responsiveness" in {@link generic:layout-and-interactions-about}): where the legend goes.',
@@ -313,7 +313,7 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: 'Use one legend place on every chart type: bottom start, which is bottom left in left-to-right layouts, as **Legend layout** (see "Legend layout" under "Layout & responsiveness" in {@link generic:layout-and-interactions-about}) says. List items in the same order as the stack, the group, or the series in the plot. Size each key for its mark:',
+          text: 'Use one legend place on every chart type: bottom start, which is bottom left in left-to-right layouts, as **Legend layout** (see "Legend layout" under "Layout & responsiveness" in {@link generic:layout-and-interactions-about}) says. List items in the same order as the stack, the group, or the series in the plot. Size each key for its mark, in the legend and in the tooltip:',
         },
         {
           type: 'table',
@@ -336,11 +336,11 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'Leave `--spacing-1` between a key and its label and `--spacing-3` between items, as "Legends" under "Chart styling" in {@link generic:chart-color-guidance} says. That table also says why a filled key keeps fixed 2px corners instead of a radius token.',
+          text: 'Leave `--spacing-1` between a key and its label and `--spacing-3` between items, as "Legends" under "Chart styling" in {@link generic:chart-color-guidance} says. That table also says why a filled key keeps fixed 2px corners instead of a radius token. Tooltips use the same keys at the same size, so a key never turns into a circle.',
         },
         {
           type: 'prose',
-          text: 'Render the legend as page text below the chart. For a legend component that works with Recharts, D3, and Vega-Lite, see "Legend below the chart" under "Chart type recipes" in {@link generic:layout-and-interactions-about}.',
+          text: 'Render the legend as page text below the chart. For a legend and a tooltip key that work with Recharts, D3, and Vega-Lite, see "Legend below the chart" under "Chart type recipes" in {@link generic:layout-and-interactions-about}.',
         },
       ],
     },

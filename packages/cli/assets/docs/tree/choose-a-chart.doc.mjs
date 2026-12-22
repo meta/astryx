@@ -126,7 +126,7 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: 'Name at most 5 or 6 series on one chart. Beyond that, series become hard to tell apart. Group the rest into one "Other" series: choose the named series by their total over the whole period, and keep the same members in "Other" at every x value. To show more series by name, filter the data or split it into several charts.',
+          text: 'Name at most 8 series on one chart. The categorical palette has 10 colors, so 8 named series and "Other" each get their own color with one to spare. Beyond that, series become hard to tell apart. Group the rest into one "Other" series: choose the named series by their total over the whole period, and keep the same members in "Other" at every x value. To show more series by name, filter the data or split it into several charts.',
         },
         {
           type: 'prose',

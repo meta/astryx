@@ -428,7 +428,7 @@ export const docs = {
             ],
             [
               'Filled keys',
-              "Match the series color and any non-color cue. Draw an 8 × 8 px square with fixed 2px corners, so the key stays a rounded square in every theme. No radius token fits: `--radius-inner` is 4px in the default theme, half the key's width, which makes a circle, and `--radius-inner` through `--radius-page` scale with the theme's radius multiplier. Astryx Charts uses these dimensions for its filled bar keys in legends and tooltips.",
+              "Match the series color and any non-color cue. Draw an 8 × 8 px square with fixed 2px corners, so the key stays a rounded square in every theme, never a circle. Use the same key in the legend and the tooltip. No radius token fits: `--radius-inner` is 4px in the default theme, half the key's width, which makes a circle, and `--radius-inner` through `--radius-page` scale with the theme's radius multiplier. A dedicated token for data keys is proposed. Astryx Charts uses these dimensions for its filled bar keys in legends and tooltips.",
               'Series color',
             ],
             [
@@ -463,7 +463,7 @@ export const docs = {
             ],
             [
               'Keys',
-              'Match the plotted mark’s shape, series color, and any non-color cue.',
+              'Match the plotted mark’s shape, series color, and any non-color cue. Use the same keys as the legend, at the same size: filled keys are 8 × 8 px with fixed 2px corners (see "Legends" under "Chart styling" in this guide).',
               'Series color',
             ],
           ],

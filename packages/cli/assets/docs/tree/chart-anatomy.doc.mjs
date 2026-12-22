@@ -257,7 +257,7 @@ export const docs = {
             'Group all series at the hovered x in one tooltip.',
             'Snap to the nearest x so the hover area is the whole column.',
             'Format values with their units, in the same format as the axis and the table.',
-            'Show the series name next to a swatch that repeats the series color and cue.',
+            'Show the series name next to a swatch that repeats the series color and cue, the same swatch as the legend.',
             'Put interactive content in an appropriately named popover, dialog, bottom sheet, or detail panel.',
           ],
         },
