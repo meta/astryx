@@ -35,7 +35,17 @@ import {listDir, listDirEntries} from '../fs/listing-cache.mjs';
 import {importDocModule} from '../doc-compiler/import.mjs';
 import {readLiteralDoc} from '../doc-compiler/literal-doc.mjs';
 import {CLI_PROVIDER_ID} from '../identity/providers.mjs';
-import {BUILTIN_DOCS_DIR, BUILTIN_TOPIC_FILE_RE} from './name-roots.mjs';
+import {
+  BUILTIN_DOCS_DIR,
+  BUILTIN_TOPIC_FILE_RE,
+  isCliDocFile,
+} from './name-roots.mjs';
+import {
+  IMAGE_IN_INTEGRATION_DOC,
+  imageBlockProblems,
+  isImageItem,
+  listItemProblems,
+} from './doc-images.mjs';
 import {parseReadableDoc} from '../doc-compiler/parse-readable.mjs';
 import {ReplacementAliases} from './replacement-aliases.mjs';
 import {
@@ -340,11 +350,12 @@ export const SECTION_POSITION_FIELDS = ['before', 'after'];
  * where the file that needs fixing can be named.
  *
  * @param {any} doc a parsed doc
- * @param {{placement?: boolean}} [options] `placement`: the doc is a guide the
- *   docs tree places, so its `placement` field is read, not rejected
+ * @param {{placement?: boolean, cli?: boolean}} [options] `placement`: the doc
+ *   is a guide the docs tree places, so its `placement` field is read, not
+ *   rejected. `cli`: the doc is one the CLI ships, so it may hold images
  * @returns {string[]} problems, each already pointed at a place in the doc
  */
-export function problemsInTopic(doc, {placement = false} = {}) {
+export function problemsInTopic(doc, {placement = false, cli = false} = {}) {
   // A namespace doc is valid authoring that only the docs tree reads. Said
   // plainly, instead of as the topic fields it does not have.
   if (doc?.type === 'namespace') {
@@ -409,6 +420,21 @@ export function problemsInTopic(doc, {placement = false} = {}) {
       section.content.forEach(
         (/** @type {any} */ block, /** @type {number} */ b) => {
           const blockAt = `${at}.content[${b}]`;
+          if (block?.type === 'image') {
+            problems.push(
+              ...(cli
+                ? imageBlockProblems(block, blockAt, doc.name)
+                : [`${blockAt}: ${IMAGE_IN_INTEGRATION_DOC}`]),
+            );
+            return;
+          }
+          if (block?.type === 'list' && Array.isArray(block.items)) {
+            if (cli) {
+              problems.push(...listItemProblems(block, blockAt, doc.name));
+            } else if (block.items.some(isImageItem)) {
+              problems.push(`${blockAt}: ${IMAGE_IN_INTEGRATION_DOC}`);
+            }
+          }
           const fields = /** @type {Record<string, string[]>} */ (BLOCK_FIELDS)[
             block?.type
           ];
@@ -645,7 +671,9 @@ export async function discoverIntegrationDocs(
   for (const file of files) {
     let doc;
     try {
-      doc = parseReadableDoc(await read(file), path.basename(file));
+      doc = parseReadableDoc(await read(file), path.basename(file), {
+        cli: isCliDocFile(file),
+      });
     } catch (err) {
       errors.push(
         new Error(
@@ -677,7 +705,10 @@ export async function discoverIntegrationDocs(
       continue;
     }
     const placed = /** @type {any} */ (doc)?.placement != null;
-    const problems = problemsInTopic(doc, {placement: placed});
+    const problems = problemsInTopic(doc, {
+      placement: placed,
+      cli: isCliDocFile(file),
+    });
     if (problems.length > 0) {
       errors.push(
         new Error(

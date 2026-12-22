@@ -39,7 +39,8 @@ export const docs = {
       {
         name: 'Container',
         required: true,
-        description: 'Interactive div with accent border on selection.',
+        description:
+          'Card that shows the selection ring. Inside it, a visually hidden native checkbox (a radio in a single-choice SelectableCardGroup), named by label, takes focus, carries the checked state and handles the keyboard; the card forwards presses to it. A selected, enabled radio card also renders a hidden input that submits its value with the form.',
       },
       {
         name: 'Indicator',

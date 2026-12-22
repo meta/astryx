@@ -34,6 +34,7 @@ architecture:
     architecture:theme-authoring-contract,
     architecture:theme-tokens,
     architecture:internationalization,
+    architecture:theme-tokens/INV11,
   ]
 contributing: []
 system_specs:

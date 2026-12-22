@@ -132,7 +132,11 @@ another implementation helper.
   message no shown status announces, and the `onEntryErrorChange` report
   (`spec:AST-118` FR5, FR7, FR8). Each member passes its rejection, its
   message, and whether a caller `error` status wins without the callback; when
-  an entry is rejected and what its message says stay with the member.
+  an entry is rejected and what its message says stay with the member. The
+  same file's `useGroupRejectionMessage` hands a grouped member's own message
+  to its InputGroup, whose status shows it (`component:InputGroup` FR7), and
+  keeps the member's alert silent once a status has announced the rejection
+  (`spec:AST-118` FR5).
 - The internal hook `useValueReplacesEntry`
   (`packages/core/src/Field/useValueReplacesEntry.ts`) decides, for the same
   members, when a new `value` replaces a kept entry: a `value` that arrives in
@@ -313,13 +317,19 @@ another implementation helper.
 - **FR15 — Rejected entries are never flagged early or dropped silently.**
   DateInput, DateTimeInput, TimeInput, and NumberInput reveal a value rejection
   once the entry is complete and a text rejection at commit, show every
-  rejection in a standalone field as a visible message with the invalid state
-  and one announcement, and keep rejected typed text at commit; a native control
-  restores its committed value at blur and keeps the rejection's message. What a form posts does not change (`spec:AST-118` FR4). A `warning`
-  or `success` caller status, or an `error` status without a message, never
-  hides a rejection's message. A caller `error` status with a message shows in
-  place of it on NumberInput and TimeInput, and on DateInput only with
-  `onEntryErrorChange`; NumberInput and TimeInput report each rejection through
+  rejection as a visible message with the invalid state and one announcement, in
+  a standalone field as the field's error status and inside an InputGroup as the
+  group's status (`component:InputGroup` FR7), and keep rejected typed text at
+  commit. Inside an InputGroup, `spec:AST-118` AR2 states the one repeat of that
+  announcement, and the `spec:AST-118` AR3 gap that is outside the fix names the
+  one rejection that shows no message; a native control restores its committed
+  value at blur and keeps the rejection's message. What a form posts does not
+  change (`spec:AST-118` FR4). A `warning` or `success` caller status, or an
+  `error` status without a message, never hides a rejection's message. A caller
+  `error` status with a message shows in place of it on NumberInput and
+  TimeInput, and on DateInput only with `onEntryErrorChange`, and an
+  InputGroup's `error` status with a message shows in place of a grouped
+  member's message; NumberInput and TimeInput report each rejection through
   `onEntryErrorChange`. A typed number is complete only at commit, so
   NumberInput reveals its rejections at Enter or blur and nothing while the
   person types. `spec:AST-118` owns the rule, including when each kind of entry
@@ -406,17 +416,13 @@ DEC-6 does not require unrelated components to add a new floor.
   collapse the field onto the value. Its clear control is separately positioned,
   and current source-busy feedback is an in-flow static clock without
   `aria-busy`; selected, source-busy, and grouped combinations do not have the
-  focused geometry coverage required by FR1–FR3 and FR7. PRs
-  [#5555](https://github.com/meta/astryx/pull/5555) and
-  [#5682](https://github.com/meta/astryx/pull/5682) document attempted
-  implementations and are non-authoritative evidence. Any implementation keeps its
+  focused geometry coverage required by FR1–FR3 and FR7. Any implementation keeps its
   DOM/CSS mechanism component-owned and must be reviewed against this contract at
   its exact head.
 - **Tokenizer state geometry and grouped admission:** current main positions
   `endContent` and clear controls out of flow without reserving their rendered
   width, so narrow input content can pass underneath them. Token count can also
-  change intrinsic inline size. PR #5555 is non-authoritative evidence of an
-  attempted component-local reserve. Tokenizer is InputGroup-compatible:
+  change intrinsic inline size. Tokenizer is InputGroup-compatible:
   `component:Tokenizer` FR30 records its grouped mode under FR3, with a
   single-line overflow treatment and ungrouped behavior unchanged.
 - **Selector source-state semantics:** Selector and MultiSelector keep provided
@@ -440,15 +446,14 @@ DEC-6 does not require unrelated components to add a new floor.
   members whose direct control and owning root reliably expose resolved size.
   Eligible members preserve attached placement; unsupported wrapped, custom, tall,
   and translucent surfaces retain component-owned placement, normally detached.
-  [PR #5769](https://github.com/meta/astryx/pull/5769) is non-authoritative
-  evidence of an attempted implementation that derives overlap from a descendant
-  `data-size`; that mechanism does not by itself establish eligibility or root-size
-  ownership.
+  Overlap derived from a descendant `data-size` does not by itself establish
+  eligibility or root-size ownership.
 - **On-screen keyboard (FR13):** TextInput, TextArea, and NumberInput meet FR13
   through `spec:AST-099` FR9, apart from the missing scroll range (its Gap 11),
   a modal BottomSheet shorter than `tall` (its Gap 19), and Back in Firefox for
   Android (its Gap 21). For the other members, `spec:AST-099` lists each gap.
-- **Rejected entries (FR15):** Inside an InputGroup, a member's own rejection
+- **Rejected entries (FR15):** Inside an InputGroup, a rejection whose message
+  the member's own `error` status with a message replaces (`spec:AST-118` FR7)
   shows no visible message. `spec:AST-118` lists each gap.
 - **Verification coverage:** current unit tests prove composition, semantics, and
   individual state behavior, but do not yet provide the complete real-browser
@@ -476,7 +481,7 @@ The exhaustive coverage obligation follows the membership and adoption tables.
 | FR12     | `Typeahead.test.tsx`, `BaseTypeahead.test.tsx`, `Tokenizer.test.tsx`, `Selector.test.tsx`, and `MultiSelector.test.tsx` cases for both attributes, with Enter keeping its member-owned effect; `SearchKeyboard.interaction.browser.spec.ts` on a touch-emulated phone, where the search input a tap focuses carries both | Typeahead; Tokenizer; Selector and MultiSelector search row; a phone viewport with touch emulation                                | A missing attribute, or an Enter whose effect changes with the label, fails                                                                                                                                                                                                                                                                |
 | FR13     | TBD (gap): the per-field keyboard focus tests and simulator evidence `spec:AST-099` FR9 names                                                                                                                                                                                                                            | each member FR13 covers, in the page, a sheet, a docked bar Core moves, a floating bar, and a bar with its own `translate`        | A focused field left under the keyboard in a scroller (including one inside a fixed container FR9 leaves to the app), a Core host, or a docked bar Core moves, or a public prop for the behavior; a field with no scroller between it and a floating, own-`translate`, or full-viewport host is the app's to position and is not a failure |
 | FR14     | `DateInput.test.tsx`, `DateTimeInput.test.tsx`, `TimeInput.test.tsx`, and `NumberInput.rejectedEntry.test.tsx` entryErrorBehavior cases; `FormLayout.test.tsx` "FormLayout defaultEntryErrorBehavior" cases                                                                                                              | DateInput, DateTimeInput, TimeInput, and NumberInput under each value, standalone and in a FormLayout                             | A signal appears before commit under `'blur-or-enter'`, `'complete'` differs from the shipped behavior, or a form default outranks a field's own prop                                                                                                                                                                                      |
-| FR15     | `NumberInput.rejectedEntry.test.tsx`; `TimeInput.test.tsx` and `NativeTimeInput.test.tsx` rejected-entry suites; the DateInput and DateTimeInput rejected-entry suites their records name                                                                                                                                | DateInput, DateTimeInput, TimeInput, and NumberInput, typed and native, standalone and grouped                                    | An unfinished entry is flagged, a commit drops rejected text, a rejection shows no message, or its signals part                                                                                                                                                                                                                            |
+| FR15     | `NumberInput.rejectedEntry.test.tsx`; `TimeInput.test.tsx` and `NativeTimeInput.test.tsx` rejected-entry suites; the DateInput and DateTimeInput rejected-entry suites their records name; `InputGroup.memberRejection.test.tsx` for the grouped cases                                                                   | DateInput, DateTimeInput, TimeInput, and NumberInput, typed and native, standalone and grouped                                    | An unfinished entry is flagged, a commit drops rejected text, a rejection shows no message, or its signals part.                                                                                                                                                                                                                           |
 
 ## Decision links
 

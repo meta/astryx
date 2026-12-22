@@ -325,6 +325,52 @@ describe('watchHitArea', () => {
     stop();
   });
 
+  it('reads no bounds for a skipped neighbour and includes it when it renders again', () => {
+    const control = byId('switch');
+    const link = byId('link');
+    place(control, rect(100, 100, 24, 24));
+    place(link, rect(132, 100, 60, 24));
+    place(byId('other'), rect(400, 400, 24, 24));
+    // Only the content-visibility: auto check calls it hidden: it is skipped.
+    const visibility = vi.fn(
+      (options?: CheckVisibilityOptions) =>
+        options?.contentVisibilityAuto !== true,
+    );
+    Object.defineProperty(link, 'checkVisibility', {value: visibility});
+    const heard: HitInsets[] = [];
+    const stop = watchHitArea(control, insets => heard.push(insets));
+    show(control);
+    flush();
+    expect(log).not.toContain('read link');
+    expect(heard.at(-1)).toEqual({top: 10, right: 10, bottom: 10, left: 10});
+
+    visibility.mockImplementation(() => true);
+    const rendered = new Event('contentvisibilityautostatechange');
+    Object.defineProperty(rendered, 'skipped', {value: false});
+    link.dispatchEvent(rendered);
+    flush();
+    expect(log).toContain('read link');
+    expect(heard.at(-1)).toEqual({top: 10, right: 4, bottom: 10, left: 10});
+    stop();
+  });
+
+  it('keeps reading a neighbour that content-visibility: hidden hides, since no event says when it shows', () => {
+    const control = byId('switch');
+    const link = byId('link');
+    place(control, rect(100, 100, 24, 24));
+    place(link, rect(132, 100, 60, 24));
+    place(byId('other'), rect(400, 400, 24, 24));
+    // Every check calls it hidden, as for content-visibility: hidden.
+    Object.defineProperty(link, 'checkVisibility', {value: vi.fn(() => false)});
+    const heard: HitInsets[] = [];
+    const stop = watchHitArea(control, insets => heard.push(insets));
+    show(control);
+    flush();
+    expect(log).toContain('read link');
+    expect(heard.at(-1)).toEqual({top: 10, right: 4, bottom: 10, left: 10});
+    stop();
+  });
+
   it('stops at the field frame while keeping the input beside its clear button', () => {
     document.body.innerHTML =
       '<div id="field"><div id="frame" class="astryx-text-input">' +
@@ -1129,7 +1175,11 @@ describe('watchHitArea', () => {
     });
 
     it('lets a touch through beside a neighbour that checkVisibility calls hidden', () => {
-      const checkVisibility = vi.fn(() => false);
+      // Rendered, so the measuring pass reads it, but hidden by CSS.
+      const checkVisibility = vi.fn(
+        (options?: CheckVisibilityOptions) =>
+          options?.checkVisibilityCSS !== true,
+      );
       Object.defineProperty(byId('link'), 'checkVisibility', {
         configurable: true,
         value: checkVisibility,

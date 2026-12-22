@@ -68,6 +68,7 @@ import {
   focusOwnerProps,
   focusWithinOwner,
 } from '../privateAttributes/focusOwner.stylex';
+import {pressOwnActionProps} from '../privateAttributes/pressOwnAction.stylex';
 import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
 import {usePressFeedback} from '../hooks/usePressFeedback';
 
@@ -834,6 +835,7 @@ export function SelectableCard({
         // it out of the tab order.
         tabIndex={isRadio && isSelected ? 0 : undefined}
         {...focusOwnerProps}
+        {...pressOwnActionProps}
         aria-label={label}
         aria-disabled={isDisabled ? 'true' : undefined}
         onChange={() => {
