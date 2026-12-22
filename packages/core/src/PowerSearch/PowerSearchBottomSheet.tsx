@@ -80,7 +80,10 @@ import {useIsHydrating} from '../hooks/useIsHydrating';
 import {useCommittedRef} from '../hooks/useCommittedRef';
 import {useLocale} from '../i18n/useLocale';
 import {useCalendarSystem} from '../i18n/useCalendarSystem';
-import {SheetConfirmation} from '../internal/SheetConfirmation';
+import {
+  SheetConfirmation,
+  SheetConfirmationContent,
+} from '../internal/SheetConfirmation';
 import {useDismissSearchOnTouchDrag} from '../internal/useDismissSearchOnTouchDrag';
 import {
   colorVars,
@@ -928,8 +931,6 @@ export function PowerSearchBottomSheet({
     [],
   );
   const isDraftDirty = !hasSameFilters(filtersAtOpen, filters);
-  const [isDiscardConfirmationOpen, setIsDiscardConfirmationOpen] =
-    useState(false);
 
   const contentSearchFieldKey = config.config.contentSearchFieldKey;
   const contentSearchOperator =
@@ -1190,7 +1191,6 @@ export function PowerSearchBottomSheet({
     } else {
       setStep(null);
       setIsClearConfirmationOpen(false);
-      setIsDiscardConfirmationOpen(false);
     }
   }
 
@@ -1212,23 +1212,39 @@ export function PowerSearchBottomSheet({
     draftEditsRef.current = [];
     closeFlow();
   }, [closeFlow, committedFilters, isDraftDirty, isInteractive, onCommit]);
-  const requestDismiss = useCallback(() => {
-    if (isDraftDirty) {
-      setIsDiscardConfirmationOpen(true);
-    } else {
-      closeFlow();
-    }
-  }, [closeFlow, isDraftDirty]);
-  const closeDiscardConfirmation = () => {
-    // eslint-disable-next-line @eslint-react/dom-no-flush-sync -- the confirmation must be gone before focus moves back into the sheet
-    flushSync(() => setIsDiscardConfirmationOpen(false));
-    const target =
-      stepRef.current === 'manage'
-        ? (managerAddButtonRef.current ??
-          manageSheetRef.current?.closest<HTMLElement>('[tabindex="-1"]'))
-        : fieldsSheetRef.current?.closest<HTMLElement>('[tabindex="-1"]');
-    target?.focus({preventScroll: true});
-  };
+  // A dismissal of the flow's bottom sheet asks first while the draft is
+  // changed: the sheet shows this content in its confirmation layer.
+  // Discard changes closes the flow; every other way out of the confirmation
+  // returns focus to the sheet's first control.
+  const renderDiscard = useCallback(
+    ({onConfirm, onDismiss}: {onConfirm: () => void; onDismiss: () => void}) =>
+      isDraftDirty ? (
+        <SheetConfirmationContent
+          title={t('@astryx.powersearch.sheet.discardTitle')}
+          description={t('@astryx.powersearch.sheet.discardDescription')}
+          actionLabel={t('@astryx.powersearch.sheet.discardConfirm')}
+          cancelLabel={t('@astryx.powersearch.sheet.keepEditing')}
+          onConfirm={() => {
+            draftEditsRef.current = [];
+            onConfirm();
+          }}
+          onDismiss={onDismiss}
+          onKeepEditing={() => {
+            const target =
+              stepRef.current === 'manage'
+                ? (managerAddButtonRef.current ??
+                  manageSheetRef.current?.closest<HTMLElement>(
+                    '[tabindex="-1"]',
+                  ))
+                : fieldsSheetRef.current?.closest<HTMLElement>(
+                    '[tabindex="-1"]',
+                  );
+            target?.focus({preventScroll: true});
+          }}
+        />
+      ) : null,
+    [isDraftDirty, t],
+  );
 
   // Whether a Filters row is a button: the field interactive and the
   // filter not read-only. The row opens the value step — the editor for its
@@ -2070,10 +2086,10 @@ export function PowerSearchBottomSheet({
   const handleManageOpenChange = useCallback(
     (isSheetOpen: boolean) => {
       if (!isSheetOpen && stepRef.current === 'manage') {
-        requestDismiss();
+        closeFlow();
       }
     },
-    [requestDismiss],
+    [closeFlow],
   );
   const handleFieldsOpenChange = useCallback(
     (isSheetOpen: boolean) => {
@@ -2081,12 +2097,12 @@ export function PowerSearchBottomSheet({
         return;
       }
       if (fieldPickerOrigin === 'trigger') {
-        requestDismiss();
+        closeFlow();
         return;
       }
       changeStep('manage', {focus: {type: 'manager-add'}});
     },
-    [changeStep, fieldPickerOrigin, requestDismiss],
+    [changeStep, closeFlow, fieldPickerOrigin],
   );
   const handleValueOpenChange = useCallback(
     (isSheetOpen: boolean) => {
@@ -2331,6 +2347,7 @@ export function PowerSearchBottomSheet({
       <BottomSheet
         isOpen={isManageSheetOpen}
         onOpenChange={handleManageOpenChange}
+        renderConfirmation={renderDiscard}
         finalFocusRef={finalFocusRef}
         label={t('@astryx.powersearch.sheet.filtersTitle')}
         height="tall"
@@ -2491,6 +2508,11 @@ export function PowerSearchBottomSheet({
       <BottomSheet
         isOpen={isFieldsSheetOpen}
         onOpenChange={handleFieldsOpenChange}
+        // The entry-point Add filter sheet is the flow's bottom sheet and
+        // asks; above Filters, its close only reveals Filters.
+        renderConfirmation={
+          isFieldPickerDirectEntry ? renderDiscard : undefined
+        }
         finalFocusRef={stepFinalFocusRef}
         label={t('@astryx.powersearch.sheet.addFilter')}
         height="tall"
@@ -2841,25 +2863,6 @@ export function PowerSearchBottomSheet({
           actionLabel={t('@astryx.powersearch.sheet.clearAllConfirm')}
           cancelLabel={t('@astryx.powersearch.sheet.clearAllCancel')}
           onAction={() => closeClearConfirmation(true)}
-        />
-      )}
-      {isDiscardConfirmationOpen && (
-        <SheetConfirmation
-          isOpen
-          onOpenChange={isConfirmationOpen => {
-            if (!isConfirmationOpen) {
-              closeDiscardConfirmation();
-            }
-          }}
-          title={t('@astryx.powersearch.sheet.discardTitle')}
-          description={t('@astryx.powersearch.sheet.discardDescription')}
-          actionLabel={t('@astryx.powersearch.sheet.discardConfirm')}
-          cancelLabel={t('@astryx.powersearch.sheet.keepEditing')}
-          onAction={() => {
-            setIsDiscardConfirmationOpen(false);
-            draftEditsRef.current = [];
-            closeFlow();
-          }}
         />
       )}
     </>
