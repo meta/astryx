@@ -178,7 +178,7 @@ export const docsZh = {
       name: 'labelTooltip',
       type: 'string',
       description:
-        '标签后信息图标的工具提示文本。悬停即可显示；在触摸屏上点按图标即可打开，不会聚焦字段或切换控件；用鼠标点击图标则与点击标签其他部分一样激活控件。',
+        '标签后信息按钮的帮助文本，按钮名称为“About {label}”。悬停和键盘聚焦时预览；轻点、点击、Enter 或 Space 打开，且不会聚焦或切换控件。',
     },
     {
       name: 'description',

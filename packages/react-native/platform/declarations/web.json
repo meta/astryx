@@ -1,0 +1,46 @@
+{
+  "$schema": "./schema.json",
+  "schemaVersion": 1,
+  "capability": "web",
+  "summary": "NativeWebView, AstryxWebSessions, AstryxWebData, AstryxWebBundles (bundled web folders from a private origin).",
+  "testing": {
+    "interface": {
+      "entry": "./web",
+      "name": "WebCapabilityModule"
+    },
+    "double": {
+      "entry": "./testing",
+      "name": "mockWebCapability"
+    },
+    "contract": {
+      "entry": "./testing",
+      "name": "describeWebContract"
+    }
+  },
+  "ios": {
+    "frameworks": [
+      "WebKit"
+    ],
+    "usageStrings": [],
+    "backgroundModes": [],
+    "infoPlist": [
+      {
+        "key": "AstryxWebViewPrivateHardening",
+        "value": false,
+        "option": "web.privateHardening",
+        "owner": "plugin",
+        "note": "The web view's private WebKit hardening switches."
+      }
+    ],
+    "privacy": {
+      "accessedApiTypes": []
+    }
+  },
+  "android": {
+    "permissions": [],
+    "components": [
+      "org.astryx.platform.web.AstryxWebStartup"
+    ],
+    "features": []
+  }
+}

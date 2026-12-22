@@ -109,9 +109,7 @@ async function main() {
   }>(manifestPath);
 
   const target = manifest.config.target as
-    | 'astryx'
-    | 'baseline'
-    | 'astryx-tailwind';
+    'astryx' | 'baseline' | 'astryx-tailwind';
 
   // Determine which prompts to screenshot
   let promptIds = manifest.prompts.map(p => p.id);

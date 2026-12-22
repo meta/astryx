@@ -35,8 +35,6 @@ import {
   radiusVars,
   durationVars,
   easeVars,
-  typographyVars,
-  typeScaleVars,
   focusVars,
   shadowVars,
 } from '../theme/tokens.stylex';
@@ -726,12 +724,6 @@ const styles = stylex.create({
     flexDirection: 'column',
     justifyContent: 'center',
   },
-  description: {
-    fontFamily: typographyVars['--font-family-body'],
-    fontSize: typeScaleVars['--text-supporting-size'],
-    lineHeight: typeScaleVars['--text-supporting-leading'],
-    color: colorVars['--color-text-secondary'],
-  },
 });
 
 export type SwitchLabelPosition = 'start' | 'end';
@@ -933,9 +925,9 @@ export function Switch({
   const isBusy = isLoading || optimisticValue !== value;
 
   const announce = useAnnounce();
-  // One announcement per busy start (spec:AST-086 FR6). The ref outlives
-  // StrictMode's effect replay and rerenders, so only a new busy start (busy
-  // again after settling) speaks again.
+  // One announcement per busy start. The ref outlives StrictMode's effect
+  // replay and rerenders, so only a new busy start (busy again after settling)
+  // speaks again.
   const announcedBusyRef = useRef(false);
   useEffect(() => {
     if (!isBusy) {
@@ -1055,7 +1047,7 @@ export function Switch({
         // natively disabled), and a disabled control must not submit.
         name={isDisabled ? undefined : htmlName}
         checked={isOn}
-        // Focusable but detached from the form while disabled (spec:AST-085).
+        // Focusable but detached from the form while disabled.
         aria-disabled={isDisabled ? 'true' : undefined}
         form={isDisabled ? '' : undefined}
         required={isRequired}
@@ -1150,7 +1142,7 @@ export function Switch({
       {...rest}
       // Native `disabled` suppressed clicks and key events on the switch; the
       // switch is no longer natively disabled, so withhold the caller's
-      // handlers while disabled (spec:AST-085 FR2).
+      // handlers while disabled.
       onClick={isDisabled ? undefined : rest.onClick}
       onKeyDown={isDisabled ? undefined : rest.onKeyDown}
       onKeyUp={isDisabled ? undefined : rest.onKeyUp}>

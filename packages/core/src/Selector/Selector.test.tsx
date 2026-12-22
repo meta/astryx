@@ -696,7 +696,7 @@ describe('Selector', () => {
     expect(popover?.className).toContain('useLayer__styles.alignInlineStart');
   });
 
-  it('clamps the default selected-item overlay to the viewport', async () => {
+  it('places the default selected-item overlay by CSS, clamped to the gutter and the room above a keyboard, with no position fallback', async () => {
     const restoreRects = mockSelectorRects();
     const user = userEvent.setup();
     try {
@@ -712,138 +712,23 @@ describe('Selector', () => {
       await user.click(screen.getByRole('combobox'));
       const popover = screen
         .getByRole('listbox', {hidden: true})
-        .closest('[popover]');
-      // The measured shift, or higher by the software keyboard's term. With
-      // no keyboard inset the term falls back to the room below the anchor,
-      // so it is 0 and the shift stands.
+        .closest('[popover]') as HTMLElement;
+      // The layer owns the placement: the selected row's point on the
+      // anchor's centre, between the block-start gutter and the room above
+      // the block-end gutter or a software keyboard. Scrolling reads nothing.
       await waitFor(() => {
-        expect(popover?.getAttribute('style')).toContain(
-          '--_selector-overlay-margin: min(-110px, max(-190px, calc(-110px - var(--_layer-keyboard-inset-block-end, -110px))))',
+        expect(popover.style.getPropertyValue('--_layer-align-offset')).toBe(
+          '46px',
         );
       });
-      expect(popover?.getAttribute('style')).toContain(
-        'margin-block-start: var(--_selector-overlay-margin)',
+      const style = popover.getAttribute('style') ?? '';
+      expect(style).toContain(
+        'calc(anchor(center) - var(--_layer-align-offset))',
       );
+      expect(style).toContain('var(--_layer-keyboard-inset-block-end, 0px)');
+      expect(style).toContain('position-try-fallbacks: none');
+      expect(style).not.toContain('--_selector-overlay-margin');
     } finally {
-      restoreRects();
-    }
-  });
-
-  it.each([
-    ['below its anchor', 'marginBlockEnd', null],
-    ['already flipped above its anchor', 'marginBlockStart', 'self-end'],
-  ])(
-    "keeps the overlay out of the layer's viewport gutter, the layer %s",
-    async (_, gutterMargin, flippedAlignSelf) => {
-      const restoreRects = mockSelectorRects();
-      // The layer keeps a 16 px gutter from the viewport's block end. A flip
-      // moves it to the block-start margin and mirrors the layer's block
-      // self alignment to the block end.
-      const realGetComputedStyle = window.getComputedStyle.bind(window);
-      const styleSpy = vi
-        .spyOn(window, 'getComputedStyle')
-        .mockImplementation((element, pseudo) => {
-          const style = realGetComputedStyle(element, pseudo);
-          if (
-            element instanceof HTMLElement &&
-            element.hasAttribute('popover')
-          ) {
-            Object.defineProperty(style, gutterMargin, {value: '16px'});
-            if (flippedAlignSelf != null) {
-              Object.defineProperty(style, 'alignSelf', {
-                value: flippedAlignSelf,
-              });
-            }
-          }
-          return style;
-        });
-      const user = userEvent.setup();
-      try {
-        render(
-          <Selector
-            label="Fruit"
-            options={OPTIONS}
-            value="Banana"
-            onChange={() => {}}
-          />,
-        );
-
-        await user.click(screen.getByRole('combobox'));
-        const popover = screen
-          .getByRole('listbox', {hidden: true})
-          .closest('[popover]');
-        // 16 px higher than without the gutter (110 px), so the list ends at
-        // the gutter in the 200 px viewport.
-        await waitFor(() => {
-          expect(popover?.getAttribute('style')).toContain(
-            '--_selector-overlay-margin: min(-126px,',
-          );
-        });
-      } finally {
-        styleSpy.mockRestore();
-        restoreRects();
-      }
-    },
-  );
-
-  it('measures the overlay again when a scroll stop re-picks the list onto the other side', async () => {
-    const restoreRects = mockSelectorRects();
-    // The browser picks the layer's side. A block flip mirrors the layer's
-    // block self alignment to the block end and moves the gutter to the
-    // block-start margin.
-    let isFlipped = false;
-    const realGetComputedStyle = window.getComputedStyle.bind(window);
-    const styleSpy = vi
-      .spyOn(window, 'getComputedStyle')
-      .mockImplementation((element, pseudo) => {
-        const style = realGetComputedStyle(element, pseudo);
-        if (
-          isFlipped &&
-          element instanceof HTMLElement &&
-          element.hasAttribute('popover')
-        ) {
-          Object.defineProperty(style, 'alignSelf', {value: 'self-end'});
-          Object.defineProperty(style, 'marginBlockStart', {value: '16px'});
-        }
-        return style;
-      });
-    // Scroll stops arrive as `scrollend`.
-    const view = window as {onscrollend?: unknown};
-    view.onscrollend = null;
-    const user = userEvent.setup();
-    try {
-      render(
-        <Selector
-          label="Fruit"
-          options={OPTIONS}
-          value="Banana"
-          onChange={() => {}}
-        />,
-      );
-      await user.click(screen.getByRole('combobox'));
-      const popover = screen
-        .getByRole('listbox', {hidden: true})
-        .closest('[popover]');
-      // Opened below its anchor: the margin below the anchor.
-      await waitFor(() => {
-        expect(popover?.getAttribute('style')).toContain(
-          '--_selector-overlay-margin: min(-110px,',
-        );
-      });
-      // A scroll stops, and the re-pick puts the list above its anchor.
-      isFlipped = true;
-      act(() => {
-        document.dispatchEvent(new Event('scrollend'));
-      });
-      // The margin for a list above its anchor ends at the keyboard's term.
-      await waitFor(() => {
-        expect(popover?.getAttribute('style')).toContain(
-          'var(--_layer-keyboard-inset-block-end, 0px))))',
-        );
-      });
-    } finally {
-      delete view.onscrollend;
-      styleSpy.mockRestore();
       restoreRects();
     }
   });
@@ -881,10 +766,13 @@ describe('Selector', () => {
         .getByRole('listbox', {hidden: true})
         .closest('[popover]');
       await waitFor(() => {
-        // 68px geometric alignment plus the 1px optical correction.
-        expect(popover?.getAttribute('style')).toContain(
-          '--_selector-overlay-margin: min(-69px,',
-        );
+        // The row's untransformed centre, 36 + 32 / 2, plus the 1 px optical
+        // correction; the scaled rects play no part.
+        expect(
+          (popover as HTMLElement | null)?.style.getPropertyValue(
+            '--_layer-align-offset',
+          ),
+        ).toBe('53px');
       });
     } finally {
       restoreRects();
@@ -1058,8 +946,8 @@ describe('Selector', () => {
           .getByRole('listbox', {hidden: true})
           .closest('[popover]') as HTMLElement;
         await waitFor(() => {
-          expect(popover.getAttribute('style')).toContain(
-            '--_selector-overlay-margin: min(-110px,',
+          expect(popover.style.getPropertyValue('--_layer-align-offset')).toBe(
+            '46px',
           );
         });
         expect(popover.style.getPropertyValue('--x-marginBlockStart')).toBe('');
@@ -4911,6 +4799,114 @@ describe('Selector light dismiss focus (spec:Popover AR4)', () => {
     expect(trigger).toHaveFocus();
   });
 
+  it('returns focus to the trigger when a tap on a focusable container moves focus after the list closed', async () => {
+    const user = userEvent.setup();
+    render(
+      <div tabIndex={-1} data-testid="container">
+        <Selector
+          label="Fruit"
+          options={OPTIONS}
+          value="Banana"
+          onChange={() => {}}
+          placement="below"
+        />
+      </div>,
+    );
+    const trigger = screen.getByRole('combobox');
+    await user.click(trigger);
+    const container = screen.getByTestId('container');
+    // A busy device: the tap's lift closes the list, and the close's focus
+    // check runs, before the tap's compat mousedown moves focus.
+    fireEvent.pointerDown(container, {pointerType: 'touch', pointerId: 9});
+    fireEvent.pointerUp(container, {pointerType: 'touch', pointerId: 9});
+    closeByLightDismiss();
+    expect(trigger).toHaveFocus();
+    act(() => {
+      container.focus();
+    });
+    fireEvent.click(container, {detail: 1});
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+
+    expect(trigger).toHaveFocus();
+  });
+
+  it('returns focus to the trigger when a tapped control moves focus to the container in its click, after the list closed', async () => {
+    const user = userEvent.setup();
+    render(
+      <div tabIndex={-1} data-testid="container">
+        <Selector
+          label="Fruit"
+          options={OPTIONS}
+          value="Banana"
+          onChange={() => {}}
+          placement="below"
+        />
+        <button
+          type="button"
+          onClick={() => screen.getByTestId('container').focus()}>
+          Show details
+        </button>
+      </div>,
+    );
+    const trigger = screen.getByRole('combobox');
+    await user.click(trigger);
+    const details = screen.getByRole('button', {
+      name: 'Show details',
+      hidden: true,
+    });
+    fireEvent.pointerDown(details, {pointerType: 'touch', pointerId: 9});
+    fireEvent.pointerUp(details, {pointerType: 'touch', pointerId: 9});
+    closeByLightDismiss();
+    act(() => {
+      details.focus();
+    });
+    // The button's click moves focus to the container.
+    fireEvent.click(details, {detail: 1});
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+
+    expect(trigger).toHaveFocus();
+  });
+
+  it('leaves focus on the container after a later tap on it, once the list is closed', async () => {
+    const user = userEvent.setup();
+    render(
+      <div tabIndex={-1} data-testid="container">
+        <Selector
+          label="Fruit"
+          options={OPTIONS}
+          value="Banana"
+          onChange={() => {}}
+          placement="below"
+        />
+      </div>,
+    );
+    const trigger = screen.getByRole('combobox');
+    await user.click(trigger);
+    const container = screen.getByTestId('container');
+    // The tap closes the list and brings no click: the finger slid off.
+    fireEvent.pointerDown(container, {pointerType: 'touch', pointerId: 9});
+    fireEvent.pointerUp(container, {pointerType: 'touch', pointerId: 9});
+    closeByLightDismiss();
+    expect(trigger).toHaveFocus();
+    // A later tap on the container, with no list open, focuses it and clicks.
+    // It is a new press, so the closed list's check does not run for it.
+    fireEvent.pointerDown(container, {pointerType: 'touch', pointerId: 10});
+    fireEvent.pointerUp(container, {pointerType: 'touch', pointerId: 10});
+    act(() => {
+      container.focus();
+    });
+    fireEvent.click(container, {detail: 1});
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+
+    expect(container).toHaveFocus();
+  });
+
   it('leaves focus on a field a press moved it to inside the same focusable container', async () => {
     const user = userEvent.setup();
     render(
@@ -6279,6 +6275,55 @@ describe('Selector renderTrigger', () => {
     }
     return pill;
   };
+
+  it('warns once that container and control styling do nothing with a caller control', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      render(
+        <InputGroup label="Filters">
+          <Selector
+            label="Fruit"
+            options={OPTIONS}
+            onChange={() => {}}
+            renderTrigger={renderPill}
+            containerClassName="pill-field"
+            controlClassName="pill-control"
+          />
+        </InputGroup>,
+      );
+      const messages = warn.mock.calls.map(call => String(call[0]));
+      expect(
+        messages.filter(m => m.includes('no effect with `renderTrigger`')),
+      ).toHaveLength(1);
+      // The caller-control message replaces the no-Field-box one.
+      expect(
+        messages.some(m => m.includes('have no effect here because')),
+      ).toBe(false);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('does not warn about caller-control styling without a caller control', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      render(
+        <Selector
+          label="Fruit"
+          options={OPTIONS}
+          onChange={() => {}}
+          controlClassName="box"
+        />,
+      );
+      expect(
+        warn.mock.calls.some(call =>
+          String(call[0]).includes('no effect with `renderTrigger`'),
+        ),
+      ).toBe(false);
+    } finally {
+      warn.mockRestore();
+    }
+  });
 
   it('renders the caller control as the only opener, with no Field, status, clear or chevron', () => {
     render(

@@ -27,9 +27,18 @@ architecture:
     architecture:component-theming-surface,
     architecture:interaction-modality,
     architecture:public-component-api,
+    architecture:public-component-api/INV5,
   ]
 contributing: []
-system_specs: [spec:AST-005, spec:AST-009, spec:AST-085]
+system_specs:
+  [
+    spec:AST-005,
+    spec:AST-009,
+    spec:AST-085,
+    spec:AST-085/FR1,
+    spec:AST-085/FR2,
+    spec:AST-085/FR5,
+  ]
 ---
 
 # Token component contract

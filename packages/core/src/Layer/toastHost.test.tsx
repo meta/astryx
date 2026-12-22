@@ -11,7 +11,7 @@
  *   viewport's props change, and under StrictMode's replayed effects. An
  *   empty uniqueID names no toast, before the viewport connects and after.
  * @position Unit tests for Layer/toastHost.tsx. The late registration has its
- *   own file, so this file's static Toast import cannot hide it.
+ *   own file, so this file's static ToastViewport import cannot hide it.
  */
 
 import {act, render, screen} from '@testing-library/react';
@@ -21,6 +21,9 @@ import {renderToString} from 'react-dom/server';
 import {describe, expect, it, vi} from 'vitest';
 import type {ToastDismissFn} from '../Toast/types';
 import {useToast} from '../Toast/useToast';
+// useToast loads the viewport with the first toast. This file tests the
+// outlet once a viewport is registered, so it registers one up front.
+import '../Toast/ToastViewport';
 import {LayerProvider} from './LayerProvider';
 
 /** Shows a toast from its first effect. */

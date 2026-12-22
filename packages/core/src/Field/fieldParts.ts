@@ -6,9 +6,9 @@
  * @file fieldParts.ts
  * @input Uses BaseProps, FormLayoutContext, InputGroupContext, useDevWarning
  * @output Exports FieldInputBaseProps, the container and control part style
- *   props, useFieldInputStyling, and useCallerControlPartsWarning
- * @position Shared styling contract for every Field-composed input
- *   (family:input-fields FR10): base props reach the primary semantic control,
+ *   props, and useFieldInputStyling
+ * @position Shared styling contract for every Field-composed input:
+ *   base props reach the primary semantic control,
  *   there is no root `xstyle`/`className`/`style`, `container*` styles the Field
  *   box where one renders, and `control*` styles the visual control box.
  *
@@ -23,8 +23,6 @@ import type {BaseProps} from '../BaseProps';
 import {FormLayoutContext} from '../FormLayout/FormLayoutContext';
 import {useInputGroup} from '../InputGroup/InputGroupContext';
 import {useDevWarning} from '../hooks/useDevWarning';
-
-declare const process: {readonly env: {readonly NODE_ENV?: string}};
 
 /** Root styling props a Field-composed input does not accept. */
 export type FieldInputForbiddenStyleProp = 'xstyle' | 'className' | 'style';
@@ -105,6 +103,19 @@ const CONTAINER_WITHOUT_FIELD_MESSAGE =
   '`containerXstyle`/`containerClassName`/`containerStyle` have no effect here because no Field box renders ' +
   '(inside InputGroup or a `horizontal-labels` FormLayout). Inside InputGroup, style the InputGroup.';
 
+const CALLER_CONTROL_PARTS_MESSAGE =
+  '`container*` and `control*` styling props have no effect with `renderTrigger`: ' +
+  'no Field box or control box renders. Style the control you render instead.';
+
+/** How a Field-composed input renders its control. */
+export interface FieldInputStylingOptions {
+  /**
+   * The caller renders the control (`renderTrigger`), so no Field box or
+   * control box renders and `container*` and `control*` have no effect.
+   */
+  hasCallerControl?: boolean;
+}
+
 /**
  * Resolve FR10 styling for a Field-composed input.
  *
@@ -113,6 +124,9 @@ const CONTAINER_WITHOUT_FIELD_MESSAGE =
  * development. Returns the `container*` props to forward to Field only when a
  * Field box renders, and warns once when they are passed where none does.
  * `control*` props are the caller's to apply to the control box directly.
+ * Pass them too when the input can render a caller's control
+ * (`options.hasCallerControl`): then any `container*` or `control*` warns
+ * once, because neither box renders.
  *
  * @example
  * ```
@@ -124,7 +138,8 @@ const CONTAINER_WITHOUT_FIELD_MESSAGE =
 export function useFieldInputStyling<R extends object>(
   component: string,
   restProps: R,
-  containerProps: FieldContainerStyleProps,
+  partProps: FieldPartStyleProps,
+  options: FieldInputStylingOptions = {},
 ): FieldInputStyling<R> {
   const inputGroup = useInputGroup();
   const {direction} = use(FormLayoutContext);
@@ -151,15 +166,30 @@ export function useFieldInputStyling<R extends object>(
   }
   useDevWarning(component, ROOT_STYLING_MESSAGE, hasRootStyling);
 
-  const {containerXstyle, containerClassName, containerStyle} = containerProps;
+  const {
+    containerXstyle,
+    containerClassName,
+    containerStyle,
+    controlXstyle,
+    controlClassName,
+    controlStyle,
+  } = partProps;
   const hasContainerStyling =
     containerXstyle != null ||
     containerClassName != null ||
     containerStyle != null;
+  const hasControlStyling =
+    controlXstyle != null || controlClassName != null || controlStyle != null;
+  const hasCallerControl = options.hasCallerControl === true;
   useDevWarning(
     component,
     CONTAINER_WITHOUT_FIELD_MESSAGE,
-    hasContainerStyling && !hasFieldBox,
+    hasContainerStyling && !hasFieldBox && !hasCallerControl,
+  );
+  useDevWarning(
+    component,
+    CALLER_CONTROL_PARTS_MESSAGE,
+    hasCallerControl && (hasContainerStyling || hasControlStyling),
   );
 
   return {
@@ -173,31 +203,4 @@ export function useFieldInputStyling<R extends object>(
         }
       : {},
   };
-}
-
-/**
- * Warns when `container*` or `control*` is set on an input whose caller
- * renders its own control (`renderTrigger`): no Field box or control box
- * renders, so the props have no effect. The message is left out of
- * production builds.
- */
-export function useCallerControlPartsWarning(
-  component: string,
-  hasCallerControl: boolean,
-  parts: FieldPartStyleProps,
-): void {
-  useDevWarning(
-    component,
-    process.env.NODE_ENV !== 'production'
-      ? '`container*` and `control*` styling props have no effect with `renderTrigger`: ' +
-          'no Field box or control box renders. Style the control you render instead.'
-      : '',
-    hasCallerControl &&
-      (parts.containerXstyle != null ||
-        parts.containerClassName != null ||
-        parts.containerStyle != null ||
-        parts.controlXstyle != null ||
-        parts.controlClassName != null ||
-        parts.controlStyle != null),
-  );
 }
