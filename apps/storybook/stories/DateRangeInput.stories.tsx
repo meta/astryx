@@ -77,6 +77,11 @@ const meta: Meta<typeof DateRangeInput> = {
       options: [1, 2],
       description: 'Calendar months',
     },
+    presentation: {
+      control: 'radio',
+      options: ['adaptive-bottom-sheet', 'popover', 'bottom-sheet'],
+      description: 'The surface the trigger opens',
+    },
   },
 };
 
@@ -103,6 +108,27 @@ export const WithValue: Story = {
   },
   args: {
     label: 'Report period',
+  },
+};
+
+/**
+ * The bottom sheet a phone or a tablet opens (`presentation` defaults to
+ * `'adaptive-bottom-sheet'`). Pinned to the sheet here so it shows on every
+ * pointer: months stack in one scroll under a sticky weekday row on a compact
+ * screen and sit two side by side otherwise; taps build a draft range, and
+ * Apply commits it.
+ */
+export const TouchSheet: Story = {
+  render: args => {
+    const [value, setValue] = useState<DateRange | null>({
+      start: '2026-07-03' as ISODateString,
+      end: '2026-07-09' as ISODateString,
+    });
+    return <DateRangeInput {...args} value={value} onChange={setValue} />;
+  },
+  args: {
+    label: 'Trip dates',
+    presentation: 'bottom-sheet',
   },
 };
 

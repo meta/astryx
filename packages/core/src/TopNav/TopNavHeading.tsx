@@ -22,6 +22,7 @@
 
 import {useMemo, useRef, type ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
+import {InteractiveHostContext} from '../internal/interactiveHost';
 import {
   colorVars,
   spacingVars,
@@ -30,6 +31,7 @@ import {
   typeScaleVars,
 } from '../theme/tokens.stylex';
 import {usePopoverInternal} from '../Popover/usePopover';
+import {holdMenuTouchOutside} from '../Layer/inputHold';
 import {Link} from '../Link';
 import {Icon} from '../Icon';
 import {useLinkComponent} from '../Link/useLinkComponent';
@@ -395,6 +397,7 @@ export function TopNavHeading({
   const popover = usePopoverInternal({
     // The menu, not the layer, owns what a touch outside that pans does.
     ownsOutsidePan: true,
+    touchOutsideHold: holdMenuTouchOutside,
     dialogLabel: t('@astryx.topNav.heading.dialogLabel'),
     // The popup exposes its own role="menu" semantics; a role="dialog"
     // aria-modal wrapper would announce "dialog, Navigation menu" around a
@@ -420,9 +423,9 @@ export function TopNavHeading({
   });
 
   // A press that slides across the product menu's items acts on the item it
-  // lifts on, the highlight following the pointer (`family:action-groups`
-  // FR1-FR3, FR5); a mouse released outside closes it. Only the role="menu"
-  // region is tracked, not the heading above it.
+  // lifts on, the highlight following the pointer; a mouse released outside
+  // closes it. Only the role="menu" region is tracked, not the heading above
+  // it.
   const productMenuRef = useRef<HTMLDivElement>(null);
   const productMenuPress = useMenuPress({
     menuRef: productMenuRef,
@@ -493,7 +496,9 @@ export function TopNavHeading({
             href={headingHref}
             onClick={(e: React.MouseEvent) => e.stopPropagation()}
             {...stylex.props(styles.heading, styles.headingLink)}>
-            {heading}
+            <InteractiveHostContext value={true}>
+              {heading}
+            </InteractiveHostContext>
           </LinkComponent>
         ) : (
           <span {...stylex.props(styles.heading)}>{heading}</span>
@@ -545,15 +550,23 @@ export function TopNavHeading({
           closeMenu();
         }
       }}>
-      {isRenderable(logo) && <span {...stylex.props(styles.logo)}>{logo}</span>}
-      {renderTextContent(
-        <Icon
-          icon="chevronDown"
-          size="sm"
-          color="secondary"
-          xstyle={[styles.chevron, styles.chevronGlyph, styles.popoverChevron]}
-        />,
-      )}
+      <InteractiveHostContext value={true}>
+        {isRenderable(logo) && (
+          <span {...stylex.props(styles.logo)}>{logo}</span>
+        )}
+        {renderTextContent(
+          <Icon
+            icon="chevronDown"
+            size="sm"
+            color="secondary"
+            xstyle={[
+              styles.chevron,
+              styles.chevronGlyph,
+              styles.popoverChevron,
+            ]}
+          />,
+        )}
+      </InteractiveHostContext>
     </button>
   );
 
@@ -578,9 +591,11 @@ export function TopNavHeading({
           style,
         )}
         {...props}>
-        {isRenderable(logo) && (
-          <span {...stylex.props(styles.logo)}>{logo}</span>
-        )}
+        <InteractiveHostContext value={Element !== 'div'}>
+          {isRenderable(logo) && (
+            <span {...stylex.props(styles.logo)}>{logo}</span>
+          )}
+        </InteractiveHostContext>
       </Element>
     );
   }
@@ -599,12 +614,14 @@ export function TopNavHeading({
           style,
         )}
         {...(props as React.AnchorHTMLAttributes<HTMLAnchorElement>)}>
-        {isRenderable(logo) && (
-          <span {...stylex.props(styles.logo)}>{logo}</span>
-        )}
-        {renderTextContent()}
-        {headerEndContentElement}
-        {chevronElement}
+        <InteractiveHostContext value={true}>
+          {isRenderable(logo) && (
+            <span {...stylex.props(styles.logo)}>{logo}</span>
+          )}
+          {renderTextContent()}
+          {headerEndContentElement}
+          {chevronElement}
+        </InteractiveHostContext>
       </LinkComponent>
     );
   }
@@ -706,7 +723,9 @@ export function TopNavHeading({
                 aria-label={logoLinkLabel}
                 onClick={(e: React.MouseEvent) => e.stopPropagation()}
                 {...stylex.props(styles.logo)}>
-                {logo}
+                <InteractiveHostContext value={true}>
+                  {logo}
+                </InteractiveHostContext>
               </LinkComponent>
             ) : (
               <span {...stylex.props(styles.logo)}>{logo}</span>
@@ -795,7 +814,9 @@ export function TopNavHeading({
               href={headingHref}
               aria-label={logoLinkLabel}
               {...stylex.props(styles.logo)}>
-              {logo}
+              <InteractiveHostContext value={true}>
+                {logo}
+              </InteractiveHostContext>
             </LinkComponent>
           ) : (
             <span {...stylex.props(styles.logo)}>{logo}</span>

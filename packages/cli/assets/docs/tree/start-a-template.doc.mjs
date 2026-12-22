@@ -122,7 +122,7 @@ export const docs = {
 
 [ok] acme-dashboard
 
-Declare template root ./templates in astryx.integration.mjs.
+Declared template root ./templates in astryx.integration.mjs.
 
 - templates/acme-dashboard.doc.mjs
 - templates/acme-dashboard.tsx

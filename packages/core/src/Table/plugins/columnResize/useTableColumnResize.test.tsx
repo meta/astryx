@@ -1147,3 +1147,185 @@ describe('useTableColumnResize after a render React discards', () => {
     expect(committed).toEqual([{name: 210}]);
   });
 });
+
+// A pointercancel gives every header cell back the sizes it had before the
+// drag; a value React wrote during the drag stays.
+interface CancelItem extends Record<string, unknown> {
+  id: string;
+  name: string;
+  email: string;
+  notes: string;
+  role: string;
+  status: string;
+}
+
+const cancelData: CancelItem[] = [
+  {id: '1', name: 'Alice', email: 'a@x', notes: 'n', role: 'r', status: 's'},
+];
+
+const cancelColumns: TableColumn<CancelItem>[] = [
+  {key: 'name', header: 'Name', width: pixel(160)},
+  {key: 'email', header: 'Email', width: proportional(1)},
+  {key: 'notes', header: 'Notes', width: proportional(1)},
+  {key: 'role', header: 'Role', width: pixel(140)},
+  {key: 'status', header: 'Status', width: pixel(90), resizable: false},
+];
+
+let setSavedWidths: (widths: Record<string, number>) => void = () => {};
+
+function CancelTable({
+  initialWidths,
+}: {
+  initialWidths?: Record<string, number>;
+}) {
+  const [columnWidths, setColumnWidths] = useState(initialWidths);
+  setSavedWidths = setColumnWidths;
+  const resize = useTableColumnResize<CancelItem>({
+    columnWidths,
+    onColumnResizeEnd:
+      columnWidths === undefined
+        ? undefined
+        : updates => {
+            setColumnWidths(prev => ({...prev, name: updates.name ?? 0}));
+          },
+    columns: cancelColumns as TableColumn<Record<string, unknown>>[],
+  });
+  return (
+    <Table
+      data={cancelData}
+      columns={cancelColumns}
+      idKey="id"
+      plugins={{resize}}
+    />
+  );
+}
+
+function cancelHeader(name: string) {
+  return within(screen.getAllByRole('row')[0]).getByRole('columnheader', {
+    name: new RegExp(name),
+  });
+}
+
+function allSizes() {
+  return ['Name', 'Email', 'Notes', 'Role', 'Status'].map(name => {
+    const {width, minWidth, maxWidth} = cancelHeader(name).style;
+    return [width, minWidth, maxWidth];
+  });
+}
+
+function startDrag(name: string) {
+  const handle = within(cancelHeader(name)).getByRole('separator');
+  fireEvent.pointerDown(handle, {clientX: 200, pointerId: 1});
+  window.dispatchEvent(
+    new PointerEvent('pointermove', {clientX: 260, pointerId: 1}),
+  );
+}
+
+function cancelDrag() {
+  act(() => {
+    window.dispatchEvent(new PointerEvent('pointercancel', {pointerId: 1}));
+  });
+}
+
+describe('a cancelled drag', () => {
+  it('keeps the declared sizes and floors Table wrote, and leaves a non-resizable column alone, in an uncontrolled table', () => {
+    render(<CancelTable />);
+    const before = allSizes();
+    expect(before[1][1]).not.toBe('');
+
+    startDrag('Name');
+    cancelDrag();
+
+    expect(allSizes()).toEqual(before);
+  });
+
+  it('keeps the widths an earlier resize left, the last column included, in an uncontrolled table', () => {
+    render(<CancelTable />);
+    act(() => {
+      fireEvent.keyDown(within(cancelHeader('Name')).getByRole('separator'), {
+        key: 'ArrowRight',
+      });
+    });
+    const before = allSizes();
+    expect(before[3][0]).toMatch(/px$/);
+
+    startDrag('Name');
+    cancelDrag();
+
+    expect(allSizes()).toEqual(before);
+  });
+
+  it('keeps a saved width and the declared sizes of columns the app does not save', () => {
+    render(<CancelTable initialWidths={{name: 220}} />);
+    const before = allSizes();
+    expect(before[0]).toEqual(['220px', '220px', '220px']);
+
+    startDrag('Email');
+    cancelDrag();
+
+    expect(allSizes()).toEqual(before);
+  });
+
+  it('keeps the widths an earlier resize left on columns the app does not save', () => {
+    render(<CancelTable initialWidths={{name: 220}} />);
+    act(() => {
+      fireEvent.keyDown(within(cancelHeader('Email')).getByRole('separator'), {
+        key: 'ArrowRight',
+      });
+    });
+    const before = allSizes();
+
+    startDrag('Email');
+    cancelDrag();
+
+    expect(allSizes()).toEqual(before);
+  });
+
+  it('keeps a width React wrote during the drag', () => {
+    render(<CancelTable initialWidths={{name: 220}} />);
+    const before = allSizes();
+
+    startDrag('Name');
+    act(() => {
+      setSavedWidths({name: 300});
+    });
+    cancelDrag();
+
+    expect(allSizes()[0]).toEqual(['300px', '300px', '300px']);
+    expect(allSizes().slice(1)).toEqual(before.slice(1));
+  });
+
+  it('keeps a width React wrote during the drag at the pixels the drag held', () => {
+    render(<CancelTable initialWidths={{name: 220}} />);
+
+    startDrag('Name');
+    const held = cancelHeader('Name').style.width.replace(
+      /^calc\((.*)\)$/,
+      '$1',
+    );
+    act(() => {
+      setSavedWidths({name: Number.parseFloat(held)});
+    });
+    cancelDrag();
+
+    expect(allSizes()[0]).toEqual([held, held, held]);
+  });
+});
+
+describe('a released drag', () => {
+  it('leaves the drag pixels as plain pixel sizes', () => {
+    render(<CancelTable />);
+    startDrag('Name');
+    act(() => {
+      window.dispatchEvent(
+        new PointerEvent('pointerup', {clientX: 260, pointerId: 1}),
+      );
+    });
+
+    for (const sizes of allSizes().slice(0, 4)) {
+      for (const size of sizes) {
+        expect(size).toMatch(/^\d+(\.\d+)?px$/);
+      }
+    }
+  });
+});

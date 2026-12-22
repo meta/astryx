@@ -27,9 +27,9 @@ export const doc = {
   ],
   examples: [
     {label: 'List available and added themes', cli: 'astryx theme list'},
-    {label: 'Import a theme into the app', cli: 'astryx theme add ocean'},
-    {label: 'Choose the default', cli: 'astryx theme use ocean'},
-    {label: 'Fork source to customize', cli: 'astryx theme eject ocean'},
+    {label: 'Import a theme into the app', cli: 'astryx theme add stone'},
+    {label: 'Choose the default', cli: 'astryx theme use stone'},
+    {label: 'Fork source to customize', cli: 'astryx theme eject stone'},
     {
       label: 'Generate a palette candidate',
       cli: 'astryx theme palette generate palette.config.json',

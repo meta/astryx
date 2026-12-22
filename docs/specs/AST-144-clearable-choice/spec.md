@@ -3,12 +3,12 @@ schema_version: 4
 template_version: 2
 kind: system-spec
 id: spec:AST-144
-authority: draft
+authority: current
 archive_reason: null
 superseded_by: null
-approved_by: null
-approved_at: null
-phase: proposed
+approved_by: cixzhang
+approved_at: 2026-12-06
+phase: accepted
 owners: [cixzhang]
 affects_architecture: []
 affects_families: [family:action-groups, family:buttons, family:input-fields]
@@ -206,10 +206,10 @@ clicks.
 
 ## Current-state impact
 
-- `component:RadioList`, `component:SegmentedControl` and SelectableCardGroup
-  never clear a single choice. RadioList and SegmentedControl gain
-  `isClearable`, and SelectableCardGroup's `type` gains `'singleClearable'`
-  (FR1–FR4; `component:SelectableCardGroup` FR3 records it).
+- `component:SegmentedControl` never clears a single choice; it gains
+  `isClearable` (FR1–FR4). `component:RadioList` FR10 records RadioList's
+  `isClearable`. SelectableCardGroup's `type` includes `'singleClearable'`
+  (`component:SelectableCardGroup` FR3).
   `component:SegmentedControlItem` FR2 records that a segment's click from a
   pointer or Space clears in a clearable control, and Enter or a drag that
   lifts on the selected segment (`component:SegmentedControl` FR13) does not.
@@ -217,6 +217,11 @@ clicks.
   picked makes the next Tab stop on the next member (a radio `name` rewrite
   breaks the browser's same-group skip); the group should manage `tabIndex`
   while nothing is checked.
+- FR3 gap: in Chromium, a pointer clear on a RadioList option's row outside its
+  radio and any control in it leaves focus on nothing, and the next Tab or
+  Shift+Tab starts from that point in the row, so it can enter the group on
+  the last or the first radio, not where `component:RadioList` FR4 places the
+  stop (`component:RadioList` records the same gap under FR10).
 - `component:SelectableCard` and `component:RadioListItem` gain `labelField`
   (FR7–FR12); SelectableCard gains a Label field part for it, and
   `component:RadioList` FR4 and `component:RadioListItem` FR3 and FR4 name a

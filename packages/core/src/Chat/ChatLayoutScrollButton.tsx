@@ -153,7 +153,7 @@ export function ChatLayoutScrollButton({
     // what a reader sees, so it carries the painted surface AND the public
     // theming target. Keeping the target on the outer element would satisfy
     // every automated check while leaving a theme styling an invisible
-    // full-width row (architecture:component-theming-surface INV4).
+    // full-width row.
     <div
       ref={ref}
       {...mergeProps(stylex.props(styles.wrapper, xstyle), className, style)}

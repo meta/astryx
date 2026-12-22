@@ -10,16 +10,20 @@ const {
   classifyReviewSignalPaths,
   composeReviewGate,
   hasWritePermission,
+  isReactNativeLabPath,
   normalizeReviewApp,
   readCodeGate,
   readHeadPushedAt,
   readSpecGate,
   resolveReviewApprovals,
+  touchesReactNativeLab,
   TRAINER_WAITING_TEXT,
   needsTrainerPass,
   ownerRemovedLabelAtHead,
   trainerPassed,
   OWNER_CLEARED_TEXT,
+  reviewAppRequestsToDismiss,
+  rejectedDescription,
 } = require('./review-signal-decision.cjs');
 
 const head1 = '1111111111111111111111111111111111111111';
@@ -109,6 +113,7 @@ describe('reviews GitHub re-binds to a new head', () => {
         codeApproved: false,
         codeApprovedBy: null,
         codeWithdrawn: false,
+        codeRejectedBy: null,
         designApproved: false,
       });
     }
@@ -206,6 +211,7 @@ describe('review-signal exact-head approvals', () => {
       codeApproved: false,
       codeApprovedBy: null,
       codeWithdrawn: false,
+      codeRejectedBy: null,
       designApproved: false,
     });
   });
@@ -223,6 +229,7 @@ describe('review-signal exact-head approvals', () => {
       codeApproved: false,
       codeApprovedBy: null,
       codeWithdrawn: false,
+      codeRejectedBy: null,
       designApproved: false,
     });
   });
@@ -244,6 +251,7 @@ describe('review-signal exact-head approvals', () => {
       codeApproved: true,
       codeApprovedBy: 'owner',
       codeWithdrawn: false,
+      codeRejectedBy: null,
       designApproved: true,
     });
 
@@ -264,6 +272,7 @@ describe('review-signal exact-head approvals', () => {
       codeApproved: false,
       codeApprovedBy: null,
       codeWithdrawn: true,
+      codeRejectedBy: '@engineer',
       designApproved: false,
     });
   });
@@ -285,6 +294,7 @@ describe('review-signal exact-head approvals', () => {
       codeApproved: true,
       codeApprovedBy: 'owner',
       codeWithdrawn: false,
+      codeRejectedBy: null,
       designApproved: false,
     });
   });
@@ -358,6 +368,7 @@ describe('review-app approval for write-access authors', () => {
       codeApproved: true,
       codeApprovedBy: 'review-app',
       codeWithdrawn: false,
+      codeRejectedBy: null,
       designApproved: false,
     });
   });
@@ -370,6 +381,7 @@ describe('review-app approval for write-access authors', () => {
         codeApproved: false,
         codeApprovedBy: null,
         codeWithdrawn: true,
+        codeRejectedBy: state === 'CHANGES_REQUESTED' ? 'the review app' : null,
         designApproved: false,
       });
     }
@@ -395,6 +407,7 @@ describe('review-app approval for write-access authors', () => {
         codeApproved: false,
         codeApprovedBy: null,
         codeWithdrawn: false,
+        codeRejectedBy: null,
         designApproved: false,
       },
     );
@@ -410,6 +423,7 @@ describe('review-app approval for write-access authors', () => {
       codeApproved: false,
       codeApprovedBy: null,
       codeWithdrawn: false,
+      codeRejectedBy: null,
       designApproved: false,
     });
   });
@@ -424,8 +438,24 @@ describe('review-app approval for write-access authors', () => {
       codeApproved: false,
       codeApprovedBy: null,
       codeWithdrawn: true,
+      codeRejectedBy: '@engineer',
       designApproved: false,
     });
+  });
+
+  it("clears with an engineering owner's exact-head approval over the app's request for changes", () => {
+    for (const reviews of [
+      [appReview(head2, 'CHANGES_REQUESTED'), approval('engineer', head2)],
+      [approval('engineer', head2), appReview(head2, 'CHANGES_REQUESTED')],
+    ]) {
+      expect(resolveWithApp(reviews)).toEqual({
+        codeApproved: true,
+        codeApprovedBy: 'owner',
+        codeWithdrawn: false,
+        codeRejectedBy: null,
+        designApproved: false,
+      });
+    }
   });
 
   it('ignores the app when REVIEW_APP is unset or malformed', () => {
@@ -463,6 +493,77 @@ describe('review-app approval for write-access authors', () => {
     expect(normalizeReviewApp(' Review-App[bot] ')).toBe('review-app[bot]');
     expect(normalizeReviewApp('review-app')).toBe('');
     expect(normalizeReviewApp(undefined)).toBe('');
+  });
+});
+
+describe('React Native lab: only an engineering owner clears a change', () => {
+  it("names React Native lab's two folders and nothing else", () => {
+    for (const filePath of [
+      'packages/react-native/package.json',
+      'packages/react-native/src/Button/Button.tsx',
+      'packages/react-native-expo/app.plugin.js',
+    ]) {
+      expect(isReactNativeLabPath(filePath)).toBe(true);
+    }
+    for (const filePath of [
+      'packages/react-native-maps/package.json',
+      'packages/native/package.json',
+      'packages/lab/src/Button/Button.tsx',
+      'apps/react-native/App.tsx',
+      'docs/specs/AST-112-react-native-foundation/spec.md',
+    ]) {
+      expect(isReactNativeLabPath(filePath)).toBe(false);
+    }
+  });
+
+  it('reads a mixed-path pull request as a change in React Native lab', () => {
+    expect(
+      touchesReactNativeLab([
+        'packages/core/src/Button/Button.tsx',
+        'packages/react-native/src/Button/Button.tsx',
+      ]),
+    ).toBe(true);
+    expect(touchesReactNativeLab(['README.md', undefined])).toBe(false);
+    expect(touchesReactNativeLab([])).toBe(false);
+  });
+
+  it('reads both sides of a rename out of React Native lab', () => {
+    const {paths} = classifyReviewSignalPaths([
+      {
+        filename: 'packages/core/src/Toast/Toast.tsx',
+        previous_filename: 'packages/react-native/src/Toast/Toast.tsx',
+        status: 'renamed',
+      },
+    ]);
+    expect(touchesReactNativeLab(paths)).toBe(true);
+  });
+
+  it("gives the review app's approval no effect", () => {
+    expect(
+      resolveWithApp([appReview(head2)], {engineeringOwnerOnly: true}),
+    ).toEqual({
+      codeApproved: false,
+      codeApprovedBy: null,
+      codeWithdrawn: false,
+      codeRejectedBy: null,
+      designApproved: false,
+    });
+  });
+
+  it("gives the review app's request for changes no effect either", () => {
+    expect(
+      resolveWithApp([appReview(head2, 'CHANGES_REQUESTED')], {
+        engineeringOwnerOnly: true,
+      }).codeWithdrawn,
+    ).toBe(false);
+  });
+
+  it("clears with an engineering owner's exact-head approval", () => {
+    expect(
+      resolveWithApp([appReview(head2), approval('engineer', head2)], {
+        engineeringOwnerOnly: true,
+      }),
+    ).toMatchObject({codeApproved: true, codeApprovedBy: 'owner'});
   });
 });
 
@@ -615,6 +716,92 @@ describe("a trainer pass for the review app's own pull requests", () => {
   });
 });
 
+describe("reviewAppRequestsToDismiss: an engineering owner's exact-head approval outranks the review app", () => {
+  const withId = (id, review) => ({id, ...review});
+  const dismiss = (reviews, options = {}) =>
+    reviewAppRequestsToDismiss({
+      reviews,
+      headSha: head2,
+      headPushedAt: PUSHED,
+      engOwners: ['engineer', 'engineer-b'],
+      author: 'author',
+      reviewApp: APP,
+      ...options,
+    });
+  const LATER = '2026-11-20T12:00:00Z';
+
+  it("names the app's requests for changes once an engineering owner approves the exact head", () => {
+    expect(
+      dismiss([
+        withId(1, appReview(head1, 'CHANGES_REQUESTED', BEFORE)),
+        withId(2, appReview(head2, 'CHANGES_REQUESTED')),
+        withId(3, approval('engineer', head2, 'APPROVED', LATER)),
+      ]),
+    ).toEqual([1, 2]);
+  });
+
+  it("does not act on the author's own approval", () => {
+    expect(
+      dismiss(
+        [
+          withId(1, appReview(head2, 'CHANGES_REQUESTED')),
+          withId(2, approval('engineer', head2, 'APPROVED', LATER)),
+        ],
+        {author: 'engineer'},
+      ),
+    ).toEqual([]);
+  });
+
+  it('does not act on an approval of an older head, or one re-bound to this head', () => {
+    expect(
+      dismiss([
+        withId(1, appReview(head2, 'CHANGES_REQUESTED')),
+        withId(2, approval('engineer', head1, 'APPROVED', LATER)),
+      ]),
+    ).toEqual([]);
+    expect(
+      dismiss([
+        withId(1, appReview(head1, 'CHANGES_REQUESTED', BEFORE)),
+        withId(2, approval('engineer', head2, 'APPROVED', BEFORE)),
+      ]),
+    ).toEqual([]);
+  });
+
+  it("holds while an engineering owner's request for changes is newer than the approval", () => {
+    for (const login of ['engineer', 'engineer-b']) {
+      expect(
+        dismiss([
+          withId(1, appReview(head2, 'CHANGES_REQUESTED')),
+          withId(2, approval('engineer', head2, 'APPROVED', AFTER)),
+          withId(3, approval(login, head2, 'CHANGES_REQUESTED', LATER)),
+        ]),
+      ).toEqual([]);
+    }
+  });
+
+  it("never names a person's request for changes, or the app's request made after the approval", () => {
+    expect(
+      dismiss([
+        withId(1, approval('someone', head2, 'CHANGES_REQUESTED')),
+        withId(2, approval('engineer', head2, 'APPROVED', LATER)),
+        withId(
+          3,
+          appReview(head2, 'CHANGES_REQUESTED', '2026-11-20T13:00:00Z'),
+        ),
+      ]),
+    ).toEqual([]);
+  });
+
+  it('names nothing without a configured review app or a readable push time', () => {
+    const reviews = [
+      withId(1, appReview(head2, 'CHANGES_REQUESTED')),
+      withId(2, approval('engineer', head2, 'APPROVED', LATER)),
+    ];
+    expect(dismiss(reviews, {reviewApp: ''})).toEqual([]);
+    expect(dismiss(reviews, {headPushedAt: null})).toEqual([]);
+  });
+});
+
 describe('ownerRemovedLabelAtHead', () => {
   const LABEL = 'needs:design-review';
   const owners = ['engineer', 'designer'];
@@ -761,5 +948,82 @@ describe('ownerRemovedLabelAtHead', () => {
         [arrived(20)],
       ),
     ).toEqual({removedAtHead: false, by: null});
+  });
+});
+
+// A review gate stays pending until a review decides it: an approval passes
+// it, a request for changes fails it, and a new push waits again
+// (spec:AST-030 FR15).
+describe('a request for changes fails the review gate', () => {
+  it('names the engineering owner whose exact-head request for changes rejects the head', () => {
+    expect(
+      resolveReviewApprovals({
+        reviews: [approval('engineer', head2, 'CHANGES_REQUESTED')],
+        headSha: head2,
+        headPushedAt: PUSHED,
+        engOwners: ['engineer'],
+        designOwners: [],
+      }).codeRejectedBy,
+    ).toBe('@engineer');
+  });
+
+  it('names nothing for a request for changes at an earlier head, so a new push waits', () => {
+    expect(
+      resolveReviewApprovals({
+        reviews: [approval('engineer', head1, 'CHANGES_REQUESTED')],
+        headSha: head2,
+        headPushedAt: PUSHED,
+        engOwners: ['engineer'],
+        designOwners: [],
+      }).codeRejectedBy,
+    ).toBeNull();
+  });
+
+  it('names nothing for a dismissal, which only withdraws an approval', () => {
+    const result = resolveReviewApprovals({
+      reviews: [
+        approval('engineer', head2, 'CHANGES_REQUESTED'),
+        approval('engineer', head2, 'DISMISSED'),
+      ],
+      headSha: head2,
+      headPushedAt: PUSHED,
+      engOwners: ['engineer'],
+      designOwners: [],
+    });
+    expect(result.codeWithdrawn).toBe(true);
+    expect(result.codeRejectedBy).toBeNull();
+  });
+
+  it('fails the gate while rejected, and waits otherwise', () => {
+    const description = rejectedDescription('@engineer');
+    expect(
+      composeReviewGate({
+        codeGated: true,
+        codeDescription: description,
+        codeRejected: true,
+        spec: {satisfied: false, known: true},
+      }),
+    ).toEqual({state: 'failure', description});
+    expect(
+      composeReviewGate({
+        codeGated: true,
+        codeDescription: 'Waiting on code review: core runtime change',
+        spec: null,
+      }).state,
+    ).toBe('pending');
+  });
+
+  it('reads a failed gate back as gated and rejected', () => {
+    const description = rejectedDescription('the review app');
+    expect(
+      readCodeGate([
+        {
+          context: 'review-required',
+          creator: {login: 'github-actions[bot]'},
+          state: 'failure',
+          description,
+        },
+      ]),
+    ).toEqual({gated: true, rejected: true, description});
   });
 });
