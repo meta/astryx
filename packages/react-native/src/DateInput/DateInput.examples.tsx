@@ -60,7 +60,7 @@ export const examples = defineExamples<DateInputProps>({
     },
     {
       kind: 'missing',
-      text: 'On touch the Astryx field is one press target (the calendar glyph and the date, role button) that opens the calendar from a tap anywhere on it, with no virtual keyboard; a date is typed once a mouse or trackpad is used on the field (core types on every pointer). Typed dates read the locale’s numeric order, month names in the locale or English, and ISO; other spellings revert on blur. An entry outside min/max reverts instead of showing a message.',
+      text: 'On touch the Astryx field is one press target (the calendar glyph and the date, role button) that opens the calendar from a tap anywhere on it, with no virtual keyboard; a date is typed once a mouse or trackpad is used on the field (core’s field takes typed text where it opens the popover, on every pointer, and none where it opens the bottom sheet). Typed dates read the locale’s numeric order, month names in the locale or English, and ISO; other spellings revert on blur. An entry outside min/max reverts instead of showing a message.',
     },
     {
       kind: 'platform',

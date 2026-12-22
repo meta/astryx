@@ -9,7 +9,7 @@
  *   value, the expanded state, the same day and month adjust actions) and the clear button. A tap anywhere on the box
  *   (the words, the glyph or the blank part) opens the calendar once, in a BottomSheet or (`surface="popover"`) in a
  *   Popover anchored to the whole box; no TextInput, so no virtual keyboard. Enter or Space on a hardware keyboard and a
- *   screen reader's activation open it the same way.
+ *   screen reader's activation open it the same way. Clear returns focus to the field.
  *   With a mouse or trackpad (`pointer="fine"`, seen on the field): the typed field, as core draws it: a leading calendar
  *   toggle (a bare glyph with a hit slop) and an RN TextInput (type a date); the toggle opens the calendar in a
  *   BottomSheet, or in a Popover anchored to it; the text field is also an adjustable element (swipe up/down: a day;
@@ -53,7 +53,11 @@ import {FieldGlyphButton} from '../../Field/internal/FieldGlyphButton';
 import {useEditableTextName} from '../../Field/internal/textFieldName';
 import type {FieldStatusValue} from '../../Field/internal/fieldA11y';
 import {useStrings} from '../../i18n/strings';
-import {composeLabel, useAccessibilityFocusReturn} from '../../internal/a11y';
+import {
+  composeLabel,
+  setAccessibilityFocus,
+  useAccessibilityFocusReturn,
+} from '../../internal/a11y';
 import type {BaseTargetProps} from '../../internal/base';
 import {useFormInteraction} from '../../internal/interaction';
 import {Popover} from '../../Popover/Popover';
@@ -322,6 +326,8 @@ export function DateSegment(props: DateSegmentProps): React.JSX.Element {
         onClear={() => {
           form.markInteracted();
           commit('');
+          // The clear button leaves with the value: focus goes back to the field, as the typed field's input takes it.
+          setTimeout(() => setAccessibilityFocus(toggle.current), 0);
         }}
         accessibilityLabel={accessibilityLabel}
         accessibilityHint={accessibilityHint}

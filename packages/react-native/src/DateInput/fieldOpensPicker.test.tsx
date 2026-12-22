@@ -174,7 +174,7 @@ describe('DateInput on touch: the field opens the picker', () => {
     expect(onChange).toHaveBeenLastCalledWith('2026-04-10');
   });
 
-  it('hasClear: the clear button reports an empty value and opens nothing', () => {
+  it('hasClear: the clear button reports an empty value, opens nothing and returns focus to the field', () => {
     const onChange = jest.fn();
     const tree = renderWithTheme(
       <DateInput
@@ -193,6 +193,10 @@ describe('DateInput on touch: the field opens the picker', () => {
     settle();
     expect(onChange).toHaveBeenCalledWith('');
     expect(dayButtons(tree.root)).toHaveLength(0);
+    const focused = fakeAccessibilityInfo.focused as Array<{
+      props?: {testID?: string};
+    }>;
+    expect(focused[focused.length - 1]?.props?.testID).toBe('d');
   });
 
   it('the first mouse or trackpad press turns the field into the typed one and focuses its input', () => {

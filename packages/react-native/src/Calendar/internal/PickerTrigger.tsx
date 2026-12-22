@@ -105,7 +105,6 @@ export function PickerTrigger(props: PickerTriggerProps): React.JSX.Element {
     },
     [reportRef],
   );
-  // The base target's id and hidden state (its style joins the trigger's; its inspector ref joins setRef below).
   const target = {
     ...(targetProps?.testID !== undefined
       ? {testID: targetProps.testID}
