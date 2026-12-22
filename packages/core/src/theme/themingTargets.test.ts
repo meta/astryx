@@ -9,7 +9,9 @@
  *   files, and the Lab promotion-candidate manifest.
  * @output Vitest failures naming each undocumented class / visual prop, and
  *   each painted prop axis that no `themeProps()` call passes, on the stable
- *   Core surface or a capability-participating Lab component.
+ *   Core surface or a capability-participating Lab component; and each target
+ *   stacked on another component's target that is not its own anatomy part
+ *   (INV5), against stackedTargets.test.baseline.json.
  * @position Sibling of derivedVarRegistry.test.ts, which already validates the
  *   OTHER fields of the same `theming` block (`vars`, `derived`). `targets` was
  *   the one field with no machine check, so it drifted — twice (#3652, #3680).
@@ -1061,6 +1063,507 @@ describe('every painted prop axis reaches themeProps()', () => {
       stale,
       'These exceptions no longer match an unreflected painted axis. ' +
         'Remove them.',
+    ).toEqual([]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// INV5: a target stacked on another component's target is an anatomy part
+// ---------------------------------------------------------------------------
+
+/**
+ * A `themeProps('<target>')` spread on a JSX element whose tag is an Astryx
+ * component that renders a target of its own: the element then carries both.
+ */
+interface StackedSite {
+  target: string;
+  /** The target the tag's component renders on the same element. */
+  composes: string;
+  tag: string;
+  /** Repository-relative `path:line`. */
+  where: string;
+}
+
+/** `ToggleButton` → `toggle-button`, the name a component's own target takes. */
+function kebabCase(name: string): string {
+  return name
+    .replace(/([a-z0-9])([A-Z])/g, '$1-$2')
+    .replace(/([A-Z])([A-Z][a-z])/g, '$1-$2')
+    .toLowerCase();
+}
+
+function themePropsNames(node: ts.Node, out: string[]): void {
+  if (
+    ts.isCallExpression(node) &&
+    ts.isIdentifier(node.expression) &&
+    node.expression.text === 'themeProps' &&
+    node.arguments[0] != null &&
+    ts.isStringLiteralLike(node.arguments[0])
+  ) {
+    out.push(node.arguments[0].text);
+  }
+  ts.forEachChild(node, child => themePropsNames(child, out));
+}
+
+interface ParsedSource {
+  where: (node: ts.Node) => string;
+  sourceFile: ts.SourceFile;
+  /** Names imported from another module, which a local declaration cannot shadow. */
+  imported: Set<string>;
+}
+
+function parseSource(sourceText: string, fileName: string): ParsedSource {
+  const sourceFile = ts.createSourceFile(
+    fileName,
+    sourceText,
+    ts.ScriptTarget.Latest,
+    true,
+    fileName.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+  );
+  const imported = new Set<string>();
+  for (const statement of sourceFile.statements) {
+    const clause = ts.isImportDeclaration(statement)
+      ? statement.importClause
+      : undefined;
+    if (clause?.name != null) {
+      imported.add(clause.name.text);
+    }
+    if (
+      clause?.namedBindings != null &&
+      ts.isNamedImports(clause.namedBindings)
+    ) {
+      for (const element of clause.namedBindings.elements) {
+        imported.add(element.name.text);
+      }
+    }
+  }
+  return {
+    sourceFile,
+    imported,
+    where: node =>
+      `${fileName}:${sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1}`,
+  };
+}
+
+/**
+ * For each function component that returns one JSX element directly
+ * (`return <Button {...props} isIconOnly />`), the tag it returns. A tag with
+ * no target of its own composes the target of the element it returns.
+ */
+function returnedTags(parsed: ParsedSource, out: Map<string, string>): void {
+  const visit = (node: ts.Node): void => {
+    if (
+      ts.isFunctionDeclaration(node) &&
+      node.name != null &&
+      node.body != null
+    ) {
+      const name = node.name.text;
+      for (const statement of node.body.statements) {
+        if (ts.isReturnStatement(statement) && statement.expression != null) {
+          let expression: ts.Expression = statement.expression;
+          while (ts.isParenthesizedExpression(expression)) {
+            expression = expression.expression;
+          }
+          if (
+            ts.isJsxSelfClosingElement(expression) ||
+            ts.isJsxElement(expression)
+          ) {
+            const opening = ts.isJsxElement(expression)
+              ? expression.openingElement
+              : expression;
+            out.set(name, opening.tagName.getText(parsed.sourceFile));
+          }
+        }
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(parsed.sourceFile);
+}
+
+/**
+ * Every stacked site in the given sources. `rootTarget(tag)` answers the
+ * target a component tag renders on its own root, or null.
+ */
+function findStackedSites(
+  sources: ReadonlyArray<{text: string; fileName: string}>,
+): StackedSite[] {
+  const parsed = sources.map(({text, fileName}) => parseSource(text, fileName));
+  const targets = new Set<string>();
+  const returns = new Map<string, string>();
+  for (const source of parsed) {
+    const names: string[] = [];
+    themePropsNames(source.sourceFile, names);
+    names.forEach(name => targets.add(name));
+    returnedTags(source, returns);
+  }
+  const rootTarget = (tag: string, depth = 0): string | null => {
+    if (targets.has(kebabCase(tag))) {
+      return kebabCase(tag);
+    }
+    const next = returns.get(tag);
+    return next != null && depth < 4 && /^[A-Z]/.test(next)
+      ? rootTarget(next, depth + 1)
+      : null;
+  };
+
+  const sites: StackedSite[] = [];
+  for (const source of parsed) {
+    const visit = (node: ts.Node): void => {
+      if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
+        const tag = node.tagName.getText(source.sourceFile);
+        const composes =
+          /^[A-Z]/.test(tag) && source.imported.has(tag)
+            ? rootTarget(tag)
+            : null;
+        if (composes != null) {
+          for (const attribute of node.attributes.properties) {
+            if (!ts.isJsxSpreadAttribute(attribute)) {
+              continue;
+            }
+            const names: string[] = [];
+            themePropsNames(attribute.expression, names);
+            for (const target of names) {
+              if (target !== composes) {
+                sites.push({target, composes, tag, where: source.where(node)});
+              }
+            }
+          }
+        }
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(source.sourceFile);
+  }
+  return sites;
+}
+
+/**
+ * How far a stacked target is from INV5, worst first: no anatomy entry maps
+ * it; its record's Theming anatomy prose does not name the composed target;
+ * or, for a target that is not its component's own root, no sentence of that
+ * prose names both targets, which is where the record states the visual
+ * contract it adds.
+ */
+const INV5_GAPS = ['no-entry', 'no-composed-name', 'no-contract'] as const;
+type Inv5Gap = (typeof INV5_GAPS)[number];
+
+interface AnatomyRecord {
+  component: string;
+  file: string;
+  /** Part name → its target, for each entry that declares one. */
+  targets: Map<string, string>;
+  /** The Theming anatomy section without its JSON map. */
+  prose: string;
+}
+
+const {parseAnatomyThemingBlock} =
+  require('../../../../scripts/check-knowledge.mjs') as {
+    parseAnatomyThemingBlock: (
+      content: string,
+      filePath: string,
+    ) => {
+      mapping: Record<string, {target?: string}> | null;
+      problems: string[];
+    };
+  };
+
+function readAnatomyRecord(
+  content: string,
+  file: string,
+  component: string,
+): AnatomyRecord | null {
+  const {mapping} = parseAnatomyThemingBlock(content, file);
+  if (mapping == null) {
+    return null;
+  }
+  const start = content.indexOf('### Theming anatomy');
+  const rest = content.slice(start + '### Theming anatomy'.length);
+  const end = rest.search(/^#{2,3} /m);
+  const section = end < 0 ? rest : rest.slice(0, end);
+  const targets = new Map<string, string>();
+  for (const [part, entry] of Object.entries(mapping)) {
+    if (typeof entry?.target === 'string') {
+      targets.set(part, entry.target);
+    }
+  }
+  return {
+    component,
+    file,
+    targets,
+    prose: section.replace(
+      /<!--\s*anatomy-theming:v1\s*-->\s*```json[\s\S]*?```/,
+      '',
+    ),
+  };
+}
+
+/** The gap a stacked target has against INV5, or null when it holds. */
+function inv5Gap(
+  site: Pick<StackedSite, 'target' | 'composes'>,
+  records: ReadonlyArray<AnatomyRecord>,
+): Inv5Gap | null {
+  const owners = records.filter(record =>
+    [...record.targets.values()].includes(site.target),
+  );
+  if (owners.length === 0) {
+    return 'no-entry';
+  }
+  const composed = `\`${site.composes}\``;
+  const own = `\`${site.target}\``;
+  let best: Inv5Gap | null = 'no-composed-name';
+  for (const record of owners) {
+    if (!record.prose.includes(composed)) {
+      continue;
+    }
+    if (kebabCase(record.component) === site.target) {
+      return null;
+    }
+    const sentences = record.prose.split(/(?<=[.:;])\s+/);
+    if (sentences.some(s => s.includes(own) && s.includes(composed))) {
+      return null;
+    }
+    best = 'no-contract';
+  }
+  return best;
+}
+
+function inv5Message(
+  site: StackedSite,
+  gap: Inv5Gap,
+  records: ReadonlyArray<AnatomyRecord>,
+): string {
+  const owner = records.find(record =>
+    [...record.targets.values()].includes(site.target),
+  );
+  const reason =
+    gap === 'no-entry'
+      ? 'no component record maps this element to an anatomy part with this target'
+      : gap === 'no-composed-name'
+        ? `component:${owner?.component} maps it, but its Theming anatomy prose does not name \`${site.composes}\``
+        : `component:${owner?.component} names \`${site.composes}\`, but no sentence states the visual contract \`${site.target}\` adds there`;
+  const ancestor = kebabCase(
+    basename(site.where.split(':')[0]).replace(/\.tsx?$/, ''),
+  );
+  return [
+    `INV5: \`${site.target}\` (${site.where}) lands on <${site.tag}>, which already carries \`${site.composes}\`.`,
+    `${reason}.`,
+    'A name only for theme selection is not a target. Select it with existing targets:',
+    `  .astryx-${ancestor} .astryx-${site.composes}`,
+  ].join('\n');
+}
+
+/** Each stacked row by `<target> on <composed target>`. */
+function stackedKey(site: Pick<StackedSite, 'target' | 'composes'>): string {
+  return `${site.target} on ${site.composes}`;
+}
+
+describe('findStackedSites', () => {
+  it('finds a target spread on an imported component that renders its own', () => {
+    const sites = findStackedSites([
+      {
+        fileName: 'Button.tsx',
+        text: `export function Button() { return <button {...themeProps('button')} />; }`,
+      },
+      {
+        fileName: 'ToggleButton.tsx',
+        text: `import {Button} from '../Button';\nexport function ToggleButton() {\n  return <Button {...mergeProps(themeProps('toggle-button', {isSelected}), rest)} />;\n}`,
+      },
+    ]);
+    expect(sites).toEqual([
+      {
+        target: 'toggle-button',
+        composes: 'button',
+        tag: 'Button',
+        where: 'ToggleButton.tsx:3',
+      },
+    ]);
+  });
+
+  it('follows a component that returns another component', () => {
+    const sites = findStackedSites([
+      {
+        fileName: 'Button.tsx',
+        text: `export function Button() { return <button {...themeProps('button')} />; }`,
+      },
+      {
+        fileName: 'IconButton.tsx',
+        text: `import {Button} from '../Button';\nexport function IconButton(props) { return <Button {...props} isIconOnly />; }`,
+      },
+      {
+        fileName: 'Copy.tsx',
+        text: `import {IconButton} from '../IconButton';\nconst x = <IconButton {...themeProps('copy-button')} />;`,
+      },
+    ]);
+    expect(sites.map(stackedKey)).toEqual(['copy-button on button']);
+  });
+
+  it('ignores a local tag and a tag with no target of its own', () => {
+    const sites = findStackedSites([
+      {
+        fileName: 'Item.tsx',
+        text: `export function Item() { const Component = as; return <Component {...themeProps('item')} />; }`,
+      },
+      {
+        fileName: 'Stack.tsx',
+        text: `import {VStack} from '../Layout';\nconst x = <VStack {...themeProps('comments')} />;`,
+      },
+    ]);
+    expect(sites).toEqual([]);
+  });
+});
+
+describe('inv5Gap', () => {
+  const record = (
+    component: string,
+    targets: Record<string, string>,
+    prose: string,
+  ) => ({
+    component,
+    file: `${component}.spec.md`,
+    targets: new Map(Object.entries(targets)),
+    prose,
+  });
+
+  it('reports a stacked target that no record maps', () => {
+    expect(inv5Gap({target: 'made-up-row', composes: 'item'}, [])).toBe(
+      'no-entry',
+    );
+  });
+
+  it('reports a mapped target whose prose does not name the composed target', () => {
+    expect(
+      inv5Gap({target: 'menu-row', composes: 'item'}, [
+        record('Menu', {Row: 'menu-row'}, 'The row paints its own fill.'),
+      ]),
+    ).toBe('no-composed-name');
+  });
+
+  it('passes a component root target once its prose names the composed target', () => {
+    expect(
+      inv5Gap({target: 'toggle-button', composes: 'button'}, [
+        record(
+          'ToggleButton',
+          {Root: 'toggle-button'},
+          'The root sits on Button’s `button`.',
+        ),
+      ]),
+    ).toBeNull();
+  });
+
+  it('needs a contract sentence naming both targets for a part that is not the root', () => {
+    expect(
+      inv5Gap({target: 'menu-row', composes: 'item'}, [
+        record('Menu', {Row: 'menu-row'}, 'Rows sit on `item`.'),
+      ]),
+    ).toBe('no-contract');
+    expect(
+      inv5Gap({target: 'menu-row', composes: 'item'}, [
+        record(
+          'Menu',
+          {Row: 'menu-row'},
+          '`menu-row` sits on `item` and paints a 2px inset radius that `item` does not.',
+        ),
+      ]),
+    ).toBeNull();
+  });
+});
+
+describe('stacked targets need their own anatomy part (INV5)', () => {
+  const REPO_ROOT = join(__dirname, '../../../..');
+  const BASELINE_FILE = join(__dirname, 'stackedTargets.test.baseline.json');
+
+  const sourceFiles = (dir: string): string[] => {
+    const out: string[] = [];
+    for (const rel of sourceDirs(dir)) {
+      for (const name of readdirSync(join(dir, rel))) {
+        if (
+          (name.endsWith('.tsx') || name.endsWith('.ts')) &&
+          !name.includes('.test.') &&
+          !name.includes('.stories.') &&
+          !name.endsWith('.d.ts')
+        ) {
+          out.push(join(dir, rel, name));
+        }
+      }
+    }
+    return out;
+  };
+
+  const sources = [CORE_SRC_DIR, LAB_SRC_DIR, RICHTEXT_SRC_DIR]
+    .flatMap(sourceFiles)
+    .map(file => ({
+      text: readFileSync(file, 'utf-8'),
+      fileName: relative(REPO_ROOT, file),
+    }));
+
+  const recordsDir = join(REPO_ROOT, 'docs/specs/components');
+  const records: AnatomyRecord[] = [];
+  for (const rel of sourceDirs(recordsDir)) {
+    for (const name of readdirSync(join(recordsDir, rel))) {
+      if (name.endsWith('.spec.md')) {
+        const file = join(recordsDir, rel, name);
+        const record = readAnatomyRecord(
+          readFileSync(file, 'utf-8'),
+          relative(REPO_ROOT, file),
+          name.replace(/\.spec\.md$/, ''),
+        );
+        if (record != null) {
+          records.push(record);
+        }
+      }
+    }
+  }
+
+  const baseline = JSON.parse(readFileSync(BASELINE_FILE, 'utf-8')) as {
+    rows: Record<string, Inv5Gap>;
+  };
+
+  const current = new Map<string, {site: StackedSite; gap: Inv5Gap}>();
+  for (const site of findStackedSites(sources)) {
+    const gap = inv5Gap(site, records);
+    if (gap != null && !current.has(stackedKey(site))) {
+      current.set(stackedKey(site), {site, gap});
+    }
+  }
+
+  it('finds the stacked targets it guards', () => {
+    expect(current.size).toBeGreaterThan(0);
+  });
+
+  it('fails a new stacked target that is not its own anatomy part', () => {
+    const messages = [...current]
+      .filter(([key]) => !(key in baseline.rows))
+      .map(([, {site, gap}]) => inv5Message(site, gap, records));
+    expect(messages, messages.join('\n\n')).toEqual([]);
+  });
+
+  it('fails a baseline row whose gap gets worse', () => {
+    const worse = [...current]
+      .filter(([key, {gap}]) => {
+        const recorded = baseline.rows[key];
+        return (
+          recorded != null &&
+          INV5_GAPS.indexOf(gap) < INV5_GAPS.indexOf(recorded)
+        );
+      })
+      .map(([key, {gap}]) => `${key}: was ${baseline.rows[key]}, now ${gap}`);
+    expect(worse).toEqual([]);
+  });
+
+  it('shrinks the baseline as entries land', () => {
+    const stale = Object.entries(baseline.rows)
+      .filter(
+        ([key, recorded]) =>
+          current.get(key)?.gap !== recorded &&
+          (current.get(key) == null ||
+            INV5_GAPS.indexOf(current.get(key)!.gap) >
+              INV5_GAPS.indexOf(recorded)),
+      )
+      .map(([key]) => key);
+    expect(
+      stale,
+      'These rows now meet INV5 or are closer to it. Update or remove them in stackedTargets.test.baseline.json.',
     ).toEqual([]);
   });
 });
