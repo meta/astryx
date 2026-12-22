@@ -1,8 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * The charts' series colors: the theme's categorical data colors in core charts' order (`getChartColors().categorical`:
- * blue, orange, purple, green, pink, cyan, red, teal, brown, indigo), or one named per series.
+ * Native charts keep their own series order so web palette changes do not reorder native series.
  */
 import type {Astryx} from '../../theme/useAstryx';
 

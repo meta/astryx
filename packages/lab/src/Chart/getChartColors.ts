@@ -67,15 +67,15 @@ export type TokenResolver = (name: string) => string;
 
 const CATEGORICAL_TOKENS = [
   '--color-data-categorical-blue',
-  '--color-data-categorical-orange',
-  '--color-data-categorical-purple',
-  '--color-data-categorical-green',
   '--color-data-categorical-pink',
+  '--color-data-categorical-brown',
+  '--color-data-categorical-indigo',
+  '--color-data-categorical-orange',
   '--color-data-categorical-cyan',
   '--color-data-categorical-red',
   '--color-data-categorical-teal',
-  '--color-data-categorical-brown',
-  '--color-data-categorical-indigo',
+  '--color-data-categorical-purple',
+  '--color-data-categorical-green',
 ] as const;
 
 const SEQUENTIAL_HUES: SequentialHue[] = [

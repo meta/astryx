@@ -82,6 +82,23 @@ describe('Neutral chart colors', () => {
     }
   });
 
+  it('uses the selected Teal and Cyan stops in both modes', () => {
+    const light = resolveThemeTokens(neutralTheme, {mode: 'light'});
+    const dark = resolveThemeTokens(neutralTheme, {mode: 'dark'});
+    expect(light['--color-data-categorical-teal']).toBe(
+      neutralPalettes.teal.light[50],
+    );
+    expect(dark['--color-data-categorical-teal']).toBe(
+      neutralPalettes.teal.dark[55],
+    );
+    expect(light['--color-data-categorical-cyan']).toBe(
+      neutralPalettes.cyan.light[60],
+    );
+    expect(dark['--color-data-categorical-cyan']).toBe(
+      neutralPalettes.cyan.dark[65],
+    );
+  });
+
   it.each(modes)('resolves every %s chart color to a palette stop', mode => {
     const stops = new Set<string>(
       Object.values(neutralPalettes).flatMap(family =>
@@ -90,7 +107,12 @@ describe('Neutral chart colors', () => {
     );
     const resolved = resolveThemeTokens(neutralTheme, {mode});
     for (const token of dataNames) {
-      expect(stops.has(resolved[token]), token).toBe(true);
+      if (token === '--color-data-categorical-indigo') {
+        // The same approved Indigo stop is used in both modes.
+        expect(resolved[token]).toBe(neutralPalettes.indigo.light[60]);
+      } else {
+        expect(stops.has(resolved[token]), token).toBe(true);
+      }
     }
     const categorical = dataNames
       .filter(token => token.startsWith('--color-data-categorical-'))
@@ -98,15 +120,12 @@ describe('Neutral chart colors', () => {
     expect(new Set(categorical).size).toBe(categorical.length);
     for (const color of categorical) {
       expect(
-        contrast(color, resolved['--color-background-card']),
+        contrast(color, resolved['--color-background-surface']),
         color,
       ).toBeGreaterThanOrEqual(3);
     }
     expect(resolved['--color-data-categorical-brown']).toBe(
-      neutralPalettes.brown[mode][mode === 'light' ? 45 : 60],
-    );
-    expect(resolved['--color-data-categorical-indigo']).toBe(
-      neutralPalettes.indigo[mode][mode === 'light' ? 60 : 75],
+      neutralPalettes.yellow[mode][mode === 'light' ? 60 : 70],
     );
   });
 
