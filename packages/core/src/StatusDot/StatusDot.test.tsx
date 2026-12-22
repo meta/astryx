@@ -566,6 +566,85 @@ describe('StatusDot tooltip placement', () => {
     ).toBeInTheDocument();
   });
 
+  it('joins the tooltip text to a SideNavItem row name', () => {
+    render(
+      <SideNavItem
+        label="Inbox"
+        href="/inbox"
+        endContent={
+          <StatusDot variant="warning" label="Busy" tooltip="In a meeting" />
+        }
+      />,
+    );
+    expect(
+      screen.getByRole('link', {name: 'Inbox Busy In a meeting'}),
+    ).toBeInTheDocument();
+  });
+
+  it('joins the tooltip text to a SideNavHeading link name', () => {
+    render(
+      <SideNavHeading
+        heading="Acme"
+        headingHref="/"
+        icon={
+          <StatusDot variant="warning" label="Busy" tooltip="In a meeting" />
+        }
+      />,
+    );
+    expect(
+      screen.getByRole('link', {name: 'Busy In a meeting Acme'}),
+    ).toBeInTheDocument();
+  });
+
+  it('joins the tooltip text to a tab name', () => {
+    render(
+      <TabList role="tablist" value="inbox" onChange={() => {}}>
+        <Tab
+          value="inbox"
+          label="Inbox"
+          endContent={
+            <StatusDot variant="warning" label="Busy" tooltip="In a meeting" />
+          }
+        />
+      </TabList>,
+    );
+    expect(
+      screen.getByRole('tab', {name: 'Inbox Busy In a meeting'}),
+    ).toBeInTheDocument();
+  });
+
+  it('joins the tooltip text to a TabMenu item name', async () => {
+    const user = userEvent.setup();
+    render(
+      <TabList value="inbox" onChange={() => {}}>
+        <Tab value="inbox" label="Inbox" />
+        <TabMenu
+          label="More"
+          options={[
+            {
+              value: 'archive',
+              label: 'Archive',
+              icon: (
+                <StatusDot
+                  variant="warning"
+                  label="Busy"
+                  tooltip="In a meeting"
+                />
+              ),
+            },
+          ]}
+        />
+      </TabList>,
+    );
+    await user.click(screen.getByRole('button', {name: 'More'}));
+    expect(
+      screen.getByRole('menuitemradio', {
+        name: 'Busy In a meeting Archive',
+        hidden: true,
+      }),
+    ).toBeInTheDocument();
+  });
+
   it('adds no focus stop inside a Link without href or onClick', () => {
     render(
       <Link>
