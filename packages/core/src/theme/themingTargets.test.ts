@@ -14,11 +14,16 @@
  *   (INV5), against stackedTargets.test.baseline.json. It follows these
  *   shapes within one file: a spread, `className`, a variable's initializer,
  *   a helper declared with `function`, and an imported component (named or
- *   aliased); a component declared with `function` whose top-level return is
- *   one element composes that element's target. Names resolve as TypeScript
- *   scopes them. A target placed through a hook-returned component, a
- *   forwarded prop or a later assignment, and a component written as an
- *   arrow function or returning through a condition, are outside it.
+ *   aliased) whose own target is its kebab-case name (`ToggleButton`,
+ *   `toggle-button`); a component declared with `function` whose top-level
+ *   return is one element of another component composes that component's
+ *   target. A helper is a function declared with `function` and a lowercase
+ *   name. Names resolve as TypeScript scopes them, and a nested JSX element's
+ *   targets stay its own. Outside it: a target placed through a hook-returned
+ *   component, a forwarded prop or a later assignment; a component written as
+ *   an arrow function, returning through a condition or returning a plain
+ *   element; a component whose own target is not its kebab-case name; and a
+ *   capitalised helper.
  * @position Sibling of derivedVarRegistry.test.ts, which already validates the
  *   OTHER fields of the same `theming` block (`vars`, `derived`). `targets` was
  *   the one field with no machine check, so it drifted — twice (#3652, #3680).
@@ -1099,7 +1104,8 @@ function kebabCase(name: string): string {
     .toLowerCase();
 }
 
-function themePropsNames(node: ts.Node, out: string[]): void {
+/** The `themeProps('<name>')` call this node is, if it is one. */
+function themePropsNamesAt(node: ts.Node, out: string[]): void {
   if (
     ts.isCallExpression(node) &&
     ts.isIdentifier(node.expression) &&
@@ -1109,6 +1115,10 @@ function themePropsNames(node: ts.Node, out: string[]): void {
   ) {
     out.push(node.arguments[0].text);
   }
+}
+
+function themePropsNames(node: ts.Node, out: string[]): void {
+  themePropsNamesAt(node, out);
   ts.forEachChild(node, child => themePropsNames(child, out));
 }
 
@@ -1221,9 +1231,9 @@ function importedName(
 
 /**
  * For each component declared with `function` whose body returns one JSX
- * element at its top level (`return <Button {...props} isIconOnly />`), the
- * tag it returns. A tag with no target of its own composes the target of the
- * element it returns.
+ * element of another component at its top level
+ * (`return <Button {...props} isIconOnly />`), the tag it returns. A tag with
+ * no target of its own composes the target of the component it returns.
  */
 function returnedTags(parsed: ParsedSource, out: Map<string, string>): void {
   const visit = (node: ts.Node): void => {
@@ -1257,6 +1267,22 @@ function returnedTags(parsed: ParsedSource, out: Map<string, string>): void {
 }
 
 /**
+ * `themeProps()` names written in a placed expression, not inside a nested
+ * JSX element: that element's targets are its own.
+ */
+function placedThemePropsNames(node: ts.Node, out: string[]): void {
+  if (
+    ts.isJsxElement(node) ||
+    ts.isJsxSelfClosingElement(node) ||
+    ts.isJsxFragment(node)
+  ) {
+    return;
+  }
+  themePropsNamesAt(node, out);
+  ts.forEachChild(node, child => placedThemePropsNames(child, out));
+}
+
+/**
  * The `themeProps()` names an expression reaches: calls written in it, and
  * calls in what the names it uses hold, followed a few steps.
  */
@@ -1266,9 +1292,16 @@ function reachedThemeNames(
   depth = 0,
 ): string[] {
   const names: string[] = [];
-  themePropsNames(expression, names);
+  placedThemePropsNames(expression, names);
   if (depth < 4) {
     const visit = (node: ts.Node): void => {
+      if (
+        ts.isJsxElement(node) ||
+        ts.isJsxSelfClosingElement(node) ||
+        ts.isJsxFragment(node)
+      ) {
+        return;
+      }
       if (ts.isIdentifier(node)) {
         const declaration = declarationOf(node, checker);
         const value = declaration == null ? undefined : valueOf(declaration);
@@ -1623,6 +1656,25 @@ describe('findStackedSites', () => {
       },
     ]);
     expect(sites).toEqual([]);
+  });
+
+  it('keeps a nested element’s target its own', () => {
+    const sites = findStackedSites([
+      BUTTON,
+      {
+        fileName: 'Icon.tsx',
+        text: `export function Icon() { return <svg {...themeProps('icon')} />; }`,
+      },
+      {
+        fileName: 'Nested.tsx',
+        text: [
+          `import {Button} from '../Button';`,
+          `import {Icon} from '../Icon';`,
+          `function A() { const props = {icon: <Icon {...themeProps('made-up-icon')} />}; return <Button {...props} />; }`,
+        ].join('\n'),
+      },
+    ]);
+    expect(sites.map(stackedKey)).toEqual(['made-up-icon on icon']);
   });
 
   it('follows a var out of the block it is written in', () => {
