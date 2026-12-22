@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Android: a key-opened `ContextMenu` keeps the keyboard focus while it is open, and Tab closes it.** With a menu the
+  Menu key or Shift+F10 opened, Up on its first row moved the keyboard focus to the screen under it while the menu
+  stayed open. Up on the first row and Down on the last now move to the other end, as the web menu's arrow keys wrap,
+  held keys included, also after the focus left the menu and came back. Left and Right no longer move the focus out of
+  the open menu (they do not open or close a sub-menu level). Tab and Shift+Tab on a row close the whole menu, a drilled-in
+  sub-menu included, and move the focus on from the control the menu opened from, as on the web: Tab to the control
+  after it, Shift+Tab to the one before it. No app change is needed.
 - **Scroll edge fades follow the offset on the UI thread: `DropdownMenu` rows, the capped `Popover` body and the
   `TopNav` item strip.** Each fade's opacity is derived natively from the scroll offset, so the fades render nothing and
   run no JavaScript while the content scrolls. The fades look as before at rest; near the end (or the start, for the
