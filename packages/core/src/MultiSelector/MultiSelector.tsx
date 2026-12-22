@@ -32,6 +32,7 @@ import React, {
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {isolatedText, withTextDirection} from '../utils/textDirection';
+import {fieldEditorProps} from '../privateAttributes/focusOwner.stylex';
 import {isElement} from '../utils/nodeType';
 import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
 import {useTooltip} from '../Tooltip';
@@ -2923,6 +2924,7 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
         <button
           {...triggerSharedProps}
           ref={triggerButtonRef}
+          {...fieldEditorProps}
           type="button"
           // The read-only trigger stays a combobox even when hasSearch is set:
           // no search input is rendered in that state, and preserving the role

@@ -42,14 +42,15 @@ export const fieldEditorProps = {
 } as const;
 
 const FIELD_EDITOR = '[data-astryx-focus-owner="field-editor"]';
-// Any focus, as `:focus-within` was: a typed editor matches it on a click too.
+// Any focus: a typed editor matches :focus on a click too.
 const EDITOR_FOCUSED = `:has(${FIELD_EDITOR}:focus)`;
 // A field that marks no editor, such as a custom field built on the exported
 // status styles, keeps its focus paint for any focus inside it.
 const UNMARKED_FIELD_FOCUSED = `:focus-within:not(:has(${FIELD_EDITOR}))`;
 const STATUS_HOVER =
   ':hover:not(:focus-within):where(:not(:disabled,[aria-disabled="true"]))';
-const STATUS_FOCUS_RING = `inset 0px 0px 0px 2px ${colorVars['--color-accent-muted']}`;
+const STATUS_FOCUS_RING =
+  `inset 0px 0px 0px 2px ${colorVars['--color-accent-muted']}` as const;
 
 const OWNER_FOCUSED =
   ':has(> [data-astryx-focus-owner]:focus-visible, > [data-astryx-focus-owner="group"] > [data-astryx-focus-owner]:focus-visible)';

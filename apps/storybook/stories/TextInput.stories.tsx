@@ -6,11 +6,10 @@ import * as stylex from '@stylexjs/stylex';
 import {BottomSheet} from '@astryxdesign/core/BottomSheet';
 import {Button} from '@astryxdesign/core/Button';
 import {Card} from '@astryxdesign/core/Card';
-import {DateInput} from '@astryxdesign/core/DateInput';
 import {Heading} from '@astryxdesign/core/Heading';
 import {NumberInput} from '@astryxdesign/core/NumberInput';
 import {Section} from '@astryxdesign/core/Section';
-import {HStack, VStack} from '@astryxdesign/core/Stack';
+import {VStack} from '@astryxdesign/core/Stack';
 import {Text} from '@astryxdesign/core/Text';
 import {TextArea} from '@astryxdesign/core/TextArea';
 import {TextInput} from '@astryxdesign/core/TextInput';
@@ -440,64 +439,6 @@ export const StatusWithoutMessage: Story = {
     placeholder: 'Enter value',
     status: {type: 'error'},
   },
-};
-
-export const DetachedStatusWithoutMessage: Story = {
-  render: () => (
-    <TextInput
-      label="Field"
-      value=""
-      statusVariant="detached"
-      status={{type: 'warning'}}
-    />
-  ),
-};
-
-export const StatusFocusComparison: Story = {
-  tags: ['!autodocs'],
-  render: () => (
-    <VStack gap={4}>
-      {(['error', 'warning', 'success', 'detached', 'tooltip'] as const).map(
-        kind => (
-          <HStack key={kind} align="start" gap={4}>
-            <TextInput label={`Ordinary ${kind}`} value="" width={240} />
-            <TextInput
-              label={`Status ${kind}`}
-              value=""
-              width={240}
-              status={{
-                type:
-                  kind === 'detached' || kind === 'tooltip' ? 'error' : kind,
-                message: 'Check this value',
-              }}
-              statusVariant={
-                kind === 'detached' || kind === 'tooltip' ? kind : 'attached'
-              }
-            />
-          </HStack>
-        ),
-      )}
-      <HStack align="start" gap={4}>
-        <TextArea label="Ordinary notes" value="" rows={2} width={240} />
-        <TextArea
-          label="Status notes"
-          value=""
-          rows={2}
-          width={240}
-          status={{type: 'error'}}
-        />
-      </HStack>
-      <HStack align="start" gap={4}>
-        <DateInput label="Ordinary date" width={240} presentation="popover" />
-        <DateInput
-          label="Status date"
-          width={240}
-          presentation="popover"
-          status={{type: 'error', message: 'Check this value'}}
-        />
-      </HStack>
-    </VStack>
-  ),
 };
 
 export const StatusVariations: Story = {

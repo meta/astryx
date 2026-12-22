@@ -19,11 +19,13 @@ import {
   DateTimeInput,
   type ISODateTimeString,
 } from '@astryxdesign/core/DateTimeInput';
+import {MultiSelector} from '@astryxdesign/core/MultiSelector';
 import {NumberInput} from '@astryxdesign/core/NumberInput';
 import {
   PowerSearch,
   type PowerSearchConfig,
 } from '@astryxdesign/core/PowerSearch';
+import {Selector} from '@astryxdesign/core/Selector';
 import {TextArea} from '@astryxdesign/core/TextArea';
 import {TextInput} from '@astryxdesign/core/TextInput';
 import {TimeInput, type ISOTimeString} from '@astryxdesign/core/TimeInput';
@@ -90,6 +92,36 @@ const STATUS_FIELDS: Record<string, ReactElement> = {
       value={null}
       onChange={noop}
       searchSource={source}
+      hasClear
+      {...statusProps}
+    />
+  ),
+  'Typeahead with value': (
+    <Typeahead
+      label="Fruit"
+      value={{id: 'a', label: 'Apple'}}
+      onChange={noop}
+      searchSource={source}
+      hasClear
+      {...statusProps}
+    />
+  ),
+  Selector: (
+    <Selector
+      label="Size"
+      options={['Small', 'Large']}
+      value="Small"
+      onChange={noop}
+      hasClear
+      {...statusProps}
+    />
+  ),
+  MultiSelector: (
+    <MultiSelector
+      label="Sizes"
+      options={['Small', 'Large']}
+      value={['Small', 'Large']}
+      onChange={noop}
       hasClear
       {...statusProps}
     />
