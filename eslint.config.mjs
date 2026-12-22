@@ -371,8 +371,9 @@ export default defineConfig(
   // share them, keeps latest-value refs through Core's committed-ref hook
   // (architecture:react-component-runtime INV3), gives a heading its own
   // direction through Core's text-direction rule
-  // (architecture:internationalization INV11), and shows a shortened axis
-  // title in full in the truncation tooltip that Core's Text uses.
+  // (architecture:internationalization INV11), shows a shortened axis title
+  // in full in the truncation tooltip that Core's Text uses, and fits an axis
+  // title at whole characters through Core's character splitter.
   {
     files: ['packages/charts/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}'],
     ignores: ['**/dist/**'],
@@ -389,6 +390,7 @@ export default defineConfig(
             '@astryxdesign/core/internal/committed-ref',
             '@astryxdesign/core/internal/text-direction',
             '@astryxdesign/core/internal/line-clamp',
+            '@astryxdesign/core/internal/characters',
           ],
         },
       ],
