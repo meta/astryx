@@ -240,8 +240,7 @@ Out of coverage, each taking its final place at once:
   also starts at the change, so a long task after it can show that content's
   glide partway through. FR3 gap: a main-thread stall after a glide's first
   frame still lets WebKit draw the glide's end next, because no frames are
-  drawn during the stall. The long-table row expansion on WebKit can stall
-  about 11 s after its first frame.
+  drawn during the stall.
 - `architecture:react-component-runtime` INV12 also gains the in-place swap
   (FR8); no component swaps yet.
 - INV12 also produces the edge reveal (FR9). SideNav's rail clip and ride move

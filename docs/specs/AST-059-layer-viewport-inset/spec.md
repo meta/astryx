@@ -29,6 +29,14 @@ review_triggers: [layering, layout, behavior, public-api]
 
 # Layer viewport inset system spec
 
+<!-- path-applicability:v1 -->
+
+```json
+{
+  "paths": ["packages/core/src/DropdownMenu/DropdownMenuSubMenu.tsx"]
+}
+```
+
 <!-- review-applicability:v1 -->
 
 ```json

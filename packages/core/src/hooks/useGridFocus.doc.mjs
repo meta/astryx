@@ -33,7 +33,7 @@ export const docs = {
       name: 'options.cellSelector',
       type: 'string',
       description:
-        'Selector for cells within the grid. Should match ALL cell positions in DOM order (including disabled/empty) so grid geometry is preserved.',
+        'Selector for cells within the grid. Should match ALL cell positions in DOM order (including disabled/empty) so grid geometry is preserved. The default skips disabled buttons and tabindex="-1" cells, so when the grid has disabled or empty cells, or uses hasRovingTabIndex, pass a selector that matches every cell (for example \'[role="gridcell"]\') together with isCellFocusable.',
       default: '\'button:not([disabled]), [tabindex]:not([tabindex="-1"])\'',
       required: false,
     },
@@ -162,7 +162,7 @@ export const docsDense = {
     'options.columns':
       '# columns in grid. Used for up/down navigation (moves by this many cells).',
     'options.cellSelector':
-      'selector for grid cells in DOM order (incl. disabled/empty) so geometry is preserved.',
+      'selector for grid cells in DOM order (incl. disabled/empty) so geometry is preserved. Default skips disabled buttons + tabindex=-1 cells; w/ disabled/empty cells or hasRovingTabIndex pass one matching every cell (e.g. [role="gridcell"]) + isCellFocusable.',
     'options.isCellFocusable':
       'predicate for whether a matched cell can take focus. Omit = all focusable.',
     'options.getFocusTarget':

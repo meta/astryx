@@ -334,7 +334,7 @@ export function RadioListItem({
         required={context.isRequired}
         // Chromium reports an unanswered native-required radio invalid before
         // any interaction; the invalid state follows the group's status
-        // instead (RadioList FR6).
+        // instead.
         aria-invalid={
           context.isRequired ? context.status?.type === 'error' : undefined
         }
@@ -348,8 +348,8 @@ export function RadioListItem({
         // both direct control clicks and row-surface clicks the row delegates
         // to the input — the same routing CheckboxListItem uses. A disabled
         // radio that stays focusable (`aria-disabled`, not native `disabled`)
-        // is not silenced by the browser, so drop the handler here
-        // (`spec:AST-085` FR2), as CheckboxInput does.
+        // is not silenced by the browser, so drop the handler here, as
+        // CheckboxInput does.
         onClick={
           isDisabled
             ? undefined

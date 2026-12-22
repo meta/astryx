@@ -1,0 +1,70 @@
+{
+  "$schema": "./schema.json",
+  "schemaVersion": 1,
+  "capability": "photos",
+  "summary": "AstryxPhotoLibrary (photo access, newest-first pages, export to files, change events: PhotoKit on iOS, MediaStore on Android) and PhotoThumbnail (a natively decoded, cached thumbnail per asset).",
+  "testing": {
+    "interface": {
+      "entry": "./photos",
+      "name": "PhotosCapabilityModule"
+    },
+    "double": {
+      "entry": "./testing",
+      "name": "mockPhotosCapability"
+    },
+    "contract": {
+      "entry": "./testing",
+      "name": "describePhotosContract"
+    }
+  },
+  "ios": {
+    "frameworks": [
+      "AVFoundation",
+      "ImageIO",
+      "Photos",
+      "PhotosUI",
+      "UniformTypeIdentifiers"
+    ],
+    "usageStrings": [
+      {
+        "key": "NSPhotoLibraryUsageDescription",
+        "option": "photoLibrary",
+        "default": "Allow $(PRODUCT_NAME) to show your photos so you can choose ones to use.",
+        "owner": "plugin"
+      }
+    ],
+    "backgroundModes": [],
+    "infoPlist": [],
+    "privacy": {
+      "accessedApiTypes": []
+    }
+  },
+  "android": {
+    "libraries": [],
+    "permissions": [
+      {
+        "name": "android.permission.READ_MEDIA_IMAGES",
+        "owner": "plugin",
+        "note": "Android 13+: asked when the app calls AstryxPhotoLibrary.requestAccess(); the library and PhotoThumbnail never ask."
+      },
+      {
+        "name": "android.permission.READ_MEDIA_VIDEO",
+        "owner": "plugin",
+        "note": "Android 13+: asked with READ_MEDIA_IMAGES."
+      },
+      {
+        "name": "android.permission.READ_MEDIA_VISUAL_USER_SELECTED",
+        "owner": "plugin",
+        "note": "Android 14+: lets the person grant only the photos they choose (limited access); presentLimitedPicker asks for it again."
+      },
+      {
+        "name": "android.permission.READ_EXTERNAL_STORAGE",
+        "maxSdkVersion": 32,
+        "owner": "plugin",
+        "note": "Android 12 and older: the media read permission."
+      }
+    ],
+    "components": [],
+    "features": []
+  }
+}

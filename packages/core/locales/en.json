@@ -495,6 +495,14 @@
     "defaultMessage": "Chart of {series} by {xKey}",
     "description": "Generated screen-reader name for a Chart without a consumer-supplied title. `{series}` is a locale-formatted list of series labels; `{xKey}` is the consumer's horizontal data-field name."
   },
+  "@astryx.chart.bottomAxisTitle": {
+    "defaultMessage": "Bottom axis: {title}",
+    "description": "Screen-reader entry in a Chart's accessible description that names what the chart's bottom axis measures. `{title}` is the consumer's full bottom axis title, such as \"Month\"."
+  },
+  "@astryx.chart.leftAxisTitle": {
+    "defaultMessage": "Left axis: {title}",
+    "description": "Screen-reader entry in a Chart's accessible description that names what the chart's left axis measures. `{title}` is the consumer's full left axis title, such as \"Revenue (USD)\"."
+  },
   "@astryx.chart.dataTableCaption": {
     "defaultMessage": "{label} data",
     "description": "Screen-reader-only caption for the small-data table that mirrors a Chart. `{label}` is the Chart's resolved accessible name."
@@ -677,23 +685,23 @@
   },
   "@astryx.listInput.defaultItemName": {
     "defaultMessage": "item",
-    "description": "The noun for one record in a lab ListInput when the app gives no noun of its own. The other ListInput messages put it in their `{itemName}` placeholder, as in \"Add item\" and \"Remove item 2\". Give the form of the noun that fits there."
+    "description": "The noun for one record in a ListInput when the app gives no noun of its own. The other ListInput messages put it in their `{itemName}` placeholder, as in \"Add item\" and \"Remove item 2\". Give the form of the noun that fits there."
   },
   "@astryx.listInput.emptyTitle": {
     "defaultMessage": "No {itemName} added yet",
-    "description": "EmptyState title shown inside a lab ListInput when its collection has no records. `{itemName}` is the singular noun for one record, from the app or the catalog (e.g. \"guest\" or \"email address\"). The noun can be any word, so the message uses it as given, with no plural ending or article. Write your translation so that it also needs none (e.g. \"No guest added yet\")."
+    "description": "EmptyState title shown inside a ListInput when its collection has no records. `{itemName}` is the singular noun for one record, from the app or the catalog (e.g. \"guest\" or \"email address\"). The noun can be any word, so the message uses it as given, with no plural ending or article. Write your translation so that it also needs none (e.g. \"No guest added yet\")."
   },
   "@astryx.listInput.emptyDescription": {
     "defaultMessage": "Each {itemName} you add appears here.",
-    "description": "EmptyState supporting text shown inside a lab ListInput when its collection has no records, above the button that adds one. `{itemName}` is the singular noun for one record, from the app or the catalog (e.g. \"guest\" or \"email address\"). Use it as given, with no plural ending or article (e.g. \"Each guest you add appears here.\")."
+    "description": "EmptyState supporting text shown inside a ListInput when its collection has no records, above the button that adds one. `{itemName}` is the singular noun for one record, from the app or the catalog (e.g. \"guest\" or \"email address\"). Use it as given, with no plural ending or article (e.g. \"Each guest you add appears here.\")."
   },
   "@astryx.listInput.addItem": {
     "defaultMessage": "Add {itemName}",
-    "description": "Accessible label on the button that appends a new record to a lab ListInput. `{itemName}` is the consumer's singular noun for one record (e.g. \"guest\")."
+    "description": "Accessible label on the button that appends a new record to a ListInput. `{itemName}` is the consumer's singular noun for one record (e.g. \"guest\")."
   },
   "@astryx.listInput.removeItem": {
     "defaultMessage": "Remove {itemName} {position, number}",
-    "description": "Accessible label and tooltip on the button that deletes one record from a lab ListInput. `{itemName}` is the consumer's singular noun for one record; `{position}` is its 1-based row number (e.g. \"Remove guest 2\")."
+    "description": "Accessible label and tooltip on the button that deletes one record from a ListInput. `{itemName}` is the consumer's singular noun for one record; `{position}` is its 1-based row number (e.g. \"Remove guest 2\")."
   },
   "@astryx.listInput.removeUnavailable": {
     "defaultMessage": "Remove is unavailable while the list is disabled",
@@ -701,139 +709,139 @@
   },
   "@astryx.listInput.reorderItem": {
     "defaultMessage": "Reorder {itemName} {position, number}",
-    "description": "Accessible label on the drag-handle button that reorders one record in a lab ListInput. `{itemName}` is the consumer's singular noun for one record; `{position}` is its 1-based row number (e.g. \"Reorder guest 2\")."
+    "description": "Accessible label on the drag-handle button that reorders one record in a ListInput. `{itemName}` is the consumer's singular noun for one record; `{position}` is its 1-based row number (e.g. \"Reorder guest 2\")."
   },
   "@astryx.listInput.itemName": {
     "defaultMessage": "{itemName} {position, number}",
-    "description": "The name of one record in a lab ListInput, which its reorder handle (\"Reorder guest 2\") and the reorder announcements use. `{itemName}` is the consumer's singular noun for one record; `{position}` is its 1-based row number (e.g. \"guest 2\")."
+    "description": "The name of one record in a ListInput, which its reorder handle (\"Reorder guest 2\") and the reorder announcements use. `{itemName}` is the consumer's singular noun for one record; `{position}` is its 1-based row number (e.g. \"guest 2\")."
   },
   "@astryx.listInput.fieldLabelWithPosition": {
     "defaultMessage": "{header}, {itemName} {position, number} of {total, number}",
-    "description": "Accessible name for a field inside a lab ListInput row after the first row, disambiguating repeated column labels. `{header}` is the column's own label (e.g. \"Name\"); `{itemName}` is the consumer's singular noun for one record; `{position}`/`{total}` are the row's 1-based index and the total row count (e.g. \"Name, guest 2 of 3\")."
+    "description": "Accessible name for a field inside a ListInput row after the first row, disambiguating repeated column labels. `{header}` is the column's own label (e.g. \"Name\"); `{itemName}` is the consumer's singular noun for one record; `{position}`/`{total}` are the row's 1-based index and the total row count (e.g. \"Name, guest 2 of 3\")."
   },
   "@astryx.listInput.reorderInstructions": {
     "defaultMessage": "Use Arrow Up or Arrow Down to move this item one position. Press Space or Enter to pick it up for extended keyboard reordering.",
-    "description": "Visually-hidden instructions describing how to use a lab ListInput row's keyboard reorder handle, referenced via aria-describedby from every reorder button."
+    "description": "Visually-hidden instructions describing how to use a ListInput row's keyboard reorder handle, referenced via aria-describedby from every reorder button."
   },
   "@astryx.listInput.announceAdded": {
     "defaultMessage": "Added {itemName} {position, number}.",
-    "description": "Screen-reader-only live announcement after a new record is appended to a lab ListInput. `{itemName}` is the consumer's singular noun for one record; `{position}` is the new record's 1-based row number."
+    "description": "Screen-reader-only live announcement after a new record is appended to a ListInput. `{itemName}` is the consumer's singular noun for one record; `{position}` is the new record's 1-based row number."
   },
   "@astryx.listInput.announceRemoved": {
     "defaultMessage": "Removed {itemName} {position, number}.",
-    "description": "Screen-reader-only live announcement after a record is deleted from a lab ListInput. `{itemName}` is the consumer's singular noun for one record; `{position}` is the removed record's former 1-based row number."
+    "description": "Screen-reader-only live announcement after a record is deleted from a ListInput. `{itemName}` is the consumer's singular noun for one record; `{position}` is the removed record's former 1-based row number."
   },
   "@astryx.listInput.announceGrabbed": {
     "defaultMessage": "{itemName} {position, number} grabbed. Use arrow keys to move, Space or Enter to drop, and Escape to cancel.",
-    "description": "Screen-reader-only live announcement when a lab ListInput record's keyboard reorder handle enters extended \"lift\" mode. `{itemName}` is the consumer's singular noun for one record; `{position}` is its 1-based row number."
+    "description": "Screen-reader-only live announcement when a ListInput record's keyboard reorder handle enters extended \"lift\" mode. `{itemName}` is the consumer's singular noun for one record; `{position}` is its 1-based row number."
   },
   "@astryx.listInput.announceMovedToPosition": {
     "defaultMessage": "{itemName} moved to position {position, number} of {total, number}.",
-    "description": "Screen-reader-only live announcement each time a lab ListInput record's reorder position changes (arrow-key step, keyboard lift-mode preview, or pointer drag). `{itemName}` is the consumer's singular noun for one record; `{position}`/`{total}` are the record's new 1-based position and the total row count."
+    "description": "Screen-reader-only live announcement each time a ListInput record's reorder position changes (arrow-key step, keyboard lift-mode preview, or pointer drag). `{itemName}` is the consumer's singular noun for one record; `{position}`/`{total}` are the record's new 1-based position and the total row count."
   },
   "@astryx.listInput.announceReorderCancelled": {
     "defaultMessage": "Reordering cancelled.",
-    "description": "Screen-reader-only live announcement when a lab ListInput reorder in progress is cancelled (Escape key, blur, or the collection becoming disabled/loading mid-drag)."
+    "description": "Screen-reader-only live announcement when a ListInput reorder in progress is cancelled (Escape key, blur, or the collection becoming disabled/loading mid-drag)."
   },
   "@astryx.listInput.announceReturnedToPosition": {
     "defaultMessage": "{itemName} returned to position {position, number}.",
-    "description": "Screen-reader-only live announcement when a lab ListInput reorder is committed without the record's position actually changing. `{itemName}` is the consumer's singular noun for one record; `{position}` is its unchanged 1-based row number."
+    "description": "Screen-reader-only live announcement when a ListInput reorder is committed without the record's position actually changing. `{itemName}` is the consumer's singular noun for one record; `{position}` is its unchanged 1-based row number."
   },
   "@astryx.listInput.announceDropped": {
     "defaultMessage": "{itemName} dropped at position {position, number} of {total, number}.",
-    "description": "Screen-reader-only live announcement when a lab ListInput reorder is committed with the record's position actually changing. `{itemName}` is the consumer's singular noun for one record; `{position}`/`{total}` are its new 1-based position and the total row count."
+    "description": "Screen-reader-only live announcement when a ListInput reorder is committed with the record's position actually changing. `{itemName}` is the consumer's singular noun for one record; `{position}`/`{total}` are its new 1-based position and the total row count."
   },
   "@astryx.listInput.announceAlreadyAtBoundary": {
     "defaultMessage": "This {itemName} is already {boundary, select, first {first} last {last} other {}}.",
     "description": "Screen-reader-only live announcement when an arrow-key reorder attempt has no effect because the record is already at that end of the list. `{itemName}` is the consumer's singular noun for one record; `{boundary}` is always exactly \"first\" or \"last\"."
   },
-  "@astryx.diffViewer.label": {
+  "@astryx.codeDiff.label": {
     "defaultMessage": "Diff",
-    "description": "Accessible name of a lab DiffViewer's scrollable code area when the file has no path to name it."
+    "description": "Accessible name of a CodeDiff's scrollable code area when the file has no path to name it."
   },
-  "@astryx.diffViewer.renamedPath": {
+  "@astryx.codeDiff.renamedPath": {
     "defaultMessage": "{oldPath} → {newPath}",
-    "description": "File path shown in a lab DiffViewer header when the file was renamed. `{oldPath}` and `{newPath}` are file paths and must stay untranslated; keep the arrow pointing from the old path to the new one."
+    "description": "File path shown in a CodeDiff header when the file was renamed. `{oldPath}` and `{newPath}` are file paths and must stay untranslated; keep the arrow pointing from the old path to the new one."
   },
-  "@astryx.diffViewer.statusAdded": {
+  "@astryx.codeDiff.statusAdded": {
     "defaultMessage": "Added",
-    "description": "Badge in a lab DiffViewer file header marking a file that the change creates."
+    "description": "Badge in a CodeDiff file header marking a file that the change creates."
   },
-  "@astryx.diffViewer.statusDeleted": {
+  "@astryx.codeDiff.statusDeleted": {
     "defaultMessage": "Deleted",
-    "description": "Badge in a lab DiffViewer file header marking a file that the change removes."
+    "description": "Badge in a CodeDiff file header marking a file that the change removes."
   },
-  "@astryx.diffViewer.statusRenamed": {
+  "@astryx.codeDiff.statusRenamed": {
     "defaultMessage": "Renamed",
-    "description": "Badge in a lab DiffViewer file header marking a file that the change moves to a new path."
+    "description": "Badge in a CodeDiff file header marking a file that the change moves to a new path."
   },
-  "@astryx.diffViewer.addedCount": {
+  "@astryx.codeDiff.addedCount": {
     "defaultMessage": "+{count, number}",
-    "description": "Compact count of added lines shown in a lab DiffViewer file header, e.g. \"+12\". Hidden from screen readers, which hear `@astryx.diffViewer.stats` instead."
+    "description": "Compact count of added lines shown in a CodeDiff file header, e.g. \"+12\". Hidden from screen readers, which hear `@astryx.codeDiff.stats` instead."
   },
-  "@astryx.diffViewer.removedCount": {
+  "@astryx.codeDiff.removedCount": {
     "defaultMessage": "−{count, number}",
-    "description": "Compact count of removed lines shown in a lab DiffViewer file header, e.g. \"−3\" (a minus sign). Hidden from screen readers, which hear `@astryx.diffViewer.stats` instead."
+    "description": "Compact count of removed lines shown in a CodeDiff file header, e.g. \"−3\" (a minus sign). Hidden from screen readers, which hear `@astryx.codeDiff.stats` instead."
   },
-  "@astryx.diffViewer.stats": {
+  "@astryx.codeDiff.stats": {
     "defaultMessage": "{added, plural, one {# line added} other {# lines added}}, {removed, plural, one {# line removed} other {# lines removed}}",
-    "description": "Screen-reader text for the line counts in a lab DiffViewer file header, e.g. \"12 lines added, 3 lines removed\"."
+    "description": "Screen-reader text for the line counts in a CodeDiff file header, e.g. \"12 lines added, 3 lines removed\"."
   },
-  "@astryx.diffViewer.added": {
+  "@astryx.codeDiff.added": {
     "defaultMessage": "Added",
-    "description": "Screen-reader text marking one line of a lab DiffViewer as added by the change; sighted readers see a + sign and a tinted row."
+    "description": "Screen-reader text marking one line of a CodeDiff as added by the change; sighted readers see a + sign and a tinted row."
   },
-  "@astryx.diffViewer.removed": {
+  "@astryx.codeDiff.removed": {
     "defaultMessage": "Removed",
-    "description": "Screen-reader text marking one line of a lab DiffViewer as removed by the change; sighted readers see a - sign and a tinted row."
+    "description": "Screen-reader text marking one line of a CodeDiff as removed by the change; sighted readers see a - sign and a tinted row."
   },
-  "@astryx.diffViewer.lineNumberButton": {
+  "@astryx.codeDiff.lineNumberButton": {
     "defaultMessage": "{side, select, old {Original line {line, number}} other {Changed line {line, number}}}",
-    "description": "Accessible label of a clickable line number in a lab DiffViewer (callers use it, for example, to start a comment on that line). `side` is `old` for the file before the change and `new` for the file after it; `line` is the line number in that version."
+    "description": "Accessible label of a clickable line number in a CodeDiff (callers use it, for example, to start a comment on that line). `side` is `old` for the file before the change and `new` for the file after it; `line` is the line number in that version."
   },
-  "@astryx.diffViewer.columnOldLine": {
+  "@astryx.codeDiff.columnOldLine": {
     "defaultMessage": "Original line number",
-    "description": "Screen-reader-only header of a lab DiffViewer column holding line numbers in the file before the change. Pairs with `@astryx.diffViewer.lineNumberButton` (\"Original line …\")."
+    "description": "Screen-reader-only header of a CodeDiff column holding line numbers in the file before the change. Pairs with `@astryx.codeDiff.lineNumberButton` (\"Original line …\")."
   },
-  "@astryx.diffViewer.columnNewLine": {
+  "@astryx.codeDiff.columnNewLine": {
     "defaultMessage": "Changed line number",
-    "description": "Screen-reader-only header of a lab DiffViewer column holding line numbers in the file after the change. Pairs with `@astryx.diffViewer.lineNumberButton` (\"Changed line …\")."
+    "description": "Screen-reader-only header of a CodeDiff column holding line numbers in the file after the change. Pairs with `@astryx.codeDiff.lineNumberButton` (\"Changed line …\")."
   },
-  "@astryx.diffViewer.columnChange": {
+  "@astryx.codeDiff.columnChange": {
     "defaultMessage": "Change",
-    "description": "Screen-reader-only header of a lab DiffViewer column that marks each line as added or removed (noun: the kind of change)."
+    "description": "Screen-reader-only header of a CodeDiff column that marks each line as added or removed (noun: the kind of change)."
   },
-  "@astryx.diffViewer.columnCode": {
+  "@astryx.codeDiff.columnCode": {
     "defaultMessage": "Code",
-    "description": "Screen-reader-only header of the source-code column in a lab DiffViewer's single-column (unified) view."
+    "description": "Screen-reader-only header of the source-code column in a CodeDiff's single-column (unified) view."
   },
-  "@astryx.diffViewer.columnOldCode": {
+  "@astryx.codeDiff.columnOldCode": {
     "defaultMessage": "Original code",
-    "description": "Screen-reader-only header of the source-code column for the file before the change, in a lab DiffViewer's side-by-side (split) view."
+    "description": "Screen-reader-only header of the source-code column for the file before the change, in a CodeDiff's side-by-side (split) view."
   },
-  "@astryx.diffViewer.columnNewCode": {
+  "@astryx.codeDiff.columnNewCode": {
     "defaultMessage": "Changed code",
-    "description": "Screen-reader-only header of the source-code column for the file after the change, in a lab DiffViewer's side-by-side (split) view."
+    "description": "Screen-reader-only header of the source-code column for the file after the change, in a CodeDiff's side-by-side (split) view."
   },
-  "@astryx.diffViewer.binary": {
+  "@astryx.codeDiff.binary": {
     "defaultMessage": "Binary file not shown",
-    "description": "Message in place of line changes in a lab DiffViewer when the file is binary and has no text diff."
+    "description": "Message in place of line changes in a CodeDiff when the file is binary and has no text diff."
   },
-  "@astryx.diffViewer.noChanges": {
+  "@astryx.codeDiff.noChanges": {
     "defaultMessage": "No content changes",
-    "description": "Message in a lab DiffViewer when a file changed only its path or mode, so there are no line changes to show."
+    "description": "Message in a CodeDiff when a file changed only its path or mode, so there are no line changes to show."
   },
-  "@astryx.diffViewer.largeChange": {
+  "@astryx.codeDiff.largeChange": {
     "defaultMessage": "Large change: {count, plural, one {# line} other {# lines}}",
-    "description": "Label of a folded block in a lab DiffViewer. The change was too large to compare line by line, so the block shows its old lines as removed and its new lines as added, folded until the reader opens it. `{count}` is the number of removed plus added lines in the block; some can be the same on both sides, because the block was not compared. Keep it short: it shares one row with the Show full diff button."
+    "description": "Label of a folded block in a CodeDiff. The change was too large to compare line by line, so the block shows its old lines as removed and its new lines as added, folded until the reader opens it. `{count}` is the number of removed plus added lines in the block; some can be the same on both sides, because the block was not compared. Keep it short: it shares one row with the Show full diff button."
   },
-  "@astryx.diffViewer.showFullDiff": {
+  "@astryx.codeDiff.showFullDiff": {
     "defaultMessage": "Show full diff",
-    "description": "Button beside `@astryx.diffViewer.largeChange` in a lab DiffViewer that shows the folded lines of a large change. Pairs with `@astryx.diffViewer.hideFullDiff`."
+    "description": "Button beside `@astryx.codeDiff.largeChange` in a CodeDiff that shows the folded lines of a large change. Pairs with `@astryx.codeDiff.hideFullDiff`."
   },
-  "@astryx.diffViewer.hideFullDiff": {
+  "@astryx.codeDiff.hideFullDiff": {
     "defaultMessage": "Hide full diff",
-    "description": "Button beside `@astryx.diffViewer.largeChange` in a lab DiffViewer that folds the lines of a large change again after `@astryx.diffViewer.showFullDiff` showed them."
+    "description": "Button beside `@astryx.codeDiff.largeChange` in a CodeDiff that folds the lines of a large change again after `@astryx.codeDiff.showFullDiff` showed them."
   },
   "@astryx.markdownHeadingLinks.copied": {
     "defaultMessage": "Link copied",

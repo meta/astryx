@@ -17,7 +17,7 @@ export const docs = {
       {guidance: false, description: 'Build a single-select group from standalone cards: each one is a checkbox, so assistive technology announces a multi-select group with one tab stop per card. Give each card a `value` inside a single-choice card group instead.'},
     ],
     anatomy: [
-      {name: 'Container', required: true, description: 'Interactive div with accent border on selection.'},
+      {name: 'Container', required: true, description: 'Card that shows the selection ring. Inside it, a visually hidden native checkbox (a radio in a single-choice SelectableCardGroup), named by label, takes focus, carries the checked state and handles the keyboard; the card forwards presses to it. A selected, enabled radio card also renders a hidden input that submits its value with the form.'},
       {name: 'Content', required: true, description: 'Children rendered inside the card.'},
     ],
   },
@@ -86,5 +86,6 @@ export const docsDense = {
     width: 'card width',
     height: 'card height',
     maxWidth: 'max card width',
+    children: 'card content',
   },
 };

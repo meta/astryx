@@ -253,18 +253,64 @@ function layoutMotion(area: Element): LayoutMotion {
   return progress == null ? {kind: 'instant'} : {kind: 'glide', progress};
 }
 
-/** Linear keyframes over `durationMs`, one per frame, from `frame(t ms)`. */
+/**
+ * Linear keyframes over `durationMs`, one per frame, from `frame(t ms)`, plus
+ * one at each of `extraTimes` inside it.
+ */
 function sampleOver(
   durationMs: number,
   frame: (t: number) => Keyframe,
+  extraTimes: ReadonlyArray<number> = [],
 ): Keyframe[] {
   const count = sampleCount(durationMs);
-  const keyframes: Keyframe[] = [];
+  // A frame sample keeps its exact offset, so the frames match the grid.
+  const samples: [time: number, offset: number][] = [];
   for (let i = 0; i < count; i++) {
     const offset = i / (count - 1);
-    keyframes.push({...frame(offset * durationMs), offset});
+    samples.push([offset * durationMs, offset]);
   }
-  return keyframes;
+  for (const t of extraTimes) {
+    if (t > 0 && t < durationMs && !samples.some(([at]) => at === t)) {
+      samples.push([t, t / durationMs]);
+    }
+  }
+  samples.sort((a, b) => a[0] - b[0]);
+  return samples.map(([t, offset]) => ({...frame(t), offset}));
+}
+
+/**
+ * For each frame interval over `durationMs` whose two samples lie on opposite
+ * sides of a bound, the time `value` crosses it. A value clamped to a bound
+ * turns there. Linear frames between two samples cut that turn, so a keyframe
+ * must mark it.
+ */
+function boundCrossings(
+  durationMs: number,
+  value: (t: number) => number,
+  bounds: ReadonlyArray<number>,
+): number[] {
+  const count = sampleCount(durationMs);
+  const crossings: number[] = [];
+  for (let i = 1; i < count; i++) {
+    for (const bound of bounds) {
+      let low = ((i - 1) / (count - 1)) * durationMs;
+      let high = (i / (count - 1)) * durationMs;
+      const sideAtLow = Math.sign(value(low) - bound);
+      if (sideAtLow === 0 || sideAtLow === Math.sign(value(high) - bound)) {
+        continue;
+      }
+      for (let step = 0; step < 30; step++) {
+        const middle = (low + high) / 2;
+        if (Math.sign(value(middle) - bound) === sideAtLow) {
+          low = middle;
+        } else {
+          high = middle;
+        }
+      }
+      crossings.push(high);
+    }
+  }
+  return crossings;
 }
 
 /** Linear keyframes sampled from the move curve, one per frame. */
@@ -2624,10 +2670,11 @@ const heldSlides = sharedWeakMap<Element, EdgeMotion>(
  * side glides, the moving edge rides that glide, frame by frame, so the two
  * never part, a reversal included (the glide carries its running motion).
  * `hiddenAt` turns that content's offset towards the edge's side into the
- * length the element hides; `frame` turns that length into a keyframe.
- * Without that glide (nothing on that side in the area, or nothing that
- * moves) the motion keeps its own curve. The animation is kept, its frames
- * replaced; `onRide` hears the ridden hidden length over time.
+ * length the element hides, which is held between 0 and `limit`; `frame`
+ * turns that length into a keyframe. Without that glide (nothing on that side
+ * in the area, or nothing that moves) the motion keeps its own curve. The
+ * animation is kept, its frames replaced; `onRide` hears the ridden hidden
+ * length over time and gets `sample`, which makes frames on the same times.
  */
 function rideNeighbour(
   element: Element,
@@ -2636,9 +2683,14 @@ function rideNeighbour(
   rtl: boolean,
   animation: Animation,
   isCurrent: () => boolean,
+  limit: number,
   hiddenAt: (towards: number) => number,
   frame: (hidden: number) => Keyframe,
-  onRide: (hidden: (t: number) => number, durationMs: number) => void,
+  onRide: (
+    hidden: (t: number) => number,
+    durationMs: number,
+    sample: (frameAt: (t: number) => Keyframe) => Keyframe[],
+  ) => void,
 ): void {
   const effect = animation.effect as KeyframeEffect | null;
   if (effect == null || typeof effect.setKeyframes !== 'function') {
@@ -2672,7 +2724,7 @@ function rideNeighbour(
     // The neighbour's offset from its place relative to the element's,
     // towards the edge's side.
     const sign = isEnd ? 1 : -1;
-    const hidden = (t: number): number => {
+    const unheld = (t: number): number => {
       const offset = glide.offsetAt(glideAt + t);
       const moved = own?.offsetAt(ownAt + t) ?? {x: 0, y: 0};
       return hiddenAt(
@@ -2682,11 +2734,18 @@ function rideNeighbour(
             : offset.y - moved.y),
       );
     };
-    const frames = sampleOver(durationMs, t => frame(hidden(t)));
+    const hidden = (t: number) => Math.min(limit, Math.max(0, unheld(t)));
+    // The edge starts or stops moving where the hidden length leaves or
+    // reaches 0 or `limit`. A crossing that two frame samples straddle gets a
+    // frame.
+    const turns = boundCrossings(durationMs, unheld, [0, limit]);
+    const sample = (frameAt: (t: number) => Keyframe) =>
+      sampleOver(durationMs, frameAt, turns);
+    const frames = sample(t => frame(hidden(t)));
     effect.setKeyframes(frames);
     effect.updateTiming?.({duration: durationMs});
     retimeSettle(animation, frames, durationMs);
-    onRide(hidden, durationMs);
+    onRide(hidden, durationMs, sample);
   });
 }
 
@@ -2716,21 +2775,19 @@ function rideEdge(
     rtl,
     motion.animation,
     () => edgeMotions.get(element) === motion,
-    towards =>
-      Math.min(extent, Math.max(0, isConceal ? extent - towards : -towards)),
+    extent,
+    towards => (isConceal ? extent - towards : -towards),
     hidden =>
       motion.slides.length > 0
         ? {opacity: 1 - hidden / extent}
         : {opacity: 1 - hidden / extent, clipPath: pxClip(edge, hidden, rtl)},
-    (hiddenAt, durationMs) => {
+    (hiddenAt, durationMs, sample) => {
       motion.shownAt = t => 1 - hiddenAt(t) / extent;
       // The parts ride the same frames, so their edge and the content's move
       // on one clock.
       for (const slide of motion.slides) {
         const effect = slide.effect as KeyframeEffect | null;
-        const frames = sampleOver(durationMs, t =>
-          slideFrame(edge, hiddenAt(t)),
-        );
+        const frames = sample(t => slideFrame(edge, hiddenAt(t)));
         effect?.setKeyframes?.(frames);
         effect?.updateTiming?.({duration: durationMs});
         retimeSettle(slide, frames, durationMs);
@@ -4322,8 +4379,8 @@ export function reportLayoutEdge(
         () => resizeReveals.get(element) === reveal,
         // Anywhere in its box: the content beside it may carry a running
         // motion past where this one starts or ends, and the edge follows.
-        towards =>
-          Math.min(box, Math.max(0, isConceal ? to - towards : -towards)),
+        box,
+        towards => (isConceal ? to - towards : -towards),
         hidden => ({clipPath: pxClip(edge, hidden, rtl)}),
         hiddenAt => {
           reveal.shownAt = t => box - hiddenAt(t);

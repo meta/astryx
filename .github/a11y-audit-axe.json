@@ -70,5 +70,13 @@
     "readySelector": "dialog[open]"
   },
   "ListItem": {"components": ["List", "ListItem"]},
-  "MetadataListItem": {"components": ["MetadataList", "MetadataListItem"]}
+  "MetadataListItem": {"components": ["MetadataList", "MetadataListItem"]},
+  "TableRow": {
+    "components": ["Table"],
+    "stories": [
+      "core-table--children-mode",
+      "core-table--striped-with-hover",
+      "core-table--default"
+    ]
+  }
 }
