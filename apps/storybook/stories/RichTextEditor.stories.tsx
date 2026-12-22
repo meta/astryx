@@ -222,8 +222,7 @@ export const WithAutoLink: Story = {
 
 /**
  * Formatting beside selected text, from the `plugins` slot. Alt+F10 (⌥F10)
- * moves focus into it and Escape returns to the selection. Under a coarse
- * pointer it docks to the bottom of the screen.
+ * moves focus into it and Escape returns to the selection.
  */
 export const WithSelectionToolbar: Story = {
   args: {

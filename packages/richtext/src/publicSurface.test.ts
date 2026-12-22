@@ -42,7 +42,6 @@ describe('@astryxdesign/richtext public surface', () => {
       'sharedEditorTheme',
       'URL_MATCHER',
       'EMAIL_MATCHER',
-      'selectionToolbarPlacement',
       'useToolbarLink',
       'ToolbarLinkPopover',
     ]) {

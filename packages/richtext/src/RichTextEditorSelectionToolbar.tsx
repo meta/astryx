@@ -7,10 +7,10 @@
  * @input Uses React, @lexical/react (composer context), @lexical/link,
  *   @lexical/table, lexical, core Layer, Toolbar, ToggleButton,
  *   isImeKeyEvent, and useTranslator, plus the glyphs and inline formats
- *   RichTextEditorToolbar shares and the link popover in ToolbarLinkPopover.
+ *   RichTextEditorToolbar shares, the link popover in ToolbarLinkPopover, and
+ *   the shared reposition scheduler (editorReposition).
  * @output Exports RichTextEditorSelectionToolbar, the toolbar a non-collapsed
- *   selection shows while the editor is editable, and its props and format
- *   type.
+ *   selection shows while the editor is editable, and its props.
  * @position @astryxdesign/richtext. Rendered in RichTextEditor's `plugins`
  *   slot, beside the editable text. Its surface is an anchored layer: a
  *   one-pixel anchor sits at the selection inside the positioned element
@@ -72,6 +72,7 @@ import {
   isInsertLink,
   useToolbarLink,
 } from './internal/ToolbarLinkPopover';
+import {registerEditorReposition} from './editorReposition';
 import {useEditorFocusAndDrag} from './useEditorFocusAndDrag';
 
 export interface RichTextEditorSelectionToolbarProps extends BaseProps<HTMLDivElement> {
@@ -92,7 +93,7 @@ export interface RichTextEditorSelectionToolbarProps extends BaseProps<HTMLDivEl
   hasNewTabLinks?: boolean;
 }
 
-/** Room between the toolbar and the selection, and inside its band. */
+/** Room between the toolbar and the selection. */
 const GAP = 8;
 
 const ALL_FORMATS: ReadonlyArray<InlineFormat> = INLINE_FORMAT_ACTIONS.map(
@@ -419,44 +420,27 @@ export function RichTextEditorSelectionToolbar({
             factsRef.current = next;
             setFacts(next);
           }
-          placeAtSelection(next);
         }),
       ),
-    [editor, placeAtSelection],
+    [editor],
   );
 
-  // Text that wraps differently (a narrower field, a font that loads) moves
-  // the selection inside the editor, so the anchor moves with it. Syncs with
-  // the root element Lexical attaches.
-  useEffect(() => {
-    if (typeof ResizeObserver === 'undefined') {
-      return;
-    }
-    const observer = new ResizeObserver(() =>
-      placeAtSelection(factsRef.current),
-    );
-    const unregister = editor.registerRootListener((next, previous) => {
-      if (previous != null) {
-        observer.unobserve(previous);
-      }
-      if (next != null) {
-        observer.observe(next);
-      }
-    });
-    return () => {
-      unregister();
-      observer.disconnect();
-    };
-  }, [editor, placeAtSelection]);
-
-  // Shows the anchored layer while the toolbar is shown.
+  // Syncs the native popover with whether the bar shows, and keeps the anchor
+  // on the selection through the shared reposition scheduler while it shows.
+  // A hidden bar measures nothing.
   useEffect(() => {
     if (!isShown) {
       return;
     }
     showLayer();
-    return () => hideLayer();
-  }, [isShown, showLayer, hideLayer]);
+    const reposition = registerEditorReposition(editor, () =>
+      placeAtSelection(factsRef.current),
+    );
+    return () => {
+      reposition.unregister();
+      hideLayer();
+    };
+  }, [editor, isShown, placeAtSelection, showLayer, hideLayer]);
 
   const focusToolbar = useCallback((): boolean => {
     const toolbar = surfaceRef.current?.querySelector('[role="toolbar"]');
