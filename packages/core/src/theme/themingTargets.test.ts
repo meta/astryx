@@ -10,8 +10,10 @@
  * @output Vitest failures naming each undocumented class / visual prop, and
  *   each painted prop axis that no `themeProps()` call passes, on the stable
  *   Core surface or a capability-participating Lab component; and each target
- *   stacked on another component's target that is not its own anatomy part
- *   (INV5), against stackedTargets.test.baseline.json.
+ *   that reaches another component's target within one file and is not its
+ *   own anatomy part (INV5), against stackedTargets.test.baseline.json. A
+ *   target placed through a hook-returned component or a forwarded prop is
+ *   outside it.
  * @position Sibling of derivedVarRegistry.test.ts, which already validates the
  *   OTHER fields of the same `theming` block (`vars`, `derived`). `targets` was
  *   the one field with no machine check, so it drifted — twice (#3652, #3680).
@@ -1111,10 +1113,67 @@ interface ParsedSource {
   /** Local name → imported name, for each name imported from another module. */
   imported: Map<string, string>;
   /**
-   * Variable or function name → its initializer or body, for
-   * `const p = themeProps(…)` and helpers that return `themeProps(…)`.
+   * For each block or file, its variable or function names → each one's
+   * initializer or body, for `const p = themeProps(…)` and helpers that
+   * return `themeProps(…)`.
    */
-  initializers: Map<string, ts.Node>;
+  initializers: Map<ts.Node, Map<string, ts.Node>>;
+}
+
+/** The block or file a declaration's name belongs to. */
+function enclosingScope(node: ts.Node): ts.Node {
+  for (let at = node.parent; at != null; at = at.parent) {
+    if (ts.isBlock(at) || ts.isSourceFile(at) || ts.isModuleBlock(at)) {
+      return at;
+    }
+    // An arrow function with an expression body declares nothing of its own,
+    // but its parameters shadow outer names; treat it as a scope.
+    if (ts.isArrowFunction(at) && !ts.isBlock(at.body)) {
+      return at;
+    }
+  }
+  return node.getSourceFile();
+}
+
+/** Whether an identifier names a value here, not a property or attribute. */
+function isValueReference(node: ts.Identifier): boolean {
+  const parent = node.parent;
+  if (ts.isPropertyAccessExpression(parent) && parent.name === node) {
+    return false;
+  }
+  if (
+    (ts.isPropertyAssignment(parent) ||
+      ts.isBindingElement(parent) ||
+      ts.isJsxAttribute(parent) ||
+      ts.isPropertySignature(parent) ||
+      ts.isPropertyDeclaration(parent) ||
+      ts.isMethodDeclaration(parent)) &&
+    (parent as {name?: ts.Node}).name === node
+  ) {
+    return false;
+  }
+  if (ts.isBindingElement(parent) && parent.propertyName === node) {
+    return false;
+  }
+  return true;
+}
+
+/** The initializer a name refers to at `at`: the nearest enclosing declaration. */
+function resolveName(
+  at: ts.Identifier,
+  source: ParsedSource,
+): ts.Node | undefined {
+  for (
+    let scope: ts.Node | undefined = at;
+    scope != null;
+    scope = scope.parent
+  ) {
+    const init = source.initializers.get(scope)?.get(at.text);
+    if (init != null) {
+      return init;
+    }
+  }
+  return undefined;
 }
 
 function parseSource(sourceText: string, fileName: string): ParsedSource {
@@ -1147,21 +1206,27 @@ function parseSource(sourceText: string, fileName: string): ParsedSource {
   }
   // Every variable's initializer, each name of a destructuring included:
   // `const {className} = themeProps('x')` binds `className` to the call.
-  const initializers = new Map<string, ts.Node>();
-  const bind = (name: ts.BindingName, init: ts.Node): void => {
+  const initializers = new Map<ts.Node, Map<string, ts.Node>>();
+  const declare = (at: ts.Node, name: string, init: ts.Node): void => {
+    const scope = enclosingScope(at);
+    const names = initializers.get(scope) ?? new Map<string, ts.Node>();
+    names.set(name, init);
+    initializers.set(scope, names);
+  };
+  const bind = (at: ts.Node, name: ts.BindingName, init: ts.Node): void => {
     if (ts.isIdentifier(name)) {
-      initializers.set(name.text, init);
+      declare(at, name.text, init);
     } else {
       for (const element of name.elements) {
         if (!ts.isOmittedExpression(element)) {
-          bind(element.name, init);
+          bind(at, element.name, init);
         }
       }
     }
   };
   const collect = (node: ts.Node): void => {
     if (ts.isVariableDeclaration(node) && node.initializer != null) {
-      bind(node.name, node.initializer);
+      bind(node, node.name, node.initializer);
     }
     if (
       ts.isFunctionDeclaration(node) &&
@@ -1170,7 +1235,7 @@ function parseSource(sourceText: string, fileName: string): ParsedSource {
       // A component is a tag, not a helper: its own targets are its own.
       !/^[A-Z]/.test(node.name.text)
     ) {
-      initializers.set(node.name.text, node.body);
+      declare(node, node.name.text, node.body);
     }
     ts.forEachChild(node, collect);
   };
@@ -1233,8 +1298,8 @@ function reachedThemeNames(
   themePropsNames(expression, names);
   if (depth < 4) {
     const visit = (node: ts.Node): void => {
-      if (ts.isIdentifier(node)) {
-        const init = source.initializers.get(node.text);
+      if (ts.isIdentifier(node) && isValueReference(node)) {
+        const init = resolveName(node, source);
         if (init != null && init !== expression) {
           names.push(...reachedThemeNames(init, source, depth + 1));
         }
@@ -1511,6 +1576,38 @@ describe('findStackedSites', () => {
     },
   );
 
+  it('resolves a name in its own function, not one of the same name elsewhere', () => {
+    const sites = findStackedSites([
+      BUTTON,
+      {
+        fileName: 'Rows.tsx',
+        text: [
+          `import {Button} from '../Button';`,
+          `function a() { const p = themeProps('a-row'); return <Button {...p} />; }`,
+          `function b() { const p = {}; return <Button {...p} />; }`,
+        ].join('\n'),
+      },
+    ]);
+    expect(sites.map(site => `${stackedKey(site)} ${site.where}`)).toEqual([
+      'a-row on button Rows.tsx:2',
+    ]);
+  });
+
+  it('does not follow a property name to a variable of the same name', () => {
+    const sites = findStackedSites([
+      BUTTON,
+      {
+        fileName: 'Prop.tsx',
+        text: [
+          `import {Button} from '../Button';`,
+          `function a() { const className = themeProps('other-row').className; return className; }`,
+          `function b(props) { return <Button className={props.className} />; }`,
+        ].join('\n'),
+      },
+    ]);
+    expect(sites).toEqual([]);
+  });
+
   it('ignores a local tag and a tag with no target of its own', () => {
     const sites = findStackedSites([
       {
@@ -1663,15 +1760,72 @@ describe('stacked targets need their own anatomy part (INV5)', () => {
     }
   }
 
-  // The rows frozen when the check was added. A row leaves when its record
-  // meets INV5; this number goes down with it and never up.
-  const FROZEN_ROWS = 52;
+  // The rows frozen when the check was added. The baseline may hold only
+  // these: a row leaves when its record meets INV5 or the code stops placing
+  // the target, and no other row takes its place.
+  const FROZEN_KEYS: ReadonlySet<string> = new Set([
+    'alert-dialog on dialog',
+    'app-shell-sidenav on layout-panel',
+    'banner-close on button',
+    'banner-icon on icon',
+    'calendar-nav on button',
+    'chat-send-button on button',
+    'checkbox-label on field-label',
+    'checkbox-list on field',
+    'clickable-card on card',
+    'code-block-copy-button on button',
+    'comment-composer on stack',
+    'comment-thread on stack',
+    'comments on stack',
+    'complex-selector-indicator-icon on icon',
+    'date-input-toggle-icon on icon',
+    'date-range-input-toggle-icon on icon',
+    'date-time-input-clock-icon on icon',
+    'date-time-input-toggle-icon on icon',
+    'dialog-header-close-icon on icon',
+    'drawer-header-close-icon on icon',
+    'dropdown-menu-divider on divider',
+    'dropdown-menu-indicator-icon on icon',
+    'dropdown-menu-item on item',
+    'emoji-picker on stack',
+    'field-status-icon on icon',
+    'file-input-icon on icon',
+    'input-clear-button on button',
+    'input-clear-icon on icon',
+    'input-status-icon on icon',
+    'list-item on item',
+    'markdown-blockquote on blockquote',
+    'media-artwork on aspect-ratio',
+    'media-captions-button on toggle-button',
+    'media-fullscreen-button on button',
+    'media-play-button on button',
+    'media-playback-rate-button on button',
+    'media-seek-button on button',
+    'media-track-button on button',
+    'media-volume-button on button',
+    'multi-selector-indicator-icon on icon',
+    'radio-list-item on item',
+    'selectable-card on card',
+    'selector-indicator-icon on icon',
+    'selector-option on item',
+    'switch-label on field-label',
+    'timer on text',
+    'timestamp on text',
+    'timestamp-copy-button on button',
+    'toast-close on button',
+    'toggle-button on button',
+    'transfer-list-item on item',
+    'transfer-list-item on list-item',
+  ]);
 
-  it('keeps the baseline frozen: it never grows', () => {
+  it('keeps the baseline frozen: no row joins it', () => {
+    const joined = Object.keys(baseline.rows).filter(
+      key => !FROZEN_KEYS.has(key),
+    );
     expect(
-      Object.keys(baseline.rows).length,
+      joined,
       'stackedTargets.test.baseline.json only shrinks. Fix the record instead of adding a row.',
-    ).toBeLessThanOrEqual(FROZEN_ROWS);
+    ).toEqual([]);
   });
 
   it('finds the stacked targets it guards', () => {
