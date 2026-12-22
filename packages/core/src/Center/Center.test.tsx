@@ -415,9 +415,13 @@ describe('Center inherited container padding', () => {
     );
     const center = screen.getByTestId('center');
     expect(declaredValue(center, '--container-padding-block-start')).toBe(
-      '0px',
+      'initial',
     );
-    expect(declaredValue(center, '--container-padding-block-end')).toBe('0px');
+    expect(declaredValue(center, '--container-padding-block-end')).toBe(
+      'initial',
+    );
+    expect(declaredValue(center, '--layout-padding-outer-y')).toBe('initial');
+    expect(declaredValue(center, '--layout-padding-outer-x')).toBeNull();
     expect(
       declaredValue(center, '--container-padding-inline-start'),
     ).toBeNull();

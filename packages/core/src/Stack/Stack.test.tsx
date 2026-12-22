@@ -683,17 +683,24 @@ describe('Stack padding precedence', () => {
       '--container-padding-block-start',
       '--container-padding-block-end',
     ]) {
-      expect(declaredValue(box(), name)).toBe('0px');
+      expect(declaredValue(box(), name)).toBe('initial');
       expect(box().style.getPropertyValue(name)).toBe('');
     }
+    expect(declaredValue(box(), '--layout-padding-outer-x')).toBe('initial');
+    expect(declaredValue(box(), '--layout-padding-outer-y')).toBe('initial');
   });
 
   it('leaves the inherited padding on an edge it does not pad', () => {
     render(<Stack paddingBlock={4} paddingInline={0} data-testid="stack" />);
-    expect(declaredValue(box(), '--container-padding-block-start')).toBe('0px');
-    expect(declaredValue(box(), '--container-padding-block-end')).toBe('0px');
+    expect(declaredValue(box(), '--container-padding-block-start')).toBe(
+      'initial',
+    );
+    expect(declaredValue(box(), '--container-padding-block-end')).toBe(
+      'initial',
+    );
     expect(declaredValue(box(), '--container-padding-inline-start')).toBeNull();
     expect(declaredValue(box(), '--container-padding-inline-end')).toBeNull();
+    expect(declaredValue(box(), '--layout-padding-outer-x')).toBeNull();
   });
 });
 
