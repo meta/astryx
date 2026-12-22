@@ -93,20 +93,16 @@ export function useEdgeFades(distance: number, isRTL: boolean): EdgeFades {
   const start = useMotionStyle(() => ({opacity: startOpacity}), [startOpacity]);
   const end = useMotionStyle(() => ({opacity: endOpacity}), [endOpacity]);
   // Right to left, a strip at rest sits at the overflow from the left edge. Its scroll event can come before the
-  // mapping is live, so the value takes the overflow once: from the layout handler that first gives it, or when a
-  // strip attaches (a new strip, or the direction turning right to left) with the overflow known. When the overflow
-  // changes, Android scrolls and the mapping sees it. iOS sends no event, so the value reads its offset and moves by
-  // the change. A read can answer after the strip detaches; the answer is then ignored.
+  // mapping is live. So the value takes the overflow once: when a layout handler first gives it, or when a strip
+  // attaches with the overflow known (the direction turning right to left after layout). When the overflow changes,
+  // Android scrolls and the mapping sees it. iOS sends no event, so the value reads its offset and moves by the
+  // change. A read can answer after the strip detaches; the answer is then ignored.
   const followsOverflowChange = fromLeftEdge && platform === 'ios';
   const placedFor = React.useRef<number | null>(null);
   const isAttached = React.useRef(false);
   const place = React.useCallback(
     (next: number) => {
-      if (!fromLeftEdge) {
-        placedFor.current = null;
-        return;
-      }
-      if (next <= 0) {
+      if (!fromLeftEdge || next <= 0) {
         return;
       }
       const previous = placedFor.current;
@@ -154,26 +150,12 @@ export function useEdgeFades(distance: number, isRTL: boolean): EdgeFades {
     (width: number) => setWidth('content', width),
     [setWidth],
   );
-  // The strip and direction the value was last placed for: the same strip attached again in the same direction (a
-  // re-render that hands React a new callback, a StrictMode replay) keeps its place.
-  const placedAs = React.useRef<{
-    readonly node: unknown;
-    readonly fromLeftEdge: boolean;
-  } | null>(null);
   const sourceRef = source.ref;
   const ref = React.useCallback(
     (node: unknown) => {
       const detach = sourceRef(node);
       isAttached.current = node !== null;
-      const last = placedAs.current;
-      if (
-        node !== null &&
-        (last === null ||
-          last.node !== node ||
-          last.fromLeftEdge !== fromLeftEdge)
-      ) {
-        placedAs.current = {node, fromLeftEdge};
-        placedFor.current = null;
+      if (node !== null) {
         place(stripOverflow(extentNow.current));
       }
       return () => {
@@ -181,7 +163,7 @@ export function useEdgeFades(distance: number, isRTL: boolean): EdgeFades {
         detach();
       };
     },
-    [sourceRef, place, fromLeftEdge],
+    [sourceRef, place],
   );
   return React.useMemo(
     () => ({

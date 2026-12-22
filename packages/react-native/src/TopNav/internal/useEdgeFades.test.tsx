@@ -140,7 +140,7 @@ it.each([
   },
 );
 
-it('the resting step is taken once per strip and direction: a re-render, a StrictMode replay or the same strip attached again keep the value; a direction change takes it again', () => {
+it('the resting step is taken once, as on main: a re-render, a StrictMode replay, a strip attached again and a second turn to right to left keep the value', () => {
   const os = jest.replaceProperty(Platform, 'OS', 'android');
   const route = jest
     .spyOn(nativeAnimatedRoute, 'nativeAnimationsReadFabricEvents')
@@ -178,11 +178,16 @@ it('the resting step is taken once per strip and direction: a re-render, a Stric
       latest?.ref(latestNode);
     });
     expect(jumps()).toEqual([220]);
-    // Left to right reads the logical offset (no step); back to right to left, the step is taken again.
+    // Another strip attached with the same overflow (start items removed and restored): no step, as on main.
+    act(() => {
+      latest?.ref({getNativeScrollRef: () => ({__nativeTag: 42})});
+    });
+    expect(jumps()).toEqual([220]);
+    // Left to right reads the logical offset (no step); a second turn to right to left takes none either.
     act(() => tree.update(strict(false)));
     expect(jumps()).toEqual([220]);
     act(() => tree.update(strict(true)));
-    expect(jumps()).toEqual([220, 220]);
+    expect(jumps()).toEqual([220]);
     act(() => tree.unmount());
   } finally {
     timing.mockRestore();
