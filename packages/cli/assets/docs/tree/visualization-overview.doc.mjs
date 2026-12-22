@@ -25,6 +25,10 @@ export const docs = {
         },
         {
           type: 'prose',
+          text: 'Astryx Charts (`@astryxdesign/charts`) is published only as a canary. To use it, install matching canaries of Charts and Core: `npm install @astryxdesign/charts@canary @astryxdesign/core@canary`. Then load both `@astryxdesign/core/astryx.css` and `@astryxdesign/charts/charts.css`. Canary versions can change between releases, so pin an exact version. To stay on a stable Core, build the same charts with Recharts, D3, or Vega-Lite as below; they need no Charts dependency. The [Charts README](https://github.com/meta/astryx/tree/main/packages/charts#trying-charts-in-your-own-project-canary) has the details.',
+        },
+        {
+          type: 'prose',
           text: 'Read them in this order:',
         },
         {
@@ -40,7 +44,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'Using Recharts, D3, Vega-Lite, or another renderer? Start with {@link generic:data-colors-in-renderers}.',
+          text: 'Using Recharts, D3, Vega-Lite, or another renderer? Start with {@link generic:data-colors-in-renderers}. Then give the chart its name, keyboard access, and tooltip with "Recharts, D3, and Vega-Lite" in {@link generic:layout-and-interactions-about}, and its marks with "Chart type recipes" in the same guide. The recipes use Recharts 3; `d3-scale` and `d3-shape` with `@types/d3-scale` and `@types/d3-shape`; or Vega-Lite 6 with `vega` and `vega-embed`.',
         },
       ],
     },

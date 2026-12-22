@@ -53,14 +53,14 @@ export const docs = {
             ],
             [
               'Bar',
-              'Vertical for time and short names. Horizontal for long names or more than about 8 bars',
+              "Vertical. Horizontal only when the reader asks for it, or when the category names can't fit legibly after wrapping or shortening",
               'None needed: one series has one color',
               'None for one series',
             ],
             [
               'Stacked bar',
               'As for bars',
-              'The legend, and segments in legend order with separators',
+              'Each segment named at the end of the last stack, or inside the segment when the name fits, plus the legend and segments in legend order with separators',
               'Bottom start, in stack order',
             ],
             [
@@ -72,7 +72,7 @@ export const docs = {
             [
               'Grouped and stacked bar',
               'As for bars',
-              'The legend, segments in legend order with separators, and the group named under each bar or in the subtitle',
+              "Segments named as for stacked bars, and each group named under its bars. Name the groups in the subtitle only when the renderer can't label them",
               'Bottom start, in stack order',
             ],
             [
@@ -84,7 +84,7 @@ export const docs = {
             [
               'Stacked area',
               'Time on the x-axis',
-              'The legend, and bands in legend order, each with a top edge in its series color',
+              'Each band named at its end, inside the band when the name fits, plus the legend and bands in legend order, each with a top edge in its series color',
               'Bottom start, in stack order',
             ],
             [
@@ -102,7 +102,7 @@ export const docs = {
             [
               'Candlestick',
               'Trading days on the x-axis',
-              'The tooltip and the table name each day Up or Down',
+              'A visible Up or Down mark on each filled candle, such as ▲ above a rising candle and ▼ below a falling one. The tooltip and the table also name the direction',
               'Bottom start: Up and Down',
             ],
           ],
@@ -253,6 +253,10 @@ export const docs = {
           type: 'prose',
           text: 'Use the spacing in "Chart surface" under "Chart styling" in {@link generic:chart-color-guidance}: `--spacing-1` between the title and subtitle, and `--spacing-4` before the plot and between the plot and the legend.',
         },
+        {
+          type: 'prose',
+          text: 'In a compact card, such as one 360 px wide and 260 px tall, keep the plot readable first. Give the plot a fixed height of at least 140 px and let the card grow, instead of shrinking the plot to make room for the legend and "Show data". Keep the legend labels short, so the legend fits on one line. When the card can\'t grow, put a "Show data" button at the end of the title row, and open the table in a dialog. Keep the tooltip whole: flip it to stay inside the card, or render it outside the card\'s clipping box, such as in a portal.',
+        },
       ],
     },
     {
@@ -269,13 +273,18 @@ export const docs = {
           items: [
             'Lines: the series name at the end of each line, in `--color-text-secondary`. When two end labels would overlap, move them apart vertically and keep each one next to the end of its line.',
             'Bars: the legend, and the same series order in the legend, the plot, the tooltip, and the table.',
-            'Stacks: segments in legend order, with a 1px separator between them.',
-            'Candlesticks: the word Up or Down for each day in the tooltip and the table. Candles stay filled.',
+            'Stacks: the name of each segment at the end of the last stack, or inside the segment when the name fits, plus segments in legend order with a 1px separator between them. In a stacked area, name each band at its end.',
+            "Grouped and stacked bars: each group named under its bars, plus the cue for stacks. Name the groups in the subtitle only when the renderer can't label them.",
+            'Candlesticks: a visible Up or Down mark on each candle, such as ▲ above a rising candle and ▼ below a falling one. Candles stay filled. The tooltip and the table also name the direction.',
           ],
         },
         {
           type: 'prose',
           text: 'Use dashes only for targets, forecasts, and reference lines, never to tell data series apart. Use patterns, such as stripes or hatching, only for print or a forced-colors mode.',
+        },
+        {
+          type: 'prose',
+          text: "Put the cue in the plot, where people compare the marks. A tooltip or a table can repeat it, but can't be the only place it appears. Astryx Charts doesn't draw segment names, group labels under the bars, or direction marks yet. For those chart types in Astryx Charts, show a visible table of the values next to the chart.",
         },
       ],
     },
@@ -285,7 +294,11 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: 'Draw bars vertically when the x-axis is time or the category names are short. Draw them horizontally when the names are long or there are more than about 8 bars, so each name reads on one line. Keep time on the x-axis in every chart type.',
+          text: 'Draw bars vertically by default: simple, grouped, stacked, and grouped and stacked bars, in every renderer. Keep time on the x-axis in every chart type; when the dates crowd, show fewer date labels before you change anything else. For categories, switch to horizontal bars only when the reader asks for them, or when the names can\'t fit legibly at the chart\'s intended width after wrapping and sensible shortening, such as a ranking of long product names. The number of bars alone is not a reason to switch, and the 8 named series in "How many series" in {@link generic:choose-a-chart} are a different limit.',
+        },
+        {
+          type: 'prose',
+          text: 'Renderers name the orientation differently. In Recharts, `layout="vertical"` on `BarChart` draws horizontal bars: it stacks the categories vertically, on a category `YAxis` with a number `XAxis`. The default layout draws vertical bars. In Vega-Lite, put the category field on `x` for vertical bars and on `y` for horizontal ones. In D3, put the band scale on x for vertical bars and on y for horizontal ones.',
         },
         {
           type: 'prose',
@@ -368,7 +381,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'Use a native `details` element with the summary "Show data" in every renderer. It is a disclosure: the browser tells assistive technology whether the table is shown, and it needs no script. The code is in "Show data" under "Chart type recipes" in {@link generic:layout-and-interactions-about}.',
+          text: 'Use a native `details` element with the summary "Show data" in every renderer. The one exception is a compact card that can\'t grow, as "Chart frame" in this guide says. It is a disclosure: the browser tells assistive technology whether the table is shown, and it needs no script. The code is in "Show data" under "Chart type recipes" in {@link generic:layout-and-interactions-about}.',
         },
       ],
     },

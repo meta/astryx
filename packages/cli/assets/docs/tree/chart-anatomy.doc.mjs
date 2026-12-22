@@ -77,7 +77,7 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: 'For a small chart, use a data table. `@astryxdesign/charts` renders a visually hidden one for screen readers when data rows × distinct data keys (annotations excluded) is 100 or less. When people compare exact values, also show a visible table. A tooltip is not a text alternative. For larger charts, see **how to provide a text alternative** (see {@link generic:chart-data-table-and-text-alternative}).',
+          text: "For a small chart, use a data table. `@astryxdesign/charts` adds a visually hidden one for screen readers only when the chart has rows, at least one series reads a data key, and rows × distinct data keys (annotations excluded) is 100 or less. Its column headings are the raw data keys, and heatmaps and stream charts get none. Supply your own table or summary when the chart has more cells, a heatmap or stream, uncertainty such as a band's bounds, or keys that aren't readable names. When people compare exact values, also show a visible table. A tooltip is not a text alternative. For larger charts, see **how to provide a text alternative** (see {@link generic:chart-data-table-and-text-alternative}).",
         },
         {
           type: 'prose',
@@ -241,7 +241,7 @@ export const docs = {
             '**Hover indicator:** On bars along a category axis, show a translucent band to highlight the hovered column. On lines and areas, use a vertical crosshair to mark the hovered x. The indicator does not replace the series color.',
             '**Hover dots:** On lines and areas, a dot marks each series\' value at the hovered x. Bars get no dots. See the **hover styling guidance** (see "Chart marks" under "Chart styling" in {@link generic:chart-color-guidance}).',
             "**Placement:** Snap and fix the tooltip to avoid unnecessary motion from following the pointer. Vertically align it to a point, crosshair or center of a bar and anchor it horizontally. Flip it near the chart's edge.",
-            '**Pointer and keyboard:** Open the tooltip on pointer hover and when keyboard focus moves to a position, as **Keyboard** (see {@link generic:chart-keyboard}) describes. The Astryx Charts tooltip opens on pointer hover only, so give keyboard users the values in a visible table or behind "Show data" (see "Show data" in {@link generic:chart-defaults}). Its automatic table is visually hidden and only covers small charts.',
+            '**Pointer and keyboard:** Open the tooltip on pointer hover and when keyboard focus moves to a position, as **Keyboard** (see {@link generic:chart-keyboard}) describes. The Astryx Charts tooltip opens on pointer hover only, so give keyboard users the values in a visible table or behind "Show data" (see "Show data" in {@link generic:chart-defaults}). Its automatic table is visually hidden and covers only some charts, as "Give a text alternative" in this guide says.',
             '**Focus:** The tooltip never takes focus. It is a description of the current position, not a control.',
           ],
         },
