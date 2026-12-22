@@ -38,7 +38,6 @@ import {
   COMMAND_PRIORITY_HIGH,
   IS_APPLE,
   KEY_DOWN_COMMAND,
-  isExactShortcutMatch,
   type LexicalEditor,
   type NodeKey,
 } from 'lexical';
@@ -67,9 +66,7 @@ import {
 import {LinkForm, REMOVE_LINK_GLYPH} from './linkForm';
 import {isOpenableUrl} from './linkUtils';
 import {useEditorFocusAndDrag} from './useEditorFocusAndDrag';
-
-/** The mask Lexical matches the primary shortcut modifier with. */
-const PRIMARY_MODIFIER = {ctrlKey: !IS_APPLE, metaKey: IS_APPLE};
+import {isInsertLink} from './internal/ToolbarLinkPopover';
 
 /** Whether the primary modifier is held: Cmd on Apple platforms, else Ctrl. */
 function isPrimaryModifier(event: {metaKey: boolean; ctrlKey: boolean}) {
@@ -376,13 +373,20 @@ export function RichTextEditorLinkPopoverPlugin({
 }: RichTextEditorLinkPopoverPluginProps = {}): JSX.Element | null {
   const [editor] = useLexicalComposerContext();
   const t = useTranslator();
-  const {isFocusWithin, isDragging} = useEditorFocusAndDrag(editor);
+
   const [caret, setCaret] = useState(() => readCaretLink(editor));
   const [isEditable, setIsEditable] = useState(() => editor.isEditable());
   // Escape keeps the caret's popover away until the caret is in another link.
   const [dismissedKey, setDismissedKey] = useState<NodeKey | null>(null);
   // The link being edited, while the form is open.
   const [editing, setEditing] = useState<LinkTarget | null>(null);
+  // Focus that leaves the editor and the popover ends the edit, so the form
+  // never comes back on its own.
+  const endEditing = useCallback(() => setEditing(null), []);
+  const {isFocusWithin, isDragging} = useEditorFocusAndDrag(
+    editor,
+    endEditing,
+  );
   // Bumped as Lexical attaches a root element, so the portal container is
   // read again. The root itself is never kept in state.
   const [, rerenderForRoot] = useReducer((count: number) => count + 1, 0);
@@ -415,6 +419,10 @@ export function RichTextEditorLinkPopoverPlugin({
     const unregisterEditable = editor.registerEditableListener(setIsEditable);
     let last = readCaretLink(editor);
     const unregisterUpdate = editor.registerUpdateListener(() => {
+      // An edited link that is gone ends the edit.
+      setEditing(current =>
+        current != null && !isLinkKey(editor, current.key) ? null : current,
+      );
       const next = readCaretLink(editor);
       if (next?.key === last?.key && next?.url === last?.url) {
         return;
@@ -459,7 +467,7 @@ export function RichTextEditorLinkPopoverPlugin({
       editor.registerCommand(
         KEY_DOWN_COMMAND,
         event => {
-          if (!isExactShortcutMatch(event, 'k', PRIMARY_MODIFIER)) {
+          if (!isInsertLink(event)) {
             return false;
           }
           const link = readCaretLink(editor);

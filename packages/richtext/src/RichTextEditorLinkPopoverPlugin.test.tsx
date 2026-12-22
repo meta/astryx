@@ -513,6 +513,41 @@ describe('the link popover plugin', () => {
     ).toBeInTheDocument();
   });
 
+  it('ends the edit when focus leaves, so the form does not come back in plain text', async () => {
+    const editor = await renderEditor();
+    await seedLink(editor);
+    await screen.findByRole('group', {name: 'Link'});
+    fireEvent.click(screen.getByRole('button', {name: 'Edit link'}));
+    const address = await screen.findByRole('textbox', {name: 'URL'});
+    await waitFor(() => expect(address).toHaveFocus());
+
+    const outside = document.createElement('button');
+    document.body.append(outside);
+    act(() => outside.focus());
+    await waitFor(() =>
+      expect(screen.queryByRole('textbox', {name: 'URL'})).toBeNull(),
+    );
+
+    // Back into the editor, with the caret in plain text after the link.
+    act(() => {
+      editor.update(
+        () => {
+          const paragraph = $getRoot().getFirstChild();
+          if ($isElementNode(paragraph)) {
+            paragraph.append($createTextNode(' after'));
+            paragraph.selectEnd();
+          }
+        },
+        {discrete: true},
+      );
+    });
+    act(() => editor.getRootElement()?.focus());
+    await act(async () => {});
+    expect(screen.queryByRole('textbox', {name: 'URL'})).toBeNull();
+    expect(popover()).toBeNull();
+    outside.remove();
+  });
+
   it.each([
     ['read-only', {isReadOnly: true}],
     ['disabled', {isDisabled: true}],

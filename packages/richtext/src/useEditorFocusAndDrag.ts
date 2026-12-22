@@ -69,8 +69,14 @@ function watchFocusAndDrag(
   };
 }
 
+/**
+ * Whether focus is in the editor's frame and whether a primary press is
+ * dragging in its editable root. `onFocusLeave` runs when focus leaves the
+ * frame; pass a stable callback, since a new one attaches the listeners again.
+ */
 export function useEditorFocusAndDrag(
   editor: LexicalEditor,
+  onFocusLeave?: () => void,
 ): EditorFocusAndDrag {
   const [isFocusWithin, setIsFocusWithin] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
@@ -89,7 +95,12 @@ export function useEditorFocusAndDrag(
         return;
       }
       detach = watchFocusAndDrag(root, {
-        onFocusWithin: setIsFocusWithin,
+        onFocusWithin: isWithin => {
+          setIsFocusWithin(isWithin);
+          if (!isWithin) {
+            onFocusLeave?.();
+          }
+        },
         onDragStart: () => setIsDragging(true),
         onDragEnd: endDrag,
       });
@@ -98,7 +109,7 @@ export function useEditorFocusAndDrag(
       unregister();
       detach?.();
     };
-  }, [editor]);
+  }, [editor, onFocusLeave]);
 
   return {isFocusWithin, isDragging};
 }
