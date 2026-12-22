@@ -11,6 +11,7 @@ approved_at: 2026-08-30
 owners: [cixzhang, imdreamrunner]
 applies_to:
   [
+    packages/core/src/AppShell/AppShell.tsx,
     packages/core/src/DateTimeInput/DateTimeInput.tsx,
     packages/core/src/Layer/,
     packages/core/src/Popover/,
@@ -29,6 +30,7 @@ verified_by:
   [
     packages/core/src/Layer/useLayer.test.tsx,
     packages/core/src/Layer/layerViewportInset.test.ts,
+    packages/core/src/Layer/unfoldedDuoInset.test.tsx,
     packages/core/src/Layer/layerViewportInset.consumer-build.test.mjs,
     packages/core/src/Layer/useLayerKeyboardClearance.test.tsx,
     packages/core/src/Layer/LayerProvider.test.tsx,
@@ -224,7 +226,20 @@ portal cannot lose it, and a layer with no provider — nothing written, every
 property reading `0px` — renders exactly as one under a default provider. A
 hand-written property is an unsupported escape hatch. The inline gutter reads
 the larger of the two physical safe-area insets so a flipped layer still clears
-a notch. `Layer/layerViewportInset.stylex.ts` holds the one definition. The
+a notch. `Layer/layerViewportInset.stylex.ts` holds the one definition.
+On an unfolded iPhone Duo, Safari reports a top safe-area inset while its
+compact bar shows, although the page already starts below that bar. Core's
+private flag `--_is-unfolded-duo` is `1` only under the media query that matches
+that state, where the viewport has the unfolded display's shape (between 7:10 and 19:10, width to height, in either orientation) on a reported device of the Duo's size (`(min-aspect-ratio: 7/10) and (max-aspect-ratio: 19/10) and (min-device-width: 440px) and (max-device-width: 700px) and (min-device-height: 600px) and (max-device-height: 700px)`, which uses the deprecated `device-width` and `device-height` features), and `0` elsewhere.
+`Layer/unfoldedDuoInset.stylex.ts`, a Core module that is not exported, holds the definition of that query and of the scaled top inset, `env(safe-area-inset-top) × (1 − flag)`, which the five surfaces import. The layer gutter in `Layer/layerViewportInset.stylex.ts` repeats the inset in its own value, because StyleX allows only static values in its constants, and `layerViewportInset.test.ts` keeps the two equal. Each surface
+that clears the top safe-area inset (the layer's top gutter, the toast viewport,
+the full-screen Dialog, and AppShell's header region and sidenav-only top bar)
+sets the flag on its own element and reads that scaled inset. The flag scales
+only a reported top inset, so where the unfolded Duo reports none, as in a
+full-screen web view with the status bar at the side, it removes nothing. No
+theme or app sets the flag. Review it at each iOS major release, and remove it
+when Safari on the unfolded Duo stops reporting a top inset under the compact
+bar, or stops reporting the cover screen as the device. The
 gutter is a margin, so the margin box is what must fit a position option and
 what the browser's overflow shift keeps inside the viewport: a layer that would
 end inside the gutter or under a declared bar does not fit there and the next
@@ -968,6 +983,7 @@ it on the surface inside the layer and run no layout while it plays.
   `Layer/layerInset.ts` owns the `--astryx-layer-inset-*` properties a layer or
   the toast viewport writes on itself to carry it; `Layer/clampInlineSize.ts`
   owns the clamp a consumer applies to a size of its own.
+- `Layer/unfoldedDuoInset.stylex.ts` owns the unfolded-Duo flag's query and scaled top inset; it is internal to Core and not exported;
 - `Layer/useLayerKeyboardClearance.ts` owns the software keyboard's cap on an
   open anchor-mode layer; the runtime imports it through `Layer/LayerTouch.ts`,
   its one touch module. `Layer/layerKeyboardClearance.ts` holds the clearance

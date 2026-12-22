@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- **On touch, DateInput's Astryx field and DateTimeInput's date open the calendar from a tap anywhere on the field,
+  with no virtual keyboard.** The field is one press target (the calendar glyph and the date; role button, named for
+  the field, the spoken date as its value, expanded while open, the same day and month adjust actions) that opens the
+  bottom sheet, or with `presentation="popover"` a popover anchored to the whole field. Enter or Space on a hardware
+  keyboard opens it too, and focus returns to the field when it closes and after Clear (what VoiceOver and TalkBack
+  announce is not measured on a device). Typing a date stays
+  for a mouse or trackpad (the field turns into the typed field at its first press there). Before, a tap on the date
+  text or the blank part of the field focused a text input and raised the keyboard; only the glyph opened the
+  calendar. Value handling, clear, min/max, disabled, loading and the native presentation are unchanged. The
+  field's `InputHandle` (`focus`, `blur`, `isFocused`) acts on the typed field, as with the native picker: on touch
+  there is no text input to focus.
 - **The drawn Switch's track colour fades between off and on when its value changes** (the theme's fast duration and
   standard easing, as core's track transition), natively; it never follows a finger moving the thumb, a rejected
   drag leaves it as it was, and under Reduce Motion it changes at once. The checked state still changes at once with the
