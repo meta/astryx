@@ -431,7 +431,7 @@ function referencedTokens(values: TokenValues, from: string): Set<string> {
  * reaches the control edge, or when it changes the border only through a
  * token the border reads and another rule's border reaches the control edge:
  * a later alias there would loop wherever both match. Rules that reach the
- * control edge only together are a stated limit (INV22). A rule that sets its
+ * control edge only together are a stated limit. A rule that sets its
  * own control edge, or a theme root that sets one, needs none.
  */
 export function controlEdgeRuleWrites(
