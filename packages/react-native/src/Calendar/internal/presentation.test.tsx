@@ -83,6 +83,14 @@ const rangePickers = (root: ReactTestInstance) =>
   );
 const textInputs = (root: ReactTestInstance) =>
   root.findAll(node => (node.type as unknown) === 'TextInput');
+/** The drawn date field on touch: one press target (role button) named for the field, which opens the calendar. */
+const fieldButtons = (root: ReactTestInstance, label: string) =>
+  root.findAll(
+    node =>
+      typeof node.type === 'string' &&
+      node.props.accessibilityRole === 'button' &&
+      node.props.accessibilityLabel === label,
+  );
 /** The host props the component handed the double (the double's own props, minus what it spreads on its View). */
 const hostProps = (node: ReactTestInstance) =>
   node.props as Record<string, unknown> & {
@@ -404,7 +412,7 @@ describe('the calendar rule and what the native picker cannot express', () => {
       />,
     );
     expect(pickers(tree.root)).toHaveLength(0);
-    expect(textInputs(tree.root)).toHaveLength(1);
+    expect(fieldButtons(tree.root, 'Due')).toHaveLength(1);
     expect(warn).toHaveBeenCalledTimes(1);
     expect(String(warn.mock.calls[0]![0])).toMatch(
       /DateInput asked for presentation 'native'.*persian/,
@@ -602,7 +610,7 @@ describe('the calendar rule and what the native picker cannot express', () => {
 });
 
 describe('without the platform’s pickers (Jest, the web, no controls package): today’s Astryx fields, no warning', () => {
-  it('DateInput, TimeInput, DateTimeInput draw their typed fields; DateRangeInput its trigger', () => {
+  it('on touch DateInput and DateTimeInput’s date draw the field that opens the calendar, TimeInput and DateTimeInput’s time their typed fields; DateRangeInput its trigger', () => {
     const tree = withEngine(
       <>
         <DateInput label="Due" value="2026-03-21" onChange={noop} />
@@ -622,7 +630,10 @@ describe('without the platform’s pickers (Jest, the web, no controls package):
     );
     expect(pickers(tree.root)).toHaveLength(0);
     expect(rangePickers(tree.root)).toHaveLength(0);
-    expect(textInputs(tree.root)).toHaveLength(4);
+    expect(textInputs(tree.root)).toHaveLength(2);
+    expect(fieldButtons(tree.root, 'Due')).toHaveLength(1);
+    expect(fieldButtons(tree.root, 'Starts')).toHaveLength(1);
+    expect(fieldButtons(tree.root, 'Stay')).toHaveLength(1);
     expect(warn).not.toHaveBeenCalled();
   });
 
@@ -636,7 +647,7 @@ describe('without the platform’s pickers (Jest, the web, no controls package):
       />,
       {host: false},
     );
-    expect(textInputs(tree.root)).toHaveLength(1);
+    expect(fieldButtons(tree.root, 'Due')).toHaveLength(1);
     expect(warn).toHaveBeenCalledTimes(1);
     expect(String(warn.mock.calls[0]![0])).toMatch(
       /DateInput asked for presentation 'native'/,
@@ -1082,7 +1093,9 @@ describe('drawn by default; native only under an opt-in', () => {
     const tree = renderWithTheme(family);
     expect(pickers(tree.root)).toHaveLength(0);
     expect(rangePickers(tree.root)).toHaveLength(0);
-    expect(textInputs(tree.root).length).toBeGreaterThanOrEqual(3);
+    expect(textInputs(tree.root)).toHaveLength(2);
+    expect(fieldButtons(tree.root, 'Due')).toHaveLength(1);
+    expect(fieldButtons(tree.root, 'Starts')).toHaveLength(1);
     expect(warn).not.toHaveBeenCalled();
   });
 

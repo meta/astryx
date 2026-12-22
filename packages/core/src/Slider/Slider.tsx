@@ -681,6 +681,41 @@ function snapToStep(val: number, min: number, step: number): number {
   return Number(snapped.toFixed(precision));
 }
 
+/**
+ * Moves `value` by `count` steps, rounding away binary floating-point error as
+ * `snapToStep` does: `0.7 - 2 * 0.1` is `0.49999999999999994` before rounding.
+ * The result keeps the decimals of `value` and of the offset, so an off-grid
+ * value is not rounded onto the grid.
+ */
+function offsetBySteps(value: number, count: number, step: number): number {
+  const offset = value + count * step;
+  const precision = Math.max(
+    getDecimalPrecision(value),
+    getDecimalPrecision(step) + getDecimalPrecision(count),
+  );
+  // Past 20 decimals, rounding could cut real digits, so the sum is kept.
+  if (precision > 20) {
+    return offset;
+  }
+  // `+ 0` turns the `-0` that `toFixed` can produce into `0`.
+  return Number(offset.toFixed(precision)) + 0;
+}
+
+/**
+ * The farthest a range thumb may travel toward its sibling: the sibling's value
+ * moved toward this thumb by the `minStepsBetweenThumbs` gap.
+ */
+function siblingLimit(
+  values: ReadonlyArray<number>,
+  thumbIndex: number,
+  minSteps: number,
+  step: number,
+): number {
+  return thumbIndex === 0
+    ? offsetBySteps(values[1], -minSteps, step)
+    : offsetBySteps(values[0], minSteps, step);
+}
+
 function getPercent(val: number, min: number, max: number): number {
   if (max === min) {
     return 0;
@@ -1066,16 +1101,15 @@ export function Slider({ref, ...props}: SliderProps) {
         currentValues[thumbIndex] = clamped;
 
         // Enforce minStepsBetweenThumbs
-        const minGap = minStepsBetweenThumbs * step;
         if (thumbIndex === 0) {
           currentValues[0] = Math.min(
             currentValues[0],
-            currentValues[1] - minGap,
+            siblingLimit(currentValues, 0, minStepsBetweenThumbs, step),
           );
         } else {
           currentValues[1] = Math.max(
             currentValues[1],
-            currentValues[0] + minGap,
+            siblingLimit(currentValues, 1, minStepsBetweenThumbs, step),
           );
         }
 
@@ -1356,21 +1390,26 @@ export function Slider({ref, ...props}: SliderProps) {
       if (!isRange) {
         return next;
       }
-      const minGap = minStepsBetweenThumbs * step;
-      const [v0, v1] = valuesRef.current;
+      const limit = siblingLimit(
+        valuesRef.current,
+        index,
+        minStepsBetweenThumbs,
+        step,
+      );
       return index === 0
-        ? clamp(Math.min(next, v1 - minGap), min, max)
-        : clamp(Math.max(next, v0 + minGap), min, max);
+        ? clamp(Math.min(next, limit), min, max)
+        : clamp(Math.max(next, limit), min, max);
     },
     bounds: index => {
       if (!isRange) {
         return [min, max];
       }
-      const minGap = minStepsBetweenThumbs * step;
-      const [v0, v1] = valuesRef.current;
-      return index === 0
-        ? [min, clamp(v1 - minGap, min, max)]
-        : [clamp(v0 + minGap, min, max), max];
+      const limit = clamp(
+        siblingLimit(valuesRef.current, index, minStepsBetweenThumbs, step),
+        min,
+        max,
+      );
+      return index === 0 ? [min, limit] : [limit, max];
     },
     change: (index, next, from) =>
       updateValueRef.current(index, next, next !== max, from),
@@ -1547,11 +1586,16 @@ export function Slider({ref, ...props}: SliderProps) {
       if (isRange) {
         const newValues = [...values] as [number, number];
         newValues[thumbIndex] = clamped;
-        const minGap = minStepsBetweenThumbs * step;
         if (thumbIndex === 0) {
-          newValues[0] = Math.min(newValues[0], newValues[1] - minGap);
+          newValues[0] = Math.min(
+            newValues[0],
+            siblingLimit(newValues, 0, minStepsBetweenThumbs, step),
+          );
         } else {
-          newValues[1] = Math.max(newValues[1], newValues[0] + minGap);
+          newValues[1] = Math.max(
+            newValues[1],
+            siblingLimit(newValues, 1, minStepsBetweenThumbs, step),
+          );
         }
         newValues[0] = clamp(newValues[0], min, max);
         newValues[1] = clamp(newValues[1], min, max);
@@ -1635,11 +1679,14 @@ export function Slider({ref, ...props}: SliderProps) {
     // range mode a thumb can't cross its sibling (minus the
     // minStepsBetweenThumbs gap), and the result is always clamped to
     // [min, max].
-    const minGap = minStepsBetweenThumbs * step;
     const ariaValueMin =
-      isRange && thumbIndex === 1 ? clamp(values[0] + minGap, min, max) : min;
+      isRange && thumbIndex === 1
+        ? clamp(siblingLimit(values, 1, minStepsBetweenThumbs, step), min, max)
+        : min;
     const ariaValueMax =
-      isRange && thumbIndex === 0 ? clamp(values[1] - minGap, min, max) : max;
+      isRange && thumbIndex === 0
+        ? clamp(siblingLimit(values, 0, minStepsBetweenThumbs, step), min, max)
+        : max;
 
     // Suppress the per-thumb value bubble while the disabled-message tooltip is
     // showing, so a disabled slider surfaces the *reason* on hover/focus rather

@@ -13,7 +13,7 @@ import type {HostInstance} from 'react-native';
 import renderer, {act} from 'react-test-renderer';
 import type {ReactTestInstance, ReactTestRenderer} from 'react-test-renderer';
 import {renderWithTheme, themedElement} from '../../test/render';
-import {findAllByRole, press} from '../../test/tree';
+import {findAllByRole, pointWithMouse, press} from '../../test/tree';
 import {useCalendarStyles} from '../Calendar/Calendar.styles';
 import {MIN_TOUCH_TARGET} from '../platform/constants';
 import {DateRangeInput} from '../DateRangeInput/DateRangeInput';
@@ -166,7 +166,7 @@ describe('drawn date popover layout', () => {
       /^\w+day, \w+ \d+, 2026/.test(String(node.props.accessibilityLabel)),
     );
 
-  it('DateInput popover: the calendar shows only the month’s week rows (March 2026: five), and the toggle is centred in the field row', () => {
+  it('DateInput popover: the calendar shows only the month’s week rows (March 2026: five); with a mouse the typed field’s toggle is centred in the field row', () => {
     const tree = renderWithTheme(
       <DateInput
         label="Due date"
@@ -175,7 +175,16 @@ describe('drawn date popover layout', () => {
         presentation="popover"
       />,
     );
-    // The toggle's slot centres it (the Popover's wrapper alone hugs the top of the row).
+    // Touch: the field is the press target and the popover's anchor.
+    openPopover(tree.root);
+    expect(dayButtons(tree.root)).toHaveLength(5 * 7);
+    act(() =>
+      tree.root
+        .findAll(node => (node.type as {name?: string}).name === 'Popover')[0]!
+        .props.onOpenChange(false),
+    );
+    // A mouse turns it into the typed field: the toggle's slot centres it (the Popover's wrapper alone hugs the top).
+    pointWithMouse(tree.root);
     let slot: ReactTestInstance | null = toggleOf(tree.root);
     let centred = false;
     while (slot) {
@@ -199,7 +208,11 @@ describe('drawn date popover layout', () => {
         presentation="bottom-sheet"
       />,
     );
-    press(toggleOf(tree.root));
+    press(
+      findAllByRole(tree.root, 'button').find(
+        node => node.props.accessibilityLabel === 'Due date',
+      )!,
+    );
     expect(dayButtons(tree.root)).toHaveLength(6 * 7);
   });
 
@@ -279,7 +292,11 @@ describe('drawn date popover layout', () => {
       if (presentation === 'popover') {
         openPopover(tree.root);
       } else {
-        press(toggleOf(tree.root));
+        press(
+          findAllByRole(tree.root, 'button').find(
+            n => n.props.accessibilityLabel === 'Due date',
+          )!,
+        );
       }
       const previous = findAllByRole(tree.root, 'button').find(n =>
         /^Previous/.test(String(n.props.accessibilityLabel)),
