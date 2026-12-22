@@ -415,9 +415,9 @@ function PaletteSheet({
   const NativeDrag = useNativeDragSnap();
   const transitions = useMotionTransitions();
   const dragY = useMotionValue(0);
-  // A dismissing drag keeps the view's props until the palette opens again. A prop change re-anchors an idle view, and
-  // that frame would stop the exit spring mid-way.
+  // A dismissing drag freezes the view's props until the palette opens again (the view also holds after a dismissal).
   const [isLeaving, setLeaving] = React.useState(false);
+  const leavingLine = React.useRef(0);
   const dragSpec = React.useMemo<MotionDragSpec>(
     () => ({
       axis: 'y',
@@ -427,7 +427,10 @@ function PaletteSheet({
       y: {
         before: 'held',
         after: 'free',
-        dismissAfter: measuredHeight * COMMAND_PALETTE_SWIPE.dismissFraction,
+        // Frozen while the panel leaves: closing drops the keyboard inset, which grows the panel.
+        dismissAfter: isLeaving
+          ? leavingLine.current
+          : measuredHeight * COMMAND_PALETTE_SWIPE.dismissFraction,
       },
       dismissFlick: {
         velocity: COMMAND_PALETTE_SWIPE.dismissVelocity,
@@ -442,6 +445,8 @@ function PaletteSheet({
     ({velocity}: DragSnapDismissEvent) => {
       // The panel keeps going down at the finger's speed while the palette closes. Under Reduce Motion it goes back in
       // place and fades with the palette.
+      leavingLine.current =
+        panelHeight.current * COMMAND_PALETTE_SWIPE.dismissFraction;
       setLeaving(true);
       animate(
         dragY,
@@ -590,8 +595,7 @@ function PaletteSheet({
     }),
     [present, nativeTranslate, reduced],
   );
-  // One style object across renders: on Android a re-render puts a natively animated prop back to its stale JavaScript
-  // value, and the native view writes the panel's position without JavaScript (the close re-renders mid-exit).
+  // One style object across renders: on Android a re-render puts a natively driven prop back to a stale value.
   const panelMotion = isHidden
     ? null
     : NativeDrag !== null

@@ -1,16 +1,13 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * A library drag as data: where it rests, how a release is judged, what happens past its ends and how it settles,
- * compiled onto the platform's native drag-and-snap view (`DragSnapView`, AstryxDragSnap), which follows the finger and
- * settles on the UI thread and is the only writer of the drag's motion values. JavaScript hears milestones (state, snap,
- * threshold, dismiss with the release velocity) and writes only through `snapTo` / `placeAt`.
+ * A library drag as data, compiled onto the native drag-and-snap view (`DragSnapView`), which follows the finger and
+ * settles on the UI thread. The view writes the drag's motion values; JavaScript writes them only through `snapTo` /
+ * `placeAt`, and after a dismissal, when the view holds and the component runs its exit on them.
  *
- * Shaped like Jetpack Compose's `anchoredDraggable` (anchors, a positional rule, a velocity rule, a settle spec), with
- * the view's own rules: the nearest detent (or where the release would coast), a dismiss line or a flick toward one,
- * UIScrollView's rubber band past an end. No per-move callback of any kind: with one JavaScript runtime each would be a
- * JavaScript wake per frame. Reduce Motion is the theme's (the view jumps), RTL the theme's (a horizontal axis's ends
- * mirror), and accessibility stays with the component (custom actions, buttons), never depending on the drag.
+ * Shaped like Compose's `anchoredDraggable`: anchors, a positional rule, a velocity rule, a settle spec. No per-move
+ * callback: each would wake JavaScript every frame. Reduce Motion and RTL are the theme's. Accessibility stays with the
+ * component.
  *
  *   const drag = useMotionDrag(spec, {x, y, progress: travel}, {onDismiss, onSnap});
  *   <DragSnap {...drag.viewProps}>{surface}</DragSnap>     // the view writes x, y and travel natively
@@ -61,7 +58,7 @@ export interface MotionDragSpec {
   readonly claim?: number;
   /** Rest positions along the axis (dp), ascending. */
   readonly detents: readonly number[];
-  /** The detent it rests on (anchored without motion while idle). */
+  /** The detent it rests on (anchored without motion while idle; held after a dismissal until the next drag or command). */
   readonly rest: number;
   /** The horizontal axis's ends (`x` or `either`); default held both ways, no dismissal. */
   readonly x?: MotionDragAxis;

@@ -33,11 +33,14 @@ internal class DragSnapDismissVelocityTest {
   private lateinit var activity: AstryxWebTestActivity
   private lateinit var view: AstryxDragSnapView
   private val dismissals = mutableListOf<Triple<String, Int, Double>>()
+  private val frames = mutableListOf<Double>()
   private var density = 1f
 
   private val sink =
       object : AstryxDragSnapEvents {
-        override fun onDragFrame(x: Double, y: Double, progress: Double) = Unit
+        override fun onDragFrame(x: Double, y: Double, progress: Double) {
+          frames.add(x)
+        }
 
         override fun onDragStateChange(state: String, axis: String) = Unit
 
@@ -133,6 +136,29 @@ internal class DragSnapDismissVelocityTest {
     val (_, direction, velocity) = dismissals.single()
     assertEquals(-1, direction)
     assertTrue("velocity $velocity dp/ms is negative", velocity < -1.0)
+  }
+
+  @Test
+  fun afterADismissalTheViewHoldsUntilTheNextDragThenStartsFromItsRest() {
+    // AstryxDragSnap.dismiss-hold: the component runs its exit on the values the view drives.
+    drag(40f, 240f, 10, 10, 0)
+    assertEquals(1, dismissals.size)
+    frames.clear()
+    instrumentation.runOnMainSync {
+      view.host.detents = listOf(30.0)
+      view.host.didUpdateProps()
+    }
+    SystemClock.sleep(200)
+    instrumentation.waitForIdleSync()
+    assertEquals("no frame while the view holds: $frames", emptyList<Double>(), frames.toList())
+    // The next drag starts from the (new) rest: 30 dp plus the finger's travel, not from where the dismissal left it.
+    val down = SystemClock.uptimeMillis()
+    send(down, down, MotionEvent.ACTION_DOWN, 40f)
+    send(down, down + 16, MotionEvent.ACTION_MOVE, 60f)
+    send(down, down + 32, MotionEvent.ACTION_MOVE, 70f)
+    instrumentation.waitForIdleSync()
+    assertTrue("the drag starts from the rest: $frames", frames.isNotEmpty() && kotlin.math.abs(frames.last() - 60.0) < 2.0)
+    send(down, down + 48, MotionEvent.ACTION_CANCEL, 70f)
   }
 
   @Test
