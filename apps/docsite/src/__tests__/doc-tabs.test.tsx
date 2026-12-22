@@ -148,6 +148,20 @@ describe('tabs from the sections a page has', () => {
     expect(screen.getByRole('tabpanel')).toHaveTextContent('Chart styling');
   });
 
+  it('opens the first tab the page shows, not Guidelines, on a page with only Tokens sections', () => {
+    search = 'tab=implementation';
+    render(
+      <FoundationsDocView
+        title="Styling"
+        description="Chart color."
+        sections={[section('tokens-categorical', 'Categorical')]}
+      />,
+    );
+    expectTabs(['Tokens']);
+    expectSelected('Tokens');
+    expect(screen.getByRole('tabpanel')).toHaveTextContent('Categorical');
+  });
+
   it('still opens the Tokens tab from ?tab=tokens', () => {
     search = 'tab=tokens';
     render(
