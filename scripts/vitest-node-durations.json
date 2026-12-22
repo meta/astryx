@@ -162,7 +162,7 @@
     ".github/scripts/workflow-artifact-names.test.mjs": 0,
     ".github/scripts/workflow-paths.test.mjs": 0,
     "apps/docsite/scripts/lockfile-overrides.test.mjs": 1,
-    "apps/sandbox/src/app/(fullscreen)/pages/diffviewer-perf/benchmark.test.ts": 5.4,
+    "apps/sandbox/src/app/(fullscreen)/pages/code-diff-perf/benchmark.test.ts": 5.4,
     "apps/sandbox/src/app/(fullscreen)/pages/markdown-perf/benchmark.test.ts": 0,
     "apps/sandbox/src/app/(fullscreen)/pages/markdown-perf/benchmarkProfiles.test.ts": 0,
     "apps/sandbox/src/app/(fullscreen)/pages/perfReadings.test.ts": 0,

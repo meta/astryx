@@ -104,7 +104,11 @@ export async function publishFrames({
   };
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (
+  process.argv[1] &&
+  fs.existsSync(process.argv[1]) &&
+  fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
+) {
   const flag = name => {
     const index = process.argv.indexOf(`--${name}`);
     return index === -1 ? null : process.argv[index + 1];

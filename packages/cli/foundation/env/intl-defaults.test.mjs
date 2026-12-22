@@ -13,6 +13,7 @@
 import {afterAll, beforeAll, describe, expect, it, vi} from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import {useTestCacheHome} from '../../test-utils/test-home.mjs';
 
 const {TEMP_ROOT} = await vi.hoisted(async () => {
   const nodeFs = await import('node:fs');
@@ -32,8 +33,8 @@ vi.mock('../fs/paths.mjs', async importOriginal => ({
 
 /** @type {typeof import('./intl-defaults.mjs')} */
 let intl;
-const savedCache = process.env.XDG_CACHE_HOME;
-const STORE = path.join(TEMP_ROOT, 'cache', 'astryx', 'catalogs');
+/** The kept store, in a home of the test file's own. */
+const STORE = useTestCacheHome(TEMP_ROOT);
 const ZONES = path.join(TEMP_ROOT, 'zoneinfo');
 const LOCALTIME = path.join(TEMP_ROOT, 'etc', 'localtime');
 const TIMEZONE_FILE = path.join(TEMP_ROOT, 'etc', 'timezone');
@@ -105,16 +106,13 @@ beforeAll(async () => {
     path.join(cli, 'clients', 'cli', 'build-id.generated.json'),
     JSON.stringify({id: 'intl-defaults-test'}),
   );
-  process.env.XDG_CACHE_HOME = path.join(TEMP_ROOT, 'cache');
   fs.mkdirSync(STORE, {recursive: true, mode: 0o700});
-  fs.chmodSync(path.join(TEMP_ROOT, 'cache', 'astryx'), 0o700);
+  fs.chmodSync(path.dirname(STORE), 0o700);
   fs.mkdirSync(path.dirname(LOCALTIME), {recursive: true});
   intl = await import('./intl-defaults.mjs');
 });
 
 afterAll(() => {
-  if (savedCache === undefined) delete process.env.XDG_CACHE_HOME;
-  else process.env.XDG_CACHE_HOME = savedCache;
   fs.rmSync(TEMP_ROOT, {recursive: true, force: true});
 });
 

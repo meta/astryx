@@ -6,7 +6,7 @@ export const doc = {
   exampleFor: 'TextArea',
   name: 'TextArea — Character Count',
   displayName: 'TextArea — Character Count',
-  description: 'Textareas with maxLength and a live character counter. The counter turns red when the limit is exceeded.',
+  description: 'A textarea with maxLength and a live character counter. Type past the limit to see the counter turn red.',
   isReady: true,
   aspectRatio: 16 / 9,
   componentsUsed: ['TextArea'],
