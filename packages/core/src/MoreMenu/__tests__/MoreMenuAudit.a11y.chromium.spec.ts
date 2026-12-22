@@ -91,10 +91,9 @@ async function pageSensors(page: Page) {
 }
 
 /**
- * Every trigger with this accessible name: markup, ARIA, the element its
- * `aria-controls` names, box, cursor, and the contrast of its icon against
- * the backdrop it paints on. Colors are normalized through a canvas so any
- * CSS color syntax reads as sRGB.
+ * Every trigger with this accessible name: markup, ARIA, box, cursor, and the
+ * contrast of its icon against the backdrop it paints on. Colors are
+ * normalized through a canvas so any CSS color syntax reads as sRGB.
  */
 async function triggers(page: Page, name: string) {
   return page.evaluate(label => {
@@ -148,7 +147,6 @@ async function triggers(page: Page, name: string) {
       .map(button => {
         const rect = button.getBoundingClientRect();
         const controls = button.getAttribute('aria-controls');
-        const controlled = controls ? document.getElementById(controls) : null;
         const icon = button.querySelector('svg');
         let contrast = null;
         if (icon != null) {
@@ -177,9 +175,6 @@ async function triggers(page: Page, name: string) {
           buttonTarget: button.classList.contains('astryx-button'),
           moreMenuOnTrigger: button.classList.contains('astryx-more-menu'),
           controls,
-          controlledRole: controlled?.getAttribute('role') ?? null,
-          controlledTarget:
-            controlled?.classList.contains('astryx-more-menu') ?? false,
           cursor: getComputedStyle(button).cursor,
           box: {
             left: Math.round(rect.left * 10) / 10,
@@ -218,9 +213,10 @@ function checkTrigger(
     trigger.expanded === 'false',
     `${label} aria-expanded ${trigger.expanded}`,
   );
+  // A closed trigger names no popup; `openMenu` reads the open reference.
   check(
-    trigger.controlledRole === 'menu' && trigger.controlledTarget,
-    `${label} aria-controls names role ${trigger.controlledRole} (more-menu ${trigger.controlledTarget})`,
+    trigger.controls == null,
+    `${label} closed trigger names ${trigger.controls} in aria-controls`,
   );
   check(
     trigger.variant === expected.variant,

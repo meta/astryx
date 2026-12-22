@@ -18,6 +18,18 @@ affects_consumer_docs: [RichTextEditor, RichTextView, Markdown]
 
 # Markdown plugins in RichText system spec
 
+<!-- path-applicability:v1 -->
+
+```json
+{
+  "paths": [
+    "packages/richtext/src/editorNodes.ts",
+    "packages/richtext/src/markdownSerializers.ts",
+    "packages/richtext/src/RichTextEditor.tsx"
+  ]
+}
+```
+
 <!-- Describe the system, not the project: present tense, what it does. No proposals, history, pull requests, or research in the record; see docs/contributing/spec-writing.md and report its rubric results in the pull request. -->
 
 ## Intent

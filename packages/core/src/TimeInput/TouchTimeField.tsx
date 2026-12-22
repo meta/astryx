@@ -28,6 +28,10 @@ import {
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {inputRowSizeStyles} from '../Field/inputStyles.stylex';
+import {
+  fieldBoxProps,
+  fieldEditorProps,
+} from '../privateAttributes/focusOwner.stylex';
 import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
 import {BottomSheet} from '../BottomSheet';
 import {Button} from '../Button';
@@ -41,7 +45,7 @@ import {
 } from '../Field';
 import {useInputGroup} from '../InputGroup/InputGroupContext';
 import {useFieldInputStyling} from '../Field/fieldParts';
-import {joinAriaIDs} from '../utils/inputAria';
+import {joinAriaIDs, getInputARIA} from '../utils/inputAria';
 import {groupStyles, inputGroupItemProps} from '../InputGroup/groupStyles';
 import {useInputStatusIcon} from '../hooks/useInputStatusIcon';
 import {useBusyAnnouncement} from '../hooks/useBusyAnnouncement';
@@ -64,12 +68,11 @@ import {themeProps} from '../utils/themeProps';
 import {
   clampTime,
   formatISOTime,
-  getInputARIA,
   isTimeInRange,
-  mergeProps,
   parseISOTime,
   type ISOTimeString,
-} from '../utils';
+} from '../utils/timeParser';
+import {mergeProps} from '../utils/mergeProps';
 import {chainEventHandlers} from '../utils/chainEventHandlers';
 import {withholdCallerHandlers} from '../utils/disabledInteraction';
 import type {TimeInputProps} from './TimeInput';
@@ -232,9 +235,9 @@ export function TouchTimeField({
   const [optimisticValue, setOptimisticValue] = useOptimistic(value);
   const isBusy = isLoading || optimisticValue !== value;
   const sheetBodyRef = useRef<HTMLDivElement | null>(null);
-  // The busy Spinner is decorative; this control announces its busy start
-  // (spec:AST-086 FR8). A change made in the open modal sheet starts it while
-  // the sheet is open, so it is announced from inside the sheet.
+  // The busy Spinner is decorative; this control announces its busy start. A
+  // change made in the open modal sheet starts it while the sheet is open, so
+  // it is announced from inside the sheet.
   useBusyAnnouncement(
     isBusy,
     t('@astryx.spinner.loading'),
@@ -375,6 +378,7 @@ export function TouchTimeField({
 
   const inputWrapper = (
     <div
+      {...fieldBoxProps}
       ref={el => {
         disabledMessageTooltip.ref(el);
       }}
@@ -411,6 +415,7 @@ export function TouchTimeField({
         <Icon icon="clock" size="sm" color="secondary" />
       </button>
       <input
+        {...fieldEditorProps}
         {...controlProps}
         ref={mergedInputRef}
         id={id}

@@ -362,6 +362,8 @@ export function renderPmStep(step, pm) {
  * @property {DocPackageManager} pm the reader's package manager
  * @property {DocPin} [pin] the version the reader's project installs a
  *   package at, when it has one
+ * @property {boolean} [keepSwatchEscapes] leave an escaped swatch tag
+ *   (`{@@swatch …}`) escaped, for the read that renders swatch tags
  */
 
 /**
@@ -476,7 +478,13 @@ export function renderCommandTokens(text, options, lang = null) {
    */
   const render = (part, notes, wrap, stepOptions = options) =>
     part.replace(TOKEN, (whole, escaped, name, body = '') => {
-      if (escaped) return whole.replace('{@@', '{@');
+      // An escaped swatch tag in text a tag can sit in stays escaped here:
+      // the read that renders swatch tags shows it with one `@` fewer.
+      if (escaped) {
+        return name === 'swatch' && options.keepSwatchEscapes
+          ? whole
+          : whole.replace('{@@', '{@');
+      }
       if (!COMMAND_TOKENS.has(name)) return whole;
       const step = parseCommandToken(name, body);
       if ('error' in step) return whole;
@@ -579,8 +587,11 @@ export function commandTokensIn(text) {
   return found;
 }
 
-/** The token names a doc may write: these and `{@link}`. */
-export const DOC_TOKEN_NAMES = new Set([...COMMAND_TOKENS, 'link']);
+/**
+ * The token names a doc may write: these, `{@link}`, and `{@swatch}`
+ * (swatch.mjs).
+ */
+export const DOC_TOKEN_NAMES = new Set([...COMMAND_TOKENS, 'link', 'swatch']);
 
 /**
  * Every `{@name …}` whose name is not a doc token, for doctor.

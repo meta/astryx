@@ -1,0 +1,433 @@
+{
+  "AstryxDropZoneNativeComponent.ts#NativeProps.dropOperation": [
+    "move",
+    "copy"
+  ],
+  "AstryxGestureOwnerViewNativeComponent.ts#NativeProps.backGesture": [
+    "auto",
+    "always",
+    "atLeadingEdge",
+    "never"
+  ],
+  "AstryxGestureOwnerViewNativeComponent.ts#NativeProps.strategy": [
+    "delegate",
+    "requireToFail"
+  ],
+  "AstryxGlassViewNativeComponent.ts#NativeProps.colorScheme": [
+    "unspecified",
+    "light",
+    "dark"
+  ],
+  "AstryxGlassViewNativeComponent.ts#NativeProps.intensity": [
+    "ultraThin",
+    "thin",
+    "regular",
+    "thick",
+    "chrome"
+  ],
+  "AstryxGlassViewNativeComponent.ts#NativeProps.shape": [
+    "rect",
+    "capsule"
+  ],
+  "AstryxGlassViewNativeComponent.ts#NativeProps.variant": [
+    "regular",
+    "clear"
+  ],
+  "AstryxImageViewNativeComponent.ts#NativeProps.cachePolicy": [
+    "memoryDisk",
+    "memory",
+    "disk",
+    "none"
+  ],
+  "AstryxImageViewNativeComponent.ts#NativeProps.fit": [
+    "cover",
+    "contain",
+    "fill",
+    "none",
+    "scaleDown"
+  ],
+  "AstryxImageViewNativeComponent.ts#NativeProps.priority": [
+    "low",
+    "normal",
+    "high"
+  ],
+  "AstryxMaterialViewNativeComponent.ts#NativeProps.appearance": [
+    "light",
+    "dark"
+  ],
+  "AstryxMaterialViewNativeComponent.ts#NativeProps.colorScheme": [
+    "unspecified",
+    "light",
+    "dark"
+  ],
+  "AstryxMaterialViewNativeComponent.ts#NativeProps.intensity": [
+    "ultraThin",
+    "thin",
+    "regular",
+    "thick",
+    "chrome"
+  ],
+  "AstryxMaterialViewNativeComponent.ts#NativeProps.variant": [
+    "glass",
+    "glassClear",
+    "blur"
+  ],
+  "AstryxModalHostNativeComponent.ts#NativeProps.animationType": [
+    "none",
+    "slide",
+    "fade"
+  ],
+  "AstryxModalHostNativeComponent.ts#NativeProps.presentationStyle": [
+    "fullScreen",
+    "pageSheet",
+    "formSheet",
+    "overFullScreen"
+  ],
+  "AstryxModalHostNativeComponent.ts#OrientationChangeEvent.orientation": [
+    "portrait",
+    "landscape"
+  ],
+  "AstryxPresentationHostNativeComponent.ts#NativeProps.animation": [
+    "default",
+    "fade",
+    "none"
+  ],
+  "AstryxPresentationHostNativeComponent.ts#NativeProps.colorScheme": [
+    "unspecified",
+    "light",
+    "dark"
+  ],
+  "AstryxPresentationHostNativeComponent.ts#NativeProps.kind": [
+    "sheet",
+    "popover",
+    "dialog",
+    "alert",
+    "overlay"
+  ],
+  "AstryxPresentationHostNativeComponent.ts#NativeProps.presentationStyle": [
+    "sheet",
+    "pageSheet",
+    "formSheet",
+    "fullScreen",
+    "overFullScreen"
+  ],
+  "AstryxPresentationHostNativeComponent.ts#NativeProps.sheetTallest": [
+    "large",
+    "fit",
+    "height"
+  ],
+  "AstryxPresentationHostNativeComponent.ts#NativeProps.statusBarStyle": [
+    "auto",
+    "light",
+    "dark"
+  ],
+  "AstryxSafeAreaViewNativeComponent.ts#NativeProps.mode": [
+    "padding",
+    "margin"
+  ],
+  "AstryxScrollEdgeViewNativeComponent.ts#NativeProps.edge": [
+    "top",
+    "bottom"
+  ],
+  "AstryxScrollEdgeViewNativeComponent.ts#NativeProps.effect": [
+    "automatic",
+    "soft",
+    "hard",
+    "hidden"
+  ],
+  "AstryxSelectableTextNativeComponent.ts#NativeProps.colorScheme": [
+    "light",
+    "dark",
+    "system"
+  ],
+  "AstryxSymbolViewNativeComponent.ts#NativeProps.effect": [
+    "none",
+    "bounce",
+    "pulse",
+    "variableColor",
+    "scale",
+    "wiggle",
+    "rotate",
+    "breathe",
+    "drawOn",
+    "drawOff"
+  ],
+  "AstryxSymbolViewNativeComponent.ts#NativeProps.weight": [
+    "ultraLight",
+    "thin",
+    "light",
+    "regular",
+    "medium",
+    "semibold",
+    "bold",
+    "heavy",
+    "black"
+  ],
+  "AstryxSystemMenuNativeComponent.ts#NativeProps.colorScheme": [
+    "system",
+    "light",
+    "dark"
+  ],
+  "AstryxSystemMenuNativeComponent.ts#NativeProps.trigger": [
+    "tap",
+    "longPress"
+  ],
+  "camera/AstryxCameraViewNativeComponent.ts#NativeProps.facing": [
+    "back",
+    "front"
+  ],
+  "camera/AstryxCameraViewNativeComponent.ts#NativeProps.flash": [
+    "auto",
+    "on",
+    "off"
+  ],
+  "camera/AstryxCameraViewNativeComponent.ts#NativeProps.mode": [
+    "photo",
+    "video"
+  ],
+  "controls/AstryxDatePickerNativeComponent.ts#NativeProps.mode": [
+    "date",
+    "time",
+    "dateAndTime"
+  ],
+  "controls/AstryxDatePickerNativeComponent.ts#NativeProps.pickerStyle": [
+    "compact",
+    "inline",
+    "wheels",
+    "pill"
+  ],
+  "controls/AstryxDragSnapNativeComponent.ts#NativeProps.dragAxis": [
+    "vertical",
+    "horizontal",
+    "either"
+  ],
+  "controls/AstryxNativeButtonNativeComponent.ts#NativeProps.buttonStyle": [
+    "standard",
+    "glass"
+  ],
+  "controls/AstryxNativeButtonNativeComponent.ts#NativeProps.size": [
+    "sm",
+    "md",
+    "lg"
+  ],
+  "controls/AstryxNativeButtonNativeComponent.ts#NativeProps.variant": [
+    "primary",
+    "secondary",
+    "ghost",
+    "destructive"
+  ],
+  "controls/AstryxNativeSliderNativeComponent.ts#NativeProps.layoutDirection": [
+    "ltr",
+    "rtl"
+  ],
+  "controls/AstryxNativeTextFieldNativeComponent.ts#NativeProps.capitalize": [
+    "none",
+    "sentences",
+    "words",
+    "characters"
+  ],
+  "controls/AstryxNativeTextFieldNativeComponent.ts#NativeProps.contentType": [
+    "none",
+    "password",
+    "emailAddress"
+  ],
+  "controls/AstryxNativeTextFieldNativeComponent.ts#NativeProps.fieldStyle": [
+    "bordered",
+    "filled"
+  ],
+  "controls/AstryxNativeTextFieldNativeComponent.ts#NativeProps.keyboard": [
+    "default",
+    "email",
+    "numeric",
+    "decimal",
+    "phone",
+    "url",
+    "search"
+  ],
+  "controls/AstryxNativeTextFieldNativeComponent.ts#NativeProps.returnKey": [
+    "default",
+    "enter",
+    "done",
+    "go",
+    "next",
+    "previous",
+    "search",
+    "send"
+  ],
+  "controls/AstryxNativeTextFieldNativeComponent.ts#NativeProps.size": [
+    "sm",
+    "md",
+    "lg"
+  ],
+  "controls/AstryxNativeTextFieldNativeComponent.ts#NativeProps.spellCheck": [
+    "default",
+    "yes",
+    "no"
+  ],
+  "controls/AstryxNativeTextFieldNativeComponent.ts#NativeProps.status": [
+    "none",
+    "error",
+    "warning",
+    "success"
+  ],
+  "controls/AstryxPanZoomViewNativeComponent.ts#NativeProps.decelerationRate": [
+    "normal",
+    "fast"
+  ],
+  "controls/AstryxSegmentedControlNativeComponent.ts#NativeProps.layout": [
+    "hug",
+    "fill"
+  ],
+  "controls/AstryxSegmentedControlNativeComponent.ts#NativeProps.size": [
+    "sm",
+    "md",
+    "lg"
+  ],
+  "controls/AstryxSwipeRowNativeComponent.ts#NativeProps.leadingDrag": [
+    "panel",
+    "none",
+    "hold"
+  ],
+  "controls/AstryxSwipeRowNativeComponent.ts#NativeProps.swipeBehavior": [
+    "reveal",
+    "commit"
+  ],
+  "controls/AstryxSwipeRowNativeComponent.ts#NativeProps.trailingDrag": [
+    "panel",
+    "none",
+    "hold"
+  ],
+  "controls/AstryxZoomPagerNativeComponent.ts#NativeProps.decelerationRate": [
+    "normal",
+    "fast"
+  ],
+  "media/AstryxVideoViewNativeComponent.ts#NativeProps.controls": [
+    "none",
+    "system"
+  ],
+  "media/AstryxVideoViewNativeComponent.ts#NativeProps.resizeMode": [
+    "contain",
+    "cover"
+  ],
+  "navigation/AstryxHeaderSlotNativeComponent.ts#NativeProps.slot": [
+    "title",
+    "left",
+    "right"
+  ],
+  "navigation/AstryxStackHostNativeComponent.ts#NativeProps.colorScheme": [
+    "unspecified",
+    "light",
+    "dark"
+  ],
+  "navigation/AstryxStackHostNativeComponent.ts#StackBackPreventedEvent.source": [
+    "button",
+    "escape",
+    "reselect"
+  ],
+  "navigation/AstryxStackHostNativeComponent.ts#StackPopStartEvent.source": [
+    "gesture",
+    "key",
+    "button"
+  ],
+  "navigation/AstryxStackScreenNativeComponent.ts#NativeProps.animation": [
+    "default",
+    "fade",
+    "none"
+  ],
+  "navigation/AstryxStackScreenNativeComponent.ts#NativeProps.animationTypeForReplace": [
+    "push",
+    "pop"
+  ],
+  "navigation/AstryxStackScreenNativeComponent.ts#NativeProps.appearance": [
+    "unspecified",
+    "light",
+    "dark"
+  ],
+  "navigation/AstryxStackScreenNativeComponent.ts#NativeProps.autoCapitalize": [
+    "none",
+    "words",
+    "sentences",
+    "characters"
+  ],
+  "navigation/AstryxStackScreenNativeComponent.ts#NativeProps.backPreview": [
+    "default",
+    "shrink"
+  ],
+  "navigation/AstryxStackScreenNativeComponent.ts#NativeProps.headerBackButtonDisplayMode": [
+    "default",
+    "generic",
+    "minimal"
+  ],
+  "navigation/AstryxStackScreenNativeComponent.ts#NativeProps.placement": [
+    "automatic",
+    "stacked",
+    "integrated"
+  ],
+  "navigation/AstryxStackScreenNativeComponent.ts#NativeProps.statusBarAnimation": [
+    "fade",
+    "slide",
+    "none"
+  ],
+  "navigation/AstryxStackScreenNativeComponent.ts#NativeProps.statusBarStyle": [
+    "auto",
+    "light",
+    "dark"
+  ],
+  "navigation/AstryxStackScreenNativeComponent.ts#NativeProps.verticalBarBehavior": [
+    "automatic",
+    "disabled"
+  ],
+  "navigation/AstryxStackScreenNativeComponent.ts#NativeProps.verticalBarCompression": [
+    "automatic",
+    "prefersBarItems",
+    "prefersTabBar"
+  ],
+  "navigation/AstryxTabAccessoryNativeComponent.ts#TabAccessoryPlacementEvent.placement": [
+    "expanded",
+    "inline"
+  ],
+  "navigation/AstryxTabScreenNativeComponent.ts#NativeProps.tabBarRepeatedPressBehavior": [
+    "popToTopThenScrollToTop",
+    "none"
+  ],
+  "navigation/AstryxTabScreenNativeComponent.ts#NativeProps.tabBarRole": [
+    "default",
+    "search"
+  ],
+  "navigation/AstryxTabScreenNativeComponent.ts#NativeProps.verticalBarBehavior": [
+    "automatic",
+    "disabled"
+  ],
+  "navigation/AstryxTabsHostNativeComponent.ts#NativeProps.colorScheme": [
+    "unspecified",
+    "light",
+    "dark"
+  ],
+  "navigation/AstryxTabsHostNativeComponent.ts#NativeProps.tabBarControllerMode": [
+    "automatic",
+    "tabBar",
+    "tabSidebar"
+  ],
+  "navigation/AstryxTabsHostNativeComponent.ts#NativeProps.tabBarMinimizeBehavior": [
+    "automatic",
+    "never",
+    "onScrollDown",
+    "onScrollUp"
+  ],
+  "pdf/AstryxPdfViewNativeComponent.ts#NativeProps.colorScheme": [
+    "light",
+    "dark"
+  ],
+  "pdf/AstryxPdfViewNativeComponent.ts#NativeProps.displayMode": [
+    "continuous",
+    "single"
+  ],
+  "pdf/AstryxPdfViewNativeComponent.ts#NativeProps.fit": [
+    "width",
+    "page"
+  ],
+  "photos/AstryxPhotoThumbnailViewNativeComponent.ts#NativeProps.contentMode": [
+    "cover",
+    "contain"
+  ]
+}
