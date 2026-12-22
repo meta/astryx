@@ -4,10 +4,11 @@
  * @file DateRangePresetStill.interaction.browser.spec.ts
  * @input The built DateRangeInput story with presets and a value, in the
  *   Neutral theme
- * @output Real-browser evidence that a preset chip's hover and selected cues
- *   move nothing: every chip keeps its box and its label's box at rest, while
- *   one chip is hovered, and after another chip is selected. A control case
- *   injects a bolder label weight and shows the same reading catches it.
+ * @output Real-browser evidence that a preset chip's cues move nothing: on a
+ *   touch phone no hover cue shows and every chip keeps its box and its
+ *   label's box after another chip is selected; with a mouse on a desktop page
+ *   the hover cue shows and nothing moves. A control case injects a bolder
+ *   label weight and shows the same reading catches it.
  * @position Browser proof of the Neutral theme's `date-range-input-preset`
  *   cues; jsdom has no layout
  */
@@ -97,22 +98,37 @@ async function readChips(page: Page) {
     );
 }
 
-test('a preset chip moves nothing when it is hovered or selected (Neutral)', async ({
+/** The chip's painted hover cue: its computed text shadow. */
+async function hoverCue(page: Page, name: string) {
+  return page
+    .getByRole('group', PRESETS)
+    .getByRole('button', {name})
+    .evaluate(chip => getComputedStyle(chip).textShadow);
+}
+
+// The project emulates a touch phone, where the primary input cannot hover.
+test('on a touch phone a preset chip shows no hover cue and moves nothing when selected (Neutral)', async ({
   page,
 }) => {
   const presets = await openPresets(page);
+  expect(await page.evaluate(() => matchMedia('(hover: hover)').matches)).toBe(
+    false,
+  );
   await page.mouse.move(0, 0);
   const chip = presets.getByRole('button', {name: 'Last 3 days'});
   await expect(chip).not.toHaveAttribute('aria-current', 'true');
   const atRest = await readChips(page);
   expect(atRest.length).toBeGreaterThan(2);
+  const restingCue = await hoverCue(page, 'Last 3 days');
 
+  // A pointer over the chip paints no theme hover style here.
   await chip.hover();
-  expect(await chip.evaluate(node => node.matches(':hover'))).toBe(true);
+  await settle(page);
+  expect(await hoverCue(page, 'Last 3 days')).toBe(restingCue);
   expect(await readChips(page)).toEqual(atRest);
 
   await chip.click();
-  // A choice may close the popover; open it again to read the chips.
+  // A choice may close the sheet; open it again to read the chips.
   if (!(await presets.isVisible())) {
     await openPresets(page);
   }
@@ -121,6 +137,29 @@ test('a preset chip moves nothing when it is hovered or selected (Neutral)', asy
     page.getByRole('group', PRESETS).getByRole('button', {name: 'Last 3 days'}),
   ).toHaveAttribute('aria-current', 'true');
   expect(await readChips(page)).toEqual(atRest);
+});
+
+test.describe('with a mouse on a desktop page', () => {
+  test.use({hasTouch: false, isMobile: false});
+
+  test('a hovered preset chip shows its cue and moves nothing (Neutral)', async ({
+    page,
+  }) => {
+    const presets = await openPresets(page);
+    expect(
+      await page.evaluate(() => matchMedia('(hover: hover)').matches),
+    ).toBe(true);
+    await page.mouse.move(0, 0);
+    const atRest = await readChips(page);
+    expect(atRest.length).toBeGreaterThan(2);
+    const restingCue = await hoverCue(page, 'Last 3 days');
+
+    await presets.getByRole('button', {name: 'Last 3 days'}).hover();
+    await settle(page);
+    // The cue is painted, so the reading below sees a real hover.
+    expect(await hoverCue(page, 'Last 3 days')).not.toBe(restingCue);
+    expect(await readChips(page)).toEqual(atRest);
+  });
 });
 
 // Not product behavior: this case proves the reading above can fail. It makes
