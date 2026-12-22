@@ -44,6 +44,7 @@ import {
 } from '../theme/tokens.stylex';
 import {BreadcrumbContext, type BreadcrumbsVariant} from './Breadcrumbs';
 import {useLinkComponent} from '../Link/useLinkComponent';
+import {InteractiveHostContext} from '../internal/interactiveHost';
 import type {LinkComponentType} from '../Link/types';
 import {mergeProps, rtlStyles} from '../utils';
 import type {BaseProps} from '../BaseProps';
@@ -70,6 +71,7 @@ import {
   MENU_ITEM_ROLES,
   MENU_ITEM_SELECTOR,
   MENU_BOUNDARY_SELECTOR,
+  takeMenuActivationKey,
 } from '../DropdownMenu/menuItemRoles';
 import type {DropdownMenuOption} from '../DropdownMenu/DropdownMenu';
 
@@ -392,13 +394,22 @@ export function BreadcrumbItem({
 
   const mergedItemRef = useMergedRefs(ref, liRef);
 
-  const content = (
+  // A crumb that opens a menu, links or runs onClick is a control, so a dot in
+  // its content takes no focus stop of its own. A current crumb's text is not.
+  const isControl =
+    hasMenu || (!isCurrent && (href != null || onClick != null));
+  const crumbContent = (
     <>
       {isRenderable(startIcon) && (
         <span {...stylex.props(itemStyles.icon)}>{startIcon}</span>
       )}
       {children}
     </>
+  );
+  const content = isControl ? (
+    <InteractiveHostContext value={true}>{crumbContent}</InteractiveHostContext>
+  ) : (
+    crumbContent
   );
 
   if (isCurrent) {
@@ -616,7 +627,9 @@ function BreadcrumbMenuTrigger({
         return;
       }
       if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
+        if (!takeMenuActivationKey(e)) {
+          return;
+        }
         const focused = document.activeElement as HTMLElement | null;
         if (
           focused &&

@@ -114,6 +114,7 @@ import {
   MENU_BOUNDARY_SELECTOR,
   activateMenuItem,
   keepDisabledRowUnfocused,
+  takeMenuActivationKey,
 } from './menuItemRoles';
 import {
   DropdownMenuContext,
@@ -1039,9 +1040,7 @@ export function DropdownMenuSubMenu(
         return;
       }
       if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        // A held key's auto-repeat never activates.
-        if (e.repeat) {
+        if (!takeMenuActivationKey(e)) {
           return;
         }
         const focused = document.activeElement as HTMLElement | null;

@@ -78,6 +78,7 @@ import {
   MENU_ROW_SELECTOR,
   MENU_BOUNDARY_SELECTOR,
   activateMenuItem,
+  takeMenuActivationKey,
 } from '../DropdownMenu/menuItemRoles';
 import {useMenuOverflow} from '../DropdownMenu/useMenuOverflow';
 import {useMenuDrillIn} from '../DropdownMenu/useMenuDrillIn';
@@ -599,9 +600,7 @@ export function ContextMenu({
         return;
       }
       if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        // A held key's auto-repeat never activates.
-        if (e.repeat) {
+        if (!takeMenuActivationKey(e)) {
           return;
         }
         const focused = document.activeElement as HTMLElement | null;

@@ -11,6 +11,7 @@ import {
   RichTextEditorToolbar,
   RichTextEditorAutoLinkPlugin,
   RichTextEditorLinkPopoverPlugin,
+  RichTextEditorTablePlugin,
   type RichTextEditorRef,
 } from '@astryxdesign/richtext';
 import type {EditorState} from 'lexical';
@@ -50,7 +51,6 @@ const meta: Meta<typeof RichTextEditor> = {
     isDisabled: {control: 'boolean'},
     isRequired: {control: 'boolean'},
     isOptional: {control: 'boolean'},
-    hasMarkdownShortcuts: {control: 'boolean'},
     hasAutoFocus: {control: 'boolean'},
     maxLength: {control: 'number'},
     minHeight: {
@@ -347,6 +347,26 @@ export const WithInitialValue: Story = {
   args: {
     label: 'Notes',
     defaultValue: SEED,
+  },
+};
+
+/**
+ * A table, through RichText's own table plugin as the `table` entry of named
+ * plugins. Tab keeps its editor meaning, arrow keys move between cells, and a
+ * wide table scrolls inside its own region.
+ */
+export const WithTable: Story = {
+  args: {
+    label: 'Plan',
+    defaultValue: markdownToEditorStateJSON(
+      [
+        '| Step | Owner | Due |',
+        '| :--- | :--- | :--- |',
+        '| Draft | Ana | Monday |',
+        '| Review | Ben | Wednesday |',
+      ].join('\n'),
+    ),
+    plugins: {table: <RichTextEditorTablePlugin />},
   },
 };
 
