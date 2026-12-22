@@ -890,13 +890,13 @@ the shared Storybook PR owner.
 Outside the classifier-routed workflows, the Internal Registry dependency check,
 the CLI smoke test and the hardening-issue opener run only when the paths they
 read change (FR14).
+
+FR15 gap: the review gate does not apply DEC-36 yet. A design owner's pull
+request clears without the review app's approval, and a design owner's change to
+code in a package other than Core, Lab and the themes clears without code review.
+
 The nightly perf lane is the one scheduled measurement outside them (FR18).
 The daily minimum-Node run and the daily platform-only run, which runs path-safety's Windows drive-path case and the SF Symbols macOS case on their own runners (as DEC-24's weekly WebKit run does for WebKit), are scheduled test runs outside them.
-
-FR15 gap: for a design owner's design-only change (DEC-36), the review gate
-reads design owners from a repository variable instead of `.github/DESIGNOWNERS`
-on the base branch, does not prove that changed Core style values are token
-references, and does not check that a token-defaults change alters only values.
 
 ## Verification
 
@@ -1815,41 +1815,17 @@ again, because a review counts only at the head it names.
 Rejected: failing the gate on any reviewer's request for changes, because a
 reviewer who cannot approve the head could then block it.
 
-### DEC-36 — A design owner's design-only change clears the review gate itself
+### DEC-36 — A design owner's pull request waits for the review app's approval
 
 **Reference:** `spec:AST-030/DEC-36`
-**Decider:** `cixzhang`, `2026-12-21`
+**Decider:** `cixzhang`, `2026-12-22`
 
-Owner decision, 2026-12-21: design owners merge their own design-only changes.
-They follow three heuristics: no hard-coded values; every value comes from a
-token; and at the Core layer each part uses the semantically correct token,
-because themes built on Core rely on it, so a semantic token stays stable and
-changing one can break them. A theme sets values and overrides freely. Doc and
-example updates are low risk, and the review app may approve them for a design
-owner.
-
-The review gate (FR15) also waives code review for a design owner's pull request
-whose every change is design-only (`architecture:knowledge-contracts` DEC-30);
-the existing design-owner routes in `architecture:knowledge-contracts` DEC-10
-and INV21 stand. CI still runs every suite the change reaches (FR20), and a
-failing check still blocks. The author is a design owner when the checked-in
-`.github/DESIGNOWNERS` file on the base branch lists them, not a repository
-variable. A change is design-only when every changed path is one of these:
-
-- a theme's value or override files under `packages/themes/`, not its package
-  manifest or build configuration;
-- design or theme records, docs, stories, and examples;
-- Core style code whose every changed style value is a reference to an existing
-  token, with no raw colour, length, or radius;
-- a change to `packages/core/src/theme/tokens.stylex.ts` or
-  `packages/core/src/theme/dataTokens.stylex.ts` that alters only the values of
-  existing keys in their `*Defaults` objects, with the same key set and no
-  changed `defineVars`, `defineConsts`, or `createTheme` call.
-
-Any other path, an added, removed, or renamed token key, or any line that is not
-style keeps the pull request on its usual review. The review app's approval at
-the exact head clears code review for docs and examples; spec approval stays a
-person's (`architecture:knowledge-contracts` INV19).
+The review gate (FR15) clears a design owner's pull request without code review
+only when the review app has approved its exact head, or when every changed path
+is in a safe space (`packages/lab/`, `apps/sandbox/`, `apps/storybook/`). A
+design owner's change to code in a package other than Core, Lab and the themes,
+except templates under `packages/cli/assets/templates/`, needs code review
+(`architecture:knowledge-contracts` DEC-30).
 
 ## Open questions
 
