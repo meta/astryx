@@ -108,7 +108,8 @@ import {OverflowList} from '../OverflowList';
 import {useLayer} from '../Layer/useLayer';
 import {useTooltip} from '../Tooltip';
 import {useAnnounce} from '../hooks/useAnnounce';
-import {splitOnDelimiters, toDelimiterPattern} from './delimiters';
+import {splitOnDelimiters} from './delimiters';
+import {setInputValue} from '../utils/setInputValue';
 import {
   colorVars,
   spacingVars,
@@ -1784,66 +1785,53 @@ export function Tokenizer<T extends SearchableItem>({
     ],
   );
 
-  const delimiterPattern = useMemo(
-    () => (hasCreate ? toDelimiterPattern(delimiters) : null),
-    [hasCreate, delimiters],
-  );
-
-  // Creates a token from each delimited value and returns the text after the
-  // last delimiter, which stays in the input. Same rules as handleAdd's
-  // create path: trimmed, no duplicate ignoring case, `maxEntries` holds.
-  const commitDelimitedText = useCallback(
-    (text: string): string => {
-      const segments = splitOnDelimiters(text, delimiterPattern);
-      if (segments == null || isDisabled) {
-        return text;
-      }
-      const rest = segments.pop() ?? '';
-      const seen = new Set(selectedLabels);
-      const created: T[] = [];
-      for (const segment of segments) {
-        const trimmed = segment.trim();
-        const key = trimmed.toLowerCase();
-        if (
-          trimmed === '' ||
-          selectedIds.has(trimmed) ||
-          seen.has(key) ||
-          (maxEntries != null && value.length + created.length >= maxEntries)
-        ) {
-          continue;
-        }
-        seen.add(key);
-        const createdItem = {id: trimmed, label: trimmed};
+  // Takes the delimited values out of `text`, the input's text after an edit,
+  // as tokens with the create rules of handleAdd, and leaves what follows the
+  // last delimiter in the input. A single-line input cannot hold a line
+  // break, so values drop theirs. Returns false when `text` has no delimiter.
+  const splitIntoTokens = (input: HTMLInputElement, text: string) => {
+    const segments =
+      hasCreate && delimiters != null && !isDisabled
+        ? splitOnDelimiters(text, delimiters)
+        : null;
+    if (segments == null) {
+      return false;
+    }
+    const values = segments.map(segment => segment.replace(/[\r\n]/g, ''));
+    setInputValue(input, values.pop() ?? '');
+    const seen = new Set(selectedLabels);
+    const created: T[] = [];
+    for (const segment of values) {
+      const label = segment.trim();
+      if (
+        label &&
+        !seen.has(label.toLowerCase()) &&
+        value.length + created.length < (maxEntries ?? Infinity)
+      ) {
+        seen.add(label.toLowerCase());
+        const createdItem = {id: label, label};
         created.push(createdItem as T);
       }
-      if (created.length > 0) {
-        onChange([...value, ...created], {
-          item: created[created.length - 1],
-          items: created,
-          type: 'create',
-        });
-        const message =
-          created.length === 1
-            ? t('@astryx.tokenizer.tokenAdded', {label: created[0].label})
-            : t('@astryx.tokenizer.tokensAdded', {count: created.length});
-        // BaseTypeahead clears the live region when the query empties, later
-        // in this same handler, so the message goes after it.
-        queueMicrotask(() => announce(message));
-      }
-      return rest;
-    },
-    [
-      delimiterPattern,
-      isDisabled,
-      selectedIds,
-      selectedLabels,
-      maxEntries,
-      value,
-      onChange,
-      announce,
-      t,
-    ],
-  );
+    }
+    if (created.length > 0) {
+      onChange([...value, ...created], {
+        item: created[created.length - 1],
+        items: created,
+        type: 'create',
+      });
+      announce(
+        created.length === 1
+          ? t('@astryx.tokenizer.tokenAdded', {label: created[0].label})
+          : t('@astryx.tokenizer.tokensAdded', {count: created.length}),
+      );
+    }
+    return true;
+  };
+  // The input's text with `inserted` over its selection.
+  const withInserted = (input: HTMLInputElement, inserted: string) =>
+    input.value.slice(0, input.selectionStart ?? input.value.length) +
+    inserted +
+    input.value.slice(input.selectionEnd ?? input.value.length);
 
   // Handle removing an item. Single removal path: both Backspace on an empty
   // input and the per-token remove buttons route through here, so the
@@ -2198,11 +2186,47 @@ export function Tokenizer<T extends SearchableItem>({
                       localStatus?.type === 'error' || rest['aria-invalid']
                     }
                     __queryEntries={createEntries}
-                    __transformQuery={
-                      delimiterPattern != null ? commitDelimitedText : undefined
-                    }
                     debounceMs={debounceMs}
                     onKeyDown={handleKeyDown}
+                    // Text an input method is still composing waits for its
+                    // end. A single-line input drops pasted line breaks, so a
+                    // paste reads the clipboard.
+                    onInput={composeEventHandlers(
+                      rest.onInput,
+                      (event: React.FormEvent<HTMLInputElement>) => {
+                        if (!(event.nativeEvent as InputEvent).isComposing) {
+                          splitIntoTokens(
+                            event.currentTarget,
+                            event.currentTarget.value,
+                          );
+                        }
+                      },
+                    )}
+                    onPaste={composeEventHandlers(
+                      rest.onPaste,
+                      (event: React.ClipboardEvent<HTMLInputElement>) => {
+                        if (
+                          splitIntoTokens(
+                            event.currentTarget,
+                            withInserted(
+                              event.currentTarget,
+                              event.clipboardData.getData('text'),
+                            ),
+                          )
+                        ) {
+                          event.preventDefault();
+                        }
+                      },
+                    )}
+                    onCompositionEnd={composeEventHandlers(
+                      rest.onCompositionEnd,
+                      (event: React.CompositionEvent<HTMLInputElement>) => {
+                        splitIntoTokens(
+                          event.currentTarget,
+                          event.currentTarget.value,
+                        );
+                      },
+                    )}
                     anchorRef={wrapperRef}
                     menu={menu}
                     onOpenChange={onOpenChange}

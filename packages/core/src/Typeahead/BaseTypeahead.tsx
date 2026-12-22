@@ -296,21 +296,6 @@ export interface BaseTypeaheadProps<T extends SearchableItem> extends Omit<
   __queryEntries?: (query: string, results: T[]) => T[];
 
   /**
-   * Rewrites the text a person's edit would put in the input, before it
-   * becomes the query; the returned text is used instead. On paste it gets the
-   * input's text with the clipboard over the selection, before a single-line
-   * input drops the line breaks. During input-method composition it is not
-   * called; when the composition ends it runs over the final text. It is not
-   * called for query changes the typeahead makes itself.
-   *
-   * Underscored and `@internal`, as `__queryEntries` is: Tokenizer uses it to
-   * split delimited text into tokens.
-   *
-   * @internal
-   */
-  __transformQuery?: (nextQuery: string) => string;
-
-  /**
    * Debounce delay in ms before triggering search after typing.
    * Set to 0 for synchronous/local search sources that don't need debouncing.
    * @default 150
@@ -642,7 +627,6 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   menu,
   handleRef,
   __queryEntries,
-  __transformQuery,
   inputId: externalInputId,
   ariaDescribedBy,
   ariaLabelledBy,
@@ -659,8 +643,6 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   onFocus: onFocusProp,
   onBlur: onBlurProp,
   onClick: onClickProp,
-  onPaste: onPasteProp,
-  onCompositionEnd: onCompositionEndProp,
   id: nativeInputId,
   'aria-describedby': nativeAriaDescribedBy,
   'aria-labelledby': nativeAriaLabelledBy,
@@ -1696,60 +1678,12 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
     ],
   );
 
-  // Handle input change. Text an input method is still composing is not
-  // final, so it is not rewritten.
+  // Handle input change
   const handleInputChange = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
-      const next = e.target.value;
-      const isComposing = (e.nativeEvent as InputEvent).isComposing === true;
-      handleQueryChange(
-        __transformQuery != null && !isComposing
-          ? __transformQuery(next)
-          : next,
-      );
+      handleQueryChange(e.target.value);
     },
-    [handleQueryChange, __transformQuery],
-  );
-
-  // A single-line input drops line breaks from pasted text before any change
-  // event, so the rewrite reads the clipboard here. It replaces the browser's
-  // insertion only when it changes the text. A read-only input still fires
-  // paste, so a disabled field is skipped.
-  const handlePaste = useCallback(
-    (e: React.ClipboardEvent<HTMLInputElement>) => {
-      if (__transformQuery == null || isDisabled) {
-        return;
-      }
-      const input = e.currentTarget;
-      const start = input.selectionStart ?? input.value.length;
-      const end = input.selectionEnd ?? input.value.length;
-      const composed =
-        input.value.slice(0, start) +
-        e.clipboardData.getData('text') +
-        input.value.slice(end);
-      const transformed = __transformQuery(composed);
-      if (transformed !== composed) {
-        e.preventDefault();
-        handleQueryChange(transformed);
-      }
-    },
-    [__transformQuery, isDisabled, handleQueryChange],
-  );
-
-  // Chrome and Safari send no change event after a composition ends, so the
-  // final text is rewritten here.
-  const handleCompositionEnd = useCallback(
-    (e: React.CompositionEvent<HTMLInputElement>) => {
-      if (__transformQuery == null || isDisabled) {
-        return;
-      }
-      const next = e.currentTarget.value;
-      const transformed = __transformQuery(next);
-      if (transformed !== next) {
-        handleQueryChange(transformed);
-      }
-    },
-    [__transformQuery, isDisabled, handleQueryChange],
+    [handleQueryChange],
   );
 
   // A caller can recreate the source without changing its visible results.
@@ -2548,11 +2482,6 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
         onFocus={composeEventHandlers(handleFocus, onFocusProp)}
         onClick={composeEventHandlers(handleClick, onClickProp)}
         onBlur={composeEventHandlers(handleBlur, onBlurProp)}
-        onPaste={composeEventHandlers(onPasteProp, handlePaste)}
-        onCompositionEnd={composeEventHandlers(
-          handleCompositionEnd,
-          onCompositionEndProp,
-        )}
         onKeyDown={
           trailingKeyDown
             ? event => {

@@ -122,6 +122,26 @@ describe('Tokenizer delimiters', () => {
     expect(input().value).toBe('');
   });
 
+  it('drops pasted line breaks that are not delimiters, as the input would', () => {
+    const onChange = vi.fn();
+    render(<Field delimiters={[',']} onChange={onChange} />);
+    act(() => paste('red\ngreen, blue\r\nyellow'));
+    expect(labels(onChange.mock.calls[0][0])).toEqual(['redgreen']);
+    expect(input().value).toBe(' blueyellow');
+  });
+
+  it('makes one token per line of a pasted spreadsheet column', () => {
+    const onChange = vi.fn();
+    render(<Field delimiters={[',', '\n']} onChange={onChange} />);
+    act(() => paste('Acme\r\nGlobex\r\nInitech\r\n'));
+    expect(labels(onChange.mock.calls[0][0])).toEqual([
+      'Acme',
+      'Globex',
+      'Initech',
+    ]);
+    expect(input().value).toBe('');
+  });
+
   it('reads a paste over the selected text, and leaves the text after the last delimiter', () => {
     const onChange = vi.fn();
     render(<Field delimiters={[',']} onChange={onChange} />);

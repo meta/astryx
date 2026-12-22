@@ -2,26 +2,18 @@
 
 /**
  * @file delimiters.test.ts
- * @input Uses vitest and the Tokenizer delimiter helpers
- * @output Unit tests for toDelimiterPattern and splitOnDelimiters
+ * @input Uses vitest and the Tokenizer delimiter helper
+ * @output Unit tests for splitOnDelimiters
  * @position Testing; validates delimiters.ts
  */
 
 import {describe, it, expect} from 'vitest';
-import {splitOnDelimiters, toDelimiterPattern} from './delimiters';
+import {splitOnDelimiters as split} from './delimiters';
 
-const split = (text: string, delimiters?: ReadonlyArray<string> | RegExp) =>
-  splitOnDelimiters(text, toDelimiterPattern(delimiters));
-
-describe('delimiters', () => {
-  it('has no pattern without delimiters', () => {
-    expect(toDelimiterPattern(undefined)).toBeNull();
-    expect(toDelimiterPattern([])).toBeNull();
-    expect(toDelimiterPattern([''])).toBeNull();
-    expect(split('a,b')).toBeNull();
-  });
-
-  it('returns null for text with no delimiter', () => {
+describe('splitOnDelimiters', () => {
+  it('splits nothing with no delimiter, or text with none in it', () => {
+    expect(split('a,b', [])).toBeNull();
+    expect(split('a,b', [''])).toBeNull();
     expect(split('apple', [','])).toBeNull();
   });
 
@@ -35,10 +27,8 @@ describe('delimiters', () => {
     expect(split(',a,,b,', [','])).toEqual(['', 'a', '', 'b', '']);
   });
 
-  it('ignores a RegExp group and its sticky flag, and reuses the pattern', () => {
-    const pattern = toDelimiterPattern(/(,|;)/y);
-    expect(splitOnDelimiters('a;b,c', pattern)).toEqual(['a', 'b', 'c']);
-    expect(splitOnDelimiters('d,e', pattern)).toEqual(['d', 'e']);
+  it('ignores a RegExp group and its sticky flag', () => {
+    expect(split('a;b,c', /(,|;)/y)).toEqual(['a', 'b', 'c']);
   });
 
   it('counts no zero-width match as a delimiter', () => {

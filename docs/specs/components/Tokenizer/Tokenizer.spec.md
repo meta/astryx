@@ -219,7 +219,7 @@ usage remain in `Tokenizer.doc.mjs`. The existing
 `hasEntriesOnFocus` mode includes the component-owned post-selection behavior
 in FR13–FR15.
 
-`delimiters` (`ReadonlyArray<string> | RegExp`, omitted by default) splits typed and pasted text into tokens in a field with `hasCreate`. Without it, or without `hasCreate`, nothing splits. A `create` change for several tokens carries them all in `items`, with `item` the last of them (DEC-5).
+`delimiters` (`ReadonlyArray<string> | RegExp`, omitted by default) splits typed and pasted text into tokens in a field with `hasCreate`, in the inline presentation. Without it, or without `hasCreate`, nothing splits. A `create` change for several tokens carries them all in `items`, with `item` the last of them (DEC-5).
 
 In the sheet presentation the field's control box holds the trigger button, the tokens, and `endContent`, and carries the `tokenizer` theming target, its `data-*` state attributes, and the focus ring (`:focus-within`), as the inline field's box does. With a status, the box's status focus paint follows only the trigger, the field's editor (`family:input-fields/FR8a`). The trigger is the control: `ref`, `id`, the caller's `data-*` and `aria-*`, and the other base props reach it (`family:input-fields/FR10`,
 `architecture:public-component-api/INV8`), `handleRef.focus()` and `blur()`
@@ -697,6 +697,7 @@ on a results drag (the person loses the search they made to reach those rows).
 
 ### DEC-5 — Delimiters split typing and paste, opt-in
 
+**Reference:** `component:Tokenizer/DEC-5`
 **Decider:** `cixzhang`, `2026-12-22`
 
 Owner decision, 2026-12-22 09:14 PT: Tokenizer takes `delimiters`, strings or a RegExp, and with `hasCreate` splits both typed and pasted text into tokens; nothing splits unless a field passes it. Rejected: splitting by default in every creatable field, and a paste-only `paste` option.
