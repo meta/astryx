@@ -8,8 +8,8 @@
  *   ref → InputHandle
  *   presentation (+ core's legacy nativePicker), calendar, pickerStyle (iOS)
  * @output label block and status around either the native picker (presentation `native`, or `adaptive-native` —
- *   the default only where a theme or the provider opts in to native — with the platform package's engine: iOS UIDatePicker's compact pill, Android's Material date
- *   picker opened from the Astryx field) or the Astryx field. On touch (every phone) that field is one press target in
+ *   the default only where a theme or the provider opts in to native — with the platform package's engine: iOS UIDatePicker in a native sheet, Android's Material date
+ *   picker; both opened from the Astryx field) or the Astryx field. On touch (every phone) that field is one press target in
  *   the bordered box (the calendar glyph and the formatted date): a tap anywhere on it opens the calendar (Calendar's
  *   body) in a BottomSheet (B09), or with `presentation="popover"` in a Popover anchored to the box, and no virtual
  *   keyboard rises. Once a mouse or trackpad is used on it (iPad, Mac Catalyst) it is core's typed field: a leading

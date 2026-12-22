@@ -7,8 +7,8 @@
  *   isLabelHidden, labelTooltip, status + statusVariant, isDisabled + disabledMessage, isLoading, hasClear;
  *   presentation (RN extension, DateInput's vocabulary), calendar; id/isHidden on the trigger
  * @output with presentation `native` (or `adaptive-native`, the default only where a theme or the provider opts in to native, with the platform package's engine): the native
- *   range picker — Android's Material date range picker opened from the Astryx field; on iOS a pill that opens a native
- *   sheet with Starts/Ends rows of system date pickers. Otherwise: label block, a bordered box holding the range trigger (a leading calendar glyph, as core's toggle button
+ *   range picker opened from the Astryx field — Android's Material date range picker; on iOS a native sheet with
+ *   Starts/Ends rows of system date pickers. Otherwise: label block, a bordered box holding the range trigger (a leading calendar glyph, as core's toggle button
  *   before the field, then the formatted range or the placeholder) and the clear button, the status; the trigger opens a BottomSheet (B09) with the presets above a
  *   range calendar (Calendar's body)
  * @position filters, reports, bookings; inside an InputGroup it joins the group's border

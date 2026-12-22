@@ -65,14 +65,14 @@ export interface NativePickerWords {
 
 /**
  * What every picker takes. Accessibility: `accessibilityLabel` (the composed field name) and `accessibilityHint` are
- * required; the rest of `AccessibilityProps` is forwarded by whatever draws the field — the iOS sheet's pill, or the
- * field `renderField` draws on Android (the Material dialogs are the OS's own elements).
+ * required; the rest of `AccessibilityProps` is forwarded by the field `renderField` draws (the iOS sheet's UIDatePicker
+ * and the Material dialogs are the OS's own elements).
  */
 export interface NativePickerShared extends Omit<
   AccessibilityProps,
   'accessibilityLabel' | 'accessibilityHint'
 > {
-  /** The value formatted the way the Astryx field shows it (the pill or field words when the system cannot format it). */
+  /** The value formatted the way the Astryx field shows it (the field's words). */
   readonly displayValue: string;
   readonly placeholder: string;
   /** The field label: the sheet's title (iOS) and the dialog's title (Android). */
@@ -99,7 +99,7 @@ export interface NativePickerShared extends Omit<
    */
   readonly onError?: (failure: AstryxFailure<DatePickerReason>) => void;
   readonly words: NativePickerWords;
-  /** Android (and any engine that opens a dialog from the field): draws the Astryx field as the trigger. */
+  /** Draws the Astryx field as the trigger: the iOS sheet and Android's dialogs open from it. */
   readonly renderField: (state: NativePickerFieldState) => React.ReactNode;
   /** The composed field name (label, required, error). */
   readonly accessibilityLabel: string;
