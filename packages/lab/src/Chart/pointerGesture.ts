@@ -108,9 +108,8 @@ export function pointerGestureHandlers<E extends GesturePointerEvent>(
     const own = host();
     const doc = own?.ownerDocument ?? document;
     const view = doc.defaultView ?? window;
-    // A document sees a press inside a closed shadow root as a press on the
-    // root's host. So each shadow root from the host's out to the document
-    // judges too, and the innermost level that can see the press decides.
+    // A closed shadow root hides its descendants from the document. Each
+    // outer listener defers to the inner root that can see the target.
     const levels: {target: Node; innerHost: Element | null}[] = [];
     let node: Node | null = own;
     let innerHost: Element | null = null;

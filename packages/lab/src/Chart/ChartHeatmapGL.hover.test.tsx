@@ -5,13 +5,9 @@
  * @input ChartHeatmapGL inside Chart, with and without ChartTooltip, over a
  *   fake WebGL context that records each draw's vertex buffers, and an
  *   identity screen matrix so client coordinates equal plot coordinates
- * @output The hovered cell, missing or not, gets one tint in the box the
- *   canvas draws for it; the tooltip names the hovered cell, says "No data"
- *   for a missing value, draws no crosshair or dot, follows a data change,
- *   opens with the tint for touch and pen and stays after lift until a tap
- *   outside, a second tap, Escape, a scroll or a cancel; starts no touch from
- *   outside the plot, closes only the topmost layer on Escape, and keeps the
- *   chart container positioned
+ * @output The hovered cell gets one tint in its drawn box. The tooltip
+ *   names the cell or says "No data". A touch selection stays after lift
+ *   until the reader dismisses it.
  * @position Colocated test for ChartHeatmapGL.tsx and ChartTooltip.tsx
  */
 

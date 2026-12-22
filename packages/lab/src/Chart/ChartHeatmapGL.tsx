@@ -313,7 +313,8 @@ export function ChartHeatmapGL({
       svg.addEventListener('pointercancel', onCancel);
       svg.addEventListener('pointerleave', onLeave);
       gesture.resume();
-      // A re-attach keeps a kept tint; an unmount ends it (cleanup below).
+      // A data change can replace the marker callback without ending the
+      // selection.
       if (gestureRef.current.kept && selectedRef.current) {
         const kept = selectedRef.current;
         setHoveredCell(() => kept);

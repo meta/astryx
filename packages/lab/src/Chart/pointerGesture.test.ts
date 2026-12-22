@@ -3,11 +3,8 @@
 /**
  * @file pointerGesture.test.ts
  * @input Fake pointer events with a pointer type and a preventDefault spy
- * @output The shared rules: a mouse hovers and clears on leave; touch and pen
- *   select from a press, scrub while down, keep the selection after lift, and
- *   end it on a press outside the host (open and closed shadow roots and
- *   other documents included), a second press on it, a scroll or a cancel; one kept
- *   selection per page, the one lifted last
+ * @output A mouse hovers. Touch and pen keep their selection after lift
+ *   until a dismissal ends it. A page keeps one kept selection.
  * @position Colocated test for pointerGesture.ts
  */
 
