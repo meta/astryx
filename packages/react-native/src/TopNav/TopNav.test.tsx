@@ -25,9 +25,11 @@ import {InsetsProvider} from '../platform/insets';
 import {neutralTheme} from '../theme/generated/neutralTheme';
 import {Text} from '../Text/Text';
 import {TopNavBarContext, type TopNavBarValue} from './internal/context';
+import * as nativeAnimatedRoute from '../platform/internal/nativeAnimatedRoute';
 import {
   edgeFadeImage,
   edgeFadeRanges,
+  mapsLeftEdgeOffset,
   stripOverflow,
 } from './internal/edgeFade';
 import {TopNav, type TopNavProps} from './TopNav';
@@ -182,11 +184,19 @@ describe('TopNav', () => {
     }
   });
 
-  it.each(['ios', 'android'] as const)(
-    'overflowing start items right to left (%s): the fades follow the start-edge offset (iOS maps the mirrored offset from the leading edge; Android maps scrollX from the left edge and rests at the overflow)',
-    platform => {
+  it.each([
+    ['ios', false],
+    ['ios', true],
+    ['android', false],
+  ] as const)(
+    'overflowing start items right to left (%s, C++ Animated backend %s): the fades follow the start-edge offset (iOS on the default route maps the mirrored offset from the leading edge; Android, and iOS with the C++ backend, map it from the left edge and rest at the overflow)',
+    (platform, readsFabricEvents) => {
       const rtl = jest.replaceProperty(I18nManager, 'isRTL', true);
       const os = jest.replaceProperty(Platform, 'OS', platform);
+      const route = jest
+        .spyOn(nativeAnimatedRoute, 'nativeAnimationsReadFabricEvents')
+        .mockReturnValue(readsFabricEvents);
+      const fromLeftEdge = platform === 'android' || readsFabricEvents;
       const timing = jest.spyOn(Animated, 'timing');
       const capture = captureNativeScroll();
       try {
@@ -213,16 +223,16 @@ describe('TopNav', () => {
           boundOpacity(findByTestID(tree.root, 'nav-fade-start')),
           boundOpacity(findByTestID(tree.root, 'nav-fade-end')),
         ];
-        // The native offset at the start: iOS 0 (the leading edge); Android 220 (scrollX: the strip opens at its right
+        // The native offset at the start: from the leading edge 0; from the left edge 220 (the strip rests at its right
         // end, and its value takes that resting place in one native step once the overflow is known).
-        const atStart = platform === 'ios' ? 0 : 220;
-        const atEnd = platform === 'ios' ? 220 : 0;
+        const atStart = fromLeftEdge ? 220 : 0;
+        const atEnd = fromLeftEdge ? 0 : 220;
         const rests = timing.mock.calls.filter(
           ([, config]) =>
             (config as {toValue?: unknown}).toValue === 220 &&
             (config as {duration?: unknown}).duration === 0,
         );
-        expect(rests).toHaveLength(platform === 'android' ? 1 : 0);
+        expect(rests).toHaveLength(fromLeftEdge ? 1 : 0);
         act(() => capture.scrollTo({x: atStart}));
         expect(fades()).toEqual([0, 1]);
         act(() => capture.scrollTo({x: 100}));
@@ -237,9 +247,10 @@ describe('TopNav', () => {
               (config as {duration?: unknown}).duration === 0 &&
               Number((config as {toValue?: unknown}).toValue) > 0,
           ),
-        ).toHaveLength(platform === 'android' ? 1 : 0);
+        ).toHaveLength(fromLeftEdge ? 1 : 0);
       } finally {
         capture.restore();
+        route.mockRestore();
         timing.mockRestore();
         os.restore();
         rtl.restore();
@@ -251,18 +262,23 @@ describe('TopNav', () => {
     expect(stripOverflow({viewport: 0, content: 500})).toBe(0);
     expect(stripOverflow({viewport: 300, content: 300.5})).toBe(0);
     expect(stripOverflow({viewport: 300, content: 500})).toBe(200);
-    const ltr = edgeFadeRanges(200, 32, false, 'android');
-    expect(ltr).toEqual({
+    const logical = edgeFadeRanges(200, 32, false);
+    expect(logical).toEqual({
       start: {inputRange: [0, 32], outputRange: [0, 1]},
       end: {inputRange: [168, 200], outputRange: [1, 0]},
     });
-    expect(edgeFadeRanges(200, 32, true, 'ios')).toEqual(ltr);
-    expect(edgeFadeRanges(200, 32, true, 'android')).toEqual({
-      start: ltr.end,
-      end: ltr.start,
+    expect(edgeFadeRanges(200, 32, true)).toEqual({
+      start: logical.end,
+      end: logical.start,
     });
+    // Which offset the mapping sees: left to right always the logical one; right to left from the left edge on Android
+    // and with the C++ Animated backend, the leading-edge one on iOS's default route.
+    expect(mapsLeftEdgeOffset(false, 'android', true)).toBe(false);
+    expect(mapsLeftEdgeOffset(true, 'android', false)).toBe(true);
+    expect(mapsLeftEdgeOffset(true, 'ios', false)).toBe(false);
+    expect(mapsLeftEdgeOffset(true, 'ios', true)).toBe(true);
     // An overflow narrower than the fade: each fade spans the whole overflow.
-    expect(edgeFadeRanges(10, 32, false, 'ios')).toEqual({
+    expect(edgeFadeRanges(10, 32, false)).toEqual({
       start: {inputRange: [0, 10], outputRange: [0, 1]},
       end: {inputRange: [0, 10], outputRange: [1, 0]},
     });

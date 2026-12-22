@@ -3,11 +3,12 @@
 /**
  * @file src/TopNav/internal/edgeFade.ts
  * @input The bar's surface colour, the edge, the layout direction; the scroll region's viewport and content widths, the
- *   fade's width and the platform
+ *   fade's width, the platform and React Native's animated route
  * @output The fade a scrolling strip draws at an edge where more items sit out of view (a CSS linear-gradient string
  *   for React Native's `backgroundImage`, from the surface colour at full alpha to the same colour at zero alpha),
- *   whether the strip overflows (then it draws both fades), and each fade's opacity over the offset the native scroll
- *   mapping sees (TopNav/internal/useEdgeFades derives it natively: no JavaScript or render while the strip scrolls)
+ *   whether the strip overflows (then it draws both fades), which offset the native scroll mapping sees right to left,
+ *   and each fade's opacity over it (TopNav/internal/useEdgeFades derives it natively: no JavaScript or render while the
+ *   strip scrolls)
  * @position Private to TopNav (accessibility fixes: the second example's destinations were cut at "Products" with no
  *   cue that more scroll in from the side). Both stops are the surface token itself, so the fade does not pass through
  *   another colour; a colour React Native cannot resolve to a number (a PlatformColor) draws no fade. Each stop states
@@ -39,24 +40,34 @@ export interface EdgeFadeRange {
 }
 
 /**
+ * Whether right to left the NATIVE scroll mapping sees the offset from the content's left edge (logical = range − x)
+ * rather than the logical offset. The native mapping does not always see the offset JavaScript's scroll event gets
+ * (internal/horizontalScrollOffset). On iOS, on React Native 0.88's default native-animated route, the scroll view posts
+ * its mirrored UIScrollView's own offset, which counts from the leading edge (RCTScrollViewComponentView sends
+ * `scrollView.contentOffset` to native animations and converts only the event JavaScript gets), so it is logical
+ * already; with the C++ Animated backend ([readsFabricEvents]) that post is skipped and the mapping reads the Fabric
+ * event, converted to the left edge. Android maps the View's `scrollX`, from the content's left edge, on either route.
+ * Left to right every route maps the logical offset.
+ */
+export function mapsLeftEdgeOffset(
+  isRTL: boolean,
+  platform: ScrollOffsetPlatform,
+  readsFabricEvents: boolean,
+): boolean {
+  return isRTL && (platform === 'android' || readsFabricEvents);
+}
+
+/**
  * Each fade's opacity over the offset the NATIVE scroll mapping sees, for a strip that scrolls [range] dp: a fade is clear
  * with no items out of view at its edge and full once [distance] dp (its own width) of items are, as the strip scrolls.
  * In start-edge terms (logical: 0 = the first item at the leading edge) the start fade grows over [0, distance] and the
- * end fade thins over [range − distance, range]. The native mapping does not see the offset JavaScript's scroll event
- * gets right to left (internal/horizontalScrollOffset): iOS maps the mirrored UIScrollView's own offset, which counts from
- * the leading edge (React Native 0.88 RCTScrollViewComponentView sends `scrollView.contentOffset` to native animations
- * and converts only the event JavaScript gets), so it is logical already; Android maps the View's `scrollX`, from the
- * content's left edge, so logical = range − x and both ranges mirror. Left to right every platform maps the logical
- * offset. Bound: this is React Native 0.88's default native-animated route. With its experimental C++ Animated backend
- * (`cxxNativeAnimatedEnabled`) iOS skips that route and the mapping reads the converted event, as on Android, so right to
- * left an iOS strip's fades would sit at the opposite edges; no exported React Native API tells JavaScript which route
- * runs, so the strip follows the default.
+ * end fade thins over [range − distance, range]. When the mapping sees the left-edge offset ([fromLeftEdge],
+ * `mapsLeftEdgeOffset`), logical = range − x and both ranges mirror.
  */
 export function edgeFadeRanges(
   range: number,
   distance: number,
-  isRTL: boolean,
-  platform: ScrollOffsetPlatform,
+  fromLeftEdge: boolean,
 ): {start: EdgeFadeRange; end: EdgeFadeRange} {
   const span = Math.max(1, Math.min(distance, range));
   const grows: EdgeFadeRange = {inputRange: [0, span], outputRange: [0, 1]};
@@ -64,10 +75,7 @@ export function edgeFadeRanges(
     inputRange: [Math.max(0, range - span), Math.max(range, span)],
     outputRange: [1, 0],
   };
-  if (!isRTL || platform === 'ios') {
-    return {start: grows, end: thins};
-  }
-  return {start: thins, end: grows};
+  return fromLeftEdge ? {start: thins, end: grows} : {start: grows, end: thins};
 }
 
 /** The fade at `edge` (logical), opaque at the bar's edge and clear toward the items; undefined for an unresolvable colour. */

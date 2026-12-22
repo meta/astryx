@@ -23,7 +23,8 @@ import type {
   MotionTransition,
 } from '../../internal/motion/motion';
 import {isIOS} from '../../platform/constants';
-import {edgeFadeRanges} from './edgeFade';
+import {nativeAnimationsReadFabricEvents} from '../../platform/internal/nativeAnimatedRoute';
+import {edgeFadeRanges, mapsLeftEdgeOffset} from './edgeFade';
 
 /** One native step (never a JavaScript write). */
 const JUMP: MotionTransition = {type: 'jump'};
@@ -44,11 +45,16 @@ export function useEdgeFades(
   distance: number,
   isRTL: boolean,
 ): EdgeFades {
-  const platform = isIOS() ? 'ios' : 'android';
-  // The offset the native mapping sees (internal/edgeFade): logical on iOS, the View's scrollX on Android.
+  // The offset the native mapping sees (internal/edgeFade): right to left, from the content's left edge on Android and
+  // with React Native's C++ Animated backend, else logical.
+  const fromLeftEdge = mapsLeftEdgeOffset(
+    isRTL,
+    isIOS() ? 'ios' : 'android',
+    nativeAnimationsReadFabricEvents(),
+  );
   const offset = useMotionValue(0);
   const source = useMotionScroll({x: offset});
-  const ranges = edgeFadeRanges(overflow, distance, isRTL, platform);
+  const ranges = edgeFadeRanges(overflow, distance, fromLeftEdge);
   const [startFrom, startTo] = ranges.start.inputRange;
   const [startA, startB] = ranges.start.outputRange;
   const [endFrom, endTo] = ranges.end.inputRange;
@@ -71,12 +77,12 @@ export function useEdgeFades(
   );
   const start = useMotionStyle(() => ({opacity: startOpacity}), [startOpacity]);
   const end = useMotionStyle(() => ({opacity: endOpacity}), [endOpacity]);
-  // Android right to left: the strip opens scrolled to its right end (scrollX = the overflow: the first item at the
-  // leading edge), and its scroll event for that can come before the mapping is live. Once the overflow is first known,
-  // the value takes that resting position in one native step; every later scroll (and the position kept across a
-  // content change) reaches it through the mapping.
+  // Seen from the left edge, a strip at rest right to left sits at the overflow (the first item at the leading edge),
+  // and its scroll event for that can come before the mapping is live (Android opens scrolled to its right end). Once
+  // the overflow is first known, the value takes that resting position in one native step; every later scroll (and the
+  // position kept across a content change) reaches it through the mapping.
   const rested = React.useRef(false);
-  const restsAtOverflow = isRTL && platform === 'android' && overflow > 0;
+  const restsAtOverflow = fromLeftEdge && overflow > 0;
   React.useLayoutEffect(() => {
     if (!restsAtOverflow || rested.current) {
       return;
