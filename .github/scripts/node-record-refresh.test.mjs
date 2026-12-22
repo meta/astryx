@@ -1,9 +1,10 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * @file The scheduled Node record refresh: its workflow shape, the coverage
- * check, regenerating the record from a run's logs, and the one pull request.
- * Also proves that no pull-request check fails on an unrecorded test file.
+ * @file The scheduled Node and UI record refresh: its workflow shape, the
+ * coverage check, regenerating each record from a run's logs, and the one
+ * pull request. Also proves that no pull-request check fails on an unrecorded
+ * test file.
  */
 
 import {execFileSync, spawnSync} from 'node:child_process';
@@ -28,11 +29,13 @@ import {
   openOrRefresh,
   prBody,
   refreshReasons,
+  uiRefreshReasons,
 } from './node-record-refresh.mjs';
 import {MARGIN_S, RATIO, main as driftMain} from './node-time-drift.mjs';
 import {nodeLegFiles} from '../../scripts/vitest-node-legs.mjs';
 import {
   partitionByDuration,
+  readUiDurations,
   recordDurations,
 } from '../../scripts/vitest-shard-sequencer.mjs';
 
@@ -87,7 +90,7 @@ describe('the Node record refresh workflow', () => {
   });
 
   it("reads the completed run, else main's latest successful full unit run", () => {
-    const read = step("Read the Node leg logs of main's full unit run");
+    const read = step("Read the Node and UI leg logs of main's full unit run");
     expect(read.env.COMPLETED_RUN).toBe('${{ github.event.workflow_run.id }}');
     expect(read.run).toContain('run="$COMPLETED_RUN"');
     expect(read.run).toContain(
@@ -106,7 +109,7 @@ describe('the Node record refresh workflow', () => {
   });
 
   it('runs the read step against a leg log with colour codes, as gh api serves it', () => {
-    const read = step("Read the Node leg logs of main's full unit run");
+    const read = step("Read the Node and UI leg logs of main's full unit run");
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'node-record-'));
     try {
       const files = nodeFiles.slice(0, 3);
@@ -162,7 +165,7 @@ describe('the Node record refresh workflow', () => {
   });
 
   it("gives every line of a leg's own log its leg's name, long lines included", () => {
-    const read = step("Read the Node leg logs of main's full unit run");
+    const read = step("Read the Node and UI leg logs of main's full unit run");
     const prefix = read.run
       .split('\n')
       .find(line => line.trim().startsWith('sed '))
@@ -236,9 +239,11 @@ describe('the Node record refresh workflow', () => {
     expect(publish.run).toContain("user.name='github-actions[bot]'");
     // A branch that already carries the record is not pushed again.
     expect(publish.run).toMatch(
-      /git fetch --quiet origin refs\/heads\/ci\/node-durations-refresh &&\s+git diff --quiet FETCH_HEAD -- scripts\/vitest-node-durations\.json; then[\s\S]*else[\s\S]*git push --force[\s\S]*fi/,
+      /git fetch --quiet origin refs\/heads\/ci\/node-durations-refresh &&\s+git diff --quiet FETCH_HEAD -- scripts\/vitest-node-durations\.json scripts\/vitest-ui-durations\.json; then[\s\S]*else[\s\S]*git push --force[\s\S]*fi/,
     );
-    expect(publish.run).toContain('git add scripts/vitest-node-durations.json');
+    expect(publish.run).toContain(
+      'git add scripts/vitest-node-durations.json scripts/vitest-ui-durations.json',
+    );
     expect(publish.run).toContain(
       'node .github/scripts/node-record-refresh.mjs pr',
     );
@@ -888,5 +893,218 @@ describe("a leg's log that misses test files", () => {
     } finally {
       fs.rmSync(dir, {recursive: true, force: true});
     }
+  });
+});
+
+describe('the UI record refresh', () => {
+  // Thirty UI files a leg, so each leg's slowdown has peers to read from.
+  const uiFiles = Object.keys(readUiDurations()).sort().slice(0, 180);
+  /** One UI file's line in a Main run's log, from UI leg `(i % 6) + 1`. */
+  const uiLine = (file, i, seconds) =>
+    `test-ui (${(i % 6) + 1})\tlog\t2026-01-01T00:00:00.0000000Z  ✓  ui  ${file} (3 tests) ${seconds}s`;
+  const uiSummaries = files =>
+    Array.from({length: 6}, (_, leg) => {
+      const count = files.filter((_, i) => i % 6 === leg).length;
+      return `test-ui (${leg + 1})\tlog\t2026-01-01T00:00:00.0000000Z  Test Files  ${count} passed (${count})`;
+    });
+
+  it('reads the UI legs of main’s full unit run beside its Node legs', () => {
+    const read = step("Read the Node and UI leg logs of main's full unit run");
+    expect(read.run).toContain('test("^test-(node|ui) \\\\([0-9]+\\\\)$")');
+    const regenerate = step('Regenerate the record from that run');
+    expect(regenerate.run).toContain(
+      'git diff --quiet -- scripts/vitest-node-durations.json scripts/vitest-ui-durations.json',
+    );
+  });
+
+  it('regenerates the UI record from the UI leg logs, beside the Node record, each leg’s slowdown taken out', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ui-record-refresh-'));
+    try {
+      const nodeRecord = path.join(dir, 'node.json');
+      const uiRecord = path.join(dir, 'ui.json');
+      fs.writeFileSync(
+        nodeRecord,
+        JSON.stringify({
+          seconds: Object.fromEntries(nodeFiles.map(file => [file, 1])),
+        }),
+      );
+      // A stale UI record: one UI file in five, each at 1 s, six in each leg.
+      const kept = uiFiles.filter((_, i) => i % 5 === 0);
+      fs.writeFileSync(
+        uiRecord,
+        JSON.stringify({
+          $comment: 'kept',
+          seconds: Object.fromEntries(kept.map(file => [file, 1])),
+        }),
+      );
+      const log = [
+        ...nodeFiles.map((file, i) => legLine(file, i, 1)),
+        ...uiFiles.map((file, i) => uiLine(file, i, 2.5)),
+        ...uiSummaries(uiFiles),
+        // Another job's UI lines book no leg time.
+        `build\tlog\t2026-01-01T00:00:00.0000000Z  ✓  ui  ${uiFiles[1]} (3 tests) 99.0s`,
+      ].join('\n');
+      const logFile = path.join(dir, 'main-run.log');
+      fs.writeFileSync(logFile, log);
+      const env = {
+        ...process.env,
+        VITEST_DURATIONS_FILE: nodeRecord,
+        VITEST_UI_DURATIONS_FILE: uiRecord,
+      };
+      const reasons = uiRefreshReasons({
+        recorded: JSON.parse(fs.readFileSync(uiRecord, 'utf8')).seconds,
+        log,
+      });
+      expect(reasons?.coverage).toMatchObject({
+        total: uiFiles.length,
+        recorded: kept.length,
+        fresh: false,
+      });
+      expect(reasons?.refresh).toBe(true);
+      const out = execFileSync(
+        process.execPath,
+        [
+          '.github/scripts/node-record-refresh.mjs',
+          'regenerate',
+          '--log',
+          logFile,
+        ],
+        {cwd: ROOT, env, encoding: 'utf8', stdio: 'pipe'},
+      );
+      expect(out).toContain(
+        `Recorded ${uiFiles.length - kept.length} new UI test files`,
+      );
+      const after = JSON.parse(fs.readFileSync(uiRecord, 'utf8'));
+      expect(after.$comment).toBe('kept');
+      // Each UI leg measured its recorded files at 2.5 times their 1 s entry,
+      // so a new file's 2.5 s is booked at 1 s and the kept entries stay.
+      expect(after.seconds[uiFiles[1]]).toBe(1);
+      expect(after.seconds[kept[0]]).toBe(1);
+      expect(Object.keys(after.seconds).sort()).toEqual(uiFiles);
+      expect(
+        uiRefreshReasons({recorded: after.seconds, log})?.coverage.fresh,
+      ).toBe(true);
+    } finally {
+      fs.rmSync(dir, {recursive: true, force: true});
+    }
+  });
+
+  it('leaves the UI record as it is when the run has no UI leg', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ui-record-none-'));
+    try {
+      const nodeRecord = path.join(dir, 'node.json');
+      const uiRecord = path.join(dir, 'ui.json');
+      fs.writeFileSync(nodeRecord, JSON.stringify({seconds: {}}));
+      const before = JSON.stringify({$comment: 'kept', seconds: {}});
+      fs.writeFileSync(uiRecord, before);
+      const log = nodeFiles.map((file, i) => legLine(file, i, 1)).join('\n');
+      const logFile = path.join(dir, 'main-run.log');
+      fs.writeFileSync(logFile, log);
+      expect(uiRefreshReasons({recorded: {}, log})).toBeNull();
+      const out = execFileSync(
+        process.execPath,
+        [
+          '.github/scripts/node-record-refresh.mjs',
+          'regenerate',
+          '--log',
+          logFile,
+        ],
+        {
+          cwd: ROOT,
+          env: {
+            ...process.env,
+            VITEST_DURATIONS_FILE: nodeRecord,
+            VITEST_UI_DURATIONS_FILE: uiRecord,
+          },
+          encoding: 'utf8',
+          stdio: 'pipe',
+        },
+      );
+      expect(out).toContain('The run has no UI leg');
+      expect(fs.readFileSync(uiRecord, 'utf8')).toBe(before);
+    } finally {
+      fs.rmSync(dir, {recursive: true, force: true});
+    }
+  });
+
+  it('refreshes for a UI file far past its entry, and names a UI leg whose log misses files', () => {
+    const recorded = Object.fromEntries(uiFiles.map(file => [file, 20]));
+    const slow = uiFiles[7];
+    const log = [
+      ...uiFiles.map((file, i) => uiLine(file, i, file === slow ? 200 : 20)),
+      ...uiSummaries(uiFiles),
+    ].join('\n');
+    expect(driftedEntries(log, recorded, {project: 'ui'})).toEqual([
+      {file: slow, recorded: 20, measured: 200},
+    ]);
+    expect(uiRefreshReasons({recorded, log})?.refresh).toBe(true);
+    // Node legs are read apart from UI legs.
+    expect(driftedEntries(log, recorded)).toEqual([]);
+    expect(incompleteLegs(log, {project: 'ui'})).toEqual([]);
+    const short = `${log}\ntest-ui (7)\tlog\t2026-01-01T00:00:00.0000000Z  Test Files  3 passed (3)`;
+    expect(incompleteLegs(short, {project: 'ui'})).toEqual([
+      {job: 'test-ui (7)', read: 0, counted: 3},
+    ]);
+  });
+
+  it("reads the first UI leg's own summary, not the isolated benchmark's after it", () => {
+    const name = 'test-ui (1)';
+    const files = uiFiles.slice(0, 5);
+    const at = text => `${name}\tlog\t2026-01-01T00:00:00.0000000Z ${text}`;
+    const uiRun = timed => [
+      at(' RUN  v4.1.12 /home/runner/work/astryx/astryx'),
+      ...files
+        .slice(0, timed)
+        .map(file => at(` ✓  ui  ${file} (3 tests) 2.0s`)),
+    ];
+    // The first UI leg runs the isolated benchmark after its UI run, so the
+    // log's last summary is the benchmark's one file.
+    const benchmark = [
+      at(' RUN  v4.1.12 /home/runner/work/astryx/astryx'),
+      at(
+        ' ✓  perf  packages/core/src/Markdown/Markdown.fr23.perf.test.ts (12 tests) 14126ms',
+      ),
+      at(' Test Files  1 passed (1)'),
+    ];
+    const complete = [
+      ...uiRun(5),
+      at(' Test Files  5 passed (5)'),
+      ...benchmark,
+    ].join('\n');
+    expect(incompleteLegs(complete, {project: 'ui'})).toEqual([]);
+    // A UI run whose log stops early, with no summary of its own.
+    const cut = [...uiRun(3), ...benchmark].join('\n');
+    expect(incompleteLegs(cut, {project: 'ui'})).toEqual([
+      {job: name, read: 3, counted: null},
+    ]);
+    // A UI run that timed fewer files than its own summary counts.
+    const short = [
+      ...uiRun(3),
+      at(' Test Files  5 passed (5)'),
+      ...benchmark,
+    ].join('\n');
+    expect(incompleteLegs(short, {project: 'ui'})).toEqual([
+      {job: name, read: 3, counted: 5},
+    ]);
+  });
+
+  it('names the UI record in the refresh pull request when it is due', () => {
+    const body = prBody({
+      reasons: {
+        coverage: {total: 10, recorded: 10, share: 1, fresh: true},
+        drifted: [],
+        refresh: true,
+        ui: {
+          coverage: {total: 8, recorded: 6, share: 0.75, fresh: false},
+          unrecorded: [],
+          drifted: [],
+          refresh: true,
+        },
+      },
+      after: coverage(['a.test.mjs'], {'a.test.mjs': 1}),
+      runUrl: 'https://example.test/run/1',
+    });
+    expect(body).toContain('`scripts/vitest-ui-durations.json`');
+    expect(body).toContain('6 of 8 UI test files (75%), below the 95% bar');
   });
 });

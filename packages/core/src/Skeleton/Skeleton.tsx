@@ -97,8 +97,7 @@ const styles = stylex.create({
   },
   animate: {
     animationDirection: 'alternate',
-    // The loop reads the duration before a theme's tempo scales it
-    // (spec:AST-108 FR4).
+    // The loop reads the duration before a theme's tempo scales it.
     animationDuration: `var(--_astryx-pre-tempo-duration-medium-max, ${durationVars['--duration-medium-max']})`,
     animationIterationCount: 'infinite',
     // The static block still shows that content is loading.

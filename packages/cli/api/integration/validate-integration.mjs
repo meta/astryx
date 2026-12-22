@@ -34,7 +34,7 @@
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import {assertWithin} from '../../foundation/fs/path-safety.mjs';
+import {assertWithin, PathSafetyError} from '../../foundation/fs/path-safety.mjs';
 import {normalizeProviderId} from '../../foundation/identity/provider-identity.mjs';
 import {
   integrationDocTypes,
@@ -448,7 +448,15 @@ async function validateAtPackageDir(
     }
     try {
       return assertWithin(value, packageDir, {label: kind});
-    } catch {
+    } catch (err) {
+      if (err instanceof PathSafetyError && err.unresolvableSymlink) {
+        result.issues.push({
+          code: 'unreadable_root',
+          severity: 'error',
+          message: `${err.message} Fix: make it readable by the user running astryx.`,
+        });
+        return undefined;
+      }
       // If the root escapes the package, report an issue instead of crashing.
       result.issues.push({
         code: 'root_outside_package',

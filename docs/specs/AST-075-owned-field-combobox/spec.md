@@ -20,6 +20,14 @@ affects_consumer_docs:
 
 # Combobox over a caller-rendered field system spec
 
+<!-- path-applicability:v1 -->
+
+```json
+{
+  "paths": ["packages/core/src/Selector/hooks.ts"]
+}
+```
+
 ## Intent
 
 A person picks from a filtered list while focus stays in a text field the
