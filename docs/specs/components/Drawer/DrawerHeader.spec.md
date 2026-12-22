@@ -54,6 +54,10 @@ Consumer usage lives in `DrawerHeader.doc.mjs`.
 - Controlled/uncontrolled behavior: the close button calls the caller's
   `onOpenChange(false)` and owns no state
 - Migration decision: none
+- `endContentEdgeCompensation` stays supported as released, with no
+  deprecation, and maps onto no `endContentEdge` value: its `inline`, `block`,
+  and `all` values choose the axes of the end slot's compensation rather than a
+  treatment (`architecture:container-padding` DEC-4).
 
 Consumer migration instructions belong in consumer docs and release notes.
 
@@ -170,10 +174,7 @@ No component-local decision is recorded.
 
 ## Open questions
 
-- How do `endContentEdgeCompensation`'s `inline`, `block`, and `all` axis
-  values map onto `endContentEdge` treatment values
-  (`architecture:container-padding`), and when does the old prop enter its
-  compatibility window? Today the prop stays supported as released.
+None.
 
 ## Content boundary
 

@@ -13,7 +13,7 @@ import {colorVars} from '../theme/tokens.stylex';
 
 export const inputDisabledFocusStyles = stylex.create({
   // The shared disabled style drops the focus ring; restore it while the field's
-  // own control, a direct child, has keyboard focus (`spec:AST-085` FR6), so a
+  // own control, a direct child, has keyboard focus, so a
   // focused status button keeps only its own outline.
   ring: {
     borderColor: {
@@ -46,6 +46,25 @@ export const inputDisabledFocusStyles = stylex.create({
     boxShadow: {
       default: 'none',
       ':has(input[aria-disabled="true"]:focus-visible)': `inset 0px 0px 0px 2px ${colorVars['--color-accent-muted']}`,
+    },
+  },
+
+  // The same ring for a disabled field box whose control is a direct-child
+  // button (Tokenizer's sheet field). An aria-disabled button gets no system
+  // disabled paint in forced colors, so the box at rest uses GrayText, the
+  // platform's disabled color.
+  buttonRing: {
+    borderColor: {
+      default: colorVars['--color-border-control'],
+      '@media (forced-colors: active)': 'GrayText',
+      ':has(> button[aria-disabled="true"]:focus-visible)': {
+        default: colorVars['--color-accent'],
+        '@media (forced-colors: active)': 'Highlight',
+      },
+    },
+    boxShadow: {
+      default: 'none',
+      ':has(> button[aria-disabled="true"]:focus-visible)': `inset 0px 0px 0px 2px ${colorVars['--color-accent-muted']}`,
     },
   },
 
