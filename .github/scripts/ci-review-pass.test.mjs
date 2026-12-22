@@ -571,6 +571,26 @@ describe('starting the heavy suites', () => {
       expect(said).toContain('could not leave a note');
     });
 
+    it('writes no note for a stale run whose heavy suites ran', async () => {
+      const stub = stubGithub({
+        pulls: [pull(1, 'h1')],
+        runs: [ciRun(11, 'h1', {created_at: sevenHoursOld})],
+        jobs: {11: ranJobs},
+        statuses: {h1: passed},
+      });
+      const said = await turn.startHeavy({
+        ...REVIEW,
+        ...stub,
+        owner: 'o',
+        repo: 'r',
+        pull: pull(1, 'h1'),
+      });
+
+      expect(stub.calls.reRunWorkflow).toEqual([]);
+      expect(stub.calls.createComment).toEqual([]);
+      expect(said).toContain('ran its heavy suites');
+    });
+
     it('writes no note for a run under six hours old', async () => {
       const stub = stubGithub({
         pulls: [pull(1, 'h1')],

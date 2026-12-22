@@ -72,8 +72,7 @@ jobs:
       checks: read
       contents: read
       # Leaves one note on a pull request whose newest run is too old to
-      # start again. A fork's review event gets a read-only token: the write
-      # fails and only logs.
+      # start again. A failed write only logs.
       pull-requests: write
       statuses: read
     steps:

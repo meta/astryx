@@ -66,7 +66,8 @@ export const STALE_NOTE_MARKER = '<!-- astryx:heavy-turn-stale';
  * The note for a run too old to start again. This workflow runs on
  * GITHUB_TOKEN, and GitHub starts no workflow run for an event that token
  * causes, so the note names the action that starts a fresh run. It holds
- * fixed text and the run's id and time only: nothing from the pull request.
+ * fixed text and the run's id, time and age only: nothing from the pull
+ * request.
  * @param {{id: number, created_at: string}} run
  */
 export function staleNote(run) {
@@ -75,7 +76,7 @@ export function staleNote(run) {
   );
   return [
     `${STALE_NOTE_MARKER} run=${run.id} -->`,
-    `**The heavy suites have not run.** This head's review passes, but its newest CI run (${run.id}, ${hours} hours old) is from ${run.created_at}, more than ${RERUN_MAX_AGE_MS / 3_600_000} hours ago. Its merge with main is stale, so the review cannot start it again.`,
+    `**The heavy suites have not run.** An approval of this head passed the heavy turn, but its newest CI run (${run.id}, ${hours} hours old) is from ${run.created_at}, more than ${RERUN_MAX_AGE_MS / 3_600_000} hours ago. Its merge with main is stale, so the review cannot start it again.`,
     '',
     "To start a fresh run on today's main, mark this pull request as a draft, then ready for review. The head stays the same, so its review still holds. A fork head needs its `ci:run` label first. A push or a merge of main also starts a fresh run.",
   ].join('\n');
@@ -84,8 +85,7 @@ export function staleNote(run) {
 /**
  * Leaves the stale-run note once: the review-pass bot's own comment with the
  * marker is kept for the same run and updated for a newer one. Returns what
- * it did, in words. A failed read or write (a fork's read-only token) only
- * says so.
+ * it did, in words. A failed read or write only says so.
  */
 async function leaveStaleNote({github, owner, repo, number, run}) {
   try {
@@ -634,16 +634,6 @@ export async function startHeavy({
   )[0];
   if (run == null) return `${at}: no CI run`;
   if (run.status !== 'completed') return `${at}: run ${run.id} still runs`;
-  if (Date.now() - Date.parse(run.created_at) > RERUN_MAX_AGE_MS) {
-    const noted = await leaveStaleNote({
-      github,
-      owner,
-      repo,
-      number: pull.number,
-      run,
-    });
-    return `${at}: run ${run.id} is from ${run.created_at}, more than ${RERUN_MAX_AGE_MS / 3_600_000} hours ago, so its merge with main is stale. Mark the pull request draft, then ready, to start a fresh run on today's main (no new head, so no new review; a fork head needs its ci:run label first); a push or a main merge also works. It ${noted}.`;
-  }
   const {
     data: {jobs},
   } = await github.rest.actions.listJobsForWorkflowRun({
@@ -664,6 +654,16 @@ export async function startHeavy({
     attemptStartedAt < Date.parse(ownerApprovedAt);
   if (!deferred(jobs) && !ownerStartsHeld)
     return `${at}: run ${run.id} ran its heavy suites`;
+  if (Date.now() - Date.parse(run.created_at) > RERUN_MAX_AGE_MS) {
+    const noted = await leaveStaleNote({
+      github,
+      owner,
+      repo,
+      number: pull.number,
+      run,
+    });
+    return `${at}: run ${run.id} is from ${run.created_at}, more than ${RERUN_MAX_AGE_MS / 3_600_000} hours ago, so its merge with main is stale. Mark the pull request draft, then ready, to start a fresh run on today's main (no new head, so no new review; a fork head needs its ci:run label first); a push or a main merge also works. It ${noted}.`;
+  }
   await github.rest.actions.reRunWorkflow({owner, repo, run_id: run.id});
   return `${at}: started run ${run.id} again in full`;
 }
