@@ -1,5 +1,19 @@
 # @astryxdesign/richtext
 
+# 0.7.33
+
+#### Fixes
+
+- The rich text link popover now marks the text its address will reach while the URL field has focus, in the system selection colors. Before, the field took the page's selection and the editor showed nothing selected, so you could not see which words the address would apply to.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @potatowagon
+
+---
+
 # 0.7.32
 
 #### Fixes
