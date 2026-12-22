@@ -265,6 +265,16 @@ internal object StackPlan {
         !canPop -> BackButtonOutcome.PREVENTED
         else -> BackButtonOutcome.POP
       }
+
+  /** Where a focusable view is seen, px: its top edge and its horizontal extent. */
+  data class FocusFrame(val top: Int, val left: Int, val right: Int)
+
+  /**
+   * The view a screen brought on top out of touch mode focuses first (the host's focusNewTop): the one nearest the
+   * screen's top, then nearest its start edge (left, or right in a right-to-left layout). Null when nothing is focusable.
+   */
+  fun initialFocus(frames: List<FocusFrame>, rtl: Boolean): Int? =
+      frames.indices.minWithOrNull(compareBy<Int> { frames[it].top }.thenBy { if (rtl) -frames[it].right else frames[it].left })
 }
 
 /**

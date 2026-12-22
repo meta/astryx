@@ -140,7 +140,9 @@ export function useDragOwner({
   isRTL = I18nManager.isRTL,
   ...unread
 }: DragOwnerOptions): DragOwner {
-  reportUnknownProps('useDragOwner', unread);
+  if (__DEV__) {
+    reportUnknownProps('useDragOwner', unread);
+  }
   let gesture = backGesture;
   const back: GestureDirection = isRTL ? 'left' : 'right';
   const yields = backDirectionYields(gesture, releasesScroll);

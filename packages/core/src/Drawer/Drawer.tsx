@@ -218,7 +218,7 @@ const styles = stylex.create({
       },
     },
   },
-  // A drawer present on page load opens where it rests (spec:AST-013 FR13):
+  // A drawer present on page load opens where it rests:
   // the collapse reduced motion uses, so the transition still ends.
   openSettled: {
     transitionDuration: '0.01s',
@@ -273,7 +273,7 @@ const styles = stylex.create({
     // gap below where the content ends, and the panel's edges appear to change
     // partway down. Painting the surface here hides the ring evenly, leaving
     // the anchored-side border as the drawer's one edge (same treatment as
-    // BottomSheetPanel's body, #5305).
+    // BottomSheetPanel's body).
     backgroundColor: colorVars['--color-background-surface'],
   },
   // Block-end inset of the content area = container padding + the home
@@ -474,8 +474,7 @@ export function Drawer({
   const isHydrating = useIsHydrating();
   const isOpen = isOpenProp && !isHydrating;
   // A drawer open on the server was present on page load, so it opens settled,
-  // with no slide-in; its later opens and closes animate as usual
-  // (spec:AST-013 FR13).
+  // with no slide-in; its later opens and closes animate as usual.
   const [settledOpen] = useSettledOpen(isOpenProp, isOpen, false);
   const opensSettled = settledOpen && isOpen;
   const dialogRef = useRef<HTMLDialogElement>(null);

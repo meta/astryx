@@ -156,7 +156,9 @@ export function isSwipeRowViewAvailable(): boolean {
  * drawn swipe instead.
  */
 export function SwipeRowView(props: NativeSwipeRowProps): React.JSX.Element {
-  reportUnknownProps('SwipeRowView', props);
+  if (__DEV__) {
+    reportUnknownProps('SwipeRowView', props);
+  }
   if (ready === undefined) {
     const Host = controlsHandles().SwipeRow ?? null;
     const commands = controlsHandles().SwipeRowCommands ?? null;

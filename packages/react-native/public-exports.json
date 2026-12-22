@@ -2565,6 +2565,7 @@
       "resetAccessibleNameWarnings": {},
       "resetControlledWarnings": {},
       "resetSlotWarnings": {},
+      "screenReaderElementProps": {},
       "searchFieldLabel": {},
       "selectionFill": {},
       "setAccessibilityFocus": {},

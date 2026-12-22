@@ -45,7 +45,7 @@ import {
   textStyle,
   useAstryx,
 } from '@astryxdesign/react-native';
-import {SearchInput} from '../../../sdk-transition/root';
+import {SearchInput} from '@astryxdesign/react-native';
 import {PlaceholderArt} from '../../../local-components/PlaceholderArt';
 import {StackedAction} from '../../../local-components/StackedAction';
 import type {ContextMenuOption} from '@astryxdesign/react-native';

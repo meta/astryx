@@ -26,9 +26,18 @@ architecture:
     architecture:public-component-api,
     architecture:react-component-runtime,
     architecture:component-theming-surface,
+    architecture:react-component-runtime/INV12,
   ]
 contributing: [contributing:api-conventions]
-system_specs: [spec:AST-002/DEC-1, spec:AST-020, spec:AST-021]
+system_specs:
+  [
+    spec:AST-002/DEC-1,
+    spec:AST-020,
+    spec:AST-021,
+    spec:AST-105/FR1,
+    spec:AST-105/FR2,
+    spec:AST-105/FR4,
+  ]
 ---
 
 # Collapsible component contract

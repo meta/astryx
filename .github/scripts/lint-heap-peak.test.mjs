@@ -18,6 +18,7 @@ import path from 'node:path';
 import {describe, expect, it} from 'vitest';
 import yaml from 'yaml';
 
+import {withoutReportGate} from './ci-pr-gate.mjs';
 import {WARN_SHARE, reportHeapPeaks} from './lint-heap-peak.mjs';
 
 const root = path.resolve(import.meta.dirname, '../..');
@@ -281,8 +282,8 @@ describe('the Lint job', () => {
     // docs lane runs setup and its own ESLint step.
     const setup = steps.find(each => each.uses === './.github/actions/setup');
     expect(setup.id).toBe('setup');
-    expect(report.if).toBe(
-      "${{ !cancelled() && steps.setup.outcome == 'success' }}",
+    expect(withoutReportGate(report.if)).toBe(
+      "!cancelled() && steps.setup.outcome == 'success'",
     );
     expect(report['continue-on-error']).toBe(true);
     expect(report.run).toBe(

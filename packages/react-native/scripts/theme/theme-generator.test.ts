@@ -10,6 +10,7 @@
 import fs from 'fs';
 import path from 'path';
 import {execFileSync} from 'child_process';
+import ts from 'typescript';
 import {defaultTheme as coreDefaults} from '../../src/theme/generated/defaultTheme';
 import {neutralTheme} from '../../src/theme/generated/neutralTheme';
 import {ASTRYX_THEMES} from '../../src/theme/generated/themes';
@@ -104,6 +105,82 @@ describe('theme generator', () => {
       `import {sameGeneratedContent} from './scripts/theme/generate-rn-theme.mjs'; console.log(JSON.stringify(${JSON.stringify(pairs)}.map(([a, b]) => sameGeneratedContent(a, b))));`,
     );
     expect(result).toEqual([true, false, false, false, false]);
+  });
+
+  it('names each repeated string of a component report once, as a module constant', () => {
+    const value = {
+      b: [
+        'selector :where(.x *)',
+        'selector :where(.x *)',
+        'base',
+        'base',
+        'ab',
+        'ab',
+      ],
+      a: 'selector :where(.x *)',
+      c: {once: 'only here, never repeated'},
+    };
+    const result = node(
+      `import {repeatedStrings, serialize} from './scripts/theme/generate-rn-theme.mjs'; const names = repeatedStrings(${JSON.stringify(value)}); console.log(JSON.stringify({names: [...names], source: serialize(${JSON.stringify(value)}, '', names)}));`,
+    ) as {names: [string, string][]; source: string};
+    // Met in serialize's order (keys sorted); a string shorter than four characters stays inline.
+    expect(result.names).toEqual([
+      ['selector :where(.x *)', 'S0'],
+      ['base', 'S1'],
+    ]);
+    expect(result.source).toBe(
+      "{\n  a: S0,\n  b: [S0, S0, S1, S1, 'ab', 'ab'],\n  c: {\n    once: 'only here, never repeated',\n  },\n}",
+    );
+  });
+
+  it('every generated theme writes each repeated component-report string once, and its constants only in the report', () => {
+    const dir = path.join(packageRoot, 'src/theme/generated');
+    for (const file of fs
+      .readdirSync(dir)
+      .filter(name => /Theme\.ts$/.test(name))) {
+      const source = ts.createSourceFile(
+        file,
+        fs.readFileSync(path.join(dir, file), 'utf8'),
+        ts.ScriptTarget.Latest,
+        true,
+      );
+      const seen = new Map<string, number>();
+      const count = (item: ts.Node): void => {
+        if (ts.isStringLiteral(item) && item.text.length >= 4) {
+          seen.set(item.text, (seen.get(item.text) ?? 0) + 1);
+        }
+        ts.forEachChild(item, count);
+      };
+      // A report constant used outside the report: a token or component value no longer written out.
+      const outside: string[] = [];
+      const visit = (item: ts.Node): void => {
+        if (
+          ts.isPropertyAssignment(item) &&
+          item.name.getText(source) === 'componentReport'
+        ) {
+          count(item.initializer);
+          return;
+        }
+        if (
+          ts.isIdentifier(item) &&
+          /^S\d+$/.test(item.text) &&
+          !(ts.isVariableDeclaration(item.parent) && item.parent.name === item)
+        ) {
+          const {line} = source.getLineAndCharacterOfPosition(
+            item.getStart(source),
+          );
+          outside.push(`${item.text} at line ${line + 1}`);
+        }
+        ts.forEachChild(item, visit);
+      };
+      visit(source);
+      const repeated = [...seen].filter(([, n]) => n > 1).map(([text]) => text);
+      expect({file, repeated, outside}).toEqual({
+        file,
+        repeated: [],
+        outside: [],
+      });
+    }
   });
 
   it('the icon glyph table is current (icons --check)', () => {

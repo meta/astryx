@@ -257,6 +257,11 @@
       "aliases": []
     },
     {
+      "name": "component-code-diff",
+      "path": "components/code-diff",
+      "aliases": []
+    },
+    {
       "name": "component-collapsible",
       "path": "components/collapsible",
       "aliases": []
@@ -627,11 +632,6 @@
     {
       "name": "component-lab-dialog-hero-header",
       "path": "components/lab/dialog-hero-header",
-      "aliases": []
-    },
-    {
-      "name": "component-lab-diff-viewer",
-      "path": "components/lab/diff-viewer",
       "aliases": []
     },
     {
@@ -2034,6 +2034,11 @@
       "aliases": []
     },
     {
+      "name": "example-code-diff-viewed-files",
+      "path": "examples/code-diff/viewed-files",
+      "aliases": []
+    },
+    {
       "name": "example-code-content-types",
       "path": "examples/code/content-types",
       "aliases": []
@@ -3110,6 +3115,11 @@
       "aliases": []
     },
     {
+      "name": "example-selectable-card-checkbox-indicator-through-render-indicator",
+      "path": "examples/selectable-card/checkbox-indicator-through-render-indicator",
+      "aliases": []
+    },
+    {
       "name": "example-selectable-card-elevated",
       "path": "examples/selectable-card/elevated",
       "aliases": []
@@ -3117,6 +3127,11 @@
     {
       "name": "example-selectable-card-multi",
       "path": "examples/selectable-card/multi",
+      "aliases": []
+    },
+    {
+      "name": "example-selectable-card-radio-indicator-through-render-indicator",
+      "path": "examples/selectable-card/radio-indicator-through-render-indicator",
       "aliases": []
     },
     {
@@ -5148,6 +5163,11 @@
       "aliases": []
     },
     {
+      "name": "showcase-code-diff-unified-and-split-view",
+      "path": "showcases/code-diff/unified-and-split-view",
+      "aliases": []
+    },
+    {
       "name": "showcase-code-default",
       "path": "showcases/code/default",
       "aliases": []
@@ -5260,11 +5280,6 @@
     {
       "name": "showcase-dialog-default",
       "path": "showcases/dialog/default",
-      "aliases": []
-    },
-    {
-      "name": "showcase-diff-viewer-unified-diff-from-a-patch",
-      "path": "showcases/diff-viewer/unified-diff-from-a-patch",
       "aliases": []
     },
     {

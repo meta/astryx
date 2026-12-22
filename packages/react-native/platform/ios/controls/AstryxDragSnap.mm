@@ -8,7 +8,7 @@
 // - Children: the component's surface (it draws nothing). The view owns a position along one axis (pt: + down,
 //   + right) and emits it every frame for Animated's native driver (AstryxDragEmitFrame: the legacy event-dispatcher
 //   post unless the C++ Animated backend is on, as AstryxSwipeRow), so the surface moves with no frame crossing to
-//   JavaScript. JavaScript hears onDragStateChange, onDragSnap {index, chosen}, onDragDismiss, onDragDismissAttempt and
+//   JavaScript. JavaScript hears onDragStateChange, onDragSnap {index, chosen}, onDragDismiss {axis, direction, velocity}, onDragDismissAttempt and
 //   (r2) onDragThreshold {target, axis} when the release target changes during a drag (AstryxDragThreshold.h).
 // - Gesture: a UIPanGestureRecognizer that begins on UIKit's movement, on the view's axis (for `either`, sideways or
 //   vertical by `verticalIntent`; a vertical drag away from the only dismiss side is not taken). Its translation is
@@ -55,6 +55,7 @@
 
 #include <vector>
 
+#import "AstryxDragRelease.h"
 #import "AstryxDragThreshold.h"
 #import "AstryxDragTravel.h"
 #import "AstryxSpring.h"
@@ -260,6 +261,13 @@ typedef struct {
   BOOL _canDismiss, _reduceMotionProp, _enabled, _rtl, _scrollHandoff, _stepPerFling;
   double _claim, _verticalIntent, _projectionFactor, _projectionMinTravel, _flickVelocity, _flickMinTravel;
   double _rubberDimension, _rubberCoefficient, _stiffness, _damping, _mass;
+  double _stepFlickVelocity, _stepFlickMinTravel;
+  /** The view's own moves (snapTo, an idle restIndex change) on a timed curve: ms (0: spring / anchor) and the bezier. */
+  double _moveDuration;
+  double _moveEasing[4];
+  BOOL _moveSettles;
+  /** A release exactly between two detents settles on the higher one (else the lower). */
+  BOOL _nearestTieHigher;
   // State.
   BOOL _axisX;
   double _position, _velocity;
@@ -273,6 +281,8 @@ typedef struct {
   double _downFromBottom;
   /** The finger's travel since touch-down as view steps (the first one catches up: AstryxDragTravel.h). */
   AstryxDragTravel _steps;
+  /** When the finger last moved the drag (CACurrentMediaTime): the release velocity clears after a stop. */
+  CFTimeInterval _lastMoveAt;
   /** The release target during a drag, for onDragThreshold (r2: AstryxDragThreshold.h). */
   AstryxDragThreshold _threshold;
   /** Where the touch went down, in the window (the travel at recognition is measured from it), while a touch is down. */
@@ -305,6 +315,12 @@ typedef struct {
   NSInteger _goalIndex;
   BOOL _goalChosen;
   BOOL _interrupted;
+  /** The current move is timed (moveDuration): from `_timedFrom` over `_moveDuration` ms, `_timedElapsed` s so far. */
+  BOOL _timed;
+  double _timedFrom, _timedElapsed;
+  /** After a dismissal the component runs its exit on the values this view drives: until the next drag or command, a
+   * prop change does not re-anchor the view (that frame would stop the exit). */
+  BOOL _dismissHold;
 }
 
 + (ComponentDescriptorProvider)componentDescriptorProvider
@@ -391,6 +407,16 @@ typedef struct {
   _stiffness = next.springStiffness;
   _damping = next.springDamping;
   _mass = MAX(0.01, next.springMass);
+  _stepFlickVelocity = next.stepFlickVelocity;
+  _stepFlickMinTravel = next.stepFlickMinTravel;
+  _moveDuration = MAX(0.0, next.moveDuration);
+  _moveSettles = next.moveSettles;
+  _nearestTieHigher = next.nearestTieHigher;
+  if (next.moveEasing.size() == 4) {
+    for (int i = 0; i < 4; i++) _moveEasing[i] = next.moveEasing[i];
+  } else {
+    _moveEasing[0] = 0.42; _moveEasing[1] = 0; _moveEasing[2] = 0.58; _moveEasing[3] = 1;
+  }
   _pan.enabled = _enabled;
   [super updateProps:props oldProps:oldProps];
 }
@@ -399,13 +425,28 @@ typedef struct {
 {
   [super finalizeUpdates:updateMask];
   // Rest on `restIndex` (anchored without motion) while idle, and follow detents that moved.
-  if (_dragDriver != nil || _moving) return;
   NSInteger wanted = MAX(0, MIN((NSInteger)_detents.size() - 1, _restIndexProp));
-  if (!_anchored || wanted != _restIndex || fabs(_position - [self detent:wanted]) > 0.01) {
-    _anchored = YES;
-    _restIndex = wanted;
-    _position = [self detent:wanted];
-    [self emitFrame];
+  // A one-axis view's frames are on that axis from the start: a command or an index change before any drag moves it there.
+  if (_dragDriver == nil) {
+    if (_axisMode == 1) _axisX = YES;
+    else if (_axisMode == 0) _axisX = NO;
+  }
+  // dragSnapIdleUpdate: a quick second toggle retargets a timed move; after a dismissal the view holds (the component's
+  // exit runs on the values it drives) until the next drag or command; an index change moves on the timed curve.
+  switch (AstryxDragIdleUpdate(_dragDriver != nil, _moving, _timed && !_goalChosen, _goalIndex, _dismissHold, _anchored, wanted,
+                               _restIndex, fabs(_position - [self detent:wanted]) > 0.01, _moveDuration > 0)) {
+    case AstryxDragIdleRetarget:
+    case AstryxDragIdleMove:
+      [self moveToIndex:wanted chosen:NO];
+      return;
+    case AstryxDragIdleAnchor:
+      _anchored = YES;
+      _restIndex = wanted;
+      _position = [self detent:wanted];
+      [self emitFrame];
+      return;
+    case AstryxDragIdleNone:
+      return;
   }
 }
 
@@ -508,7 +549,11 @@ typedef struct {
     *attempted = rawDismiss != 0;
   }
   double clamped = MAX(first, MIN(last, project(at)));
-  if (!_stepPerFling) return [self nearestIndex:clamped];
+  // A step flick (a switch's): the first detent beyond the release in the fling's direction, else the end detent.
+  if (!_stepPerFling && _stepFlickVelocity > 0 && fabs(travelled) >= _stepFlickMinTravel && fabs(v) >= _stepFlickVelocity) {
+    return AstryxDragStepFlickIndex(at, v > 0 ? 1 : -1, _detents.data(), (long)_detents.size());
+  }
+  if (!_stepPerFling) return AstryxDragNearestIndex(clamped, _detents.data(), (long)_detents.size(), _nearestTieHigher);
   // A sheet (with a projection): settled where UIKit's sheet settles it (AstryxSheetTarget: a short coast before the
   // release reaches the next stop, a longer one past it, as many stops as the judged position covers), not at the drag's
   // own UIScrollView projection with one stop per fling.
@@ -976,6 +1021,11 @@ typedef struct {
       [self cancelLargeContentViewers];
       [self stop];
       _interrupted = NO;
+      if (_dismissHold) {
+        // The first drag after a dismissal starts from rest (the component has put its values back by then).
+        _dismissHold = NO;
+        _position = [self detent:_restIndex];
+      }
       _base = [self detent:_restIndex];
       _position = [self band:_position];
       _raw = _position;
@@ -1007,7 +1057,7 @@ typedef struct {
     case UIGestureRecognizerStateCancelled:
     case UIGestureRecognizerStateFailed: {
       CGPoint vel = [pan velocityInView:self.window];
-      double v = _axisX ? vel.x : vel.y; // pt/s
+      double v = [self panReleaseVelocity:(_axisX ? vel.x : vel.y) now:CACurrentMediaTime()]; // pt/s
       if (pan.state != UIGestureRecognizerStateEnded) {
         [self unpin];
         _velocity = 0;
@@ -1094,6 +1144,7 @@ typedef struct {
     [self cancelReactTouches];
   }
   _viewMoved = YES;
+  _lastMoveAt = CACurrentMediaTime();
   _travel += delta;
   double next = _raw + delta;
   // Over the content, the view stops at its first detent going up: the rest of the step is the content's (split).
@@ -1118,6 +1169,12 @@ typedef struct {
   }
 }
 
+/** UIKit's release velocity, or none once the finger has been still before lifting (dragSnapReleaseVelocity). */
+- (double)panReleaseVelocity:(double)vPtPerS now:(CFTimeInterval)now
+{
+  return AstryxDragReleaseVelocity(vPtPerS, (now - _lastMoveAt) * 1000.0);
+}
+
 - (void)releaseWithVelocity:(double)vPtPerS
 {
   NSInteger dismiss = 0;
@@ -1127,7 +1184,9 @@ typedef struct {
   if (dismiss != 0) {
     _velocity = 0;
     [self emitState:@"idle"];
-    if (emitter) emitter->onDragDismiss(AstryxDragSnapEventEmitter::OnDragDismiss{.axis = _axisX ? "x" : "y", .direction = (int)dismiss});
+    // The release velocity (pt/ms along the axis) rides along, so the component's exit continues at the finger's speed.
+    _dismissHold = YES;
+    if (emitter) emitter->onDragDismiss(AstryxDragSnapEventEmitter::OnDragDismiss{.axis = _axisX ? "x" : "y", .direction = (int)dismiss, .velocity = AstryxDragDismissVelocity(vPtPerS)});
     return;
   }
   if (attempted && emitter) emitter->onDragDismissAttempt(AstryxDragSnapEventEmitter::OnDragDismissAttempt{});
@@ -1139,6 +1198,7 @@ typedef struct {
 
 - (void)snapTo:(NSInteger)index animated:(BOOL)animated
 {
+  _dismissHold = NO;
   if (_detents.empty()) return;
   _velocity = 0;
   NSInteger to = MAX(0, MIN((NSInteger)_detents.size() - 1, index));
@@ -1156,6 +1216,7 @@ typedef struct {
 
 - (void)placeAt:(double)position index:(NSInteger)index
 {
+  _dismissHold = NO;
   [self stop];
   _position = position;
   _restIndex = MAX(0, MIN((NSInteger)_detents.size() - 1, index));
@@ -1181,6 +1242,10 @@ typedef struct {
     return;
   }
   _moving = YES;
+  // The view's own moves (not a release's settle) run on the timed curve when it has one (moveDuration).
+  _timed = (!chosen || _moveSettles) && _moveDuration > 0;
+  _timedFrom = _position;
+  _timedElapsed = 0;
   [self emitState:@"settling"];
   [[self driver] start];
 }
@@ -1200,10 +1265,26 @@ typedef struct {
 {
   [_driver stop];
   _moving = NO;
+  _timed = NO;
 }
 
 - (void)tick:(CFTimeInterval)dt
 {
+  if (_timed) {
+    _timedElapsed += dt;
+    const double share = MIN(1.0, _timedElapsed * 1000.0 / _moveDuration);
+    _position = _timedFrom + (_goal - _timedFrom) * AstryxDragCubicBezier(_moveEasing[0], _moveEasing[1], _moveEasing[2], _moveEasing[3], share);
+    _velocity = 0;
+    if (share >= 1) {
+      _position = _goal;
+      [self stop];
+      [self emitFrame];
+      [self finish];
+      return;
+    }
+    [self emitFrame];
+    return;
+  }
   // The spring from the release velocity, clamped at the goal (AstryxSpring.h: 1/240 s substeps).
   astryx::motion::SpringState spring{_position, _velocity};
   BOOL landed = astryx::motion::stepClamped(spring, _goal, {_stiffness, _damping, _mass}, dt);
@@ -1253,6 +1334,7 @@ typedef struct {
   }
   if (self.window == nil) {
     _interrupted = NO;
+    _dismissHold = NO;
     [self unpin];
     // A detached view holds nothing on a list that may outlive it (its pan's target is re-taken on the next touch).
     [_contentPan removeTarget:self action:@selector(onPan:)];

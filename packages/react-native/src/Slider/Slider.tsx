@@ -171,7 +171,9 @@ export function Slider({
     ...(isHidden !== undefined ? {isHidden} : null),
   };
   useInspectable('Slider', inspectBase);
-  reportUnknownProps('Slider', unread);
+  if (__DEV__) {
+    reportUnknownProps('Slider', unread);
+  }
   const a = useAstryx();
   const s = useSliderStyles();
   const strings = useStrings();

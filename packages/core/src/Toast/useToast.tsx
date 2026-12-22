@@ -16,8 +16,8 @@ import {
   type ToastHostProps,
   type ToastQueue,
 } from '../Layer/toastHost';
-import {ThemeNestingContext} from '../theme/Theme';
 import {ThemeSourceContext} from '../theme/useTheme';
+import {createSharedContext} from '../utils/sharedContext';
 import {warnOnce} from '../utils/devWarning';
 import {createModuleLoader} from '../utils/moduleLoader';
 import {
@@ -33,6 +33,18 @@ import type {
 } from './types';
 import {sharedForReact} from '../utils/sharedForReact';
 import {sharedSequence} from '../utils/sharedRealm';
+
+/**
+ * The same registered context that `Theme` declares. It keeps `theme/Theme`
+ * and its rule generator out of this module. The shared-identity check fails
+ * when the name, version or helper differs from `Theme.tsx`. Keep the default
+ * the same.
+ */
+const ThemeNestingContext = createSharedContext(
+  'ThemeNestingContext',
+  1,
+  false,
+);
 
 // One fallback viewport per React for every copy of Core, so toasts from a
 // swizzled copy and from the package show in one stack. It holds a React
@@ -240,10 +252,9 @@ function syncRootThemeAttrs(container: HTMLElement): void {
         }
       }
     }
-    // Pages whose built theme CSS pins color-scheme unconditionally (#3658)
-    // would otherwise resolve light-dark() tokens by OS preference while the
-    // mirrored mode above follows the app theme; the inline style wins over
-    // that CSS.
+    // Pages whose built theme CSS pins color-scheme unconditionally would
+    // otherwise resolve light-dark() tokens by OS preference while the mirrored
+    // mode above follows the app theme; the inline style wins over that CSS.
     if (mirroredMode === 'light' || mirroredMode === 'dark') {
       container.style.colorScheme = mirroredMode;
     } else {

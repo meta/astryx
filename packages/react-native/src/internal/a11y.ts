@@ -10,10 +10,12 @@
  * @position Accessibility runtime (rn-library.md section 3.2, A §4.3, §4.5, §4.6). The only library file
  *   allowed to call AccessibilityInfo. These helpers set what the view exposes; they say nothing about what
  *   VoiceOver or TalkBack read.
+ *   An Android `assertive` announcement goes to the top window's live region (Layer/internal/context).
  */
 import React from 'react';
-import {AccessibilityInfo} from 'react-native';
+import {AccessibilityInfo, Platform} from 'react-native';
 import type {HostInstance, Insets} from 'react-native';
+import {writeAssertive} from '../Layer/internal/context';
 
 /**
  * The part of the i18n strings `composeLabel` needs. Structural, so B02's `Strings` (src/i18n) passes as is
@@ -62,7 +64,10 @@ export function composeLabel(
 
 /** @since 0.1.0 */
 export interface AnnounceOptions {
-  /** `polite` waits for current speech (default); `assertive` interrupts it. iOS honours the queue; Android ignores it. */
+  /**
+   * `polite` waits for current speech (default); `assertive` interrupts it (on Android through the LayerProvider's
+   * assertive live region; without a LayerProvider it waits like `polite`).
+   */
   priority?: 'polite' | 'assertive';
 }
 
@@ -82,11 +87,24 @@ export function announcePolite(message: string): void {
   AccessibilityInfo.announceForAccessibilityWithOptions(message, {queue: true});
 }
 
-/** Announces `message` now: `polite` queued after current speech (iOS), `assertive` interrupting it. */
+/**
+ * Announces `message` now: `polite` after current speech, `assertive` at once. Both use React Native's announcement,
+ * with or without its queue option. On Android, React Native drops that option, so `assertive` writes to the
+ * assertive live region of the window on top: the app's root LayerProvider, or a modal window or presented surface
+ * above it. With no region mounted, it falls back to the queued announcement. Android tells an app nothing when TalkBack has finished speaking
+ * (iOS has React Native's `announcementFinished` event), so there is no such signal here.
+ */
 export function announce(
   message: string,
   priority: 'polite' | 'assertive' = 'polite',
 ): void {
+  if (
+    priority === 'assertive' &&
+    Platform.select({android: true, default: false}) &&
+    writeAssertive(message)
+  ) {
+    return;
+  }
   AccessibilityInfo.announceForAccessibilityWithOptions(message, {
     queue: priority === 'polite',
   });
@@ -120,9 +138,7 @@ export function useAnnounceOnChange(
     if (!message || message === before) {
       return;
     }
-    AccessibilityInfo.announceForAccessibilityWithOptions(message, {
-      queue: priority.current === 'polite',
-    });
+    announce(message, priority.current);
   }, [message]);
 }
 

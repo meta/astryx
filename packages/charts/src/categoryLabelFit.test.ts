@@ -14,6 +14,7 @@
 
 import {describe, expect, it} from 'vitest';
 import {
+  DEFAULT_LABEL_METRICS,
   linesInRoom,
   planCategoryLabels,
   resolveMaxLabelLines,
@@ -50,6 +51,7 @@ function plan(
     maxLines: 2,
     maxTicks: undefined,
     locale: 'en',
+    metrics: DEFAULT_LABEL_METRICS,
     ...overrides,
   });
 }
@@ -85,10 +87,10 @@ describe('linesInRoom (FR7)', () => {
     [0, 0],
     [23, 0],
     [24, 1],
-    [38, 2],
-    [75, 4],
+    [44, 2],
+    [75, 3],
   ])('a %spx room holds %s line(s)', (room, lines) => {
-    expect(linesInRoom(room)).toBe(lines);
+    expect(linesInRoom(room, DEFAULT_LABEL_METRICS)).toBe(lines);
   });
 });
 
@@ -177,7 +179,7 @@ describe('top and bottom axes (FR4)', () => {
       ['Mar'],
     ]);
     expect(result.labels.every(label => !label.shortened)).toBe(true);
-    // First baseline 18 + descent 6.
+    // The gap is 8px and the estimated painted line box is 16px.
     expect(result.room).toBe(24);
   });
 
@@ -190,7 +192,7 @@ describe('top and bottom axes (FR4)', () => {
       ['South', 'America'],
     ]);
     expect(result.labels.every(label => !label.shortened)).toBe(true);
-    expect(result.room).toBe(24 + 14);
+    expect(result.room).toBe(24 + 20);
   });
 
   it('shortens a word wider than its line instead of breaking it at a hyphen', () => {
@@ -226,13 +228,13 @@ describe('top and bottom axes (FR4)', () => {
   });
 
   it('steepens the turn until neighbouring labels keep a line between them', () => {
-    // 16 * sin(45deg) = 11.3 < 14, so asin(14 / 16) = 61.04deg.
-    const result = plan(PRODUCTS, 16);
-    expect(result.angle).toBeCloseTo(61.04, 1);
+    // 20 * sin(45deg) < 16, so the angle is asin(16 / 20).
+    const result = plan(PRODUCTS, 20);
+    expect(result.angle).toBeCloseTo(53.13, 1);
     expect(result.labels).toHaveLength(PRODUCTS.length);
-    expect(rotationFor(16)).toBeCloseTo(61.04, 1);
-    expect(rotationFor(30)).toBe(45);
-    expect(rotationFor(13)).toBe(90);
+    expect(rotationFor(20, 16)).toBeCloseTo(53.13, 1);
+    expect(rotationFor(30, 16)).toBe(45);
+    expect(rotationFor(15, 16)).toBe(90);
   });
 
   it('thins only when vertical labels have less than a line between them, and keeps the last', () => {
@@ -242,7 +244,7 @@ describe('top and bottom axes (FR4)', () => {
     expect(kept[0]).toBe(0);
     expect(kept.at(-1)).toBe(19);
     for (let k = 1; k < kept.length; k++) {
-      expect((kept[k] - kept[k - 1]) * 10).toBeGreaterThanOrEqual(14);
+      expect((kept[k] - kept[k - 1]) * 10).toBeGreaterThanOrEqual(16);
     }
     expect(kept.length).toBeLessThan(DAYS.length);
   });
@@ -256,12 +258,12 @@ describe('top and bottom axes (FR4)', () => {
     const result = plan(PRODUCTS, 30);
     const sin = Math.sin(Math.PI / 4);
     const cos = Math.cos(Math.PI / 4);
-    // (75 - 10 - 12 cos 45 - 4) / sin 45 = 74.27.
+    // (75 - 8 - 8 cos 45 - 4) / sin 45 = 81.10.
     for (const label of result.labels) {
-      expect(label.width).toBeLessThanOrEqual(74.28);
+      expect(label.width).toBeLessThanOrEqual(81.11);
       const offset = 30 * (label.index + 0.5);
       // The label reaches left from its tick: it stays 2px inside the svg.
-      expect(offset + 48 - label.width * cos - 6 * sin).toBeGreaterThanOrEqual(
+      expect(offset + 48 - label.width * cos - 8 * sin).toBeGreaterThanOrEqual(
         1.99,
       );
     }
@@ -274,7 +276,7 @@ describe('top and bottom axes (FR4)', () => {
     const sin = Math.sin(Math.PI / 4);
     const first = result.labels[0];
     // Tick at 15 + inset 4: the reach left of the tick is 17px.
-    expect(15 + 4 - first.width * cos - 6 * sin).toBeGreaterThanOrEqual(1.99);
+    expect(15 + 4 - first.width * cos - 8 * sin).toBeGreaterThanOrEqual(1.99);
     expect(first.width).toBeLessThan(result.labels[3].width);
   });
 
@@ -329,6 +331,32 @@ describe('top and bottom axes (FR4)', () => {
 
   it('plans a top axis like a bottom axis', () => {
     expect(plan(PRODUCTS, 30, {edge: 'top'})).toEqual(plan(PRODUCTS, 30));
+  });
+});
+
+describe('resolved label tokens', () => {
+  const metrics = {fontSize: 15, lineHeight: 24, gap: 12};
+
+  it.each(['top', 'bottom'] as const)(
+    'reserves the themed gap, glyphs and second baseline on the %s',
+    edge => {
+      const result = plan(['North America', 'South America'], 100, {
+        edge,
+        metrics,
+      });
+      expect(result.labels[0].lines).toEqual(['North', 'America']);
+      expect(result.room).toBe(12 + 20 + 24);
+    },
+  );
+
+  it('fits side labels to the room left by the themed gap', () => {
+    const result = plan(['North', 'Jan'], 80, {
+      edge: 'left',
+      metrics,
+      roomCap: 57,
+    });
+    expect(result.labels[0].lines).toEqual(['North']);
+    expect(result.room).toBeCloseTo(12 + 42.3 + 2);
   });
 });
 
@@ -392,15 +420,15 @@ describe('legacy truncate and empty labels (FR2)', () => {
 
 describe('left and right axes (FR5)', () => {
   it('wraps within the band and the room, then shortens, without turning', () => {
-    // Line width 60 - 12 = 48: "North" (33.84), then "America" (52.68)
-    // shortens to "Amer" + ellipsis (33 + 13.2).
-    const result = plan(['North America', 'Jan'], 30, {
+    // The line width is 58 - 8 - 2 = 48px. The label needs a 36px band
+    // for the 16px estimated glyph box and the 20px baseline stride.
+    const result = plan(['North America', 'Jan'], 40, {
       edge: 'left',
-      roomCap: 60,
+      roomCap: 58,
     });
     expect(result.angle).toBe(0);
     expect(result.labels[0].lines).toEqual(['North', 'Amer\u2026']);
-    expect(result.room).toBeCloseTo(10 + 46.2 + 2, 5);
+    expect(result.room).toBeCloseTo(8 + 46.2 + 2, 5);
   });
 
   it('thins when a band holds less than one line', () => {
@@ -431,7 +459,7 @@ describe('left and right axes (FR5)', () => {
   });
 
   it('keeps every label one line apart when each band holds a line', () => {
-    const result = plan(DAYS, 15, {edge: 'left', roomCap: 120});
+    const result = plan(DAYS, 16, {edge: 'left', roomCap: 120});
     expect(result.labels).toHaveLength(DAYS.length);
   });
 });

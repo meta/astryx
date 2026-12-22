@@ -5,7 +5,7 @@
  * TalkBack read; reading order on a device is an integrator wave gate.
  */
 import React from 'react';
-import {Pressable, Text, View} from 'react-native';
+import {Platform, Pressable, Text, View} from 'react-native';
 import renderer, {act} from 'react-test-renderer';
 import type {ReactTestInstance} from 'react-test-renderer';
 import {accessibilityOf, focusableNodes} from '../../test/a11y';
@@ -72,6 +72,59 @@ describe('VisuallyHidden', () => {
     expect(node.props.accessibilityElementsHidden).toBeUndefined();
     expect(node.props.importantForAccessibility).toBeUndefined();
     expect(focusableNodes(tree.root)).toEqual([node]);
+  });
+
+  it('Android 9+: `screenReaderFocusable` instead of `accessible` (an `accessible` Text is keyboard-focusable there, so Tab and the arrow keys would stop on the invisible words)', () => {
+    const os = jest.replaceProperty(Platform, 'OS', 'android');
+    const version = jest.spyOn(Platform, 'Version', 'get').mockReturnValue(28);
+    try {
+      const tree = renderWithTheme(
+        <VisuallyHidden id="vh">Carousel</VisuallyHidden>,
+      );
+      const node = hiddenText(tree.root);
+      expect(node.props.accessible).toBe(false);
+      expect(node.props.screenReaderFocusable).toBe(true);
+      const hidden = renderWithTheme(
+        <VisuallyHidden id="vh" isHidden>
+          Carousel
+        </VisuallyHidden>,
+      );
+      expect(hiddenText(hidden.root).props.accessible).toBe(false);
+      expect(
+        hiddenText(hidden.root).props.screenReaderFocusable,
+      ).toBeUndefined();
+    } finally {
+      version.mockRestore();
+      os.restore();
+    }
+  });
+
+  it('preservation, Android 8.1 and older: the words stay `accessible` (there is no screenReaderFocusable there)', () => {
+    const os = jest.replaceProperty(Platform, 'OS', 'android');
+    const version = jest.spyOn(Platform, 'Version', 'get').mockReturnValue(27);
+    try {
+      const node = hiddenText(
+        renderWithTheme(<VisuallyHidden id="vh">Carousel</VisuallyHidden>).root,
+      );
+      expect(node.props.accessible).toBe(true);
+      expect(node.props.screenReaderFocusable).toBeUndefined();
+    } finally {
+      version.mockRestore();
+      os.restore();
+    }
+  });
+
+  it('iOS: `accessible`, with no Android-only prop', () => {
+    const os = jest.replaceProperty(Platform, 'OS', 'ios');
+    try {
+      const node = hiddenText(
+        renderWithTheme(<VisuallyHidden id="vh">Carousel</VisuallyHidden>).root,
+      );
+      expect(node.props.accessible).toBe(true);
+      expect(node.props.screenReaderFocusable).toBeUndefined();
+    } finally {
+      os.restore();
+    }
   });
 
   it('takes no space and paints nothing: absolute 1 × 1 clip with transparent text, no negative margin (it would push the frame off screen at a corner)', () => {

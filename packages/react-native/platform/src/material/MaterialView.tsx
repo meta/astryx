@@ -62,7 +62,9 @@ function supportsVariant(_variant: MaterialVariant): boolean {
  * caller paints its own translucent fill there (`isMaterialViewAvailable()` says which).
  */
 export function MaterialView(props: MaterialViewProps): React.JSX.Element {
-  reportUnknownProps('MaterialView', props);
+  if (__DEV__) {
+    reportUnknownProps('MaterialView', props);
+  }
   const {
     tint,
     variant = 'glass',

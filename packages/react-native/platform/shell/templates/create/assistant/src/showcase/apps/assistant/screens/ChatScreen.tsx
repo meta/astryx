@@ -167,7 +167,7 @@ function ChatHeader({
         <IconButton
           icon={isIOS ? 'moreHorizontal' : 'moreVertical'}
           label={STRINGS.more}
-          onClick={trigger.onClick}
+          {...trigger}
         />
       )}
     />

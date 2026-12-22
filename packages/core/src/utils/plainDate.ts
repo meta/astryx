@@ -260,9 +260,9 @@ export function plainDateToInstant(
   // this wall time skipped or repeated.
   const offsetBefore = getTimezoneOffsetMS(timezoneID, wallTime - DAY_MS);
   const offsetAfter = getTimezoneOffsetMS(timezoneID, wallTime + DAY_MS);
-  // Temporal's "compatible" disambiguation (AST-067): a wall time that happens
-  // twice resolves to its earlier occurrence, and one that never happens is
-  // read in the offset before the transition, which moves it forward by the
+  // This follows Temporal's "compatible" disambiguation. A wall time that
+  // happens twice resolves to its earlier occurrence. A wall time that never
+  // happens uses the offset before the transition, so it moves forward by the
   // length of the gap.
   const candidates = [offsetBefore, offsetAfter]
     .map(offset => wallTime - offset)

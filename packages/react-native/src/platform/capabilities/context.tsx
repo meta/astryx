@@ -97,7 +97,9 @@ export function resetCapabilitiesWarning(): void {
 export function AstryxCapabilitiesProvider(
   props: AstryxCapabilitiesProviderProps,
 ): React.JSX.Element {
-  reportUnknownProps('AstryxCapabilitiesProvider', props);
+  if (__DEV__) {
+    reportUnknownProps('AstryxCapabilitiesProvider', props);
+  }
   const {
     isPlatformEnabled,
     isHapticsEnabled,
