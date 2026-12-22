@@ -335,6 +335,7 @@ export function DateRangeInput(props: DateRangeInputProps): React.JSX.Element {
         weekStartsOn={weekStartsOn}
         // The popover sizes to the months it shows (four to six week rows each); the sheet keeps six rows.
         hasVariableRowCount={surface === 'popover'}
+        hasArrowSlopInset={surface === 'popover'}
         {...(min !== undefined ? {min} : null)}
         {...(max !== undefined ? {max} : null)}
         {...(minRangeSpan !== undefined ? {minRangeSpan} : null)}

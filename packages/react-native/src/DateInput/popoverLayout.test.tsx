@@ -234,7 +234,7 @@ describe('drawn date popover layout', () => {
     expect(regular.cell.minHeight).toBe(MIN_TOUCH_TARGET);
   });
 
-  it('DateRangeInput popover: the field keeps the row’s width (the Popover trigger fills it)', () => {
+  it('DateRangeInput popover: the field keeps the row’s width (no wrapper between the row and the field box hugs it)', () => {
     const tree = renderWithTheme(
       <DateRangeInput
         label="Stay"
@@ -243,12 +243,63 @@ describe('drawn date popover layout', () => {
         presentation="popover"
       />,
     );
-    const stretched = tree.root.findAll(
+    // The field box: the control box's Pressable (it hears the pointer and the box tap).
+    const fieldBox = tree.root.findAll(
       node =>
+        typeof node.type !== 'string' &&
+        typeof node.props.onPointerDown === 'function' &&
+        typeof node.props.onPress === 'function',
+    )[0]!;
+    // Up to the Popover: the Popover's wrapper hugs (`flex-start`) unless the field asks it to fill.
+    const hugging: string[] = [];
+    let node: ReactTestInstance | null = fieldBox.parent;
+    while (node && (node.type as {name?: string}).name !== 'Popover') {
+      if (
         typeof node.type === 'string' &&
-        typeof node.props.onTouchEnd === 'function' &&
-        StyleSheet.flatten(node.props.style)?.alignSelf === 'stretch',
-    );
-    expect(stretched.length).toBeGreaterThan(0);
+        StyleSheet.flatten(node.props.style)?.alignSelf === 'flex-start'
+      ) {
+        hugging.push(String(node.type));
+      }
+      node = node.parent;
+    }
+    expect(node).not.toBeNull();
+    expect(hugging).toEqual([]);
+  });
+
+  it('date popover calendar: the header keeps room for the month arrows’ top hit slop inside the scroll body; the sheet does not add it', () => {
+    const headerTop = (presentation: 'popover' | 'bottom-sheet') => {
+      const tree = renderWithTheme(
+        <DateInput
+          label="Due date"
+          value="2026-03-21"
+          onChange={() => undefined}
+          presentation={presentation}
+        />,
+      );
+      if (presentation === 'popover') {
+        openPopover(tree.root);
+      } else {
+        press(toggleOf(tree.root));
+      }
+      const previous = findAllByRole(tree.root, 'button').find(n =>
+        /^Previous/.test(String(n.props.accessibilityLabel)),
+      )!;
+      // The header row: the nearest host View above the arrow's wrapper that lays its children in a row.
+      let row: ReactTestInstance | null = previous.parent;
+      while (
+        row &&
+        !(
+          typeof row.type === 'string' &&
+          StyleSheet.flatten(row.props.style)?.flexDirection === 'row' &&
+          StyleSheet.flatten(row.props.style)?.marginBottom !== undefined
+        )
+      ) {
+        row = row.parent;
+      }
+      return StyleSheet.flatten(row!.props.style)?.paddingTop ?? 0;
+    };
+    // (44 − 36) / 2 on iOS (the test platform).
+    expect(headerTop('popover')).toBe(Math.ceil((MIN_TOUCH_TARGET - 36) / 2));
+    expect(headerTop('bottom-sheet')).toBe(0);
   });
 });

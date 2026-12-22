@@ -86,8 +86,9 @@ export const useCalendarStyles = createStyles(a => {
     },
     /**
      * As tall as a month arrow (an IconButton `md`, core's `size.elementMd` header): the arrows reach the touch floor by
-     * their own hit slop (ButtonFrame), into the surface's padding above and this row's bottom margin, so the row adds
-     * no empty band around them.
+     * their own hit slop (ButtonFrame), into this row's bottom margin below and the room above the row, so the row adds
+     * no empty band around them. Where nothing sits above the row inside a clipping parent (the date popover's scroll
+     * body), `headerSlopInset` keeps that room inside it: a touch area never reaches past a clipping parent.
      */
     header: {
       flexDirection: 'row',
@@ -95,6 +96,12 @@ export const useCalendarStyles = createStyles(a => {
       minHeight: a.scaled(a.tokens.size.elementMd),
       gap: sp.s2,
       marginBottom: sp.s2,
+    },
+    /** The arrows' top hit slop, as room above the header row (none once the text-scaled arrow meets the floor). */
+    headerSlopInset: {
+      paddingTop: Math.ceil(
+        Math.max(0, MIN_TOUCH_TARGET - a.scaled(a.tokens.size.elementMd)) / 2,
+      ),
     },
     title: {
       ...textStyle(a, 'label'),

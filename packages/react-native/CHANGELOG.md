@@ -5,10 +5,11 @@
 - **The drawn date popover is compact and opens below its field** (DateInput, DateTimeInput and DateRangeInput with
   `presentation="popover"`, or a mouse or trackpad on the field). The calendar shows only the weeks of its month (four
   to six rows) instead of always six, so most months are one row shorter; the bottom sheet keeps six rows. The popover
-  anchors to the whole field (it opened below the calendar glyph and covered the field's text) and keeps the side it
-  opened on while it is open: a month with one more week that does not fit there scrolls inside the popover instead of
-  jumping to the other side of the field. Every Popover keeps its side the same way. Every drawn calendar's header row
-  is as tall as its month arrows (they keep the touch target by their own hit slop; it was the touch-target height), and
+  anchors to the whole field in a layer (DateInput and DateTimeInput opened it below the calendar glyph, over the
+  field's text) and keeps the side it opened on while it is open: a month with one more week that does not fit there
+  scrolls inside the popover instead of jumping to the other side of the field. Every Popover keeps its side the same
+  way. Every drawn calendar's header row is as tall as its month arrows (they keep the touch target by their own hit
+  slop, which the popover keeps inside its scroll body; it was the touch-target height), and
   its weekday row no longer grows with the text size beyond what its words need (it was an empty band at the largest
   sizes). Day cells and the month arrows keep their touch targets.
 - **The popover form's calendar glyph is centred on the field's text** (it sat at the top of the field), as in the

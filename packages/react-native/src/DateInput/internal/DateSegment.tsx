@@ -233,13 +233,14 @@ export function DateSegment(props: DateSegmentProps): React.JSX.Element {
       weekStartsOn={weekStartsOn}
       // The popover sizes to the month it shows (four to six week rows); the sheet keeps six, so it never changes height.
       hasVariableRowCount={surface === 'popover'}
+      hasArrowSlopInset={surface === 'popover'}
       isAutoFocus
     />
   ) : null;
   const start =
     surface === 'popover' ? (
-      // The Popover's wrapper hugs its trigger at the top of its parent; this slot centres the glyph in the field row as
-      // the bare toggle sits (the box centres its children). The surface anchors to the whole field (PopoverAnchorContext).
+      // The Popover's wrapper hugs the top of its parent. This slot centres the glyph in the field row. The surface
+      // anchors to the whole field.
       <View style={own.popoverToggle}>
         <PopoverAnchorContext.Provider value={box}>
           <Popover
