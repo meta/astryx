@@ -76,6 +76,10 @@ export const docs = {
           text: 'Compare revenue and costs',
         },
         {
+          type: 'prose',
+          text: 'Astryx Charts is canary-only: these examples need `@astryxdesign/charts@canary`, a matching Core canary, and `charts.css`. **Visualization** (see {@link generic:visualization-overview}) has the setup and a stable alternative.',
+        },
+        {
           type: 'code',
           lang: 'tsx',
           label: 'Compare revenue and costs',
@@ -195,19 +199,19 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: "Candles are always filled, so give each one a visible direction mark that doesn't depend on color: a small ▲ above a rising candle and a ▼ below a falling one, in `--color-text-secondary`. Also name each day Up or Down in text: in the table, and in the tooltip when your renderer lets you set its content. Label the legend Up and Down. Astryx Charts doesn't draw direction marks or name the direction in its tooltip or its automatic table yet, so show a table with a Direction column next to the chart:",
+          text: 'Candles are always filled, so give each one a visible direction mark that doesn\'t depend on color: a small ▲ above a rising candle and a ▼ below a falling one, in `--color-text-secondary`. Also name each day Up or Down in text: in the table, and in the tooltip when your renderer lets you set its content. Label the legend Up and Down. Astryx Charts doesn\'t draw direction marks or name the direction in its tooltip or its automatic table yet, so show a visible table with a Direction column next to the chart, not behind "Show data". It is a fallback for the direction mark in the plot:',
         },
         {
           type: 'code',
           lang: 'tsx',
           label: 'Share price table with the direction',
-          code: 'type Day = {day: string; open: number; high: number; low: number; close: number};\n\n// The same rule as the candle color: at or above the open is Up.\nconst direction = (d: Day) => (d.close >= d.open ? \'Up\' : \'Down\');\n\nexport function SharePriceData({days}: {days: Day[]}) {\n  return (\n    <details>\n      <summary>Show data</summary>\n      <table>\n        <caption>Example Co. share price (US dollars per share)</caption>\n        <thead>\n          <tr>\n            <th scope="col">Day</th>\n            <th scope="col">Direction</th>\n            <th scope="col">Open</th>\n            <th scope="col">High</th>\n            <th scope="col">Low</th>\n            <th scope="col">Close</th>\n          </tr>\n        </thead>\n        <tbody>\n          {days.map(d => (\n            <tr key={d.day}>\n              <th scope="row">{d.day}</th>\n              <td>{direction(d)}</td>\n              <td>{d.open.toFixed(2)}</td>\n              <td>{d.high.toFixed(2)}</td>\n              <td>{d.low.toFixed(2)}</td>\n              <td>{d.close.toFixed(2)}</td>\n            </tr>\n          ))}\n        </tbody>\n      </table>\n    </details>\n  );\n}',
+          code: 'type Day = {day: string; open: number; high: number; low: number; close: number};\n\n// The same rule as the candle color: at or above the open is Up.\nconst direction = (d: Day) => (d.close >= d.open ? \'Up\' : \'Down\');\n\n// A visible table next to the chart: while the renderer can\'t draw a direction\n// mark, it is the only place where the direction doesn\'t depend on color.\nexport function SharePriceData({days}: {days: Day[]}) {\n  return (\n    <table>\n      <caption>Example Co. share price (US dollars per share)</caption>\n      <thead>\n        <tr>\n          <th scope="col">Day</th>\n          <th scope="col">Direction</th>\n          <th scope="col">Open</th>\n          <th scope="col">High</th>\n          <th scope="col">Low</th>\n          <th scope="col">Close</th>\n        </tr>\n      </thead>\n      <tbody>\n        {days.map(d => (\n          <tr key={d.day}>\n            <th scope="row">{d.day}</th>\n            <td>{direction(d)}</td>\n            <td>{d.open.toFixed(2)}</td>\n            <td>{d.high.toFixed(2)}</td>\n            <td>{d.low.toFixed(2)}</td>\n            <td>{d.close.toFixed(2)}</td>\n          </tr>\n        ))}\n      </tbody>\n    </table>\n  );\n}',
         },
         {
           type: 'code',
           lang: 'tsx',
           label: 'Direction mark on a candle',
-          code: "import {scaleBand, scaleLinear} from 'd3-scale';\n\ntype Day = {day: string; open: number; high: number; low: number; close: number};\n\n// The direction mark for one candle, in renderers where you draw the marks:\n// ▲ above a rising candle's high, ▼ below a falling candle's low.\nexport function DirectionMark({\n  d,\n  x,\n  y,\n}: {\n  d: Day;\n  x: ReturnType<typeof scaleBand<string>>;\n  y: ReturnType<typeof scaleLinear<number, number>>;\n}) {\n  const up = d.close >= d.open;\n  const cx = (x(d.day) ?? 0) + x.bandwidth() / 2;\n  return (\n    <text\n      x={cx}\n      y={up ? y(d.high) - 4 : y(d.low) + 4}\n      textAnchor=\"middle\"\n      dominantBaseline={up ? 'auto' : 'hanging'}\n      fontSize={10}\n      fill=\"var(--color-text-secondary)\"\n      aria-hidden>\n      {up ? '▲' : '▼'}\n    </text>\n  );\n}",
+          code: "import {scaleBand, scaleLinear} from 'd3-scale';\n\ntype Day = {day: string; open: number; high: number; low: number; close: number};\n\n// The direction mark for one candle, in renderers where you draw the marks:\n// ▲ above a rising candle's high, ▼ below a falling candle's low. Reserve room\n// for the marks at both ends of the y range, such as\n// `scaleLinear().domain([lowest, highest]).range([height - 14, 14])`, so a mark\n// at the highest high or the lowest low stays inside the SVG.\nexport function DirectionMark({\n  d,\n  x,\n  y,\n}: {\n  d: Day;\n  x: ReturnType<typeof scaleBand<string>>;\n  y: ReturnType<typeof scaleLinear<number, number>>;\n}) {\n  const up = d.close >= d.open;\n  const cx = (x(d.day) ?? 0) + x.bandwidth() / 2;\n  return (\n    <text\n      x={cx}\n      y={up ? y(d.high) - 4 : y(d.low) + 4}\n      textAnchor=\"middle\"\n      dominantBaseline={up ? 'auto' : 'hanging'}\n      fontSize={10}\n      fill=\"var(--color-text-secondary)\"\n      aria-hidden>\n      {up ? '▲' : '▼'}\n    </text>\n  );\n}",
         },
         {
           type: 'heading',
@@ -493,7 +497,7 @@ export const docs = {
           rows: [
             [
               'Annotation labels',
-              'Use `--color-text-secondary`. Put reference line labels inside the plot at the end of the line. See "Typography" under "Chart styling" in this guide.',
+              'Use `--color-text-secondary`. Put reference line labels inside the plot at the end of the line. When the label would cover a mark, reserve a gutter at the end of the plot and put the label there. See "Typography" under "Chart styling" in this guide.',
               'Body text',
               '{@swatch --color-text-secondary light} / {@swatch --color-text-secondary dark}',
             ],

@@ -171,6 +171,10 @@ export const docs = {
           text: 'With several lines, inspect one x value at a time and read every series at it. For Recharts, D3, and Vega-Lite code, see "Keyboard for several lines" under "Chart type recipes" in {@link generic:layout-and-interactions-about}.',
         },
         {
+          type: 'prose',
+          text: 'Astryx Charts is canary-only: these examples need `@astryxdesign/charts@canary`, a matching Core canary, and `charts.css`. **Visualization** (see {@link generic:visualization-overview}) has the setup and a stable alternative.',
+        },
+        {
           type: 'code',
           lang: 'tsx',
           label: 'Weekly online orders',
@@ -221,6 +225,10 @@ export const docs = {
         {
           type: 'prose',
           text: 'In other libraries: In Recharts, use `Area` with `fillOpacity={0.3}`, and a shared `stackId` to stack. In D3, use `area()`, with `stack()` for stacked areas. In Vega-Lite, use `mark: \'area\'` with `opacity: 0.3`: a `color` field stacks by default. The recipes in "Recharts, D3, and Vega-Lite" in {@link generic:layout-and-interactions-about} add the name, keyboard, and tooltip.',
+        },
+        {
+          type: 'prose',
+          text: 'Astryx Charts is canary-only: these examples need `@astryxdesign/charts@canary`, a matching Core canary, and `charts.css`. **Visualization** (see {@link generic:visualization-overview}) has the setup and a stable alternative.',
         },
         {
           type: 'code',
@@ -274,6 +282,10 @@ export const docs = {
         {
           type: 'prose',
           text: 'Use a combined chart when two measures share a unit.',
+        },
+        {
+          type: 'prose',
+          text: 'Astryx Charts is canary-only: these examples need `@astryxdesign/charts@canary`, a matching Core canary, and `charts.css`. **Visualization** (see {@link generic:visualization-overview}) has the setup and a stable alternative.',
         },
         {
           type: 'code',
@@ -360,6 +372,10 @@ export const docs = {
           text: 'In other libraries: In Recharts, use `Scatter` in a `ScatterChart`. In D3, draw `circle` marks on two linear scales, and spread points sideways with `forceSimulation()` and `forceCollide()`. In Vega-Lite, use `mark: \'point\'`, and jitter points with an `xOffset` from a `random()` calculation. The recipes in "Recharts, D3, and Vega-Lite" in {@link generic:layout-and-interactions-about} add the name, keyboard, and tooltip.',
         },
         {
+          type: 'prose',
+          text: 'Astryx Charts is canary-only: these examples need `@astryxdesign/charts@canary`, a matching Core canary, and `charts.css`. **Visualization** (see {@link generic:visualization-overview}) has the setup and a stable alternative.',
+        },
+        {
           type: 'code',
           lang: 'tsx',
           label: 'Product views and orders',
@@ -423,6 +439,10 @@ export const docs = {
         {
           type: 'prose',
           text: 'In other libraries: Recharts has no heatmap mark. In D3, draw `rect` marks on two `scaleBand()` scales. Color counts with `scaleSequential()`, or `scaleQuantize()` for stepped bands, and use `scaleDiverging()` only around a meaningful midpoint. In Vega-Lite, use `mark: \'rect\'` with a nominal `x` and `y` and a sequential color scale, and set `domainMid` only for a meaningful midpoint. The recipes in "Recharts, D3, and Vega-Lite" in {@link generic:layout-and-interactions-about} add the name, keyboard, and tooltip.',
+        },
+        {
+          type: 'prose',
+          text: 'Astryx Charts is canary-only: these examples need `@astryxdesign/charts@canary`, a matching Core canary, and `charts.css`. **Visualization** (see {@link generic:visualization-overview}) has the setup and a stable alternative.',
         },
         {
           type: 'code',

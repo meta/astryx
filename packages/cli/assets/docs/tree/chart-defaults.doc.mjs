@@ -66,7 +66,7 @@ export const docs = {
             [
               'Grouped bar',
               'As for bars',
-              'The legend, and the same series order in every group',
+              "The legend, the same series order in every group, and each group named under its bars. Name the groups in the subtitle only when the renderer can't label them",
               'Bottom start, in group order',
             ],
             [

@@ -173,6 +173,10 @@ export const docs = {
           text: 'For several series, add a legend with matching swatches, and give each series the cue for its chart type in **Non-color cues** (see "Non-color cues" in {@link generic:chart-defaults}).',
         },
         {
+          type: 'prose',
+          text: 'Astryx Charts is canary-only: these examples need `@astryxdesign/charts@canary`, a matching Core canary, and `charts.css`. **Visualization** (see {@link generic:visualization-overview}) has the setup and a stable alternative.',
+        },
+        {
           type: 'code',
           lang: 'tsx',
           label: 'Keep product series consistent',
@@ -413,6 +417,10 @@ export const docs = {
           ],
         },
         {
+          type: 'prose',
+          text: 'Astryx Charts is canary-only: these examples need `@astryxdesign/charts@canary`, a matching Core canary, and `charts.css`. **Visualization** (see {@link generic:visualization-overview}) has the setup and a stable alternative.',
+        },
+        {
           type: 'code',
           lang: 'tsx',
           label: 'Chart states',
@@ -469,6 +477,10 @@ export const docs = {
         {
           type: 'prose',
           text: 'Hover and focus reveal details, not a hidden filter or navigation action. A temporary highlight ends when inspection ends; an explicit selection persists until it is changed or cleared.',
+        },
+        {
+          type: 'prose',
+          text: 'Astryx Charts is canary-only: these examples need `@astryxdesign/charts@canary`, a matching Core canary, and `charts.css`. **Visualization** (see {@link generic:visualization-overview}) has the setup and a stable alternative.',
         },
         {
           type: 'code',
@@ -584,6 +596,10 @@ export const docs = {
         {
           type: 'prose',
           text: 'When a time axis or range selector is intentionally directional, document that choice with its visible axis and keyboard behavior. Do not silently choose a new global RTL time direction.',
+        },
+        {
+          type: 'prose',
+          text: 'Astryx Charts is canary-only: these examples need `@astryxdesign/charts@canary`, a matching Core canary, and `charts.css`. **Visualization** (see {@link generic:visualization-overview}) has the setup and a stable alternative.',
         },
         {
           type: 'code',
@@ -809,7 +825,7 @@ export const docs = {
           type: 'code',
           lang: 'tsx',
           label: 'D3: bars and a line',
-          code: 'import {scaleBand, scaleLinear} from \'d3-scale\';\nimport {line} from \'d3-shape\';\n\n// Order counts: zero or more, or null when the count is missing.\ntype Week = {week: string; placed: number | null; shipped: number | null};\n\nfunction barPath(x: number, y: number, width: number, height: number, radius: number) {\n  const r = Math.floor(Math.max(0, Math.min(radius, width / 2, height / 2)));\n  return `M${x},${y + height}V${y + r}a${r},${r} 0 0 1 ${r},${-r}H${x + width - r}a${r},${r} 0 0 1 ${r},${r}V${y + height}Z`;\n}\n\nexport function PlacedAndShipped({data, radius}: {data: Week[]; radius: number}) {\n  const width = 480;\n  const height = 240;\n  const x = scaleBand<string>().domain(data.map(d => d.week)).range([0, width]).padding(0.2);\n  // One y scale for both measures: they share a unit.\n  // An all-zero chart gets [0, 1], so zero stays at the baseline.\n  const max = Math.max(0, ...data.flatMap(d => [d.placed, d.shipped].filter((v): v is number => v != null)));\n  const y = scaleLinear().domain([0, max > 0 ? max : 1]).nice().range([height, 0]);\n  const center = (d: Week) => (x(d.week) ?? 0) + x.bandwidth() / 2;\n  // A missing week breaks the line instead of dropping it to zero.\n  const shipped =\n    line<Week>()\n      .defined(d => d.shipped != null)\n      .x(center)\n      .y(d => y(d.shipped ?? 0))(data) ?? \'\';\n  return (\n    <svg viewBox={`0 0 ${width} ${height}`}>\n      {data.map(d =>\n        d.placed == null ? null : (\n          <path\n            key={d.week}\n            d={barPath(x(d.week) ?? 0, y(d.placed), x.bandwidth(), y(0) - y(d.placed), radius)}\n            fill="var(--color-data-categorical-blue)"\n          />\n        ),\n      )}\n      {/* The line draws above the bars. */}\n      <path d={shipped} fill="none" stroke="var(--color-data-categorical-orange)" strokeWidth={2} />\n    </svg>\n  );\n}',
+          code: 'import {scaleBand, scaleLinear} from \'d3-scale\';\nimport {line} from \'d3-shape\';\n\n// Order counts: zero or more, or null when the count is missing.\ntype Week = {week: string; placed: number | null; shipped: number | null};\n\nfunction barPath(x: number, y: number, width: number, height: number, radius: number) {\n  const r = Math.floor(Math.max(0, Math.min(radius, width / 2, height / 2)));\n  return `M${x},${y + height}V${y + r}a${r},${r} 0 0 1 ${r},${-r}H${x + width - r}a${r},${r} 0 0 1 ${r},${r}V${y + height}Z`;\n}\n\nexport function PlacedAndShipped({data, radius}: {data: Week[]; radius: number}) {\n  const width = 480;\n  const height = 240;\n  const x = scaleBand<string>().domain(data.map(d => d.week)).range([0, width]).padding(0.2);\n  // One y scale for both measures: they share a unit.\n  // An all-zero chart gets [0, 1], so zero stays at the baseline.\n  const max = Math.max(0, ...data.flatMap(d => [d.placed, d.shipped].filter((v): v is number => v != null)));\n  const y = scaleLinear().domain([0, max > 0 ? max : 1]).nice().range([height, 0]);\n  const center = (d: Week) => (x(d.week) ?? 0) + x.bandwidth() / 2;\n  // A missing week breaks the line instead of dropping it to zero.\n  const shipped =\n    line<Week>()\n      .defined(d => d.shipped != null)\n      .x(center)\n      .y(d => y(d.shipped ?? 0))(data) ?? \'\';\n  return (\n    <svg viewBox={`0 0 ${width} ${height}`}>\n      {data.map(d =>\n        d.placed == null ? null : (\n          <path\n            key={d.week}\n            d={barPath(x(d.week) ?? 0, y(d.placed), x.bandwidth(), y(0) - y(d.placed), radius)}\n            fill="var(--color-data-categorical-blue)"\n          />\n        ),\n      )}\n      {/* The line draws above the bars. */}\n      <path d={shipped} fill="none" stroke="var(--color-data-categorical-orange)" strokeWidth={2} />\n      {/* A reading with no neighbor on either side gets a dot, or it isn\'t visible. */}\n      {data.map((d, i) => {\n        const alone = d.shipped != null && data[i - 1]?.shipped == null && data[i + 1]?.shipped == null;\n        return alone ? (\n          <circle key={d.week} cx={center(d)} cy={y(d.shipped ?? 0)} r={3} fill="var(--color-data-categorical-orange)" />\n        ) : null;\n      })}\n    </svg>\n  );\n}',
         },
         {
           type: 'heading',
