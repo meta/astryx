@@ -60,7 +60,10 @@ import {
 } from 'react';
 import {flushSync} from 'react-dom';
 import {moveFocusLeftBehind, noteFocusWithin} from '../utils/focusReturn';
-import {fieldEditorProps} from '../privateAttributes/focusOwner.stylex';
+import {
+  fieldBoxProps,
+  fieldEditorProps,
+} from '../privateAttributes/focusOwner.stylex';
 import * as stylex from '@stylexjs/stylex';
 import {inputRowSizeStyles} from '../Field/inputStyles.stylex';
 import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
@@ -1361,6 +1364,7 @@ export function TouchDateField({
 
   const inputWrapper = (
     <div
+      {...fieldBoxProps}
       ref={el => {
         // Anchor + hover/focus listeners for the disabled-message tooltip.
         // Gated internally by isEnabled, so attaching unconditionally is safe.

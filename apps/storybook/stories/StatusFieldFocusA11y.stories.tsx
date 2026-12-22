@@ -30,6 +30,7 @@ import {TextArea} from '@astryxdesign/core/TextArea';
 import {TextInput} from '@astryxdesign/core/TextInput';
 import {TimeInput, type ISOTimeString} from '@astryxdesign/core/TimeInput';
 import {Tokenizer} from '@astryxdesign/core/Tokenizer';
+import {RichTextEditor, RichTextEditorToolbar} from '@astryxdesign/richtext';
 import {Typeahead, createStaticSource} from '@astryxdesign/core/Typeahead';
 
 const meta = {
@@ -121,16 +122,6 @@ const STATUS_FIELDS: Record<string, ReactElement> = {
       {...statusProps}
     />
   ),
-  'Selector empty': (
-    <Selector
-      label="Size"
-      options={['Small', 'Large']}
-      value={null}
-      onChange={noop}
-      hasClear
-      {...statusProps}
-    />
-  ),
   MultiSelector: (
     <MultiSelector
       label="Sizes"
@@ -141,23 +132,29 @@ const STATUS_FIELDS: Record<string, ReactElement> = {
       {...statusProps}
     />
   ),
-  'MultiSelector empty': (
-    <MultiSelector
-      label="Sizes"
-      options={['Small', 'Large']}
-      value={[]}
+  'Tokenizer with a field in endContent': (
+    <Tokenizer
+      label="Fruits"
+      value={[{id: 'a', label: 'Apple'}]}
       onChange={noop}
-      hasClear
+      searchSource={source}
+      endContent={
+        <Selector
+          label="Match"
+          isLabelHidden
+          size="sm"
+          options={['Any', 'All']}
+          value="Any"
+          onChange={noop}
+        />
+      }
       {...statusProps}
     />
   ),
-  'Tokenizer empty': (
-    <Tokenizer
-      label="Fruits"
-      value={[]}
-      onChange={noop}
-      searchSource={source}
-      hasClear
+  'RichTextEditor with toolbar': (
+    <RichTextEditor
+      label="Notes"
+      toolbar={<RichTextEditorToolbar />}
       {...statusProps}
     />
   ),
@@ -204,12 +201,22 @@ const STATUS_FIELDS: Record<string, ReactElement> = {
       {...statusProps}
     />
   ),
-  'PowerSearch with filter': (
+  'PowerSearch with a field in endContent': (
     <PowerSearch
       label="Search"
       config={config}
-      filters={[FILTER]}
+      filters={[]}
       onChange={noop}
+      endContent={
+        <Selector
+          label="Scope"
+          isLabelHidden
+          size="sm"
+          options={['All', 'Mine']}
+          value="All"
+          onChange={noop}
+        />
+      }
       {...statusProps}
     />
   ),

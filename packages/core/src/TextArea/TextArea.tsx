@@ -44,7 +44,10 @@ import {
   inputStatusFocusWithinStyles,
 } from '../Field';
 import {Icon, renderIconSlot, type IconType} from '../Icon';
-import {fieldEditorProps} from '../privateAttributes/focusOwner.stylex';
+import {
+  fieldBoxProps,
+  fieldEditorProps,
+} from '../privateAttributes/focusOwner.stylex';
 import {isRenderable} from '../utils/isRenderable';
 import {withholdCallerHandlers} from '../utils/disabledInteraction';
 import {Spinner} from '../Spinner';
@@ -638,6 +641,7 @@ export function TextArea({
       labelTooltip={labelTooltip}
       width={width}>
       <div
+        {...fieldBoxProps}
         ref={el => {
           containerRef.current = el;
           // Anchor + hover/focus listeners for the disabled-message tooltip.

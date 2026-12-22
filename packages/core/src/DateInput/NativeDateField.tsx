@@ -37,7 +37,10 @@ import {
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {inputRowSizeStyles} from '../Field/inputStyles.stylex';
-import {fieldEditorProps} from '../privateAttributes/focusOwner.stylex';
+import {
+  fieldBoxProps,
+  fieldEditorProps,
+} from '../privateAttributes/focusOwner.stylex';
 import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
 import {useCalendarConstraints} from '../Calendar';
 import type {DateInputProps} from './DateInput';
@@ -625,6 +628,7 @@ export function NativeDateField({
 
   const inputWrapper = (
     <div
+      {...fieldBoxProps}
       ref={el => {
         disabledMessageTooltip.ref(el);
       }}

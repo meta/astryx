@@ -35,7 +35,10 @@ import {
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {inputRowSizeStyles} from '../Field/inputStyles.stylex';
-import {fieldEditorProps} from '../privateAttributes/focusOwner.stylex';
+import {
+  fieldBoxProps,
+  fieldEditorProps,
+} from '../privateAttributes/focusOwner.stylex';
 import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
 import {BottomSheet} from '../BottomSheet';
 import {Button} from '../Button';
@@ -1320,6 +1323,7 @@ export function TouchDateTimeField({
           controlStyle,
         )}>
         <div
+          {...fieldBoxProps}
           onClick={event => {
             if (event.target === event.currentTarget) {
               openSheet('date');
@@ -1415,6 +1419,7 @@ export function TouchDateTimeField({
         </div>
 
         <div
+          {...fieldBoxProps}
           onClick={event => {
             if (event.target === event.currentTarget) {
               openSheet('time');

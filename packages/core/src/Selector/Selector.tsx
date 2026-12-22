@@ -112,6 +112,7 @@ import type {SizeValue} from '../utils/types';
 import {themeProps} from '../utils/themeProps';
 import {focusOutlineStyles} from '../utils/focusOutline.stylex';
 import {
+  fieldBoxProps,
   fieldEditorProps,
   focusWithinOwner,
 } from '../privateAttributes/focusOwner.stylex';
@@ -2350,6 +2351,7 @@ export function Selector<T extends SelectorOptionType>(
   const selectorContent = (
     <>
       <div
+        {...fieldBoxProps}
         ref={el => {
           anchorRef.current = el;
           popover.triggerRef(el);

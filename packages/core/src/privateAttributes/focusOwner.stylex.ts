@@ -8,8 +8,9 @@
  *   wrapper that also takes focus itself; and focusOwnerProps, which mark that
  *   control.
  *   focusOwnerGroupProps mark, with the same attribute, a layout cell that
- *   holds the control one level down. fieldEditorProps mark a status field's
- *   editor, and fieldStatusFocusStyles draw the field's status focus only
+ *   holds the control one level down. fieldBoxProps mark a status field's
+ *   painted box and fieldEditorProps its editor, and fieldStatusFocusStyles
+ *   draw the field's status focus only
  *   while that editor has focus
  * @position Owner module of the private focus-owner attribute: the only file
  *   that writes its name or its selector. Core wrappers spread these exports.
@@ -41,15 +42,31 @@ export const fieldEditorProps = {
   'data-astryx-focus-owner': 'field-editor',
 } as const;
 
-const FIELD_EDITOR = '[data-astryx-focus-owner="field-editor"]';
-// Any focus: a typed editor matches :focus on a click too. The mark may sit
-// on a wrapper whose own button takes focus, such as a Typeahead's value
-// token, or on the painted box itself when the box is the tab stop, such as a
-// collapsed Tokenizer.
-const EDITOR_FOCUSED = `:is(:has(${FIELD_EDITOR}:focus-within), ${FIELD_EDITOR}:focus)`;
-// A field that marks no editor, such as a custom field built on the exported
-// status styles, keeps its focus paint for any focus inside it.
-const UNMARKED_FIELD_FOCUSED = `:focus-within:not(:has(${FIELD_EDITOR})):not(${FIELD_EDITOR})`;
+/**
+ * Spread on a status field's painted box. A box owns only the editors that no
+ * nested box holds. So a Core field inside another field draws only its own
+ * focus paint, as in a field's `endContent`.
+ */
+export const fieldBoxProps = {
+  'data-astryx-focus-owner': 'field-box',
+} as const;
+
+/** Spread on a painted box that is its own tab stop, such as a collapsed Tokenizer. */
+export const fieldBoxEditorProps = {
+  'data-astryx-focus-owner': 'field-box field-editor',
+} as const;
+
+const FIELD_EDITOR = '[data-astryx-focus-owner~="field-editor"]';
+const FIELD_BOX = '[data-astryx-focus-owner~="field-box"]';
+// A marked box paints while one of its own editors has focus. Its own
+// editors are the ones no nested box holds, or the box itself when it is the
+// tab stop. Any focus counts: a typed editor matches :focus on a click too.
+// The mark may sit on a wrapper whose button takes focus, such as a
+// Typeahead's value token.
+const EDITOR_FOCUSED = `:is(${FIELD_BOX}):is(:has(${FIELD_EDITOR}:focus-within):not(:has(${FIELD_BOX} ${FIELD_EDITOR}:focus-within)), ${FIELD_EDITOR}:focus)`;
+// A field that is not a marked box, such as a custom field built on the
+// exported status styles, keeps its focus paint for any focus inside it.
+const UNMARKED_FIELD_FOCUSED = `:not(${FIELD_BOX}):focus-within`;
 const STATUS_HOVER =
   ':hover:not(:focus-within):where(:not(:disabled,[aria-disabled="true"]))';
 const STATUS_FOCUS_RING =

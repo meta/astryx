@@ -43,7 +43,10 @@ import {
   type BaseTypeaheadMenu,
 } from './BaseTypeahead';
 import {useSize} from '../SizeContext/SizeContext';
-import {fieldEditorProps} from '../privateAttributes/focusOwner.stylex';
+import {
+  fieldBoxProps,
+  fieldEditorProps,
+} from '../privateAttributes/focusOwner.stylex';
 import {
   Field,
   InputClearButton,
@@ -730,6 +733,7 @@ export function Typeahead<T extends SearchableItem>({
   const typeaheadContent = (
     <>
       <div
+        {...fieldBoxProps}
         ref={useMergedRefs(wrapperRef, disabledMessageTooltip.ref)}
         onClick={handleWrapperClick}
         onBlur={handleBlur}
