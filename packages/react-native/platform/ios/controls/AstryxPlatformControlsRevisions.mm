@@ -32,6 +32,8 @@
   [AstryxPlatformRegistry.shared setRevision:(NSInteger)1 forComponent:@"AstryxSegmentedControl"];
   // Named contract features (platform/contracts/features.json): the drag-snap dismiss event's release velocity.
   [AstryxPlatformRegistry.shared addFeature:@"dismiss-velocity" forContract:@"AstryxDragSnap"];
+  // After a dismissal the view holds until the next drag or command (dismiss-hold).
+  [AstryxPlatformRegistry.shared addFeature:@"dismiss-hold" forContract:@"AstryxDragSnap"];
 }
 
 @end

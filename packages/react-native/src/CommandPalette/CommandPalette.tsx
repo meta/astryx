@@ -545,14 +545,15 @@ function PaletteSheet({
         0,
         Math.min(available, windowHeight * COMMAND_PALETTE_SHEET_FRACTION),
       );
-  const sizeStyle = {
-    height,
-    paddingBottom: liftsNatively
-      ? under(dockedIme)
-      : keyboard > 0
-        ? 0
-        : insets.bottom,
-  };
+  const paddingBottom = liftsNatively
+    ? under(dockedIme)
+    : keyboard > 0
+      ? 0
+      : insets.bottom;
+  const sizeStyle = React.useMemo(
+    () => ({height, paddingBottom}),
+    [height, paddingBottom],
+  );
   const enter = reduced
     ? 0
     : progress.interpolate({
@@ -589,6 +590,17 @@ function PaletteSheet({
     }),
     [present, nativeTranslate, reduced],
   );
+  // One style object across renders: on Android a re-render puts a natively animated prop back to its stale JavaScript
+  // value, and the native view writes the panel's position without JavaScript (the close re-renders mid-exit).
+  const panelMotion = isHidden
+    ? null
+    : NativeDrag !== null
+      ? nativeMotion
+      : motion;
+  const panelStyle = React.useMemo(
+    () => [s.panel.sheet, sizeStyle, panelMotion, base.style],
+    [s, sizeStyle, panelMotion, base.style],
+  );
   const panel = (
     <Animated.View
       {...base}
@@ -600,12 +612,7 @@ function PaletteSheet({
         panelHeight.current = next;
         setMeasuredHeight(previous => (previous === next ? previous : next));
       }}
-      style={[
-        s.panel.sheet,
-        sizeStyle,
-        isHidden ? null : NativeDrag !== null ? nativeMotion : motion,
-        base.style,
-      ]}>
+      style={panelStyle}>
       {NativeDrag !== null ? (
         <NativeDrag
           {...nativeDrag.viewProps}

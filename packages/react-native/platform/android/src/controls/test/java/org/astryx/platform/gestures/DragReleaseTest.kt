@@ -6,6 +6,7 @@
 package org.astryx.platform.gestures
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DragReleaseTest {
@@ -20,5 +21,17 @@ class DragReleaseTest {
   fun anUnmeasuredVelocityIsZero() {
     assertEquals(0.0, DragRelease.dismissVelocity(Double.NaN), 0.0)
     assertEquals(0.0, DragRelease.dismissVelocity(Double.POSITIVE_INFINITY), 0.0)
+  }
+
+  @Test
+  fun aDismissalCancelsThePendingRestResendsSoNoOldFrameStopsTheExit() {
+    val resends = RestResend(3)
+    assertTrue(resends.start())
+    var sent = 0
+    assertTrue(resends.frame(true) { sent++ })
+    // The dismissal: the pending re-sends are cancelled (the view removes its frame callback) and send nothing more.
+    assertTrue(resends.cancel())
+    assertEquals(false, resends.frame(true) { sent++ })
+    assertEquals(1, sent)
   }
 }

@@ -884,6 +884,8 @@ public class AstryxDragSnapView(private val reactContext: ThemedReactContext) : 
       dispatchState("idle")
       // The release velocity (dp/ms along the axis) rides along, so the component's exit continues at the finger's speed.
       dismissHold = true
+      // A pending re-send of the old rest frame would stop the component's exit: the view holds from here.
+      if (restResends.cancel()) Choreographer.getInstance().removeFrameCallback(restResendCallback)
       host.eventSink?.onDragDismiss(if (axis == 'x') "x" else "y", dismiss, DragRelease.dismissVelocity(vDpPerS))
       return
     }
