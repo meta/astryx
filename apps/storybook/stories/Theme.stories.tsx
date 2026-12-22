@@ -466,3 +466,28 @@ export const ThemedPress: StoryObj = {
     </Theme>
   ),
 };
+
+/** A theme whose body text size differs from Core's default. */
+const largeBodyTheme = defineTheme({
+  name: 'inherited-text-large-body',
+  tokens: {'--text-body-size': '18px'},
+});
+
+/**
+ * Plain text inside a Theme that sets no size of its own takes that theme's
+ * body size: Core's default in the first Theme, the theme's own in the second.
+ * The ThemeInheritedText Chromium spec reads this story.
+ */
+export const InheritedText: StoryObj = {
+  name: 'Inherited text',
+  render: () => (
+    <Stack direction="vertical" gap={3}>
+      <Theme theme={neutralTheme} mode="light">
+        <div data-testid="inherited-default">Plain inherited text</div>
+      </Theme>
+      <Theme theme={largeBodyTheme} mode="light">
+        <div data-testid="inherited-large">Plain inherited text</div>
+      </Theme>
+    </Stack>
+  ),
+};

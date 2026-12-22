@@ -85,6 +85,23 @@ function chartsSample(React, mod, Pkg, slot) {
   });
 }
 
+// A mark factory's copy draws one Chart from the package, with the mark's
+// series and any package marks it needs beside it.
+function markSample(React, Pkg, series, props) {
+  const data = [
+    {month: 'Jan', day: 'Mon', revenue: 3, lo: 2, hi: 4, open: 3, close: 4},
+    {month: 'Feb', day: 'Tue', revenue: 5, lo: 4, hi: 6, open: 4, close: 3},
+    {month: 'Mar', day: 'Wed', revenue: 4, lo: 3, hi: 5, open: 3, close: 5},
+  ];
+  return React.createElement(Pkg.Chart, {
+    data,
+    xKey: 'month',
+    series,
+    title: 'Revenue',
+    ...props,
+  });
+}
+
 export const samples = {
   core__AlertDialog: ({C, React}) =>
     React.createElement(C, {
@@ -112,6 +129,12 @@ export const samples = {
       },
     });
   },
+  core__CommentPin: ({C, React}) =>
+    React.createElement(C, {
+      label: 'Open annotation from Ada',
+      participants: [{id: 'ada', name: 'Ada Lovelace'}],
+      onClick: noop,
+    }),
   core__Heading: ({C, React}) =>
     React.createElement(C, {level: 2}, 'Section title'),
   core__Kbd: ({C, React}) => React.createElement(C, {keys: 'mod+k'}),
@@ -121,6 +144,36 @@ export const samples = {
       isSelected: false,
       onChange: noop,
     }),
+  core__ListInput: ({C, React, Core}) =>
+    React.createElement(C, {
+      label: 'Tags',
+      value: [{id: '1', label: 'Alpha'}],
+      onChange: noop,
+      getItemKey: item => item.id,
+      createItem: () => ({id: String(Date.now()), label: ''}),
+      columns: [
+        {
+          key: 'label',
+          header: 'Label',
+          renderInput: ({item, label, isLabelHidden}) =>
+            React.createElement(Core.TextInput, {
+              label,
+              isLabelHidden,
+              value: item.label,
+              onChange: noop,
+            }),
+        },
+      ],
+    }),
+  core__SelectableCardGroup: ({C, React, mod, Pkg}) => {
+    const Card = mod.SelectableCard ?? Pkg.SelectableCard;
+    return React.createElement(
+      C,
+      {label: 'Plan', value: 'pro', onChange: noop},
+      React.createElement(Card, {value: 'basic', label: 'Basic'}),
+      React.createElement(Card, {value: 'pro', label: 'Pro'}),
+    );
+  },
   core__Toast: ({C, React}) =>
     React.createElement(C, {body: 'Changes saved', onDismiss: noop}),
   core__Toolbar: ({C, React, Core}) =>
@@ -134,6 +187,17 @@ export const samples = {
         React.createElement(Core.Tab, {label: 'Details', value: 'details'}),
       ),
       endContent: React.createElement(Core.Button, {label: 'Export'}),
+    }),
+  core__TransferList: ({C, React}) =>
+    React.createElement(C, {
+      label: 'Columns',
+      options: [
+        {value: 'name', label: 'Name'},
+        {value: 'status', label: 'Status'},
+        {value: 'owner', label: 'Owner'},
+      ],
+      value: ['name'],
+      onChange: noop,
     }),
   charts__Chart: ({React, mod, Pkg}) => chartsSample(React, mod, Pkg, {}),
   charts__ChartAxis: ({C, React, mod, Pkg}) =>
@@ -153,6 +217,64 @@ export const samples = {
     chartsSample(React, mod, Pkg, {legend: React.createElement(C)}),
   charts__ChartTooltip: ({C, React, mod, Pkg}) =>
     chartsSample(React, mod, Pkg, {tooltip: React.createElement(C)}),
+  charts__bar: ({C, React, Pkg}) =>
+    markSample(React, Pkg, [C('revenue', {label: 'Revenue'})]),
+  charts__line: ({C, React, Pkg}) =>
+    markSample(React, Pkg, [C('revenue', {label: 'Revenue'})]),
+  charts__dot: ({C, React, Pkg}) =>
+    markSample(React, Pkg, [C('revenue', {label: 'Revenue'})]),
+  charts__area: ({C, React, Pkg}) =>
+    markSample(React, Pkg, [C('revenue', {label: 'Revenue'})]),
+  charts__band: ({C, React, Pkg}) =>
+    markSample(React, Pkg, [
+      C({upper: 'hi', lower: 'lo'}),
+      Pkg.line('revenue', {label: 'Revenue'}),
+    ]),
+  charts__candlestick: ({C, React, Pkg}) =>
+    markSample(React, Pkg, [
+      C({open: 'open', high: 'hi', low: 'lo', close: 'close'}),
+    ]),
+  charts__errorBar: ({C, React, Pkg}) =>
+    markSample(React, Pkg, [
+      Pkg.bar('revenue', {label: 'Revenue'}),
+      C({high: 'hi', low: 'lo'}),
+    ]),
+  charts__referenceLine: ({C, React, Pkg}) =>
+    markSample(React, Pkg, [
+      Pkg.line('revenue', {label: 'Revenue'}),
+      C({y: 4, label: 'Target'}),
+    ]),
+  charts__trendLine: ({C, React, Pkg}) =>
+    markSample(React, Pkg, [
+      Pkg.bar('revenue', {label: 'Revenue'}),
+      C('revenue', {label: 'Trend'}),
+    ]),
+  charts__dotGL: ({C, React, Pkg}) =>
+    markSample(React, Pkg, [C('revenue', {color: '#2563eb'})]),
+  charts__dotGLInteractive: ({C, React, Pkg}) =>
+    markSample(React, Pkg, [C('revenue', {color: '#2563eb'})]),
+  charts__heatmapGL: ({C, React, Pkg}) =>
+    markSample(React, Pkg, [
+      C({
+        xKey: 'month',
+        yKey: 'day',
+        valueKey: 'revenue',
+        colorRange: ['#f0f9ff', '#1e40af'],
+      }),
+    ]),
+  charts__streamGL: ({C, React, Pkg}) =>
+    markSample(React, Pkg, [C({color: '#2563eb'})], {
+      xDomain: [0, 10],
+      yDomain: [0, 10],
+    }),
+  core__CodeDiff: ({C, React}) =>
+    React.createElement(C, {
+      source: {
+        before: 'const a = 1;\nconst b = 2;\n',
+        after: 'const a = 1;\nconst b = 3;\n',
+        path: 'a.ts',
+      },
+    }),
   core__ComplexSelector: ({C, React}) =>
     React.createElement(
       C,
@@ -178,6 +300,11 @@ export const samples = {
       plugins: React.createElement(C),
     });
   },
+  richtext__RichTextEditorTablePlugin: ({C, React, Pkg}) =>
+    React.createElement(Pkg.RichTextEditor, {
+      label: 'Notes',
+      plugins: {table: React.createElement(C, {hasCellMerge: true})},
+    }),
   // Folders swizzle offers whose own name is not a component: each renders
   // a component the folder exports.
   core__Chat: ({React, mod}) =>

@@ -32,6 +32,7 @@ verified_by:
     packages/core/src/theme/generateThemeRules.test.ts,
     packages/core/src/CheckboxInput/__tests__/Checkbox.a11y.test.tsx,
     packages/core/src/CheckboxInput/__tests__/Checkbox.a11y.chromium.spec.ts,
+    packages/core/src/CheckboxInput/__tests__/Checkbox.inventory.a11y.chromium.spec.ts,
     packages/core/src/theme/themingTargets.test.ts,
     packages/core/src/__tests__/BusyOwnerAnnouncement.test.tsx,
     packages/core/src/Indicator/touchTarget.test.tsx,
@@ -48,7 +49,15 @@ architecture:
     architecture:interaction-modality,
   ]
 contributing: []
-system_specs: [spec:AST-021, spec:AST-085, spec:AST-086]
+system_specs:
+  [
+    spec:AST-021,
+    spec:AST-085,
+    spec:AST-086,
+    spec:AST-085/FR1,
+    spec:AST-085/FR3,
+    spec:AST-086/FR8,
+  ]
 ---
 
 # CheckboxInput component contract

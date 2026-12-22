@@ -12,7 +12,7 @@
  * Children (Button, IconButton) consume the ButtonGroup context to apply
  * position-aware styles in pure CSS — no cloneElement or wrapper divs needed.
  * The end-cap radius rules live in Button.tsx; see IS_LAST_ITEM there for why
- * the trailing edge cannot use :last-child (#2508).
+ * the trailing edge cannot use :last-child.
  *
  * SYNC: When modified, update these files to stay in sync:
  * - /packages/core/src/ButtonGroup/ButtonGroup.doc.mjs (props table, features)

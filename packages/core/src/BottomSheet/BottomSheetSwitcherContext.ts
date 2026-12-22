@@ -54,8 +54,7 @@ export interface BottomSheetSwitcherContextValue {
   activeSheet: string | null;
   /**
    * The sheet that was active on page load, until the active sheet first
-   * changes: it opens where it rests, with no entry motion
-   * (spec:AST-013 FR13).
+   * changes: it opens where it rests, with no entry motion.
    */
   settledSheet: string | null;
   /** Releases `settledSheet` once its settled entry's transition ends. */
