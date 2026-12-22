@@ -86,6 +86,8 @@ export function useHiddenRegionMotion(
   sideNav: HiddenRegion,
 ): void {
   const regionsRef = useCommittedRef([topNav, sideNav]);
+  const [isTopNavHidden] = topNav;
+  const [isSideNavHidden] = sideNav;
   // Effect: synchronizes the shell regions' edge motion, scroll offsets and pause with their committed hidden state. Not a callback, ref callback or CSS because hiddenRegions is a controlled prop that changes with no callback, and the motion starts after the commit.
   useLayoutEffect(() => {
     const cancels = regionsRef.current.map(
@@ -102,5 +104,5 @@ export function useHiddenRegionMotion(
       },
     );
     return () => cancels.forEach(cancel => cancel?.());
-  }, [topNav[0], sideNav[0], regionsRef]);
+  }, [isTopNavHidden, isSideNavHidden, regionsRef]);
 }
