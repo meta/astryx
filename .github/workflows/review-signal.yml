@@ -327,7 +327,7 @@ jobs:
             const reviewDecision = reviewDecisionModule.exports;
 
             // One review gate (DEC-14): code review leads; success needs both.
-            async function publishReviewGate(codeGated, codeDescription) {
+            async function publishReviewGate(codeGated, codeDescription, codeRejected = false) {
               // Write, then read the spec half once more: the spec-owner job
               // writes its half before it reads this one, so one of the two
               // always sees the other's latest write.
@@ -344,6 +344,7 @@ jobs:
                 const next = reviewDecision.composeReviewGate({
                   codeGated,
                   codeDescription,
+                  codeRejected,
                   spec: reviewDecision.readSpecGate(statuses),
                 });
                 if (gate && next.state === gate.state && next.description === gate.description) break;
@@ -396,6 +397,7 @@ jobs:
               // effect without the full file list. The spec half is the
               // spec-owner job's, which holds an unread list pending.
               let ownerCleared = authorIsEng;
+              let rejectedBy = null;
               if (!ownerCleared) {
                 try {
                   const reviews = await github.paginate(github.rest.pulls.listReviews, {
@@ -404,14 +406,16 @@ jobs:
                   const headPushedAt = await reviewDecision.readHeadPushedAt({
                     github, owner, repo, sha: pr.head.sha,
                   });
-                  ownerCleared = reviewDecision.resolveReviewApprovals({
+                  const approvals = reviewDecision.resolveReviewApprovals({
                     reviews,
                     headSha: pr.head.sha,
                     headPushedAt,
                     engOwners,
                     designOwners,
                     engineeringOwnerOnly: true,
-                  }).codeApproved;
+                  });
+                  ownerCleared = approvals.codeApproved;
+                  rejectedBy = approvals.codeRejectedBy;
                 } catch (e) {
                   core.warning(`Could not resolve exact-head reviews; the code half stays pending: ${e.message}`);
                 }
@@ -422,9 +426,12 @@ jobs:
                   ? (authorIsEng
                       ? `Engineering-owner PR above GitHub's ${limit}-file limit.`
                       : reviewDecision.OWNER_CLEARED_TEXT)
+                  : rejectedBy
+                  ? reviewDecision.rejectedDescription(rejectedBy)
                   // The prefix marks the code half as owed: the spec-owner job
                   // and review-clear read a pending gate as code review only by it.
                   : `Waiting on code review: above GitHub's ${limit}-file limit; not classified.`,
+                !ownerCleared && Boolean(rejectedBy),
               );
               const hasCode = pr.labels.some((l) => l.name === CODE);
               if (!ownerCleared && !hasCode) {
@@ -445,6 +452,10 @@ jobs:
                 `${limit} files of a pull request, and ${counts} (${readError.message}). ` +
                 (ownerCleared
                   ? `An engineering owner cleared the code review at head ${pr.head.sha.slice(0, 7)}.`
+                  : rejectedBy
+                  ? `\`review-required\` fails: ${rejectedBy} requested changes at head ` +
+                    `${pr.head.sha.slice(0, 7)}. An engineering owner's approval of this exact head, or a new push, ` +
+                    'clears that. The next owner command reads the files again.'
                   : '`review-required` stays pending until an engineering owner approves this ' +
                     'exact head. The next owner command reads the files again.');
               // One marker: the oldest is kept and updated, and any other (two
@@ -495,7 +506,7 @@ jobs:
                 }
               }
               const why = `PR #${pr.number}: ${counts}, above GitHub's ${GITHUB_FILE_LIMIT}-file list; ` +
-                `review signals not classified; code half ${ownerCleared ? 'cleared by an engineering owner' : 'pending'}.`;
+                `review signals not classified; code half ${ownerCleared ? 'cleared by an engineering owner' : rejectedBy ? `failed: changes requested by ${rejectedBy}` : 'pending'}.`;
               core.info(why);
               if (core.summary) await core.summary.addRaw(`${why}\n`).write();
             }
@@ -584,6 +595,7 @@ jobs:
               }
               if (reviewDecision.needsTrainerPass({author, reviewApp: process.env.REVIEW_APP})) {
                 let passed = false;
+                let rejectedBy = null;
                 try {
                   const reviews = await github.paginate(github.rest.pulls.listReviews, {
                     owner, repo, pull_number: pr.number, per_page: 100,
@@ -592,15 +604,28 @@ jobs:
                     github, owner, repo, sha: pr.head.sha,
                   });
                   passed = reviewDecision.trainerPassed({reviews, headSha: pr.head.sha, headPushedAt, engOwners});
+                  // An engineering owner's request for changes fails the gate.
+                  rejectedBy = reviewDecision.resolveReviewApprovals({
+                    reviews,
+                    headSha: pr.head.sha,
+                    headPushedAt,
+                    engOwners,
+                    designOwners: [],
+                    engineeringOwnerOnly: true,
+                  }).codeRejectedBy;
                 } catch (e) {
                   core.warning(`Could not read exact-head reviews; the trainer pass stays pending: ${e.message}`);
                 }
                 core.info(`@${author} is the review app — trainer pass ${passed ? 'given' : 'pending'}.`);
+                const rejected = !passed && Boolean(rejectedBy);
                 await publishReviewGate(
                   !passed,
                   passed
                     ? reviewDecision.OWNER_CLEARED_TEXT
+                    : rejected
+                    ? reviewDecision.rejectedDescription(rejectedBy)
                     : reviewDecision.TRAINER_WAITING_TEXT,
+                  rejected,
                 );
                 return;
               }
@@ -877,6 +902,7 @@ jobs:
             }
             let codeApproved = false;
             let codeApprovedBy = null;
+            let codeRejectedBy = null;
             let designApproved = false;
             try {
               const reviews = await github.paginate(github.rest.pulls.listReviews, {
@@ -885,7 +911,7 @@ jobs:
               const headPushedAt = await reviewDecision.readHeadPushedAt({
                 github, owner, repo, sha: pr.head.sha,
               });
-              ({codeApproved, codeApprovedBy, designApproved} =
+              ({codeApproved, codeApprovedBy, codeRejectedBy, designApproved} =
                 reviewDecision.resolveReviewApprovals({
                   reviews,
                   headSha: pr.head.sha,
@@ -1051,7 +1077,8 @@ jobs:
             //      run of the same name does not clear it.
             //   2. A pending status renders as a neutral YELLOW dot ("waiting"),
             //      not a red failure like a check run's action_required — so a
-            //      PR awaiting review doesn't add red noise to the queue.
+            //      PR awaiting review doesn't add red noise to the queue. It
+            //      turns red only for a request for changes at this head.
             // Only the CODE gate drives it (design is advisory). pending blocks
             // (branch protection passes only success); an owner's code approval
             // flips it to success.
@@ -1060,14 +1087,19 @@ jobs:
             // whose POST failed is blocked on a status that will never arrive.
             // Throwing marks the run red and lets the per-PR catch continue a
             // backfill; re-run the workflow to retry.
-            const gateDescription = codeGated
+            // A request for changes at this head fails the gate until a new
+            // push or an approval that counts (spec:AST-030 FR15).
+            const codeRejected = codeGated && Boolean(codeRejectedBy);
+            const gateDescription = codeRejected
+              ? reviewDecision.rejectedDescription(codeRejectedBy)
+              : codeGated
               ? `Waiting on code review: ${gateReasons.join(', ')}`.slice(0, 140)
               : codeHighRisk && codeApprovedBy === 'review-app'
                 ? 'Cleared by review-app approval for a write-access author.'
                 : codeHighRisk && codeApproved
                   ? 'Cleared by code-owner approval.'
                   : 'No code review required.';
-            const gate = await publishReviewGate(codeGated, gateDescription);
+            const gate = await publishReviewGate(codeGated, gateDescription, codeRejected);
             core.info(`review-required status: ${gate.state}`);
             // Neutralize any stale "review-required" CHECK RUN left over from the
             // pre-status gate. Such a leftover (conclusion action_required) drags

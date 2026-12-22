@@ -113,9 +113,14 @@ A new visual representation, subjective direction, or interaction model remains 
 [Knowledge contracts: review evidence placement](../architecture/knowledge-contracts.md#review-evidence-placement)
 owns where one-off evidence lives and how cleanup preserves historical links.
 Attach manual screenshots and their receipts to the pull request, or link a
-public retained copy outside the implementation branch. Keep reusable fixtures,
-accepted baselines, and media used by public documentation in their owning source
-paths. Evidence storage does not relax the matching template's evidence bar.
+public retained copy outside the implementation branch. A device or emulator
+clip that a verification row needs is kept by the maintainers who checked it;
+the pull request states it in text (device or emulator, browser, head, animation
+scale or slow-device profile, result) and does not attach or link it
+(`architecture:knowledge-contracts` INV22). A public video, when one is needed,
+comes from CI's own artifacts. Keep reusable fixtures, accepted baselines, and
+media used by public documentation in their owning source paths. Evidence
+storage does not relax the matching template's evidence bar.
 
 ## Review your change before you ask for review
 
@@ -266,7 +271,10 @@ in part, as it says) and lists each finding at its file and line.
   INV29).
 - **g. Records.** A change to an owner-gated path waits on `review-required`
   until a spec owner approves its spec content, with `/approve-spec <sha>` or an
-  approving review. Base merges, rebases, and commits to other paths keep that
+  approving review. An engineering owner may approve their own pull request
+  with `/approve-spec`
+  ([`architecture:knowledge-contracts`](../architecture/knowledge-contracts.md#dec-27--an-engineering-owners-own-approval-settles-their-spec)
+  DEC-27). Base merges, rebases, and commits to other paths keep that
   approval. A later change to the approved spec text resets it
   ([`architecture:knowledge-contracts`](../architecture/knowledge-contracts.md#dec-14--one-owner-approval-binds-a-pull-requests-spec-content)
   DEC-14). The description also reports `## Writing rubric results`

@@ -233,13 +233,32 @@ function appendPseudoToSelectorList(selector: string, pseudo: string): string {
  */
 const COARSE_POINTER_QUERY = '(pointer: coarse)';
 const ACTIVE_PSEUDO = /:active(?![-\w])/g;
+/**
+ * A themed `:hover` applies only where the primary input can hover. A touch
+ * screen keeps `:hover` on the last element a finger tapped, so without the
+ * query a theme's hover style stays behind after a tap.
+ */
+const HOVER_QUERY = '(hover: hover)';
+const ANY_HOVER_PSEUDO = /:hover(?![-\w])/;
 
 /**
  * The rules for one themed pseudo-class override. A themed `:active` follows
  * the press model: the `:active` rule applies only off a coarse pointer, and
- * under one the press attribute takes `:active`'s place.
+ * under one the press attribute takes `:active`'s place. A key that contains
+ * `:hover` applies only under the hover query.
  */
 function pseudoRules(
+  baseSelector: string,
+  pseudo: string,
+  declarations: string,
+): string[] {
+  const rules = pressRules(baseSelector, pseudo, declarations);
+  return ANY_HOVER_PSEUDO.test(pseudo)
+    ? rules.map(rule => `  @media ${HOVER_QUERY} {\n${rule}\n  }`)
+    : rules;
+}
+
+function pressRules(
   baseSelector: string,
   pseudo: string,
   declarations: string,

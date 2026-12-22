@@ -30,6 +30,10 @@ import {
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {colorVars, typographyVars, typeScaleVars} from '../theme/tokens.stylex';
+import {
+  fieldBoxProps,
+  fieldEditorProps,
+} from '../privateAttributes/focusOwner.stylex';
 import {Field} from '../Field/Field';
 import {InputClearButton} from '../Field/InputClearButton';
 import {
@@ -485,6 +489,7 @@ export function TextInput({
 
   const inputWrapper = (
     <div
+      {...fieldBoxProps}
       ref={el => {
         containerRef.current = el;
         // Anchor + hover/focus listeners for the disabled-message tooltip.
@@ -524,6 +529,7 @@ export function TextInput({
         renderIconSlot(startIcon, {size: 'sm', color: 'secondary'})}
       {inputGroup && <VisuallyHidden id={inputLabelID}>{label}</VisuallyHidden>}
       <input
+        {...fieldEditorProps}
         {...fieldProps}
         ref={useMergedRefs(ref, inputRef)}
         id={id}

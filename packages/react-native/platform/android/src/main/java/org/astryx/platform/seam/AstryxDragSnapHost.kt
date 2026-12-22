@@ -75,6 +75,18 @@ public interface AstryxDragSnapHost {
   public var springDamping: Double
   /** `springMass`. Default: 1. */
   public var springMass: Double
+  /** `stepFlickVelocity`. Default: 0. */
+  public var stepFlickVelocity: Double
+  /** `stepFlickMinTravel`. Default: 0. */
+  public var stepFlickMinTravel: Double
+  /** `moveDuration`. Default: 0. */
+  public var moveDuration: Double
+  /** `moveEasing`. */
+  public var moveEasing: List<Double>
+  /** `moveSettles`. Default: false. */
+  public var moveSettles: Boolean
+  /** `nearestTieHigher`. Default: false. */
+  public var nearestTieHigher: Boolean
   /** Where the view sends its events; the engine sets it before the first prop. */
   public var eventSink: AstryxDragSnapEvents?
   /** Command `snapTo`. */
@@ -90,7 +102,7 @@ public interface AstryxDragSnapEvents {
   public fun onDragFrame(x: Double, y: Double, progress: Double)
   public fun onDragStateChange(state: String, axis: String)
   public fun onDragSnap(index: Int, chosen: Boolean)
-  public fun onDragDismiss(axis: String, direction: Int)
+  public fun onDragDismiss(axis: String, direction: Int, velocity: Double)
   public fun onDragDismissAttempt()
   public fun onDragThreshold(target: Int, axis: String)
 }

@@ -35,6 +35,10 @@ import {
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {inputRowSizeStyles} from '../Field/inputStyles.stylex';
+import {
+  fieldBoxProps,
+  fieldEditorProps,
+} from '../privateAttributes/focusOwner.stylex';
 import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
 import {BottomSheet} from '../BottomSheet';
 import {Button} from '../Button';
@@ -1320,6 +1324,7 @@ export function TouchDateTimeField({
           controlStyle,
         )}>
         <div
+          {...fieldBoxProps}
           {...fieldFrameProps}
           onClick={event => {
             if (event.target === event.currentTarget) {
@@ -1366,6 +1371,7 @@ export function TouchDateTimeField({
             />
           </button>
           <input
+            {...fieldEditorProps}
             {...controlProps}
             ref={mergedDateInputRef}
             id={dateInputId}
@@ -1415,6 +1421,7 @@ export function TouchDateTimeField({
         </div>
 
         <div
+          {...fieldBoxProps}
           {...fieldFrameProps}
           onClick={event => {
             if (event.target === event.currentTarget) {
@@ -1461,6 +1468,7 @@ export function TouchDateTimeField({
             />
           </button>
           <input
+            {...fieldEditorProps}
             ref={timeInputRef}
             id={timeInputId}
             type="text"

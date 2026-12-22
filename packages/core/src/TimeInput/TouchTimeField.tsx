@@ -28,6 +28,10 @@ import {
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {inputRowSizeStyles} from '../Field/inputStyles.stylex';
+import {
+  fieldBoxProps,
+  fieldEditorProps,
+} from '../privateAttributes/focusOwner.stylex';
 import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
 import {BottomSheet} from '../BottomSheet';
 import {Button} from '../Button';
@@ -375,6 +379,7 @@ export function TouchTimeField({
 
   const inputWrapper = (
     <div
+      {...fieldBoxProps}
       {...fieldFrameProps}
       ref={el => {
         disabledMessageTooltip.ref(el);
@@ -412,6 +417,7 @@ export function TouchTimeField({
         <Icon icon="clock" size="sm" color="secondary" />
       </button>
       <input
+        {...fieldEditorProps}
         {...controlProps}
         ref={mergedInputRef}
         id={id}

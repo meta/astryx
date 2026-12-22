@@ -58,8 +58,13 @@ import {useIsomorphicLayoutEffect} from '../hooks/useIsomorphicLayoutEffect';
 import {computeTargetAndRel} from '../Link/computeTargetAndRel';
 import {useLinkComponent} from '../Link/useLinkComponent';
 import {
+  InteractiveHostContext,
+  useIsInsideInteractiveHost,
+} from '../internal/interactiveHost';
+import {
   cancelNestedPress,
   delegatePressToRow,
+  INTERACTIVE_ROLES,
   pressBelongsToControl,
   PRESSABLE_CONTAINER_ATTRIBUTE,
   useClickableContainerProxy,
@@ -70,12 +75,12 @@ import {focusOutlineStyles} from '../utils/focusOutline.stylex';
 import {
   focusOwnerGroupProps,
   focusOwnerProps,
+  focusVisibleOrWithinOwner,
   focusWithinOwner,
 } from '../privateAttributes/focusOwner.stylex';
 import {pressOwnActionProps} from '../privateAttributes/pressOwnAction.stylex';
 import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
 import {rowPressLayerStyles} from '../privateAttributes/press.stylex';
-import {isCoarsePointer} from '../utils/coarsePointer';
 import {touchHitAreaStyles} from '../internal/touchHitArea.stylex';
 import {disabledInteractionProps} from '../utils/disabledInteraction';
 import {usePressFeedback} from '../hooks/usePressFeedback';
@@ -395,6 +400,17 @@ export function servesSwipeActions({
     (role == null || SWIPE_ROLES.has(role))
   );
 }
+
+/**
+ * Row roles that make the whole row one control: the shared interactive roles,
+ * plus a tree item and a grid cell, which a row can be and which hold focus as
+ * one control.
+ */
+const ITEM_HOST_ROLES: ReadonlySet<string> = new Set([
+  ...INTERACTIVE_ROLES,
+  'treeitem',
+  'gridcell',
+]);
 
 // =============================================================================
 // Styles
@@ -720,6 +736,10 @@ export function Item({
   // card still treats it as part of its own surface.
   const hasOwnAction =
     (onClick != null || href != null) && !hasParentRole && !isLinkRoot;
+  // The whole row is one control when its root is a link or carries an
+  // interactive role, so content anywhere in it is inside that control.
+  const isHostRoot = isLinkRoot || (role != null && ITEM_HOST_ROLES.has(role));
+  const isInsideHost = useIsInsideInteractiveHost();
   const pressOnRow = (event: React.PointerEvent<HTMLElement>) =>
     cancelNestedPress(
       event,
@@ -931,20 +951,10 @@ export function Item({
       return;
     }
     if (isLinkRow) {
-      // Under a coarse primary pointer, a tap in the row's padding or band
-      // follows its link, with the click's modifier keys. The primary pointer
-      // decides, as it decides the band, not the pointer that made the click.
-      const row = e.currentTarget as HTMLElement;
-      const box = row.getBoundingClientRect();
-      const isInBand =
-        e.clientX < box.left ||
-        e.clientX > box.right ||
-        e.clientY < box.top ||
-        e.clientY > box.bottom;
-      if (
-        e.detail > 0 &&
-        (isInBand || isCoarsePointer(row.ownerDocument.defaultView))
-      ) {
+      // Any pointer's click on the row follows the link, with its modifier
+      // keys. This covers the padding, the end content and a coarse pointer's
+      // touch band. A click with no pointer (detail 0) does not follow.
+      if (e.detail > 0) {
         containerOnClick(e as React.MouseEvent<HTMLElement>);
       }
       return;
@@ -997,7 +1007,9 @@ export function Item({
             isInline && styles.inlineContent,
             isDisabled && styles.disabledContent,
           )}>
-          {labelAndDescription}
+          <InteractiveHostContext value={true}>
+            {labelAndDescription}
+          </InteractiveHostContext>
         </RowAnchor>
       ) : onClick != null ? (
         <button
@@ -1017,7 +1029,9 @@ export function Item({
             isInline && styles.inlineContent,
             isDisabled && styles.disabledContent,
           )}>
-          {labelAndDescription}
+          <InteractiveHostContext value={true}>
+            {labelAndDescription}
+          </InteractiveHostContext>
         </button>
       ) : (
         <span
@@ -1070,6 +1084,37 @@ export function Item({
         }
       : undefined;
 
+  // Provide the signal only where the row starts a control. A deep tree of
+  // plain rows, such as nested Markdown lists, then adds no render layer.
+  const providesHost = isHostRoot && !isInsideHost;
+  const rowContent = (
+    <ItemTrailingContext value={null}>
+      <ItemDescriptionContext
+        value={hasRenderableDescription ? descriptionID : null}>
+        <ItemLabelContext value={publishedLabelID}>
+          <ItemLabelNeededContext value={false}>
+            <ItemListRowContext value={false}>
+              {isRenderable(marker) && marker}
+              {isRenderable(marker) && columnMarker === marker ? (
+                <span
+                  // The row's own button or link sits in this cell, so the
+                  // row's ring reaches it here.
+                  {...focusOwnerGroupProps}
+                  {...stylex.props(
+                    styles.markerContent,
+                    align === 'first-line' && styles.markerContentFirstLine,
+                  )}>
+                  {content}
+                </span>
+              ) : (
+                content
+              )}
+            </ItemListRowContext>
+          </ItemLabelNeededContext>
+        </ItemLabelContext>
+      </ItemDescriptionContext>
+    </ItemTrailingContext>
+  );
   return (
     <Component
       ref={rootRef as React.Ref<never>}
@@ -1093,9 +1138,11 @@ export function Item({
               ),
             }
           : null)}
-      // Only a delegate row is a pressable container. So a mouse click in a
-      // link row's padding still reaches a clickable container around it.
-      {...(isDelegate ? {[PRESSABLE_CONTAINER_ATTRIBUTE]: 'true'} : undefined)}
+      // A delegate row and a List link row are pressable containers. A click
+      // on either is the row's, not a clickable container's around it.
+      {...(isDelegate || isLinkRow
+        ? {[PRESSABLE_CONTAINER_ATTRIBUTE]: 'true'}
+        : undefined)}
       aria-selected={(allowsAriaSelected && isSelected) || undefined}
       // aria-selected is invalid on roles that don't permit it (listitem, a
       // bare div, etc.). For those, convey selection via aria-current — valid
@@ -1114,9 +1161,16 @@ export function Item({
           disabled: isDisabled ? 'disabled' : null,
         }),
         // The row rings only for its own button or link. In delegation mode it
-        // rings for the nested control. Other controls ring themselves.
+        // rings for the nested control. A link root without a parent role is
+        // the row's own link, so it also rings while it has focus, enabled or
+        // disabled. A row with a parent role shows focus through its parent's
+        // highlight. Other controls ring themselves.
         stylex.props(
-          isDelegate ? focusOutlineStyles.focusWithin : focusWithinOwner,
+          isDelegate
+            ? focusOutlineStyles.focusWithin
+            : isLinkRoot && !hasParentRole
+              ? focusVisibleOrWithinOwner
+              : focusWithinOwner,
           styles.root,
           densityStyles[density],
           align === 'start' && styles.alignStart,
@@ -1154,32 +1208,13 @@ export function Item({
       // itself a link. A caller's role wins.
       role={role ?? (isLinkRoot && isDisabled ? 'link' : undefined)}
       onClick={primaryOnClick}>
-      <ItemTrailingContext value={null}>
-        <ItemDescriptionContext
-          value={hasRenderableDescription ? descriptionID : null}>
-          <ItemLabelContext value={publishedLabelID}>
-            <ItemLabelNeededContext value={false}>
-              <ItemListRowContext value={false}>
-                {isRenderable(marker) && marker}
-                {isRenderable(marker) && columnMarker === marker ? (
-                  <span
-                    // The row's own button or link sits in this cell, so the
-                    // row's ring reaches it here.
-                    {...focusOwnerGroupProps}
-                    {...stylex.props(
-                      styles.markerContent,
-                      align === 'first-line' && styles.markerContentFirstLine,
-                    )}>
-                    {content}
-                  </span>
-                ) : (
-                  content
-                )}
-              </ItemListRowContext>
-            </ItemLabelNeededContext>
-          </ItemLabelContext>
-        </ItemDescriptionContext>
-      </ItemTrailingContext>
+      {providesHost ? (
+        <InteractiveHostContext value={true}>
+          {rowContent}
+        </InteractiveHostContext>
+      ) : (
+        rowContent
+      )}
       {/* The panels: out-of-flow children of this root, so the row gains no
           element. The lazy boundary adds none either, and its fallback is
           nothing; at rest a panel shows nothing. */}

@@ -17,6 +17,7 @@ import {Suspense, useMemo, useRef, useState} from 'react';
 import type React from 'react';
 import {Fragment} from 'react';
 import * as stylex from '@stylexjs/stylex';
+import {InteractiveHostContext} from '../internal/interactiveHost';
 import type {StyleXStyles} from '@stylexjs/stylex';
 import {
   colorVars,
@@ -444,12 +445,12 @@ const markdownTableCellStyles = stylex.create({
     textOverflow: 'clip',
     whiteSpace: 'normal',
   },
-  // Inline Code sets `word-break: break-word` so a long token cannot widen a
-  // paragraph. Inside a table cell that same rule zeroes the token's
-  // min-content and splits an identifier across lines; the cell keeps it whole
-  // and lets the column carry the width instead.
+  // Inline Code sets `overflow-wrap: anywhere`, so a long token cannot widen a
+  // paragraph. Inside a table cell, that rule would split an identifier across
+  // lines. The cell keeps the identifier whole, and the column takes its width.
   code: {
-    wordBreak: 'normal',
+    overflowWrap: 'break-word',
+    '--_astryx-text-overflow-wrap': 'break-word',
   },
   // A cell that reads against its table draws the column rule on the table's
   // inline-end side, which is the cell's own inline-start.
@@ -1181,19 +1182,21 @@ function renderInline(
             ? {target: '_blank', rel: 'noopener noreferrer'}
             : {})}
           {...stylex.props(styles.link)}>
-          {node.children.map((c, i) =>
-            renderInline(
-              c,
-              i,
-              onLinkClick,
-              cursor,
-              citationCtx,
-              linkComponent,
-              inlinePlugins,
-              components,
-              preparedPlugins,
-            ),
-          )}
+          <InteractiveHostContext value={true}>
+            {node.children.map((c, i) =>
+              renderInline(
+                c,
+                i,
+                onLinkClick,
+                cursor,
+                citationCtx,
+                linkComponent,
+                inlinePlugins,
+                components,
+                preparedPlugins,
+              ),
+            )}
+          </InteractiveHostContext>
         </LinkTag>
       );
     }

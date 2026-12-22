@@ -44,6 +44,10 @@ import {
 } from './BaseTypeahead';
 import {useSize} from '../SizeContext/SizeContext';
 import {
+  fieldBoxProps,
+  fieldEditorProps,
+} from '../privateAttributes/focusOwner.stylex';
+import {
   Field,
   InputClearButton,
   type InputStatus,
@@ -730,6 +734,7 @@ export function Typeahead<T extends SearchableItem>({
   const typeaheadContent = (
     <>
       <div
+        {...fieldBoxProps}
         {...fieldFrameProps}
         ref={useMergedRefs(wrapperRef, disabledMessageTooltip.ref)}
         onClick={handleWrapperClick}
@@ -774,13 +779,15 @@ export function Typeahead<T extends SearchableItem>({
             {showToken && (
               <>
                 {/* The token's button is the field's Tab stop while a value
-                    shows. Its name is the input's name (the field label, with a
-                    caller aria-labelledby) plus the value. Its description is
-                    the input's (WCAG 2.4.6, 4.1.2). */}
+                    shows, so it is the field's editor then. Its name is the
+                    input's name (the field label, with a caller
+                    aria-labelledby) plus the value. Its description is the
+                    input's (WCAG 2.4.6, 4.1.2). */}
                 <span id={tokenValueId} hidden>
                   {value.label}
                 </span>
                 <Token
+                  {...fieldEditorProps}
                   ref={tokenRef}
                   label={value.label}
                   size={size}
