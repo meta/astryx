@@ -313,12 +313,20 @@ export function ChartHeatmapGL({
       svg.addEventListener('pointercancel', onCancel);
       svg.addEventListener('pointerleave', onLeave);
       gesture.resume();
+      // A re-attach keeps a kept tint; an unmount ends it (cleanup below).
+      if (gestureRef.current.kept && selectedRef.current) {
+        const kept = selectedRef.current;
+        setHoveredCell(() => kept);
+      }
       dismissRef.current = gesture.dismiss;
       markerHostRef.current = svg.parentElement;
       const releaseScrub = claimScrub?.() ?? (() => {});
       return () => {
         releaseScrub();
         gesture.suspend();
+        if (gestureRef.current.kept) {
+          setHoveredCell(() => null);
+        }
         svg.removeEventListener('pointerdown', onDown);
         svg.removeEventListener('pointermove', onMove);
         svg.removeEventListener('pointerup', onUp);

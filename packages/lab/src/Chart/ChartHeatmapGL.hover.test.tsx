@@ -335,6 +335,29 @@ describe('ChartHeatmapGL hover', () => {
     expect(svg.style.touchAction).toBe('pan-y pinch-zoom');
   });
 
+  it('ends a kept standalone tint when the heatmap unmounts', () => {
+    const view = renderHeatmap(DATA);
+    const {px, py} = centerOf(drawnBoxes()[2]);
+    const svg = () => view.container.querySelector('svg') as SVGSVGElement;
+    act(() => {
+      fireEvent.pointerDown(svg(), {
+        clientX: px,
+        clientY: py,
+        pointerType: 'touch',
+      });
+      fireEvent.pointerUp(svg(), {pointerType: 'touch'});
+    });
+    expect(tints(view.container)).toHaveLength(1);
+
+    view.rerender(
+      <Chart data={DATA} xKey="col" yKeys={['v']}>
+        <g />
+      </Chart>,
+    );
+    view.rerender(heatmap(DATA, false));
+    expect(tints(view.container)).toHaveLength(0);
+  });
+
   it('removes the tint when the pointer leaves the chart', () => {
     const {container} = renderHeatmap(DATA);
     const {px, py} = centerOf(drawnBoxes()[0]);
@@ -556,12 +579,14 @@ describe('ChartTooltip over a heatmap', () => {
     const capture = container.querySelector('svg > g > g > rect') as Element;
 
     tap(capture, px, py);
+    expect(tints(container)).toHaveLength(1);
     act(() => {
       fireEvent.keyDown(document, {key: 'Escape'});
     });
     expect(tints(container)).toHaveLength(0);
 
     tap(capture, px, py);
+    expect(tints(container)).toHaveLength(1);
     act(() => {
       fireEvent.scroll(window);
     });
@@ -573,6 +598,9 @@ describe('ChartTooltip over a heatmap', () => {
         clientY: py,
         pointerType: 'touch',
       });
+    });
+    expect(tints(container)).toHaveLength(1);
+    act(() => {
       fireEvent.pointerCancel(capture, {pointerType: 'touch'});
     });
     expect(tints(container)).toHaveLength(0);

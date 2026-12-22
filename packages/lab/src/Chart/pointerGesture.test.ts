@@ -5,8 +5,8 @@
  * @input Fake pointer events with a pointer type and a preventDefault spy
  * @output The shared rules: a mouse hovers and clears on leave; touch and pen
  *   select from a press, scrub while down, keep the selection after lift, and
- *   end it on a press outside the host (shadow roots and other documents
- *   included), a second press on it, a scroll or a cancel; one kept
+ *   end it on a press outside the host (open and closed shadow roots and
+ *   other documents included), a second press on it, a scroll or a cancel; one kept
  *   selection per page, the one lifted last
  * @position Colocated test for pointerGesture.ts
  */
@@ -148,6 +148,37 @@ describe('pointerGestureHandlers', () => {
     expect(clear).not.toHaveBeenCalled();
     document.body.dispatchEvent(new Event('pointerdown', {bubbles: true}));
     expect(clear).toHaveBeenCalledTimes(1);
+  });
+
+  it('judges a press inside a closed shadow root from that root', () => {
+    const outer = document.createElement('div');
+    document.body.appendChild(outer);
+    hosts.push(outer);
+    const root = outer.attachShadow({mode: 'closed'});
+    const host = document.createElement('div');
+    const sibling = document.createElement('div');
+    root.append(host, sibling);
+    const clear = vi.fn();
+    const h = pointerGestureHandlers(createPointerGestureState(), {
+      select: vi.fn(),
+      clear,
+      host: () => host,
+    });
+    h.down(event('touch'));
+    h.up();
+    host.dispatchEvent(
+      new Event('pointerdown', {bubbles: true, composed: true}),
+    );
+    expect(clear).not.toHaveBeenCalled();
+    sibling.dispatchEvent(
+      new Event('pointerdown', {bubbles: true, composed: true}),
+    );
+    expect(clear).toHaveBeenCalledTimes(1);
+
+    h.down(event('touch'));
+    h.up();
+    document.body.dispatchEvent(new Event('pointerdown', {bubbles: true}));
+    expect(clear).toHaveBeenCalledTimes(2);
   });
 
   it('listens on the host document, such as an iframe', () => {

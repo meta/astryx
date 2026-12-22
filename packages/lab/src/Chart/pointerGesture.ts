@@ -108,20 +108,45 @@ export function pointerGestureHandlers<E extends GesturePointerEvent>(
     const own = host();
     const doc = own?.ownerDocument ?? document;
     const view = doc.defaultView ?? window;
-    // The composed path reaches into shadow roots, where the target is
-    // retargeted to the shadow host.
-    const onPress = (e: PointerEvent) => {
-      const current = host();
-      if (!current || !e.composedPath().includes(current)) {
-        dismiss();
+    // A document sees a press inside a closed shadow root as a press on the
+    // root's host. So each shadow root from the host's out to the document
+    // judges too, and the innermost level that can see the press decides.
+    const levels: {target: Node; innerHost: Element | null}[] = [];
+    let node: Node | null = own;
+    let innerHost: Element | null = null;
+    while (node) {
+      const root = node.getRootNode();
+      if (root.nodeType !== Node.DOCUMENT_FRAGMENT_NODE || !('host' in root)) {
+        break;
       }
-    };
+      levels.unshift({target: root, innerHost});
+      innerHost = (root as ShadowRoot).host;
+      node = innerHost;
+    }
+    levels.unshift({target: doc, innerHost});
+    const judges = levels.map(({target, innerHost: inner}) => {
+      const judge = (e: Event) => {
+        const current = host();
+        const path = e.composedPath();
+        if (current && path.includes(current)) {
+          return;
+        }
+        // The press is inside a shadow host whose root judges it next.
+        if (inner && path.includes(inner)) {
+          return;
+        }
+        dismiss();
+      };
+      target.addEventListener('pointerdown', judge, true);
+      return {target, judge};
+    });
     // The card has fixed coordinates, so any scroll leaves it misplaced.
     const onScroll = () => dismiss();
-    doc.addEventListener('pointerdown', onPress, true);
     view.addEventListener('scroll', onScroll, true);
     state.detach = () => {
-      doc.removeEventListener('pointerdown', onPress, true);
+      for (const {target, judge} of judges) {
+        target.removeEventListener('pointerdown', judge, true);
+      }
       view.removeEventListener('scroll', onScroll, true);
       state.detach = null;
     };
