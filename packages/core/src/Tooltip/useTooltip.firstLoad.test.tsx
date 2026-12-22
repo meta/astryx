@@ -48,6 +48,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   rtl.cleanup();
+  setPageScroll(0, 0);
   vi.useRealTimers();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   (HTMLElement.prototype as any).matches = originalMatches;
@@ -113,6 +114,56 @@ function markHovered(button: HTMLElement, isHovered: boolean): void {
       ? isHovered
       : HTMLElement.prototype.matches.call(button, selector),
   );
+}
+
+function GroupTrigger({label, ...options}: TooltipOptions & {label: string}) {
+  const tooltip = useTooltip(options);
+  return (
+    <>
+      <button
+        type="button"
+        ref={tooltip.ref}
+        aria-describedby={tooltip.describedBy || undefined}>
+        {label}
+      </button>
+      {tooltip.renderTooltip(`${label} help`)}
+    </>
+  );
+}
+
+function groupButton(label: string): HTMLElement {
+  return rtl.screen.getByRole('button', {name: label});
+}
+
+/** The text of each open tooltip layer. */
+function openTooltips(): string[] {
+  return rtl.screen
+    .queryAllByRole('tooltip', {hidden: true})
+    .filter(layer => popoverOpenState.get(layer) === true)
+    .map(layer => layer.textContent ?? '');
+}
+
+/** A mouse moves onto the trigger: the arrival, then a move over it. */
+function moveOnto(element: HTMLElement): void {
+  rtl.fireEvent.pointerEnter(element, {pointerType: 'mouse'});
+  rtl.fireEvent.mouseEnter(element);
+  rtl.fireEvent.pointerMove(element, {pointerType: 'mouse'});
+}
+
+function moveOff(element: HTMLElement): void {
+  rtl.fireEvent.pointerLeave(element, {pointerType: 'mouse'});
+  rtl.fireEvent.mouseLeave(element);
+}
+
+/** Sets the page's scroll offsets, which jsdom keeps at zero. */
+function setPageScroll(x: number, y: number): void {
+  Object.defineProperty(window, 'scrollX', {configurable: true, value: x});
+  Object.defineProperty(window, 'scrollY', {configurable: true, value: y});
+}
+
+/** Sets an element's vertical scroll offset, which jsdom keeps at zero. */
+function setScrollTop(el: HTMLElement, top: number): void {
+  Object.defineProperty(el, 'scrollTop', {configurable: true, value: top});
 }
 
 function tick(ms: number): void {
@@ -212,7 +263,7 @@ describe('useTooltip — first load', () => {
     expect(openTooltip()).toBeNull();
   });
 
-  it('keeps a held hover or focus when the scroll event reports a scroll from before the intent', async () => {
+  it('keeps a held focus when an early scroll event reports a scroll from before the focus', async () => {
     // A browser sends a scroll event in the frame after its scroll, so the
     // event of a scroll just before the intent, or of the scroll that brings
     // a focused trigger into view, comes after the intent.
@@ -225,6 +276,123 @@ describe('useTooltip — first load', () => {
     rtl.fireEvent.scroll(window);
     await settleLoad();
     expect(openTooltip()).toHaveTextContent('Helpful text');
+  });
+
+  it('drops a held keyboard focus when the page scrolls in the frame of the focus', async () => {
+    // The scroll's event comes before the focus's first animation frame.
+    rtl.render(<Harness />);
+    const button = trigger();
+    markFocusVisible(button);
+    rtl.act(() => {
+      button.focus();
+    });
+    setPageScroll(0, 40);
+    rtl.fireEvent.scroll(document);
+    await settleLoad();
+    expect(openTooltip()).toBeNull();
+  });
+
+  it('drops a held keyboard focus when a container around the trigger scrolls in the frame of the focus', async () => {
+    rtl.render(<Harness />);
+    const button = trigger();
+    const container = button.parentElement as HTMLElement;
+    markFocusVisible(button);
+    rtl.act(() => {
+      button.focus();
+    });
+    setScrollTop(container, 40);
+    rtl.fireEvent.scroll(container);
+    await settleLoad();
+    expect(openTooltip()).toBeNull();
+  });
+
+  it('drops a held hover when the page scrolls in the frame of its first move', async () => {
+    const onShow = vi.fn();
+    rtl.render(<Harness onShow={onShow} />);
+    rtl.fireEvent.mouseEnter(trigger());
+    rtl.fireEvent.pointerMove(trigger(), {pointerType: 'mouse'});
+    setPageScroll(0, 40);
+    rtl.fireEvent.scroll(document);
+    await settleLoad();
+    tick(1000);
+    expect(onShow).not.toHaveBeenCalled();
+    expect(openTooltip()).toBeNull();
+  });
+
+  it('keeps a held hover when an early scroll event reports a scroll from before its first move', async () => {
+    const onShow = vi.fn();
+    rtl.render(<Harness onShow={onShow} />);
+    setPageScroll(0, 40);
+    rtl.fireEvent.mouseEnter(trigger());
+    rtl.fireEvent.pointerMove(trigger(), {pointerType: 'mouse'});
+    rtl.fireEvent.scroll(document);
+    await settleLoad();
+    tick(1000);
+    expect(onShow).toHaveBeenCalledTimes(1);
+    expect(openTooltip()).toHaveTextContent('Helpful text');
+  });
+
+  it('keeps a held keyboard focus through the scroll that brings its trigger into view', async () => {
+    rtl.render(<Harness />);
+    const button = trigger();
+    markFocusVisible(button);
+    vi.spyOn(button, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(0, window.innerHeight + 200, 80, 24),
+    );
+    rtl.act(() => {
+      button.focus();
+    });
+    setPageScroll(0, 260);
+    rtl.fireEvent.scroll(document);
+    await settleLoad();
+    expect(openTooltip()).toHaveTextContent('Helpful text');
+  });
+
+  it('hands the group from the first tooltip to the next at once once the layer has loaded', async () => {
+    const hideA = vi.fn();
+    const showB = vi.fn();
+    rtl.render(
+      <>
+        <GroupTrigger label="A" onHide={hideA} />
+        <GroupTrigger label="B" onShow={showB} />
+      </>,
+    );
+    moveOnto(groupButton('A'));
+    await settleLoad();
+    tick(1000);
+    expect(openTooltips()).toEqual(['A help']);
+
+    moveOff(groupButton('A'));
+    moveOnto(groupButton('B'));
+    expect(showB).toHaveBeenCalledTimes(1);
+    expect(hideA).toHaveBeenCalledTimes(1);
+    expect(openTooltips()).toEqual(['B help']);
+  });
+
+  it('shows only the last trigger of a sweep made before the layer loads, after its own delay', async () => {
+    const showA = vi.fn();
+    const showB = vi.fn();
+    const showC = vi.fn();
+    rtl.render(
+      <>
+        <GroupTrigger label="A" onShow={showA} />
+        <GroupTrigger label="B" onShow={showB} />
+        <GroupTrigger label="C" onShow={showC} delay={300} />
+      </>,
+    );
+    moveOnto(groupButton('A'));
+    moveOff(groupButton('A'));
+    moveOnto(groupButton('B'));
+    moveOff(groupButton('B'));
+    moveOnto(groupButton('C'));
+    await settleLoad();
+    tick(299);
+    expect(showC).not.toHaveBeenCalled();
+    tick(1);
+    expect(showC).toHaveBeenCalledTimes(1);
+    expect(showA).not.toHaveBeenCalled();
+    expect(showB).not.toHaveBeenCalled();
+    expect(openTooltips()).toEqual(['C help']);
   });
 
   it('shows for keyboard focus that returned while a caller had unmounted the layer and removed the wiring', async () => {
