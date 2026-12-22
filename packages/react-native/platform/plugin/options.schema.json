@@ -1,0 +1,109 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Options of the @astryxdesign/react-native config plugin",
+  "description": "The options of the package.json `astryx` block, and the second element of a host adapter's config plugin entry in the app config: [\"<adapter package>\", {…}]. normalize() (plugin/index.js) checks the options against this schema at prebuild and refuses anything outside it — an unknown key fails with the allowed keys listed — then checks what a schema cannot say: the capability names are declarations/<capability>.json's, each permissions key is a usage-string option some capability declares, each privacy key is an app-reason option some capability declares, the callback scheme is a lower-case URL scheme, each project callback host's authorize prefixes are https endpoints. The TypeScript view of this file is plugin/index.d.ts (AstryxPluginOptions).",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "capabilities": {
+      "description": "The capabilities the app opts in (declarations/<capability>.json; `./declarations` lists them): their native code is linked and their host declarations written. Order and case do not matter; a name listed twice counts once.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "permissions": {
+      "description": "Purpose strings by option name (`camera`, `localNetwork`, `microphone`: each capability's `ios.usageStrings[].option`), overriding the declaration's default and the app's own Info.plist value. A string per key; `{default, locales}` is reserved for a later release.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "privacy": {
+      "description": "Privacy-manifest reason codes the app needs because of what it does with a value a capability hands it, by option name (`displaysAvailableBytes`: core's `ios.privacy.accessedApiTypes[].appReasons[].option`); `true` has the shell generator merge the code into the app's PrivacyInfo.xcprivacy. The platform's own codes are merged always; these are the app's.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "boolean"
+      }
+    },
+    "web": {
+      "description": "The web capability's options (ignored, with a warning, when `web` is not listed).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "privateHardening": {
+          "description": "Info.plist AstryxWebViewPrivateHardening: the web view's private WebKit hardening switches.",
+          "type": "boolean"
+        }
+      }
+    },
+    "camera": {
+      "description": "The camera capability's options (ignored, with a warning, when `camera` is not listed).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "videoAudio": {
+          "description": "Video records sound: `true` has the plugin write the microphone's declarations (iOS NSMicrophoneUsageDescription, `permissions.microphone` overriding the default text; Android `android.permission.RECORD_AUDIO`) and the camera's own switch (Info.plist `AstryxCameraVideoAudio`; the `<application>` meta-data `org.astryx.platform.camera.videoAudio`), so `recordVideo()` records sound unless `isMuted`. Unset or `false` (the default): no microphone key, no prompt, and every recording is silent (never `microphone-required`).",
+          "type": "boolean"
+        }
+      }
+    },
+    "ios": {
+      "description": "iOS shell options.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "prebuiltCore": {
+          "description": "How React Native's core is built, written into the Podfile only when set (`astryx_react_native_core(prebuilt: …)`): `false` builds it from source, so a Release build compiles out the prebuilt core's assertions (RCTViewComponentView's O(n²) unmount checks, which the watchdog kills a Release app over when a long list unmounts; platform README \"React Native's core on iOS\"); `true` links React Native's prebuilt core and keeps those checks in Release. Unset, React Native's own default applies. A developer's RCT_USE_PREBUILT_RNCORE set for a pod install wins either way. Apps made by `create` set it to `false`.",
+          "type": "boolean"
+        },
+        "hermes": {
+          "description": "Has no effect (accepted so existing app configs keep working): the package does not change the JavaScript engine; the app's own engine settings apply.",
+          "enum": ["tuned", "stock"]
+        }
+      }
+    },
+    "android": {
+      "description": "Android shell options.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "fontScaleInPlace": {
+          "description": "Adds `fontScale` to MainActivity's configChanges: only for an app whose activity relayouts itself on a font-scale change instead of letting Android recreate it.",
+          "type": "boolean"
+        },
+        "cleartextPolicy": {
+          "description": "The plain-http rule for every React Native OkHttp client (core's install hook; on when the package is linked). `false` writes the `<application>` meta-data org.astryx.platform.cleartextPolicy = disabled, `true` writes on; unset leaves the app's own entry. `false` is warned about at prebuild: it widens every client to plain http.",
+          "type": "boolean"
+        },
+        "imagePipeline": {
+          "description": "The app's image pipeline with the project guard (core's install hook, set up by the generated shell's AstryxReactApplication or the embedder's initializer; on when the package is linked). `false` writes the `<application>` meta-data org.astryx.platform.imagePipeline = disabled (the app then configures Fresco itself, AstryxImagePipeline.config in hand), `true` writes on; unset leaves the app's own entry.",
+          "type": "boolean"
+        }
+      }
+    },
+    "appearance": {
+      "description": "The appearance override's options (core: AstryxAppearance).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "launchLinkParameter": {
+          "description": "Opts in to the launch link's appearance (AstryxAppearance): the name of a URL query parameter (`\"mode\"`). A link on one of the app's own schemes whose parameter is `light`, `dark` or `system` is applied natively for this run only — from the first frame for a cold link, at once for a warm one — exactly as `setOverride(value, {persist: false})`; nothing is saved. Written as Info.plist `AstryxAppearanceLaunchLinkParameter` and the Android `<application>` meta-data `org.astryx.platform.appearance.launchLinkParameter`; unset leaves the app's own entry. The Android 12+ splash still follows the saved choice.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.~-]+$"
+        }
+      }
+    },
+    "extensions": {
+      "description": "Platform extensions the app uses: package names or app-relative directories whose package.json names an `astryxExtension` declaration (format 2 of declarations/schema.json). Each is resolved from the app and validated at prebuild; its permissions are written like a capability's, nothing is linked (autolinking's job).",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  },
+  "definitions": {
+  }
+}

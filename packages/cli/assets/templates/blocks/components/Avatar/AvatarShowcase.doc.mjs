@@ -7,7 +7,7 @@ export const doc = {
   name: 'Avatar',
   displayName: 'Avatar',
   description:
-    'Avatars at every size with an image, initials fallback, and a status dot. A quick visual reference for choosing the right size.',
+    'Four extra-large avatars with profile photos, two of them with a status dot (online and busy).',
   isReady: true,
   isShowcase: true,
   aspectRatio: 16 / 9,

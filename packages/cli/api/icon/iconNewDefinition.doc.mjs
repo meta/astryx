@@ -84,7 +84,7 @@ export const doc = {
     },
     {
       code: 'ERR_PATH_TRAVERSAL',
-      when: 'the declared `experimental.iconSets` root escapes the package',
+      when: 'the declared `experimental.iconSets` root escapes the package or its location cannot be checked',
     },
     {
       code: 'ERR_WRITE_FAILED',

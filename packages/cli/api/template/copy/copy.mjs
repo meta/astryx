@@ -225,8 +225,14 @@ export function templateCopy(
 
   // Analyze what the template needs that the project lacks: external packages
   // and the StyleX compiler. Derived from the source's own imports.
+  let targetDir = outputDir;
+  try {
+    targetDir = path.dirname(fs.realpathSync(outputFilePath));
+  } catch {
+    // Readiness still reports if the file disappears after the write.
+  }
   const {notes, missingPackages, installCommand, installGuidance} =
-    analyzeTemplateNeeds(outputSource, cwd);
+    analyzeTemplateNeeds(outputSource, cwd, targetDir);
   const missing = missingPackages;
 
   const relOutput = scratch ? outputDir : path.relative(cwd, outputDir) || '.';
@@ -272,7 +278,9 @@ function inTempFolder(file, given, temp) {
   } catch (err) {
     if (!(err instanceof PathSafetyError)) throw err;
     throw new AstryxError(
-      `Invalid template target path "${given}": a link carries it out of the temp folder (${temp}).`,
+      err.unresolvableSymlink
+        ? err.message
+        : `Invalid template target path "${given}": a link carries it out of the temp folder (${temp}).`,
       undefined,
       ERROR_CODES.ERR_PATH_TRAVERSAL,
     );

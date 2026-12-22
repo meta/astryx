@@ -23,7 +23,7 @@ design_specs: []
 architecture:
   [architecture:component-theming-surface, architecture:public-component-api]
 contributing: []
-system_specs: [spec:AST-009]
+system_specs: [spec:AST-009, spec:AST-108/FR4]
 ---
 
 # Skeleton component contract

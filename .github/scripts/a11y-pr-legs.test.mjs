@@ -149,8 +149,11 @@ describe('the browser-specs job', () => {
       name: 'Stop a leg the plan gave no share',
       if: "env.RUNS != 'true'",
     });
+    // A clear step runs only after a first checkout try that ran and failed,
+    // so that try's condition holds for it too.
     for (const later of job.steps.slice(1))
-      expect(later.if, later.name).toContain("env.RUNS == 'true'");
+      if (later.name !== "Clear the first try's folder")
+        expect(later.if, later.name).toContain("env.RUNS == 'true'");
     const legNames = job.steps.map(s => s.name);
     expect(legNames.indexOf("Write this leg's share")).toBeLessThan(
       legNames.indexOf('Install Playwright'),

@@ -1,6 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /* global console, process */
+import {realpathSync, existsSync} from 'node:fs';
 import path from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
@@ -76,7 +77,11 @@ export function routeReviewBaselines({
   };
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (
+  process.argv[1] &&
+  existsSync(process.argv[1]) &&
+  realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
+) {
   const root = path.resolve(valueFor('--root') ?? DEFAULT_ROOT);
   const authorityCommit = valueFor('--authority-commit');
   const reviewHead = valueFor('--review-head');

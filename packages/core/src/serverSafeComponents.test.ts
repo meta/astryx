@@ -84,6 +84,7 @@ const CLIENT_ISLANDS = new Set([
   'hooks/AnnounceRenderedText.tsx',
   'hooks/StackItemScrollRegion.tsx',
   'Layout/LayoutContainerScope.tsx',
+  'internal/StaticInteractiveHost.tsx',
 ]);
 
 const isSourceFile = (name: string) =>

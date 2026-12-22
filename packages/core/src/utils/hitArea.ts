@@ -731,16 +731,28 @@ function readCandidates(doc: Document): Candidate[] {
       elements.add(watchedOwner(frame) ?? frame);
     }
   }
-  return [...elements].map(element => ({element, rect: plainRect(element)}));
+  // Reading the bounds of an element that `content-visibility: auto` skips
+  // makes its subtree render. Such an element cannot block a visible target
+  // until it renders. The pass still reads an element that the default
+  // `checkVisibility()` reports as not rendered, because no event tells when
+  // it shows.
+  return [...elements]
+    .filter(
+      element =>
+        typeof element.checkVisibility !== 'function' ||
+        element.checkVisibility({contentVisibilityAuto: true}) ||
+        !element.checkVisibility(),
+    )
+    .map(element => ({element, rect: plainRect(element)}));
 }
 
 /**
  * Whether a tap can reach `element`. A touch nearer a neighbour that no tap
  * reaches is still the control's. Only the touch check asks. The measuring
- * pass reads no style, so such a neighbour still stops a hit area halfway.
- * That strip takes no tap from anyone. Opacity does not count: a control
- * drawn at opacity 0, such as a native input over its own drawn box, takes
- * the tap.
+ * pass does not ask whether a tap reaches a neighbour, so such a neighbour
+ * still stops a hit area halfway. That strip takes no tap from anyone.
+ * Opacity does not count: a control drawn at opacity 0, such as a native
+ * input over its own drawn box, takes the tap.
  */
 function takesTaps(element: Element): boolean {
   if (element.matches(':disabled') || element.closest('[inert]') != null) {
@@ -1290,6 +1302,18 @@ function observe(element: Element, entry: Watched): void {
   };
 }
 
+let stopSkipChange: (() => void) | null = null;
+
+/**
+ * A `content-visibility: auto` section that starts to render brings its
+ * controls into the measuring pass, so every watched control measures again.
+ */
+function onSkipChange(event: ContentVisibilityAutoStateChangeEvent): void {
+  if (!event.skipped) {
+    scheduleAll();
+  }
+}
+
 /**
  * Everything that watches the page for hit areas is on only while the
  * primary pointer is coarse, so a mouse page runs no observer, timer or
@@ -1312,6 +1336,11 @@ function startObserving(): void {
   scrollGate.onEnd.add(resumeAfterScroll);
   pressDocument = view.document;
   pressDocument.addEventListener('pointerdown', onPress, PASSIVE_CAPTURE);
+  stopSkipChange = subscribeInput(
+    view,
+    'contentvisibilityautostatechange',
+    onSkipChange,
+  );
   if (typeof IntersectionObserver === 'function') {
     visibility = new IntersectionObserver(entries => {
       for (const entry of entries) {
@@ -1381,6 +1410,8 @@ function stopObserving(): void {
   // The listener leaves the document it went on. A window can close first, as
   // a removed iframe's, and then it has no document to read.
   pressDocument?.removeEventListener('pointerdown', onPress, PASSIVE_CAPTURE);
+  stopSkipChange?.();
+  stopSkipChange = null;
   pressDocument = null;
   visibility?.disconnect();
   resize?.disconnect();
@@ -1469,9 +1500,10 @@ export function resetHitAreaForTests(): void {
  * Where the primary pointer is not coarse, the insets are 0, and only the
  * pointer query is listened to. Where it is, the shared per-frame pass
  * measures the element while it is on screen. It measures again on a resize
- * of the element, its parent or the window, and once its parent's text and
- * children settle after a change. The click of a touch that lands on the
- * element measures it again.
+ * of the element, its parent or the window, once its parent's text and
+ * children settle after a change, and when a `content-visibility: auto`
+ * section starts to render. The click of a touch that lands on the element
+ * measures it again.
  */
 export function watchHitArea(
   element: Element,

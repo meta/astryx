@@ -32,7 +32,7 @@ function trackedSource() {
       'apps/*.ts',
       'apps/*.tsx',
     ],
-    {cwd: ROOT, encoding: 'utf8'},
+    {maxBuffer: 1 << 28, cwd: ROOT, encoding: 'utf8'},
   )
     .split('\n')
     .filter(Boolean)
