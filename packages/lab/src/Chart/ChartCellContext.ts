@@ -69,11 +69,6 @@ export interface ChartCellContextValue {
    * function releases the claim.
    */
   claimSidewaysScrub: () => () => void;
-  /**
-   * Ends a ChartTooltip's kept touch selection of a cell. A heatmap that
-   * unmounts calls it, so no hidden selection stays behind.
-   */
-  keptCellDismissRef: React.RefObject<(() => void) | null>;
 }
 
 const CellCtx = createContext<ChartCellContextValue | null>(null);

@@ -15,13 +15,12 @@
 
 import {useState, useCallback, useMemo, useRef, type ReactNode} from 'react';
 import {createPortal} from 'react-dom';
-import {useLayer, useLayerDismissal} from '@astryxdesign/core/Layer';
+import {useLayer} from '@astryxdesign/core/Layer';
 import {useTranslator} from '@astryxdesign/core/i18n';
 import {useChart} from './ChartContext';
 import {
   createPointerGestureState,
   pointerGestureHandlers,
-  suspendPointerGesture,
   type PointerGestureState,
 } from './pointerGesture';
 import {
@@ -137,7 +136,6 @@ export function ChartTooltip({
   const setHoveredCell = cells?.setHoveredCell;
   const tooltipCountRef = cells?.tooltipCountRef;
   const claimScrub = cells?.claimSidewaysScrub;
-  const keptCellDismissRef = cells?.keptCellDismissRef;
   const t = useTranslator();
 
   const [hoverState, setHoverState] = useState<{
@@ -149,8 +147,6 @@ export function ChartTooltip({
   const [tooltipCoords, setTooltipCoords] = useState({x: 0, y: 0});
   const layerContainerRef = useRef<HTMLElement | null>(null);
   const gestureRef = useRef<PointerGestureState>(createPointerGestureState());
-  const captureRef = useRef<SVGRectElement | null>(null);
-  const [touchKept, setTouchKept] = useState(false);
 
   const layer = useLayer({mode: 'fixed'});
 
@@ -299,66 +295,21 @@ export function ChartTooltip({
     layer.hide();
   }, [layer, setHoveredCell]);
 
-  // A press on the selection that a lift kept toggles it off.
-  const isSelected = useCallback(
-    (e: React.PointerEvent<SVGRectElement>) => {
-      const p = pointerToData(e);
-      if (cellSource) {
-        const cell = cellSource.cellAt(p.px, p.py);
-        return (
-          cell != null &&
-          hoveredCell != null &&
-          cell.column === hoveredCell.column &&
-          cell.row === hoveredCell.row
-        );
-      }
-      if (!hoverState) {
-        return false;
-      }
-      // Without snapping, the kept point is free; the same column is the
-      // one nearest to it.
-      const kept = snap
-        ? hoverState.index
-        : findNearest(hoverState.point.px, hoverState.point.py)?.index;
-      return kept != null && findNearest(p.px, p.py)?.index === kept;
-    },
-    [pointerToData, cellSource, hoveredCell, snap, hoverState, findNearest],
-  );
-
+  // Mouse hovers. Touch and pen select from a press, scrub while down, and
+  // clear on lift.
   const gesture = useMemo(
     () =>
       pointerGestureHandlers<React.PointerEvent<SVGRectElement>>(
         gestureRef.current,
-        {
-          select: updateTooltip,
-          clear: clearTooltip,
-          host: () => captureRef.current,
-          isSelected,
-          onKeptChange: (kept, dismiss) => {
-            setTouchKept(kept);
-            if (keptCellDismissRef) {
-              keptCellDismissRef.current = kept && cellSource ? dismiss : null;
-            }
-          },
-        },
+        {select: updateTooltip, clear: clearTooltip},
       ),
-    [updateTooltip, clearTooltip, isSelected, keptCellDismissRef, cellSource],
+    [updateTooltip, clearTooltip],
   );
-
-  // A kept touch card joins the shared Escape stack, so one Escape closes
-  // only the topmost layer.
-  useLayerDismissal({
-    isActive: touchKept,
-    onDismiss: gesture.dismiss,
-    getContainer: () =>
-      captureRef.current?.ownerSVGElement?.parentElement ?? null,
-  });
 
   // While mounted, this tooltip's handlers set the chart's hovered cell, so
   // the heatmap's own tracking stands down.
   const attachCapture = useCallback(
     (rect: SVGRectElement | null) => {
-      captureRef.current = rect;
       if (!rect || !tooltipCountRef) {
         return;
       }
@@ -367,20 +318,14 @@ export function ChartTooltip({
       return () => {
         tooltipCountRef.current -= 1;
         releaseScrub();
-        suspendPointerGesture(gestureRef.current);
-        // A heatmap that stays mounted does not own this selection.
-        if (gestureRef.current.kept) {
-          gestureRef.current.kept = false;
+        // A tooltip that leaves mid-touch takes its tint with it.
+        if (gestureRef.current.active) {
+          gestureRef.current.active = false;
           setHoveredCell?.(() => null);
-          setTouchKept(false);
-          if (keptCellDismissRef) {
-            keptCellDismissRef.current = null;
-          }
         }
-        captureRef.current = null;
       };
     },
-    [tooltipCountRef, claimScrub, setHoveredCell, keptCellDismissRef],
+    [tooltipCountRef, claimScrub, setHoveredCell],
   );
 
   const fmtX =
@@ -451,7 +396,7 @@ export function ChartTooltip({
           onPointerDown={gesture.down}
           onPointerMove={gesture.move}
           onPointerUp={gesture.up}
-          onPointerCancel={gesture.cancel}
+          onPointerCancel={gesture.up}
           onPointerLeave={gesture.leave}
         />
 
