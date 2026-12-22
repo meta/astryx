@@ -138,7 +138,9 @@ internal object ContextMenuKey {
         return true
       }
       val next = focused.focusSearch(direction)
-      if (next != null && open.reaches(next)) {
+      val sideways = direction == View.FOCUS_LEFT || direction == View.FOCUS_RIGHT
+      // Up and Down stay in the focused row's own level (they wrap there); Left and Right may enter an open flyout.
+      if (next != null && (if (sideways) open.reachesBeside(focused, next) else open.sameLevel(focused, next))) {
         if (kept) next.requestFocus(direction)
         return kept
       }
@@ -323,11 +325,23 @@ internal object ContextMenuKey {
       return if (child in hostBefore) null else child
     }
 
+    /** Whether [next] is in the same layer of the menu as [focused] (one menu level). */
+    fun sameLevel(focused: View, next: View): Boolean {
+      val layer = layers.firstOrNull { isInside(focused, it) } ?: return false
+      return isInside(next, layer)
+    }
+
     /**
-     * Whether a move to [view] stays in the menu: a known layer of it, or a layer the host gained while it is open (a
-     * flyout sub-menu, which joins the menu once the focus enters it).
+     * Whether a Left or Right move from [focused] to [next] stays in the menu: a known layer, or a layer the host gained
+     * while the menu is open that lies beside [focused]'s row (a flyout sub-menu; a toast below is not one).
      */
-    fun reaches(view: View): Boolean = holds(view) || newLayerOf(view) != null
+    fun reachesBeside(focused: View, next: View): Boolean {
+      if (holds(next)) return true
+      val layer = newLayerOf(next) ?: return false
+      val row = IntArray(2).also { focused.getLocationInWindow(it) }
+      val box = IntArray(2).also { layer.getLocationInWindow(it) }
+      return box[1] < row[1] + focused.height && row[1] < box[1] + layer.height
+    }
 
     private fun shown(view: View) = view.isAttachedToWindow && view.isShown
 

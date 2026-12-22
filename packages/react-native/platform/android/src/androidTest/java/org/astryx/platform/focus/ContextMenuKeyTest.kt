@@ -470,6 +470,57 @@ internal class ContextMenuKeyTest {
   }
 
   @Test
+  fun downOnTheLastRowWrapsEvenWithAnOpenFlyoutBelowIt() {
+    focusBubble()
+    press(KeyEvent.KEYCODE_MENU)
+    val first = firstMenuRow()
+    waitForFocus(first, "the menu's first row has the focus")
+    // A flyout layer below the menu (openFlyout's place), not focused.
+    instrumentation.runOnMainSync {
+      val layer = FrameLayout(activity)
+      layer.addView(View(activity).apply { isFocusable = true }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ROW_PX))
+      layerHost.addView(layer, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ROW_PX).apply { topMargin = 6 * ROW_PX })
+      flyout = layer
+      assertTrue(menuRows.last().requestFocus())
+    }
+    instrumentation.waitForIdleSync()
+    press(KeyEvent.KEYCODE_DPAD_DOWN)
+    assertSame("Down on the last row wraps to the first row, not into the layer below", first, focused())
+    instrumentation.runOnMainSync {
+      flyout?.let { layerHost.removeView(it) }
+      flyout = null
+    }
+    closeMenu()
+    waitForFocus(bubble, "the bubble has the focus back after the menu closed")
+  }
+
+  @Test
+  fun upOnTheFirstRowWrapsWithAnUnrelatedLayerAboveIt() {
+    focusBubble()
+    press(KeyEvent.KEYCODE_MENU)
+    val first = firstMenuRow()
+    waitForFocus(first, "the menu's first row has the focus")
+    // A layer that is not the menu's (a toast) raised in the same host above the menu while it is open.
+    lateinit var toastRow: View
+    instrumentation.runOnMainSync {
+      val toast = FrameLayout(activity)
+      toastRow = View(activity).apply { isFocusable = true }
+      toast.addView(toastRow, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ROW_PX))
+      layerHost.addView(toast, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ROW_PX).apply { topMargin = ROW_PX })
+      flyout = toast
+    }
+    instrumentation.waitForIdleSync()
+    press(KeyEvent.KEYCODE_DPAD_UP)
+    assertSame("Up on the first row wraps to the last row, not into the toast", menuRows.last(), focused())
+    instrumentation.runOnMainSync {
+      flyout?.let { layerHost.removeView(it) }
+      flyout = null
+    }
+    closeMenu()
+    waitForFocus(bubble, "the bubble has the focus back after the menu closed")
+  }
+
+  @Test
   fun leftAndRightStayInTheOpenMenu() {
     focusBubble()
     press(KeyEvent.KEYCODE_MENU)

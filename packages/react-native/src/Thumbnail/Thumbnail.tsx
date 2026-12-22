@@ -14,7 +14,13 @@
  *   button at rest on a touch device, as core does; both values therefore draw it here.
  */
 import React from 'react';
-import {Animated, Image, Text as RNText, View} from 'react-native';
+import {
+  Animated,
+  Image,
+  Text as RNText,
+  View,
+  useAnimatedValue,
+} from 'react-native';
 import {Pressable} from '../platform/Pressable';
 import type {HostInstance} from 'react-native';
 import type {RNBaseProps} from '../contract/base';
@@ -48,7 +54,7 @@ function Skeleton(): React.JSX.Element {
   const a = useAstryx();
   const {isReduceMotion} = a;
   const duration = skeletonPulseDuration(a);
-  const strength = React.useRef(new Animated.Value(1)).current;
+  const strength = useAnimatedValue(1);
   React.useEffect(() => {
     if (isReduceMotion) {
       strength.setValue(1);
