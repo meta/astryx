@@ -919,6 +919,53 @@ describe('ChatMessageList', () => {
     }
   });
 
+  it('keyboard focus on an older row, a message arrives during a drag or fling away from the end: the scroll-to-latest button gets its New messages label when the scroll rests', () => {
+    for (const withFling of [false, true]) {
+      const scrolls: boolean[] = [];
+      let added = 0;
+      const layout: ChatLayoutValue = {
+        density: 'balanced',
+        registerList: () => undefined,
+        reportScroll: atLatest => scrolls.push(atLatest),
+        reportAdded: () => {
+          added += 1;
+        },
+      };
+      const view = (texts: string[]) => (
+        <ChatLayoutContext.Provider value={layout}>
+          <ChatMessageList>
+            {texts.map((text, i) => (
+              <Row key={i} id={String(i)} text={text} />
+            ))}
+          </ChatMessageList>
+        </ChatLayoutContext.Provider>
+      );
+      const {tree, list} = mountList(view(['a', 'b', 'c']));
+      reveal(list);
+      ownScroll(list(), 500);
+      focusCell(tree, 0);
+      act(() => list().props.onFocus({nativeEvent: {}}));
+      // Away from the end; a new message arrives while the reader's scroll moves.
+      act(() => list().props.onScrollBeginDrag(event(500)));
+      act(() => list().props.onScroll(event(400)));
+      act(() => tree.update(themedElement(view(['a', 'b', 'c', 'd']))));
+      contentSized(list(), 1100);
+      act(() => list().props.onScroll(event(300, 1100)));
+      if (withFling) {
+        act(() => list().props.onMomentumScrollBegin(event(300, 1100)));
+        act(() => list().props.onScrollEndDrag(event(300, 1100)));
+        act(() => list().props.onScroll(event(250, 1100)));
+        act(() => list().props.onMomentumScrollEnd(event(250, 1100)));
+      } else {
+        act(() => list().props.onScrollEndDrag(event(300, 1100)));
+      }
+      act(() => jest.runOnlyPendingTimers());
+      expect(scrolls).toEqual([false]);
+      expect(added).toBe(1);
+      act(() => tree.unmount());
+    }
+  });
+
   // The focus × scroll case table (the pull request's description lists the same cells): what starts the scroll, when
   // keyboard focus lands (before it starts, while it moves, after it rests), on the newest or an older row. Each cell
   // ends with a 76 pt re-measure: a pin means the list is still following.

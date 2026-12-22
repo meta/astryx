@@ -548,7 +548,6 @@ export function ChatMessageList({
       setAtLatest(focusScrollAtLatest(last));
     }
   }, [focusScrollAtLatest, setAtLatest]);
-  // Keyboard focus is on a row that is not the newest.
   const olderRowFocused = React.useCallback(
     (): boolean =>
       focusInside.current &&
@@ -615,10 +614,13 @@ export function ChatMessageList({
         }
         return;
       }
-      // With keyboard focus on an older row, the reader's drag or fling is judged where it rests, so the button does not
-      // hide and show again on the way.
+      // With keyboard focus on an older row, the reader's drag or fling turns following on only where it rests, so the
+      // button does not hide and show again on the way. A frame that leaves the very end turns it off at once, so a
+      // message that arrives meanwhile lights "New messages".
       if (!olderRowFocused()) {
         setAtLatest(isAtEnd(event.nativeEvent));
+      } else if (!isAtEnd(event.nativeEvent, 1)) {
+        setAtLatest(false);
       }
     },
     [
