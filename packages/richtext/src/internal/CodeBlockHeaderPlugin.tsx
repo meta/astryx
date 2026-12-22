@@ -14,7 +14,7 @@
  * @position Rendered by RichTextEditor and RichTextView inside the positioned
  *   element that holds the content editable. The headers are siblings of the
  *   editable text, never inside it, so they are not part of the document and
- *   cannot be edited (spec:AST-061 FR8, DEC-4). The code block's theme class
+ *   cannot be edited. The code block's theme class
  *   reserves the header's drawn height, which this plugin writes on the block,
  *   so the code sits where core Markdown's does.
  */
@@ -272,7 +272,8 @@ function oneLineWidth(
 
 /**
  * Draws a header over each top-level code block and keeps it there as the
- * document, the editor's size, or the window changes.
+ * document, the editor's size, or the window changes (spec:AST-061 FR8,
+ * DEC-4).
  */
 export function CodeBlockHeaderPlugin({
   codeLanguages,
@@ -418,7 +419,7 @@ export function CodeBlockHeaderPlugin({
           placement={placement}
           registerHeader={registerHeader}
           // A fence matched in `codeLanguages` shows the value's name, as
-          // Markdown does (spec:AST-061).
+          // Markdown does.
           label={
             placement.language == null
               ? undefined

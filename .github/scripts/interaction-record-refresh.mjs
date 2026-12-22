@@ -154,7 +154,7 @@ export function prBody({runs, lines}) {
 
 /** The interaction spec files git tracks. */
 function trackedSpecs() {
-  return execFileSync('git', ['ls-files'], {cwd: ROOT, encoding: 'utf8'})
+  return execFileSync('git', ['ls-files'], {maxBuffer: 1 << 28, cwd: ROOT, encoding: 'utf8'})
     .split('\n')
     .filter(isInteractionSpec);
 }
@@ -243,7 +243,8 @@ function main(args) {
 
 if (
   process.argv[1] &&
-  path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
+  fs.existsSync(process.argv[1]) &&
+  fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
   try {
     main(process.argv.slice(2));

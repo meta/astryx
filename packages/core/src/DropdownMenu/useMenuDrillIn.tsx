@@ -28,7 +28,7 @@ import {useCompactDefinition} from '../utils/touchPresentation';
 
 /**
  * The same compact-touch condition the root presentation uses to decide the
- * bottom sheet (the active theme's, spec:AST-012 FR9), so
+ * bottom sheet (the active theme's), so
  * one component carries one meaning of "adaptive". A bare `(pointer: coarse)`
  * would disagree with it on a large touch tablet: the menu would stay an
  * anchored popover while its sub-menus replaced rows in place, a combination

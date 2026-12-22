@@ -39,6 +39,7 @@ import {
 } from '../utils/sharedResizeObserver';
 import {
   getLogicalAxisMapping,
+  isScrollCapableOverflow,
   measureLogicalOverflowGeometry,
   measureLogicalScrollAxis,
   measureLogicalScrollPosition,
@@ -265,6 +266,71 @@ function useStableComposedRef(
   );
 }
 
+// Each classic scrollbar's thickness plus the border beyond it, for the
+// scroll-edge fade's mask (scrollEdgeFade.ts): the vertical one, then the
+// horizontal one.
+const SCROLLBAR_VARS = ['--_scroll-bar-x', '--_scroll-bar-y'] as const;
+
+/**
+ * Writes where the viewport's classic scrollbars are onto the viewport, so the
+ * fade's mask keeps them crisp. An overlay scrollbar takes no space and
+ * measures 0. The values are browser geometry, not rendered state, so the hook
+ * writes them on its own node and React never renders for them. Unchanged
+ * values are not written again.
+ */
+function writeScrollbarSizes(
+  viewport: HTMLElement,
+  computedStyle: CSSStyleDeclaration,
+): void {
+  // jsdom and a hidden viewport report no geometry; NaN reads as 0.
+  const border = (side: 'Top' | 'Right' | 'Bottom' | 'Left') =>
+    parseFloat(computedStyle[`border${side}Width`]) || 0;
+  // Past the client area and the start border: a classic scrollbar and the
+  // border beyond it. With no classic scrollbar only that border is left,
+  // and the size is 0.
+  const strip = (
+    outer: number,
+    inner: number,
+    start: 'Top' | 'Right' | 'Left',
+    end: 'Bottom' | 'Right' | 'Left',
+  ) => {
+    const size = outer - inner - border(start);
+    return size > border(end) ? size : 0;
+  };
+  // A vertical scrollbar sits on the left in RTL.
+  const isRtl = computedStyle.direction === 'rtl';
+  const sizes = [
+    strip(
+      viewport.offsetWidth,
+      viewport.clientWidth,
+      isRtl ? 'Right' : 'Left',
+      isRtl ? 'Left' : 'Right',
+    ),
+    // A horizontal scrollbar shows only when the x overflow can scroll and
+    // the content is wider than the box. Other viewports skip the height read.
+    isScrollCapableOverflow(computedStyle.overflowX) &&
+    viewport.scrollWidth > viewport.clientWidth
+      ? strip(viewport.offsetHeight, viewport.clientHeight, 'Top', 'Bottom')
+      : 0,
+  ];
+  SCROLLBAR_VARS.forEach((name, index) => {
+    const value = `${sizes[index]}px`;
+    if (viewport.style.getPropertyValue(name) !== value) {
+      viewport.style.setProperty(name, value);
+    }
+  });
+}
+
+/** Inline style text without the scrollbar variables the hook writes. */
+const withoutScrollbarSizes = (style: string | null) =>
+  (style ?? '').replace(/\s*--_scroll-bar-[xy]:[^;]*;?/g, '').trim();
+
+function clearScrollbarSizes(viewport: HTMLElement): void {
+  for (const name of SCROLLBAR_VARS) {
+    viewport.style.removeProperty(name);
+  }
+}
+
 /**
  * Adds axis-aware scroll behavior to caller-owned viewport and content boxes.
  * The returned prop getters compose refs and preserve caller props, so spread
@@ -421,7 +487,6 @@ export function useScrollableArea({
       setOverflow(current =>
         overflowEqual(current, nextOverflow) ? current : nextOverflow,
       );
-      // The measured DOM state is the hook's output.
       publish(nextState);
       publishScrollGeometry(
         viewport,
@@ -435,6 +500,7 @@ export function useScrollableArea({
       setMapping(current =>
         mappingsEqual(current, nextMapping) ? current : nextMapping,
       );
+      writeScrollbarSizes(viewport, computedStyle);
     };
 
     const measure = () => {
@@ -536,9 +602,26 @@ export function useScrollableArea({
     // A change below the content root, such as a mounted row, is content
     // only. A change to the content root, the viewport or an ancestor can
     // change how mounted content fits.
+    // A style change that only the hook's scrollbar writes made needs no
+    // measurement. Then the batch's first old style text and the current text
+    // differ only in those variables.
     const onMutations = (records: MutationRecord[]) => {
+      const viewportStyle = records.find(
+        record =>
+          record.target === viewport && record.attributeName === 'style',
+      );
+      const isOwnWrite =
+        viewportStyle != null &&
+        withoutScrollbarSizes(viewportStyle.oldValue) ===
+          withoutScrollbarSizes(viewport.getAttribute('style'));
       const counted = records.filter(
-        record => !isUnmappedAncestorStyle(record),
+        record =>
+          !isUnmappedAncestorStyle(record) &&
+          !(
+            isOwnWrite &&
+            record.target === viewport &&
+            record.attributeName === 'style'
+          ),
       );
       if (counted.length === 0) {
         return;
@@ -606,6 +689,7 @@ export function useScrollableArea({
     mutationObserver?.observe(viewport, {
       attributes: true,
       attributeFilter: ['class', 'dir', 'hidden', 'style'],
+      attributeOldValue: true,
     });
     mutationObserver?.observe(content, {
       attributes: true,
@@ -634,6 +718,7 @@ export function useScrollableArea({
       isActive = false;
       measureRef.current = null;
       unregisterScrollOwner(viewport);
+      clearScrollbarSizes(viewport);
       stopObservingViewport?.();
       stopObservingContent?.();
       mutationObserver?.disconnect();
@@ -655,7 +740,7 @@ export function useScrollableArea({
   // The first measure runs before an overflowing axis can scroll (it is
   // `clip` until then). So when an axis gains overflow, or the axis mapping
   // changes, measure again in the same commit. Then the viewport is a tab
-  // stop from the first frame it scrolls (AST-025). Do this only on a gain:
+  // stop from the first frame it scrolls. Do this only on a gain:
   // content that fits only when a scrollbar takes space would flip in one
   // commit. A loss waits for the next frame.
   const previousOverflowRef = useRef<LogicalOverflowGeometry>(INITIAL_OVERFLOW);

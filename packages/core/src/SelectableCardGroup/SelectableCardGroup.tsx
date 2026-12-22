@@ -17,7 +17,14 @@
  * - /packages/cli/assets/templates/blocks/components/SelectableCardGroup/ (blocks)
  */
 
-import {useId, useMemo, type ReactNode, type Ref} from 'react';
+import {
+  useCallback,
+  useId,
+  useMemo,
+  useRef,
+  type ReactNode,
+  type Ref,
+} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import type {BaseProps} from '../BaseProps';
 import {Field} from '../Field/Field';
@@ -32,9 +39,13 @@ import {
 import {spacingVars} from '../theme/tokens.stylex';
 import {chainEventHandlers} from '../utils/chainEventHandlers';
 import {joinAriaIDs} from '../utils/inputAria';
+import {useMergedRefs} from '../hooks/useMergedRefs';
 import {mergeProps} from '../utils/mergeProps';
 import {themeProps} from '../utils/themeProps';
-import {useRadioGroupTabStop} from '../utils/radioGroupTabStop';
+import {
+  keepFirstRadioInTabOrder,
+  useRadioGroupTabStop,
+} from '../utils/radioGroupTabStop';
 
 const styles = stylex.create({
   group: {
@@ -55,14 +66,27 @@ const styles = stylex.create({
 /** One chosen value, or none yet. */
 interface SingleSelection {
   /**
-   * `single` (the default): a radio group, one value. `multiple`: a group of
-   * checkboxes, any number of values.
+   * `single` (the default): a radio group, one value. `singleClearable`: the
+   * same, and a second press on the chosen card clears it. `multiple`: a group
+   * of checkboxes, any number of values.
    */
   type?: 'single';
   /** The chosen card's value, or `null` while none is chosen. */
   value: string | null;
   /** Called with the value of the card the user chose. */
   onChange: (value: string) => void;
+}
+
+/** One chosen value, or none; a second press on the chosen card clears it. */
+interface ClearableSelection {
+  type: 'singleClearable';
+  /** The chosen card's value, or `null` while none is chosen. */
+  value: string | null;
+  /**
+   * Called with the value of the card the user chose, or `null` when a click,
+   * a tap, or Space on the chosen card clears it. Enter never clears.
+   */
+  onChange: (value: string | null) => void;
 }
 
 /** Any number of chosen values. */
@@ -81,7 +105,7 @@ export type SelectableCardGroupProps = Omit<
   'onChange' | 'xstyle' | 'className' | 'style'
 > &
   FieldPartStyleProps &
-  (SingleSelection | MultipleSelection) & {
+  (SingleSelection | ClearableSelection | MultipleSelection) & {
     /** Ref forwarded to the group element (role radiogroup or group). */
     ref?: Ref<HTMLDivElement>;
     /** The group's visible label and accessible name. */
@@ -169,7 +193,21 @@ export function SelectableCardGroup(props: SelectableCardGroupProps) {
   );
   const isMultiple = type === 'multiple';
   const tabStop = useRadioGroupTabStop(generatedName);
-
+  const clearPendingRef = useRef(false);
+  const isClearedSingle = type === 'singleClearable' && value == null;
+  // React calls a new ref callback after the commit that clears the value,
+  // also when the parent applies the clear in a transition. A parent that
+  // keeps its value commits no change, so nothing moves.
+  const keepTabStopAfterClear = useCallback(
+    (group: HTMLDivElement | null) => {
+      if (group != null && isClearedSingle && clearPendingRef.current) {
+        clearPendingRef.current = false;
+        keepFirstRadioInTabOrder(group, generatedName);
+      }
+    },
+    [isClearedSingle, generatedName],
+  );
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const membership = useMemo<SelectableCardInput>(() => {
     if (type === 'multiple') {
       return {
@@ -177,6 +215,8 @@ export function SelectableCardGroup(props: SelectableCardGroupProps) {
         inputName: submitName,
         submitName,
         isDisabled,
+        isClearable: false,
+        rootRef,
         isSelected: v => value.includes(v),
         onMemberChange: (v, isSelected) =>
           onChange(
@@ -193,10 +233,15 @@ export function SelectableCardGroup(props: SelectableCardGroupProps) {
       inputName: generatedName,
       submitName,
       isDisabled,
+      isClearable: type === 'singleClearable',
+      rootRef,
       isSelected: v => value === v,
       onMemberChange: (v, isSelected) => {
         if (isSelected) {
           onChange(v);
+        } else if (type === 'singleClearable' && value === v) {
+          clearPendingRef.current = true;
+          onChange(null);
         }
       },
     };
@@ -215,7 +260,7 @@ export function SelectableCardGroup(props: SelectableCardGroupProps) {
       {...container}>
       <div
         {...otherGroupProps}
-        ref={ref}
+        ref={useMergedRefs(ref, keepTabStopAfterClear, rootRef)}
         role={isMultiple ? 'group' : 'radiogroup'}
         aria-labelledby={labelledBy}
         aria-describedby={describedBy}
@@ -236,7 +281,8 @@ export function SelectableCardGroup(props: SelectableCardGroupProps) {
         {...mergeProps(
           themeProps('selectable-card-group', {
             orientation,
-            type: isMultiple ? 'multiple' : 'single',
+            type: type ?? 'single',
+            disabled: isDisabled ? 'disabled' : null,
           }),
           stylex.props(
             styles.group,

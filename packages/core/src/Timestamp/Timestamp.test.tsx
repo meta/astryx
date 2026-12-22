@@ -30,10 +30,12 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {Profiler} from 'react';
+import * as stylex from '@stylexjs/stylex';
 import {hydrateRoot, type Root} from 'react-dom/client';
 import {renderToString} from 'react-dom/server';
 import {Timestamp} from './Timestamp';
 import {formatInstant} from './formatInstant';
+import {formatRelativeTime} from './formatRelativeTime';
 import {formatTooltipLines} from './tooltipEntries';
 import {__resetLiveRegionsForTest} from '../hooks/useAnnounce';
 import {InternationalizationProvider} from '../i18n';
@@ -44,6 +46,15 @@ import type {ComponentIconMap} from '../Icon/index';
 import {defineTheme} from '../theme/defineTheme';
 import {Theme} from '../theme/Theme';
 import {LinkProvider} from '../Link/LinkProvider';
+
+/** Local midnight that starts the previous calendar day, in seconds. */
+function startOfPreviousLocalDay(): number {
+  const now = new Date();
+  return (
+    new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1).getTime() /
+    1000
+  );
+}
 
 let slotThemeCount = 0;
 
@@ -266,9 +277,96 @@ describe('Timestamp', () => {
   });
 
   it('renders "yesterday" for times ~1 day ago', () => {
-    const yesterday = Date.now() / 1000 - 100000;
+    const yesterday = startOfPreviousLocalDay();
     render(<Timestamp value={yesterday} format="relative" />);
     expect(screen.getByText('yesterday')).toBeInTheDocument();
+  });
+
+  it('says "yesterday" only for the previous calendar day', () => {
+    // Local-time constructors keep the calendar days fixed in any zone.
+    const now = new Date(2026, 11, 14, 11, 41, 55);
+    // 47h56m back, but two calendar days back.
+    expect(
+      formatRelativeTime(
+        new Date(2026, 11, 12, 11, 45, 38),
+        now,
+        'en-US',
+        'long',
+      ),
+    ).toBe('2 days ago');
+    expect(
+      formatRelativeTime(
+        new Date(2026, 11, 12, 11, 33, 2),
+        now,
+        'en-US',
+        'long',
+      ),
+    ).toBe('2 days ago');
+    // 25h back, on the previous calendar day.
+    expect(
+      formatRelativeTime(
+        new Date(2026, 11, 13, 10, 41, 55),
+        now,
+        'en-US',
+        'long',
+      ),
+    ).toBe('yesterday');
+    // Two instants on the same calendar day read the same.
+    expect(
+      formatRelativeTime(
+        new Date(2026, 11, 11, 23, 10),
+        new Date(2026, 11, 14, 0, 0),
+        'en-US',
+        'long',
+      ),
+    ).toBe('3 days ago');
+    expect(
+      formatRelativeTime(
+        new Date(2026, 11, 11, 23, 0),
+        new Date(2026, 11, 14, 0, 0),
+        'en-US',
+        'long',
+      ),
+    ).toBe('3 days ago');
+    // The compact form stays numeric.
+    expect(
+      formatRelativeTime(
+        new Date(2026, 11, 12, 11, 45, 38),
+        now,
+        'en-US',
+        'narrow',
+      ),
+    ).toBe('1d ago');
+  });
+
+  it('counts calendar days across daylight-saving changes', () => {
+    const originalTZ = process.env.TZ;
+    process.env.TZ = 'America/New_York';
+    try {
+      // Clocks go back on 1 Nov 2026: 24h30m back, but the same day.
+      expect(
+        formatRelativeTime(
+          new Date(2026, 10, 1, 0, 10),
+          new Date(2026, 10, 1, 23, 40),
+          'en-US',
+          'long',
+        ),
+      ).toBe('24 hours ago');
+      // Clocks go forward on 8 Mar 2026: both instants are on 6 Mar.
+      const now = new Date(2026, 2, 9, 0, 0);
+      expect(
+        formatRelativeTime(new Date(2026, 2, 6, 23, 10), now, 'en-US', 'long'),
+      ).toBe('3 days ago');
+      expect(
+        formatRelativeTime(new Date(2026, 2, 6, 23, 0), now, 'en-US', 'long'),
+      ).toBe('3 days ago');
+    } finally {
+      if (originalTZ === undefined) {
+        delete process.env.TZ;
+      } else {
+        process.env.TZ = originalTZ;
+      }
+    }
   });
 
   // --- relative_short format ---
@@ -455,7 +553,7 @@ describe('Timestamp', () => {
       formatter.format(0, 'second'),
     );
 
-    rerender(timestamp(Date.now() / 1000 - 100000));
+    rerender(timestamp(startOfPreviousLocalDay()));
     expect(screen.getByTestId('ts')).toHaveTextContent(
       formatter.format(-1, 'day'),
     );
@@ -1547,6 +1645,30 @@ describe('Timestamp', () => {
       });
     });
 
+    it('shows the copied state for 1.5 seconds, then returns to rest (FR8)', async () => {
+      render(<Timestamp value={Date.now() / 1000 - 3600} format="relative" />);
+      const card = await openTimestampHoverCard();
+      const button = card.querySelector('button')!;
+      const restName = button.getAttribute('aria-label');
+      vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout']});
+      try {
+        await act(async () => {
+          fireEvent.click(button);
+        });
+        expect(button).toHaveAccessibleName('Copied');
+        act(() => {
+          vi.advanceTimersByTime(1499);
+        });
+        expect(button).toHaveAccessibleName('Copied');
+        act(() => {
+          vi.advanceTimersByTime(1);
+        });
+        expect(button).toHaveAttribute('aria-label', restName ?? '');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('names and announces a failed copy, then returns to rest', async () => {
       (
         navigator.clipboard.writeText as ReturnType<typeof vi.fn>
@@ -1778,6 +1900,28 @@ describe('Timestamp', () => {
       ).toHaveLength(0);
       const card = await openTimestampHoverCard();
       expect(card).toHaveAttribute('aria-label', 'Timestamp details');
+    });
+
+    it('gives each card value the direction of its format', async () => {
+      render(
+        <div dir="ltr">
+          <InternationalizationProvider locale="ar" dir="ltr">
+            <Timestamp
+              value={VALUE}
+              format="relative"
+              tooltipEntries={[
+                {timezoneID: 'UTC', format: 'date_time'},
+                {timezoneID: 'UTC', format: 'system_date_time'},
+              ]}
+            />
+          </InternationalizationProvider>
+        </div>,
+      );
+      const card = await openTimestampHoverCard();
+      const directions = [...card.querySelectorAll('dd span[dir]')].map(value =>
+        value.getAttribute('dir'),
+      );
+      expect(directions).toEqual(['rtl', 'ltr']);
     });
 
     it('renders one row per configured entry, read-only by default', async () => {
@@ -3124,5 +3268,286 @@ describe('Timestamp formatter builds', () => {
         });
       }
     }
+  });
+});
+
+describe('Timestamp text direction', () => {
+  function timeIn(
+    locale: string,
+    pageDir: 'ltr' | 'rtl',
+    props: Partial<Parameters<typeof Timestamp>[0]> = {},
+  ) {
+    const {container} = render(
+      <div dir={pageDir}>
+        <InternationalizationProvider locale={locale} dir={pageDir}>
+          <Timestamp
+            value="2026-03-21T14:51:00Z"
+            format="date"
+            timezoneID="UTC"
+            {...props}
+          />
+        </InternationalizationProvider>
+      </div>,
+    );
+    return container.querySelector('time')!;
+  }
+
+  it('gives a left-to-right locale its direction on a right-to-left page', () => {
+    expect(timeIn('de-DE', 'rtl')).toHaveAttribute('dir', 'ltr');
+    expect(timeIn('en-US', 'rtl', {format: 'time'})).toHaveAttribute(
+      'dir',
+      'ltr',
+    );
+  });
+
+  it('gives a right-to-left locale its direction on a left-to-right page', () => {
+    expect(timeIn('ar', 'ltr')).toHaveAttribute('dir', 'rtl');
+    expect(timeIn('he', 'ltr', {format: 'date_time'})).toHaveAttribute(
+      'dir',
+      'rtl',
+    );
+    expect(timeIn('fa', 'ltr', {format: 'relative'})).toHaveAttribute(
+      'dir',
+      'rtl',
+    );
+  });
+
+  it("keeps a caller's dir", () => {
+    expect(timeIn('ar', 'ltr', {dir: 'auto'})).toHaveAttribute('dir', 'auto');
+  });
+
+  it('reads the system and unix shapes left to right on any page', () => {
+    expect(
+      timeIn('de-DE', 'rtl', {format: 'system_date_time'}),
+    ).toHaveAttribute('dir', 'ltr');
+    expect(timeIn('ar', 'rtl', {format: 'unix_seconds'})).toHaveAttribute(
+      'dir',
+      'ltr',
+    );
+  });
+});
+
+const callerStyles = stylex.create({
+  wrapper: {marginBlockStart: 4},
+});
+
+/** The atomic StyleX classes on an element, without debug or target names. */
+function atomicClassesOf(element: Element): Set<string> {
+  return new Set(
+    element.className.split(/\s+/).filter(name => /^x[a-z0-9]+$/.test(name)),
+  );
+}
+
+describe('Timestamp target, wrapper, and instant attributes', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-03-25T12:00:00Z'));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const targetOf = () =>
+    screen.getByTestId('ts').closest('.astryx-timestamp') as HTMLElement;
+
+  it('reflects the resolved format on the timestamp target (FR1)', () => {
+    const {rerender} = render(
+      <Timestamp value="2026-03-25T11:00:00Z" data-testid="ts" />,
+    );
+    expect(targetOf()).toHaveAttribute('data-format', 'relative');
+    expect(targetOf()).toHaveAttribute('data-type', 'supporting');
+    expect(targetOf()).toHaveAttribute('data-color', 'secondary');
+    rerender(<Timestamp value="2025-01-01T00:00:00Z" data-testid="ts" />);
+    expect(targetOf()).toHaveAttribute('data-format', 'date_time');
+    rerender(
+      <Timestamp
+        value="2025-01-01T00:00:00Z"
+        format="unix_seconds"
+        data-testid="ts"
+      />,
+    );
+    expect(targetOf()).toHaveAttribute('data-format', 'unix_seconds');
+  });
+
+  it("puts the caller's xstyle on the Text wrapper, not the time (FR9)", () => {
+    render(
+      <Timestamp
+        value="2026-03-25T10:00:00Z"
+        format="date"
+        xstyle={callerStyles.wrapper}
+        data-testid="ts"
+      />,
+    );
+    const caller = atomicClassesOf({
+      className: stylex.props(callerStyles.wrapper).className ?? '',
+    } as Element);
+    expect(caller.size).toBeGreaterThan(0);
+    const wrapper = atomicClassesOf(targetOf());
+    const time = atomicClassesOf(screen.getByTestId('ts'));
+    for (const name of caller) {
+      expect(wrapper).toContain(name);
+      expect(time).not.toContain(name);
+    }
+  });
+
+  it("names a relative timestamp by the caller's aria-labelledby (FR9)", () => {
+    render(
+      <>
+        <span id="edited-label">Last edited</span>
+        <Timestamp
+          value={Date.now() / 1000 - 3600}
+          format="relative"
+          aria-labelledby="edited-label"
+          data-testid="ts"
+        />
+      </>,
+    );
+    expect(screen.getByTestId('ts')).toHaveAccessibleName('Last edited');
+  });
+
+  // The clock-dependent path and an absolute date.
+  it.each(['relative', 'date_long'] as const)(
+    'carries the exact ISO instant in datetime for %s (AR1)',
+    format => {
+      render(
+        <Timestamp
+          value="2026-03-25T10:00:00Z"
+          format={format}
+          data-testid="ts"
+        />,
+      );
+      expect(screen.getByTestId('ts')).toHaveAttribute(
+        'datetime',
+        '2026-03-25T10:00:00.000Z',
+      );
+    },
+  );
+
+  it('reads a seconds value and a milliseconds value as the same instant (AR1)', () => {
+    const {rerender} = render(
+      <Timestamp value={1774432800} format="date" data-testid="ts" />,
+    );
+    expect(screen.getByTestId('ts')).toHaveAttribute(
+      'datetime',
+      '2026-03-25T10:00:00.000Z',
+    );
+    rerender(
+      <Timestamp value={1774432800000} format="date" data-testid="ts" />,
+    );
+    expect(screen.getByTestId('ts')).toHaveAttribute(
+      'datetime',
+      '2026-03-25T10:00:00.000Z',
+    );
+  });
+});
+
+describe('Timestamp live refresh cadence (FR4, PR1)', () => {
+  const NOW = new Date('2026-03-25T12:00:00Z');
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  // Each case starts where the next visible change lands sooner than the
+  // tier's interval, so the change shows only when the interval elapses.
+  it.each([
+    {
+      tier: 'under a minute',
+      now: NOW,
+      ageSeconds: 15,
+      intervalMs: 1000,
+      before: '15 seconds ago',
+      after: '16 seconds ago',
+    },
+    {
+      tier: 'under an hour',
+      now: NOW,
+      ageSeconds: 10 * 60 + 45,
+      intervalMs: 30_000,
+      before: '10 minutes ago',
+      after: '11 minutes ago',
+    },
+    {
+      tier: 'under a day',
+      now: NOW,
+      ageSeconds: 3 * 3600 - 15,
+      intervalMs: 60_000,
+      before: '2 hours ago',
+      after: '3 hours ago',
+    },
+    {
+      tier: 'a day or more',
+      // Local times, so the next day starts at the next tick in any zone: 47
+      // hours and 55 minutes back, on the previous calendar day.
+      now: new Date(2026, 2, 25, 23, 55),
+      ageSeconds: 47 * 3600 + 55 * 60,
+      intervalMs: 300_000,
+      before: 'yesterday',
+      after: '2 days ago',
+    },
+  ])(
+    'refreshes $tier every $intervalMs ms',
+    ({now, ageSeconds, intervalMs, before, after}) => {
+      vi.setSystemTime(now);
+      render(
+        <Timestamp
+          value={Date.now() / 1000 - ageSeconds}
+          format="relative"
+          hasTooltip={false}
+          isLive
+          data-testid="ts"
+        />,
+      );
+      expect(screen.getByTestId('ts')).toHaveTextContent(before);
+      act(() => {
+        vi.advanceTimersByTime(intervalMs - 1);
+      });
+      expect(screen.getByTestId('ts')).toHaveTextContent(before);
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
+      expect(screen.getByTestId('ts')).toHaveTextContent(after);
+    },
+  );
+
+  it('releases its timer on unmount and when it stops being live', () => {
+    const value = NOW.getTime() / 1000 - 15;
+    const {rerender, unmount} = render(
+      <Timestamp value={value} format="relative" hasTooltip={false} isLive />,
+    );
+    expect(vi.getTimerCount()).toBe(1);
+    rerender(
+      <Timestamp
+        value={value}
+        format="relative"
+        hasTooltip={false}
+        isLive={false}
+      />,
+    );
+    expect(vi.getTimerCount()).toBe(0);
+    rerender(
+      <Timestamp value={value} format="relative" hasTooltip={false} isLive />,
+    );
+    expect(vi.getTimerCount()).toBe(1);
+    unmount();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('runs no timer for live absolute output', () => {
+    render(
+      <Timestamp
+        value={NOW.getTime() / 1000 - 15}
+        format="date_time"
+        hasTooltip={false}
+        isLive
+      />,
+    );
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

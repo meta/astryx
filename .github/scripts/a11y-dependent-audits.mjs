@@ -99,6 +99,7 @@ export function dependentAudits(specs, folders) {
 /** Every browser accessibility spec file in the tree, with its routing mode. */
 export function listAuditSpecs(root) {
   return execFileSync('git', ['ls-files', '--', 'packages'], {
+    maxBuffer: 1 << 28,
     cwd: root,
     encoding: 'utf8',
   })
@@ -429,6 +430,7 @@ function main() {
 
 if (
   process.argv[1] &&
+  fs.existsSync(process.argv[1]) &&
   fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
 )
   main();
