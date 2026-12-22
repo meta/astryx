@@ -13,15 +13,9 @@
  *   Layout), else its top and sides. Provides its bar view to TopNavMegaMenu, whose wide panel spans the bar.
  */
 import React from 'react';
-import {View} from 'react-native';
-import {logicalOffsetFromScrollEvent} from '../internal/horizontalScrollOffset';
+import {Animated, View} from 'react-native';
 import {OwnedScrollView} from '../internal/OwnedScrollView';
-import type {
-  HostInstance,
-  LayoutChangeEvent,
-  NativeScrollEvent,
-  NativeSyntheticEvent,
-} from 'react-native';
+import type {HostInstance, LayoutChangeEvent} from 'react-native';
 import type {RNBaseProps} from '../contract/base';
 import {baseTargetProps} from '../internal/base';
 import {useIsSafeAreaOwned} from '../Layout/internal/safeArea';
@@ -32,9 +26,10 @@ import {VisuallyHidden} from '../VisuallyHidden/VisuallyHidden';
 import {TopNavBarContext, type TopNavBarValue} from './internal/context';
 import {
   edgeFadeImage,
-  hiddenEdges,
-  type ScrollMetrics,
+  stripOverflow,
+  type StripExtent,
 } from './internal/edgeFade';
+import {useEdgeFades} from './internal/useEdgeFades';
 import {TOP_NAV_CONTRACT, type TopNavCoreProps} from './TopNav.contract';
 import {useTopNavStyles} from './TopNav.styles';
 import {useInspectable} from '../platform/inspect/InspectProvider';
@@ -91,21 +86,22 @@ export function TopNav({
       };
   // Start items that do not fit scroll sideways; a fade at each edge with items out of view shows there is more (a
   // touch screen has no hover arrows). The items stay elements in the scroll view, so a screen reader reaches them in
-  // order (VoiceOver and TalkBack scroll a scroll view to the item they move to; not measured here).
-  const [metrics, setMetrics] = React.useState<ScrollMetrics>({
+  // order (VoiceOver and TalkBack scroll a scroll view to the item they move to; not measured here). The widths are
+  // layout (state); the offset is not: each fade's opacity follows it natively (internal/useEdgeFades).
+  const [extent, setExtent] = React.useState<StripExtent>({
     viewport: 0,
     content: 0,
-    offset: 0,
   });
-  const setMetric = React.useCallback(
-    (key: keyof ScrollMetrics, value: number) => {
-      setMetrics(current =>
+  const setWidth = React.useCallback(
+    (key: keyof StripExtent, value: number) => {
+      setExtent(current =>
         current[key] === value ? current : {...current, [key]: value},
       );
     },
     [],
   );
-  const edges = hiddenEdges(metrics);
+  const overflow = stripOverflow(extent);
+  const fades = useEdgeFades(overflow, a.tokens.space.s8, a.isRTL);
   const surface = s.fadeSurface.backgroundColor;
   const startFade =
     surface !== undefined
@@ -113,6 +109,15 @@ export function TopNav({
       : undefined;
   const endFade =
     surface !== undefined ? edgeFadeImage(surface, 'end', a.isRTL) : undefined;
+  // One style object per fade across renders (the bound opacity stays put when the bar re-renders).
+  const startFadeStyle = React.useMemo(
+    () => [s.fade.box, s.fade.start, {backgroundImage: startFade}, fades.start],
+    [s.fade.box, s.fade.start, startFade, fades.start],
+  );
+  const endFadeStyle = React.useMemo(
+    () => [s.fade.box, s.fade.end, {backgroundImage: endFade}, fades.end],
+    [s.fade.box, s.fade.end, endFade, fades.end],
+  );
   const baseProps = baseTargetProps(base);
   const testID = (part: string) =>
     base.id !== undefined ? {testID: `${base.id}-${part}`} : null;
@@ -157,42 +162,32 @@ export function TopNav({
             {hasStart ? (
               <View style={s.start.scroll} {...testID('start-frame')}>
                 <OwnedScrollView
+                  ref={fades.ref}
                   horizontal
                   showsHorizontalScrollIndicator={false}
                   style={s.start.fill}
                   contentContainerStyle={s.start.content}
-                  scrollEventThrottle={16}
+                  scrollEventThrottle={fades.scrollEventThrottle}
                   onLayout={(event: LayoutChangeEvent) =>
-                    setMetric('viewport', event.nativeEvent.layout.width)
+                    setWidth('viewport', event.nativeEvent.layout.width)
                   }
-                  onContentSizeChange={width => setMetric('content', width)}
-                  // From the start edge (internal/horizontalScrollOffset), so the fades sit at the edges with hidden items.
-                  onScroll={(event: NativeSyntheticEvent<NativeScrollEvent>) =>
-                    setMetric(
-                      'offset',
-                      logicalOffsetFromScrollEvent(event.nativeEvent, a.isRTL),
-                    )
-                  }
+                  onContentSizeChange={width => setWidth('content', width)}
                   {...testID('start')}>
                   {start}
                 </OwnedScrollView>
-                {edges.start && startFade ? (
-                  <View
+                {overflow > 0 && startFade ? (
+                  <Animated.View
                     pointerEvents="none"
                     {...HIDDEN}
-                    style={[
-                      s.fade.box,
-                      s.fade.start,
-                      {backgroundImage: startFade},
-                    ]}
+                    style={startFadeStyle}
                     {...testID('fade-start')}
                   />
                 ) : null}
-                {edges.end && endFade ? (
-                  <View
+                {overflow > 0 && endFade ? (
+                  <Animated.View
                     pointerEvents="none"
                     {...HIDDEN}
-                    style={[s.fade.box, s.fade.end, {backgroundImage: endFade}]}
+                    style={endFadeStyle}
                     {...testID('fade-end')}
                   />
                 ) : null}

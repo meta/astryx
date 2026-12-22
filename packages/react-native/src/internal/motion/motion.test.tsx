@@ -6,7 +6,7 @@
  * The type rules (no read, no listener, no layout slot, no write to a derived value) are in motion.typecheck.ts.
  */
 import React from 'react';
-import {Animated, ScrollView, View} from 'react-native';
+import {Animated, Platform, ScrollView, View} from 'react-native';
 import {act, create} from 'react-test-renderer';
 import type {ReactTestRenderer} from 'react-test-renderer';
 import {ASTRYX_SPRINGS, springConfig} from '../../theme/springs';
@@ -412,6 +412,47 @@ describe('native read flush', () => {
     flush.mockRestore();
     release(root);
   });
+
+  it.each(['android', 'ios'] as const)(
+    '%s: a scroll source sends its queued mapping right after it attaches (Android only), and nothing when nothing attached',
+    platform => {
+      const os = jest.replaceProperty(Platform, 'OS', platform);
+      const flush = jest
+        .spyOn(nativeAnimatedFlush, 'flushNativeAnimatedOps')
+        .mockImplementation(() => undefined);
+      const scrolls: Array<ReturnType<typeof useMotionScroll>> = [];
+      function Source() {
+        const y = useMotionValue(0);
+        scrolls.push(useMotionScroll({y}));
+        return null;
+      }
+      let tree!: ReactTestRenderer;
+      act(() => {
+        tree = create(<Source />);
+      });
+      const scroll = scrolls.at(-1)!;
+      const order: string[] = [];
+      attachSpy.mockImplementation(() => {
+        order.push('attach');
+        return {detach: jest.fn()};
+      });
+      flush.mockImplementation(() => {
+        order.push('flush');
+      });
+      const detach = scroll.ref({getNativeScrollRef: () => hostView(31)});
+      expect(order).toEqual(
+        platform === 'android' ? ['attach', 'flush'] : ['attach'],
+      );
+      detach();
+      // No host: nothing attached, nothing to send.
+      order.length = 0;
+      scroll.ref({notAHost: true})();
+      expect(order).toEqual([]);
+      act(() => tree.unmount());
+      flush.mockRestore();
+      os.restore();
+    },
+  );
 
   it('nothing else in the module flushes: animations start and stop at their own boundary', () => {
     const flush = jest

@@ -13,6 +13,7 @@ import {
   scrollHostOf,
 } from '../../../platform/src/nativeEvent';
 import type {NativeEventMapping} from '../../../platform/src/nativeEvent';
+import {isAndroid} from '../../platform/constants';
 import {flushNativeAnimatedOps} from '../../platform/internal/nativeAnimatedFlush';
 import {
   animatedValueOf,
@@ -141,7 +142,9 @@ export interface MotionScrollSource {
  * natively. A replaced scroll view (re-keyed, remounted) is followed: the old mapping is detached, the new one attached.
  * It makes its own mapping: for a scroll view that already feeds a chrome scroll source (`useChromeScroll`), derive from
  * that source's value with `motionFromAnimated(chrome.scrollY)` instead, so one scroll view never carries two native
- * scroll mappings.
+ * scroll mappings. On Android without the C++ animated backend the mapping is a queued native operation, sent only at
+ * the next animation boundary, so an attach is followed by one (flushNativeAnimatedOps): the first scroll already moves
+ * the values. Elsewhere React Native sends it at once.
  */
 export function useMotionScroll(
   offset: MotionScrollOffset,
@@ -157,6 +160,9 @@ export function useMotionScroll(
         axes.y = y;
       }
       const attachment = node === null ? null : attachMotionScroll(node, axes);
+      if (attachment !== null && isAndroid()) {
+        flushNativeAnimatedOps();
+      }
       return () => attachment?.detach();
     },
     [x, y],
