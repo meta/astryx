@@ -140,6 +140,40 @@ describe('decideBlocking (spec:AST-030 FR12)', () => {
       expect(decide(7, {main}).own).toHaveLength(1);
   });
 
+  it('reports a shot captured as an image main accepted after the branch point and then replaced, but blocks one the branch already moved past', () => {
+    // main accepted image 7 after the branch point, then replaced it with 9.
+    // A branch that has not merged main still renders 7.
+    const decide = (image, {base = manifestOf(shot('core-a--x__l', 1))} = {}) =>
+      decideBlocking({
+        verdict: verdictOf('core-a--x__l'),
+        manifest: manifestOf(shot('core-a--x__l', image)),
+        updatedBaselines: new Set(),
+        mainReport: {verdict: {changes: []}, manifest: manifestOf()},
+        mainBaseline: manifestOf(shot('core-a--x__l', 9)),
+        baseBaseline: base,
+        mainHistory: [manifestOf(shot('core-a--x__l', 7))],
+      });
+    expect(decide(7).blocks).toBe(false);
+    expect(decide(7).mainBaselined.map(entry => entry.key)).toEqual([
+      'core-a--x__l',
+    ]);
+    // An image main never accepted is the pull request's own.
+    expect(decide(8).own.map(entry => entry.key)).toEqual(['core-a--x__l']);
+    // A branch that already holds main's newest image and renders the middle
+    // one has regressed: main's history after its branch point has no 7.
+    const regressed = decideBlocking({
+      verdict: verdictOf('core-a--x__l'),
+      manifest: manifestOf(shot('core-a--x__l', 7)),
+      updatedBaselines: new Set(),
+      mainReport: {verdict: {changes: []}, manifest: manifestOf()},
+      mainBaseline: manifestOf(shot('core-a--x__l', 9)),
+      baseBaseline: manifestOf(shot('core-a--x__l', 9)),
+      mainHistory: [],
+    });
+    expect(regressed.blocks).toBe(true);
+    expect(regressed.own.map(entry => entry.key)).toEqual(['core-a--x__l']);
+  });
+
   it("counts a shot main did not change as the pull request's own, and, without a report, every shot main did not re-baseline after the branch point", () => {
     const mainReport = {
       verdict: verdictOf('core-b--x__l'),

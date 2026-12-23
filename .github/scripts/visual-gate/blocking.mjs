@@ -104,6 +104,15 @@ export function main(argv = process.argv.slice(2), env = process.env) {
   const headBaseline = readJson(arg('head-baseline'));
   const manifest = readJson(arg('manifest'));
   const mainBaseline = readJson(arg('main-baseline'));
+  const historyDir = arg('main-history');
+  const mainHistory =
+    historyDir && fs.existsSync(historyDir)
+      ? fs
+          .readdirSync(historyDir)
+          .filter(name => name.endsWith('.json'))
+          .map(name => readJson(path.join(historyDir, name)))
+          .filter(Boolean)
+      : [];
   const decision = decideBlocking({
     verdict,
     manifest,
@@ -111,6 +120,7 @@ export function main(argv = process.argv.slice(2), env = process.env) {
     mainReport,
     mainBaseline,
     baseBaseline,
+    mainHistory,
   });
   const failures = readFailures({
     captureOutcome,

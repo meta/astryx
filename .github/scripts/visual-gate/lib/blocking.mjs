@@ -87,7 +87,8 @@ export function baselineUpdates(baseManifest, headManifest) {
  *   so the change is already on `main`;
  * - `mainBaselined`: the pull request leaves the shot's baseline alone, `main`
  *   updated that baseline after the branch point, and the captured image equals
- *   `main`'s new image, so a main merge picks it up;
+ *   an image `main` accepted for it after the branch point (its current one, or
+ *   one a later update replaced), so the change is `main`'s;
   * - `own`: every other changed shot, the pull request's own change, which fails
  *   unless the run reports only (`readFailures`, `blocksWith`).
  * The check compares against the baseline the pull request ships, so a shot whose
@@ -105,6 +106,8 @@ export function baselineUpdates(baseManifest, headManifest) {
  * @param {{verdict: any, manifest: any} | null} options.mainReport
  * @param {any} [options.mainBaseline] `main`'s current baseline manifest
  * @param {any} [options.baseBaseline] the merge base's baseline manifest
+ * @param {any[]} [options.mainHistory] the baseline manifests of `main`'s
+ *   commits after the branch point that changed it
  */
 export function decideBlocking({
   verdict,
@@ -113,9 +116,15 @@ export function decideBlocking({
   mainReport,
   mainBaseline = null,
   baseBaseline = null,
+  mainHistory = [],
 }) {
   const drifted = mainReport ? changedImages(mainReport) : new Map();
-  const mainShots = mainBaseline?.shots ?? {};
+  const acceptedOnMain = key =>
+    new Set(
+      [mainBaseline, ...mainHistory]
+        .map(baseline => baseline?.shots?.[key]?.sha256)
+        .filter(Boolean),
+    );
   // Without the merge base's baseline, no change counts as main's re-baseline.
   const branchShots = baseBaseline?.shots ?? null;
   const own = [];
@@ -143,7 +152,7 @@ export function decideBlocking({
       image &&
       branchShots &&
       !updatedBaselines.has(key) &&
-      mainShots[key]?.sha256 === image &&
+      acceptedOnMain(key).has(image) &&
       branchShots[key]?.sha256 !== image
     )
       mainBaselined.push(entry);
