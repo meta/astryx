@@ -121,6 +121,14 @@ const CONTAINERS: Container[] = [
     sample: box => ({x: box.x + box.width * 0.4, y: box.y + 2}),
   },
   {
+    name: 'Thumbnail',
+    id: 'thumbnail',
+    // The image container; the Remove button inside it presses on its own.
+    selector: '[data-astryx-pressable]',
+    nested: /^Remove/,
+    sample: box => ({x: box.x + box.width * 0.3, y: box.y + box.height * 0.75}),
+  },
+  {
     name: 'SideNavItem row',
     id: 'side-nav-item',
     selector: '.astryx-side-nav-item',

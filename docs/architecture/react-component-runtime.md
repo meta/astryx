@@ -312,7 +312,13 @@ those contracts, and one user-facing rule that no component owns: how a
   component reports a change through an internal, non-exported function that
   takes the `useAnimatedLayout` handle, so the handle stays member-free, and
   each moving element is one the page already renders, except a swap's one
-  transient copy of the old content (`spec:AST-105` FR8). Two Core components hold their own handle
+  transient copy of the old content (`spec:AST-105` FR8).
+  `motion/scrollOffsets.ts` reads a subtree's scroll offsets and restores
+  them. The transient copy and AppShell's hidden regions both use it to keep
+  scroll across a change that drops it (a clone that carries none;
+  `display: none` under Activity). It stays apart from `transientCopy`
+  because this invariant confines the copy mechanism itself to the swap and
+  the layer's exit copy. Two Core components hold their own handle
   for their own change: AppShell's content area and the SideNav rail, during a
   side nav collapse or expand (`component:AppShell` FR17, `component:SideNav`
   FR6), each making its copy through the swap. A resize controller also holds
@@ -368,7 +374,7 @@ those contracts, and one user-facing rule that no component owns: how a
   (`spec:AST-094` FR4, `spec:AST-108` FR3), a closed-form curve played with
   retargets, a companion on its clock and a chosen start (`spec:AST-094` FR5,
   FR6), and the Reduce Motion substitution for a move, an entrance or an exit
-  (`design:reduced-motion` DR1–DR3); the touch hit-area expansion; and List's
+  (`design:reduced-motion` DR1–DR3); the touch hit area's press-time check; and List's
   reorder session, for a collection that adapts the reorderable object to its
   own values or whose rows are not `ListItem`s (`createReorderable` has
   no plain-element `attach`; `spec:AST-103` FR4b owns that form). One chosen

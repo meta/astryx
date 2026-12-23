@@ -144,8 +144,9 @@ Consumer migration instructions belong in consumer docs and release notes.
 ### Performance and resources
 
 - **PR1 — CSS-only motion.** The pulse is a CSS animation; StatusDot registers
-  no listener, observer, or timer of its own beyond the shared hit-area watch
-  AR2 requires for a standalone dot with a tooltip.
+  no listener, observer, or timer of its own. The touch band AR2 requires for
+  a standalone dot with a tooltip is CSS, and reads layout only at a tap on it,
+  by a finger, a pen or a mouse while the band exists.
 
 ## Accessibility contract
 
@@ -156,11 +157,11 @@ Consumer migration instructions belong in consumer docs and release notes.
 - **AR2 — Tab stop.** A dot without a tooltip is a static image and adds no
   tab stop of its own. A standalone dot with a tooltip is one tab stop whose
   focus shows the tooltip (FR5), and a dot inside an interactive element never
-  adds a tab stop. Under a coarse pointer, a standalone dot with a tooltip reaches 44 px
-  through an invisible hit area from the shared hit-area watch where its
-  neighbors leave room: the hit area never overlaps a neighbor's target and is
-  clamped to half the gap between close neighbors (`spec:AST-094` FR42);
-  implementation gap: a standalone dot has no such hit area. A caller `tabIndex`
+  adds a tab stop. Under a coarse pointer, a standalone dot with a tooltip grows
+  toward 44 px up and down through an invisible band. It sits in running text,
+  so the band grows no room sideways, and a tap on another target's visible
+  box stays that target's (`spec:AST-094` FR42). AR2 gap: a standalone dot
+  with a tooltip has no band. A caller `tabIndex`
   passes through (FR6).
 - **AR3 — Decorative icon.** The icon wrapper is `aria-hidden`, so the label
   alone names the status.

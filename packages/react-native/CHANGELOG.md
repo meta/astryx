@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **On iOS, a fast drag across the `Switch` thumb toggles it every time.** UIKit can begin a fast pan only after the
+  finger has lifted; `DragSnapView` then counted no travel for the drag and the thumb settled back, so about one fast
+  drag in seven did not toggle. The view now keeps the touch-down point past the lift, so such a drag lands where it was
+  thrown, as when the pan begins first. Android is unaffected. No app change is needed.
 - **On iOS, the native presentation of DateInput, TimeInput, DateTimeInput and DateRangeInput opens from the Astryx
   field.** The field looks like the other inputs (the bordered box with the glyph and the formatted value, one press
   target, no text input and no keyboard) and opens a real UIDatePicker in the native sheet with Cancel and Done: the
