@@ -24,6 +24,7 @@ deciding_specs:
     component:Timestamp/DEC-1,
     component:BottomSheet/DEC-5,
     component:List/DEC-8,
+    module:SelectableCard/labelField/DEC-1,
   ]
 ---
 
@@ -375,6 +376,12 @@ passes (INV6).
   engineering owner accepts its cost over the allowance, so the shared handle
   carries no List code (`component:List` DEC-8).
 
+  Named entry: TextInput's support for a SelectableCard `labelField` (the host
+  read and a one-line field's trim at each size) costs under 0.4 KB gzip on a
+  page that renders TextInput without a `labelField`. It is an unused optional
+  feature, and an engineering owner accepts its cost over the allowance
+  (`module:SelectableCard/labelField` DEC-1).
+
 - **INV11 — Core defers no load outside INV1's list.** Outside INV1's list, a Core
   module reaches every module it uses through a static import. Core has no
   `import()`, `React.lazy`, or shared module-loader call outside that list.
@@ -635,6 +642,9 @@ names it.
 
 Amended: `component:List` DEC-8 accepts List's row tracker over this
 allowance. INV10 names it.
+
+Amended: `module:SelectableCard/labelField` DEC-1 accepts TextInput's support
+for a SelectableCard `labelField` over this allowance. INV10 names it.
 
 ### DEC-6 — Core loads statically; only listed tooltips and layers that are not immediately visible load on demand
 
