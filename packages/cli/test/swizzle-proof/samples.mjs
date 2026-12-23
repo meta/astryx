@@ -10,7 +10,6 @@
  */
 
 const noop = () => {};
-const ref = () => ({current: null});
 
 /** A small icon for targets whose required `icon` takes any node. */
 const dotIcon = React =>
@@ -86,88 +85,23 @@ function chartsSample(React, mod, Pkg, slot) {
   });
 }
 
-function labChart(React, mod, Pkg, props, child) {
-  const h = React.createElement;
-  const Chart = mod.Chart ?? Pkg.Chart;
-  return h('div', {style: {width: 480, height: 320}}, h(Chart, props, child));
-}
-
-const monthly = {
-  data: [
-    {month: 'Jan', v: 1, upper: 30, lower: 10},
-    {month: 'Feb', v: 3, upper: 40, lower: 20},
-    {month: 'Mar', v: 2, upper: 50, lower: 30},
-  ],
-  xKey: 'month',
-  yKeys: ['v', 'upper', 'lower'],
-};
-const xy = {
-  data: [
-    {x: 0, y: 1},
-    {x: 1, y: 2},
-    {x: 2, y: 3},
-  ],
-  xKey: 'x',
-  yKeys: ['y'],
-};
-const ohlc = {
-  data: [
-    {day: '1', open: 1, close: 2, high: 3, low: 0.5},
-    {day: '2', open: 2, close: 1.5, high: 2.5, low: 1},
-    {day: '3', open: 1.5, close: 3, high: 3.5, low: 1.2},
-  ],
-  xKey: 'day',
-  yKeys: ['high', 'low'],
-};
-const xyz = {
-  data: [
-    {x: 0, y: 1, z: 0},
-    {x: 2, y: 2, z: 2},
-    {x: 1, y: 3, z: 1},
-  ],
-  xKey: 'x',
-  yKey: 'y',
-  zKey: 'z',
-};
-
-function threeD(React, mod, Pkg, child) {
-  const h = React.createElement;
-  const ThreeDChart = mod.ThreeDChart ?? Pkg.ThreeDChart;
-  return h(
-    'div',
-    {style: {width: 600, height: 400}},
-    h(ThreeDChart, xyz, child),
-  );
-}
-
-function navigation(React, Stack, Screen) {
-  const h = React.createElement;
-  return h(Stack, {
-    label: 'Settings',
-    root: h(
-      Screen,
-      {title: 'Settings'},
-      h('button', {type: 'button'}, 'General'),
-    ),
-    path: [],
-    onPathChange: noop,
-    getKey: entry => entry,
-    renderScreen: entry => h(Screen, {title: entry}, entry),
+// A mark factory's copy draws one Chart from the package, with the mark's
+// series and any package marks it needs beside it.
+function markSample(React, Pkg, series, props) {
+  const data = [
+    {month: 'Jan', day: 'Mon', revenue: 3, lo: 2, hi: 4, open: 3, close: 4},
+    {month: 'Feb', day: 'Tue', revenue: 5, lo: 4, hi: 6, open: 4, close: 3},
+    {month: 'Mar', day: 'Wed', revenue: 4, lo: 3, hi: 5, open: 3, close: 5},
+  ];
+  return React.createElement(Pkg.Chart, {
+    data,
+    xKey: 'month',
+    series,
+    title: 'Revenue',
+    ...props,
   });
 }
 
-/** A media part inside a player from the same copy, so it reads that player. */
-function mediaPart(React, mod, Pkg, part) {
-  const h = React.createElement;
-  const MediaPlayer = mod.MediaPlayer ?? Pkg.MediaPlayer;
-  const MediaPlayerElement = mod.MediaPlayerElement ?? Pkg.MediaPlayerElement;
-  return h(
-    MediaPlayer,
-    {label: 'Clip'},
-    h(MediaPlayerElement, {kind: 'video', src: '/clip.mp4'}),
-    part,
-  );
-}
 export const samples = {
   core__AlertDialog: ({C, React}) =>
     React.createElement(C, {
@@ -195,6 +129,12 @@ export const samples = {
       },
     });
   },
+  core__CommentPin: ({C, React}) =>
+    React.createElement(C, {
+      label: 'Open annotation from Ada',
+      participants: [{id: 'ada', name: 'Ada Lovelace'}],
+      onClick: noop,
+    }),
   core__Heading: ({C, React}) =>
     React.createElement(C, {level: 2}, 'Section title'),
   core__Kbd: ({C, React}) => React.createElement(C, {keys: 'mod+k'}),
@@ -204,198 +144,7 @@ export const samples = {
       isSelected: false,
       onChange: noop,
     }),
-  core__Toast: ({C, React}) =>
-    React.createElement(C, {body: 'Changes saved', onDismiss: noop}),
-  core__Toolbar: ({C, React, Core}) =>
-    React.createElement(C, {
-      label: 'Table actions',
-      size: 'sm',
-      startContent: React.createElement(
-        Core.TabList,
-        {value: 'overview', onChange: noop},
-        React.createElement(Core.Tab, {label: 'Overview', value: 'overview'}),
-        React.createElement(Core.Tab, {label: 'Details', value: 'details'}),
-      ),
-      endContent: React.createElement(Core.Button, {label: 'Export'}),
-    }),
-  charts__Chart: ({React, mod, Pkg}) => chartsSample(React, mod, Pkg, {}),
-  charts__ChartAxis: ({C, React, mod, Pkg}) =>
-    chartsSample(React, mod, Pkg, {
-      axes: React.createElement(
-        React.Fragment,
-        null,
-        React.createElement(C, {position: 'bottom'}),
-        React.createElement(C, {position: 'left'}),
-      ),
-    }),
-  charts__ChartGrid: ({C, React, mod, Pkg}) =>
-    chartsSample(React, mod, Pkg, {
-      grid: React.createElement(C, {horizontal: true}),
-    }),
-  charts__ChartLegend: ({C, React, mod, Pkg}) =>
-    chartsSample(React, mod, Pkg, {legend: React.createElement(C)}),
-  charts__ChartTooltip: ({C, React, mod, Pkg}) =>
-    chartsSample(React, mod, Pkg, {tooltip: React.createElement(C)}),
-  lab__ChartArea: ({C, React, mod, Pkg}) =>
-    labChart(
-      React,
-      mod,
-      Pkg,
-      monthly,
-      React.createElement(C, {
-        yUpper: 'upper',
-        yLower: 'lower',
-        color: '#0064E0',
-      }),
-    ),
-  lab__ChartBar: ({C, React, mod, Pkg}) =>
-    labChart(React, mod, Pkg, monthly, React.createElement(C, {dataKey: 'v'})),
-  lab__ChartLine: ({C, React, mod, Pkg}) =>
-    labChart(React, mod, Pkg, monthly, React.createElement(C, {dataKey: 'v'})),
-  lab__ChartDot: ({C, React, mod, Pkg}) =>
-    labChart(React, mod, Pkg, xy, React.createElement(C, {dataKey: 'y'})),
-  lab__ChartDotGL: ({C, React, mod, Pkg}) =>
-    labChart(
-      React,
-      mod,
-      Pkg,
-      xy,
-      React.createElement(C, {dataKey: 'y', color: '#0064E0'}),
-    ),
-  lab__ChartDotGLInteractive: ({C, React, mod, Pkg}) =>
-    labChart(
-      React,
-      mod,
-      Pkg,
-      xy,
-      React.createElement(C, {dataKey: 'y', color: '#0064E0'}),
-    ),
-  lab__ChartCandlestick: ({C, React, mod, Pkg}) =>
-    labChart(
-      React,
-      mod,
-      Pkg,
-      ohlc,
-      React.createElement(C, {
-        high: 'high',
-        low: 'low',
-        open: 'open',
-        close: 'close',
-      }),
-    ),
-  lab__ChartHeatmapGL: ({C, React, mod, Pkg}) =>
-    labChart(
-      React,
-      mod,
-      Pkg,
-      {
-        data: [
-          {month: 'Jan', row: 'A', value: 1},
-          {month: 'Jan', row: 'B', value: 2},
-          {month: 'Feb', row: 'A', value: 3},
-          {month: 'Feb', row: 'B', value: 4},
-        ],
-        xKey: 'month',
-        yKeys: ['value'],
-      },
-      React.createElement(C, {
-        xKey: 'month',
-        yKey: 'row',
-        valueKey: 'value',
-        colorRange: ['#000000', '#ffffff'],
-      }),
-    ),
-  lab__ChartStreamGL: ({C, React, mod, Pkg}) =>
-    labChart(
-      React,
-      mod,
-      Pkg,
-      {data: [], xKey: 't', yKeys: ['v'], xDomain: [0, 10], yDomain: [0, 1]},
-      React.createElement(C, {color: '#0064E0'}),
-    ),
-  lab__WeightedSVGIcon: ({C, React}) =>
-    React.createElement(C, {
-      icon: {
-        name: 'swizzle-proof-dot',
-        layers: [
-          {
-            from: 300,
-            to: 700,
-            paths: [{d: 'M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16z'}],
-          },
-        ],
-      },
-      'aria-label': 'Dot',
-    }),
-  lab__ChatVirtualizer: ({C, React}) =>
-    // A fixed-height frame, so the browser step windows real rows.
-    React.createElement(
-      'div',
-      {style: {height: 320, display: 'flex', flexDirection: 'column'}},
-      React.createElement(C, {
-        data: [
-          {id: 'a', text: 'First message'},
-          {id: 'b', text: 'Second message'},
-          {id: 'c', text: 'Third message'},
-        ],
-        getRowKey: item => item.id,
-        renderItem: ({item}) => React.createElement('p', null, item.text),
-      }),
-    ),
-  lab__ChatReactionBar: ({C, React}) =>
-    React.createElement(C, {
-      reactions: [
-        {emoji: '👍', count: 2, label: 'Thumbs up'},
-        {emoji: '🎉', count: 1, isSelected: true, label: 'Party'},
-      ],
-      onReactionClick: noop,
-      onAddReaction: noop,
-    }),
-  lab__CodeEditor: ({C, React}) =>
-    React.createElement(C, {
-      value: 'const answer = 42;',
-      onChange: noop,
-      language: 'typescript',
-      label: 'Edit snippet',
-    }),
-  lab__CommentComposer: ({C, React}) =>
-    React.createElement(C, {value: '', onChange: noop, onSubmit: noop}),
-  lab__CommentPin: ({C, React}) =>
-    React.createElement(C, {
-      label: 'Open annotation from Ada',
-      participants: [{id: 'ada', name: 'Ada Lovelace'}],
-      onClick: noop,
-    }),
-  lab__CommentThread: ({C, React}) =>
-    React.createElement(
-      'div',
-      {style: {width: 320}},
-      React.createElement(C, {
-        comment: {
-          id: 'margin',
-          author: {id: 'maya', name: 'Maya Chen'},
-          body: 'Should this say three days?',
-          createdAt: '2026-09-30T19:00:00Z',
-        },
-        currentUser: {id: 'avery', name: 'Avery Kim'},
-        onSubmit: noop,
-      }),
-    ),
-  lab__DiffViewer: ({C, React, mod, Pkg}) => {
-    const parse = mod.parseUnifiedDiff ?? Pkg.parseUnifiedDiff;
-    const patch = [
-      'diff --git a/a.ts b/a.ts',
-      '--- a/a.ts',
-      '+++ b/a.ts',
-      '@@ -1,2 +1,2 @@',
-      ' const a = 1;',
-      '-const b = 2;',
-      '+const b = 3;',
-      '',
-    ].join('\n');
-    return React.createElement(C, {file: parse(patch)[0]});
-  },
-  lab__ListInput: ({C, React, Core}) =>
+  core__ListInput: ({C, React, Core}) =>
     React.createElement(C, {
       label: 'Tags',
       value: [{id: '1', label: 'Alpha'}],
@@ -416,83 +165,30 @@ export const samples = {
         },
       ],
     }),
-  lab__LogStream: ({C, React}) =>
-    React.createElement(C, {
-      entries: [
-        {
-          id: 'a',
-          timestamp: '14:02:11.482',
-          level: 'info',
-          source: 'api-gateway',
-          message: 'request accepted',
-        },
-        {
-          id: 'b',
-          timestamp: '14:02:12.001',
-          level: 'warn',
-          source: 'api-gateway',
-          message: 'retrying upstream call',
-        },
-      ],
-    }),
-  lab__SankeyChart: ({C, React, mod, Pkg}) =>
-    React.createElement(
-      'div',
-      {style: {width: 480, height: 320}},
-      React.createElement(
-        C,
-        {
-          nodes: [
-            {id: 'a', label: 'A', value: 10},
-            {id: 'b', label: 'B', value: 10},
-            {id: 'c', label: 'C', value: 10},
-          ],
-          links: [
-            {source: 'a', target: 'b', value: 5},
-            {source: 'b', target: 'c', value: 5},
-          ],
-        },
-        React.createElement(mod.SankeyNode ?? Pkg.SankeyNode),
-      ),
-    ),
-  lab__Schedule: ({C, React, mod, Pkg}) => {
-    const view = (
-      mod.createScheduleMonthlyView ?? Pkg.createScheduleMonthlyView
-    )();
-    return React.createElement(C, {
-      view,
-      events: [],
-      date: Date.UTC(2026, 9, 30),
-      focusDate: Date.UTC(2026, 9, 30),
-      timezoneID: 'UTC',
-    });
+  core__SelectableCardGroup: ({C, React, mod, Pkg}) => {
+    const Card = mod.SelectableCard ?? Pkg.SelectableCard;
+    return React.createElement(
+      C,
+      {label: 'Plan', value: 'pro', onChange: noop},
+      React.createElement(Card, {value: 'basic', label: 'Basic'}),
+      React.createElement(Card, {value: 'pro', label: 'Pro'}),
+    );
   },
-  lab__ThreeDBar: ({C, React, mod, Pkg}) =>
-    threeD(React, mod, Pkg, React.createElement(C, {color: '#00aa00'})),
-  lab__ThreeDScatter: ({C, React, mod, Pkg}) =>
-    threeD(React, mod, Pkg, React.createElement(C, {color: '#00aa00'})),
-  lab__ThreeDScatterGL: ({C, React, mod, Pkg}) =>
-    threeD(React, mod, Pkg, React.createElement(C, {color: '#00aa00'})),
-  lab__ThreeDSurface: ({C, React, mod, Pkg}) =>
-    threeD(React, mod, Pkg, React.createElement(C, {color: '#00aa00'})),
-  lab__ThreeDChart: ({C, React, mod, Pkg}) =>
-    React.createElement(
-      'div',
-      {style: {width: 600, height: 400}},
-      React.createElement(
-        C,
-        xyz,
-        React.createElement(mod.ThreeDBar ?? Pkg.ThreeDBar, {color: '#00aa00'}),
-      ),
-    ),
-  lab__Tour: ({C, React}) =>
+  core__Toast: ({C, React}) =>
+    React.createElement(C, {body: 'Changes saved', onDismiss: noop}),
+  core__Toolbar: ({C, React, Core}) =>
     React.createElement(C, {
-      steps: [{id: 'first', title: 'First', body: 'First body'}],
-      activeId: 'first',
-      onActiveIdChange: noop,
-      onEnd: noop,
+      label: 'Table actions',
+      size: 'sm',
+      startContent: React.createElement(
+        Core.TabList,
+        {value: 'overview', onChange: noop},
+        React.createElement(Core.Tab, {label: 'Overview', value: 'overview'}),
+        React.createElement(Core.Tab, {label: 'Details', value: 'details'}),
+      ),
+      endContent: React.createElement(Core.Button, {label: 'Export'}),
     }),
-  lab__TransferList: ({C, React}) =>
+  core__TransferList: ({C, React}) =>
     React.createElement(C, {
       label: 'Columns',
       options: [
@@ -503,34 +199,82 @@ export const samples = {
       value: ['name'],
       onChange: noop,
     }),
-  lab__NavigationStack: ({C, React, mod, Pkg}) =>
-    navigation(React, C, mod.NavigationScreen ?? Pkg.NavigationScreen),
-  lab__NavigationScreen: ({C, React, mod, Pkg}) =>
-    navigation(React, mod.NavigationStack ?? Pkg.NavigationStack, C),
-  lab__PageControl: ({C, React}) =>
-    React.createElement(C, {
-      totalPages: 3,
-      page: 0,
-      onChange: noop,
-      label: 'Pages',
+  charts__Chart: ({React, mod, Pkg}) => chartsSample(React, mod, Pkg, {}),
+  charts__ChartAxis: ({C, React, mod, Pkg}) =>
+    chartsSample(React, mod, Pkg, {
+      axes: React.createElement(
+        React.Fragment,
+        null,
+        React.createElement(C, {position: 'bottom'}),
+        React.createElement(C, {position: 'left'}),
+      ),
     }),
-  lab__TabBarItem: ({C, React, mod, Pkg}) => {
-    const TabBar = mod.TabBar ?? Pkg.TabBar;
-    return React.createElement(
-      TabBar,
-      {value: 'home', onChange: noop, label: 'Sections'},
-      React.createElement(C, {
-        value: 'home',
-        label: 'Home',
-        icon: dotIcon(React),
+  charts__ChartGrid: ({C, React, mod, Pkg}) =>
+    chartsSample(React, mod, Pkg, {
+      grid: React.createElement(C, {horizontal: true}),
+    }),
+  charts__ChartLegend: ({C, React, mod, Pkg}) =>
+    chartsSample(React, mod, Pkg, {legend: React.createElement(C)}),
+  charts__ChartTooltip: ({C, React, mod, Pkg}) =>
+    chartsSample(React, mod, Pkg, {tooltip: React.createElement(C)}),
+  charts__bar: ({C, React, Pkg}) =>
+    markSample(React, Pkg, [C('revenue', {label: 'Revenue'})]),
+  charts__line: ({C, React, Pkg}) =>
+    markSample(React, Pkg, [C('revenue', {label: 'Revenue'})]),
+  charts__dot: ({C, React, Pkg}) =>
+    markSample(React, Pkg, [C('revenue', {label: 'Revenue'})]),
+  charts__area: ({C, React, Pkg}) =>
+    markSample(React, Pkg, [C('revenue', {label: 'Revenue'})]),
+  charts__band: ({C, React, Pkg}) =>
+    markSample(React, Pkg, [
+      C({upper: 'hi', lower: 'lo'}),
+      Pkg.line('revenue', {label: 'Revenue'}),
+    ]),
+  charts__candlestick: ({C, React, Pkg}) =>
+    markSample(React, Pkg, [
+      C({open: 'open', high: 'hi', low: 'lo', close: 'close'}),
+    ]),
+  charts__errorBar: ({C, React, Pkg}) =>
+    markSample(React, Pkg, [
+      Pkg.bar('revenue', {label: 'Revenue'}),
+      C({high: 'hi', low: 'lo'}),
+    ]),
+  charts__referenceLine: ({C, React, Pkg}) =>
+    markSample(React, Pkg, [
+      Pkg.line('revenue', {label: 'Revenue'}),
+      C({y: 4, label: 'Target'}),
+    ]),
+  charts__trendLine: ({C, React, Pkg}) =>
+    markSample(React, Pkg, [
+      Pkg.bar('revenue', {label: 'Revenue'}),
+      C('revenue', {label: 'Trend'}),
+    ]),
+  charts__dotGL: ({C, React, Pkg}) =>
+    markSample(React, Pkg, [C('revenue', {color: '#2563eb'})]),
+  charts__dotGLInteractive: ({C, React, Pkg}) =>
+    markSample(React, Pkg, [C('revenue', {color: '#2563eb'})]),
+  charts__heatmapGL: ({C, React, Pkg}) =>
+    markSample(React, Pkg, [
+      C({
+        xKey: 'month',
+        yKey: 'day',
+        valueKey: 'revenue',
+        colorRange: ['#f0f9ff', '#1e40af'],
       }),
-      React.createElement(C, {
-        value: 'search',
-        label: 'Search',
-        icon: dotIcon(React),
-      }),
-    );
-  },
+    ]),
+  charts__streamGL: ({C, React, Pkg}) =>
+    markSample(React, Pkg, [C({color: '#2563eb'})], {
+      xDomain: [0, 10],
+      yDomain: [0, 10],
+    }),
+  core__CodeDiff: ({C, React}) =>
+    React.createElement(C, {
+      source: {
+        before: 'const a = 1;\nconst b = 2;\n',
+        after: 'const a = 1;\nconst b = 3;\n',
+        path: 'a.ts',
+      },
+    }),
   core__ComplexSelector: ({C, React}) =>
     React.createElement(
       C,
@@ -542,11 +286,6 @@ export const samples = {
           'Pick ' + value,
         ),
     ),
-  lab__SVGIcon: ({C, React, mod, Pkg}) =>
-    React.createElement(C, {
-      icon: mod.bellIcon ?? Pkg.bellIcon,
-      'aria-label': 'Notifications',
-    }),
   richtext__RichTextEditorToolbar: ({C, React, mod, Pkg}) => {
     const Editor = mod.RichTextEditor ?? Pkg.RichTextEditor;
     return React.createElement(Editor, {
@@ -561,6 +300,11 @@ export const samples = {
       plugins: React.createElement(C),
     });
   },
+  richtext__RichTextEditorTablePlugin: ({C, React, Pkg}) =>
+    React.createElement(Pkg.RichTextEditor, {
+      label: 'Notes',
+      plugins: {table: React.createElement(C, {hasCellMerge: true})},
+    }),
   // Folders swizzle offers whose own name is not a component: each renders
   // a component the folder exports.
   core__Chat: ({React, mod}) =>
@@ -612,69 +356,6 @@ export const samples = {
     }
     return React.createElement(Sample);
   },
-  // The hook throws by design without a positive count and whole-pixel
-  // geometry, so the sample gives both, as an app does.
-  lab__useTableInfinityVirtualization: ({React, mod, Core}) => {
-    function Sample() {
-      const infinity = mod.useTableInfinityVirtualization({
-        rowCount: 1000,
-        columnCount: 100,
-        rowHeight: 32,
-        columnWidth: 112,
-        viewportWidth: 448,
-        viewportHeight: 320,
-        headerHeight: 36,
-        viewportLabel: 'Table viewport',
-        rowScrollbarLabel: 'Scroll rows',
-        columnScrollbarLabel: 'Scroll columns',
-        getRow: index => ({id: index}),
-        getColumn: index => ({
-          key: String(index),
-          width: Core.pixel(112),
-          header: `Column ${index + 1}`,
-          renderCell: row => `R${row.id + 1} C${index + 1}`,
-        }),
-      });
-      return React.createElement(Core.Table, {
-        ...infinity.tableProps,
-        idKey: 'id',
-        'aria-label': 'Archive',
-      });
-    }
-    return React.createElement(Sample);
-  },
-  lab__MediaPlayer: ({C, React, mod, Pkg}) =>
-    React.createElement(
-      C,
-      {label: 'Clip'},
-      React.createElement(mod.MediaPlayerElement ?? Pkg.MediaPlayerElement, {
-        kind: 'video',
-        src: '/clip.mp4',
-      }),
-      React.createElement(mod.MediaPlayButton ?? Pkg.MediaPlayButton),
-    ),
-  lab__MediaPlayerElement: ({C, React, mod, Pkg}) =>
-    React.createElement(
-      mod.MediaPlayer ?? Pkg.MediaPlayer,
-      {label: 'Clip'},
-      React.createElement(C, {kind: 'video', src: '/clip.mp4'}),
-    ),
-  lab__MediaPlayButton: ({C, React, mod, Pkg}) =>
-    mediaPart(React, mod, Pkg, React.createElement(C)),
-  lab__MediaSeekButton: ({C, React, mod, Pkg}) =>
-    mediaPart(React, mod, Pkg, React.createElement(C, {offset: 10})),
-  lab__MediaVolume: ({C, React, mod, Pkg}) =>
-    mediaPart(React, mod, Pkg, React.createElement(C)),
-  lab__MediaTimeSlider: ({C, React, mod, Pkg}) =>
-    mediaPart(React, mod, Pkg, React.createElement(C)),
-  lab__MediaTime: ({C, React, mod, Pkg}) =>
-    mediaPart(React, mod, Pkg, React.createElement(C)),
-  lab__MediaCaptionsButton: ({C, React, mod, Pkg}) =>
-    mediaPart(React, mod, Pkg, React.createElement(C)),
-  lab__MediaFullscreenButton: ({C, React, mod, Pkg}) =>
-    mediaPart(React, mod, Pkg, React.createElement(C)),
-  lab__MediaPlaybackRate: ({C, React, mod, Pkg}) =>
-    mediaPart(React, mod, Pkg, React.createElement(C)),
   core__Swipe: ({React, mod, Core}) =>
     React.createElement(Core.Item, {
       label: 'Inbox',
@@ -763,56 +444,6 @@ export const samples = {
       value: null,
       onChange: noop,
     }),
-  lab__ChatEmojiPicker: ({C, React}) =>
-    React.createElement(
-      C,
-      {onSelect: noop},
-      React.createElement('button', {type: 'button'}, 'Add reaction'),
-    ),
-  lab__CircleCheckIndicator: ({C, React}) =>
-    React.createElement(C, {state: 'checked'}),
-  lab__CircularProgress: ({C, React}) =>
-    React.createElement(C, {label: 'Uploading', value: 40}),
-  lab__DialogHeroHeader: ({C, React}) =>
-    React.createElement(C, {
-      title: 'Welcome aboard',
-      media: React.createElement('div', {style: {height: 120}}),
-    }),
-  lab__EmojiPicker: ({C, React}) => React.createElement(C, {onSelect: noop}),
-  lab__LineClamp: ({C, React}) =>
-    React.createElement(
-      C,
-      {maxLines: 2},
-      'A long paragraph that runs past two lines, so the clamp cuts it short and shows the rest only when it is expanded by the reader.',
-    ),
-  lab__SelectableCardGroup: ({C, React, mod, Pkg}) => {
-    const Item = mod.SelectableCardGroupItem ?? Pkg.SelectableCardGroupItem;
-    return React.createElement(
-      C,
-      {label: 'Plan', value: 'pro', onChange: noop},
-      React.createElement(Item, {value: 'basic', label: 'Basic'}),
-      React.createElement(Item, {value: 'pro', label: 'Pro'}),
-    );
-  },
-  lab__Stat: ({C, React}) =>
-    React.createElement(C, {label: 'Revenue', value: '$12.4k'}),
-  lab__TabBar: ({C, React, mod, Pkg}) => {
-    const Item = mod.TabBarItem ?? Pkg.TabBarItem;
-    return React.createElement(
-      C,
-      {value: 'home', onChange: noop, label: 'Sections'},
-      React.createElement(Item, {
-        value: 'home',
-        label: 'Home',
-        icon: dotIcon(React),
-      }),
-      React.createElement(Item, {
-        value: 'search',
-        label: 'Search',
-        icon: dotIcon(React),
-      }),
-    );
-  },
   richtext__RichTextEditor: ({C, React}) =>
     React.createElement(C, {label: 'Notes'}),
   richtext__RichTextView: ({C, React}) =>
@@ -857,9 +488,4 @@ export const notRendered = {
  * (samples.test.mjs, and the proof before it renders). Every other such target
  * has a sample, so the browser step renders it with its required props.
  */
-export const needsNoSample = {
-  // Its rows are the tabs past the fourth, read from the copy's own
-  // TabBarItem, which the copy's entry does not export to a sample.
-  lab__TabBarMoreList:
-    "renders without onChange; its rows need the copy's TabBarItem, which its entry does not export",
-};
+export const needsNoSample = {};

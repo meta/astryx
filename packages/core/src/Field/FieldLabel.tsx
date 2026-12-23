@@ -31,7 +31,6 @@ import {
 import {renderIconSlot} from '../Icon/Icon';
 import type {IconType} from '../Icon';
 import {InfoTip} from '../InfoTip/InfoTip';
-import {Text} from '../Text/Text';
 import {themeProps} from '../utils/themeProps';
 import {withTextDirection} from '../utils/textDirection';
 import {useInputContainer} from '../hooks/useInputContainer';
@@ -41,6 +40,7 @@ import {
   useComponentTranslator,
 } from '../i18n/useComponentTranslator';
 import english from '../i18n/generated-english/Field/FieldLabel.generated';
+import {fieldFrameProps} from '../privateAttributes/fieldFrame.stylex';
 
 registerEnglishFallback(english);
 
@@ -68,15 +68,8 @@ const styles = stylex.create({
     fontFamily: typographyVars['--font-family-body'],
     fontSize: typeScaleVars['--text-label-size'],
     lineHeight: typeScaleVars['--text-label-leading'],
-    // Arial, Helvetica, Liberation Sans, and Segoe UI have no 500 face, and
-    // CSS resolves a missing 500 to the regular face. Semibold resolves up to
-    // a heavier face, so the label stays heavier than its description with
-    // every font.
-    fontWeight: fontWeightVars['--font-weight-semibold'],
-    // The label names the control, so it takes the primary text colour. The
-    // description and the optionality marker stay secondary and read as
-    // supporting text beside it.
-    color: colorVars['--color-text-primary'],
+    fontWeight: fontWeightVars['--font-weight-medium'],
+    color: colorVars['--color-text-secondary'],
     cursor: {
       default: 'pointer',
       ':is(:disabled,[aria-disabled="true"])': 'default',
@@ -384,30 +377,18 @@ export function FieldLabel({
         isLabelHidden && styles.labelGroupHidden,
       )}>
       {labelWithHelp}
-      {isLabelHidden ? (
-        <span
-          ref={forwardsDescriptionClick ? descriptionRef : undefined}
-          id={descriptionID}
-          {...(forwardsDescriptionClick ? descriptionClickProps : undefined)}
-          {...stylex.props(
-            styles.description,
-            forwardsDescriptionClick && styles.descriptionClickable,
-            styles.srOnly,
-          )}>
-          {descriptionText}
-        </span>
-      ) : (
-        <Text
-          ref={forwardsDescriptionClick ? descriptionRef : undefined}
-          type="supporting"
-          id={descriptionID}
-          {...(forwardsDescriptionClick ? descriptionClickProps : undefined)}
-          xstyle={
-            forwardsDescriptionClick ? styles.descriptionClickable : undefined
-          }>
-          {descriptionText}
-        </Text>
-      )}
+      <span
+        ref={forwardsDescriptionClick ? descriptionRef : undefined}
+        id={descriptionID}
+        {...(forwardsDescriptionClick ? descriptionClickProps : undefined)}
+        {...(forwardsDescriptionClick ? fieldFrameProps : undefined)}
+        {...stylex.props(
+          styles.description,
+          forwardsDescriptionClick && styles.descriptionClickable,
+          isLabelHidden && styles.srOnly,
+        )}>
+        {descriptionText}
+      </span>
     </div>
   );
 }

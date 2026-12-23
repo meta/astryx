@@ -6,14 +6,17 @@
  * @input The run's home and temp folders, and the environment to change.
  * @output `moveUserHome` moves them; `foldersOutside` names a per-user folder
  *   outside the run's home; `playwrightBrowsersFolder` and `gitGlobalConfig`
- *   name what keeps being read in place.
+ *   name what keeps being read in place; `useTestCacheHome` gives one test
+ *   file a home of its own.
  * @position Used by vitest.global-setup.node.mjs (before the workers fork)
- *   and vitest.setup.node.mjs (refuses a worker outside the run's home).
+ *   and vitest.setup.node.mjs (refuses a worker outside the run's home), and
+ *   by tests that need per-user folders of their own.
  */
 
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import {aroundAll} from 'vitest';
 import {inside} from '../foundation/agent-docs/folder-scope.mjs';
 import {
   absoluteDirSetting,
@@ -113,15 +116,7 @@ export function moveUserHome(home, tmp, env = process.env) {
   const gitConfig = gitGlobalConfig(env, realHome);
   if (gitConfig) env.GIT_CONFIG_GLOBAL = gitConfig;
   env[TEST_HOME_ENV] = home;
-  env.HOME = home;
-  env.USERPROFILE = home;
-  env.XDG_CONFIG_HOME = path.join(home, '.config');
-  env.XDG_CACHE_HOME = path.join(home, '.cache');
-  env.XDG_DATA_HOME = path.join(home, '.local', 'share');
-  env.XDG_STATE_HOME = path.join(home, '.local', 'state');
-  env.APPDATA = path.join(home, 'AppData', 'Roaming');
-  env.LOCALAPPDATA = path.join(home, 'AppData', 'Local');
-  env.npm_config_cache = path.join(home, '.npm');
+  pointUserFolders(home, env);
   // Package managers that keep folders of their own outside the settings
   // above. Unset, each takes its default under the moved home folder.
   for (const key of PACKAGE_MANAGER_HOMES) delete env[key];
@@ -129,6 +124,75 @@ export function moveUserHome(home, tmp, env = process.env) {
   env.TEMP = tmp;
   env.TMP = tmp;
   noAutoMaintenance(env);
+}
+
+/**
+ * Points the home folder and every per-user folder setting at `home`. A test
+ * that needs per-user state no other worker can change calls it with a home
+ * of its own, and restores the returned settings afterwards.
+ * @param {string} home
+ * @param {Record<string, string | undefined>} [env]
+ * @returns {Record<string, string | undefined>} the settings it replaced
+ */
+export function pointUserFolders(home, env = process.env) {
+  const folders = {
+    HOME: home,
+    USERPROFILE: home,
+    XDG_CONFIG_HOME: path.join(home, '.config'),
+    XDG_CACHE_HOME: path.join(home, '.cache'),
+    XDG_DATA_HOME: path.join(home, '.local', 'share'),
+    XDG_STATE_HOME: path.join(home, '.local', 'state'),
+    APPDATA: path.join(home, 'AppData', 'Roaming'),
+    LOCALAPPDATA: path.join(home, 'AppData', 'Local'),
+    npm_config_cache: path.join(home, '.npm'),
+  };
+  /** @type {Record<string, string | undefined>} */
+  const replaced = {};
+  for (const [key, value] of Object.entries(folders)) {
+    replaced[key] = env[key];
+    env[key] = value;
+  }
+  return replaced;
+}
+
+/**
+ * Puts back the settings `pointUserFolders` replaced; an unset one is unset
+ * again.
+ * @param {Record<string, string | undefined>} replaced
+ * @param {Record<string, string | undefined>} [env]
+ */
+export function restoreUserFolders(replaced, env = process.env) {
+  for (const [key, value] of Object.entries(replaced)) {
+    if (value === undefined) delete env[key];
+    else env[key] = value;
+  }
+}
+
+/**
+ * Gives a test file a home of its own for the CLI's per-user folders, from
+ * before its first test to after its last. On macOS the CLI keeps its cache
+ * under the home and does not read XDG_CACHE_HOME, so the folder comes from
+ * `userCacheDir`, as the CLI finds it.
+ * @param {string} tempRoot the test file's temp folder; the home goes in it
+ * @param {string} [sub] a folder in the CLI's cache folder
+ * @returns {string} that folder, as the CLI finds it in the test's home
+ */
+export function useTestCacheHome(tempRoot, sub = 'catalogs') {
+  const home = path.join(tempRoot, 'home');
+  /** @type {Record<string, string | undefined>} */
+  const env = {...process.env};
+  pointUserFolders(home, env);
+  // Around the file's own hooks: the folders come back even when one of
+  // them fails.
+  aroundAll(async runSuite => {
+    const replaced = pointUserFolders(home);
+    try {
+      await runSuite();
+    } finally {
+      restoreUserFolders(replaced);
+    }
+  });
+  return path.join(userCacheDir({home, env}), sub);
 }
 
 /** The git settings a test run adds: automatic maintenance off. */

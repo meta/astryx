@@ -81,8 +81,8 @@ jobs:
   shard:
     name: Accessibility spec-test contracts with ${{ inputs.spec }} at ${{ inputs.expected-head }}
     needs: [room]
-    # A free standard runner: the same four vCPUs and 16 GB as the release
-    # check's paid 4-core-ubuntu pool.
+    # A standard runner: the same four vCPUs and 16 GB as the release check's
+    # paid 4-core-ubuntu pool.
     runs-on: ubuntu-latest
     # About 13 minutes a pass of one leg, after about 20 of install and build;
     # a spec cut across two legs takes twice as long a pass, so ask fewer.

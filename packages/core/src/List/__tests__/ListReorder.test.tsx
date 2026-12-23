@@ -15,7 +15,8 @@
  *   row that stays at either end is refused and announced. Escape or another
  *   activation ends the mode and keeps the moves; a lost focus keeps it.
  *   While the mode is on, a hint shows the moves and Done as buttons. They
- *   do what the keys do and leave the focus on the handle. The
+ *   do what the keys do and leave the focus on the handle. A move past the
+ *   list's first or last place is disabled, and does nothing. The
  *   object's start(key) enters the same mode from the app's own UI. It keeps
  *   the mode when that UI hands its focus back. It only warns for a key that
  *   cannot move or is not mounted. It uses the list mounted last for an
@@ -66,6 +67,8 @@ import {motionRole} from '../../motion/roles';
 import {getGestureHost} from '../../gestures/GestureHost';
 import {pointerQuery} from '../../gestures/__tests__/pointerQuery';
 import {touchMotion} from '../ListReorderTouch';
+import * as stylex from '@stylexjs/stylex';
+import {touchHitAreaStyles} from '../../internal/touchHitArea.stylex';
 
 function moveKey<T extends Key>(
   items: ReadonlyArray<T>,
@@ -182,6 +185,20 @@ const outsideHandle = (row: HTMLElement, handle: HTMLElement) =>
  * A button of reorder mode's hint. jsdom never opens a popover, so the hint
  * layer stays `display: none` there: the query includes hidden elements.
  */
+const isolatedHost = stylex.create({host: {isolation: 'isolate'}}).host;
+
+/**
+ * Whether `element` carries the touch band (internal/touchHitArea.stylex.ts),
+ * on a host that isolates itself under every pointer, as the reorder handle
+ * does.
+ */
+const hasTouchBand = (element: Element) =>
+  (stylex.props(touchHitAreaStyles.band, isolatedHost).className ?? '')
+    .split(' ')
+    // Dev builds add a debug class named after each style; those vary by file.
+    .filter(name => name !== '' && !name.includes('__'))
+    .every(name => element.classList.contains(name));
+
 const hintButton = (name: string) =>
   screen.queryByRole('button', {name, hidden: true});
 
@@ -355,24 +372,7 @@ describe('List reorderable', () => {
     }
   });
 
-  it("gives a finger's target as an invisible hit layer, not a bigger handle: the hit area writes its insets where the primary pointer is coarse", async () => {
-    stubPrimaryPointer(true);
-    render(<ReorderableRows initial={['A', 'B']} />);
-    const handle = handleOf('A');
-    await waitFor(() =>
-      expect(handle.style.getPropertyValue('--astryx-hit-inset-top')).toMatch(
-        /px$/,
-      ),
-    );
-    for (const side of ['right', 'bottom', 'left']) {
-      expect(
-        handle.style.getPropertyValue(`--astryx-hit-inset-${side}`),
-        side,
-      ).toMatch(/px$/);
-    }
-  });
-
-  it("starts the hit area's observers only where the primary pointer is coarse (spec:AST-094 FR24)", () => {
+  it("gives a finger's target as an invisible touch band, not a bigger handle, and observes nothing for it under any pointer (spec:AST-094 FR24)", () => {
     const observed: Element[] = [];
     class Recording {
       observe(target: Element) {
@@ -386,21 +386,12 @@ describe('List reorderable', () => {
     }
     vi.stubGlobal('IntersectionObserver', Recording);
     vi.stubGlobal('ResizeObserver', Recording);
-    const resizes = vi.spyOn(window, 'addEventListener');
     try {
-      stubPrimaryPointer(false);
-      const fine = render(<ReorderableRows initial={['A', 'B']} />);
-      expect(observed).not.toContain(handleOf('A'));
-      expect(resizes.mock.calls.filter(([type]) => type === 'resize')).toEqual(
-        [],
-      );
-      fine.unmount();
-      // The positive control: under a finger it watches the handle.
       stubPrimaryPointer(true);
       render(<ReorderableRows initial={['A', 'B']} />);
-      expect(observed).toContain(handleOf('A'));
+      expect(hasTouchBand(handleOf('A'))).toBe(true);
+      expect(observed).toEqual([]);
     } finally {
-      resizes.mockRestore();
       vi.unstubAllGlobals();
     }
   });
@@ -1358,66 +1349,6 @@ describe('List reorderable', () => {
     expect(hintButton('Move down')).toBeNull();
   });
 
-  it("gives the hint's buttons a finger's target as an invisible hit layer: the hit area writes their insets where the primary pointer is coarse", async () => {
-    stubPrimaryPointer(true);
-    const user = userEvent.setup();
-    render(<ReorderableRows initial={['Inbox', 'Sent', 'Drafts']} />);
-    handleOf('Sent').focus();
-    await user.keyboard(' ');
-    for (const name of ['Move up', 'Move down', 'Done']) {
-      const button = hintButton(name) as HTMLElement;
-      await waitFor(() =>
-        expect(
-          button.style.getPropertyValue('--astryx-hit-inset-top'),
-          name,
-        ).toMatch(/px$/),
-      );
-    }
-  });
-
-  it("starts the hint buttons' hit area only where the primary pointer is coarse (spec:AST-094 FR24)", async () => {
-    const observed: Element[] = [];
-    class Recording {
-      observe(target: Element) {
-        observed.push(target);
-      }
-      unobserve() {}
-      disconnect() {}
-      takeRecords() {
-        return [];
-      }
-    }
-    vi.stubGlobal('IntersectionObserver', Recording);
-    vi.stubGlobal('ResizeObserver', Recording);
-    try {
-      const user = userEvent.setup();
-      const hintButtons = () =>
-        ['Move up', 'Move down', 'Done'].map(
-          name => hintButton(name) as HTMLElement,
-        );
-      stubPrimaryPointer(false);
-      const fine = render(
-        <ReorderableRows initial={['Inbox', 'Sent', 'Drafts']} />,
-      );
-      handleOf('Sent').focus();
-      await user.keyboard(' ');
-      for (const button of hintButtons()) {
-        expect(observed).not.toContain(button);
-      }
-      fine.unmount();
-      // The positive control: under a finger it watches them.
-      stubPrimaryPointer(true);
-      render(<ReorderableRows initial={['Inbox', 'Sent', 'Drafts']} />);
-      handleOf('Sent').focus();
-      await user.keyboard(' ');
-      for (const button of hintButtons()) {
-        await waitFor(() => expect(observed).toContain(button));
-      }
-    } finally {
-      vi.unstubAllGlobals();
-    }
-  });
-
   it('takes an Escape that reaches the dismissal stack with the focus in the hint: the mode ends, and a layer below stays open', async () => {
     const user = userEvent.setup();
     const outer = vi.fn();
@@ -1484,6 +1415,50 @@ describe('List reorderable', () => {
     // Kept: nothing undone.
     expect(onReorder).toHaveBeenCalledTimes(3);
     expect(labels()).toEqual(['Sent', 'Inbox', 'Drafts']);
+  });
+
+  it("disables the hint's move past either end of the list, updating after each move", async () => {
+    const user = userEvent.setup();
+    const onReorder = vi.fn();
+    render(
+      <ReorderableRows
+        initial={['Inbox', 'Sent', 'Drafts']}
+        onReorder={onReorder}
+      />,
+    );
+    const handle = handleOf('Inbox');
+    await user.click(handle);
+    const up = () => hintButton('Move up') as HTMLElement;
+    const down = () => hintButton('Move down') as HTMLElement;
+    expect(up()).toHaveAttribute('aria-disabled', 'true');
+    expect(down()).not.toHaveAttribute('aria-disabled');
+    // A press on a disabled move does nothing, and the focus stays.
+    await user.click(up());
+    expect(onReorder).not.toHaveBeenCalled();
+    expect(handle).toHaveFocus();
+    await user.click(down());
+    await waitFor(() => expect(up()).not.toHaveAttribute('aria-disabled'));
+    expect(down()).not.toHaveAttribute('aria-disabled');
+    await user.click(down());
+    expect(labels()).toEqual(['Sent', 'Drafts', 'Inbox']);
+    await waitFor(() =>
+      expect(down()).toHaveAttribute('aria-disabled', 'true'),
+    );
+    expect(up()).not.toHaveAttribute('aria-disabled');
+    await user.click(down());
+    expect(onReorder).toHaveBeenCalledTimes(2);
+    expect(handle).toHaveFocus();
+    expect(handle).toHaveAttribute('aria-pressed', 'true');
+    // Done is never disabled.
+    expect(hintButton('Done')).not.toHaveAttribute('aria-disabled');
+  });
+
+  it("disables both of the hint's moves for a list's only row", async () => {
+    const user = userEvent.setup();
+    render(<ReorderableRows initial={['Inbox']} />);
+    await user.click(handleOf('Inbox'));
+    expect(hintButton('Move up')).toHaveAttribute('aria-disabled', 'true');
+    expect(hintButton('Move down')).toHaveAttribute('aria-disabled', 'true');
   });
 
   it("refuses the hint's move into a row that keeps its place, as the key does", async () => {

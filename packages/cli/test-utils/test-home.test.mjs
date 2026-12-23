@@ -19,6 +19,9 @@ import {
   moveUserHome,
   playwrightBrowsersFolder,
   noAutoMaintenance,
+  pointUserFolders,
+  restoreUserFolders,
+  useTestCacheHome,
 } from './test-home.mjs';
 
 afterEach(() => {
@@ -227,4 +230,40 @@ describe('git automatic maintenance in a test run', () => {
       fs.rmSync(repo, {recursive: true, force: true});
     }
   });
+});
+
+describe('pointUserFolders', () => {
+  it('points every per-user folder at a home, and restoreUserFolders puts each back or unsets it', () => {
+    /** @type {Record<string, string | undefined>} */
+    const env = {HOME: '/before', XDG_CONFIG_HOME: '/before/config'};
+    const home = path.join(os.tmpdir(), 'own-home');
+    const replaced = pointUserFolders(home, env);
+    expect(env.HOME).toBe(home);
+    expect(env.XDG_CONFIG_HOME).toBe(path.join(home, '.config'));
+    expect(env.APPDATA).toBe(path.join(home, 'AppData', 'Roaming'));
+    restoreUserFolders(replaced, env);
+    expect(env).toEqual({HOME: '/before', XDG_CONFIG_HOME: '/before/config'});
+  });
+});
+
+const homeBeforeOwnCacheHome = process.env.HOME;
+
+describe('useTestCacheHome', () => {
+  const root = path.join(os.tmpdir(), 'own-cache-home');
+  const store = useTestCacheHome(root);
+
+  it("points the user folders at a home in the test's folder, and gives the store where the CLI finds it", () => {
+    expect(process.env.HOME).toBe(path.join(root, 'home'));
+    expect(store).toBe(path.join(userCacheDir(), 'catalogs'));
+    expect(path.relative(root, store).startsWith('..')).toBe(false);
+  });
+
+  it('keeps the same home for every test of the file', () => {
+    expect(process.env.HOME).not.toBe(homeBeforeOwnCacheHome);
+    expect(process.env.HOME).toBe(path.join(root, 'home'));
+  });
+});
+
+it('puts the user folders back after the suite that used useTestCacheHome', () => {
+  expect(process.env.HOME).toBe(homeBeforeOwnCacheHome);
 });

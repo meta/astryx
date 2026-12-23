@@ -83,11 +83,17 @@ Approved implementations:
   DateTimeInput: the locale's hour cycle, digits, separator, and day periods,
   formatted and parsed back
 - `packages/core/src/i18n/useCollator.ts`
+- `packages/core/src/i18n/messageFormat.ts` — catalog message formatting:
+  number, date, plural and ordinal arguments in the message's locale
 - `packages/charts/src/formatters.ts`
+- `packages/charts/src/internal/wordSegments.ts` — word boundaries for
+  wrapping category axis labels, for the provider locale
 
 Named test oracles:
 
 - `packages/charts/src/formatters.test.ts`
+- `packages/charts/src/ChartAxis.test.tsx`
+- `packages/charts/src/valueFormat.test.tsx`
 - `packages/core/src/Calendar/Calendar.test.tsx`
 - `packages/core/src/NumberInput/NumberInput.test.tsx`
 - `packages/core/src/NumberInput/numberParser.test.ts`
@@ -342,11 +348,15 @@ yet stays in the baseline until it can.
 The repo config turns it on for `packages/*/src`, outside tests, stories and
 test helpers, at the strict-mode severity (an error in CI). Sites that existed
 when the rule arrived are listed by file in
-`no-comment-provenance.baseline.json`, once per site, and that many stay
-allowed until they are removed; remove an entry when you remove its site, and
-never add one.
+`no-comment-provenance.baseline.json`, once per site; never add one.
 `node internal/eslint-plugin-astryx/no-comment-provenance.baseline.mjs`
-rewrites the list from the source (`--check` verifies it).
+rewrites the list from the source and prunes entries whose site is gone.
+`--check` fails on a site the list does not hold; an entry whose site is gone
+passes until a rewrite prunes it. With `--base <commit>`, as a pull request's
+lint runs it, `--check` also fails on a site a changed file adds against that
+commit, so an entry allows only a site the commit had. The list names files by
+path, so a renamed file's sites are no longer allowed: remove its citations
+when you rename it.
 
 ### `@astryx/no-core-internal-import`
 
@@ -355,13 +365,20 @@ Reports imports of Core's internal subpaths (`@astryxdesign/core/internal` and
 and sit outside the compatibility promise (`spec:AST-017` FR21), and of Core's
 internal, gesture, motion and touch-support source (`@astryxdesign/core/gestures`,
 `@astryxdesign/core/motion` and their subpaths, or any path into
-`core/src/{internal,gestures,motion,touch-support}`), which a package outside Core and Lab reaches only through public entries
+`core/src/{internal,gestures,motion,touch-support}`), which a package outside Core and Lab reaches only through Core's package entries
 (`architecture:react-component-runtime` INV13). It checks `import`,
 `export … from`, `import()`, `require()` and `typeof import()`, a dynamic
 import or require named by a string or a template literal with no expressions. The repo config
 turns it on for every linted file outside `packages/core` and `packages/lab`
 (the global ignores still leave some scripts unlinted), so only Core and Lab
-may import them.
+may import them, apart from the subpaths an `allow` option names.
+
+The `allow` option (`{allow: ['@astryxdesign/core/internal/<name>']}`) names
+exact internal subpaths that the linted files may import. It never opens a
+subpath below an allowed one, Core's source, or the gesture and motion
+entries. The repo config gives `packages/charts` one entry,
+`@astryxdesign/core/internal/calendar-system`, so Charts reads the calendar
+that Core resolves; it may import no other internal subpath.
 
 An internal subpath is one file, `packages/core/src/internal/<name>.ts`, whose
 header says it is reserved for Astryx's own packages, undocumented, and outside
@@ -422,7 +439,8 @@ node that takes the component out of its parent's flex/grid child
 relationship (this is what knocked the pagination carets off-center in #4752).
 With type information, a wrapper around a child whose props omit root
 `xstyle`, such as a Field-composed input, is not reported. Without type
-information, only a `family:input-fields` member is skipped.
+information, only a `family:input-fields` member, `CheckboxList`, `RadioList`
+or `Slider` is skipped.
 
 **Bad:**
 
@@ -441,14 +459,14 @@ information, only a `family:input-fields` member is skipped.
 The rule only fires when dropping the wrapper preserves behavior, so it stays
 quiet on wrappers that do real work:
 
-| Wrapper                                                                                           | Reported? |
-| ------------------------------------------------------------------------------------------------- | --------- |
-| Only style attributes (`stylex.props`, `className`)                                               | ✅ yes    |
-| `role`, `aria-*`, `data-*`, `ref`, a handler, `{...rest}`                                         | ❌ no     |
-| More than one child, or a non-Astryx / host child                                                 | ❌ no     |
-| Styles include `display`, flex/grid container props, `gap`, `padding`                             | ❌ no     |
-| Child renders no root element (`Tooltip`, providers)                                              | ❌ no     |
-| Child's props take no root `xstyle` (with types), or a family:input-fields member (without types) | ❌ no     |
+| Wrapper                                                                                      | Reported? |
+| -------------------------------------------------------------------------------------------- | --------- |
+| Only style attributes (`stylex.props`, `className`)                                          | ✅ yes    |
+| `role`, `aria-*`, `data-*`, `ref`, a handler, `{...rest}`                                    | ❌ no     |
+| More than one child, or a non-Astryx / host child                                            | ❌ no     |
+| Styles include `display`, flex/grid container props, `gap`, `padding`                        | ❌ no     |
+| Child renders no root element (`Tooltip`, providers)                                         | ❌ no     |
+| Child's props take no root `xstyle` (with types), or a skipped input control (without types) | ❌ no     |
 
 Style objects imported from another module are read from that module, so
 `import {rtlStyles} from '../utils'` is classified as accurately as a local

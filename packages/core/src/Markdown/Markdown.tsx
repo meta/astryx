@@ -17,6 +17,7 @@ import {Suspense, useMemo, useRef, useState} from 'react';
 import type React from 'react';
 import {Fragment} from 'react';
 import * as stylex from '@stylexjs/stylex';
+import {InteractiveHostContext} from '../internal/interactiveHost';
 import type {StyleXStyles} from '@stylexjs/stylex';
 import {
   colorVars,
@@ -129,8 +130,7 @@ type RenderExtensionNode = MarkdownExtensionNode;
 type RenderInlineNode = MarkdownAstPhrasingContent<RenderExtensionNode>;
 type RenderBlockNode = MarkdownAstBlockContent<RenderExtensionNode>;
 
-// spec:AST-061 DEC-6: a list nested inside n lists, of either kind, draws the
-// marker at n modulo 3.
+// A list nested inside n lists, of either kind, draws the marker at n modulo 3.
 const BULLET_MARKERS: readonly [ListMarker, ListMarker, ListMarker] = [
   'disc',
   'circle',
@@ -445,12 +445,12 @@ const markdownTableCellStyles = stylex.create({
     textOverflow: 'clip',
     whiteSpace: 'normal',
   },
-  // Inline Code sets `word-break: break-word` so a long token cannot widen a
-  // paragraph. Inside a table cell that same rule zeroes the token's
-  // min-content and splits an identifier across lines; the cell keeps it whole
-  // and lets the column carry the width instead.
+  // Inline Code sets `overflow-wrap: anywhere`, so a long token cannot widen a
+  // paragraph. Inside a table cell, that rule would split an identifier across
+  // lines. The cell keeps the identifier whole, and the column takes its width.
   code: {
-    wordBreak: 'normal',
+    overflowWrap: 'break-word',
+    '--_astryx-text-overflow-wrap': 'break-word',
   },
   // A cell that reads against its table draws the column rule on the table's
   // inline-end side, which is the cell's own inline-start.
@@ -1182,19 +1182,21 @@ function renderInline(
             ? {target: '_blank', rel: 'noopener noreferrer'}
             : {})}
           {...stylex.props(styles.link)}>
-          {node.children.map((c, i) =>
-            renderInline(
-              c,
-              i,
-              onLinkClick,
-              cursor,
-              citationCtx,
-              linkComponent,
-              inlinePlugins,
-              components,
-              preparedPlugins,
-            ),
-          )}
+          <InteractiveHostContext value={true}>
+            {node.children.map((c, i) =>
+              renderInline(
+                c,
+                i,
+                onLinkClick,
+                cursor,
+                citationCtx,
+                linkComponent,
+                inlinePlugins,
+                components,
+                preparedPlugins,
+              ),
+            )}
+          </InteractiveHostContext>
         </LinkTag>
       );
     }
@@ -1400,10 +1402,10 @@ function renderBlock(
   components: Partial<MarkdownComponents> | undefined,
   preparedPlugins: PreparedMarkdownPlugins | undefined,
   t: TranslatorFn,
-  // Language values fences may name (component:Markdown FR30).
+  // Language values fences may name.
   codeLanguages: ReadonlyArray<CodeLanguage> | undefined,
   headingProjection?: MarkdownHeadingProjection,
-  // How many lists enclose this block (spec:AST-061 DEC-6).
+  // How many lists enclose this block.
   listDepth = 0,
   directionScope?: BlockDirectionScope,
 ): SyncReactNode {
@@ -1581,13 +1583,13 @@ function renderBlock(
         ? fence.language.match(/^\w*/)?.[0] || 'plaintext'
         : undefined;
       const fenceWord = diffLanguage ?? legacyLanguage;
-      // A listed language value claims its identifiers ahead of a built-in
-      // with the same identifier (component:Markdown FR30).
+      // A listed language value claims its identifiers ahead of a built-in with
+      // the same identifier.
       const language = listedLanguage(codeLanguages, fenceWord) ?? fenceWord;
       // A semantic-fence proposal claims its fence before the host's code
-      // renderer (spec:AST-036 FR17). The host renderer, or the default Code
-      // block without one, draws every unclaimed fence and is the fallback
-      // when the claiming renderer is absent, declines, throws, or suspends.
+      // renderer. The host renderer, or the default Code block without one,
+      // draws every unclaimed fence and is the fallback when the claiming
+      // renderer is absent, declines, throws, or suspends.
       const CodeBlockComp = components?.code;
       const fallback = CodeBlockComp ? (
         <CodeBlockComp
@@ -1619,7 +1621,7 @@ function renderBlock(
             isCollapsible
             // Long lines wrap rather than scroll sideways, as they do in
             // RichText, so a reader sees whole lines and the read/edit switch
-            // moves no block (spec:AST-061 FR5, DEC-9).
+            // moves no block.
             isWrapped
             xstyle={[
               contentWidthValue != null

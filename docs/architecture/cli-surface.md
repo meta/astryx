@@ -199,8 +199,7 @@ and remains available through explicit Core package selection.
   out a pointer when the run's base does not serve every path it names; the
   manifest, `astryx docs`, and search read the whole text. A component doc's
   optional `playground.mobile` holds the props of its render at a phone
-  viewport, merged over `defaults`; the theme editor's part census renders it
-  as the component's mobile layout.
+  viewport, merged over `defaults`.
 - **INV8 — Exit codes do not depend on the output mode.** The same condition
   exits the same way with and without `--json`, so a command works as a gate
   without parsing stdout.
@@ -349,8 +348,8 @@ validate` MUST warn on a PascalCase `.tsx` at the top of the components root
   pictures it takes of that file go into a new folder it makes in the system
   temp folder, the same temp folder a template's scratch copy may use, and
   stay there for the caller to read; the browser that takes them keeps its
-  profile in a folder of its own in `os.tmpdir()`, as the theme editor's
-  pictures do, removed when it is done (DEC-21).
+  profile in a folder of its own in `os.tmpdir()`, removed when it is done
+  (DEC-21).
 - **INV10a — Refusing a write outside its confined root is a compatible fix.**
   When a current record already confines the writes of a CLI operation (a
   command or its programmatic API) to a root, a change that makes the operation
@@ -525,6 +524,17 @@ validate` and `integration check` list it as an `unknown_manifest_key` note
   names what to install. The warning names up to eight props, each with its
   file, line and component and the documented prop that has the same words
   when there is one, and counts the rest. It never fails `doctor`.
+- **INV43 — `astryx doctor` warns when the page's color scheme may not match the
+  app's colors.** When an app on Core loads `reset.css`, or the stylesheet of an installed `@astryxdesign/theme-*` package the app depends on that sets the page to both modes (`spec:AST-066` FR16), `doctor` reads the app's own `.css` stylesheets and the `.css` files they import, never Astryx's
+  or Tailwind's, and never runs the app. It warns (`page-color-scheme`) when
+  those stylesheets switch colors on a dark class, or set a fixed light
+  background or color token with no `prefers-color-scheme: dark` rule or
+  `light-dark()` value, and nothing sets the page's scheme: a root
+  `color-scheme` of `light` or `dark`, `<html data-theme>`, next-themes, or a
+  Core `Theme` with such a mode that is outermost in its file
+  ([`component:Theme`](../specs/components/theme/Theme.spec.md) FR2, FR4). It does not check a theme the app builds itself, and it counts a page link to a theme only when the link's address contains `<package>/theme.css`. The
+  check is a heuristic: it can miss setups it does not read and misjudge unusual
+  ones, and `api/doctor/doctor.test.mjs` pins the cases it decides.
 - **INV12 — Human chatter never touches stdout in JSON mode.** `humanLog` and
   `humanWarn` are the only chatter primitives, and both are no-ops under
   `--json`. The run-level lines `spec:AST-081` defines, which print before or
@@ -870,7 +880,7 @@ the known gaps.
 | lifecycle | No deprecation: the staged `[breaking]` change for a narrower published range (`spec:AST-017` FR12)                                                                                                                                                                                                                                                                                                        |
 | delta     | The CLI's optional `@astryxdesign/core` peer changes from `*` to the CLI's own release version, the exact Core version every theme names. npm then refuses to install the CLI beside a Core from another release, and pnpm warns, so the migration note tells consumers to upgrade the CLI and Core together. The release's published-manifest check drops its one exception, which allows this peer's `*` |
 | rollback  | Restore the `*` peer and the check's exception from the final-patch baseline                                                                                                                                                                                                                                                                                                                               |
-| state     | `pending` — lands in 0.8.0, the next minor, with its `[breaking]` Changeset                                                                                                                                                                                                                                                                                                                                |
+| state     | `pending`                                                                                                                                                                                                                                                                                                                                                                                                  |
 
 ## Change coupling
 
@@ -998,7 +1008,7 @@ non-interactive guarantee.
   the block (INV31).
 - `foundation/render/remote-images.mjs` and `foundation/render/image-attributes.mjs` — the https images a file `astryx experimental export` carries (DEC-18): how a render fetches them, and where an element shows an image.
 - `foundation/render/client-bundle.mjs` — the script of a file `astryx experimental export` writes; where a viewer's frame blocks them, it stands in for storage (in memory) and for the Clipboard API (the copy command).
-- `foundation/render/render-page.mjs` — the CSS a file `astryx experimental export` writes: Core's and the page's stylesheets cut to the classes the first paint uses and the names in the page's script, each name also as the class Core's naming module (`@astryxdesign/core/naming`) builds from it, so a theme's rules for every Core part the script can draw stay in the file; a Core without the naming module keeps the cut to the first paint and the script's names. The export also drops each web font face that no character in the page, its stylesheet or its script reaches; the theme editor's renders keep every face, because the text typed into them is not known ahead of time.
+- `foundation/render/render-page.mjs` — the CSS a file `astryx experimental export` writes: Core's and the page's stylesheets cut to the classes the first paint uses and the names in the page's script, each name also as the class Core's naming module (`@astryxdesign/core/naming`) builds from it, so a theme's rules for every Core part the script can draw stay in the file; a Core without the naming module keeps the cut to the first paint and the script's names. The export also drops each web font face that no character in the page, its stylesheet or its script reaches.
 - `api/index.mjs` — the public programmatic API, `@astryxdesign/cli/api`, which
   re-exports every subject's functions.
 - `api/<subject>/…` — the scriptable functions the commands wrap, laid out as
@@ -1006,14 +1016,19 @@ non-interactive guarantee.
 - `api/<subject>/_adapter.mjs` — the subject's only access to the environment
   (INV21).
 - `foundation/pictures/pictures.mjs` — pictures of HTML pages through a
-  browser on the machine, for the theme editor's previews and
-  `astryx experimental export --pictures` (DEC-21).
+  browser on the machine, for `astryx experimental export --pictures`
+  (DEC-21).
 - `foundation/render/render-page.mjs` sizes and `clients/cli/commands/experimental/render-output.mjs`
   — the size output of `astryx experimental export`: a `bytes` line, with a
   note when the page's script is more than half of the file, then one line per
   part under its JSON key (`scriptBytes`, `cssBytes`, `markupBytes`,
   `sourceBytes`); `markupBytes` (the markup with its inlined images) and
   `sourceBytes` (the embedded source) are experimental fields.
+- `foundation/render/esbuild-dependency.mjs` — which esbuild builds the script
+  of a file `astryx experimental export` writes, and why (DEC-22).
+  `foundation/render/render-page.mjs` carries that choice as `data.esbuild`,
+  and `clients/cli/commands/experimental/render-output.mjs` prints it on the
+  `build:` line.
 - `authoring/example/preview.mjs` — `previewableExample`, the rule for whether
   a component example runs on its own, which Doctor and preview tools share
   (DEC-14).
@@ -1397,8 +1412,7 @@ dark page or light text is dark), and no stylesheet that names the theme sets a
 page or text color under a light or dark condition. A media surface's own
 colors (`data-astryx-media`) do not count.
 Every other theme, and a page with no theme, keeps both schemes, and its file
-is written as before. The theme editor's previews keep both schemes, because
-the editor shows each mode itself.
+is written as before.
 
 Rejected: following the viewer for every page (a one-mode theme is unreadable
 in the other scheme), and running the theme module to read its modes (a render
@@ -1436,15 +1450,36 @@ asked for a picture of the page on a phone. An agent can open the file in a
 browser of its own, but that costs many steps. So `astryx experimental export
 --pictures` takes them with a browser already on the machine: a 375 by 812
 pixel phone with touch, in light and in dark, as the export's share guide and
-its chart warning model a phone, and the editor's 1280 by 900 desktop window.
+its chart warning model a phone, and a 1280 by 900 desktop window.
 It narrows the command's own work, as its checks do: both look at the written
 file before it is shared, and neither changes it. The pictures are to check,
 not to send, so they go into a new folder in the system temp folder (INV10).
 The flag names what the caller gets: three pictures of one page. With no
 browser, the export says why in one line and writes the file as usual.
 
-Rejected: pictures beside the file (an agent could share them with it); the
-theme editor's `--png` (there it writes a PNG of each preview beside the theme).
+Rejected: pictures beside the file (an agent could share them with it).
+
+### DEC-22 — An export builds with a matching native esbuild it can resolve, else esbuild-wasm
+
+**Decider:** `cixzhang`, `2026-12-06 05:31 PT`
+
+`astryx experimental export` builds the page's script with esbuild. The CLI
+depends on esbuild-wasm, not on esbuild, so installing the CLI runs no
+esbuild install script. The export uses a native esbuild whose version
+satisfies the CLI's esbuild-wasm range: the one the project resolves, else the
+one the CLI's folder resolves. A copy nested under another package is not
+found. Otherwise esbuild-wasm builds the same output, about twice as slowly.
+The `render.page` envelope's `data.esbuild` gives which esbuild built the
+script, its version and why (`build`, `version`, `reason`), and the text
+answer prints them on its `build:` line. A markup-only render builds no script
+and has no esbuild choice. When the CLI's esbuild-wasm is missing and no
+native esbuild in the range resolves, the render fails with
+`ERR_RENDER_MISSING_DEPENDENCY`; its message names each native esbuild it
+passed over and the fixes.
+
+Rejected: always esbuild-wasm (about twice as slow as a native esbuild), and a
+native esbuild dependency (pnpm 11 fails the CLI's install on esbuild's
+install script).
 
 ## Verification
 
@@ -1483,6 +1518,7 @@ theme editor's `--png` (there it writes a PNG of each preview beside the theme).
 | INV39     | `api/doctor/doctor.test.mjs`, `api/doctor/built-checks.test.mjs`                                                                                                                                                                                                                                                                                                                                                                                                           | An app with no import of or link to Core's `astryx.css` passes `core-stylesheets`, output that uses Astryx without Core's component styles passes `built-astryx-styles`, or an app that compiles Core from source is warned by either.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | INV41     | `foundation/discovery/button-actions.test.mjs`, `api/doctor/button-actions.test.mjs`                                                                                                                                                                                                                                                                                                                                                                                       | A button with an action, one inside a link, a press handler, a trigger prop or an element the scan does not trust, or one in a test or story file is reported; a button with no action in a layout, a page or an entry point is not; or a Core layout component the scan trusts listens for a press or clones what it renders.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | INV42     | `foundation/discovery/core-props.test.mjs`, `api/doctor/core-props.test.mjs`                                                                                                                                                                                                                                                                                                                                                                                               | A prop a Core component takes, an HTML or ARIA attribute, a prop Core's types take that its docs leave out, a prop JSX gives every component (from the project's own modules or a type package its config names), a generic component's prop, another component's prop, or a test file's prop is reported; a prop a Core component does not take is not; or the check runs without TypeScript or on another JSX runtime.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| INV43     | `api/doctor/doctor.test.mjs`                                                                                                                                                                                                                                                                                                                                                                                                                                               | An app that loads the reset, or a two-mode `@astryxdesign/theme-*` package's stylesheet without the reset, with a fixed light background or a dark class, and nothing that sets its scheme, passes `page-color-scheme`; or a `system`, nested-in-its-file or `light dark` setting counts as setting it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 
 ## Open questions
 

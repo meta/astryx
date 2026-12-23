@@ -109,7 +109,9 @@ jobs:
             core.setOutput('run_id', String(identity.sourceRunId));
             core.setOutput('run_attempt', String(identity.sourceRunAttempt));
             core.setOutput('source_conclusion', identity.sourceConclusion);
-            core.setOutput('spec_only', String(changeScope.specOnly));
+            // CI's spec-only lane; a base classifier from before specLane
+            // reports specOnly alone.
+            core.setOutput('spec_only', String(changeScope.specLane ?? changeScope.specOnly));
             core.setOutput('tooling_only', String(changeScope.toolingOnly));
 
   spec-only-reconcile:
@@ -199,12 +201,15 @@ jobs:
     concurrency:
       group: pr-frames-${{ needs.resolve.outputs.pr_number }}
       cancel-in-progress: false
+    # A skipped CI run (a draft) has no visual artifacts, so nothing to publish;
+    # its report still moves to the current head.
     if: >-
       always() &&
       github.event.action == 'completed' &&
       needs.resolve.outputs.valid == 'true' &&
       needs.resolve.outputs.spec_only != 'true' &&
-      needs.resolve.outputs.tooling_only != 'true'
+      needs.resolve.outputs.tooling_only != 'true' &&
+      github.event.workflow_run.conclusion != 'skipped'
     runs-on: ubuntu-24.04-arm
     permissions:
       actions: read
@@ -436,11 +441,11 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
         continue-on-error: true
 
-      # A failed run may be a deferred agent-lane push (spec:AST-030 FR20),
-      # whose report says so instead of an unavailable analysis.
+      # A finished run may be a deferred push (spec:AST-030 FR20), whose
+      # report says so instead of an unavailable analysis.
       - name: Download the heavy-CI deferral from the CI run
         id: deferral-download
-        if: steps.identity.outputs.valid == 'true' && steps.identity.outputs.source_conclusion == 'failure'
+        if: steps.identity.outputs.valid == 'true' && (steps.identity.outputs.source_conclusion == 'success' || steps.identity.outputs.source_conclusion == 'failure')
         uses: actions/download-artifact@v8
         with:
           name: heavy-ci-deferred-${{ steps.identity.outputs.run_attempt }}

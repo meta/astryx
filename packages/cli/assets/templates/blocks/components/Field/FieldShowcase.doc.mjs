@@ -7,9 +7,9 @@ export const doc = {
   name: 'Field',
   displayName: 'Field',
   description:
-    'A form field wrapping a text input with a label, description, and validation status.',
+    'A Field around a native email input, a control with no field shell of its own: Field adds the label, description, required marker, and validation status, and the input points at them with its id and aria-describedby.',
   isReady: true,
   isShowcase: true,
   aspectRatio: 16 / 9,
-  componentsUsed: ['Field', 'TextInput', 'Layout'],
+  componentsUsed: ['Field', 'Layout'],
 };

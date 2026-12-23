@@ -16,6 +16,7 @@ import {
   vi,
   beforeAll,
   beforeEach,
+  afterEach,
   afterAll,
 } from 'vitest';
 import {
@@ -31,7 +32,7 @@ import {Tooltip} from './Tooltip';
 import {ClickableCard} from '../ClickableCard/ClickableCard';
 import {Item} from '../Item/Item';
 import {Token} from '../Token/Token';
-import {useTooltip} from './useTooltip';
+import {useTooltip} from './tooltipTrigger';
 import {__resetInteractionModalityForTest} from '../utils/interactionModality';
 import userEvent from '@testing-library/user-event';
 import {IconButton} from '../IconButton/IconButton';
@@ -71,6 +72,12 @@ afterAll(() => {
   (HTMLElement.prototype as any).matches = originalMatches;
 });
 
+// The interaction modality is document-global: a press in one case must not
+// decide whether keyboard focus opens the tooltip in the next.
+beforeEach(() => {
+  __resetInteractionModalityForTest();
+});
+
 describe('useTooltip identity', () => {
   it('keeps callback refs stable across unchanged rerenders', () => {
     const {result, rerender} = renderHook(() => useTooltip());
@@ -101,6 +108,74 @@ describe('Tooltip', () => {
       </Tooltip>,
     );
     expect(getTooltip()).toHaveTextContent('Tooltip text');
+  });
+
+  it('caps the surface at 300px by default', () => {
+    render(
+      <Tooltip content="Tooltip text" isDefaultOpen>
+        <button type="button">Trigger</button>
+      </Tooltip>,
+    );
+    const content = screen.getByText('Tooltip text');
+    expect(getComputedStyle(content).maxWidth).toBe('300px');
+  });
+
+  it.each([0, Number.POSITIVE_INFINITY])(
+    'keeps the default 300px cap for maxWidth %s, a number that is not positive and finite',
+    maxWidth => {
+      render(
+        <Tooltip content="Tooltip text" isDefaultOpen maxWidth={maxWidth}>
+          <button type="button">Trigger</button>
+        </Tooltip>,
+      );
+      const content = screen.getByText('Tooltip text');
+      expect(content.getAttribute('style') ?? '').not.toContain('--x-maxWidth');
+      expect(getComputedStyle(content).maxWidth).toBe('300px');
+    },
+  );
+
+  describe('a maxWidth string, read with the CSS parser', () => {
+    // jsdom has no `CSS.supports`. This stub rejects only `'5foo'`, which has
+    // the shape of a length, so the browser's check is the only one that
+    // rejects it. The tooltip rejects every other case below itself.
+    beforeEach(() => {
+      vi.stubGlobal('CSS', {
+        ...globalThis.CSS,
+        supports: (_property: string, value: string) => value !== '5foo',
+      });
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it.each([
+      '384',
+      '5foo',
+      '0px',
+      '1e999px',
+      `${'9'.repeat(400)}px`,
+      '50%',
+      'inherit',
+      'calc(100px)',
+      'var(--w2)',
+      'if(media(min-width: 1px): none; else: 300px)',
+      '--cb-w(1)',
+    ])(
+      'keeps the default 300px cap for %s, which is not a plain positive length',
+      maxWidth => {
+        render(
+          <Tooltip content="Tooltip text" isDefaultOpen maxWidth={maxWidth}>
+            <button type="button">Trigger</button>
+          </Tooltip>,
+        );
+        const content = screen.getByText('Tooltip text');
+        expect(content.getAttribute('style') ?? '').not.toContain(
+          '--x-maxWidth',
+        );
+        expect(getComputedStyle(content).maxWidth).toBe('300px');
+      },
+    );
   });
 
   it('calls onOpenChange(true) when shown via hover', async () => {
@@ -563,12 +638,6 @@ describe('Tooltip', () => {
     });
   });
   describe('touch', () => {
-    // The modality is document-global; a tap in one case must not decide the
-    // next one's answer.
-    beforeEach(() => {
-      __resetInteractionModalityForTest();
-    });
-
     /**
      * A tap, in the order a browser dispatches it: the finger's pointer events,
      * then the hover it synthesizes, then the `click` that says the touch was a
@@ -1474,10 +1543,6 @@ describe('Tooltip sibling mode (anchorRef)', () => {
 });
 
 describe('script focus after a pointer press that focused nothing', () => {
-  beforeEach(() => {
-    __resetInteractionModalityForTest();
-  });
-
   // Script focus matches `:focus-visible` in a real browser after a press on
   // page text; jsdom does not model it, so the case stands it up.
   function focusByScript(element: HTMLElement) {
@@ -1693,10 +1758,6 @@ describe('Tooltip surface press', () => {
 });
 
 describe('Tooltip on every input (component:Tooltip FR5)', () => {
-  beforeEach(() => {
-    __resetInteractionModalityForTest();
-  });
-
   /** An info-only trigger: a span, or a button. */
   function setup(
     touchTrigger?: 'auto' | 'tap' | 'none',

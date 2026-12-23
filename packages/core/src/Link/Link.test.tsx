@@ -170,18 +170,59 @@ describe('Link', () => {
     expect(screen.getByRole('link')).toBeInTheDocument();
   });
 
-  it('applies isDisabled state correctly', () => {
-    render(
-      <Link href="/test" isDisabled>
+  it('keeps a native link focused when it becomes disabled and when it is enabled again', () => {
+    const fixture = (isDisabled: boolean) => (
+      <Link href="/test" isDisabled={isDisabled} tabIndex={undefined}>
         Disabled Link
-      </Link>,
+      </Link>
     );
+    const {rerender} = render(fixture(false));
+    screen.getByRole('link').focus();
+    rerender(fixture(true));
     // The href-less anchor keeps a Tab stop and an explicit link role.
     const link = screen.getByRole('link', {name: 'Disabled Link'});
     expect(link).toHaveAttribute('aria-disabled', 'true');
     expect(link).toHaveAttribute('tabIndex', '0');
     // Visual classes are preserved in the disabled state.
     expect(link?.className).toContain('astryx-link');
+    expect(link).toHaveFocus();
+    rerender(fixture(false));
+    const enabled = screen.getByRole('link', {name: 'Disabled Link'});
+    expect(enabled).toHaveAttribute('href', '/test');
+    expect(enabled).toHaveFocus();
+    expect(document.body).not.toHaveFocus();
+  });
+
+  it('keeps focus while disabled, and has no element that takes focus when enabled with a rejected destination', () => {
+    // A scheme the safe-destination check rejects.
+    const rejected = ['data:text/html', 'x'].join(',');
+    const fixture = (isDisabled: boolean) => (
+      <Link href={rejected} isDisabled={isDisabled}>
+        Destination
+      </Link>
+    );
+    const {rerender, container} = render(fixture(true));
+    const disabled = screen.getByRole('link', {name: 'Destination'});
+    disabled.focus();
+    expect(disabled).toHaveFocus();
+    rerender(fixture(false));
+    // The enabled form of a rejected destination is an anchor with no href
+    // and no tab stop, so focus has nowhere to stay.
+    const anchor = container.querySelector('a');
+    expect(anchor).not.toHaveAttribute('href');
+    expect(anchor).not.toHaveAttribute('tabindex');
+  });
+
+  it('keeps focus on the element it renders next when a focused button-form link gains a destination', () => {
+    const fixture = (href?: string) => (
+      <Link href={href} onClick={() => {}}>
+        Destination
+      </Link>
+    );
+    const {rerender} = render(fixture());
+    screen.getByRole('button', {name: 'Destination'}).focus();
+    rerender(fixture('/test'));
+    expect(screen.getByRole('link', {name: 'Destination'})).toHaveFocus();
   });
 
   it('disabled link has no href attribute', () => {
@@ -210,19 +251,23 @@ describe('Link', () => {
     expect(notCancelled).toBe(false);
   });
 
-  it('disabled link with onClick fires neither navigation nor the consumer onClick', () => {
+  it('keeps focus and blocks activation when a link with onClick becomes disabled', () => {
     const handleClick = vi.fn();
-    const {container} = render(
-      <Link href="/test" isDisabled onClick={handleClick}>
-        Disabled Link
-      </Link>,
+    const fixture = (isDisabled: boolean) => (
+      <Link href="/test" isDisabled={isDisabled} onClick={handleClick}>
+        Destination
+      </Link>
     );
+    const {rerender} = render(fixture(false));
+    screen.getByRole('link', {name: 'Destination'}).focus();
+    rerender(fixture(true));
     // With onClick present, a disabled Link renders as a disabled <button>
     // (useInteractiveRole excludes a disabled href). Either way the rendered
     // root must carry no live href and never invoke the consumer handler.
-    const el = container.firstElementChild as HTMLElement;
-    expect(el).not.toHaveAttribute('href');
-    fireEvent.click(el);
+    const button = screen.getByRole('button', {name: 'Destination'});
+    expect(button).toHaveFocus();
+    expect(button).not.toHaveAttribute('href');
+    fireEvent.click(button);
     expect(handleClick).not.toHaveBeenCalled();
   });
 
@@ -238,18 +283,30 @@ describe('Link', () => {
     expect(link).not.toHaveAttribute('rel');
   });
 
-  it('disabled link renders a plain anchor, not the custom LinkComponent', () => {
-    render(
-      <LinkProvider component={CustomLink}>
-        <Link href="/custom" as={CustomLink} isDisabled>
-          Disabled Custom
+  it('keeps focus when the disabled anchor replaces a router link without a DOM ref', () => {
+    function RouterLink({
+      ref: _ref,
+      ...props
+    }: React.ComponentPropsWithRef<'a'>) {
+      return <CustomLink {...props} />;
+    }
+    const fixture = (isDisabled: boolean) => (
+      <LinkProvider component={RouterLink}>
+        <Link href="/custom" isDisabled={isDisabled} tabIndex={-1}>
+          Destination
         </Link>
-      </LinkProvider>,
+      </LinkProvider>
     );
-    const link = screen.getByText('Disabled Custom').closest('a');
-    expect(link).not.toBeNull();
-    expect(link).not.toHaveAttribute('data-custom-link');
-    expect(link).not.toHaveAttribute('href');
+    const {rerender} = render(fixture(false));
+    const enabled = screen.getByRole('link', {name: 'Destination'});
+    expect(enabled).toHaveAttribute('data-custom-link');
+    enabled.focus();
+    rerender(fixture(true));
+    const disabled = screen.getByRole('link', {name: 'Destination'});
+    expect(disabled).toHaveFocus();
+    expect(disabled).toHaveAttribute('tabindex', '-1');
+    expect(disabled).not.toHaveAttribute('data-custom-link');
+    expect(disabled).not.toHaveAttribute('href');
   });
 
   it('renders external link with icon and target="_blank"', () => {
@@ -762,6 +819,22 @@ describe('Link inherited interactive role', () => {
     expect(link).not.toHaveAttribute('data-custom-link');
     expect(link).not.toHaveAttribute('href');
     expect(link).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('keeps focus while disabled, and renders an anchor that takes no focus when enabled inside a link-role owner with no href', () => {
+    const fixture = (isDisabled: boolean) => (
+      <InteractiveRoleContext value="link">
+        <Link isDisabled={isDisabled}>Profile</Link>
+      </InteractiveRoleContext>
+    );
+    const {rerender, container} = render(fixture(true));
+    const disabled = screen.getByRole('link', {name: 'Profile'});
+    disabled.focus();
+    expect(disabled).toHaveFocus();
+    rerender(fixture(false));
+    const anchor = container.querySelector('a');
+    expect(anchor).not.toHaveAttribute('href');
+    expect(anchor).not.toHaveAttribute('tabindex');
   });
 
   it('renders a disabled button for a disabled Link with href inside a button-role owner', () => {
