@@ -1431,7 +1431,10 @@ export function PowerSearch({
   const announce = useAnnounce();
   // PowerSearch words its Clear all as its record does; the field announces
   // these words instead of Tokenizer's (component:Tokenizer AR7).
-  const clearAllMessage = clearAllAnnouncement(filters, t);
+  const clearAllMessage = useMemo(
+    () => clearAllAnnouncement(filters, t),
+    [filters, t],
+  );
   // Build combined endContent from resultCount + endContent props
   const combinedEndContent = useMemo((): React.ReactNode => {
     const resultCountNode =

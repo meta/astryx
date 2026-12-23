@@ -2,6 +2,7 @@
 
 import {act, render} from '@testing-library/react';
 import {expect, it, vi} from 'vitest';
+import type * as PopoverModule from '../Popover/usePopover';
 import {WidthAdaptivePowerSearch} from './WidthAdaptive';
 import {
   clearAllAnnouncement,
@@ -13,7 +14,7 @@ const hooks = vi.hoisted(() => ({
   onHide: undefined as (() => void) | undefined,
 }));
 vi.mock('../Popover/usePopover', async importOriginal => {
-  const actual = await importOriginal<typeof import('../Popover/usePopover')>();
+  const actual = await importOriginal<typeof PopoverModule>();
   return {
     ...actual,
     usePopoverInternal(...args: Parameters<typeof actual.usePopoverInternal>) {
