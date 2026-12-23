@@ -380,6 +380,20 @@ function toUnixSeconds(value: Date | number): number {
   return value;
 }
 
+const SECONDS_PER_DAY = 86400;
+
+/**
+ * Whether a row's time is after a stored date value. The date editors store a
+ * calendar day as its midnight, so a value at UTC midnight is that whole day.
+ * Any other value is an instant. A filter value does not carry the field's
+ * `timezoneID`, so the midnight of another zone also reads as an instant.
+ */
+function isAfterDateValue(ts: number, unixSeconds: number): boolean {
+  return unixSeconds % SECONDS_PER_DAY === 0
+    ? ts >= unixSeconds + SECONDS_PER_DAY
+    : ts > unixSeconds;
+}
+
 function isStringArray(value: unknown): value is string[] {
   return Array.isArray(value) && value.every(item => typeof item === 'string');
 }
@@ -452,7 +466,7 @@ function matchesFilter(
         return ts < filterValue.unixSeconds;
       }
       if (operator === DateOps.AFTER) {
-        return ts > filterValue.unixSeconds;
+        return isAfterDateValue(ts, filterValue.unixSeconds);
       }
       return true;
     }
@@ -463,13 +477,15 @@ function matchesFilter(
       }
       const ts = toUnixSeconds(fieldValue);
       if (operator === DateOps.BETWEEN) {
+        const {start, end} = filterValue.value;
         const nowSeconds = Date.now() / 1000;
-        const start = resolveDateTimeRangePart(
-          filterValue.value.start,
-          nowSeconds,
-        );
-        const end = resolveDateTimeRangePart(filterValue.value.end, nowSeconds);
-        return ts >= start && ts <= end;
+        const startSeconds = resolveDateTimeRangePart(start, nowSeconds);
+        const endSeconds = resolveDateTimeRangePart(end, nowSeconds);
+        const isAfterEnd =
+          end.type === 'ABSOLUTE'
+            ? isAfterDateValue(ts, endSeconds)
+            : ts > endSeconds;
+        return ts >= startSeconds && !isAfterEnd;
       }
       return true;
     }
