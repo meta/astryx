@@ -221,8 +221,8 @@ export const FullBleedVertical: Story = {
 
 /**
  * A variant a theme adds but does not paint draws exactly as `subtle`. It
- * still reflects `data-variant="hairline"`, so a theme's background color for
- * it draws the line.
+ * still reflects `data-variant="hairline"`, so a theme that paints it keeps
+ * its own paint, with no line over it.
  */
 export const UnpaintedThemeVariant: Story = {
   render: () => (

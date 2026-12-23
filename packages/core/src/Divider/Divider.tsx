@@ -95,11 +95,11 @@ const lineStyles = stylex.create({
   subtle: {
     backgroundColor: colorVars['--color-border'],
   },
-  // A theme-added variant's line draws the background color a theme gives
-  // the root, which the theme compiler copies to `--_divider-rule-paint`. A
-  // theme that paints nothing for it leaves the subtle line.
+  // Subtle until a theme paints the root. A paint copied to
+  // `--_divider-root-paint` is not a number, so the `calc()` is invalid and
+  // the line is transparent: the root keeps the theme's paint.
   themeAdded: {
-    backgroundColor: `var(--_divider-rule-paint, ${colorVars['--color-border']})`,
+    backgroundColor: `color-mix(in srgb, ${colorVars['--color-border']} calc(100% * var(--_divider-root-paint, 1)), transparent)`,
   },
   strong: {
     backgroundColor: colorVars['--color-border-emphasized'],

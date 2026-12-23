@@ -135,15 +135,17 @@ export const derivedVarRegistry: Record<string, DerivedVarEntry[]> = {
     {property: 'padding', expand: 'container'},
   ],
   divider: [
-    {
-      property: 'backgroundColor',
-      vars: ['--_divider-rule-paint'],
-    },
-    {
-      property: 'background-color',
-      vars: ['--_divider-rule-paint'],
-    },
-  ],
+    'backgroundColor',
+    'background-color',
+    'background',
+    'backgroundImage',
+    'background-image',
+    'boxShadow',
+    'box-shadow',
+  ].map(property => ({
+    property,
+    vars: ['--_divider-root-paint'],
+  })),
   drawer: [{property: 'padding', expand: 'container'}],
   'context-menu': [
     {property: 'borderRadius', vars: ['--_dropdown-menu-radius']},

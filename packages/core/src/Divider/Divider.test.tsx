@@ -84,9 +84,9 @@ describe('Divider', () => {
       'background-color',
     );
     expect(subtlePaint).not.toBeNull();
-    // The theme's paint when it writes one, else the subtle paint.
+    // The subtle paint until a theme paints the root, then none.
     expect(rulePaint?.replace(/\s/g, '')).toBe(
-      `var(--_divider-rule-paint,${subtlePaint})`,
+      `color-mix(insrgb,${subtlePaint}calc(100%*var(--_divider-root-paint,1)),transparent)`,
     );
     expect(screen.getByTestId('custom')).toHaveAttribute(
       'data-variant',
@@ -94,7 +94,7 @@ describe('Divider', () => {
     );
   });
 
-  it("gives a theme-added variant the theme paints the theme's line: its background color also writes the rule's paint", () => {
+  it("leaves a theme-added variant the theme paints with the theme's root paint: the rule draws nothing over it", () => {
     const css = generateThemeCSS(
       defineTheme({
         name: 'divider-hairline',
@@ -106,10 +106,10 @@ describe('Divider', () => {
     const hairline =
       /\.astryx-divider\[data-variant="hairline"\] \{([^}]*)\}/.exec(css)?.[1];
     expect(hairline).toMatch(/background-color:\s*#c80000/);
-    expect(hairline).toMatch(/--_divider-rule-paint:\s*#c80000/);
+    expect(hairline).toMatch(/--_divider-root-paint:\s*#c80000/);
   });
 
-  it("leaves a theme's background image fill on a theme-added variant's root, under the line (FR3 limit)", () => {
+  it("leaves a theme's background image fill on a theme-added variant's root, with no line over it", () => {
     const css = generateThemeCSS(
       defineTheme({
         name: 'divider-hairline-image',
@@ -125,7 +125,7 @@ describe('Divider', () => {
     const hairline =
       /\.astryx-divider\[data-variant="hairline"\] \{([^}]*)\}/.exec(css)?.[1];
     expect(hairline).toMatch(/background-image:\s*linear-gradient/);
-    expect(hairline).not.toMatch(/--_divider-rule-paint/);
+    expect(hairline).toMatch(/--_divider-root-paint:\s*linear-gradient/);
   });
 
   it('forwards ref correctly', () => {

@@ -77,11 +77,31 @@ export const docs = {
     derived: [
       {
         property: 'backgroundColor',
-        vars: ['--_divider-rule-paint'],
+        vars: ['--_divider-root-paint'],
       },
       {
         property: 'background-color',
-        vars: ['--_divider-rule-paint'],
+        vars: ['--_divider-root-paint'],
+      },
+      {
+        property: 'background',
+        vars: ['--_divider-root-paint'],
+      },
+      {
+        property: 'backgroundImage',
+        vars: ['--_divider-root-paint'],
+      },
+      {
+        property: 'background-image',
+        vars: ['--_divider-root-paint'],
+      },
+      {
+        property: 'boxShadow',
+        vars: ['--_divider-root-paint'],
+      },
+      {
+        property: 'box-shadow',
+        vars: ['--_divider-root-paint'],
       },
     ],
   },
