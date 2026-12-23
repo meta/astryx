@@ -2,11 +2,15 @@
 
 import * as stylex from '@stylexjs/stylex';
 import {fireEvent, render, screen} from '@testing-library/react';
-import {describe, expect, it, vi} from 'vitest';
+import {beforeAll, describe, expect, it, vi} from 'vitest';
 import {Table} from './Table';
 import {TableBody} from './TableBody';
 import {TableCell, type TableCellProps} from './TableCell';
 import {TableRow} from './TableRow';
+import {warmContextMenuSurface} from '../ContextMenu/__tests__/warmContextMenuSurface';
+
+// Each open below shows a loaded menu.
+beforeAll(warmContextMenuSurface, 20000);
 
 const callerStyles = stylex.create({
   cell: {minInlineSize: 0},

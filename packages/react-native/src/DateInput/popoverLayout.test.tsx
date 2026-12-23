@@ -2,13 +2,14 @@
 
 /**
  * The drawn date popover's layout (DateInput, DateTimeInput and DateRangeInput with `presentation="popover"`): the
- * popover keeps the side it opened on while it grows (FloatingSurface `keepsSide`, fitPanel `keepsPreferred`), anchors
+ * popover prefers the side it took last and moves across only when its whole content fits there alone (FloatingSurface
+ * `keepsSide`, fitPanel), anchors
  * to the whole field in a layer (PopoverAnchorContext), sizes the calendar to the month's own week rows, centres the
  * calendar toggle in the field row, and the range field keeps the row's width. Render-model facts (layout events are
  * driven by hand); what a device draws is the captures' evidence.
  */
 import React from 'react';
-import {Dimensions, StyleSheet, Text} from 'react-native';
+import {Dimensions, Platform, StyleSheet, Text} from 'react-native';
 import type {HostInstance} from 'react-native';
 import renderer, {act} from 'react-test-renderer';
 import type {ReactTestInstance, ReactTestRenderer} from 'react-test-renderer';
@@ -72,6 +73,24 @@ const LOW_FIELD = {x: 16, y: 450, width: 368, height: 40};
 
 function surface(keepsSide: boolean) {
   let tree!: ReactTestRenderer;
+  const element = (frame: typeof FRAME) =>
+    themedElement(
+      <LayerFrameContext.Provider value={frame}>
+        <FloatingSurface
+          anchor={LOW_FIELD}
+          inLayer
+          placement="below"
+          alignment="start"
+          padding={8}
+          testID="surface"
+          capsContent
+          keepsSide={keepsSide}
+          a11y={{}}
+          onTouchStart={() => undefined}>
+          <Text>Calendar</Text>
+        </FloatingSurface>
+      </LayerFrameContext.Provider>,
+    );
   act(() => {
     tree = renderer.create(
       themedElement(
@@ -106,54 +125,147 @@ function surface(keepsSide: boolean) {
   return {
     tree,
     layout,
+    frame: (frame: typeof FRAME) => act(() => tree.update(element(frame))),
     style: () => StyleSheet.flatten(host().props.style),
   };
 }
 
 describe('drawn date popover layout', () => {
-  it('fitPanel keepsPreferred stays on the preferred side and caps there instead of flipping', () => {
+  it('fitPanel: the preferred side when the whole panel fits there, else the other side when it fits there, else capped on the roomier side', () => {
     const input = {
       anchor: LOW_FIELD,
-      height: 400,
+      height: 250,
       bounds: FRAME.window,
       gap: 4,
       margin: 8,
     };
     expect(fitPanel({...input, preferred: 'below'})).toEqual({
+      side: 'below',
+      top: 494,
+      maxHeight: undefined,
+    });
+    expect(fitPanel({...input, height: 400, preferred: 'below'})).toEqual({
       side: 'above',
       top: 450 - 4 - 400,
       maxHeight: undefined,
     });
-    expect(
-      fitPanel({...input, preferred: 'below', keepsPreferred: true}),
-    ).toEqual({side: 'below', top: 494, maxHeight: 298});
-    // A height that fits keeps no cap.
+    // Neither side holds 500: capped on the roomier side (above: 438).
+    expect(fitPanel({...input, height: 500, preferred: 'below'})).toEqual({
+      side: 'above',
+      top: 450 - 4 - 438,
+      maxHeight: 438,
+    });
+  });
+
+  it('fitPanel slides: fitting neither side but the bounds, the panel moves over the anchor by its shortfall, whole; taller than the bounds it is capped', () => {
+    const input = {
+      anchor: LOW_FIELD,
+      bounds: FRAME.window,
+      gap: 4,
+      margin: 8,
+      preferred: 'below' as const,
+      slides: true,
+    };
+    // 500 fits neither side (298 below, 438 above) but fits the bounds (784): above, from the top margin down, over the field.
+    expect(fitPanel({...input, height: 500})).toEqual({
+      side: 'above',
+      top: 8,
+      maxHeight: undefined,
+      slid: true,
+    });
+    // A field high on the screen: the roomier side is below, so the panel ends at the bottom margin.
     expect(
       fitPanel({
         ...input,
-        height: 250,
-        preferred: 'below',
-        keepsPreferred: true,
+        anchor: {...LOW_FIELD, y: 250},
+        height: 600,
       }),
-    ).toEqual({side: 'below', top: 494, maxHeight: undefined});
+    ).toEqual({
+      side: 'below',
+      top: 800 - 8 - 600,
+      maxHeight: undefined,
+      slid: true,
+    });
+    // Taller than the bounds: capped on the roomier side, as before.
+    expect(fitPanel({...input, height: 790})).toEqual({
+      side: 'above',
+      top: 450 - 4 - 438,
+      maxHeight: 438,
+    });
+    // A side that holds it still wins.
+    expect(fitPanel({...input, height: 250})).toEqual({
+      side: 'below',
+      top: 494,
+      maxHeight: undefined,
+    });
   });
 
-  it('a surface that keeps its side stays below when it grows past the room there (capped, scrolls); without it, it jumps above', () => {
+  it('the band where neither side holds the month (720x1600 at 320 dpi, tab bar away, header collapsed): the popover shows whole, slid over the field', () => {
+    // The layer's clear area: below the collapsed header (109.5 dp) to above the navigation bar (776 dp). The 5-row
+    // popover is 354 dp; the field is 34 dp tall. Field tops at 773 px and 911 px are 386.5 dp and 455.5 dp.
+    const bounds = {x: 0, y: 109.5, width: 360, height: 666.5};
+    for (const fieldTop of [386.5, 455.5]) {
+      const anchor = {x: 26, y: fieldTop, width: 236, height: 34};
+      const room = {
+        below: bounds.y + bounds.height - 8 - (fieldTop + 34 + 4),
+        above: fieldTop - 4 - (bounds.y + 8),
+      };
+      expect(room.below).toBeLessThan(354);
+      expect(room.above).toBeLessThan(354);
+      const fit = fitPanel({
+        anchor,
+        height: 354,
+        bounds,
+        preferred: 'below',
+        gap: 4,
+        margin: 8,
+        slides: true,
+      });
+      expect(fit.maxHeight).toBeUndefined();
+      expect(fit.slid).toBe(true);
+      expect(fit.top).toBeGreaterThanOrEqual(bounds.y + 8);
+      expect(fit.top + 354).toBeLessThanOrEqual(bounds.y + bounds.height - 8);
+      // It lies over the field.
+      expect(fit.top < fieldTop + 34 && fit.top + 354 > fieldTop).toBe(true);
+    }
+  });
+
+  it('a popover that grows past the room below moves above whole when it fits there (no cap), and stays above when it shrinks again', () => {
     const kept = surface(true);
     kept.layout(250);
     expect(kept.style()).toMatchObject({top: 494});
     expect(kept.style().maxHeight).toBeUndefined();
     kept.layout(400);
-    expect(kept.style()).toMatchObject({top: 494, maxHeight: 298});
+    expect(kept.style().maxHeight).toBeUndefined();
+    expect(kept.style().top).not.toBe(494);
+    // Above, it hangs by its bottom edge at the field's gap.
+    const aboveBottom = kept.style().bottom;
+    expect(aboveBottom).toBeDefined();
+    kept.layout(250);
+    expect(kept.style().bottom).toBe(aboveBottom);
     act(() => kept.tree.unmount());
 
+    // Without it the surface returns below as soon as it fits there again.
     const free = surface(false);
+    free.layout(400);
+    expect(free.style().top).not.toBe(494);
     free.layout(250);
     expect(free.style()).toMatchObject({top: 494});
-    free.layout(400);
-    expect(free.style().maxHeight).toBeUndefined();
-    expect(free.style().top).not.toBe(494);
     act(() => free.tree.unmount());
+  });
+
+  it('when the room below shrinks while it is open (a bar returns), the popover moves above whole instead of shrinking below', () => {
+    const kept = surface(true);
+    kept.layout(250);
+    expect(kept.style()).toMatchObject({top: 494});
+    // The bottom 120 dp are covered now: 178 dp below, 438 above.
+    kept.frame({
+      ...FRAME,
+      safe: {x: 0, y: 0, width: 400, height: 680},
+    });
+    expect(kept.style().maxHeight).toBeUndefined();
+    expect(kept.style().top).not.toBe(494);
+    act(() => kept.tree.unmount());
   });
 
   it('useAnchor measures the target it is given (the whole field) instead of the trigger', () => {
@@ -425,52 +537,120 @@ describe('drawn date popover layout', () => {
       Math.ceil((MIN_TOUCH_TARGET - 36) / 2),
     );
   });
+});
 
-  it('Popover keeps the side it opened on: content that grows past the room below stays below, capped (it fits above)', () => {
-    const {height: H} = Dimensions.get('window');
-    const tree = renderWithTheme(
-      <LayerProvider id="layers">
-        <Popover id="p" label="Calendar" content={<Text>Body</Text>}>
-          <Text>Open</Text>
-        </Popover>
-      </LayerProvider>,
-    );
-    const popover = tree.root.findAll(
-      node => (node.type as {name?: string}).name === 'Popover',
-    )[0]!;
-    // The trigger 300 dp above the window's bottom: about 250 dp of room below, much more above.
-    const anchorTop = H - 300;
-    stubWindowRect(firstHost(popover), {
-      x: 16,
-      y: anchorTop,
-      width: 80,
-      height: 40,
-    });
-    act(() => popover.props.onOpenChange?.(true));
-    if (layerSurfaces(tree.root).length === 0) {
-      act(() =>
-        firstHost(popover).props.onTouchStart({
-          nativeEvent: {pageX: 20, pageY: anchorTop + 10, touches: [{}]},
-        }),
-      );
-      act(() => firstHost(popover).props.onTouchEnd({nativeEvent: {}}));
-    }
-    const box = () => layerSurfaces(tree.root)[0]!;
-    act(() =>
-      box().props.onLayout({
-        nativeEvent: {layout: {x: 0, y: 0, width: 200, height: 120}},
-      }),
-    );
-    const first = StyleSheet.flatten(box().props.style);
-    expect(first.top).toBe(anchorTop + 40 + 4);
-    // The content grows to a height that fits above but not below.
-    act(() =>
-      box().props.onLayout({
-        nativeEvent: {layout: {x: 0, y: 0, width: 200, height: H - 420}},
-      }),
-    );
-    const grown = StyleSheet.flatten(box().props.style);
-    expect(grown.top).toBe(first.top);
-    expect(grown.maxHeight).toBeLessThan(H - 420);
+/** A Popover whose content fits neither side: whole, slid over its trigger and placed by its top. */
+function slidOverTrigger() {
+  const {height: H} = Dimensions.get('window');
+  const tree = renderWithTheme(
+    <LayerProvider id="layers">
+      <Popover id="p" label="Calendar" content={<Text>Body</Text>}>
+        <Text>Open</Text>
+      </Popover>
+    </LayerProvider>,
+  );
+  const popover = tree.root.findAll(
+    node => (node.type as {name?: string}).name === 'Popover',
+  )[0]!;
+  // A little below the middle: above is the roomier side, where a fitted panel would hang by its bottom edge.
+  const anchorTop = Math.round(H / 2) + 20;
+  stubWindowRect(firstHost(popover), {
+    x: 16,
+    y: anchorTop,
+    width: 80,
+    height: 40,
   });
+  act(() => popover.props.onOpenChange?.(true));
+  if (layerSurfaces(tree.root).length === 0) {
+    act(() =>
+      firstHost(popover).props.onTouchStart({
+        nativeEvent: {pageX: 20, pageY: anchorTop + 10, touches: [{}]},
+      }),
+    );
+    act(() => firstHost(popover).props.onTouchEnd({nativeEvent: {}}));
+  }
+  const box = () => layerSurfaces(tree.root)[0]!;
+  // Taller than either half, shorter than the window.
+  const tall = Math.round(H * 0.7);
+  act(() =>
+    box().props.onLayout({
+      nativeEvent: {layout: {x: 0, y: 0, width: 200, height: tall}},
+    }),
+  );
+  const placed = StyleSheet.flatten(box().props.style);
+  expect(placed.maxHeight).toBeUndefined();
+  expect(placed.bottom).toBeUndefined();
+  expect(typeof placed.top).toBe('number');
+  expect(Number(placed.top)).toBeLessThan(anchorTop + 40);
+  expect(Number(placed.top) + tall).toBeGreaterThan(anchorTop);
+}
+
+/** A Popover whose content grows past the room below: it moves above whole (no cap, no scroll). */
+function movesAboveWhole() {
+  const {height: H} = Dimensions.get('window');
+  const tree = renderWithTheme(
+    <LayerProvider id="layers">
+      <Popover id="p" label="Calendar" content={<Text>Body</Text>}>
+        <Text>Open</Text>
+      </Popover>
+    </LayerProvider>,
+  );
+  const popover = tree.root.findAll(
+    node => (node.type as {name?: string}).name === 'Popover',
+  )[0]!;
+  // The trigger 300 dp above the window's bottom: about 250 dp of room below, much more above.
+  const anchorTop = H - 300;
+  stubWindowRect(firstHost(popover), {
+    x: 16,
+    y: anchorTop,
+    width: 80,
+    height: 40,
+  });
+  act(() => popover.props.onOpenChange?.(true));
+  if (layerSurfaces(tree.root).length === 0) {
+    act(() =>
+      firstHost(popover).props.onTouchStart({
+        nativeEvent: {pageX: 20, pageY: anchorTop + 10, touches: [{}]},
+      }),
+    );
+    act(() => firstHost(popover).props.onTouchEnd({nativeEvent: {}}));
+  }
+  const box = () => layerSurfaces(tree.root)[0]!;
+  act(() =>
+    box().props.onLayout({
+      nativeEvent: {layout: {x: 0, y: 0, width: 200, height: 120}},
+    }),
+  );
+  const first = StyleSheet.flatten(box().props.style);
+  expect(first.top).toBe(anchorTop + 40 + 4);
+  // The content grows to a height that fits above but not below.
+  act(() =>
+    box().props.onLayout({
+      nativeEvent: {layout: {x: 0, y: 0, width: 200, height: H - 420}},
+    }),
+  );
+  const grown = StyleSheet.flatten(box().props.style);
+  expect(grown.top).not.toBe(first.top);
+  expect(grown.maxHeight).toBeUndefined();
+}
+
+describe.each(['ios', 'android'] as const)('Popover placement on %s', os => {
+  const original = Platform.OS;
+  beforeEach(() =>
+    Object.defineProperty(Platform, 'OS', {value: os, configurable: true}),
+  );
+  afterEach(() =>
+    Object.defineProperty(Platform, 'OS', {
+      value: original,
+      configurable: true,
+    }),
+  );
+  it(
+    'content that fits neither side shows whole, slid over its trigger and placed by its top',
+    slidOverTrigger,
+  );
+  it(
+    'content that grows past the room below moves above whole when it fits there (no cap, no scroll)',
+    movesAboveWhole,
+  );
 });

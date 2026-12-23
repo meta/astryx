@@ -779,6 +779,16 @@
     "dims": []
   },
   {
+    "component": "richtext/RichTextEditorLinkPopoverPlugin",
+    "storyId": "richtext-richtexteditor--with-link-popover-plugin",
+    "dims": []
+  },
+  {
+    "component": "richtext/RichTextEditorLinkPopoverPlugin",
+    "storyId": "richtext-richtexteditor--with-link-popover-plugin-in-wide-table",
+    "dims": []
+  },
+  {
     "component": "richtext/RichTextEditorTablePlugin",
     "storyId": "richtext-richtexteditor--with-table",
     "dims": []

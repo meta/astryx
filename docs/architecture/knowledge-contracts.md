@@ -1277,7 +1277,7 @@ unset `REVIEW_APP`, an unreadable permission, or any lower permission leaves the
 app's reviews without effect. The status is published by the workflow's own
 identity, never by a person's account.
 
-In React Native lab (DEC-25), only an ENGOWNER approval clears the gate.
+In React Native lab (DEC-25), only an ENGOWNER approval clears the gate. For a design owner's code in a package other than Core, Lab and the themes, or an added, removed or renamed token (DEC-30), only an ENGOWNER approval clears the gate.
 
 Rejected: counting any app approval on the pull request, because an approval of
 an earlier head or one followed by a request for changes would keep the gate
@@ -1615,6 +1615,22 @@ waits. Rejected: blocking on a pre-existing defect, because it makes the author
 repair the base. Rejected: a contrast finding as a ratio alone, because the
 author and the owner then cannot see which use fails or whether the pull
 request made it worse.
+
+### DEC-30 — A design owner's merge without an engineering owner needs the review app's spec review
+
+**Reference:** `architecture:knowledge-contracts/DEC-30`
+**Decider:** `cixzhang`, `2026-12-22`
+
+Owner decision, 2026-12-22: a pull request whose author is listed in
+`.github/DESIGNOWNERS` merges without an engineering owner's decision only where
+the review gate already allows it (`spec:AST-030` FR15, DEC-10), and only once
+the review app has approved its exact head against the applicable specs. A
+change only in the gate's safe spaces (`packages/lab/`, `apps/sandbox/`,
+`apps/storybook/`) needs neither. An engineering owner still reviews code in a
+package other than Core, Lab and the themes, such as the CLI or RichText
+(templates under `packages/cli/assets/templates/` are not CLI code), and any
+added, removed or renamed token. A knowledge record in the pull request still
+takes the owner approval DEC-14 requires.
 
 ## Verification
 

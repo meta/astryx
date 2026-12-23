@@ -19,7 +19,7 @@ verified_by:
     apps/storybook/rtl-audit/verified-not-applicable.json,
     apps/storybook/rtl-audit/targets.json,
   ]
-modules: []
+modules: [module:LayerProvider/moduleLoader]
 families: []
 design_specs: []
 architecture: [architecture:layer-runtime]

@@ -6,11 +6,15 @@
  * @position Validates contextMenuActions aggregation + header context menus
  */
 
-import {describe, it, expect, vi, beforeEach} from 'vitest';
+import {beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
 import {render, screen, fireEvent} from '@testing-library/react';
 import {Table} from './Table';
 import type {TablePlugin, TableColumn} from './types';
 import {resolveContextActions} from './tableContextMenu';
+import {warmContextMenuSurface} from '../ContextMenu/__tests__/warmContextMenuSurface';
+
+// Each open below shows a loaded menu.
+beforeAll(warmContextMenuSurface, 20000);
 
 // jsdom doesn't implement the Popover API; mirror the ContextMenu test's mock
 // so the menu can "open" and its items become queryable (as hidden).

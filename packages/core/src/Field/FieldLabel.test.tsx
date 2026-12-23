@@ -17,6 +17,7 @@ import {declaredValue} from '../__tests__/stylexDeclarations';
 import {InternationalizationProvider} from '../i18n';
 import {FieldLabel} from './FieldLabel';
 import {Switch} from '../Switch/Switch';
+import {ClickableCard} from '../ClickableCard/ClickableCard';
 import {themeProps} from '../utils/themeProps';
 import {__resetInteractionModalityForTest} from '../utils/interactionModality';
 
@@ -50,6 +51,61 @@ describe('FieldLabel', () => {
     ).toBe('var(--color-text-secondary)');
     const marker = screen.getByText('Optional').closest('span') as Element;
     expect(declaredValue(marker, 'color')).toBe('var(--color-text-secondary)');
+  });
+
+  it('paints a visible description as Text, so a theme rule on Text/text reaches it', () => {
+    render(
+      <FieldLabel
+        label="Email"
+        inputID="email-input"
+        description="We never share it"
+        descriptionID="email-desc"
+      />,
+    );
+    const description = document.getElementById('email-desc');
+    expect(description).toHaveClass('astryx-text');
+    expect(description).toHaveAttribute('data-type', 'supporting');
+    expect(description).toHaveTextContent('We never share it');
+  });
+
+  it('keeps a press on the description out of a clickable card after isLabelHidden changes', () => {
+    const onCardClick = vi.fn();
+    const onControlClick = vi.fn();
+    const field = (isLabelHidden: boolean) => (
+      <ClickableCard label="Open" onClick={onCardClick}>
+        <FieldLabel
+          label="Email"
+          inputID="email-input"
+          description="We never share it"
+          descriptionID="email-desc"
+          isLabelHidden={isLabelHidden}
+        />
+        <input id="email-input" type="checkbox" onClick={onControlClick} />
+      </ClickableCard>
+    );
+    const {rerender} = render(field(true));
+    for (const isLabelHidden of [false, true]) {
+      rerender(field(isLabelHidden));
+      fireEvent.click(document.getElementById('email-desc')!);
+    }
+    expect(onControlClick).toHaveBeenCalledTimes(2);
+    expect(onCardClick).not.toHaveBeenCalled();
+  });
+
+  it('keeps a hidden description out of the Text target', () => {
+    // A hidden description paints nothing, so no theme rule has a box to style.
+    render(
+      <FieldLabel
+        label="Email"
+        inputID="email-input"
+        description="We never share it"
+        descriptionID="email-desc"
+        isLabelHidden
+      />,
+    );
+    const description = document.getElementById('email-desc');
+    expect(description).not.toHaveClass('astryx-text');
+    expect(description).toHaveTextContent('We never share it');
   });
 
   it('renders label text', () => {
