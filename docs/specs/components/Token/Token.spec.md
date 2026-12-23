@@ -203,8 +203,7 @@ Consumer migration instructions belong in consumer docs and release notes.
   token's inner button is named by its full visible text, and its Remove button
   by the same translated string over that text.
 - **AR3 — Hidden label.** With `isLabelHidden`, the Label text stays in the
-  accessibility tree and names the token, unless a caller `aria-label` or
-  `aria-labelledby` names a clickable token's inner button (AR2), and no element with the generic role
+  accessibility tree and names the token, unless, in the link structure, a caller `aria-labelledby` names the link, or, in the clickable structure, a caller `aria-label` or `aria-labelledby` names the inner button (AR2, FR10), and no element with the generic role
   carries a name (WAI-ARIA 1.2). The root carries `aria-label` equal to the
   label. Implementation gap: on the static, clickable, and link-and-remove
   structures that root is a role-less `span`.
