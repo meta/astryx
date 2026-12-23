@@ -22,7 +22,7 @@ verified_by:
     scripts/check-knowledge.mjs,
   ]
 modules: []
-families: [family:overlay-dismissal]
+families: [family:input-fields/FR7, family:overlay-dismissal]
 design_specs: []
 architecture:
   [
@@ -32,7 +32,27 @@ architecture:
   ]
 contributing: []
 system_specs:
-  [spec:AST-020/FR15, spec:AST-058, spec:AST-085, spec:AST-086, spec:AST-092]
+  [
+    spec:AST-020/FR15,
+    spec:AST-056/AR1,
+    spec:AST-056/FR1,
+    spec:AST-058,
+    spec:AST-058/FR9,
+    spec:AST-059/FR2,
+    spec:AST-059/FR7,
+    spec:AST-085,
+    spec:AST-085/FR1,
+    spec:AST-085/FR2,
+    spec:AST-086,
+    spec:AST-086/FR8,
+    spec:AST-092,
+    spec:AST-092/FR1,
+    spec:AST-092/FR2,
+    spec:AST-092/FR4,
+    spec:AST-092/FR6,
+    spec:AST-092/FR7,
+    spec:AST-092/FR9,
+  ]
 ---
 
 # BaseTypeahead component contract

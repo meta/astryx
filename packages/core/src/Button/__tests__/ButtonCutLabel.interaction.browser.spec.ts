@@ -4,8 +4,8 @@
  * @file ButtonCutLabel.interaction.browser.spec.ts
  * @input The built Button Truncation story in a real browser
  * @output Proof that keyboard focus on a Button whose label is cut shows the
- *   full label in an undescribed tooltip, also when focus arrives before the
- *   tooltip's module has loaded; that Escape closes it; and that a hover or a
+ *   full label in an undescribed tooltip, also on the first focus, which
+ *   loads the tooltip's module; that Escape closes it; and that a hover or a
  *   fitting label shows nothing
  * @position Interaction evidence for Button FR18 and
  *   packages/core/src/Text/cutTextOnKeyboardFocus.tsx
@@ -57,7 +57,7 @@ test('keyboard focus on a cut label shows it in full, undescribed, and Escape cl
   await expect(tooltip).toHaveCount(0);
 });
 
-test('a keyboard focus that arrives as the page loads shows the tooltip once its module loads', async ({
+test('the first keyboard focus loads the tooltip module and shows the tooltip once it loads', async ({
   page,
 }) => {
   // Holds the request for the tooltip's module, so focus arrives while it is
@@ -75,9 +75,12 @@ test('a keyboard focus that arrives as the page loads shows the tooltip once its
   await page.goto(story());
   const button = page.getByRole('button', {name: LONG});
   await button.waitFor();
-  await expect.poll(() => isRequested).toBe(true);
+  // Nothing loads until the first keyboard focus.
+  await page.waitForTimeout(300);
+  expect(isRequested).toBe(false);
   await page.keyboard.press('Tab');
   await expect(button).toBeFocused();
+  await expect.poll(() => isRequested).toBe(true);
   await page.waitForTimeout(300);
   await expect(page.getByRole('tooltip')).toHaveCount(0);
   release();
@@ -100,9 +103,12 @@ test('a press during the load drops a keyboard focus held for it', async ({
   await page.goto(story());
   const button = page.getByRole('button', {name: LONG});
   await button.waitFor();
-  await expect.poll(() => isRequested).toBe(true);
+  // Nothing loads until the first keyboard focus.
+  await page.waitForTimeout(300);
+  expect(isRequested).toBe(false);
   await page.keyboard.press('Tab');
   await expect(button).toBeFocused();
+  await expect.poll(() => isRequested).toBe(true);
   // A press closes a tooltip; the one this focus held for the load too.
   const box = await button.boundingBox();
   if (box == null) {

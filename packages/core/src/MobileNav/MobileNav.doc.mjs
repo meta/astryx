@@ -65,9 +65,9 @@ export const docs = {
       description:
         'A slide-out drawer for mobile navigation. Accepts SideNav children.',
       // The drawer opens via showModal() and renders nothing while closed —
-      // overlay mode gives the Properties preview an open trigger instead of
-      // an empty stage (#2706). Declared on this entry (not the directory
-      // doc) so MobileNavToggle does not inherit it.
+      // overlay mode gives the Properties preview an open trigger instead of an
+      // empty stage. Declared on this entry (not the directory doc) so
+      // MobileNavToggle does not inherit it.
       playground: {
         overlay: true,
         defaults: {
@@ -170,8 +170,8 @@ export const docs = {
         'Hamburger button that opens/closes the mobile nav drawer. Reads open state from AppShell context automatically: does NOT accept isOpen or onOpenChange props. Renders nothing above the mobile breakpoint, without an AppShell mobile context (from AppShell, or an AppShellMobileContext you provide), or when AppShell has no mobile navigation (no side or top nav, mobileNav={false}, or a mobileNav node). Host attributes and DOM handlers (id, data-*, aria-*) reach the button; its aria-expanded and aria-controls stay component-owned, and a caller onClick runs after the toggle.',
       // The toggle renders null unless AppShell mobile context reports an
       // enabled mobile viewport — the default context outside AppShell never
-      // does, so the Properties preview was an empty stage. appShellMobile
-      // has the preview simulate that context instead (#4983).
+      // does, so the Properties preview was an empty stage. appShellMobile has
+      // the preview simulate that context instead.
       playground: {
         appShellMobile: true,
       },
@@ -304,6 +304,16 @@ export const docsZh = {
         },
       ],
     },
+    {
+      name: 'MobileNavToggle',
+      displayName: 'Mobile Nav Toggle',
+      description:
+        '打开或关闭移动端导航抽屉的汉堡按钮。自动从 AppShell 上下文读取打开状态，不接受 isOpen 或 onOpenChange 属性。在移动端断点以上、没有 AppShell 移动端上下文，或 AppShell 没有移动端导航时不渲染任何内容。宿主属性和 DOM 处理函数会传给按钮；aria-expanded 和 aria-controls 由组件管理，调用方的 onClick 在切换之后运行。',
+      props: [
+        {name: 'children', type: 'ReactNode', description: '替代默认汉堡图标渲染的自定义内容。'},
+        {name: 'label', type: 'string', description: '切换按钮的无障碍标签。', default: "'Open navigation'"},
+      ],
+    },
   ],
   theming: {
     targets: [
@@ -400,6 +410,10 @@ export const docsDense = {
       name: 'MobileNavToggle',
       description:
         'Hamburger button that opens/closes mobile nav drawer. Reads open state from AppShell context automatically. Renders nothing above mobile breakpoint, without an AppShell mobile context (from AppShell or a provided AppShellMobileContext), or when AppShell has no mobile navigation. Host attributes and handlers reach the button; aria-expanded/aria-controls stay owned.',
+      propDescriptions: {
+        children: 'custom content instead of the default hamburger icon',
+        label: 'accessible label of the toggle',
+      },
     },
   ],
 };

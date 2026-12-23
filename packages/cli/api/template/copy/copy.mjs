@@ -278,7 +278,9 @@ function inTempFolder(file, given, temp) {
   } catch (err) {
     if (!(err instanceof PathSafetyError)) throw err;
     throw new AstryxError(
-      `Invalid template target path "${given}": a link carries it out of the temp folder (${temp}).`,
+      err.unresolvableSymlink
+        ? err.message
+        : `Invalid template target path "${given}": a link carries it out of the temp folder (${temp}).`,
       undefined,
       ERROR_CODES.ERR_PATH_TRAVERSAL,
     );

@@ -24,8 +24,8 @@
  * column's glide, frame by frame, so the two never part, also when a change
  * interrupts a running one. Every starting clip applies in the commit's
  * layout effect, before the first frame paints. Under Reduce Motion it
- * follows `design:reduced-motion`: opacity only under a coarse primary
- * pointer (DR2), an immediate change otherwise (DR3). Without Web
+ * follows `design:reduced-motion`: opacity only, on every pointer (DR2,
+ * DR3). Without Web
  * Animations, the change lands at once.
  *
  * What this file adds is the rail's own fades, on the same progress:
