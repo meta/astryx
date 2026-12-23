@@ -272,15 +272,18 @@ const styles = stylex.create({
   headerDividerCollapsed: {
     borderBottomColor: 'transparent',
   },
+  // The divider changes in one step: at once on an expand, at the end of
+  // the fade on a collapse.
   headerDividerMotion: {
     transitionProperty: 'border-bottom-color',
-    transitionDuration: '0s',
-  },
-  headerDividerCollapsedMotion: {
-    transitionDelay: {
+    transitionDuration: {
       default: COLLAPSE_FADE,
       '@media (prefers-reduced-motion: reduce)': COLLAPSE_FADE_REDUCED,
     },
+    transitionTimingFunction: 'step-start',
+  },
+  headerDividerCollapsedMotion: {
+    transitionTimingFunction: 'step-end',
   },
   collapseChevron: {
     display: 'inline-flex',
