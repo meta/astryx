@@ -112,9 +112,10 @@ async function seedLink(
   }: {url?: string; bold?: boolean; caret?: boolean} = {},
 ) {
   // jsdom collapses the page's selection into an element that takes focus
-  // and reports it a task later: let that land before placing the caret.
+  // and reports it in a zero-delay timer task. A later zero-delay timer runs
+  // after it, so the report lands before the caret is placed.
   act(() => editor.getRootElement()?.focus());
-  await act(async () => {});
+  await act(() => new Promise(resolve => setTimeout(resolve, 0)));
   act(() => {
     editor.update(
       () => {
