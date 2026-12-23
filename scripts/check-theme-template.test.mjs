@@ -44,10 +44,6 @@ const NEUTRAL_PALETTE = path.join(
   REPO_ROOT,
   'packages/themes/neutral/src/neutralPalettes.ts',
 );
-const NEUTRAL_PALETTE_TEMPLATE = path.join(
-  REPO_ROOT,
-  'packages/cli/assets/templates/themes/neutral/neutralPalettes.ts',
-);
 const NEUTRAL_GENERATED_PALETTE = path.join(
   REPO_ROOT,
   'packages/themes/neutral/src/neutralPalettes.generated.ts',
@@ -63,10 +59,6 @@ const NEUTRAL_GENERATED_RECEIPT = path.join(
 const NEUTRAL_PALETTE_CONFIG = path.join(
   REPO_ROOT,
   'packages/themes/neutral/palette.config.json',
-);
-const NEUTRAL_TEMPLATE_DIR = path.join(
-  REPO_ROOT,
-  'packages/cli/assets/templates/themes/neutral',
 );
 
 const template = fs.readFileSync(TEMPLATE, 'utf-8');
@@ -254,35 +246,6 @@ function templateComponentKeys() {
 // ---------------------------------------------------------------------------
 
 describe('theme template stays in sync with the theme system', () => {
-  it('keeps the shipped Neutral palette template aligned with its owner', () => {
-    for (const [source, output] of [
-      [NEUTRAL_PALETTE, NEUTRAL_PALETTE_TEMPLATE],
-      [
-        NEUTRAL_GENERATED_PALETTE,
-        path.join(NEUTRAL_TEMPLATE_DIR, 'neutralPalettes.generated.ts'),
-      ],
-      [
-        NEUTRAL_PALETTE_REFS,
-        path.join(NEUTRAL_TEMPLATE_DIR, 'neutralPaletteRefs.generated.ts'),
-      ],
-      [
-        NEUTRAL_GENERATED_RECEIPT,
-        path.join(
-          NEUTRAL_TEMPLATE_DIR,
-          'neutralPalettes.generated.receipt.json',
-        ),
-      ],
-      [
-        NEUTRAL_PALETTE_CONFIG,
-        path.join(NEUTRAL_TEMPLATE_DIR, 'palette.config.json'),
-      ],
-    ]) {
-      expect(fs.readFileSync(output, 'utf-8')).toBe(
-        fs.readFileSync(source, 'utf-8'),
-      );
-    }
-  });
-
   it('keeps Neutral generation inputs and output aligned with its receipt', () => {
     const config = JSON.parse(fs.readFileSync(NEUTRAL_PALETTE_CONFIG, 'utf-8'));
     const receipt = JSON.parse(

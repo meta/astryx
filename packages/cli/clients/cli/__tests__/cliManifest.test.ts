@@ -30,7 +30,7 @@ describe('@astryxdesign/cli bundled theme descriptor validation', () => {
   it('does not ship the obsolete central theme catalog', () => {
     expect(
       fs.existsSync(
-        path.resolve('packages/cli/assets/templates/themes/manifest.json'),
+        path.resolve('packages/cli/assets/templates/__generated__/themes/manifest.json'),
       ),
     ).toBe(false);
   });

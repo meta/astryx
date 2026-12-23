@@ -1,13 +1,13 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * @file Drift guard for the bundled CLI themes.
+ * @file Tests for the generated CLI theme bundle.
  *
  * `scripts/generate-cli-themes.mjs` copies each public theme's source,
  * strongly typed same-stem descriptor, and supported authoring artifacts into
- * the CLI bundle. This test pins every copied byte and rejects the obsolete
- * central catalog. When a theme changes, run `pnpm bundle:cli-themes` and commit
- * the regenerated bundle.
+ * the CLI bundle under `__generated__`, at `pnpm install` and at the CLI's
+ * prepack; the bundle is never committed. These tests check the generator's
+ * output against its sources and reject the obsolete central catalog.
  */
 
 import {spawnSync} from 'node:child_process';
@@ -28,6 +28,7 @@ const CLI_THEMES_OUT = path.join(
   'cli',
   'assets',
   'templates',
+  '__generated__',
   'themes',
 );
 
@@ -166,7 +167,7 @@ describe('CLI theme bundle is in sync with source', () => {
       expect(run.status, run.stderr).toBe(0);
       expect(
         fs.readdirSync(
-          path.join(cli, 'assets', 'templates', 'themes', 'ocean'),
+          path.join(cli, 'assets', 'templates', '__generated__', 'themes', 'ocean'),
         ),
       ).toEqual(['oceanTheme.doc.mjs', 'oceanTheme.ts']);
     } finally {

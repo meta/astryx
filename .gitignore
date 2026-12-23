@@ -119,3 +119,6 @@ packages/cli/api/theme/palette/generate/editor-look.mjs
 packages/cli/api/theme/palette/generate/generator.mjs
 packages/cli/api/theme/palette/generate/mapping.mjs
 packages/cli/api/theme/palette/generate/types.mjs
+
+# Generated at install (prepare) and pack from their sources; never committed (spec:AST-149).
+__generated__/

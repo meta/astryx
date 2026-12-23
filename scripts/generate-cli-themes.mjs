@@ -4,9 +4,10 @@
 /**
  * @file Bundles each public theme's source, strongly typed same-stem descriptor,
  * optional icons, and palette-authoring artifacts into
- * `packages/cli/assets/templates/themes/` so `astryx theme eject` can scaffold a
- * complete theme without the package installed. There is no central catalog.
- * Run from the repo root and commit the generated bundle.
+ * `packages/cli/assets/templates/__generated__/themes/` so `astryx theme eject`
+ * can scaffold a complete theme without the package installed. There is no
+ * central catalog. `pnpm install` (prepare) and the CLI's prepack run it; the
+ * output is never committed.
  */
 
 import * as fs from 'node:fs';
@@ -24,6 +25,7 @@ const CLI_THEMES_OUT = path.join(
   'cli',
   'assets',
   'templates',
+  '__generated__',
   'themes',
 );
 

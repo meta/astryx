@@ -14,7 +14,6 @@ const theme = defineThemePaletteRefs({
 export const THEME_SOURCE_REL = theme.themeSourceRel;
 export const FULL_PALETTE_REL = theme.fullPaletteRel;
 export const SELECTED_REFS_REL = theme.selectedRefsRel;
-export const TEMPLATE_REFS_REL = theme.templateRefsRel;
 
 export const generateGothicPaletteRefs = theme.generate;
 

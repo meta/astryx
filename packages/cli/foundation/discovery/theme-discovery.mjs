@@ -57,7 +57,13 @@ export const STARTER_THEME = Object.freeze({
   slug: 'neutral',
   package: '@astryxdesign/theme-neutral',
 });
-export const THEMES_DIR = path.join(CLI_ROOT, 'assets', 'templates', 'themes');
+export const THEMES_DIR = path.join(
+  CLI_ROOT,
+  'assets',
+  'templates',
+  '__generated__',
+  'themes',
+);
 export const THEME_DOC_SUFFIX = '.doc.mjs';
 
 /**

@@ -182,7 +182,7 @@ export default function Page() {
   }, 240_000);
 
   it('reads the dark-only Gothic theme, built with theme build, as dark only', async () => {
-    fs.cpSync(path.join(CLI_DIR, 'assets/templates/themes/gothic'), path.join(dir, 'gothic'), {recursive: true});
+    fs.cpSync(path.join(CLI_DIR, 'assets/templates/__generated__/themes/gothic'), path.join(dir, 'gothic'), {recursive: true});
     // The template's icons come from lucide-react, which the theme package lists.
     const lucide = path.dirname(createRequire(path.join(CLI_DIR, '../themes/gothic/package.json')).resolve('lucide-react/package.json'));
     fs.mkdirSync(path.join(dir, 'gothic/node_modules'), {recursive: true});
