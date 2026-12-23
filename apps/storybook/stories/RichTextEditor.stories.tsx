@@ -213,7 +213,7 @@ export const WithLinkPopoverPluginInWideTable: Story = {
   args: {
     label: 'Notes',
     defaultValue: markdownToEditorStateJSON(
-      '| Area | Owner | Status | Notes | Reference |\n| --- | --- | --- | --- | --- |\n| Layout | Design systems | Shipped | Waiting on the final review of the release notes | [the release notes](https://example.com/docs/release-notes) |',
+      '| Reference | Area | Owner | Status | Notes |\n| --- | --- | --- | --- | --- |\n| [the release notes](https://example.com/docs/release-notes) | Layout | Design systems | Shipped | Waiting on the final review of the release notes |',
     ),
     toolbar: <RichTextEditorToolbar />,
     // A link in a wide table: the popover follows the table's own scroll.
