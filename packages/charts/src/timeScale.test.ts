@@ -502,6 +502,77 @@ describe('generateTimeTicks in the local timezone', () => {
   });
 });
 
+describe('generateTimeTicks near a clock change at fine steps', () => {
+  // The old walk enumerated every wall time of the gap: about 10.8 million
+  // candidates for a one-second window at 1 ms steps.
+  const COST_LIMIT_MS = 250;
+
+  it('ticks every millisecond of a one-second window across a gap, quickly', () => {
+    useProcessTimeZone('America/Los_Angeles', 480);
+    const lo = ms('2024-03-10T09:59:59.500Z');
+    const hi = ms('2024-03-10T10:00:00.500Z');
+    const started = performance.now();
+    const result = generateTimeTicks([lo, hi], 'local', 1000);
+    const elapsed = performance.now() - started;
+    expect(result.step).toEqual({unit: 'millisecond', count: 1});
+    expect(result.instants).toEqual(
+      Array.from({length: 1001}, (_, i) => lo + i),
+    );
+    expect(elapsed).toBeLessThan(COST_LIMIT_MS);
+  });
+
+  it('ticks a one-minute window across a repeat at 50 ms, quickly', () => {
+    useProcessTimeZone('America/Los_Angeles', 480);
+    const lo = ms('2024-11-03T08:59:30Z');
+    const hi = ms('2024-11-03T09:00:30Z');
+    const started = performance.now();
+    const result = generateTimeTicks([lo, hi], 'local', 1000);
+    const elapsed = performance.now() - started;
+    expect(result.step).toEqual({unit: 'millisecond', count: 50});
+    expect(result.instants).toEqual(
+      Array.from({length: 1201}, (_, i) => lo + i * 50),
+    );
+    expect(elapsed).toBeLessThan(COST_LIMIT_MS);
+  });
+});
+
+describe('generateTimeTicks at the ends of the Date range in local time', () => {
+  it('keeps local midnights east of UTC at the upper end', () => {
+    useProcessTimeZone('Asia/Kolkata', -330);
+    const result = generateTimeTicks(
+      [DATE_RANGE_LIMIT - 3 * 86_400_000, DATE_RANGE_LIMIT],
+      'local',
+      3,
+    );
+    expect(isoList(result.instants)).toEqual([
+      '+275760-09-10T18:30:00.000Z',
+      '+275760-09-11T18:30:00.000Z',
+      '+275760-09-12T18:30:00.000Z',
+    ]);
+  });
+
+  it('keeps local midnights west of UTC at the lower end', () => {
+    useProcessTimeZone('America/Los_Angeles', 480);
+    // Local midnight as the engine reads it, through Date's own setters.
+    const localMidnight = (day: number) => {
+      const date = new Date(0);
+      date.setFullYear(-271821, 3, day);
+      date.setHours(0, 0, 0, 0);
+      return date.getTime();
+    };
+    const result = generateTimeTicks(
+      [-DATE_RANGE_LIMIT, -DATE_RANGE_LIMIT + 3 * 86_400_000],
+      'local',
+      3,
+    );
+    expect(result.instants).toEqual([
+      localMidnight(20),
+      localMidnight(21),
+      localMidnight(22),
+    ]);
+  });
+});
+
 describe('chooseTimeStep', () => {
   it('picks the nearer table step by ratio', () => {
     // 12 s per tick: 15 s is 1.25 times away, 5 s is 2.4 times away.
@@ -543,6 +614,16 @@ describe('isOnStepBoundary and coarserSteps', () => {
         'UTC',
       ),
     ).toBe(false);
+  });
+
+  it('counts a boundary that a gap moves forward as on the boundary', () => {
+    useProcessTimeZone('Australia/Lord_Howe', -660);
+    const hour = {unit: 'hour', count: 1} as const;
+    // 02:00 does not exist on 6 October 2024; ticks put it at 02:30 +11:00.
+    const moved = ms('2024-10-06T02:30:00+11:00');
+    expect(isOnStepBoundary(moved, hour, 'local')).toBe(true);
+    expect(isOnStepBoundary(moved + 60_000, hour, 'local')).toBe(false);
+    expect(isOnStepBoundary(moved, hour, 'UTC')).toBe(false);
   });
 
   it('lists the coarser calendar steps, finest first', () => {

@@ -8,12 +8,6 @@
  *   and tick instants, the coarser steps above a step, and the registered
  *   marker that identifies a time scale in every copy of the package
  * @position Package-internal; Chart's layout, ChartAxis and ChartGrid read it
- *
- * Calendar work runs in "wall time": the wall-clock fields of the axis
- * timezone, read as if they were UTC, so calendar boundaries are plain UTC
- * arithmetic. Each wall boundary then maps back to the instants that show it.
- * A wall time the timezone skips maps to the first instant after the gap, and
- * a wall time it repeats maps to each of its instants.
  */
 
 import type {ChartScale} from './types';
@@ -247,163 +241,208 @@ export function coarserSteps(step: TimeStep, spanMs: number): TimeStep[] {
 }
 
 // ─── Wall time ────────────────────────────────────────────────────────────
+//
+// Calendar work runs in "wall time": the wall-clock fields of the axis
+// timezone counted in ms as if they were UTC, with plain integer arithmetic,
+// so a wall time near the Date range's ends stays a finite number.
 
-/** The wall-clock fields of `instant` in `zone`, as UTC milliseconds. */
+/** Days from the Unix epoch to a proleptic Gregorian date; `month` is 1 to 12. */
+function daysFromCivil(year: number, month: number, day: number): number {
+  const y = month <= 2 ? year - 1 : year;
+  const era = Math.floor(y / 400);
+  const yearOfEra = y - era * 400;
+  const dayOfYear = Math.floor((153 * ((month + 9) % 12) + 2) / 5) + day - 1;
+  const dayOfEra =
+    yearOfEra * 365 +
+    Math.floor(yearOfEra / 4) -
+    Math.floor(yearOfEra / 100) +
+    dayOfYear;
+  return era * 146_097 + dayOfEra - 719_468;
+}
+
+/** The proleptic Gregorian date of a day count from the Unix epoch. */
+function civilFromDays(days: number): {
+  year: number;
+  month: number;
+  day: number;
+} {
+  const z = days + 719_468;
+  const era = Math.floor(z / 146_097);
+  const dayOfEra = z - era * 146_097;
+  const yearOfEra = Math.floor(
+    (dayOfEra -
+      Math.floor(dayOfEra / 1460) +
+      Math.floor(dayOfEra / 36_524) -
+      Math.floor(dayOfEra / 146_096)) /
+      365,
+  );
+  const dayOfYear =
+    dayOfEra -
+    (365 * yearOfEra + Math.floor(yearOfEra / 4) - Math.floor(yearOfEra / 100));
+  const shifted = Math.floor((5 * dayOfYear + 2) / 153);
+  const day = dayOfYear - Math.floor((153 * shifted + 2) / 5) + 1;
+  const month = shifted < 10 ? shifted + 3 : shifted - 9;
+  return {year: yearOfEra + era * 400 + (month <= 2 ? 1 : 0), month, day};
+}
+
+/** The wall-clock fields of `instant` in `zone`, as ms. */
 export function wallTime(instant: number, zone: TimeZoneID): number {
   if (zone === 'UTC') {
     return instant;
   }
   const date = new Date(instant);
-  const wall = new Date(0);
-  wall.setUTCFullYear(date.getFullYear(), date.getMonth(), date.getDate());
-  wall.setUTCHours(
-    date.getHours(),
-    date.getMinutes(),
-    date.getSeconds(),
-    date.getMilliseconds(),
+  return (
+    daysFromCivil(date.getFullYear(), date.getMonth() + 1, date.getDate()) *
+      DAY +
+    date.getHours() * HOUR +
+    date.getMinutes() * MINUTE +
+    date.getSeconds() * SECOND +
+    date.getMilliseconds()
   );
-  return wall.getTime();
 }
 
-/** The instants whose wall time in `zone` is `wall`; skipped walls move forward. */
-function instantsAtWall(wall: number, zone: TimeZoneID): number[] {
-  if (zone === 'UTC') {
-    return [wall];
-  }
-  const offsets = new Set<number>();
-  for (const probe of [wall - DAY, wall, wall + DAY]) {
-    if (isInDateRange(probe)) {
-      offsets.add(wallTime(probe, zone) - probe);
-    }
-  }
-  const found: number[] = [];
-  for (const offset of offsets) {
-    const instant = wall - offset;
-    if (isInDateRange(instant) && wallTime(instant, zone) === wall) {
-      found.push(instant);
-    }
-  }
-  if (found.length > 0 || offsets.size < 2) {
-    return found;
-  }
-  // The wall time falls in a gap: the first instant after it is the moment
-  // the clock jumps past it.
-  const sorted = [...offsets].sort((a, b) => a - b);
-  let before = wall - sorted[sorted.length - 1];
-  let after = wall - sorted[0];
-  if (!(wallTime(before, zone) < wall && wallTime(after, zone) > wall)) {
-    return [];
-  }
-  while (after - before > 1) {
-    const middle = Math.floor((before + after) / 2);
-    if (wallTime(middle, zone) > wall) {
-      after = middle;
-    } else {
-      before = middle;
-    }
-  }
-  return [after];
+/** How far `zone`'s wall clock is ahead of UTC at `instant`, in ms. */
+function offsetAt(instant: number, zone: TimeZoneID): number {
+  const whole = Math.floor(instant);
+  return wallTime(whole, zone) - whole;
 }
 
-/** Wall-time boundaries of `step` from `lo` to `hi`, both included. */
-function wallBoundaries(step: TimeStep, lo: number, hi: number): number[] {
-  const out: number[] = [];
+/** The first boundary of `step` at or after the wall time `wall`. */
+function nextBoundary(step: TimeStep, wall: number): number {
+  if (!Number.isFinite(wall)) {
+    return NaN;
+  }
   const {unit, count} = step;
-  if (unit === 'year' || unit === 'month') {
-    const start = new Date(lo);
-    let year = start.getUTCFullYear();
-    let month = unit === 'year' ? 0 : start.getUTCMonth();
-    if (unit === 'year') {
-      year = Math.floor(year / count) * count;
-    } else {
-      month = Math.floor(month / count) * count;
+  if (unit === 'year') {
+    let {year} = civilFromDays(Math.floor(wall / DAY));
+    if (daysFromCivil(year, 1, 1) * DAY < wall) {
+      year++;
     }
-    for (;;) {
-      const boundary = new Date(0);
-      boundary.setUTCFullYear(year, month, 1);
-      boundary.setUTCHours(0, 0, 0, 0);
-      const value = boundary.getTime();
-      if (Number.isNaN(value) && year < 0) {
-        // Before the Date range: step on toward it.
-      } else if (!(value <= hi)) {
-        break;
-      }
-      if (value >= lo && value <= hi) {
-        out.push(value);
-      }
-      if (unit === 'year') {
-        year += count;
-      } else {
-        month += count;
-      }
+    return daysFromCivil(Math.ceil(year / count) * count, 1, 1) * DAY;
+  }
+  if (unit === 'month') {
+    const {year, month} = civilFromDays(Math.floor(wall / DAY));
+    // Months counted from January of year 0, so steps start in January.
+    let index = year * 12 + month - 1;
+    if (daysFromCivil(year, month, 1) * DAY < wall) {
+      index++;
     }
-    return out;
+    index = Math.ceil(index / count) * count;
+    const boundaryYear = Math.floor(index / 12);
+    return daysFromCivil(boundaryYear, index - boundaryYear * 12 + 1, 1) * DAY;
   }
   if (unit === 'day' || unit === 'week') {
-    for (let day = Math.floor(lo / DAY) * DAY; day <= hi; day += DAY) {
-      if (day < lo) {
-        continue;
+    let days = Math.ceil(wall / DAY);
+    for (;;) {
+      if (unit === 'week') {
+        // The epoch's first day is a Thursday; Monday is weekday 1.
+        const weekday = (((days + 4) % 7) + 7) % 7;
+        return (days + ((8 - weekday) % 7)) * DAY;
       }
-      const date = new Date(day);
-      if (
-        unit === 'week'
-          ? date.getUTCDay() === 1
-          : (date.getUTCDate() - 1) % count === 0
-      ) {
-        out.push(day);
+      if ((civilFromDays(days).day - 1) % count === 0) {
+        return days * DAY;
       }
+      days++;
     }
-    return out;
   }
   const size = UNIT_DURATION[unit] * count;
-  for (let value = Math.ceil(lo / size) * size; value <= hi; value += size) {
-    out.push(value);
-  }
-  return out;
+  return Math.ceil(wall / size) * size;
 }
 
-/** Whether `instant` sits on a boundary of `step` in `zone`. */
+/**
+ * The first instant after `from`, up to `to`, whose offset differs from
+ * `offset`, found by bisection on whole milliseconds.
+ */
+function transitionAfter(
+  from: number,
+  to: number,
+  offset: number,
+  zone: TimeZoneID,
+): number {
+  let before = Math.floor(from);
+  let after = Math.ceil(to);
+  while (after - before > 1) {
+    const middle = Math.floor((before + after) / 2);
+    if (offsetAt(middle, zone) === offset) {
+      before = middle;
+    } else {
+      after = middle;
+    }
+  }
+  return after;
+}
+
+/**
+ * Whether `instant` sits on a boundary of `step` in `zone`: its wall time is
+ * a boundary, or it ends a gap in the wall clock that skips a boundary.
+ */
 export function isOnStepBoundary(
   instant: number,
   step: TimeStep,
   zone: TimeZoneID,
 ): boolean {
   const wall = wallTime(instant, zone);
-  return wallBoundaries(step, wall, wall).length === 1;
+  if (nextBoundary(step, wall) === wall) {
+    return true;
+  }
+  if (zone === 'UTC' || !Number.isInteger(instant)) {
+    return false;
+  }
+  const before = offsetAt(instant - 1, zone);
+  const after = wall - instant;
+  return after > before && nextBoundary(step, instant + before) < wall;
 }
 
-/** The instants of `step`'s boundaries in `zone` from `lo` to `hi`. */
+/**
+ * The instants of `step`'s boundaries in `zone` from `lo` to `hi`, in
+ * ascending order. The walk visits each boundary once and bisects only at
+ * offset changes, so its work follows the number of ticks, not the length
+ * of a gap or a repeat in the wall clock. A boundary that a gap skips moves
+ * to the first instant after the gap; a repeated boundary appears at each
+ * of its instants.
+ */
 export function stepInstants(
   step: TimeStep,
   lo: number,
   hi: number,
   zone: TimeZoneID,
 ): number[] {
-  const loWall = wallTime(lo, zone);
-  const hiWall = wallTime(hi, zone);
-  const loOffset = loWall - lo;
-  const hiOffset = hiWall - hi;
-  // Repeats and gaps near the ends can put a boundary instant inside the
-  // domain whose wall time lies just outside the end walls.
-  const margin =
-    Math.abs(hiOffset - loOffset) + Math.min(DAY, stepDuration(step));
-  const wallLo = Math.max(
-    -DATE_RANGE_LIMIT,
-    lo + Math.min(loOffset, hiOffset) - margin,
-  );
-  const wallHi = Math.min(
-    DATE_RANGE_LIMIT,
-    hi + Math.max(loOffset, hiOffset) + margin,
-  );
-  const seen = new Set<number>();
-  for (const wall of wallBoundaries(step, wallLo, wallHi)) {
-    for (const instant of instantsAtWall(wall, zone)) {
-      if (instant >= lo && instant <= hi) {
-        seen.add(instant);
-      }
+  const out: number[] = [];
+  const push = (instant: number) => {
+    if (instant !== out[out.length - 1]) {
+      out.push(instant);
     }
+  };
+  let from = lo;
+  let offset = offsetAt(lo, zone);
+  let wall = nextBoundary(step, lo + offset);
+  for (;;) {
+    const candidate = wall - offset;
+    if (!Number.isFinite(candidate)) {
+      return out;
+    }
+    const limit = Math.min(candidate, hi);
+    if (zone !== 'UTC' && offsetAt(limit, zone) !== offset) {
+      const transition = transitionAfter(from, limit, offset, zone);
+      if (transition > hi) {
+        return out;
+      }
+      const next = offsetAt(transition, zone);
+      if (next > offset && wall < transition + next) {
+        push(transition);
+      }
+      from = transition;
+      offset = next;
+      wall = nextBoundary(step, transition + offset);
+      continue;
+    }
+    if (candidate > hi) {
+      return out;
+    }
+    push(candidate);
+    from = candidate;
+    wall = nextBoundary(step, wall + 1);
   }
-  return [...seen].sort((a, b) => a - b);
 }
 
 /**
