@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **On Android, a drawn popover shows its whole content on the side where it fits, in every position.** An open
+  `Popover` (a date input's calendar included) now re-chooses its side when its content or its room changes: it stays
+  where its whole content fits, moves across the trigger when only the other side fits it (a tab bar that slides back),
+  and when neither side holds it, takes the roomier side and slides over part of the trigger by the shortfall, whole.
+  It scrolls only when its content is taller than the whole room between the bars (largest text, a small screen). A drawn large-title `AppHeader` keeps reporting its expanded height after it
+  collapses, so the screen's insets do not jump; a layer host inside the screen now takes the collapsed rows' room, so
+  a popover over a field low on the screen fits above it. Other top chrome the screen reports keeps the room, and iOS,
+  whose header keeps its height, is unchanged.
 - **On Android, a drawn popover mid-screen takes the room a slid-away tab bar left.** The drawn `TabBar`'s
   hide-on-scroll (`minimize="onScrollDown"`) slides the bar away while the tab screens' insets keep its room, so the
   content does not jump; `useTabBarHeight()` kept the bar's height too, and an app that builds its layer chrome from it

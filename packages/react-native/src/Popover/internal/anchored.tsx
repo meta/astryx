@@ -11,7 +11,8 @@
  *   Not re-measured when an ancestor scrolls by itself.
  * - Above/below in a layer: the vertical fit is `fitPanel` (./fit): the preferred side when the surface's natural height
  *   fits, else the other side, else (`capsContent`: content that scrolls inside, a picker's list) the roomier side with
- *   the height capped to the room there; a surface without `capsContent` is clamped inside the bounds instead. The layer's bounds end
+ *   the height capped to the room there (`keepsSide`, Popover: slid over part of the anchor, whole, while the bounds hold
+ *   it); a surface without `capsContent` is clamped inside the bounds instead. The layer's bounds end
  *   at the docked software keyboard (LayerProvider), so the surface is never behind it; the cap reaches the content
  *   through `useFloatingMaxHeight` (a picker's list scrolls inside it) and the surface clips anything else.
  * - Without one: the surface is drawn in place, absolutely positioned against the trigger wrapper (no flip, no
@@ -147,8 +148,10 @@ export interface FloatingSurfaceProps {
    */
   material?: boolean | undefined;
   /**
-   * With `capsContent`: the surface keeps the side of its first placement while it stays open. Content that grows past
-   * the room there is capped and scrolls instead of jumping across the anchor. Popover keeps its side; the pickers fit
+   * With `capsContent`: each fit while the surface stays open prefers the side it took last. It stays there while its
+   * whole content fits, moves to the other side when only that side fits it, and when neither does it takes the
+   * roomier side and slides over part of the anchor by the shortfall, whole, as long as the bounds hold it (capped and
+   * scrolling only when they do not). Content that shrinks does not move it back. Popover uses it; the pickers fit
    * their lists again each time.
    */
   keepsSide?: boolean | undefined;
@@ -192,7 +195,7 @@ export function FloatingSurface({
   } | null>(null);
   // The height cap in force, read by onLayout: a capped surface measures the cap, not its natural height.
   const capRef = React.useRef<number | undefined>(undefined);
-  // keepsSide: the side of the first placement, held for this opening (the surface mounts once per opening).
+  // keepsSide: the side of the last placement in this opening (the surface mounts once per opening).
   const keptSide = React.useRef<VerticalSide | undefined>(undefined);
   // Laid out at its position: armed once the placed commit's effect ran, reported once (layout or next frame).
   const laidOut = React.useRef<'idle' | 'armed' | 'reported'>('idle');
@@ -306,12 +309,12 @@ export function FloatingSurface({
           height: size.height,
           bounds,
           preferred: keptSide.current ?? placement,
-          keepsPreferred: keptSide.current !== undefined,
           gap,
           margin,
+          slides: keepsSide && capsContent,
         })
       : null;
-  if (keepsSide && capsContent && fitted && keptSide.current === undefined) {
+  if (keepsSide && capsContent && fitted) {
     keptSide.current = fitted.side;
   }
   // A cap only where the content can scroll inside it; otherwise the clamped placement (whole content, may cover the anchor).
@@ -379,7 +382,9 @@ export function FloatingSurface({
       ? surfacePosition({
           placed,
           side: fit?.side,
-          hangs: hangsFromAnchor !== undefined || capsContent,
+          hangs:
+            (hangsFromAnchor !== undefined || capsContent) &&
+            fit?.slid !== true,
           hostHeight: inLayer && frame ? frame.window.height : undefined,
           anchorTop: local.y,
           gap,

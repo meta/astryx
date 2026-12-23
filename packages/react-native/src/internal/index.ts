@@ -20,6 +20,7 @@ export * from './controlled';
 export * from './dismissedReport';
 export * from './formLayout';
 export * from './gradient';
+export * from './headerCollapse';
 export * from './headerFrame';
 export * from './horizontalScrollOffset';
 export * from './href';
