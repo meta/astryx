@@ -416,8 +416,7 @@ describe('DateInput onChange while typing a Gregorian date', () => {
     const {input, onChange} = renderField('en-GB');
     fireEvent.change(input, {target: {value: '12/01/2026 10:00'}});
     fireEvent.blur(input);
-    expect(onChange).not.toHaveBeenCalled();
-    expect(input).toHaveValue('12/01/2026 10:00');
+    expect(onChange).toHaveBeenCalledExactlyOnceWith('2026-01-12');
   });
 
   it.each(['blur', 'Enter'])(
