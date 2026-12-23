@@ -197,6 +197,30 @@ describe('Tokenizer delimiters', () => {
     });
   });
 
+  it('announces a token that a typed delimiter adds', async () => {
+    const user = userEvent.setup();
+    render(<Field delimiters={[',']} />);
+    await user.type(input(), 'kiwi,');
+    await waitFor(() => {
+      expect(politeRegion()?.textContent).toBe('Added kiwi');
+    });
+  });
+
+  it('skips a value that is already a token id, as Enter does', async () => {
+    const onChange = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <Field
+        delimiters={[',']}
+        initial={[{id: 'js', label: 'JavaScript'}]}
+        onChange={onChange}
+      />,
+    );
+    await user.type(input(), 'js,');
+    expect(onChange).not.toHaveBeenCalled();
+    expect(input().value).toBe('');
+  });
+
   it('splits nothing without delimiters or without hasCreate', async () => {
     const onChange = vi.fn();
     const user = userEvent.setup();

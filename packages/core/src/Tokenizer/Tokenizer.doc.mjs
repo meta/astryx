@@ -213,7 +213,7 @@ export const docs = {
       name: 'delimiters',
       type: 'ReadonlyArray<string> | RegExp',
       description:
-        "With hasCreate, splits typed and pasted text into tokens. Strings match literally (longest first); a RegExp matches as written. Typing a delimiter creates a token from the text before it; a paste creates one token per value. Line breaks split only when delimiters lists them, and otherwise drop out, as the input drops them. Values are trimmed, empty values and values that equal a token ignoring case are skipped, and tokens past maxEntries are dropped. Text after the last delimiter stays in the input. The new tokens arrive in one onChange with type 'create', all of them in items and the last in item. Omit it, or leave hasCreate off, and nothing splits. The bottom-sheet presentation, which phones get by default, does not split yet.",
+        "With hasCreate, splits typed and pasted text into tokens. Strings match literally (longest first); a RegExp matches as written. Typing a delimiter creates a token from the text before it; a paste creates one token per value. Line breaks split only when delimiters lists them, and otherwise drop out, as the input drops them: with [','] alone, a pasted spreadsheet column's lines join into one value, so pass [',', '\n'] to make each line a token. Values are trimmed, empty values and values that equal a token's label ignoring case, or its id, are skipped, and tokens past maxEntries are dropped. Text after the last delimiter stays in the input. The new tokens arrive in one onChange with type 'create', all of them in items and the last in item. Omit it, or leave hasCreate off, and nothing splits. The bottom-sheet presentation, which phones get by default, does not split yet.",
     },
     {
       name: 'onChangeQuery',
@@ -715,7 +715,7 @@ export const docsZh = {
       name: 'delimiters',
       type: 'ReadonlyArray<string> | RegExp',
       description:
-        "配合 hasCreate，把输入和粘贴的文本拆分为标记。字符串按字面匹配（较长者优先）；RegExp 按原样匹配。输入分隔符时，用其前面的文本创建标记；粘贴时每个值创建一个标记；只有 delimiters 包含换行时才按换行拆分，否则换行会像输入框那样被去掉。值会去除首尾空白；空值和与已有标记忽略大小写相同的值会被跳过，超出 maxEntries 的标记会被丢弃。最后一个分隔符之后的文本留在输入框中。新标记在一次 onChange 中到达，type 为 'create'，items 包含全部新标记，item 为最后一个。不传它或不开启 hasCreate 时不拆分。底部面板呈现方式（手机默认使用）暂不拆分。",
+        "配合 hasCreate，把输入和粘贴的文本拆分为标记。字符串按字面匹配（较长者优先）；RegExp 按原样匹配。输入分隔符时，用其前面的文本创建标记；粘贴时每个值创建一个标记；只有 delimiters 包含换行时才按换行拆分，否则换行会像输入框那样被去掉：只传 [','] 时，粘贴的表格列中的各行会合并为一个值，因此传入 [',', '\n'] 可让每行成为一个标记。值会去除首尾空白；空值、与已有标记的标签忽略大小写相同的值，以及等于已有标记 id 的值会被跳过，超出 maxEntries 的标记会被丢弃。最后一个分隔符之后的文本留在输入框中。新标记在一次 onChange 中到达，type 为 'create'，items 包含全部新标记，item 为最后一个。不传它或不开启 hasCreate 时不拆分。底部面板呈现方式（手机默认使用）暂不拆分。",
     },
     {
       name: 'width',

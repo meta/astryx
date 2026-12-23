@@ -1785,9 +1785,9 @@ export function Tokenizer<T extends SearchableItem>({
     ],
   );
 
-  // Takes the delimited values out of `text`, the input's text after an edit,
-  // as tokens with the create rules of handleAdd, and leaves what follows the
-  // last delimiter in the input. A single-line input cannot hold a line
+  // Takes the delimited values out of `text`, the input's text after an edit.
+  // They become tokens under handleAdd's create rules. What follows the last
+  // delimiter stays in the input. A single-line input cannot hold a line
   // break, so values drop theirs. Returns false when `text` has no delimiter.
   const splitIntoTokens = (input: HTMLInputElement, text: string) => {
     const segments =
@@ -1805,6 +1805,7 @@ export function Tokenizer<T extends SearchableItem>({
       const label = segment.trim();
       if (
         label &&
+        !selectedIds.has(label) &&
         !seen.has(label.toLowerCase()) &&
         value.length + created.length < (maxEntries ?? Infinity)
       ) {
@@ -1819,11 +1820,14 @@ export function Tokenizer<T extends SearchableItem>({
         items: created,
         type: 'create',
       });
-      announce(
+      const message =
         created.length === 1
           ? t('@astryx.tokenizer.tokenAdded', {label: created[0].label})
-          : t('@astryx.tokenizer.tokensAdded', {count: created.length}),
-      );
+          : t('@astryx.tokenizer.tokensAdded', {count: created.length});
+      // A typed split runs in the input event, and BaseTypeahead's change
+      // handler for that same event clears the live region. So the message
+      // goes out after the event.
+      queueMicrotask(() => announce(message));
     }
     return true;
   };
