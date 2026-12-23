@@ -507,7 +507,7 @@ a measured, sourced difference exists.
   markup are identical (DEC-6). A touch presentation is the look and press
   timing a component adds under this condition: a lift, a sheet in place of a
   popover, a grow from the trigger, hit-area growth (FR42), touch press timing
-  (FR11) and haptics (FR23). A touch presentation changes only what the touch
+  (FR11), which a finger's press takes under every primary pointer, and haptics (FR23). A touch presentation changes only what the touch
   interaction requires (`architecture:public-component-api` INV32); it does not restyle a component's static visuals such
   as color, weight, fades or borders (DEC-36). Implementation gaps: under a coarse pointer, the scroll edge fade of CodeBlock and Table shows only there; DropdownMenu's checkbox and radio items draw their markers at the inline end; AlertDialog in a compact viewport takes a 320 px width; NumberInput hides its stepper buttons; and TabList hides its scroll arrows where no hover is available. A fine pointer draws each as on a desktop. A touch presentation never decides whether a part follows a pointer
   or whether a gesture's settle springs (FR43, FR45). In a tap component its
@@ -1125,6 +1125,7 @@ under a finger, and a mouse follows `module:DropdownMenu/useMenuPress` FR3 and
 - FR11 gap: where the primary pointer is fine, most controls paint a mouse
   press with CSS `:active`, not through the press controller. Only a surface
   that owns a control's box paints it at once and fades it on release.
+- FR11 gap: where the primary pointer is fine, a finger's press also matches CSS `:active`, so its pressed overlay, a theme's `:active` override and Button's press scale follow the browser's `:active` beside the press controller's control or cell profile; a finger on a touchscreen laptop sees the mouse-style press. Owner: `architecture:press-feedback` (the shared overlay and press rules) and `component:Button` FR15.
 - FR6 gap: a retarget made inside a page's own frame or ResizeObserver
   callback shows its new curve one frame later.
 - FR6 gap: under a starved compositor, Chromium can show a frame 40 to 60 ms
