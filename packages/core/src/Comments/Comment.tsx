@@ -26,6 +26,10 @@ import {themeProps} from '../utils/themeProps';
 import {Text} from '../Text/Text';
 import {Timestamp} from '../Timestamp/Timestamp';
 import {commentThreadMarker} from './comments.markers.stylex';
+import {
+  commentAvatarProps,
+  commentLineEndStyle,
+} from '../privateAttributes/commentAvatar.stylex';
 
 export interface CommentProps extends Omit<
   BaseProps<HTMLElement>,
@@ -58,12 +62,6 @@ const AVATAR_COLUMN = `calc(${spacingVars['--spacing-6']} + ${spacingVars['--spa
 const TEXT_START = `calc(${AVATAR_COLUMN} + ${spacingVars['--spacing-2']})`;
 // The thread line stops this far from every avatar it meets.
 const LINE_AVATAR_GAP = spacingVars['--spacing-1'];
-// The gap between rows in a thread; the line crosses it.
-const ROW_GAP = spacingVars['--spacing-2'];
-
-// The next row has no avatar, or is not a comment (a typing row).
-const NEXT_ROW_WITHOUT_AVATAR =
-  ':has(+ [data-avatar="false"], + :not(article))';
 
 const styles = stylex.create({
   root: {
@@ -98,10 +96,6 @@ const styles = stylex.create({
       insetInlineStart: `calc(${spacingVars['--spacing-3']} + ${borderVars['--border-width']})`,
       width: spacingVars['--spacing-0-5'],
       backgroundColor: colorVars['--color-border-emphasized'],
-      insetBlockEnd: {
-        default: `calc(${LINE_AVATAR_GAP} - ${ROW_GAP})`,
-        [NEXT_ROW_WITHOUT_AVATAR]: `calc(-1 * ${ROW_GAP})`,
-      },
     },
   },
   lineFromAvatar: {
@@ -195,13 +189,14 @@ export function Comment({
       ref={ref}
       tabIndex={-1}
       aria-labelledby={`${nameId} ${timeId}`}
-      data-avatar={hasAvatar ? 'true' : 'false'}
+      {...commentAvatarProps(hasAvatar)}
       {...mergeProps(
         themeProps('comment'),
         stylex.props(
           styles.root,
           styles.line,
           hasAvatar ? styles.lineFromAvatar : styles.lineFromTop,
+          commentLineEndStyle,
           !hasAvatar && styles.emptyColumnInThread,
           xstyle,
         ),

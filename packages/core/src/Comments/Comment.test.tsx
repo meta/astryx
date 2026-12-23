@@ -86,7 +86,7 @@ describe('Comment', () => {
         </Comment>,
       );
       const article = screen.getByRole('article');
-      expect(article).toHaveAttribute('data-avatar', 'false');
+      expect(article).toHaveAttribute('data-astryx-comment-avatar', 'false');
       expect(article.querySelector('div:empty')).toBeNull();
     },
   );
@@ -97,17 +97,23 @@ describe('Comment', () => {
         Body
       </Comment>,
     );
-    expect(screen.getByRole('article')).toHaveAttribute('data-avatar', 'true');
+    expect(screen.getByRole('article')).toHaveAttribute(
+      'data-astryx-comment-avatar',
+      'true',
+    );
     expect(screen.getByRole('article').textContent).toContain('0');
     rerender(
       <Comment name="Jo" avatar={createElement(Fragment)} time={TIME}>
         Body
       </Comment>,
     );
-    expect(screen.getByRole('article')).toHaveAttribute('data-avatar', 'true');
+    expect(screen.getByRole('article')).toHaveAttribute(
+      'data-astryx-comment-avatar',
+      'true',
+    );
   });
 
-  it('reflects whether it has an avatar in data-avatar', () => {
+  it('marks whether it has an avatar for the thread line, with no public attribute', () => {
     render(
       <>
         <Comment name="A" avatar={<Avatar />} time={TIME}>
@@ -119,8 +125,9 @@ describe('Comment', () => {
       </>,
     );
     const [withAvatar, without] = screen.getAllByRole('article');
-    expect(withAvatar).toHaveAttribute('data-avatar', 'true');
-    expect(without).toHaveAttribute('data-avatar', 'false');
+    expect(withAvatar).toHaveAttribute('data-astryx-comment-avatar', 'true');
+    expect(without).toHaveAttribute('data-astryx-comment-avatar', 'false');
+    expect(withAvatar).not.toHaveAttribute('data-avatar');
   });
 
   it('reads epoch milliseconds as the same instant as an ISO string', () => {

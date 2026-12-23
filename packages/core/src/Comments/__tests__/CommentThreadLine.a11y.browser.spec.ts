@@ -1,5 +1,5 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
-// @pr-a11y scope ^packages/core/src/Comments/ ^apps/storybook/stories/Comments
+// @pr-a11y scope ^packages/core/src/Comments/ ^apps/storybook/stories/CommentParts
 
 /**
  * @file CommentThreadLine.a11y.browser.spec.ts

@@ -10,7 +10,7 @@
  */
 
 import {describe, it, expect, beforeAll, vi} from 'vitest';
-import {render, screen} from '@testing-library/react';
+import {act, render, screen} from '@testing-library/react';
 import {Comment} from './Comment';
 import {CommentThread} from './CommentThread';
 import {CommentList} from './CommentList';
@@ -74,13 +74,31 @@ describe('CommentList', () => {
     expect(screen.queryByText('No comments yet')).toBeNull();
   });
 
-  it('passes onLoadOlder to the list as its scroll-to-top action', () => {
+  it('runs onLoadOlder when the top of the list comes into view', async () => {
     const onLoadOlder = vi.fn(async () => {});
-    const {container} = render(
-      <CommentList onLoadOlder={onLoadOlder}>{thread('one')}</CommentList>,
-    );
-    expect(
-      container.querySelector('[class*="chat-message-list"]'),
-    ).not.toBeNull();
+    let notify: IntersectionObserverCallback = () => {};
+    class Observer {
+      constructor(callback: IntersectionObserverCallback) {
+        notify = callback;
+      }
+      observe = vi.fn();
+      disconnect = vi.fn();
+    }
+    vi.stubGlobal('IntersectionObserver', Observer);
+    try {
+      render(
+        <CommentList onLoadOlder={onLoadOlder}>{thread('one')}</CommentList>,
+      );
+      expect(onLoadOlder).not.toHaveBeenCalled();
+      await act(async () => {
+        notify(
+          [{isIntersecting: true} as IntersectionObserverEntry],
+          {} as IntersectionObserver,
+        );
+      });
+      expect(onLoadOlder).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
