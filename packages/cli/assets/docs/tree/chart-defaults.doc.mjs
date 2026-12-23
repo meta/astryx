@@ -47,7 +47,7 @@ export const docs = {
             [
               'Line',
               'Time or the ordered x on the x-axis',
-              'The legend, in the same series order as the tooltip and the table',
+              'The legend, in the same series order as the tooltip and the table. These identify each line, but nothing in the plot tells lines apart without color',
               'Bottom start',
             ],
             [
@@ -270,7 +270,7 @@ export const docs = {
           type: 'list',
           style: 'unordered',
           items: [
-            'Lines: the legend, with the series in the same order in the legend, the tooltip, and the table.',
+            'Lines: the legend, with the series in the same order in the legend, the tooltip, and the table. These identify each series and its values, but legend order alone does not tell the plotted lines apart without color, especially where they cross.',
             'Bars: the legend, and the same series order in the legend, the plot, the tooltip, and the table.',
             'Stacks: segments in legend order, with a 1px separator between them. In a stacked area, give each band a top edge in its series color.',
             "Grouped and stacked bars: each group named under its bars, as category labels, plus the cue for stacks. Name the groups in the subtitle only when the renderer can't label them.",
@@ -283,7 +283,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: "Don't draw series names in the plot: no names at the ends of lines, on stacked segments, or on bands. On a chart with several lines, color and legend order are the only cues in the plot, so a reader learns exactly which line is which from the legend, the tooltip, and the data table. Keep all three in the same series order. Astryx Charts doesn't draw group labels under the bars or direction marks yet. In Astryx Charts, name the groups in the subtitle, and for direction marks show a visible table of the values next to the chart.",
+          text: "Don't draw series names in the plot: no names at the ends of lines, on stacked segments, or on bands. On a chart with several lines, only color tells the lines apart in the plot. Keep the same series order in the legend, the tooltip, and the data table, which identify each series and its values. Astryx Charts doesn't draw group labels under the bars or direction marks yet. In Astryx Charts, name the groups in the subtitle, and for direction marks show a visible table of the values next to the chart.",
         },
       ],
     },

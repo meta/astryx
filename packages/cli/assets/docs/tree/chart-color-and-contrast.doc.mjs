@@ -40,7 +40,7 @@ export const docs = {
           items: [
             "Give the cues you style to show a control's state, such as a custom focus indicator or a selected marker, a contrast of at least 3:1 against adjacent colors. Do the same for parts of the graphic people need to understand the content, unless a particular presentation is essential to the information.",
             "Don't use color as the only visual way to show a state such as focus, selection, or highlight. Use an outline, a label, or a change in size.",
-            'Don\'t use color alone to tell series, groups, statuses, or directions apart. Give each one the cue its chart type uses, as **Non-color cues** (see "Non-color cues" in {@link generic:chart-defaults}) lists: the legend and series order for lines and bars, legend order and separators for stacks, and a visible Up or Down mark on each candlestick. On a chart with several lines, the legend, the tooltip, and the data table identify each series.',
+            'Don\'t use color alone to tell series, groups, statuses, or directions apart. Give each one the cue its chart type uses, as **Non-color cues** (see "Non-color cues" in {@link generic:chart-defaults}) lists: the legend and series order for lines and bars, legend order and separators for stacks, and a visible Up or Down mark on each candlestick. On a chart with several lines, the legend, the tooltip, and the data table identify each series and its values, but only color tells the plotted lines apart.',
           ],
         },
       ],
