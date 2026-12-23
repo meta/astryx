@@ -135,7 +135,7 @@ export function useLayerDismissal(
  * Internal: not exported from the package.
  */
 export function useKeyedLayerDismissal(
-  options: UseLayerDismissalOptions,
+  options: UseLayerDismissalOptions & {isEscapeFallback?: () => boolean},
   registrationKey: unknown,
 ): UseLayerDismissalReturn {
   const {
@@ -144,6 +144,7 @@ export function useKeyedLayerDismissal(
     escapeBehavior = 'close',
     getContainer,
     isPresent,
+    isEscapeFallback,
     isEnabled = true,
   } = options;
 
@@ -161,10 +162,12 @@ export function useKeyedLayerDismissal(
   const onDismissRef = useRef(onDismiss);
   const getContainerRef = useRef(getContainer);
   const isPresentRef = useRef(isPresent);
+  const isEscapeFallbackRef = useRef(isEscapeFallback);
   useEffect(() => {
     onDismissRef.current = onDismiss;
     getContainerRef.current = getContainer;
     isPresentRef.current = isPresent;
+    isEscapeFallbackRef.current = isEscapeFallback;
   });
 
   const isRegistered = isActive && isEnabled;
@@ -186,6 +189,7 @@ export function useKeyedLayerDismissal(
       behavior: escapeBehavior,
       getContainer: () => getContainerRef.current?.() ?? null,
       isPresent: () => isPresentRef.current?.() ?? true,
+      isEscapeFallback: () => isEscapeFallbackRef.current?.() ?? false,
       dismiss: () => onDismissRef.current(),
     });
   }, [isRegistered, depth, escapeBehavior, registrationKey]);

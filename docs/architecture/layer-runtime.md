@@ -825,10 +825,8 @@ Current gaps are observable facts, not current target behavior:
   claim, because the layer cannot see its content (INV7).
 - In a browser that light-dismisses at the release, a Popover closes when a
   control's own drag that began outside it ends outside it (INV7).
-- Tooltip currently consumes Escape ahead of an associated Popover, menu, or
-  Dialog instead of acting as passive information.
-- There is no distinction between active, blocking, passive, and visual-only
-  registration roles.
+- Dismissal distinguishes passive tooltip previews from active layers, but
+  does not track associations between a passive preview and its owner.
 - Outside interaction cannot resolve a whole associated menu/submenu branch or a
   nested child branch through shared infrastructure.
 - Backdrop, manual outside, touch, and swipe paths do not share the existing

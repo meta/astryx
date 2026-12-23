@@ -523,6 +523,33 @@ describe('overlay families on the shared dismissal stack', () => {
       expect(event.defaultPrevented).toBe(true);
     });
 
+    it.each(['Escape', 'platform close'])(
+      'gives %s to the Dialog over a passive Tooltip',
+      channel => {
+        const onDialogChange = vi.fn();
+        const onTipChange = vi.fn();
+
+        render(
+          <Dialog isOpen={true} onOpenChange={onDialogChange} aria-label="Host">
+            <Tooltip isDefaultOpen onOpenChange={onTipChange} content="Preview">
+              <button type="button">Trigger</button>
+            </Tooltip>
+          </Dialog>,
+        );
+        expect(
+          screen.getByRole('tooltip', {hidden: true}).matches(':popover-open'),
+        ).toBe(true);
+        onTipChange.mockClear();
+
+        const event =
+          channel === 'Escape' ? pressEscape() : fireCancel(getDialog('Host'));
+
+        expect(onDialogChange).toHaveBeenCalledWith(false);
+        expect(onTipChange).not.toHaveBeenCalled();
+        expect(event.defaultPrevented).toBe(true);
+      },
+    );
+
     it('a Tooltip a press pinned takes the Escape first, and the Dialog stays open (spec:AST-003 FR4)', () => {
       const onDialogChange = vi.fn();
 
