@@ -30,6 +30,7 @@ import type {
   FieldPartStyleProps,
 } from '../Field/fieldParts';
 import {hasEditableDateSegments} from '../DateInput/nativeDateSegments';
+import {fieldEditorProps} from '../privateAttributes/focusOwner.stylex';
 import type {InputStatusType} from '../Field';
 import {useMediaQuery} from '../hooks/useMediaQuery';
 import {useMergedRefs} from '../hooks/useMergedRefs';
@@ -99,9 +100,11 @@ export type NativeTimeSegmentProps = {
   onCommit: () => void;
   /** The rejection message that no shown status announces. */
   alertMessage: string;
+  /** The ref of the alert element, for a field that an InputGroup admits. */
+  alertRef?: React.Ref<HTMLElement>;
   /**
    * The caller's base props (data-*, aria-*, DOM handlers, …) for the native
-   * input, the field's semantic control (family:input-fields FR10). Focus and
+   * input, the field's semantic control. Focus and
    * blur handlers run after the segment's own.
    */
   controlProps?: Omit<
@@ -135,6 +138,7 @@ export function NativeTimeSegment({
   onRejectedChange,
   onCommit,
   alertMessage,
+  alertRef,
   controlProps,
 }: NativeTimeSegmentProps) {
   const {
@@ -338,6 +342,7 @@ export function NativeTimeSegment({
       </button>
       <span {...stylex.props(styles.slot)}>
         <input
+          {...fieldEditorProps}
           {...inputProps}
           ref={mergedInputRef}
           id={id}
@@ -396,7 +401,11 @@ export function NativeTimeSegment({
           </span>
         )}
       </span>
-      <VisuallyHidden as="div" role="alert" aria-live="assertive">
+      <VisuallyHidden
+        as="div"
+        role="alert"
+        aria-live="assertive"
+        ref={alertRef}>
         {alertMessage}
       </VisuallyHidden>
     </>

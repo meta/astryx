@@ -249,7 +249,7 @@ describe('a11y contract shards', () => {
     ]);
   });
 
-  it('balances the recorded suite far below its longest file', () => {
+  it('balances the recorded suite evenly across the legs', () => {
     const recordedSuite = JSON.parse(
       fs.readFileSync(
         path.join(ROOT, '.github/a11y-contract-durations.json'),
@@ -260,12 +260,13 @@ describe('a11y contract shards', () => {
       const [file, ...titles] = key.split(' › ');
       return {file, titles, line: index, column: 0};
     });
-    const longestFile = Math.max(...Object.values(recordedSuite.seconds));
     const legs = partitionTests(suite, 6, recordedSuite);
     expect(selectedOnce(suite, legs)).toBe(true);
-    expect(Math.max(...legs.map(leg => unitsWall(leg)))).toBeLessThan(
-      longestFile,
-    );
+    // No leg is more than 5% over the legs' mean wall time; the cut itself is
+    // checked on a synthetic long file above.
+    const walls = legs.map(leg => unitsWall(leg));
+    const even = walls.reduce((sum, wall) => sum + wall, 0) / walls.length;
+    expect(Math.max(...walls)).toBeLessThan(even * 1.05);
   });
 
   it('records a file the split cut across legs at its whole time', () => {

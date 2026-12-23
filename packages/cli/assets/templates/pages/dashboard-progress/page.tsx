@@ -696,7 +696,10 @@ function GanttChart({milestones}: {milestones: Milestone[]}) {
             tickLine={false}
             width={148}
           />
-          <Tooltip content={<GanttTooltip />} cursor={{fill: CHART_GRID}} />
+          <Tooltip
+            content={<GanttTooltip />}
+            cursor={{fill: CHART_GRID, stroke: 'none'}}
+          />
           {/* An annotation rather than a series, so it takes the neutral tone
               instead of a categorical color. */}
           <ReferenceLine

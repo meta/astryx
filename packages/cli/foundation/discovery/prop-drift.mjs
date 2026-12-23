@@ -65,7 +65,7 @@ import {loadComponentDoc} from './component-loader.mjs';
 import {readPackageTsconfig} from './package-tsconfig.mjs';
 import {
   resolveProjectTypeScript,
-  TYPESCRIPT_FIX,
+  typescriptFix,
   unusableTypeScriptReason,
 } from './project-typescript.mjs';
 import {keepSourceFiles} from './source-file-cache.mjs';
@@ -213,8 +213,15 @@ const outside = (name, code) =>
       : 'declared outside the package, not compared';
 const HOOK_NAME = /^use[A-Z0-9]/;
 
-/** The line both surfaces print when the compiler is missing. */
-export const TYPESCRIPT_MISSING_REASON = `TypeScript is not installed in this project, so documented props were not compared with the code. ${TYPESCRIPT_FIX}`;
+/**
+ * The line both surfaces print when the compiler is missing, naming the
+ * install step with the project's package manager.
+ * @param {string} [dir]
+ * @returns {string}
+ */
+export function typescriptMissingReason(dir) {
+  return `TypeScript is not installed in this project, so documented props were not compared with the code. ${typescriptFix(dir)}`;
+}
 
 /**
  * @template T
@@ -1913,6 +1920,27 @@ function hasUnresolvedPart(ts, checker, type, depth, seen) {
 }
 
 /**
+ * The real folder of a package linked into `node_modules` (a workspace
+ * package or `npm link`), or null. A regular install inside a linked
+ * `node_modules` folder is not linked: only the package entry counts.
+ * @param {string} packageDir
+ * @returns {string | null}
+ */
+function linkedPackageDir(packageDir) {
+  const given = path.resolve(packageDir);
+  let real;
+  try {
+    if (!fs.lstatSync(given).isSymbolicLink()) return null;
+    real = fs.realpathSync(given);
+  } catch {
+    return null;
+  }
+  const below = (/** @type {string} */ dir) =>
+    dir.split(path.sep).includes('node_modules');
+  return below(given) && !below(real) ? real : null;
+}
+
+/**
  * Compare each documented prop table with the TypeScript props of the export
  * it describes.
  * @param {PropDriftTable[]} tables
@@ -1921,7 +1949,27 @@ function hasUnresolvedPart(ts, checker, type, depth, seen) {
  * @returns {PropDriftReport & Partial<PropDriftCallbacks>}
  */
 export function comparePropTables(tables, options) {
-  const {packageDir, resolveFrom, callbacks = false} = options;
+  const {resolveFrom, callbacks = false} = options;
+  // A linked package is compared where it really is, so TypeScript reads its
+  // config and its files at one path, as `tsc -p` does there.
+  const linked = linkedPackageDir(options.packageDir);
+  const packageDir = linked ?? options.packageDir;
+  if (linked) {
+    const given = path.resolve(options.packageDir);
+    const real = (/** @type {string} */ file) => {
+      const rel = path.relative(given, path.resolve(file));
+      return rel === '..' ||
+        rel.startsWith(`..${path.sep}`) ||
+        path.isAbsolute(rel)
+        ? file
+        : path.join(linked, rel);
+    };
+    tables = tables.map(table => ({
+      ...table,
+      sources: table.sources.map(real),
+    }));
+  }
+  const projectDir = resolveFrom.find(Boolean) || packageDir;
   const compiler = resolveProjectTypeScript(resolveFrom);
   if (!compiler?.ts) {
     return {
@@ -1930,8 +1978,9 @@ export function comparePropTables(tables, options) {
         ? unusableTypeScriptReason(
             compiler.version,
             'documented props were not compared with the code',
+            {dir: projectDir},
           )
-        : TYPESCRIPT_MISSING_REASON,
+        : typescriptMissingReason(projectDir),
       components: 0,
       typesCompared: 0,
       findings: [],
@@ -2038,7 +2087,7 @@ export function comparePropTables(tables, options) {
   const callbackFindings = [];
   /** @type {PropDriftTypesNotCompared[]} */
   const typesNotCompared = [];
-  const typesSkipped = typeTextTooOld(ts);
+  const typesSkipped = typeTextTooOld(ts, projectDir);
   for (const table of tables) {
     /** @type {ReturnType<typeof readCodeProps> | null} */
     let read = null;

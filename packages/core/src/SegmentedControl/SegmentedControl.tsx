@@ -19,6 +19,7 @@
 
 import React, {useMemo, useCallback, useRef, type ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
+import {touchHitAreaStyles} from '../internal/touchHitArea.stylex';
 import {colorVars, spacingVars, radiusVars} from '../theme/tokens.stylex';
 import {SegmentedControlContext} from './SegmentedControlContext';
 import {useInternalListFocus} from '../hooks/useListFocus';
@@ -135,7 +136,7 @@ const styles = stylex.create({
   },
   // Disabled: dimmed, with pointer events left on so a press can focus the
   // segment that holds the Tab stop and a reason tooltip can open on hover.
-  // Selection is blocked by the isDisabled guards (spec:AST-085 FR1, FR2).
+  // Selection is blocked by the isDisabled guards.
   disabled: {
     opacity: 0.5,
   },
@@ -494,6 +495,8 @@ export function SegmentedControl({
           themeProps('segmented-control', {size}),
           stylex.props(
             styles.container,
+            // Half the gap is each segment's touch room toward the next.
+            touchHitAreaStyles.inlineGroupSpacing05,
             sizeStyles[size],
             layout === 'fill' && styles.fill,
             (isTouchPresentation || !isDisabled) && styles.lens,

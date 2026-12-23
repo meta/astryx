@@ -7,6 +7,13 @@
         "packages/core/src/Layer/inputHold.ts"
       ],
       "reason": "INV16: the animator and the input hold share one curve-end map by name, with no module of its own"
+    },
+    "@astryxdesign/core/context/ThemeNestingContext": {
+      "files": [
+        "packages/core/src/theme/Theme.tsx",
+        "packages/core/src/Toast/useToast.tsx"
+      ],
+      "reason": "spec:AST-110 FR3: one nesting context under one versioned key; useToast's detached toast root provides the context Theme reads without importing Theme"
     }
   },
   "entries": {
@@ -274,7 +281,19 @@
       "status": "open",
       "group": "triage"
     },
-    "packages/core/src/i18n/resolve.ts:formatterCache": {
+    "packages/core/src/i18n/messageFormat.ts:dateFormats": {
+      "status": "allowed",
+      "reason": "A memo cache; a second cache per copy changes no result."
+    },
+    "packages/core/src/i18n/messageFormat.ts:numberFormats": {
+      "status": "allowed",
+      "reason": "A memo cache; a second cache per copy changes no result."
+    },
+    "packages/core/src/i18n/messageFormat.ts:parsedMessages": {
+      "status": "allowed",
+      "reason": "A memo cache; a second cache per copy changes no result."
+    },
+    "packages/core/src/i18n/messageFormat.ts:pluralRules": {
       "status": "allowed",
       "reason": "A memo cache; a second cache per copy changes no result."
     },
@@ -426,62 +445,6 @@
       "status": "allowed",
       "reason": "Deduplicates development warnings; a copy can at most repeat a warning once."
     },
-    "packages/core/src/utils/hitArea.ts:frame": {
-      "status": "open",
-      "group": "triage"
-    },
-    "packages/core/src/utils/hitArea.ts:interactive": {
-      "status": "open",
-      "group": "triage"
-    },
-    "packages/core/src/utils/hitArea.ts:interactiveDocument": {
-      "status": "open",
-      "group": "triage"
-    },
-    "packages/core/src/utils/hitArea.ts:isCoarse": {
-      "status": "open",
-      "group": "triage"
-    },
-    "packages/core/src/utils/hitArea.ts:observedSizes": {
-      "status": "open",
-      "group": "triage"
-    },
-    "packages/core/src/utils/hitArea.ts:pending": {
-      "status": "open",
-      "group": "triage"
-    },
-    "packages/core/src/utils/hitArea.ts:pointer": {
-      "status": "open",
-      "group": "triage"
-    },
-    "packages/core/src/utils/hitArea.ts:pressDocument": {
-      "status": "open",
-      "group": "triage"
-    },
-    "packages/core/src/utils/hitArea.ts:resize": {
-      "status": "open",
-      "group": "triage"
-    },
-    "packages/core/src/utils/hitArea.ts:scopeTimers": {
-      "status": "open",
-      "group": "triage"
-    },
-    "packages/core/src/utils/hitArea.ts:stopInteractiveWatch": {
-      "status": "open",
-      "group": "triage"
-    },
-    "packages/core/src/utils/hitArea.ts:view": {
-      "status": "open",
-      "group": "triage"
-    },
-    "packages/core/src/utils/hitArea.ts:visibility": {
-      "status": "open",
-      "group": "triage"
-    },
-    "packages/core/src/utils/hitArea.ts:watched": {
-      "status": "open",
-      "group": "triage"
-    },
     "packages/core/src/utils/layoutViewport.ts:thicknesses": {
       "status": "allowed",
       "reason": "A memo cache; a second cache per copy changes no result."
@@ -577,10 +540,6 @@
     "packages/core/src/utils/timeFormat.ts:unitLists": {
       "status": "allowed",
       "reason": "A memo cache; a second cache per copy changes no result."
-    },
-    "packages/core/src/utils/touchHitArea.ts:heldWatches": {
-      "status": "open",
-      "group": "triage"
     },
     "packages/core/src/utils/windowExtent.ts:stopObserving": {
       "status": "allowed",

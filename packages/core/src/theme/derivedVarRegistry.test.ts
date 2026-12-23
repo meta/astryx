@@ -300,6 +300,7 @@ const DIR_TO_REGISTRY_KEY: Record<string, string | string[]> = {
   CheckboxInput: 'checkbox-input',
   ContextMenu: 'context-menu',
   Dialog: 'dialog',
+  Divider: 'divider',
   Drawer: 'drawer',
   DropdownMenu: 'dropdown-menu',
   Field: 'field',
@@ -331,6 +332,11 @@ const DIR_TO_REGISTRY_KEY: Record<string, string | string[]> = {
  * by the record that requires it.
  */
 const PRIVATE_SYSTEM_VARS = new Set([
+  // architecture:layer-runtime Viewport inset: each top-inset reader (the
+  // layer, the toast viewport, the full-screen Dialog and AppShell's header
+  // and sidenav-only top bar) sets it to 1 under the unfolded-Duo query and
+  // clears the top inset scaled by it. No theme writes it.
+  '--_is-unfolded-duo',
   // InputClearButton's 24 px fine-pointer target (WCAG 2.2 SC 2.5.8): the
   // button holds the media condition and the hole's direction, which its
   // `::after` reads. They are not a theme surface.
@@ -417,7 +423,8 @@ const CROSS_COMPONENT_VARS: Record<string, string[]> = {
   ListInput: ['--_item-inset-inline'],
   // A layer content root stops an outer Stepper's connector gap; Stepper owns,
   // documents and reads it.
-  Layer: ['--step-connector-gap'],
+  // A layer's content boundary stops these structural values (AST-038 FR7).
+  Layer: ['--step-connector-gap', '--_hit-row-block'],
 };
 
 /**
@@ -450,7 +457,6 @@ const VARS_WITHOUT_DERIVED_MAPPING = new Set([
   // Hit-area outset on a ::after overlay, and whether that overlay is
   // generated at all — `inset` and `content` on a pseudo-element are not
   // properties a theme author sets on the component.
-  '--_thumbnail-hit-inset',
   '--_power-search-sheet-hit-inset',
   '--_power-search-sheet-hit-content',
   // A reorderable list's values for its rows' handle room: whether the
@@ -463,12 +469,11 @@ const VARS_WITHOUT_DERIVED_MAPPING = new Set([
   // handles: a reorderable List row that stays put sets it, and Item pads the
   // content after the marker by it.
   '--_item-marker-room',
-  // The border width a host draws where its touch hit layer reaches past,
-  // such as a divided ListItem's divider (0 on the last row).
-  // The ::after layer adds it to its offset, so the band starts past the
-  // border. It is the layer's geometry, not a property a theme author sets. A
+  // The border width a host draws where its touch band reaches past, such as
+  // a divided ListItem's divider (0 on the last row). The band grows from
+  // past it. It is the band's geometry, not a property a theme author sets. A
   // theme changes the divider through `--border-width`, which this follows.
-  '--_hit-border-bottom',
+  '--_hit-border-block-end',
   // The interaction overlay's colour on the ::after layer of the cards:
   // written by the component's own hover and mouse `:active` arms, never a
   // value a theme author sets; the overlay colours themselves are the shared

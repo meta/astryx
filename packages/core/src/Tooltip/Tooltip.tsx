@@ -23,13 +23,11 @@ import React, {
 } from 'react';
 import {useIsomorphicLayoutEffect} from '../hooks/useIsomorphicLayoutEffect';
 import * as stylex from '@stylexjs/stylex';
+import type {SizeValue} from '../utils/types';
 import {focusOutlineProps} from '../utils/focusOutline.stylex';
 import {visibleText} from '../utils/accessibleName';
-import {
-  useTooltip,
-  type TooltipFocusTrigger,
-  type TooltipTouchTrigger,
-} from './useTooltip';
+import {useTooltip} from './tooltipTrigger';
+import type {TooltipFocusTrigger, TooltipTouchTrigger} from './useTooltip';
 import {TooltipDescribesContext} from './tooltipPresentInterest';
 import type {LayerAlignment, LayerPlacement} from '../Layer/useLayer';
 import {colorVars} from '../theme/tokens.stylex';
@@ -89,7 +87,9 @@ export interface TooltipProps {
   alignment?: LayerAlignment;
 
   /**
-   * Delay before showing on hover (ms)
+   * Delay before showing on hover (ms). While a tooltip that a hover opened is
+   * still open, and keyboard focus has not reached its trigger since, moving
+   * the pointer to this trigger in the same document shows at once.
    * @default 200
    */
   delay?: number;
@@ -169,6 +169,17 @@ export interface TooltipProps {
    * The tooltip is still dismissible — this just opens it initially.
    */
   isDefaultOpen?: boolean;
+
+  /**
+   * Maximum width of the tooltip, padding included, before its content wraps.
+   * A number is pixels. A string is a plain positive length: an unsigned
+   * number with no exponent, then a unit, such as `'24rem'` or `'50vw'`. Any other value keeps the default
+   * cap: a number that is not positive and finite, or a string such as a
+   * percentage, a keyword, a function (`calc()`, `var()`), a zero or negative
+   * length, a number without a unit, or a unit the browser rejects.
+   * @default 300
+   */
+  maxWidth?: SizeValue;
 }
 
 /**
@@ -248,6 +259,7 @@ export function Tooltip({
   hasHoverIndication = 'auto',
   isOpen,
   isDefaultOpen,
+  maxWidth,
 }: TooltipProps): ReactElement {
   const wrapperRef = useRef<HTMLDivElement>(null);
   const textOnly = children != null ? isTextOnly(children) : false;
@@ -280,6 +292,7 @@ export function Tooltip({
     isEnabled,
     isOpen,
     isDefaultOpen,
+    maxWidth,
     onShow: handleShow,
     onHide: handleHide,
   });
