@@ -327,14 +327,13 @@ runtime reads and writes.
   element when it fires. `usePopover` passes the option through.
 - **Post-adjusted placement.** While `adjust` returns a distance,
   `postAdjust.ts` writes the placement on the layer and CSS places the layer
-  on its block axis: `inset-block-start` is `clamp(<block gutter>, calc(anchor(center) -
-<distance>), calc(100% - <layer block size> - max(<block gutter>,
-<keyboard inset>)))`, with `inset-block-end: auto`, both block margins 0 and
+  on its block axis: a clamp of `inset-block-start`, with
+  `inset-block-end: auto`, both block margins 0 and
   `position-try-fallbacks: none`. The distance's point sits on the anchor's
-  block centre where the room allows it. The layer's block-start edge stays at
-  or below the block gutter, and its block-end edge stays at or above the
-  block-end gutter or the software keyboard's block-end inset, whichever is
-  larger (`spec:AST-059` FR1, FR9). The layer does not flip; where the room is
+  block centre where the room allows it. Post-adjusted placement keeps the
+  layer between the visible top plus the block gutter and the software
+  keyboard's top, or the block-end gutter where that is higher; the runtime
+  writes the page pan beside the keyboard inset (`spec:AST-059` FR1, FR9). The layer does not flip; where the room is
   short it slides inside it. The distance is a length inside the layer, not a
   coordinate, so CSS anchor positioning alone keeps the layer on its anchor
   (INV21). The entrance takes its side after the first post-adjust write.
