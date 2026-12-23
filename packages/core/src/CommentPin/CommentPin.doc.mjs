@@ -69,8 +69,15 @@ export const docs = {
       name: 'label',
       type: 'string',
       description:
-        'Required accessible action name and hover/focus tooltip. A disabled pin shows no tooltip; the label stays its accessible name. Include grouped or unread context when it changes the action meaning, for example “Open 4 grouped annotations from Ada and Lin, 2 unread”.',
+        'Required accessible action name and, unless hasTooltip is false, its hover/focus tooltip. A disabled pin shows no tooltip; the label stays its accessible name. Include grouped or unread context when it changes the action meaning, for example “Open 4 grouped annotations from Ada and Lin, 2 unread”.',
       required: true,
+    },
+    {
+      name: 'hasTooltip',
+      type: 'boolean',
+      description:
+        'Whether label also shows as a tooltip on pointer hover and keyboard focus. Turn it off when your page shows the thread itself on hover and focus, a preview the tooltip would cover or repeat. The label still names the button for assistive technology.',
+      default: 'true',
     },
     {
       name: 'participants',
@@ -484,7 +491,8 @@ export const docsZh = {
   description:
     '用于打开单个锚定批注线程或调用方定义线程组的头像优先按钮。单线程显示主要参与者头像；分组标记最多显示三个圆形（超过三人时显示两个头像和省略号圆形），并显示线程总数；有未读线程时在末尾（总数或单个头像之后）显示强调色状态点。三种尺寸遵循元素尺寸刻度。激活通过 onClick 打开它批注的区域，isHighlighted 在该区域打开时标记它；与 usePopover 线程组合时，其 triggerProps 为按钮提供展开状态。',
   propDescriptions: {
-    label: '必填的无障碍操作名称及悬停/聚焦提示；禁用时不显示提示，仍作为无障碍名称；包含分组或未读上下文。',
+    label:
+      '必填的无障碍操作名称及悬停/聚焦提示；禁用时不显示提示，仍作为无障碍名称；包含分组或未读上下文。',
     participants:
       '有序参与者列表（主要参与者在前），与 Comments 相同的 CommentUser 记录（读取 id、name 和 src）；单线程显示第一个；分组最多显示三个圆形，超过三位不同参与者时显示前两个头像和省略号溢出圆形。',
     size: '标记高度：sm 28px、md 32px、lg 36px，参与者头像分别为 20px、24px、28px；四边内边距相等。',

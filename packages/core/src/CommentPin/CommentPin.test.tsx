@@ -2,7 +2,7 @@
 
 import {useState} from 'react';
 import {describe, expect, it, vi} from 'vitest';
-import {fireEvent, render, screen, waitFor} from '@testing-library/react';
+import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import * as stylex from '@stylexjs/stylex';
 import {colorVars} from '../theme/tokens.stylex';
@@ -721,6 +721,39 @@ describe('CommentPin', () => {
     expect(screen.getByRole('tooltip', {hidden: true})).toHaveTextContent(
       'Open annotation from Ada',
     );
+    showPopover.mockRestore();
+  });
+
+  it('shows no tooltip when the host previews the thread itself, and keeps its name', () => {
+    vi.useFakeTimers();
+    const showPopover = vi.spyOn(HTMLElement.prototype, 'showPopover');
+    const onPointerEnter = vi.fn();
+    render(
+      <CommentPin
+        label="Open annotation from Ada"
+        participants={[ADA]}
+        hasTooltip={false}
+        onPointerEnter={onPointerEnter}
+      />,
+    );
+
+    const marker = screen.getByRole('button', {
+      name: 'Open annotation from Ada',
+    });
+    fireEvent.pointerEnter(marker, {pointerType: 'mouse'});
+    fireEvent.mouseEnter(marker);
+    fireEvent.pointerMove(marker, {pointerType: 'mouse'});
+    fireEvent.focus(marker);
+
+    // The host's own hover handler still runs: the preview is its to show.
+    expect(onPointerEnter).toHaveBeenCalledTimes(1);
+    // Past every hover and focus delay, no tooltip has opened.
+    act(() => {
+      vi.advanceTimersByTime(5000);
+    });
+    expect(showPopover).not.toHaveBeenCalled();
+    expect(screen.queryByRole('tooltip', {hidden: true})).toBeNull();
+    vi.useRealTimers();
     showPopover.mockRestore();
   });
 });
