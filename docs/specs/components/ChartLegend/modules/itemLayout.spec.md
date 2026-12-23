@@ -96,7 +96,7 @@ Consumer migration instructions belong in consumer docs and release notes.
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                             | Basis                                    | Review state |
 | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- | ------------ |
 | FR1 | Each legend label MUST use the supporting text style (`--text-supporting-size`, `--text-supporting-weight`, `--text-supporting-leading`) in `--color-text-secondary`.                                                                                                                                                                                                                 | DEC-1                                    | settled      |
-| FR2 | Each legend item MUST put `--spacing-1` between its key and its label, measured from the key's box. Both key variants share a 10px-wide box, so labels in one legend start at the same offset; a filled key's 8px square is centered in that box, so its painted edge sits 1px farther from the label.                                                                                | DEC-1                                    | settled      |
+| FR2 | Each legend item MUST put `--spacing-1` between its key and its label, measured from the key's box. Both key variants share a 10px-wide box, so labels in one legend start at the same offset; a filled key's 8px square is centered in that box, so its painted edge sits 1px farther from the label.                                                                                | DEC-1; DEC-3                             | settled      |
 | FR3 | Legend items MUST sit `--spacing-3` apart: between items in a row, between wrapped rows, and between items in a start or end legend's column.                                                                                                                                                                                                                                         | DEC-1                                    | settled      |
 | FR4 | A filled key MUST draw an 8 × 8 px square whose corner radius is `--radius-data-key`, the data key radius `architecture:theme-tokens` INV15 owns. Where the token is not defined, the key reads a 2px fallback, the token's Core value, so it stays a rounded square. The same key draws in the legend and in tooltip rows. A line key draws a 10 × 3 px bar with fully rounded ends. | `architecture:theme-tokens` INV15; DEC-2 | settled      |
 
@@ -168,6 +168,15 @@ keys, so it stays a rounded square at every theme radius multiplier. Where
 the token is not defined, the 2px fallback is the token's Core value.
 
 Rejected: `--radius-inner`, because at 4px it turns the 8px key into a circle.
+
+### DEC-3 — The key gap is measured from the key's box
+
+**Reference:** `module:ChartLegend/itemLayout/DEC-3`
+**Decider:** `marie-lucas`, `2026-12-23`
+
+The `--spacing-1` gap runs from the key's 10px box, which bar and line keys
+share, so labels in one legend start at the same offset. A filled key's 8px
+square then sits 5px from its label.
 
 ## Open questions
 
