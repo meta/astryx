@@ -22,7 +22,6 @@ review_triggers:
 verified_by:
   [
     packages/charts/src/ChartTooltip.test.tsx,
-    packages/charts/src/ChartTooltip.cellMode.test.tsx,
     apps/storybook/stories/charts/WebGL.stories.tsx,
   ]
 parent_component: component:ChartTooltip

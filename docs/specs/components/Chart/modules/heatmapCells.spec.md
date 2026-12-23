@@ -10,11 +10,7 @@ approved_by: marie-lucas
 approved_at: 2026-12-22
 owners: [marie-lucas, cixzhang]
 review_triggers: [behavior, accessibility]
-verified_by:
-  [
-    packages/charts/src/marks/heatmapGL.test.tsx,
-    packages/charts/src/Chart.test.tsx,
-  ]
+verified_by: [packages/charts/src/Chart.test.tsx]
 parent_component: component:Chart
 references: [module:ChartTooltip/cellMode, module:Chart/dataTable, spec:AST-115]
 ---
