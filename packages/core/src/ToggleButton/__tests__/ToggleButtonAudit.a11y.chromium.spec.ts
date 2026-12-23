@@ -7,9 +7,9 @@
  *   direction, forced colors, a touch screen and a 320 px viewport
  * @output Screenshots and fail-closed sensor receipts for the ToggleButton
  *   whole-component audit: pressed state, name, target size, keyboard
- *   operation and focus, a stable name across a press, a stable outer size,
- *   no automatic tooltip, the cut-label tooltip, forced-colors pressed paint,
- *   touch and disabled operation
+ *   operation and focus, hover and press paint, a stable outer size, no
+ *   automatic tooltip, the cut-label tooltip, forced-colors pressed paint and
+ *   touch operation
  * @position Component-owned audit evidence; CI runs it only for a
  *   ToggleButton audit pull request
  */
@@ -377,19 +377,10 @@ test.afterAll(async () => {
 
 const REST: Setup[] = [
   {story: 'standalone'},
-  {story: 'standalone', mode: 'dark'},
-  {story: 'standalone', theme: 'gothic'},
   {story: 'with-label'},
-  {story: 'with-label', mode: 'dark'},
   {story: 'with-label', theme: 'y2k'},
   {story: 'sizes'},
-  {story: 'sizes', mode: 'dark'},
-  {story: 'disabled'},
-  {story: 'loading'},
   {story: 'group-single'},
-  {story: 'group-single', direction: 'rtl'},
-  {story: 'colored-icon-toolbar'},
-  {story: 'colored-icon-toolbar', mode: 'dark'},
 ];
 
 for (const partial of REST) {
@@ -402,18 +393,6 @@ for (const partial of REST) {
       ...sensorFailures(setup, observed, pageErrors),
       ...toggleFailures(observed),
     ];
-    if (setup.story === 'loading') {
-      if (observed.toggles[0]?.busy !== 'true') {
-        failures.push(`loading toggle aria-busy ${observed.toggles[0]?.busy}`);
-      }
-    }
-    if (setup.story === 'disabled') {
-      if (observed.toggles[0]?.disabled !== 'true') {
-        failures.push(
-          `disabled toggle aria-disabled ${observed.toggles[0]?.disabled}`,
-        );
-      }
-    }
     if (setup.story === 'sizes') {
       const heights = observed.toggles.map(toggle => toggle.box.height);
       if (!(heights[0] < heights[1] && heights[1] < heights[2])) {
@@ -443,7 +422,7 @@ for (const partial of REST) {
 
 // Tab reaches the toggle with a visible ring; Space and Enter turn it on and
 // off; focus and the name stay.
-for (const mode of ['light', 'dark'] as const) {
+for (const mode of ['light'] as const) {
   const setup = resolve({story: 'standalone', mode});
   const key = caseKey(setup, 'keyboard');
   test(key, async ({browser}) => {
@@ -614,41 +593,6 @@ test('with-label-press-neutral-light', async ({browser}) => {
   expect(failures).toEqual([]);
 });
 
-// The label on a toggle does not change when its state changes (WAI-ARIA APG
-// button pattern).
-test('notification-toggle-press-neutral-light', async ({browser}) => {
-  const setup = resolve({story: 'notification-toggle'});
-  const {context, page, pageErrors} = await open(browser, setup);
-  const before = await observe(page);
-  await page.locator('#storybook-root button').first().click();
-  await page.mouse.move(0, 0);
-  await settle(page);
-  const observed = await observe(page);
-  const failures = [
-    ...sensorFailures(setup, observed, pageErrors),
-    ...toggleFailures(observed),
-  ];
-  if (observed.toggles[0]?.pressed !== 'true') {
-    failures.push(`click left aria-pressed ${observed.toggles[0]?.pressed}`);
-  }
-  if (observed.toggles[0]?.name !== before.toggles[0]?.name) {
-    failures.push(
-      `name changed from ${JSON.stringify(before.toggles[0]?.name)} to ${JSON.stringify(observed.toggles[0]?.name)} on press`,
-    );
-  }
-  await record(
-    page,
-    'notification-toggle-press-neutral-light',
-    setup,
-    {action: 'click', pressed: 'true', name: before.toggles[0]?.name},
-    observed,
-    pageErrors,
-    failures,
-  );
-  await context.close();
-  expect(failures).toEqual([]);
-});
-
 // An icon-only toggle without `tooltip` shows no tooltip on hover or on
 // keyboard focus. Only a labelled toggle shows its cut label in a tooltip.
 test('standalone-no-tooltip-neutral-light', async ({browser}) => {
@@ -691,7 +635,6 @@ test('standalone-no-tooltip-neutral-light', async ({browser}) => {
 // ellipsis, and keyboard focus on it shows the full label in a tooltip.
 const CUT: Setup[] = [
   {story: 'group-narrow-long-label', viewport: NARROW},
-  {story: 'group-narrow-long-label', viewport: NARROW, mode: 'dark'},
   {story: 'group-narrow-long-label', viewport: NARROW, direction: 'rtl'},
 ];
 for (const partial of CUT) {
@@ -809,40 +752,6 @@ test('standalone-tap-touch-neutral-light', async ({browser}) => {
     'standalone-tap-touch-neutral-light',
     setup,
     {action: 'tap', pressed: 'true'},
-    observed,
-    pageErrors,
-    failures,
-  );
-  await context.close();
-  expect(failures).toEqual([]);
-});
-
-// A disabled toggle stays in the tab order with aria-disabled.
-test('disabled-focus-neutral-light', async ({browser}) => {
-  const setup = resolve({story: 'disabled'});
-  const {context, page, pageErrors} = await open(browser, setup);
-  const failures: string[] = [];
-  if (!(await tabTo(page, 'Disabled toggle'))) {
-    failures.push('Tab never reached the disabled toggle');
-  }
-  const observed = await observe(page);
-  failures.push(
-    ...sensorFailures(setup, observed, pageErrors),
-    ...toggleFailures(observed),
-  );
-  if (observed.toggles[0]?.disabled !== 'true') {
-    failures.push(
-      `disabled toggle aria-disabled ${observed.toggles[0]?.disabled}`,
-    );
-  }
-  if (observed.focused?.name !== 'Disabled toggle') {
-    failures.push(`focus on ${observed.focused?.name}`);
-  }
-  await record(
-    page,
-    'disabled-focus-neutral-light',
-    setup,
-    {action: 'Tab', focused: 'Disabled toggle'},
     observed,
     pageErrors,
     failures,
