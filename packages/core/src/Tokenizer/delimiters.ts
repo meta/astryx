@@ -22,26 +22,18 @@ export function splitOnDelimiters(
   text: string,
   delimiters: ReadonlyArray<string> | RegExp,
 ): string[] | null {
-  const strings =
+  const parts = (
     delimiters instanceof RegExp
-      ? null
-      : delimiters.filter(Boolean).sort((a, b) => b.length - a.length);
-  if (strings?.length === 0) {
-    return null;
-  }
-  const pattern = new RegExp(
-    strings
-      ? strings.map(d => d.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')
-      : (delimiters as RegExp).source,
-    strings ? 'g' : `${(delimiters as RegExp).flags.replace(/[gy]/g, '')}g`,
-  );
-  const segments: string[] = [];
-  let cursor = 0;
-  for (const match of text.matchAll(pattern)) {
-    if (match[0] !== '') {
-      segments.push(text.slice(cursor, match.index));
-      cursor = match.index + match[0].length;
-    }
-  }
-  return segments.length === 0 ? null : [...segments, text.slice(cursor)];
+      ? text.replace(
+          new RegExp(
+            delimiters.source,
+            `${delimiters.flags.replace(/[gy]/g, '')}g`,
+          ),
+          match => (match ? '\0' : match),
+        )
+      : [...delimiters]
+          .sort((a, b) => b.length - a.length)
+          .reduce((rest, d) => (d ? rest.split(d).join('\0') : rest), text)
+  ).split('\0');
+  return parts.length > 1 ? parts : null;
 }

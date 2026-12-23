@@ -1797,7 +1797,7 @@ export function Tokenizer<T extends SearchableItem>({
     if (segments == null) {
       return false;
     }
-    const values = segments.map(segment => segment.replace(/\r\n|\r|\n/g, ' '));
+    const values = segments.map(segment => segment.replace(/\r\n?|\n/g, ' '));
     setInputValue(input, values.pop() ?? '');
     const seen = new Set(selectedLabels);
     const created: T[] = [];
