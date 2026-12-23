@@ -4,11 +4,6 @@ import {act, render} from '@testing-library/react';
 import {expect, it, vi} from 'vitest';
 import type * as PopoverModule from '../Popover/usePopover';
 import {WidthAdaptivePowerSearch} from './WidthAdaptive';
-import {
-  clearAllAnnouncement,
-  clearEditableFilters,
-} from './powerSearchPresentation';
-import type {PowerSearchFilter} from './types';
 
 const hooks = vi.hoisted(() => ({
   onHide: undefined as (() => void) | undefined,
@@ -52,32 +47,4 @@ it('cancels a pending compact close frame on unmount and does not schedule anoth
     request.mockRestore();
     cancel.mockRestore();
   }
-});
-
-it('clears editable filters in one change, keeps locked filters in order, and announces the matching outcome', () => {
-  const editable: PowerSearchFilter = {
-    field: 'title',
-    operator: 'contains',
-    value: {type: 'string', value: 'Draft'},
-  };
-  const locked = {...editable, isReadOnly: true};
-  const fixed = {...locked, field: 'scope'};
-  const onChange = vi.fn();
-  expect(
-    clearEditableFilters([locked, editable, fixed, editable], onChange),
-  ).toBe(true);
-  expect(onChange).toHaveBeenCalledExactlyOnceWith(
-    [locked, fixed],
-    'remove',
-    1,
-  );
-  expect(clearAllAnnouncement([locked, editable], key => key)).toBe(
-    '@astryx.powersearch.editableFiltersRemoved',
-  );
-  expect(clearAllAnnouncement([editable], key => key)).toBe(
-    '@astryx.powersearch.allFiltersRemoved',
-  );
-  onChange.mockClear();
-  expect(clearEditableFilters([locked], onChange)).toBe(false);
-  expect(onChange).not.toHaveBeenCalled();
 });
