@@ -230,7 +230,7 @@ then have contradictory winners.
   edge is decided per control, in context, by `design:non-text-contrast` DR3
   and DR6. A theme author should check each control's identifying cue, not the
   token alone. Other borders keep their lighter roles (`--color-border` or
-  `--color-border-emphasized`) (DEC-2).
+  `--color-border-emphasized`). When a theme does not set it, the control edge is the theme's `--color-border` if the theme sets one, else the computed edge of the color seed the theme is generated from, else Core's default; a border that refers to the control edge leaves it at the edge the theme would otherwise have, and an adaptation rule whose border could refer to it keeps the theme root's edge (`architecture:theme-compilation` INV22) (DEC-2).
 - **INV14 — Secondary text reads on the stock palette tints.** In Core's
   defaults and in every theme built from a colour scale, `--color-text-secondary`
   meets 4.5:1 on each default `--color-background-<hue>` tint, painted over
