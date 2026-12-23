@@ -94,13 +94,18 @@ import {useDevWarning} from '../hooks/useDevWarning';
 registerEnglishFallback(english);
 const COUNTER_WARNING_THRESHOLD = 0.8;
 
+// The space under the text that the counter strip covers.
+const COUNTER_SPACE = spacingVars['--spacing-7'];
+// Where the text and the counter end when a counter shows: past the inline
+// inset by the grip's corner.
+const COUNTER_TEXT_END = `calc(var(--_textarea-inline-padding) + ${spacingVars['--spacing-2']})`;
+
 const styles = stylex.create({
-  // The wrapper is a bare positioning context. The <textarea> spans the
-  // container's width and carries its own internal padding; the icons and the
-  // status/spinner are absolutely-positioned overlays anchored to the
-  // container's top corners. The counter is a row under the textarea, not an
-  // overlay. Text scrolls under an overlay, and bottom padding clears it only
-  // at the end of the scroll range.
+  // The wrapper is a bare positioning context. The <textarea> spans the full
+  // container and carries its own internal padding; icons, status/spinner, and
+  // the character counter are absolutely-positioned overlays anchored to the
+  // container corners. This keeps the native resize grip in the true
+  // bottom end corner and lets the scrollbar represent the full input area.
   wrapper: {
     zIndex: 1,
     display: 'block',
@@ -113,7 +118,7 @@ const styles = stylex.create({
     paddingBlock: 0,
     paddingInline: 0,
     // Internal inline padding for the textarea's text. Defined on the wrapper
-    // so the counter (a sibling row) inherits the same value and stays
+    // so the counter (a sibling overlay) inherits the same value and stays
     // aligned with the text edge. Kept as an internal var so it can later be
     // driven by a theme "padding" translation without touching either child.
     '--_textarea-inline-padding': spacingVars['--spacing-2'],
@@ -165,6 +170,30 @@ const styles = stylex.create({
   textareaWithBusyStatus: {
     paddingInlineEnd: `calc(var(--_textarea-inline-padding) + ${spacingVars['--spacing-12']})`,
   },
+  // Reserve the counter strip's height at the bottom, and keep the caret's
+  // line above it. The text ends before the resize grip's corner, which the
+  // strip leaves uncovered.
+  textareaWithCounter: {
+    paddingBottom: COUNTER_SPACE,
+    scrollPaddingBlockEnd: COUNTER_SPACE,
+    paddingInlineEnd: COUNTER_TEXT_END,
+  },
+  // A strip in the box's background along the bottom, from the start edge to
+  // the text's end, so text scrolled into the bottom space is hidden at every
+  // scroll position. It stops short of the resize grip.
+  wrapperWithCounter: {
+    '::before': {
+      content: '""',
+      position: 'absolute',
+      insetInlineStart: 0,
+      insetInlineEnd: COUNTER_TEXT_END,
+      bottom: 0,
+      height: COUNTER_SPACE,
+      backgroundColor: 'inherit',
+      borderEndStartRadius: 'inherit',
+      pointerEvents: 'none',
+    },
+  },
   startIcon: {
     position: 'absolute',
     top: spacingVars['--spacing-2'],
@@ -181,14 +210,16 @@ const styles = stylex.create({
     alignItems: 'center',
     gap: spacingVars['--spacing-2'],
   },
+  // Character counter lives inside the input container, anchored at the
+  // bottom end over the counter strip, aligned to the same inline inset as the
+  // text.
   counter: {
+    position: 'absolute',
+    bottom: spacingVars['--spacing-1'],
+    insetInlineEnd: COUNTER_TEXT_END,
+    pointerEvents: 'none',
     display: 'flex',
     alignItems: 'center',
-    width: 'fit-content',
-    marginInlineStart: 'auto',
-    marginInlineEnd: 'var(--_textarea-inline-padding)',
-    paddingBlockEnd: spacingVars['--spacing-1'],
-    pointerEvents: 'none',
     gap: spacingVars['--spacing-1'],
     fontFamily: typographyVars['--font-family-body'],
     fontSize: typeScaleVars['--text-supporting-size'],
@@ -665,6 +696,7 @@ export function TextArea({
           inputWrapperStyles.base,
           inputWrapperStyles.textField,
           styles.wrapper,
+          maxLength != null && styles.wrapperWithCounter,
           isDisabled && inputWrapperStyles.disabled,
           isDisabled && inputDisabledFocusStyles.ring,
           status && inputStatusBorderStyles[status.type],
@@ -734,6 +766,7 @@ export function TextArea({
             textareaSizeStyles[size],
             isDisabled && styles.textareaDisabled,
             hasStartIcon && styles.textareaWithStartIcon,
+            maxLength != null && styles.textareaWithCounter,
             // Reserve trailing space only when the end slot actually renders
             // something (spinner or on-field status icon). The `detached`
             // status variant suppresses the on-field icon — its glyph lives

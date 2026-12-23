@@ -218,6 +218,21 @@ async function readField(page: Page) {
               hasIcon: counter.querySelector('svg') != null,
               contrast: contrast(counter),
             },
+      // The strip under the counter, drawn by the field box.
+      strip: (() => {
+        const box = textarea.parentElement;
+        if (box == null) {
+          return null;
+        }
+        const before = getComputedStyle(box, '::before');
+        return {
+          content: before.content,
+          height: before.height,
+          backgroundColor: before.backgroundColor,
+          boxBackgroundColor: getComputedStyle(box).backgroundColor,
+          scrollPaddingBlockEnd: style.scrollPaddingBlockEnd,
+        };
+      })(),
       theme,
       activeIsTextarea: document.activeElement === textarea,
     };
@@ -225,6 +240,30 @@ async function readField(page: Page) {
 }
 
 type Reading = Awaited<ReturnType<typeof readField>>;
+
+// Text scrolled into the bottom space hides under a strip in the box's
+// background, and the caret's line stays above it.
+function counterStrip(reading: Reading, fail: (message: string) => void) {
+  same(fail, 'counter strip', reading.strip?.content, '""');
+  same(
+    fail,
+    'counter strip background',
+    reading.strip?.backgroundColor,
+    reading.strip?.boxBackgroundColor,
+  );
+  same(
+    fail,
+    'counter strip height',
+    reading.strip?.height,
+    reading.textarea.paddingBlockEnd,
+  );
+  same(
+    fail,
+    'caret space above the strip',
+    reading.strip?.scrollPaddingBlockEnd,
+    reading.textarea.paddingBlockEnd,
+  );
+}
 
 type Check = {
   name: string;
@@ -385,6 +424,7 @@ const checks: Check[] = [
     story: 'max-length-over-limit',
     verify: (reading, fail) => {
       clearOfText(reading, 'counter', fail);
+      counterStrip(reading, fail);
       same(fail, 'aria-invalid', reading.textarea.ariaInvalid, 'true');
       same(fail, 'warning icon', reading.counter?.hasIcon, true);
       same(
@@ -400,6 +440,7 @@ const checks: Check[] = [
     story: 'max-length-with-value',
     verify: (reading, fail) => {
       clearOfText(reading, 'counter', fail);
+      counterStrip(reading, fail);
       same(fail, 'aria-invalid', reading.textarea.ariaInvalid, null);
       same(fail, 'warning icon', reading.counter?.hasIcon, false);
       same(
