@@ -412,7 +412,6 @@ export function useGridFocus<T extends HTMLElement = HTMLElement>(
         return;
       }
       const clampedIndex = Math.max(0, Math.min(index, cells.length - 1));
-      // Prefer the requested cell; otherwise search forward, then backward.
       let target = findFocusableInDirection(cells, clampedIndex, 1);
       if (target === -1) {
         target = findFocusableInDirection(cells, clampedIndex, -1);
@@ -482,7 +481,6 @@ export function useGridFocus<T extends HTMLElement = HTMLElement>(
 
       switch (key) {
         case 'ArrowRight': {
-          // Move right, skipping non-focusable cells in the same direction.
           const target = findFocusableInDirection(cells, currentIndex + 1, 1);
           if (target !== -1) {
             focusCellWithStop(cells[target]);
@@ -507,8 +505,6 @@ export function useGridFocus<T extends HTMLElement = HTMLElement>(
 
         case 'ArrowDown': {
           if (currentRow < totalRows - 1) {
-            // Move to the same column one row down, then continue downward
-            // (by whole rows) to the next focusable cell in that column.
             const target = findFocusableInDirection(
               cells,
               currentIndex + columns,
@@ -545,10 +541,8 @@ export function useGridFocus<T extends HTMLElement = HTMLElement>(
 
         case 'Home':
           if (e.ctrlKey || e.metaKey) {
-            // Ctrl+Home: first focusable cell in grid
             focusFirst();
           } else {
-            // Home: first focusable cell in current row (searching rightward)
             const rowStart = currentRow * columns;
             const rowEnd = Math.min(rowStart + columns - 1, cells.length - 1);
             const target = findFocusableInDirection(cells, rowStart, 1);
@@ -560,10 +554,8 @@ export function useGridFocus<T extends HTMLElement = HTMLElement>(
 
         case 'End':
           if (e.ctrlKey || e.metaKey) {
-            // Ctrl+End: last focusable cell in grid
             focusLast();
           } else {
-            // End: last focusable cell in current row (searching leftward)
             const rowStart = currentRow * columns;
             const rowEnd = Math.min(rowStart + columns - 1, cells.length - 1);
             const target = findFocusableInDirection(cells, rowEnd, -1);

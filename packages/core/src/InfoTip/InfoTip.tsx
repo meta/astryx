@@ -22,6 +22,7 @@ import {
   useCallback,
   useState,
   type MouseEvent,
+  type PointerEvent,
   type ReactNode,
   type Ref,
 } from 'react';
@@ -31,7 +32,7 @@ import type {BaseProps} from '../BaseProps';
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import {Icon, type IconSize} from '../Icon/Icon';
 import {stopInReactTree} from '../Layer/layerClickBoundary';
-import {useTooltip} from '../Tooltip/useTooltip';
+import {useTooltip} from '../Tooltip/tooltipTrigger';
 import {tooltipIdOf} from '../Tooltip/tooltipPresentInterest';
 import {
   registerEnglishFallback,
@@ -118,8 +119,8 @@ const styles = stylex.create({
  * labels, values, and metrics for permission notes, metric definitions, and
  * field help.
  *
- * InfoTip is a named button over `useTooltip`'s `clickTrigger: 'toggle'`: the
- * hook previews, pins, announces, and closes the help. The info icon
+ * InfoTip is a named button that toggles `useTooltip`'s `show()` and `hide()`:
+ * the hook previews, holds, announces, and closes the help. The info icon
  * resolves from the icon registry, so themes can replace it.
  *
  * @example
@@ -140,35 +141,53 @@ export function InfoTip({
 }: InfoTipProps): ReactNode {
   const t = useComponentTranslator();
   const hitAreaRef = useTouchHitArea(true);
+  // Whether a press pinned the help. A hover or focus preview is not pinned.
+  const [isPinned, setIsPinned] = useState(false);
   // Whether the help shows, pinned or previewed: the button names it in
   // `aria-controls` only then.
   const [isShown, setIsShown] = useState(false);
   const handleShow = useCallback(() => setIsShown(true), []);
-  const handleHide = useCallback(() => setIsShown(false), []);
-  // The hook's click toggle pins the help and reports the pin in
-  // `aria-expanded`. Every close ends the pin: a second press, Escape, a press
-  // outside, or focus leaving.
-  const tooltip = useTooltip({
-    clickTrigger: 'toggle',
-    onShow: handleShow,
-    onHide: handleHide,
-  });
-  const {
-    ref: triggerRef,
-    onClick: toggle,
-    ...triggerProps
-  } = tooltip.triggerProps;
-  const mergedRef = useMergedRefs(ref, hitAreaRef, triggerRef);
+  // Every close ends the pin: a second press, Escape, a press outside, or
+  // focus leaving.
+  const handleHide = useCallback(() => {
+    setIsShown(false);
+    setIsPinned(false);
+  }, []);
+  const tooltip = useTooltip({onShow: handleShow, onHide: handleHide});
+  const mergedRef = useMergedRefs(ref, hitAreaRef, tooltip.ref);
 
+  // A primary mouse or pen press on a preview calls show() first. The hook's
+  // press-to-close then leaves it open. The click pins it.
+  const handlePointerDownCapture = useCallback(
+    (event: PointerEvent<HTMLButtonElement>) => {
+      if (
+        event.button !== 0 ||
+        event.pointerType === 'touch' ||
+        isPinned ||
+        !isShown
+      ) {
+        return;
+      }
+      tooltip.show();
+    },
+    [isPinned, isShown, tooltip],
+  );
+
+  // A click, tap, Enter, or Space pins the help, and the next one closes it.
   // The press stops at the button: a clickable row, card, or label around it
   // does nothing, and document listeners still see it.
   const handleClick = useCallback(
     (event: MouseEvent<HTMLButtonElement>) => {
       stopInReactTree(event);
       event.preventDefault();
-      toggle?.(event);
+      if (isPinned) {
+        tooltip.hide();
+        return;
+      }
+      tooltip.show();
+      setIsPinned(true);
     },
-    [toggle],
+    [isPinned, tooltip],
   );
 
   // No Escape handler of its own. The tooltip's entry in the shared dismissal
@@ -178,17 +197,20 @@ export function InfoTip({
     <>
       <button
         {...pickDataAttributes(rest)}
-        {...triggerProps}
         ref={mergedRef}
         type="button"
         aria-label={label ?? t('@astryx.infoTip.label')}
+        aria-describedby={tooltip.describedBy || undefined}
+        aria-expanded={isPinned}
         aria-controls={isShown ? tooltipIdOf(tooltip.describedBy) : undefined}
+        onPointerDownCapture={handlePointerDownCapture}
         onClick={handleClick}
         {...mergeProps(
           stylex.props(
             focusOutlineStyles.focusVisible,
             styles.trigger,
             touchHitAreaStyles.layer,
+            touchHitAreaStyles.inline,
             xstyle,
           ),
           className,

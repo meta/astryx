@@ -518,6 +518,22 @@ export function resolveAgentPaths(targetDir, agent) {
   return {inject: [], create: [searchPaths[searchPaths.length - 1]]};
 }
 
+/** @param {ReadonlySet<string>} packages */
+export function hasStylexCompiler(packages) {
+  return [
+    '@stylexjs/babel-plugin',
+    '@stylexjs/rollup-plugin',
+    '@stylexjs/webpack-plugin',
+    '@stylexjs/nextjs-plugin',
+    '@stylexjs/unplugin',
+    'vite-plugin-stylex',
+    'unplugin-stylex',
+    '@stylexswc/unplugin',
+    '@stylexswc/nextjs-plugin',
+    'stylex-webpack',
+  ].some(name => packages.has(name));
+}
+
 /**
  * Detect which styling system the consumer project has wired up, so the agent
  * docs recommend a path that actually compiles in THIS project.
@@ -538,19 +554,7 @@ export function detectStylingSystem(targetDir) {
     const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf-8'));
     const deps = {...pkg.dependencies, ...pkg.devDependencies};
     // Key off a StyleX *compiler* plugin — the runtime alone won't render.
-    const stylexCompilers = [
-      '@stylexjs/babel-plugin',
-      '@stylexjs/rollup-plugin',
-      '@stylexjs/webpack-plugin',
-      '@stylexjs/nextjs-plugin',
-      '@stylexjs/unplugin',
-      'vite-plugin-stylex',
-      'unplugin-stylex',
-      '@stylexswc/unplugin',
-      '@stylexswc/nextjs-plugin',
-      'stylex-webpack',
-    ];
-    if (stylexCompilers.some(d => d in deps)) return 'stylex';
+    if (hasStylexCompiler(new Set(Object.keys(deps)))) return 'stylex';
     if ('tailwindcss' in deps) return 'tailwind';
     return 'css';
   } catch {
@@ -718,6 +722,9 @@ export function generateCompressedIndex(
   lines.push('SETUP (once, in app entry e.g. main.tsx) — without these, components render unstyled:');
   lines.push('  import "@astryxdesign/core/reset.css";');
   lines.push('  import "@astryxdesign/core/astryx.css";');
+  lines.push(
+    '  reset.css makes the page follow the OS light/dark setting. Existing app whose own colors don\'t follow it (no light-dark() or prefers-color-scheme): add :where(html:not([data-theme])) { color-scheme: light } after the imports, plus .dark { color-scheme: dark } if it puts .dark on <html>. A <Theme> doesn\'t change the app\'s own colors.',
+  );
   lines.push('');
 
   // Workflow — `build` is the front door, and every page starts from the
@@ -1295,7 +1302,7 @@ function assertTargetsWithin(targetDir, relPaths) {
 
 /**
  * Throw `ERR_PATH_TRAVERSAL` when an agent doc in `targetDir` that holds a
- * managed block resolves outside `targetDir`.
+ * managed block resolves outside `targetDir` or its location cannot be checked.
  * @param {string} targetDir
  */
 function assertRemovableWithin(targetDir, skip = new Set()) {
@@ -1323,7 +1330,8 @@ function assertRemovableWithin(targetDir, skip = new Set()) {
  * @param {Set<string>} [options.skip] - Files left as they are.
  * @returns {string[]} the project-relative files a block was removed from.
  * @throws {PathSafetyError} `ERR_PATH_TRAVERSAL` when a file it would change
- *   resolves outside `targetDir`; nothing is changed.
+ *   resolves outside `targetDir` or its location cannot be checked; nothing is
+ *   changed.
  */
 export function removeAgentDocs(targetDir, {shownFrom = targetDir, skip = new Set()} = {}) {
   assertRemovableWithin(targetDir, skip);

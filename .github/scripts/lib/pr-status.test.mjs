@@ -97,8 +97,8 @@ describe('checksCell', () => {
     );
     // A changed shot is for review, not a failure: ✗ means only that something needs a fix.
     expect(checksCell({visual: 'changed'})).toBe('Δ · — · —');
-    // A stale RTL verified-N/A reason needs a new look, not a fix.
-    expect(checksCell({rtl: 'reverify'})).toBe('— · — · ↻');
+    // A stale RTL entry is a failure, marked ✗; no other mark stands for it.
+    expect(checksCell({rtl: 'fail'})).toBe('— · — · ✗');
   });
 });
 
@@ -192,6 +192,72 @@ describe('buildComponentTable', () => {
     expect(table).toContain('| — · ✗ · — |');
   });
 
+  it('links the Storybook page the analysis found for each row, one sized only by reach included', () => {
+    const table = buildComponentTable({
+      analysis: {
+        ...analysis([
+          ['core/A', 1000, 1000],
+          ['core/B', 2000, 1500],
+        ]),
+        storyPages: {
+          'core/A': 'story/core-a--many-pages',
+          'core/B': 'docs/core-b--docs',
+        },
+      },
+      origin: ORIGIN,
+    });
+    expect(table).toContain(
+      `| [A](${ORIGIN}/components/A) · [Storybook](${ORIGIN}/storybook/?path=/story/core-a--many-pages) |`,
+    );
+    expect(table).toContain(
+      `| [B](${ORIGIN}/components/B) · [Storybook](${ORIGIN}/storybook/?path=/docs/core-b--docs) |`,
+    );
+  });
+
+  it('gives no Storybook link for a page value that is not a Storybook path', () => {
+    for (const storyPage of [
+      'docs/core-widget--docs) · [extra](https://example.test/',
+      'docs/core-widget--docs]',
+      'docs/core widget--docs',
+      'docs/core-widget--docs"',
+      "docs/core-widget--docs'",
+      'docs/core-widget--docs\n',
+      '../core-widget--docs',
+      'docs/core-widget',
+      'docs/lab-café--docs',
+      // A docs page is always `--docs`; a story name there is no page.
+      'docs/core-button--default',
+      'docs/core-button--primary-large',
+      'story/core-button',
+      42,
+      {},
+    ]) {
+      const table = buildComponentTable({
+        analysis: {
+          ...analysis([['core/B', 2000, 1500]]),
+          storyPages: {'core/B': storyPage},
+        },
+        origin: ORIGIN,
+      });
+      expect(table, String(storyPage)).not.toContain('[Storybook]');
+      expect(table, String(storyPage)).not.toContain('[extra]');
+      expect(table, String(storyPage)).toContain(
+        `| [B](${ORIGIN}/components/B) |`,
+      );
+    }
+  });
+
+  it('gives no Storybook link to a row the analysis found no page for', () => {
+    const table = buildComponentTable({
+      analysis: {
+        ...analysis([['core/B', 2000, 1500]]),
+        storyPages: {'core/B': null},
+      },
+      origin: ORIGIN,
+    });
+    expect(table).toContain(`| [B](${ORIGIN}/components/B) |`);
+  });
+
   it('has no checks column when no suite ran, and no disclosure for three rows', () => {
     const table = buildComponentTable({
       analysis: analysis([['core/A', 1000, 1000]]),
@@ -235,7 +301,7 @@ describe('buildComponentTable', () => {
     });
     expect(table).toMatch(/^\| \[Chat\][^\n]* \| Δ · ✓ · ✗ \|$/m);
     expect(table).toContain(
-      '✓ passed · ✗ needs a fix · Δ changed, for review in the shots below · ↻ needs re-verify · — did not run',
+      '✓ passed · ✗ needs a fix · Δ changed, for review in the shots below · — did not run',
     );
     expect(table).toMatch(/^\| \[lab\/Chat\][^\n]* \| ✓ · ✓ · ✓ \|$/m);
   });
@@ -612,9 +678,7 @@ describe('apiChangesLine', () => {
     expect(out.split('\n')[0]).toBe(
       "**API changes:** `core` +1 · ~1 · −1; `charts` not in the merge base's build",
     );
-    expect(out).toContain(
-      '<details><summary>3 API changes (advisory)</summary>',
-    );
+    expect(out).toContain('<details><summary>3 API changes</summary>');
     expect(out).toContain('| Package | Where | Signature | Usage |');
     expect(out).toContain(
       "| ~ | `core` | `. · Components · component Button` | `size = 'md'` → `size = 'sm'` | `<Button />` |",

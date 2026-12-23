@@ -10,47 +10,54 @@ export default {
   relatedHooks: ['useTableRowExpansion'],
   params: [
     {
-      name: 'getRowKey',
+      name: 'config',
+      type: 'UseTableRowExpansionDataSourceConfig<T, D>',
+      description:
+        'The rows and how their details load: the `config.*` fields below.',
+      required: true,
+    },
+    {
+      name: 'config.getRowKey',
       type: '(item: T) => string',
       description:
         'Returns the row key. Use the same function that you pass to useTableRowExpansion.',
       required: true,
     },
     {
-      name: 'loadContent',
+      name: 'config.loadContent',
       type: '(item: T, options: {signal: AbortSignal}) => Promise<D>',
       description:
         'Fetches the detail content of one row when its panel opens. Pass the signal to your fetch call: it aborts when the row collapses, when resetKey changes, or when the table unmounts.',
       required: true,
     },
     {
-      name: 'renderContent',
+      name: 'config.renderContent',
       type: '(content: D, item: T) => ReactNode',
       description: 'Renders the loaded content inside the detail panel.',
       required: true,
     },
     {
-      name: 'resetKey',
+      name: 'config.resetKey',
       type: 'unknown',
       description:
         'Any value, compared with Object.is. When it changes, the hook forgets the loaded content, and the open rows load again. Pass a string or a stable object rather than a new array on each render.',
     },
     {
-      name: 'loadingLabel',
+      name: 'config.loadingLabel',
       type: 'string',
       description:
         'Shown beside a spinner while the content loads, and announced to assistive technology. Write it in the language of your application.',
       required: true,
     },
     {
-      name: 'errorLabel',
+      name: 'config.errorLabel',
       type: 'string',
       description:
         'Shown in an error banner when the load fails, and announced to assistive technology.',
       required: true,
     },
     {
-      name: 'retryLabel',
+      name: 'config.retryLabel',
       type: 'string',
       description:
         'The label of the banner button that loads the content again.',

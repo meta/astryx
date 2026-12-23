@@ -37,7 +37,9 @@ permissions: {}
 
 jobs:
   recheck:
-    runs-on: ubuntu-slim
+    # A person's re-check takes the release path's larger-runner pool, as a
+    # release-check dispatch does; one github-actions[bot] starts stays standard.
+    runs-on: ${{ github.triggering_actor != 'github-actions[bot]' && '4-core-ubuntu' || 'ubuntu-latest' }}
     timeout-minutes: 5
     permissions:
       actions: write

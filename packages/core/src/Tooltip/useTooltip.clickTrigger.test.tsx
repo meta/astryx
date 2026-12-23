@@ -10,9 +10,10 @@
  *   Escape, hide() and a press outside close it, aria-expanded follows the
  *   pin, a secondary press pins nothing, no aria-controls is written, and a
  *   span trigger gets the button role, one Tab stop, and Enter and Space
- * @position Testing; validates the click-toggle path in useTooltip.tsx
+ * @position Testing; validates the click-toggle path in tooltipTrigger.tsx
+ *   (triggerProps) and useTooltip.tsx (the toggle)
  *
- * SYNC: When useTooltip.tsx changes, update these tests.
+ * SYNC: When tooltipTrigger.tsx or useTooltip.tsx changes, update these tests.
  */
 
 import {
@@ -28,7 +29,8 @@ import {
 import {render, screen, fireEvent, act} from '@testing-library/react';
 import {renderToString} from 'react-dom/server';
 import type {ReactElement} from 'react';
-import {useTooltip, type TooltipOptions} from './useTooltip';
+import {useTooltip} from './tooltipTrigger';
+import type {TooltipOptions} from './useTooltip';
 import type * as UseAnnounceModule from '../hooks/useAnnounce';
 import {__resetInteractionModalityForTest} from '../utils/interactionModality';
 

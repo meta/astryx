@@ -154,7 +154,6 @@ describe('test-build scope', () => {
       '::notice title=Not affected::Not affected: no input of test-build (${PART}) changed',
     );
     for (const name of [
-      'Per-author heavy-suite caps',
       'Install Playwright',
       'Run Build package contracts',
       'Verify canonical setup compositions',

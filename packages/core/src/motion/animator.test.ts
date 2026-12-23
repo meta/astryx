@@ -37,6 +37,7 @@ import {solveSpring, solveSpringTowardRamp, toSpring} from './spring';
 import {scroll} from './uikit/scroll';
 import {springs} from './uikit/springs';
 import {timing} from './uikit/timing';
+import {realmValue, sharedKey} from '../utils/sharedRealm';
 
 interface Recorded {
   element: Element;
@@ -1871,7 +1872,7 @@ describe('review fixes', () => {
     );
   });
 
-  it('under Reduced Motion on a fine pointer, a move leaves a running fade alone', async () => {
+  it('under Reduced Motion on a fine pointer, a move after a fade lands and the opacity comes back', async () => {
     const {animator} = setup({
       reduced: true,
       coarse: false,
@@ -1880,6 +1881,7 @@ describe('review fixes', () => {
     animator.animate({opacity: 1}, {spring: springs.settle});
     await advance(10_000);
     animator.animate({x: 40}, {spring: springs.settle});
+    await advance(10_000);
     expect(animator.get('opacity')).toBe(1);
     expect(animator.get('x')).toBe(40);
   });
@@ -2687,6 +2689,52 @@ describe('presentation values, retargeting, velocity (spec:AST-094 FR6)', () => 
       );
     });
 
+    it('a second call before an on-time frame starts on its own clock from the curve the screen still shows', async () => {
+      const {animator} = await moving();
+      animator.animate({x: -100}, {spring: springs.emphasis});
+      // A later task: the second call opens a clock of its own.
+      await Promise.resolve();
+      clock += 20;
+      const call = clock;
+      animator.animate({x: -100}, {spring: springs.emphasis});
+      // The frame that commits both comes within LATE_START_MS of the first.
+      clock += 8;
+      await commitFrame(clock);
+      const [made] = live('translate');
+      expect(made.startTime).toBe(call);
+      expect(sampleAt(made, 'translate', call)[0]).toBeCloseTo(
+        shownAt(call),
+        2,
+      );
+      const curve = solveSpring(toSpring(springs.emphasis), {
+        from: shownAt(call),
+        to: -100,
+        velocity: shownVelocityAt(call),
+      });
+      expect(animator.get('x', clock + 90)).toBeCloseTo(
+        curve.value((clock + 90 - call) / 1000),
+        6,
+      );
+    });
+
+    it('a second call after a rebase before an on-time frame starts from the moved place on screen', async () => {
+      const {animator} = await moving();
+      animator.animate({x: -100}, {spring: springs.emphasis});
+      await Promise.resolve();
+      clock += 20;
+      animator.rebase({x: -40});
+      const call = clock;
+      animator.animate({x: -100}, {spring: springs.emphasis});
+      clock += 8;
+      await commitFrame(clock);
+      const [made] = live('translate');
+      expect(made.startTime).toBe(call);
+      expect(sampleAt(made, 'translate', call)[0]).toBeCloseTo(
+        shownAt(call) - 40,
+        2,
+      );
+    });
+
     it('calls before a late frame start there from the curve that the screen still shows', async () => {
       const {animator} = await moving();
       animator.animate({x: -100}, {spring: springs.emphasis});
@@ -3313,6 +3361,25 @@ describe('finished', () => {
     await expect(handle.finished).resolves.toBe(false);
     expect(recorded.every(a => a.cancelled)).toBe(true);
     expect(animator.element).toBeNull();
+  });
+});
+
+describe('curve ends: the map that the input hold reads (spec:AST-094 FR35)', () => {
+  /** The curve-end map, read by its registered name as the input hold reads it. */
+  const curveEndsByName = () =>
+    realmValue(
+      sharedKey('motion/curve-ends/curve-ends', 1),
+      () => new WeakMap<object, number>(),
+    );
+
+  it("writes a run's curve end, and a handle's once its start is known, into the map that the input hold reads by name", async () => {
+    const {animator} = setup();
+    const handle = animator.animate({x: 40}, {spring: springs.quickChange});
+    await commitFrame(clock);
+    const start = await handle.started;
+    const [run] = live('translate');
+    expect(curveEndsByName().get(run)).toBeGreaterThan(start);
+    expect(curveEndsByName().get(handle)).toBeGreaterThan(start);
   });
 });
 
@@ -4767,16 +4834,14 @@ describe('Reduced Motion (design:reduced-motion)', () => {
     expect(animator.get('x')).toBe(40);
   });
 
-  it('completes at once on a fine pointer, opacity included', () => {
+  it('cross-fades on a fine pointer too, opacity included', async () => {
     const {animator} = reduced(false);
     animator.animate({x: 100, opacity: 0.5}, {spring: springs.navigationPush});
-    animator.play({
-      y: {duration: 0.4, at: t => 100 * t, velocity: () => 100},
-    });
-    expect(recorded).toHaveLength(0);
+    await commitFrame(clock); // the browser starts it
+    expect(live('opacity').length).toBeGreaterThan(0);
+    await advance(fade);
     expect(animator.get('x')).toBe(100);
     expect(animator.get('opacity')).toBe(0.5);
-    expect(animator.get('y')).toBeCloseTo(40, 9);
   });
 
   it('fades on a fine pointer when a touch release started the call', async () => {
@@ -4811,7 +4876,7 @@ describe('Reduced Motion (design:reduced-motion)', () => {
   it('says what it makes of a call, for feedback with no fade of its own', () => {
     expect(setup().animator.reducedMotion()).toBe('off');
     expect(reduced().animator.reducedMotion()).toBe('crossfade');
-    expect(reduced(false).animator.reducedMotion()).toBe('instant');
+    expect(reduced(false).animator.reducedMotion()).toBe('crossfade');
     expect(reduced(false).animator.reducedMotion({touchRelease: true})).toBe(
       'crossfade',
     );
@@ -5555,10 +5620,12 @@ describe("a theme's reduced-motion mark", () => {
     return {theme, animator};
   }
 
-  it('counts as the Reduce Motion setting: a move lands at once on a fine pointer', () => {
+  it('counts as the Reduce Motion setting: a move cross-fades on a fine pointer', async () => {
     const {theme, animator} = underMark(true);
     animator.animate({x: 100}, {spring: springs.navigationPush});
-    expect(recorded).toHaveLength(0);
+    await commitFrame(clock); // the browser starts it
+    expect(recorded.length).toBeGreaterThan(0);
+    await advance(1000);
     expect(animator.get('x')).toBe(100);
     theme.remove();
   });
