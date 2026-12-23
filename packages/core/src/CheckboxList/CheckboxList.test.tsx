@@ -214,7 +214,14 @@ describe('CheckboxList', () => {
         <List>
           <ListItem
             label="Task"
-            startContent={<CheckboxInput label="Done" isLabelHidden />}
+            startContent={
+              <CheckboxInput
+                label="Done"
+                isLabelHidden
+                value={false}
+                onChange={() => {}}
+              />
+            }
             data-testid="ordinary"
           />
         </List>
