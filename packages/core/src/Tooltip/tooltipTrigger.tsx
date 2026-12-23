@@ -49,6 +49,7 @@ import type {
   TooltipLayerReturn,
   TooltipOptions,
   TooltipReturn,
+  TooltipTriggerProps,
 } from './useTooltip';
 
 // The layer module. The first tooltip a page wants loads it; every tooltip
@@ -160,10 +161,16 @@ function attachTrigger(
 export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
   const {
     focusTrigger = 'auto',
+    clickTrigger,
     isEnabled = true,
     isOpen,
     isDefaultOpen = false,
   } = options;
+  const isToggle = clickTrigger === 'toggle' && isEnabled;
+  // Under 'toggle': whether a click or show() pinned the tooltip, as the
+  // layer reports it, and whether the trigger needs the button role and keys.
+  const [isPinned, setIsPinned] = useState(false);
+  const [isNotButton, setIsNotButton] = useState(false);
   // The layer's id. The layer, once loaded, takes it, so the ids below stay.
   const layerId = useId();
   const describes = use(TooltipDescribesContext);
@@ -516,12 +523,21 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
       if (el == null) {
         return;
       }
+      if (clickTrigger === 'toggle') {
+        setIsNotButton(
+          !/^(BUTTON|INPUT)$/.test(el.tagName) ||
+            (el.tagName === 'INPUT' &&
+              !/^(button|submit|reset|image)$/i.test(
+                (el as HTMLInputElement).type,
+              )),
+        );
+      }
       return () => {
         detachInteraction?.();
         detachPosition?.();
       };
     },
-    [positionRef, interactionRef],
+    [positionRef, interactionRef, clickTrigger],
   );
 
   const show = useCallback(() => {
@@ -557,6 +573,7 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
             descriptionId,
             presentInterest: givenInterest ?? interestRef,
             layerRef,
+            onPinChange: setIsPinned,
           }}
           renderProps={props}>
           {children}
@@ -577,14 +594,33 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
     );
   };
 
+  const describedBy = describes ? descriptionId : '';
+  const triggerProps: TooltipTriggerProps = {
+    ref,
+    'aria-describedby': describedBy || undefined,
+  };
+  if (isToggle) {
+    triggerProps['aria-expanded'] = isPinned && isOpen !== false;
+    // Before the layer loads, a click shows the tooltip once it has.
+    triggerProps.onClick = event =>
+      layerRef.current ? layerRef.current.toggleClick(event) : show();
+    if (isNotButton) {
+      triggerProps.role = 'button';
+      triggerProps.tabIndex = 0;
+      triggerProps.onKeyDown = triggerProps.onKeyUp = event =>
+        layerRef.current?.buttonKey(event);
+    }
+  }
+
   return {
     ref,
     positionRef,
     interactionRef,
     anchorId,
-    describedBy: describes ? descriptionId : '',
+    describedBy,
     renderTooltip,
     show,
     hide,
+    triggerProps,
   };
 }
