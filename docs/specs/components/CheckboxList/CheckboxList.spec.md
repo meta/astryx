@@ -102,8 +102,11 @@ Consumer migration instructions belong in consumer docs and release notes.
   mode, row-surface delegation and `onClick` routing, item disabled and loading
   states, density sizing, and checked-row fill — owned by
   `component:CheckboxListItem`.
-- List and option-row presentation — owned by `component:List`; its
-  `list-item` target reaches only the row root.
+- List and option-row layout — owned by `component:List`; its `list-item`
+  target reaches only the row root. The option row's own theme target,
+  `checkbox-list-item`, is CheckboxList's: it marks a row as a checkbox choice
+  and carries its `selected` and `disabled` states, which `list-item` does not
+  tell apart from an ordinary row.
 - The checkbox control, its indicator, focus ring, and pressed overlay — owned
   by `component:CheckboxInput` and CheckboxIndicator.
 - Group-label and validation-message presentation — owned by Field under `family:input-fields` (shared owner section)
