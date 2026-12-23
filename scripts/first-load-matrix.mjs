@@ -21,7 +21,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {createRequire} from 'node:module';
-import {pathToFileURL} from 'node:url';
+import {fileURLToPath} from 'node:url';
 import {
   buildCore,
   buildPageRolldown,
@@ -164,7 +164,7 @@ function buildCorePackage(ref, sideDir) {
     path.join(distDir, 'package.json'),
     path.join(packageDir, 'package.json'),
   );
-  // The built modules import Core's own dependencies (intl-messageformat).
+  // A base built before Core dropped intl-messageformat still imports it.
   fs.symlinkSync(
     path.join(REPO, 'packages/core/node_modules'),
     path.join(packageDir, 'node_modules'),
@@ -544,7 +544,8 @@ async function main(argv) {
 
 if (
   process.argv[1] &&
-  import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href
+  fs.existsSync(process.argv[1]) &&
+  fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
   main(process.argv.slice(2)).catch(error => {
     console.error(error.message ?? error);
