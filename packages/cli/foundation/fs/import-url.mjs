@@ -10,7 +10,7 @@
  *   module loader (./module-loader.mjs), and the render
  *   (../render/render-page.mjs), for the naming module of the page's Core.
  *   The node test project loads this file natively, as the CLI does
- *   (vitest.config.mts). The doc files a catalog command or a theme build
+ *   (vitest.config.ts). The doc files a catalog command or a theme build
  *   imports then load natively too. None of them is a request to the test
  *   runner.
  */
