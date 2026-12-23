@@ -325,6 +325,7 @@ export const docs = {
             'Set annotation labels in a readable text role.',
             'Keep a band or range quieter than the series it surrounds.',
             'Say in the subtitle or table what a band or error bar represents, such as a standard deviation, a standard error, or a 95% confidence interval.',
+            'Give a label a backing where it would cover a mark, as "Annotations" under "Chart styling" in {@link generic:chart-color-guidance} says.',
           ],
         },
         {
@@ -332,7 +333,7 @@ export const docs = {
           style: 'dont',
           items: [
             "Use a second data series to draw a target. It's context, not data.",
-            'Let a label hide the marks under it; give it a backing, as "Annotations" under "Chart styling" in {@link generic:chart-color-guidance} says.',
+            'Move a label away from the end of its line to clear a mark.',
             'Use color alone to say what an annotation means.',
           ],
         },

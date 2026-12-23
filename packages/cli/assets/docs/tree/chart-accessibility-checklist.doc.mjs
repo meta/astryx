@@ -86,7 +86,7 @@ export const docs = {
             [
               'Color and contrast',
               'Required',
-              'Information and states never rely on color alone. For chart series, the legend lists each series in plot order, and hovering or focusing a legend item highlights that series and dims the others. In a static view, such as print or a screenshot, only color tells lines apart; the tooltip and data table still identify each series. Your styled state cues, and graphic parts people need, reach 3:1 unless the presentation is essential.',
+              'Information and states never rely on color alone. For chart series, the legend lists each series in plot order, and hovering or focusing a legend item highlights that series and dims the others. In print or a screenshot, highlighting and interactive tooltips are unavailable, and only color distinguishes the plotted lines; include a visible table or text alternative when readers need to identify the series without color. Your styled state cues, and graphic parts people need, reach 3:1 unless the presentation is essential.',
             ],
             [
               'Moving and updating content',

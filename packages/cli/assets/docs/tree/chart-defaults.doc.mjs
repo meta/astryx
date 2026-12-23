@@ -282,11 +282,11 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: "Legend highlight: when a legend item is hovered or has keyboard focus, its series stays at full strength and the other series dim. Dim the other marks to 20% opacity, and their legend keys too, and show their legend labels in `--color-text-disabled`. The highlighted series and its legend item don't change. When the pointer or focus leaves the legend, every series returns to full strength. Make each legend item focusable, with the visible focus ring. Change opacity only, so nothing moves. Change instantly, or with a transition of 150 ms or less that reduced motion turns off.",
+          text: 'Legend highlight: when a legend item is hovered or has keyboard focus, its series stays at full strength and the other series dim. Dim the other marks to 20% opacity, and their legend keys too. Keep every legend label in `--color-text-secondary`, so the items stay readable controls. Pressing an item, by click, tap, Enter, or Space, keeps its highlight until it is pressed again, and the item reports that it is pressed. Hover wins over focus, and focus over a pressed item, so when one input leaves, the next one still shows; with none, every series returns to full strength. Make each legend item focusable, with the visible focus ring. Change opacity only, so nothing moves. Change instantly, or with a transition of 150 ms or less that reduced motion turns off.',
         },
         {
           type: 'prose',
-          text: "Don't draw series names in the plot: no names beside bars, at the ends of lines, on stacked segments or bands, or next to points. Keep the labels on reference lines, trend lines, targets, and other annotations: they aren't in the legend. A static view, such as print or a screenshot, has no highlight, so color alone separates its lines. The tooltip and the data table name each series there.",
+          text: "Don't draw series names in the plot: no names beside bars, at the ends of lines, on stacked segments or bands, or next to points. Keep the labels on reference lines, trend lines, targets, and other annotations: they aren't in the legend. Print and screenshots have no highlight and no tooltip, so color alone separates their lines. When readers need to tell the series apart there, include a visible table or a text alternative.",
         },
         {
           type: 'prose',

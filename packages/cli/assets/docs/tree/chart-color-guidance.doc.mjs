@@ -458,8 +458,8 @@ export const docs = {
             ],
             [
               'Dimmed items',
-              'While another series is highlighted, show the label in `--color-text-disabled` and the key at 20% opacity, as "Non-color cues" in {@link generic:chart-defaults} says.',
-              '{@swatch --color-text-disabled light} / {@swatch --color-text-disabled dark}',
+              'While another series is highlighted, dim the key to 20% opacity and keep the label in `--color-text-secondary`, so it stays readable, as "Non-color cues" in {@link generic:chart-defaults} says.',
+              '{@swatch --color-text-secondary light} / {@swatch --color-text-secondary dark}',
             ],
           ],
         },
@@ -759,7 +759,7 @@ export const docs = {
             ],
             [
               'ReferenceLine `label`',
-              "`position: 'insideTopRight'` can overlap a tall bar. Set another `position`, such as `'insideBottomRight'`, or add an `offset`.",
+              'Keep the label at the end of the line. Where it would cover a bar, render it through `content` with a `--color-background-surface` backing, as the `TargetLabel` in the example above does, instead of moving it off the line.',
             ],
             [
               'ReferenceLine layer',
