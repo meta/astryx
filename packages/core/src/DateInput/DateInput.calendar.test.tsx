@@ -332,6 +332,37 @@ describe('DateInput onChange while typing a Gregorian date', () => {
     expect(onChange).toHaveBeenCalledExactlyOnceWith('2026-01-25');
   });
 
+  it.each([
+    ['en-US', 'meeting 3', 'Invalid date'],
+    ['en-US', 'marketing 9', 'Invalid date'],
+    ['en-US', '2026/04/31', 'Enter a real date'],
+    ['en-GB', '2026/04/31', 'Enter a real date'],
+    ['en-US', '2/30/26', 'Enter a real date'],
+    ['en-US', '2026-02-30T10:00', 'Enter a real date'],
+  ])(
+    'keeps text that no known form reads as a date (%s %s)',
+    (locale, text, message) => {
+      const {input, onChange, container} = renderField(locale);
+      fireEvent.change(input, {target: {value: text}});
+      fireEvent.blur(input);
+      expect(input).toHaveValue(text);
+      expect(input).toHaveAttribute('aria-invalid', 'true');
+      expectShown(input, container, message);
+      expect(onChange).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    '2026-11-09T10:00',
+    '2026-11-09T00:30:00Z',
+    '2026-11-09T23:30:00.000-11:00',
+  ])('commits the written date of a pasted ISO timestamp (%s)', text => {
+    const {input, onChange} = renderField('en-GB');
+    fireEvent.change(input, {target: {value: text}});
+    fireEvent.blur(input);
+    expect(onChange).toHaveBeenCalledExactlyOnceWith('2026-11-09');
+  });
+
   it('commits a day-first date that parseDateInput reads, on Enter only', () => {
     const {input, onChange} = renderField('en-US');
     fireEvent.change(input, {target: {value: '25/1/2026'}});
