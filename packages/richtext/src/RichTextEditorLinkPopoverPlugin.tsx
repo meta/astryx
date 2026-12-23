@@ -500,7 +500,8 @@ function caretLineBox(
 /**
  * An opt-in plugin for `RichTextEditor`'s `plugins` prop. With the caret in a
  * link (a click on it, or arrowing into it) while the editor has focus, it
- * shows a popover under the caret's line with the link's address (which
+ * shows a popover under the caret's line (under the link itself inside a
+ * table) with the link's address (which
  * opens it in a new tab), Open in new tab, Edit, and Remove. Edit, or
  * Cmd/Ctrl+K with the caret in a link, shows the link form the toolbar's link
  * popover uses. Alt+F10 (Option+F10 on a Mac) moves focus to the popover's
