@@ -9,7 +9,7 @@
  * SYNC: When dateParser.ts changes, update tests to match new behavior
  */
 
-import {describe, it, expect, vi} from 'vitest';
+import {afterEach, beforeEach, describe, it, expect, vi} from 'vitest';
 import {isLocaleDayFirst, parseDateInput} from './dateParser';
 
 describe('parseDateInput', () => {
@@ -442,5 +442,53 @@ describe('parseDateInput', () => {
         }
       }
     });
+  });
+
+  describe('formats only native Date reads', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({toFake: ['Date']});
+      vi.setSystemTime(new Date(2026, 11, 23, 12));
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it.each([
+      '2/30/26',
+      '4/31/26',
+      '2/29/27',
+      '02-30-26',
+      '2.30.26',
+      'Feb. 30, 2026',
+      'Sept. 31, 2026',
+      'Sunday, February 29, 2026',
+    ])('returns null for "%s", a day the month lacks', text => {
+      expect(parseDateInput(text, 'en-US')).toBeNull();
+    });
+
+    it.each([
+      ['2/28/26', {year: 2026, month: 2, day: 28}],
+      ['2/29/28', {year: 2028, month: 2, day: 29}],
+      ['12/31/99', {year: 1999, month: 12, day: 31}],
+      ['2026/02/28', {year: 2026, month: 2, day: 28}],
+      ['Feb. 28, 2026', {year: 2026, month: 2, day: 28}],
+      ['Sept. 30, 2026', {year: 2026, month: 9, day: 30}],
+      ['30-Sep-26', {year: 2026, month: 9, day: 30}],
+      ['2026 Sep 30', {year: 2026, month: 9, day: 30}],
+      ['Sunday, January 25, 2026', {year: 2026, month: 1, day: 25}],
+      ['2026-01-25 10:00', {year: 2026, month: 1, day: 25}],
+      ['1/25/2026 10:00 AM', {year: 2026, month: 1, day: 25}],
+      ['10:00 1/25/2026', {year: 2026, month: 1, day: 25}],
+    ])('still parses "%s"', (text, expected) => {
+      expect(parseDateInput(text, 'en-US')).toEqual(expected);
+    });
+
+    it.each(['Jan 31, 2026 23:30 GMT', 'Feb 1, 2026 00:30 UTC'])(
+      'still reads "%s", whose local day can fall in the next or previous month',
+      text => {
+        expect(parseDateInput(text, 'en-US')).not.toBeNull();
+      },
+    );
   });
 });

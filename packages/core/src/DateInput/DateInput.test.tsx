@@ -3068,6 +3068,25 @@ describe('DateInput rejected entries', () => {
     expect(statusText(container)).toBe('');
   });
 
+  it.each(['blur', 'Enter'])(
+    'keeps a two-digit-year date the month lacks on %s, and commits no other date',
+    commit => {
+      const onChange = vi.fn();
+      const {container} = render(<DateInput label="Due" onChange={onChange} />);
+      const input = screen.getByRole('combobox');
+      fireEvent.change(input, {target: {value: '2/30/26'}});
+      if (commit === 'blur') {
+        fireEvent.blur(input);
+      } else {
+        fireEvent.keyDown(input, {key: 'Enter'});
+      }
+      expect(onChange).not.toHaveBeenCalled();
+      expect(input).toHaveValue('2/30/26');
+      expect(input).toHaveAttribute('aria-invalid', 'true');
+      expect(statusText(container)).toBe(NONEXISTENT);
+    },
+  );
+
   it.each([
     ['unreadable', 'blur', 'tomorrowish', INVALID],
     ['unreadable', 'Enter', 'tomorrowish', INVALID],
