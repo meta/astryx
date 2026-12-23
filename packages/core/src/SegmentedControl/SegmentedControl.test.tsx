@@ -2189,6 +2189,55 @@ describe('SegmentedControl focus handlers cannot cancel built-in focus behavior 
     expect(hintIsOpen()).toBe(false);
   });
 
+  function hintKeys() {
+    const hint = document.querySelector('[popover="manual"][popover-open]');
+    return [...(hint?.querySelectorAll('kbd') ?? [])].map(
+      key => key.textContent,
+    );
+  }
+
+  it('names all four arrows in the keyboard hint', async () => {
+    treatFocusAsKeyboardFocus();
+    const user = userEvent.setup();
+    render(
+      <>
+        <button type="button">before</button>
+        <SegmentedControl value="list" onChange={() => {}} label="View">
+          <SegmentedControlItem value="list" label="List" />
+          <SegmentedControlItem value="grid" label="Grid" />
+        </SegmentedControl>
+      </>,
+    );
+    screen.getByRole('button', {name: 'before'}).focus();
+    await user.tab();
+    expect(screen.getByRole('radio', {name: 'List'})).toHaveFocus();
+    expect(hintKeys()).toEqual(['←', '→', '↑', '↓']);
+  });
+
+  it('names only ArrowLeft and ArrowRight in the hint inside a vertical toolbar', async () => {
+    treatFocusAsKeyboardFocus();
+    const user = userEvent.setup();
+    render(
+      <Toolbar
+        label="Actions"
+        orientation="vertical"
+        startContent={
+          <>
+            <button type="button">Before</button>
+            <SegmentedControl value="list" onChange={() => {}} label="View">
+              <SegmentedControlItem value="list" label="List" />
+              <SegmentedControlItem value="grid" label="Grid" />
+            </SegmentedControl>
+          </>
+        }
+      />,
+    );
+    screen.getByRole('button', {name: 'Before'}).focus();
+    await user.keyboard('{ArrowDown}');
+    expect(screen.getByRole('radio', {name: 'List'})).toHaveFocus();
+    expect(hintKeys()).toEqual(['←', '→']);
+  });
+
   it('closes the keyboard hint on an arrow press the enclosing vertical toolbar handles', async () => {
     treatFocusAsKeyboardFocus();
     const user = userEvent.setup();

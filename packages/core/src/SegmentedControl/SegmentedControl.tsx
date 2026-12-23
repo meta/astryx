@@ -17,7 +17,13 @@
  * - /packages/cli/assets/templates/blocks/components/SegmentedControl/ (showcase blocks)
  */
 
-import React, {useMemo, useCallback, useRef, type ReactNode} from 'react';
+import React, {
+  useMemo,
+  useCallback,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {touchHitAreaStyles} from '../internal/touchHitArea.stylex';
 import {colorVars, spacingVars, radiusVars} from '../theme/tokens.stylex';
@@ -371,8 +377,13 @@ export function SegmentedControl({
       orientation: 'both',
     });
 
+  // The hint names the arrows that move between segments: all four, except
+  // inside a vertical toolbar, where ArrowDown and ArrowUp move between the
+  // toolbar's controls.
+  const [isInVerticalToolbarFocus, setIsInVerticalToolbarFocus] =
+    useState(false);
   const hint = useKeyboardHint({
-    orientation: 'horizontal',
+    orientation: isInVerticalToolbarFocus ? 'horizontal' : 'both',
     isEnabled: !isDisabled,
   });
 
@@ -408,6 +419,7 @@ export function SegmentedControl({
   // on the current segment) is a no-op, matching click behavior.
   const handleContainerFocus = useCallback(
     (e: React.FocusEvent<HTMLDivElement>) => {
+      setIsInVerticalToolbarFocus(isInVerticalToolbar(e.currentTarget));
       hint.onFocus(e);
       handleFocus(e);
       if (isDisabled) {
