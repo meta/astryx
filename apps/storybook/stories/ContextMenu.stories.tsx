@@ -527,7 +527,7 @@ export const InlineTrigger: Story = {
     docs: {
       description: {
         story:
-          'A reference inside running text owns a context menu without breaking the flow: `triggerAs="span"` wraps it inline. Right-click, a held press or Shift+F10 on the reference opens the menu at the pointer.',
+          'A reference inside running text owns a context menu without breaking the flow: `triggerAs="span"` wraps it inline. Right-click or a held press on the reference opens the menu at the pointer; Shift+F10 opens it at the bottom start corner of the reference.',
       },
     },
   },
