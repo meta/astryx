@@ -42,6 +42,7 @@ import {
 import type {SizeValue} from '../utils/types';
 import {themeProps} from '../utils/themeProps';
 import {useRadioGroupTabStop} from '../utils/radioGroupTabStop';
+import {isElement} from '../utils/nodeType';
 import {useInteractionModalityTracking} from '../utils/interactionModality';
 
 /**
@@ -431,6 +432,34 @@ export function RadioList({
     [isClearable, onChange],
   );
 
+  // Chromium remembers which radio of a group with none checked had focus last.
+  // A later Tab into the group, in either direction, goes back to that radio.
+  // Setting the radios' name again clears that memory. Then the next entry
+  // lands where the browser normally puts it, and the entry rule above holds.
+  const clearRadioFocusMemory = useCallback(
+    (e: React.FocusEvent<HTMLDivElement>) => {
+      const next = e.relatedTarget;
+      if (
+        (value != null && value !== '') ||
+        (isElement(next) && e.currentTarget.contains(next))
+      ) {
+        return;
+      }
+      const radios = Array.from(
+        e.currentTarget.querySelectorAll<HTMLInputElement>(
+          'input[type="radio"]',
+        ),
+      ).filter(radio => radio.name === name);
+      if (radios.some(radio => radio.checked)) {
+        return;
+      }
+      for (const radio of radios) {
+        radio.name = name;
+      }
+    },
+    [name, value],
+  );
+
   return (
     <Field
       {...container}
@@ -480,7 +509,11 @@ export function RadioList({
         aria-labelledby={joinAriaIDs(labelID, ariaLabelledByProp)}
         onFocus={composeEventHandlers(handleFocus, onFocus)}
         onKeyDown={composeEventHandlers(tabStop.onKeyDown, rest.onKeyDown)}
-        onBlur={composeEventHandlers(tabStop.onBlur, rest.onBlur)}
+        onBlur={composeEventHandlers(
+          tabStop.onBlur,
+          clearRadioFocusMemory,
+          rest.onBlur,
+        )}
         aria-describedby={
           [
             ariaDescribedByProp,
