@@ -38,14 +38,14 @@ copy builds in their app with no edits, answers to the same theme targets and
 class names, and behaves like the package component it came from until they
 change it. Core and the CLI keep that true for every component swizzle offers,
 and the repository proves it on `main` after merge and in full before every
-release.
+release, for every component but Lab's (DEC-5).
 
 ## Non-goals
 
 - Which component a name copies and what `swizzle --list` reports:
   `spec:AST-035` FR11–FR12 and `architecture:cli-surface` INV28.
 - Where the command runs: `spec:AST-081` FR3.
-- Lab's exports. The swizzle proof covers Core's components and the
+- Proving Lab's exports. The swizzle proof covers Core's components and the
   components of the integration packages (Charts, RichText, Vega); Lab's
   exports are outside it (DEC-5).
 - How a product configures StyleX for its own code: the build package's
