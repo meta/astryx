@@ -5,12 +5,10 @@
 import {
   useCallback,
   useId,
-  useImperativeHandle,
   useRef,
   useState,
   type ComponentProps,
   type ReactNode,
-  type Ref,
   type RefObject,
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
@@ -26,7 +24,7 @@ import {
 } from '../i18n/useComponentTranslator';
 import english from '../i18n/generated-english/PowerSearch/PowerSearchCompact.generated';
 import {Icon, renderIconSlot} from '../Icon/Icon';
-import {usePopoverInternal} from '../Popover/usePopover';
+import type {UsePopoverReturn} from '../Popover/usePopover';
 import {spacingVars, fontWeightVars} from '../theme/tokens.stylex';
 import {
   prepareFocusRepairOnRemoval,
@@ -47,6 +45,7 @@ const styles = stylex.create({
     flexWrap: 'wrap',
     gap: spacingVars['--spacing-2'],
   },
+  statusRim: {borderWidth: 1, borderStyle: 'solid'},
   surface: {width: 'min(24rem, calc(100vw - 2rem))'},
   panel: {
     display: 'flex',
@@ -95,16 +94,12 @@ type Props = Pick<
   | 'onChange'
   | 'hasClear'
   | 'filters'
-  | 'handleRef'
   | 'onFocus'
   | 'onBlur'
 > & {
-  rootRef: Ref<HTMLDivElement>;
   triggerRef: RefObject<HTMLButtonElement | null>;
   label: string;
   placeholder: string;
-  testId?: string;
-  dataAttributes: Record<string, unknown>;
   size: ComponentProps<typeof Button>['size'];
   isEditable: boolean;
   config: InternalConfig;
@@ -115,18 +110,15 @@ type Props = Pick<
   };
   onEdit: (index: number) => void;
   onChooseField: (field: string) => void;
-  onOpen: () => void;
-  onClose: () => void;
+  popover: UsePopoverReturn;
+  panelLabel: string;
   editor: ReactNode;
-  endContent: ReactNode;
   clearAllMessage: string;
 };
 
-/** Loaded only while an opted-in PowerSearch uses the compact control. */
+/** Trigger and panel used by the width-adaptive entry. */
 export function PowerSearchCompact({
-  rootRef,
   triggerRef,
-  handleRef,
   label,
   isLabelHidden,
   placeholder,
@@ -136,8 +128,6 @@ export function PowerSearchCompact({
   className,
   style,
   xstyle,
-  dataAttributes,
-  testId,
   size,
   isDisabled,
   disabledMessage,
@@ -149,12 +139,11 @@ export function PowerSearchCompact({
   onChange,
   onEdit,
   onChooseField,
-  onOpen,
-  onClose,
+  popover,
+  panelLabel,
   onFocus,
   onBlur,
   editor,
-  endContent,
   clearAllMessage,
 }: Props) {
   const t = useComponentTranslator();
@@ -163,80 +152,88 @@ export function PowerSearchCompact({
   const statusId = useId();
   const [isPickingField, setIsPickingField] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
-  const closeFrameRef = useRef<number | null>(null);
-  const afterClose = useCallback(() => {
+  const addRef = useRef<HTMLElement | null>(null);
+  const fieldsRef = useRef<HTMLUListElement>(null);
+  const editorRef = useRef<HTMLElement | null>(null);
+  const removersRef = useRef(new Map<number, HTMLElement>());
+  const showPicker = isPickingField && popover.isOpen;
+  if (isPickingField && !popover.isOpen) {
     setIsPickingField(false);
-    // The native layer has hidden (there is no animated exit). Leave the
-    // trigger mounted through the focus-return commit before a resize swap.
-    closeFrameRef.current = requestAnimationFrame(onClose);
-  }, [onClose]);
-  const popover = usePopoverInternal({
-    dialogLabel: t('@astryx.powersearch.sheet.filtersTitle'),
-    isModal: false,
-    tabBehavior: 'pageOrder',
-    hasEscapeDismiss: true,
-    hasLightDismiss: true,
-    hasCloseButton: false,
-    hasAutoFocus: true,
-    surfaceTarget: 'popover',
-    padding: 0,
-    onShow: () => {
-      if (closeFrameRef.current != null) {
-        cancelAnimationFrame(closeFrameRef.current);
-        closeFrameRef.current = null;
-      }
-      onOpen();
-    },
-    onHide: afterClose,
-  });
-  useImperativeHandle(handleRef, () => ({
-    focusTypeahead: () => triggerRef.current?.focus(),
-    blurTypeahead: () => triggerRef.current?.blur(),
-  }));
+  }
   const mergedTriggerRef = useMergedRefs(triggerRef, popover.triggerRef);
   const {statusIcon, describedBy} = useInputStatusIcon({status, statusVariant});
 
-  const repairFocusRef = useCallback((node: HTMLElement | null) => {
+  const repairFocusRef = useCallback(
+    (node: HTMLElement | null, index?: number) => {
+      if (node == null) {
+        return;
+      }
+      const repair = prepareFocusRepairOnRemoval(node);
+      return () => {
+        if (!node.contains(node.ownerDocument.activeElement)) {
+          return;
+        }
+        repair(() => {
+          const panel = panelRef.current;
+          if (panel == null || !panel.isConnected) {
+            return;
+          }
+          const editor = editorRef.current;
+          const editorControl =
+            editor?.querySelector<HTMLElement>('[data-autofocus]') ??
+            editor?.querySelector<HTMLElement>(
+              'input:not([type="hidden"]):not([disabled]), button:not([disabled]):not([aria-disabled="true"])',
+            );
+          const firstField =
+            fieldsRef.current?.querySelector<HTMLElement>('button');
+          const row = index == null ? null : removersRef.current.get(index);
+          returnFocusForLastInput(
+            editorControl ?? firstField ?? row ?? addRef.current ?? panel,
+          );
+        });
+      };
+    },
+    [],
+  );
+
+  const attachAddRef = useCallback(
+    (node: HTMLElement | null) => {
+      addRef.current = node;
+      const repair = repairFocusRef(node);
+      return () => {
+        addRef.current = null;
+        repair?.();
+      };
+    },
+    [repairFocusRef],
+  );
+  const attachEditorRef = useCallback(
+    (node: HTMLElement | null) => {
+      editorRef.current = node;
+      const repair = repairFocusRef(node);
+      return () => {
+        editorRef.current = null;
+        repair?.();
+      };
+    },
+    [repairFocusRef],
+  );
+  const editRef = (index: number) => (node: HTMLElement | null) =>
+    repairFocusRef(node, index);
+  const removeRef = (index: number) => (node: HTMLElement | null) => {
     if (node == null) {
       return;
     }
-    const repair = prepareFocusRepairOnRemoval(node);
+    removersRef.current.set(index, node);
+    const repair = repairFocusRef(node, index);
     return () => {
-      if (!node.contains(node.ownerDocument.activeElement)) {
-        return;
+      if (removersRef.current.get(index) === node) {
+        removersRef.current.delete(index);
       }
-      const index =
-        node.getAttribute('data-compact-remove') ??
-        node.getAttribute('data-compact-edit');
-      repair(() => {
-        const panel = panelRef.current;
-        if (panel == null || !panel.isConnected) {
-          return;
-        }
-        const row =
-          index == null
-            ? null
-            : panel.querySelector<HTMLElement>(
-                `[data-compact-remove="${index}"]`,
-              );
-        const editor = panel.querySelector('[data-compact-editor]');
-        const editorControl =
-          editor?.querySelector<HTMLElement>('[data-autofocus]') ??
-          editor?.querySelector<HTMLElement>(
-            'input:not([type="hidden"]):not([disabled]), button:not([disabled]):not([aria-disabled="true"])',
-          );
-        const firstField = panel.querySelector<HTMLElement>(
-          '[data-compact-field]',
-        );
-        const add = panel.querySelector<HTMLElement>('[data-compact-add]');
-        returnFocusForLastInput(
-          editorControl ?? firstField ?? row ?? add ?? panel,
-        );
-      });
+      repair?.();
     };
-  }, []);
+  };
 
-  const panelLabel = t('@astryx.powersearch.sheet.filtersTitle');
   const triggerText =
     filters.length === 0
       ? panelLabel
@@ -274,7 +271,7 @@ export function PowerSearchCompact({
       .join(' ') || undefined;
 
   return (
-    <div ref={rootRef} {...themeProps('power-search')}>
+    <div {...themeProps('power-search')}>
       <Field
         label={label}
         isLabelHidden={isLabelHidden}
@@ -287,10 +284,7 @@ export function PowerSearchCompact({
         xstyle={xstyle}>
         <div {...stylex.props(styles.triggerRow)}>
           <Button
-            {...dataAttributes}
-            data-testid={testId}
             id={triggerId}
-            data-compact-trigger=""
             ref={mergedTriggerRef}
             label={triggerText}
             icon={
@@ -313,31 +307,32 @@ export function PowerSearchCompact({
             onClick={popover.toggle}
             onFocus={onFocus}
             onBlur={onBlur}
-            xstyle={status && inputStatusBorderStyles[status.type]}
+            xstyle={
+              status && [styles.statusRim, inputStatusBorderStyles[status.type]]
+            }
           />
           {filters.length === 0 && <span>{placeholder}</span>}
           {statusIcon}
-          {endContent}
         </div>
       </Field>
       {popover.render(
         <div ref={panelRef} tabIndex={-1} {...stylex.props(styles.panel)}>
           {isEditable && isRenderable(editor) ? (
-            <div key="editor" ref={repairFocusRef} data-compact-editor="">
+            <div key="editor" ref={attachEditorRef}>
               {editor}
             </div>
           ) : (
             <>
               <div {...stylex.props(styles.header)}>
                 <span {...stylex.props(styles.heading)}>
-                  {isPickingField
+                  {showPicker
                     ? t('@astryx.powersearch.sheet.addFilter')
                     : panelLabel}
                 </span>
                 <div
-                  key={isPickingField ? 'picker-actions' : 'filter-actions'}
+                  key={showPicker ? 'picker-actions' : 'filter-actions'}
                   {...stylex.props(styles.actions)}>
-                  {isPickingField ? (
+                  {showPicker ? (
                     <Button
                       variant="ghost"
                       size="sm"
@@ -360,8 +355,7 @@ export function PowerSearchCompact({
                         )}
                       {isEditable && (
                         <Button
-                          ref={repairFocusRef}
-                          data-compact-add=""
+                          ref={attachAddRef}
                           variant="ghost"
                           size="sm"
                           label={t('@astryx.powersearch.sheet.addFilter')}
@@ -373,16 +367,16 @@ export function PowerSearchCompact({
                 </div>
               </div>
               <ul
-                key={isPickingField ? 'fields' : 'filters'}
+                key={showPicker ? 'fields' : 'filters'}
+                ref={showPicker ? fieldsRef : undefined}
                 {...stylex.props(styles.rows)}>
-                {isPickingField ? (
+                {showPicker ? (
                   config.getVisibleFields().map(field => (
                     <li key={field.key}>
                       <Button
                         variant="ghost"
                         label={field.label}
                         ref={repairFocusRef}
-                        data-compact-field=""
                         onClick={() => {
                           setIsPickingField(false);
                           onChooseField(field.key);
@@ -413,8 +407,7 @@ export function PowerSearchCompact({
                             <Button
                               variant="ghost"
                               size="sm"
-                              ref={repairFocusRef}
-                              data-compact-edit={index}
+                              ref={editRef(index)}
                               label={t(
                                 '@astryx.powersearch.compact.editFilter',
                                 {filter: full},
@@ -426,8 +419,7 @@ export function PowerSearchCompact({
                             <Button
                               variant="ghost"
                               size="sm"
-                              ref={repairFocusRef}
-                              data-compact-remove={index}
+                              ref={removeRef(index)}
                               label={t(
                                 '@astryx.powersearch.sheet.removeFilter',
                                 {

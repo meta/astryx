@@ -3,6 +3,7 @@
 import React, {useState} from 'react';
 import type {Meta, StoryObj} from '@storybook/react';
 import {expect, userEvent, waitFor, within} from 'storybook/test';
+import {WidthAdaptivePowerSearch} from '@astryxdesign/core/PowerSearch/WidthAdaptive';
 import {PowerSearch, PowerSearchToken} from '@astryxdesign/core/PowerSearch';
 import type {
   PowerSearchConfig,
@@ -2332,16 +2333,15 @@ export const SheetPresentation: Story = {
   parameters: {viewport: {defaultViewport: 'mobile2'}},
 };
 
-/**
- * The default presentation, `adaptive`: the sheet flow on a compact
- * coarse-pointer screen, the tokenizer field and editor popover otherwise.
- * Resize the viewport or switch the pointer emulation to see it switch.
- */
-function renderCompactFilters(args: React.ComponentProps<typeof PowerSearch>) {
+function renderCompactFilters(
+  args: React.ComponentProps<typeof PowerSearch>,
+  isAdaptive = false,
+) {
+  const Component = isAdaptive ? WidthAdaptivePowerSearch : PowerSearch;
   const [filters, setFilters] = useState(sheetPresetFilters);
   return (
     <PhoneFrame>
-      <PowerSearch
+      <Component
         {...args}
         config={fullConfig}
         filters={filters}
@@ -2353,13 +2353,12 @@ function renderCompactFilters(args: React.ComponentProps<typeof PowerSearch>) {
 }
 
 export const CompactFiltersBaseline: Story = {
-  render: renderCompactFilters,
+  render: args => renderCompactFilters(args),
   args: {presentation: 'popover'},
 };
 
 export const CompactFiltersPopover: Story = {
-  render: renderCompactFilters,
-  args: {presentation: 'width-adaptive'},
+  render: args => renderCompactFilters(args, true),
 };
 
 export const CompactFiltersKeyboard: Story = {
@@ -2398,7 +2397,7 @@ export const CompactFiltersKeyboard: Story = {
 export const CompactFiltersStatus: Story = {
   render: args => (
     <PhoneFrame>
-      <PowerSearch
+      <WidthAdaptivePowerSearch
         {...args}
         config={fullConfig}
         filters={[]}
@@ -2410,7 +2409,6 @@ export const CompactFiltersStatus: Story = {
     </PhoneFrame>
   ),
   args: {
-    presentation: 'width-adaptive',
     label: 'Find records',
     isLabelHidden: false,
     placeholder: 'Select a filter',
@@ -2419,6 +2417,11 @@ export const CompactFiltersStatus: Story = {
   },
 };
 
+/**
+ * The default presentation, `adaptive`: the sheet flow on a compact
+ * coarse-pointer screen, the tokenizer field and editor popover otherwise.
+ * Resize the viewport or switch the pointer emulation to see it switch.
+ */
 export const AdaptivePresentation: Story = {
   render: args => {
     const [filters, setFilters] =

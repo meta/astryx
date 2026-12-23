@@ -481,10 +481,6 @@ export interface PowerSearchProps extends Omit<
    *   otherwise the popover — the same resolution Selector uses. The server
    *   render and the hydrating render are the popover.
    *
-   * - `'width-adaptive'` (draft): below the theme's `md` breakpoint measured
-   *   on the control's allocation, a Filters button opens a non-modal popover
-   *   below it. Otherwise the inline field is shown.
-   *
    * In the sheet presentation `menuWidth` and `tokenOverflowBehavior` have
    * no surface to act on and warn in development. Pass `'popover'` to keep
    * the tokenizer field and the editor popover on every device.
@@ -494,7 +490,7 @@ export interface PowerSearchProps extends Omit<
 }
 
 /** How PowerSearch presents filter editing; see `PowerSearchProps.presentation`. */
-export type PowerSearchPresentation = AdaptivePresentation | 'width-adaptive';
+export type PowerSearchPresentation = AdaptivePresentation;
 
 // =============================================================================
 // State
@@ -598,7 +594,7 @@ function commitsWithoutEditor(
  * };
  * ```
  */
-function PowerSearchField({
+export function PowerSearch({
   config: configProp,
   filters,
   onChange,
@@ -634,9 +630,7 @@ function PowerSearchField({
   components: componentOverrides,
   presentation = 'adaptive',
   ...rest
-}: Omit<PowerSearchProps, 'presentation'> & {
-  presentation?: AdaptivePresentation;
-}) {
+}: PowerSearchProps) {
   if (process.env.NODE_ENV !== 'production' && configProp == null) {
     throw devPropError(
       'PowerSearch',
@@ -1849,23 +1843,6 @@ function PowerSearchField({
         xstyle: popoverLayerStyles.layer,
       })}
     </>
-  );
-}
-
-const LazyWidthAdaptivePowerSearch = lazySurface(async () =>
-  import('./WidthAdaptivePowerSearch').then(module => ({
-    default: module.WidthAdaptivePowerSearch,
-  })),
-);
-
-export function PowerSearch({presentation, ...props}: PowerSearchProps) {
-  return presentation === 'width-adaptive' ? (
-    <LazySurfaceBoundary
-      fallback={<PowerSearchField {...props} presentation="popover" />}>
-      <LazyWidthAdaptivePowerSearch {...props} InlineField={PowerSearchField} />
-    </LazySurfaceBoundary>
-  ) : (
-    <PowerSearchField {...props} presentation={presentation} />
   );
 }
 
