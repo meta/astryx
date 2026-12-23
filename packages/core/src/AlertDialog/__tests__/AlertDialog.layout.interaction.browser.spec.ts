@@ -19,7 +19,12 @@
  *   specs. Run with `pnpm test:interaction AlertDialog`.
  */
 
-import {expect, test, type Page} from '@astryxdesign/a11y-spec/playwright';
+import {
+  expect,
+  test,
+  type Page,
+  type TestInfo,
+} from '@astryxdesign/a11y-spec/playwright';
 import {
   frames,
   openStory,
@@ -75,8 +80,14 @@ async function actions(page: Page): Promise<ActionBox[]> {
   );
 }
 
-/** The labels Tab reaches from the first action, in order. */
-async function tabOrder(page: Page): Promise<string[]> {
+/**
+ * The labels Tab reaches from the first action, in order. With `shots`, each
+ * step's focus is attached to the report as a picture of the alert.
+ */
+async function tabOrder(
+  page: Page,
+  shots?: {testInfo: TestInfo; name: string},
+): Promise<string[]> {
   const labels: string[] = [];
   await page.evaluate(() => {
     const before = document.createElement('button');
@@ -85,13 +96,31 @@ async function tabOrder(page: Page): Promise<string[]> {
     document.body.prepend(before);
     before.focus();
   });
+  // WebKit on macOS moves Tab between buttons only with Option held.
+  const tab =
+    page.context().browser()?.browserType().name() === 'webkit' &&
+    process.platform === 'darwin'
+      ? 'Alt+Tab'
+      : 'Tab';
   for (let i = 0; i < 2; i += 1) {
-    await page.keyboard.press('Tab');
-    labels.push(
-      await page.evaluate(
-        () => document.activeElement?.textContent?.trim() ?? '',
-      ),
+    await page.keyboard.press(tab);
+    const label = await page.evaluate(
+      () => document.activeElement?.textContent?.trim() ?? '',
     );
+    labels.push(label);
+    if (shots != null) {
+      const alert = page.locator('#storybook-root [role="group"]').first();
+      await shots.testInfo.attach(`${shots.name} tab ${i + 1}: ${label}`, {
+        body: await alert.screenshot(),
+        contentType: 'image/png',
+      });
+    }
+  }
+  if (shots != null) {
+    shots.testInfo.annotations.push({
+      type: 'tab-order',
+      description: `${shots.name}: ${labels.join(' -> ')}`,
+    });
   }
   return labels;
 }
@@ -167,7 +196,7 @@ test.describe('under a finger on a compact screen', () => {
 
   test('the action leads the DOM; where reading-flow is supported, Tab reaches Cancel first in a row and the action first in a stack', async ({
     page,
-  }) => {
+  }, testInfo) => {
     await openAlert(page, {cancelLabel: 'Cancel', actionLabel: 'Delete'});
     const dom = await page.evaluate(() =>
       [...document.querySelectorAll('#storybook-root button')].map(element =>
@@ -179,11 +208,11 @@ test.describe('under a finger on a compact screen', () => {
       CSS.supports('reading-flow', 'flex-visual'),
     );
     // Without reading-flow, Tab follows the DOM.
-    expect(await tabOrder(page)).toEqual(
+    expect(await tabOrder(page, {testInfo, name: 'row'})).toEqual(
       isSupported ? ['Cancel', 'Delete'] : ['Delete', 'Cancel'],
     );
     await setArgs(page, {actionLabel: 'Delete everything forever'});
-    expect(await tabOrder(page)).toEqual([
+    expect(await tabOrder(page, {testInfo, name: 'stack'})).toEqual([
       'Delete everything forever',
       'Cancel',
     ]);
