@@ -158,12 +158,41 @@ export function parseDateInput(
   const parsed = new Date(trimmed);
   if (!isNaN(parsed.getTime())) {
     const fromDate = plainDateFromDate(parsed);
+    // Native `Date` moves a day that the month lacks into the next month.
+    const typedMonth = readTypedMonth(trimmed);
+    if (typedMonth !== null && typedMonth !== fromDate.month) {
+      return null;
+    }
     // Validate the result so we never return an out-of-range date (e.g. a
     // year of 0), which would throw when later re-parsed.
     return tryCreatePlainDate(fromDate.year, fromDate.month, fromDate.day);
   }
 
   return null;
+}
+
+const MONTH_FIRST_SHORT_YEAR = /^(\d{1,2})([-/.])\d{1,2}\2\d{2}$/;
+// A time or a zone can put the local day in another month.
+const TIME_OR_ZONE = /\d:\d|\b(?:GMT|UTC?|Z|[ECMP][SD]T)\b/i;
+
+/**
+ * The month that the text names, as native `Date` reads it: the first field
+ * of a numeric date with a two-digit year, or a month name. Null when the
+ * text names no single month, or has a time or a zone.
+ */
+function readTypedMonth(text: string): number | null {
+  if (TIME_OR_ZONE.test(text)) {
+    return null;
+  }
+  const numeric = text.match(MONTH_FIRST_SHORT_YEAR);
+  if (numeric) {
+    return +numeric[1];
+  }
+  // Native `Date` knows a month name by its first three letters.
+  const months = (text.match(/[a-z]+/gi) ?? [])
+    .map(word => parseMonthName(word.slice(0, 3)))
+    .filter(month => month !== null);
+  return months.length === 1 ? months[0] : null;
 }
 
 function parseNumericDate(
