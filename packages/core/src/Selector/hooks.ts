@@ -495,6 +495,11 @@ export function useComboboxInternal<
         // falls through
         case 'Enter':
           e.preventDefault();
+          if (e.repeat) {
+            // A held key acts once. Its auto-repeat picks no option and does
+            // not open or close the list.
+            break;
+          }
           if (isOpen && !isListShown) {
             // The held open stays, and nothing unseen is picked.
             break;
