@@ -647,7 +647,14 @@ function getSteppedValue({
     }
   } else {
     const stepPosition = (currentValue - stepBase) / effectiveStep;
-    const tolerance = Number.EPSILON * Math.max(1, Math.abs(stepPosition)) * 4;
+    // The subtraction keeps the rounding error of its operands, so the
+    // tolerance scales with the larger operand, not with their difference.
+    const largestOperand = Math.max(
+      effectiveStep,
+      Math.abs(currentValue),
+      Math.abs(stepBase),
+    );
+    const tolerance = (Number.EPSILON * largestOperand * 4) / effectiveStep;
     const nextStepPosition =
       direction === 1
         ? Math.floor(stepPosition + tolerance) + 1
