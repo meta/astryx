@@ -554,8 +554,9 @@ unit rather than as individually compensated buttons; it uses
   it keeps `edgeCompSlot` for compatibility and draws on the internal module.
 - Card, Section, Dialog, BottomSheet, Drawer, ScrollableArea, and Layout region
   implementations — publish their current geometry.
-- Section, ScrollableArea, Layout, Divider, Table, TabList, List, and Toolbar
-  implementations — consume the current geometry for bleed or alignment.
+- Section, ScrollableArea, Layout, Divider, Table, TabList, List, Toolbar, and
+  DialogHeader implementations — consume the current geometry for bleed or
+  alignment.
 - TabList and List lower their `edge` projections. `component:TabList` and
   `component:List` define their local padding, row/strip geometry, and private
   propagation.

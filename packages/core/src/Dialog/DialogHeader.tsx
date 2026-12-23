@@ -20,6 +20,7 @@ import {useCallback, useEffect, useRef, type ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {spacingVars, sizeVars, typeScaleVars} from '../theme/tokens.stylex';
 import {LayoutHeader} from '../Layout/LayoutHeader';
+import {containerPaddingEscape} from '../Layout/edgeCompensation.internal.stylex';
 import {Button} from '../Button/Button';
 import {Icon} from '../Icon/Icon';
 import {Heading} from '../Heading/Heading';
@@ -49,18 +50,6 @@ const END_OFFSET = '--_dialog-header-end-offset';
 const ROW_OFFSET = `min(var(${TITLE_OFFSET}), var(${END_OFFSET}), 0px)`;
 
 const styles = stylex.create({
-  // A DialogHeader in a padded container (a Dialog, or a Section in one)
-  // escapes that container's padding. LayoutHeader's inset is then the only
-  // inset, as in a Layout header slot. A Layout clears these variables for its
-  // regions, so the escape is zero in the slot.
-  hostEscape: {
-    marginInlineStart: 'calc(-1 * var(--container-padding-inline-start, 0px))',
-    marginInlineEnd: 'calc(-1 * var(--container-padding-inline-end, 0px))',
-    marginBlockStart: {
-      default: null,
-      ':first-child': 'calc(-1 * var(--container-padding-block-start, 0px))',
-    },
-  },
   container: {
     display: 'flex',
     alignItems: 'flex-start',
@@ -251,7 +240,10 @@ export function DialogHeader({
     <LayoutHeader
       ref={ref}
       hasDivider={hasDivider}
-      xstyle={[styles.hostEscape, xstyle]}
+      // Cancel the container's published padding, so LayoutHeader's inset is
+      // the only one. A Layout zeroes these variables, so the escape is zero
+      // in its slots.
+      xstyle={[containerPaddingEscape.inlineAndBlockStart, xstyle]}
       className={className}
       style={style}
       {...rest}>
