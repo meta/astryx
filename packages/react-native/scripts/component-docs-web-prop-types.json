@@ -612,7 +612,7 @@
    "presentation": "'adaptive' | 'bottom-sheet' | 'popover'",
    "items": "array<{description?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|number|string, endContent?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean… #43c6a3ba",
    "children": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
-   "button": "{[template]:string, aria-activedescendant?:string, aria-atomic?:'false'|'true'|boolean, aria-autocomplete?:'both'|'inline'|'list'|'none', aria-braillelabel?:str… #6d927409",
+   "button": "{[template]:string, aria-activedescendant?:string, aria-atomic?:'false'|'true'|boolean, aria-autocomplete?:'both'|'inline'|'list'|'none', aria-braillelabel?:str… #5f0217b1",
    "renderTrigger": "fn({aria-controls:string, aria-expanded:boolean, aria-haspopup:'dialog'|'menu', id:string, onClick:fn(MouseEvent<HTMLElement; MouseEvent>) => void, onClickCaptu… #90c5e743",
    "isMenuOpen": "boolean",
    "onOpenChange": "fn(boolean) => void",
@@ -1222,8 +1222,6 @@
    "label": "string",
    "isLabelHidden": "boolean",
    "description": "string",
-   "value": "string",
-   "onChange": "fn(string) => void",
    "orientation": "'horizontal' | 'vertical'",
    "isDisabled": "boolean",
    "disabledMessage": "string",
@@ -1232,7 +1230,9 @@
    "status": "{message?:string, type:'error'|'success'|'warning'}",
    "size": "'md' | 'sm'",
    "labelTooltip": "string",
-   "children": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string"
+   "children": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
+   "value": "string",
+   "onChange": "fn(string) => void"
   },
   "RadioListItem": {
    "align": "'center' | 'first-line' | 'start'",
@@ -1633,7 +1633,7 @@
    "hasAutoCorrect": "boolean"
   },
   "Theme": {
-   "theme": "{__adaptationRules?:array<{components?:{[string]:{[string]:{[string]:string|{[string]:string|{[string]:string}}|{[string]:string}}}}, localTokens?:{[string]:str… #2072b88a",
+   "theme": "{__adaptationRules?:array<{components?:{[string]:{[string]:{[string]:string|{[string]:string|{[string]:string}}|{[string]:string}}}}, localTokens?:{[string]:str… #bb4ad0f2",
    "mode": "'dark' | 'light' | 'system'",
    "children": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string"
   },
@@ -1853,7 +1853,7 @@
    "hideDelay": "number"
   },
   "TreeList": {
-   "items": "array<{children?:↻, className?:string, description?:string, endContent?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|number|string, href?:string, id… #75a36432",
+   "items": "array<{children?:↻, className?:string, description?:string, endContent?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|number|string, href?:string, id… #8ee75492",
    "density": "'balanced' | 'compact' | 'spacious'",
    "variant": "'lineGuides' | 'noGuides'",
    "header": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string"

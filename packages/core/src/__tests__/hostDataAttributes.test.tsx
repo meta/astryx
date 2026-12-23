@@ -111,6 +111,11 @@ const FIXTURES: Readonly<Record<string, (probe: Probe) => ReactElement>> = {
   ChatMessageMetadata: probe => (
     <Core.ChatMessageMetadata timestamp="Now" {...probe} />
   ),
+  SelectableCardIndicatorState: probe => (
+    <Core.SelectableCardIndicatorState {...probe}>
+      {() => null}
+    </Core.SelectableCardIndicatorState>
+  ),
   MobileNavToggle: probe => (
     <Core.AppShellMobileContext value={mobileShell}>
       <Core.MobileNavToggle {...probe} />

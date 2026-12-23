@@ -4,11 +4,13 @@ package org.astryx.platform.app
 
 import androidx.appcompat.app.AppCompatActivity
 import com.facebook.react.ReactActivity
+import com.facebook.react.ReactHost
 import com.facebook.react.modules.core.DefaultHardwareBackBtnHandler
 import com.facebook.react.modules.core.PermissionAwareActivity
 import java.io.File
 import java.lang.reflect.Method
 import java.lang.reflect.Modifier
+import java.lang.reflect.Proxy
 import org.astryx.platform.ModuleSources
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -117,6 +119,29 @@ class AstryxReactActivityTest {
     // JavaScript not handling a press hands it to the dispatcher with this callback off for that one press.
     assertTrue(activitySource.contains("jsBackCallback.isEnabled = false"))
     assertTrue(activitySource.contains("if (!movedBack) onBackPressedDispatcher.onBackPressed()"))
+  }
+
+  @Test
+  fun aWindowFocusChangeReachesReactOnlyOnceItsContextExists() {
+    // A cold start: the window gains focus before the React instance has loaded (no context yet): not forwarded, so
+    // React Native's host reports no "context is not ready" soft exception.
+    assertFalse(WindowFocusForwarding.forwards(hostPresent = true, contextReady = false))
+    assertTrue(WindowFocusForwarding.forwards(hostPresent = true, contextReady = true))
+    // No React host: the delegate's legacy path checks for an instance itself.
+    assertTrue(WindowFocusForwarding.forwards(hostPresent = false, contextReady = false))
+    assertTrue(WindowFocusForwarding.forwards(null))
+    // A host whose context is not ready yet (a stand-in host answering only currentReactContext).
+    val loading =
+        Proxy.newProxyInstance(ReactHost::class.java.classLoader, arrayOf(ReactHost::class.java)) { _, method, _ ->
+          if (method.name == "getCurrentReactContext") null else throw UnsupportedOperationException(method.name)
+        } as ReactHost
+    assertFalse(WindowFocusForwarding.forwards(loading))
+    // The activity asks the rule before the delegate hears the change, after the platform's own call.
+    val body = activitySource.substringAfter("override fun onWindowFocusChanged(hasFocus: Boolean) {").substringBefore("\n  }")
+    val platform = body.indexOf("super.onWindowFocusChanged(hasFocus)")
+    val gated = body.indexOf("if (WindowFocusForwarding.forwards(delegate.reactHost)) delegate.onWindowFocusChanged(hasFocus)")
+    assertTrue("platform $platform < gated $gated", platform in 0 until gated)
+    assertEquals(1, Regex("""delegate\.onWindowFocusChanged\(""").findAll(body).count())
   }
 
   @Test

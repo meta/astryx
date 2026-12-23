@@ -183,6 +183,14 @@ that text clears 4.5:1 at rest and under the hover overlay. Neutral's syntax `co
 `punctuation` colours are `neutral.light[35]` / `neutral.dark[75]`, so they
 read on a highlighted code line.
 
+In Neutral's Calendar, enabled dates in the selected range use semibold text,
+including the endpoints. The endpoints keep their filled circles and contrasting
+text. Enabled unselected dates use regular secondary text at rest. When the
+primary pointer can hover, enabled non-endpoint dates use semibold primary text
+on hover. Date-range preset labels stay regular. Enabled hover and selection
+add emphasis without resizing or moving the chips or resizing the popover.
+Disabled dates and presets do not receive this emphasis.
+
 This work does not add component states. It intentionally excludes
 `table-row-status`, which has no approved theming target, and SegmentedControl
 geometry/shadow changes, which are reviewed independently.

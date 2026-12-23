@@ -11,7 +11,7 @@
  * Lifecycle: shown on mount; `isAutoHide` (default: info yes, error no) dismisses after `autoHideDuration` with
  *   reason `auto`, the timer paused while a finger is on the card (it resumes with the time left); the dismiss button
  *   and a swipe dismiss with `manual`.
- * Swipe (core useToastGesture; responder handlers in page coordinates + Animated): a drag toward the region's edge
+ * Swipe (core useToastGesture; the native drag view, else responder handlers + Animated): a drag toward the region's edge
  *   (down at the bottom, up at the top) or sideways either way (this library's addition) past max(0.4 × the card's
  *   size, 48 dp), or a flick (48 dp, leaving at 1.2 dp/ms by the last 100 ms of samples — not the whole drag's
  *   average — read from at least two samples 16 ms or more apart, so one coarse step is never a flick), slides the card out and dismisses it; otherwise it springs back. A gesture owner. The card claims in the bubble phase, so a control inside it
@@ -23,7 +23,7 @@
  *   the card's message element is named the same way (an element body gets a hidden leading type word) — core's viewport announces each toast; a toast is an event, not page content.
  */
 import React from 'react';
-import {Animated, View} from 'react-native';
+import {Animated, View, useAnimatedValue} from 'react-native';
 import type {GestureResponderEvent, LayoutChangeEvent} from 'react-native';
 import type {RNBaseProps} from '../contract/base';
 import {usePresence} from '../Dialog/internal/presence';
@@ -43,13 +43,20 @@ import {
   useSurfaceMaterial,
 } from '../platform/capabilities/MaterialSurface';
 import {resolveBackGesture, useDragOwner} from '../platform/dragOwner';
+import {useNativeDragSnap} from '../platform/gestures/dragSnap';
+import type {DragSnapDismissEvent} from '../../platform/src/index';
 import {
-  DRAG_SNAP_FREE,
-  useNativeDragSnap,
-  type DragSnapEdges,
-  type DragSnapMetrics,
-  type NativeDragSnapHandle,
-} from '../platform/gestures/dragSnap';
+  animate,
+  interpolate,
+  motionFromAnimated,
+  multiply,
+  useDerivedMotion,
+  useMotionDrag,
+  useMotionStyle,
+  useMotionTransitions,
+  useMotionValue,
+  type MotionDragSpec,
+} from '../internal/motion/motion';
 import {useHaptics} from '../platform/haptics';
 import {Text} from '../Text/Text';
 import {MediaTheme} from '../theme/MediaTheme';
@@ -64,6 +71,7 @@ import {TOAST_SWIPE, useToastStyles} from './Toast.styles';
 import {useInspectable} from '../platform/inspect/InspectProvider';
 import {inspectRefFor} from '../platform/inspect/registry';
 import {reportUnknownProps} from '../../platform/src/warnings';
+import {screenReaderElementProps} from '../internal/screenReaderElement';
 
 export type ToastProps = ToastCoreProps & RNBaseProps;
 
@@ -210,10 +218,10 @@ export function Toast({
     layer && (config.position === 'topEnd' || config.position === 'topStart')
       ? -1
       : 1;
-  const swipeX = React.useRef(new Animated.Value(0)).current;
-  const swipeY = React.useRef(new Animated.Value(0)).current;
-  const swipeProgress = React.useRef(new Animated.Value(0)).current;
-  const swipeFade = React.useRef(new Animated.Value(1)).current;
+  const swipeX = useAnimatedValue(0);
+  const swipeY = useAnimatedValue(0);
+  const swipeProgress = useAnimatedValue(0);
+  const swipeFade = useAnimatedValue(1);
   const size = React.useRef({width: 0, height: 0});
   // The drag, in page coordinates from the touch start (no PanResponder gesture state), with the velocity of the last
   // 100 ms (internal/velocity): a flick is how the finger left, not the drag's average.
@@ -230,6 +238,7 @@ export function Toast({
     reduced: a.isReduceMotion,
     fast: a.tokens.motion.fast,
     dismiss,
+    pauseClock,
     resumeClock,
     spring: backSpring,
   });
@@ -238,6 +247,7 @@ export function Toast({
     reduced: a.isReduceMotion,
     fast: a.tokens.motion.fast,
     dismiss,
+    pauseClock,
     resumeClock,
     spring: backSpring,
   };
@@ -252,7 +262,6 @@ export function Toast({
   });
   const OwnerFrame = gestureOwner.AnimatedFrame;
   const owns = gestureOwner.frameProps;
-  const leaveRef = React.useRef<(dx: number) => void>(() => undefined);
   const responder = React.useMemo(() => {
     const travelOf = (dx: number, dy: number) =>
       swipe.current.axis === 'x'
@@ -335,8 +344,6 @@ export function Toast({
           : timing(swipeY, sign * size.current.height * TOAST_SWIPE.exitRatio);
       Animated.parallel([animation, timing(swipeFade, 0)]).start(done);
     };
-    // The native drag's dismissal runs the same exit (below).
-    leaveRef.current = leave;
     const offsetOf = (event: GestureResponderEvent) => ({
       dx: event.nativeEvent.pageX - swipe.current.x0,
       dy: event.nativeEvent.pageY - swipe.current.y0,
@@ -406,7 +413,6 @@ export function Toast({
     };
   }, [swipeX, swipeY, swipeProgress, swipeFade, velocity]);
   const [cardSize, setCardSize] = React.useState({width: 0, height: 0});
-  const nativeHandle = React.useRef<NativeDragSnapHandle>(null);
   const onCardLayout = React.useCallback((event: LayoutChangeEvent) => {
     const {width, height} = event.nativeEvent.layout;
     size.current = {width, height};
@@ -417,65 +423,141 @@ export function Toast({
     );
   }, []);
 
-  // Native drag (platform/gestures dragSnap, a native interaction primitive): with the engine set's drag-and-snap view the swipe runs on
-  // the UI thread — sideways either way, or toward the region's edge (axis `either`), released by the same rule
-  // (toastLeaves: past max(0.4 × size, 48 dp) or a flick) — and drives swipeX, swipeY and swipeProgress through Animated's
-  // native driver; a release short of the line settles back natively, one past it runs the exit below.
+  // The native view runs the swipe on the UI thread and writes the card's x, y and travel. It releases by the same
+  // rule as the responder swipe (toastLeaves). A short release settles back on the theme's quick spring. A release past
+  // the line runs the exit below, at the finger's speed. Without the view, the responder swipe above runs.
   const NativeDrag = useNativeDragSnap();
+  const transitions = useMotionTransitions();
+  const dragX = useMotionValue(0);
+  const dragY = useMotionValue(0);
+  const dragTravel = useMotionValue(0);
+  const dragLeaving = useMotionValue(1);
   const nativeLine = (extent: number) =>
     Math.max(extent * TOAST_SWIPE.dismissRatio, TOAST_SWIPE.flickMin);
-  const nativeHorizontal = React.useMemo<DragSnapEdges>(
+  const dragSpec = React.useMemo<MotionDragSpec>(
     () => ({
-      before: DRAG_SNAP_FREE,
-      after: DRAG_SNAP_FREE,
-      dismissBefore: -nativeLine(cardSize.width),
-      dismissAfter: nativeLine(cardSize.width),
-    }),
-    [cardSize.width],
-  );
-  const nativeVertical = React.useMemo<DragSnapEdges>(
-    () =>
-      edgeSign > 0
-        ? {
-            before: 0,
-            after: DRAG_SNAP_FREE,
-            dismissBefore: Number.NaN,
-            dismissAfter: nativeLine(cardSize.height),
-          }
-        : {
-            before: DRAG_SNAP_FREE,
-            after: 0,
-            dismissBefore: -nativeLine(cardSize.height),
-            dismissAfter: Number.NaN,
-          },
-    [cardSize.height, edgeSign],
-  );
-  const nativeMetrics = React.useMemo<DragSnapMetrics>(
-    () => ({
-      claim: TOAST_SWIPE.slop,
+      axis: 'either',
       verticalIntent: TOAST_SWIPE.verticalIntent,
-      projectionFactor: 0,
-      projectionMinTravel: 0,
-      stepPerFling: false,
-      flickVelocity: TOAST_SWIPE.flickVelocity,
-      flickMinTravel: TOAST_SWIPE.flickMin,
-      rubberDimension: 0,
-      rubberCoefficient: 0,
-      spring: backSpring.physics,
+      claim: TOAST_SWIPE.slop,
+      detents: NATIVE_DETENTS,
+      rest: 0,
+      x: {
+        before: 'free',
+        after: 'free',
+        dismissBefore: -nativeLine(cardSize.width),
+        dismissAfter: nativeLine(cardSize.width),
+      },
+      // Vertically only toward the region's edge (down at the bottom, up at the top); held the other way.
+      y:
+        edgeSign > 0
+          ? {
+              before: 'held',
+              after: 'free',
+              dismissAfter: nativeLine(cardSize.height),
+            }
+          : {
+              before: 'free',
+              after: 'held',
+              dismissBefore: -nativeLine(cardSize.height),
+            },
+      dismissFlick: {
+        velocity: TOAST_SWIPE.flickVelocity,
+        minTravel: TOAST_SWIPE.flickMin,
+      },
+      isEnabled: shown,
+      settle: transitions.spring(TOAST_SWIPE.spring, {
+        overshootClamping: true,
+      }),
     }),
-    [backSpring.physics],
+    [cardSize.width, cardSize.height, edgeSign, shown, transitions],
   );
-  // The platform's dismiss event is one object (principle 9): `onDismiss({axis, direction})`.
-  const onNativeDismiss = React.useCallback(
-    ({axis, direction}: {axis: 'x' | 'y'; direction: 1 | -1}) => {
-      swipe.current.axis = axis;
-      leaveRef.current(direction);
+  const nativeExit = React.useCallback(
+    ({axis, direction, velocity}: DragSnapDismissEvent) => {
+      const done = () => swipeLive.current.dismiss('manual');
+      // Reduce Motion: no slide; the card goes back in place (the transitions' jump) and fades out.
+      if (transitions.reduced) {
+        const back = transitions.spring(TOAST_SWIPE.spring);
+        animate(dragX, 0, back);
+        animate(dragY, 0, back);
+        animate(dragTravel, 0, back);
+        animate(
+          dragLeaving,
+          0,
+          transitions.timing('fast', {reduceMotion: 'crossfade'}),
+          done,
+        );
+        return;
+      }
+      // The card leaves the way it was thrown, from where it was let go, at the finger's speed (dp/ms → dp/s).
+      const extent = axis === 'x' ? size.current.width : size.current.height;
+      animate(
+        axis === 'x' ? dragX : dragY,
+        direction * extent * TOAST_SWIPE.exitRatio,
+        transitions.spring(TOAST_SWIPE.spring, {velocity: velocity * 1000}),
+      );
+      animate(dragLeaving, 0, transitions.timing('fast'), done);
     },
-    [],
+    [transitions, dragX, dragY, dragTravel, dragLeaving],
   );
-  const onNativeSnap = React.useCallback(
-    () => swipeLive.current.resumeClock(),
-    [],
+  // The auto-hide clock holds for the whole native drag: the view cancels the card's touch on its first move, so the
+  // touch end must not resume it. It resumes when a short release settles back, and never after a dismissal.
+  const nativeDragging = React.useRef(false);
+  const onNativeState = React.useCallback(({state}: {state: string}) => {
+    if (state === 'dragging') {
+      nativeDragging.current = true;
+      swipeLive.current.pauseClock();
+    }
+  }, []);
+  const onNativeSnap = React.useCallback(() => {
+    nativeDragging.current = false;
+    swipeLive.current.resumeClock();
+  }, []);
+  const onNativeDismiss = React.useCallback(
+    (event: DragSnapDismissEvent) => {
+      nativeDragging.current = false;
+      nativeExit(event);
+    },
+    [nativeExit],
+  );
+  const drag = useMotionDrag(
+    dragSpec,
+    {x: dragX, y: dragY, progress: dragTravel},
+    {
+      onStateChange: onNativeState,
+      onSnap: onNativeSnap,
+      onDismiss: onNativeDismiss,
+    },
+  );
+  const present = useDerivedMotion(
+    () => motionFromAnimated(progress),
+    [progress],
+  );
+  const dragOpacity = useDerivedMotion(
+    () =>
+      multiply(
+        multiply(present, dragLeaving),
+        interpolate(dragTravel, {
+          inputRange: [0, 1],
+          outputRange: [1, 1 - TOAST_SWIPE.fadeMax],
+        }),
+      ),
+    [present, dragLeaving, dragTravel],
+  );
+  const dragScale = useDerivedMotion(
+    () =>
+      interpolate(dragTravel, {
+        inputRange: [0, 1],
+        outputRange: [1, 1 - TOAST_SWIPE.scaleMax],
+      }),
+    [dragTravel],
+  );
+  // One style object across renders (a re-render mid-exit hands React Native the same animated props).
+  const nativeSwipeStyle = useMotionStyle(
+    () => ({
+      opacity: dragOpacity,
+      transform: [{translateX: dragX}, {translateY: dragY}, {scale: dragScale}],
+    }),
+    [dragOpacity, dragX, dragY, dragScale],
   );
   const swipeStyle = React.useMemo(
     () => ({
@@ -553,18 +635,22 @@ export function Toast({
             gestureOwner.touchProps.onTouchStart(event);
           }}
           onTouchEnd={event => {
-            resumeClock();
+            if (!nativeDragging.current) {
+              resumeClock();
+            }
             gestureOwner.touchProps.onTouchEnd(event);
           }}
           onTouchCancel={event => {
-            resumeClock();
+            if (!nativeDragging.current) {
+              resumeClock();
+            }
             gestureOwner.touchProps.onTouchCancel(event);
           }}
           style={[
             styles.card.box,
             NativeDrag !== null ? styles.card.boxNative : null,
             isMaterial ? null : styles.card[type],
-            swipeStyle,
+            NativeDrag !== null ? nativeSwipeStyle : swipeStyle,
             base.style,
           ]}>
           {isMaterial ? (
@@ -577,30 +663,14 @@ export function Toast({
           ) : null}
           {NativeDrag !== null ? (
             <NativeDrag
-              ref={nativeHandle}
-              axis="either"
-              detents={NATIVE_DETENTS}
-              index={0}
-              horizontal={nativeHorizontal}
-              vertical={nativeVertical}
-              canDismiss
-              isReduceMotion={a.isReduceMotion}
-              isEnabled={shown}
-              isRTL={a.isRTL}
-              isScrollHandoff={false}
-              metrics={nativeMetrics}
-              x={swipeX}
-              y={swipeY}
-              progress={swipeProgress}
-              onSnap={onNativeSnap}
-              onDismiss={onNativeDismiss}
+              {...drag.viewProps}
               style={styles.card.drag}
               {...(id !== undefined ? {testID: `${id}-drag`} : null)}>
               <MediaTheme mode={side}>
                 <ToastBody>
                   {words !== undefined ? (
                     <View
-                      accessible
+                      {...screenReaderElementProps()}
                       accessibilityRole="text"
                       accessibilityLabel={spoken}
                       {...(id !== undefined
@@ -636,7 +706,7 @@ export function Toast({
               <ToastBody>
                 {words !== undefined ? (
                   <View
-                    accessible
+                    {...screenReaderElementProps()}
                     accessibilityRole="text"
                     accessibilityLabel={spoken}
                     {...(id !== undefined ? {testID: `${id}-message`} : null)}>
@@ -676,6 +746,7 @@ export function Toast({
       styles,
       type,
       swipeStyle,
+      nativeSwipeStyle,
       side,
       isMaterial,
       paint,
@@ -694,17 +765,7 @@ export function Toast({
       OwnerFrame,
       owns,
       NativeDrag,
-      nativeHorizontal,
-      nativeVertical,
-      nativeMetrics,
-      onNativeSnap,
-      onNativeDismiss,
-      shown,
-      a.isReduceMotion,
-      a.isRTL,
-      swipeX,
-      swipeY,
-      swipeProgress,
+      drag.viewProps,
     ],
   );
 

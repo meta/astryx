@@ -84,7 +84,10 @@ case "$leg" in
     actual="$(sha256sum "$wrapper/gradle-wrapper.jar" | cut -d' ' -f1)"
     [[ "$actual" == "$expected" ]] ||
       { echo "react-native.sh: gradle-wrapper.jar is not Gradle $version's published wrapper ($actual)" >&2; exit 1; }
-    (cd "$dir/android" && sh ./gradlew --no-daemon assembleDebug testDebugUnitTest)
+    (cd "$dir/android" && sh ./gradlew --no-daemon assembleDebug)
+    # The JVM unit tests from the source tree (the shell's install is the packed package, which leaves them out), hosted
+    # by the same shell; no SDK or no results fails the leg, and each failing test is printed.
+    ASTRYX_JVM_APP="$dir" ASTRYX_JVM_REQUIRED=1 sh "$pkg/platform/scripts/android-jvm-tests.sh"
     ;;
   *)
     echo "usage: react-native.sh js|ios|android" >&2

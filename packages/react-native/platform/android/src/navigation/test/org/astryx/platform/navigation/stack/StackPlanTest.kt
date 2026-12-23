@@ -235,4 +235,14 @@ class StackPlanTest {
     assertFalse(StackPlan.needsReattach(hasView = true, viewHasParent = false, added = false, removing = false))
     assertFalse(StackPlan.needsReattach(hasView = false, viewHasParent = false, added = true, removing = false))
   }
+
+  @Test
+  fun aNewScreenFocusesFirstTheViewNearestItsTopThenItsStartEdge() {
+    val frames = listOf(StackPlan.FocusFrame(top = 1716, left = 0, right = 1080), StackPlan.FocusFrame(top = 147, left = 900, right = 1000), StackPlan.FocusFrame(top = 147, left = 780, right = 880), StackPlan.FocusFrame(top = 473, left = 32, right = 860))
+    // The header's first control, not the row far down the list that turned focusable first.
+    assertEquals(2, StackPlan.initialFocus(frames, rtl = false))
+    // Right to left: the control nearest the right edge on the top row.
+    assertEquals(1, StackPlan.initialFocus(frames, rtl = true))
+    assertEquals(null, StackPlan.initialFocus(emptyList(), rtl = false))
+  }
 }

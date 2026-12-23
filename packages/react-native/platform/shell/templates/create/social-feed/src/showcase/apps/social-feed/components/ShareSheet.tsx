@@ -164,10 +164,10 @@ export function ShareSheet(): React.JSX.Element {
                 testID={`social-share-person-${item.id}`}>
                 {isPicked ? (
                   <Badge glyph="check" variant="info" placement="bottom-end">
-                    <Avatar name={item.name} size={60} tooltip={false} />
+                    <Avatar name={item.name} alt="" size={60} tooltip={false} />
                   </Badge>
                 ) : (
-                  <Avatar name={item.name} size={60} tooltip={false} />
+                  <Avatar name={item.name} alt="" size={60} tooltip={false} />
                 )}
                 <Text type="supporting" justify="center" maxLines={2}>
                   {item.name}

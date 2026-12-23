@@ -17,6 +17,7 @@
 
 import {useEffect, useRef} from 'react';
 import * as stylex from '@stylexjs/stylex';
+import {InteractiveHostContext} from '../internal/interactiveHost';
 import {
   fontWeightVars,
   typographyVars,
@@ -394,7 +395,9 @@ export default function SwipeActionsLayer({
             themeProps('item-swipe-action', {variant}),
             focusOutlineProps.focusVisible(...entryStyles),
           )}>
-          {content}
+          <InteractiveHostContext value={true}>
+            {content}
+          </InteractiveHostContext>
         </button>
       );
     };

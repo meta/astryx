@@ -26,11 +26,8 @@ import * as stylex from '@stylexjs/stylex';
 import type {SizeValue} from '../utils/types';
 import {focusOutlineProps} from '../utils/focusOutline.stylex';
 import {visibleText} from '../utils/accessibleName';
-import {
-  useTooltip,
-  type TooltipFocusTrigger,
-  type TooltipTouchTrigger,
-} from './useTooltip';
+import {useTooltip} from './tooltipTrigger';
+import type {TooltipFocusTrigger, TooltipTouchTrigger} from './useTooltip';
 import {TooltipDescribesContext} from './tooltipPresentInterest';
 import type {LayerAlignment, LayerPlacement} from '../Layer/useLayer';
 import {colorVars} from '../theme/tokens.stylex';
@@ -90,7 +87,9 @@ export interface TooltipProps {
   alignment?: LayerAlignment;
 
   /**
-   * Delay before showing on hover (ms)
+   * Delay before showing on hover (ms). While a tooltip that a hover opened is
+   * still open, and keyboard focus has not reached its trigger since, moving
+   * the pointer to this trigger in the same document shows at once.
    * @default 200
    */
   delay?: number;
@@ -294,7 +293,8 @@ export function Tooltip({
     isOpen,
     isDefaultOpen,
     maxWidth,
-    onShow: handleShow,
+    // Without `onOpenChange`, a held-closed Tooltip cannot ask to open.
+    onShow: onOpenChange == null ? undefined : handleShow,
     onHide: handleHide,
   });
 

@@ -3,9 +3,9 @@
 
 /**
  * @file ContextMenu.tsx
- * @input Uses React, StyleX, useLayer, shared layer dismissal, the lazily
- *   loaded menu sheet (DropdownMenu/lazyMenuBottomSheet), useListFocus, and the
- *   shared menu-presentation resolver
+ * @input Uses React, StyleX, useLayer, the long-press detector, the lazily
+ *   loaded menu sheet (DropdownMenu/lazyMenuBottomSheet) and menu surface
+ *   (lazyContextMenuSurface.ts), and the shared menu-presentation resolver
  * @output Exports ContextMenu with cursor-popover and touch-sheet presentations
  * @position Core implementation; consumed by index.ts
  *
@@ -15,7 +15,8 @@
  * (via CSS anchor positioning) rather than the viewport. It therefore follows
  * the content on scroll and auto-flips at viewport edges, while still appearing
  * under the cursor.
- * Reuses DropdownMenu item rendering and keyboard navigation.
+ * The menu itself is ContextMenuSurface.tsx, which lazyContextMenuSurface.ts
+ * loads on demand.
  *
  * Supports two content modes with a single keyboard/focus path:
  * - **Data-driven**: pass `items` array (converted to components internally)
@@ -45,69 +46,45 @@ import React, {
   useCallback,
   useEffect,
   useId,
-  useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react';
 import type {ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
-import {Button} from '../Button';
-import {Heading} from '../Heading';
-import {Icon} from '../Icon';
 import {useLayerInternal} from '../Layer/useLayer';
-import {LayerDepthProvider} from '../Layer/LayerDepthContext';
-import {useLayerDismissal} from '../Layer/useLayerDismissal';
 import {currentGesture} from '../Layer/gestureCounter';
 import {noteOutsideDismissal} from '../Layer/outsidePress';
+import {useCommittedRef} from '../hooks/useCommittedRef';
+import {useInteractionModalityTracking} from '../utils/interactionModality';
 import {
   MenuBottomSheet,
-  MenuBottomSheetActionList,
   MenuBottomSheetWithoutActionList,
   preloadMenuBottomSheetActionList,
 } from '../DropdownMenu/lazyMenuBottomSheet';
-import {menuBottomSheetStyles} from '../DropdownMenu/menuBottomSheet.stylex';
-import {renderDropdownItems} from '../DropdownMenu/renderDropdownItems';
-import {
-  DropdownMenuContext,
-  DropdownMenuRootOpenContext,
-  type DropdownMenuContextValue,
-} from '../DropdownMenu/DropdownMenuContext';
-import {
-  MENU_ITEM_ROLES,
-  MENU_ITEM_SELECTOR,
-  MENU_ROW_SELECTOR,
-  MENU_BOUNDARY_SELECTOR,
-  activateMenuItem,
-} from '../DropdownMenu/menuItemRoles';
-import {useMenuOverflow} from '../DropdownMenu/useMenuOverflow';
-import {useMenuDrillIn} from '../DropdownMenu/useMenuDrillIn';
-import {useInternalListFocus} from '../hooks/useListFocus';
-import {useMenuPress} from '../hooks/useMenuPress';
-import {useTypeahead} from '../hooks/useTypeahead';
 import {useLongPressDetector} from '../hooks/useLongPress';
+import {isContextRequestKey, MENU_ECHO_MS} from '../utils/inputStream';
+import {isRtlElement} from '../hooks/isRtlElement';
 import {isAndroidPlatform} from '../utils/isApplePlatform';
 import {layerAnimations} from '../Layer/layerAnimations.stylex';
-import {surfaceEdgeStyles} from '../Popover/surfaceEdge.stylex';
-import {layerViewportInset} from '../Layer/layerViewportInset.stylex';
-import {
-  colorVars,
-  spacingVars,
-  radiusVars,
-  durationVars,
-  easeVars,
-  shadowVars,
-} from '../theme/tokens.stylex';
-import {mergeProps} from '../utils/mergeProps';
-import {menuDirectionMirror} from '../DropdownMenu/menuDirectionMirror.stylex';
 import type {BaseProps} from '../BaseProps';
 import type {StyleXStyles} from '../theme/types';
-import {themeProps} from '../utils/themeProps';
 import type {
   DropdownMenuOption,
   DropdownMenuItemData,
   DropdownMenuDividerData,
   DropdownMenuSection,
 } from '../DropdownMenu/DropdownMenu';
+import {mergeProps} from '../utils/mergeProps';
+import {
+  contextMenuSurface,
+  dropHeldContextMenuOpen,
+  holdContextMenuOpen,
+  loadContextMenuSurface,
+  takeHeldContextMenuOpen,
+  useContextMenuSurfaceFailed,
+} from './lazyContextMenuSurface';
+import type {ContextMenuSurfaceHandle} from './ContextMenuSurface';
 
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import {
@@ -133,7 +110,7 @@ const styles = stylex.create({
     WebkitUserSelect: 'none',
     userSelect: 'none',
   },
-  // Off only while a failed sheet hands the long press to the browser.
+  // Off only while a failed load hands the long press to the browser.
   noCallout: {
     WebkitTouchCallout: 'none',
   },
@@ -149,87 +126,12 @@ const styles = stylex.create({
     height: '1px',
     pointerEvents: 'none',
   },
-  menu: {
-    boxSizing: 'border-box',
-    display: 'flex',
-    flexDirection: 'column',
-    gap: spacingVars['--spacing-0-5'],
-    // 300 px, and no taller than its layer's block-size cap, which folds in
-    // the software keyboard's.
-    maxHeight: stylex.firstThatWorks(
-      `min(300px, ${layerViewportInset.maxBlockSize})`,
-      `min(300px, ${layerViewportInset.maxBlockSizeFallback})`,
-    ),
-    overflowY: 'auto',
-    '--_dropdown-menu-radius': radiusVars['--radius-container'],
-    '--_dropdown-menu-padding': spacingVars['--spacing-1'],
-    padding: spacingVars['--spacing-1'],
-    borderRadius: 'var(--_dropdown-menu-radius)',
-    backgroundColor: colorVars['--color-background-popover'],
-    boxShadow: shadowVars['--shadow-low'],
-    // Its forced-colors edge is surfaceEdgeStyles.edgeKeepingFocus.
-    opacity: 1,
-    transitionProperty: 'opacity',
-    transitionDuration: durationVars['--duration-fast'],
-    transitionTimingFunction: easeVars['--ease-standard'],
-    userSelect: 'none',
-    WebkitTouchCallout: 'none',
-  },
-  // Scroll ownership by the browser's own signal; see DropdownMenu.
-  touchPinchZoom: {
-    touchAction: 'pinch-zoom',
-  },
-  touchPanYPinchZoom: {
-    touchAction: 'pan-y pinch-zoom',
-    overscrollBehavior: 'contain',
-  },
   popover: {
     minWidth: '160px',
   },
   popoverCustomWidth: (width: string | number) => ({
     minWidth: typeof width === 'number' ? `${width}px` : width,
   }),
-  sheetMenu: {
-    boxSizing: 'border-box',
-    display: 'flex',
-    flexDirection: 'column',
-    gap: spacingVars['--spacing-0-5'],
-    width: '100%',
-    '--_dropdown-menu-radius': radiusVars['--radius-container'],
-    '--_dropdown-menu-padding': spacingVars['--spacing-1'],
-    padding: spacingVars['--spacing-1'],
-    borderRadius: 'var(--_dropdown-menu-radius)',
-    backgroundColor: colorVars['--color-background-surface'],
-    outline: 'none',
-    userSelect: 'none',
-  },
-  // The menu's own inset inside the sheet content box (menuBottomSheetStyles
-  // .content): the 4px at the sides the content box keeps plus the menu's
-  // 4px padding; above the first row, the menu's 4px below the band the sheet
-  // keeps under its grab bar.
-  sheetMenuInset: {
-    paddingBlockStart: spacingVars['--spacing-1'],
-    paddingBlockEnd: spacingVars['--spacing-1'],
-    paddingInline: `calc(${spacingVars['--spacing-1']} + ${spacingVars['--spacing-1']})`,
-    // Bleeding rows read the padding this element applies.
-    '--container-padding-block-start': spacingVars['--spacing-1'],
-    '--container-padding-block-end': spacingVars['--spacing-1'],
-    '--container-padding-inline-start': `calc(${spacingVars['--spacing-1']} + ${spacingVars['--spacing-1']})`,
-    '--container-padding-inline-end': `calc(${spacingVars['--spacing-1']} + ${spacingVars['--spacing-1']})`,
-  },
-  sheetHeader: {
-    display: 'flex',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacingVars['--spacing-1'],
-    marginBottom: spacingVars['--spacing-2'],
-  },
-  sheetRootHeading: {
-    marginInlineStart: spacingVars['--spacing-3'],
-  },
-  sheetViewHeading: {
-    outline: 'none',
-  },
 });
 
 /**
@@ -321,6 +223,11 @@ export type ContextMenuProps = ContextMenuDataProps | ContextMenuCompoundProps;
 // ContextMenu
 // =============================================================================
 
+// The menu renders from the commit that follows its load, so the layer that a
+// show mounts already holds it: the layer reads its box at that show.
+const readSurface = () => contextMenuSurface.loaded();
+const readNoSurface = () => null;
+
 /**
  * A context menu component that appears on right-click at cursor position.
  *
@@ -359,10 +266,14 @@ export function ContextMenu({
   xstyle,
   triggerXstyle,
   onContextMenu: onContextMenuProp,
+  onKeyDown: onKeyDownProp,
   onTouchStart: onTouchStartProp,
   onTouchMove: onTouchMoveProp,
   onTouchEnd: onTouchEndProp,
   onTouchCancel: onTouchCancelProp,
+  onPointerEnter: onPointerEnterProp,
+  onPointerDown: onPointerDownProp,
+  onFocus: onFocusProp,
   'data-testid': testId,
   ...rest
 }: ContextMenuProps) {
@@ -382,8 +293,6 @@ export function ContextMenu({
     typeof rest,
     'items' | 'menuContent'
   >;
-  const items = itemsProp ?? [];
-  const menuContent = menuContentProp;
 
   const usesSheetActionList = usesBottomSheet && itemsProp !== undefined;
   // Syncs the touch sheet's action list with the presentation: a data-driven
@@ -396,6 +305,9 @@ export function ContextMenu({
   }, [usesSheetActionList]);
 
   const menuId = useId();
+  // The trigger carries the document's input-modality tracking, so the
+  // first row a pointer open focuses shows no keyboard ring.
+  const modality = useInteractionModalityTracking();
   // Cursor point in the trigger's local coordinate space (offset from the
   // trigger's top-left, in-flow). Stored here and written to the cursor
   // anchor element so the menu is positioned relative to the trigger context
@@ -411,18 +323,26 @@ export function ContextMenu({
   // browser's compatibility mouse events for that same press are not presses
   // outside.
   const openingGestureRef = useRef<number | null>(null);
+  // When Shift+F10 or the context-menu key last went down in the trigger, on
+  // the event clock. The `contextmenu` event that follows is its echo.
+  const lastRequestKeyAtRef = useRef(Number.NEGATIVE_INFINITY);
 
   const [isOpen, setIsOpen] = useState(false);
-  // The sheet did not load. The next right-click or long press is the
-  // browser's own: its menu, or the iOS callout. The one after it asks for
-  // the sheet again.
+  // After a failed menu load, each right-click or long press is the browser's
+  // own: its menu, or the iOS callout. Each one asks for the menu again, until
+  // a load succeeds. Whether a later ask fetches the chunk again is the
+  // browser's. A failed menu load holds for
+  // every trigger on the page, whichever trigger's intent started it. After a
+  // failed sheet load, only the next press is the browser's.
+  const hasSurfaceLoadFailed = useContextMenuSurfaceFailed();
   const [isSheetUnavailable, setIsSheetUnavailable] = useState(false);
+  const isMenuUnavailable = hasSurfaceLoadFailed || isSheetUnavailable;
   // A long press the browser took. Its lift ends the hand-off.
   const isHandedPressHeldRef = useRef(false);
   // An open from the trigger moves focus into the menu once it shows: a frame
   // after the show, which for a first open comes as its layer attaches.
   const focusOnShowRef = useRef(false);
-  const focusFirstRef = useRef<() => void>(() => {});
+  const surfaceRef = useRef<ContextMenuSurfaceHandle>(null);
   const [submenuPath, setSubmenuPath] = useState<ContextMenuItemData[]>([]);
   // The row reads a node label's text as the level opens. That text names the
   // sheet.
@@ -430,7 +350,6 @@ export function ContextMenu({
     [],
   );
   const currentSubmenu = submenuPath.at(-1);
-  const currentItems = currentSubmenu?.items ?? items;
   const currentTitle = currentSubmenu?.label ?? label;
   const sheetLabel =
     typeof currentTitle === 'string'
@@ -469,7 +388,7 @@ export function ContextMenu({
       onOpenChange?.(true);
       if (focusOnShowRef.current) {
         focusOnShowRef.current = false;
-        requestAnimationFrame(() => focusFirstRef.current());
+        requestAnimationFrame(() => surfaceRef.current?.focusFirst());
       }
     }, [onOpenChange]),
     lightDismiss: false,
@@ -483,69 +402,45 @@ export function ContextMenu({
     }
   }, [layer, updateOpenState, usesBottomSheet]);
 
-  const handleBottomSheetSelect = useCallback(
-    (item: ContextMenuItemData, event: React.MouseEvent) => {
-      if (item.isDisabled) {
+  const showMenu = useCallback(() => {
+    if (usesBottomSheet) {
+      updateOpenState(true);
+    } else {
+      // A first open mounts the layer, and the show runs from the popover
+      // element's callback ref as it attaches, in the same commit, before
+      // the browser paints; a later one shows at once.
+      focusOnShowRef.current = true;
+      layer.show();
+    }
+  }, [layer, updateOpenState, usesBottomSheet]);
+  // The held open runs when the module arrives, with the presentation of
+  // that moment.
+  const showMenuRef = useCommittedRef(showMenu);
+
+  // Shows the menu now if its module is here. Otherwise it holds the request
+  // and shows the menu when the module arrives. A later request from any
+  // trigger replaces the held one. A failed load drops the request and hands
+  // the next right-click or long press to the browser.
+  const requestShow = useCallback(() => {
+    if (contextMenuSurface.loaded()) {
+      dropHeldContextMenuOpen();
+      showMenu();
+      return;
+    }
+    const request = {};
+    holdContextMenuOpen(request);
+    void loadContextMenuSurface().then(isLoaded => {
+      if (!takeHeldContextMenuOpen(request)) {
         return;
       }
-      item.onClick?.(event);
-      if (item.hasCloseOnSelect !== false) {
-        closeMenu();
+      if (!isLoaded) {
+        return;
       }
-    },
-    [closeMenu],
-  );
-
-  const setSheetHeadingRef = useCallback(
-    (node: HTMLHeadingElement | null) => {
-      if (node && isOpen && submenuPath.length > 0) {
-        node.focus({preventScroll: true});
+      if (triggerRef.current?.isConnected) {
+        showMenuRef.current();
       }
-    },
-    [isOpen, submenuPath.length],
-  );
-
-  const {
-    listRef,
-    handleKeyDown: listNavKeyDown,
-    focusFirst,
-    focusItem,
-    ownsEvent,
-    getItems: getMenuItems,
-  } = useInternalListFocus<HTMLDivElement>({
-    itemSelector: MENU_ROW_SELECTOR,
-    reachesDisabledItems: true,
-    boundarySelector: MENU_BOUNDARY_SELECTOR,
-    // Menus wrap from the last row to the first and back.
-    wrap: true,
-    hasPaging: true,
-    // A right-click or long-press focuses the first row without the keyboard
-    // ring; the context-menu key or Shift+F10 shows it.
-    focusFollowsLastInput: true,
-  });
-  focusFirstRef.current = focusFirst;
-
-  // Join the shared stack so an Escape press dismisses exactly one top-most
-  // surface. BottomSheet owns its own dismissal path.
-  useLayerDismissal({
-    isActive: isOpen && !usesBottomSheet,
-    onDismiss: closeMenu,
-    getContainer: () => listRef.current,
-  });
-
-  // Typeahead over the menu items, disabled ones included, matched on each
-  // row's LABEL alone.
-  // Reuses the hook's scoped item collection so an inline submenu flyout's
-  // items aren't swept in.
-  const typeahead = useTypeahead({
-    getItemLabels: () => getMenuItems().map(el => el.textContent),
-    onMatch: focusItem,
-    getCurrentIndex: () =>
-      getMenuItems().findIndex(
-        el =>
-          el === document.activeElement || el.contains(document.activeElement),
-      ),
-  });
+    });
+  }, [showMenu, showMenuRef]);
 
   // Dismiss on any click outside the menu. We use popover="manual" (not
   // "auto") because the native light-dismiss treats the mouseup from the
@@ -561,11 +456,11 @@ export function ContextMenu({
     // Inside a shadow root, even a closed or nested one, the document sees a
     // press on the menu as a press on an outer shadow host, so the menu's own
     // tree judges its presses first and the document skips those.
-    const tree = listRef.current?.getRootNode();
+    const tree = surfaceRef.current?.getMenu()?.getRootNode();
     const shadow = tree instanceof ShadowRoot ? tree : null;
     const judged = new WeakSet<Event>();
     const handleClickOutside = (e: Event) => {
-      const menu = listRef.current;
+      const menu = surfaceRef.current?.getMenu();
       if (judged.has(e)) {
         return;
       }
@@ -584,54 +479,26 @@ export function ContextMenu({
       document.removeEventListener('mousedown', handleClickOutside);
       shadow?.removeEventListener('mousedown', handleClickOutside);
     };
-  }, [isOpen, closeMenu, listRef, usesBottomSheet]);
+  }, [isOpen, closeMenu, usesBottomSheet]);
 
-  const listKeyDown = useCallback(
-    (e: React.KeyboardEvent) => {
-      // A submenu flyout renders inline inside this menu; its key events bubble
-      // up here. Let that level own them — only handle events from this level.
-      // Except Tab: each open flyout has closed itself as the key bubbled up,
-      // and the menu closes as Tab from one of its own rows would (APG).
-      if (!ownsEvent(e)) {
-        if (e.key === 'Tab') {
-          closeMenu();
-        }
-        return;
-      }
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        // A held key's auto-repeat never activates.
-        if (e.repeat) {
-          return;
-        }
-        const focused = document.activeElement as HTMLElement | null;
-        if (
-          focused &&
-          MENU_ITEM_ROLES.has(focused.getAttribute('role') ?? '')
-        ) {
-          // The synthesized click keeps the key's modifiers, so a modified
-          // Enter on a link row opens the way a modified click would.
-          activateMenuItem(focused, e);
-        }
-        return;
-      }
-      // APG menu pattern: Tab closes the menu. Menu items are tabIndex={-1}
-      // so Tab would otherwise leak focus into the page while the menu stayed
-      // open (menus-5). Do NOT preventDefault — closing restores focus to the
-      // previously focused element, and the browser's default Tab then
-      // continues from there to the next element.
-      if (e.key === 'Tab') {
-        closeMenu();
-        return;
-      }
-      if (typeahead.onKeyDown(e)) {
-        e.preventDefault();
-        return;
-      }
-      listNavKeyDown(e);
-    },
-    [listNavKeyDown, closeMenu, typeahead, ownsEvent],
-  );
+  // Asks for the menu after a failed load. Only a load that succeeds hands
+  // the next press back to the menu. The sheet asks for itself at its next
+  // open.
+  const retryMenu = useCallback(() => {
+    setIsSheetUnavailable(false);
+    if (!contextMenuSurface.loaded()) {
+      void loadContextMenuSurface();
+    }
+  }, []);
+
+  // The trigger's intent starts the menu's load, so a later open request
+  // usually finds it here. After a failed load, a later intent asks again;
+  // the shared loader keeps one load pending, so a press asks once.
+  const preloadSurface = () => {
+    if (!isDisabled && !contextMenuSurface.loaded()) {
+      void loadContextMenuSurface();
+    }
+  };
 
   // The box the cursor anchor's offsets are measured from: its containing
   // block. That is the trigger, unless a caller's triggerXstyle leaves the
@@ -665,17 +532,9 @@ export function ContextMenu({
         document.activeElement instanceof HTMLElement
           ? document.activeElement
           : focusEl;
-      if (usesBottomSheet) {
-        updateOpenState(true);
-      } else {
-        // A first open mounts the layer, and the show runs from the popover
-        // element's callback ref as it attaches, in the same commit, before
-        // the browser paints; a later one shows at once.
-        focusOnShowRef.current = true;
-        layer.show();
-      }
+      requestShow();
     },
-    [getAnchorBaseRect, layer, updateOpenState, usesBottomSheet],
+    [getAnchorBaseRect, requestShow],
   );
 
   // Touch long-press invocation (menus-8). iOS Safari never synthesizes a
@@ -696,10 +555,10 @@ export function ContextMenu({
     disabled: isDisabled || isAndroidPlatform(),
     // During the hand-off, the press is the browser's: the detector reports
     // it but claims nothing.
-    claimsPress: !isSheetUnavailable,
+    claimsPress: !isMenuUnavailable,
     onLongPress: useCallback(
       (point: {x: number; y: number}) => {
-        if (isSheetUnavailable) {
+        if (isMenuUnavailable) {
           isHandedPressHeldRef.current = true;
           return;
         }
@@ -713,7 +572,7 @@ export function ContextMenu({
           triggerRef.current,
         );
       },
-      [isSheetUnavailable, openAtLocalPoint, getAnchorBaseRect],
+      [isMenuUnavailable, openAtLocalPoint, getAnchorBaseRect],
     ),
   });
 
@@ -723,27 +582,29 @@ export function ContextMenu({
         return;
       }
       // The browser takes this press. A long press still pending on the same
-      // touch must not open the sheet beside the browser's menu.
-      if (isSheetUnavailable) {
-        setIsSheetUnavailable(false);
+      // touch must not open the menu beside the browser's menu.
+      if (isMenuUnavailable) {
         cancelLongPress();
+        retryMenu();
         return;
       }
       e.preventDefault();
       const rect = getAnchorBaseRect();
-      // A keyboard-initiated contextmenu (Shift+F10 / the Menu key) fires a
-      // `contextmenu` event whose coordinates are (0, 0) in several browsers.
-      // Detect that and anchor the menu to the trigger's bottom-left instead,
-      // so the menu is reachable without a pointer (menus-8).
+      // Shift+F10 and the Menu key send `contextmenu` after their keydown.
+      // Chromium places it at the focused element's centre; some engines
+      // use (0, 0). A keyboard open anchors at the trigger's bottom start
+      // corner, and a finger's or a pen's hold keeps its point.
       const isKeyboardInvoked =
-        e.clientX === 0 && e.clientY === 0 && e.detail === 0;
+        e.timeStamp - lastRequestKeyAtRef.current < MENU_ECHO_MS ||
+        (e.clientX === 0 && e.clientY === 0 && e.detail === 0);
       // Convert the viewport cursor point into the trigger's local space so
       // the anchor lives inside the (scrollable) trigger context.
       const trigger = triggerRef.current?.getBoundingClientRect();
       let localX = 0;
       let localY = rect?.height ?? 0;
       if (rect && isKeyboardInvoked && trigger) {
-        localX = trigger.left - rect.left;
+        const isRtl = isRtlElement(triggerRef.current);
+        localX = (isRtl ? trigger.right : trigger.left) - rect.left;
         localY = trigger.bottom - rect.top;
       } else if (rect && !isKeyboardInvoked) {
         localX = e.clientX - rect.left;
@@ -761,8 +622,9 @@ export function ContextMenu({
     },
     [
       isDisabled,
-      isSheetUnavailable,
+      isMenuUnavailable,
       cancelLongPress,
+      retryMenu,
       openAtLocalPoint,
       getAnchorBaseRect,
     ],
@@ -771,6 +633,15 @@ export function ContextMenu({
   // ContextMenu owns invocation and long-press cleanup. Consumer handlers are
   // notified too, but preventing their default does not cancel component-owned
   // behavior that the public API does not promise as cancelable.
+  const handleTriggerKeyDown = useCallback(
+    (event: React.KeyboardEvent<HTMLElement>) => {
+      if (isContextRequestKey(event)) {
+        lastRequestKeyAtRef.current = event.timeStamp;
+      }
+      onKeyDownProp?.(event);
+    },
+    [onKeyDownProp],
+  );
   const handleTriggerContextMenu = useCallback(
     (event: React.MouseEvent<HTMLElement>) => {
       handleContextMenu(event);
@@ -797,7 +668,7 @@ export function ContextMenu({
     // The detector reports a press stamped past its hold at the lift.
     if (isHandedPressHeldRef.current && event.touches.length === 0) {
       isHandedPressHeldRef.current = false;
-      setIsSheetUnavailable(false);
+      retryMenu();
     }
   };
   const handleTriggerTouchEnd = (event: React.TouchEvent<HTMLElement>) => {
@@ -810,150 +681,58 @@ export function ContextMenu({
     endHandedPress(event);
     onTouchCancelProp?.(event);
   };
+  const handleTriggerPointerEnter = (
+    event: React.PointerEvent<HTMLElement>,
+  ) => {
+    if (event.pointerType !== 'touch') {
+      preloadSurface();
+    }
+    onPointerEnterProp?.(event);
+  };
+  const handleTriggerPointerDown = (event: React.PointerEvent<HTMLElement>) => {
+    preloadSurface();
+    onPointerDownProp?.(event);
+  };
+  const handleTriggerFocus = (event: React.FocusEvent<HTMLElement>) => {
+    preloadSurface();
+    onFocusProp?.(event);
+  };
 
   const popoverXstyle = menuWidth
     ? styles.popoverCustomWidth(menuWidth)
     : styles.popover;
 
-  // The drill-in view stack for sub-menus on a phone; the bottom sheet has
-  // its own drill-in.
-  const {drillIn, isDrilled, wrapContent} = useMenuDrillIn(
-    isOpen && !usesBottomSheet,
-  );
-  const contextValue = useMemo<DropdownMenuContextValue>(
-    () => ({closeMenu, menuSize: size, drillIn, menuLabel: label}),
-    [closeMenu, size, drillIn, label],
-  );
-
-  const resolvedMenuContent = wrapContent(
-    itemsProp !== undefined ? renderDropdownItems(items) : menuContent,
-  );
-
-  const hasOverflow = useMenuOverflow(
-    listRef,
-    resolvedMenuContent,
-    isOpen && !usesBottomSheet,
-  );
-
-  // The press model: the row under a release acts, the highlight follows a
-  // held pointer, a mouse released outside dismisses and a finger leaves the
-  // menu open.
-  const menuPress = useMenuPress({
-    menuRef: listRef,
-    itemSelector: MENU_ITEM_SELECTOR,
-    onDismiss: closeMenu,
-    isEnabled: !usesBottomSheet,
-  });
-
-  const renderedMenu = (
-    <div
-      ref={listRef}
-      id={menuId}
-      // While a sub-menu's view shows in place of the rows, that view is the
-      // one menu, so this box stops being a menu around it.
-      role={isDrilled ? 'none' : 'menu'}
-      data-autofocus={usesBottomSheet ? '' : undefined}
-      tabIndex={usesBottomSheet ? 0 : -1}
-      aria-label={isDrilled ? undefined : label}
-      onKeyDown={listKeyDown}
-      onContextMenu={e => e.preventDefault()}
-      {...menuPress.menuProps}
-      {...mergeProps(
-        themeProps('context-menu'),
-        stylex.props(
-          usesBottomSheet
-            ? [
-                styles.sheetMenu,
-                menuBottomSheetStyles.content,
-                styles.sheetMenuInset,
-              ]
-            : [styles.menu, surfaceEdgeStyles.edgeKeepingFocus],
-          !usesBottomSheet &&
-            (hasOverflow ? styles.touchPanYPinchZoom : styles.touchPinchZoom),
-          xstyle,
-        ),
-        className,
-        style,
-      )}>
-      <DropdownMenuContext value={contextValue}>
-        <DropdownMenuRootOpenContext value={isOpen}>
-          {resolvedMenuContent}
-        </DropdownMenuRootOpenContext>
-      </DropdownMenuContext>
-    </div>
-  );
-
-  // The root view's heading stands alone; a sub-menu's sits in a row with its
-  // back button.
-  const sheetViewHeading = (
-    <Heading
-      ref={setSheetHeadingRef}
-      level={3}
-      tabIndex={-1}
-      xstyle={[
-        styles.sheetViewHeading,
-        submenuPath.length === 0 && [
-          styles.sheetRootHeading,
-          menuBottomSheetStyles.headingAlone,
-        ],
-      ]}>
-      {currentTitle}
-    </Heading>
-  );
-
-  const renderedBottomSheetContent =
-    itemsProp !== undefined ? (
-      <div
-        ref={listRef}
-        data-autofocus=""
-        tabIndex={0}
-        {...mergeProps(
-          themeProps('context-menu'),
-          stylex.props(
-            styles.sheetMenu,
-            menuBottomSheetStyles.content,
-            styles.sheetMenuInset,
-            xstyle,
-          ),
-          className,
-          style,
-        )}>
-        {submenuPath.length > 0 ? (
-          <div {...stylex.props(styles.sheetHeader)}>
-            <Button
-              label={backLabel}
-              variant="ghost"
-              size="sm"
-              icon={
-                <Icon
-                  icon="chevronLeft"
-                  size="sm"
-                  xstyle={menuDirectionMirror.mirror}
-                />
-              }
-              isIconOnly
-              onClick={() => {
-                setSubmenuPath(path => path.slice(0, -1));
-                setSubmenuTitles(titles => titles.slice(0, -1));
-              }}
-            />
-            {sheetViewHeading}
-          </div>
-        ) : (
-          sheetViewHeading
-        )}
-        <MenuBottomSheetActionList
-          items={currentItems}
-          onSelect={handleBottomSheetSelect}
-          onOpenSubmenu={(item, title) => {
-            setSubmenuPath(path => [...path, item]);
-            setSubmenuTitles(titles => [...titles, title]);
-          }}
-        />
-      </div>
-    ) : (
-      renderedMenu
-    );
+  const Surface = useSyncExternalStore(
+    contextMenuSurface.subscribe,
+    readSurface,
+    readNoSurface,
+  )?.ContextMenuSurface;
+  const surface = Surface ? (
+    <Surface
+      isOpen={isOpen}
+      isInBottomSheet={usesBottomSheet}
+      closeMenu={closeMenu}
+      menuId={menuId}
+      label={label}
+      backLabel={backLabel}
+      size={size}
+      items={itemsProp}
+      menuContent={menuContentProp}
+      submenuPath={submenuPath}
+      onOpenSubmenu={(item, title) => {
+        setSubmenuPath(path => [...path, item]);
+        setSubmenuTitles(titles => [...titles, title]);
+      }}
+      onCloseSubmenu={() => {
+        setSubmenuPath(path => path.slice(0, -1));
+        setSubmenuTitles(titles => titles.slice(0, -1));
+      }}
+      handle={surfaceRef}
+      xstyle={xstyle}
+      className={className}
+      style={style}
+    />
+  ) : null;
 
   // An inline trigger (`span`) lets prose own a context menu without
   // breaking its flow.
@@ -965,17 +744,21 @@ export function ContextMenu({
   return (
     <>
       <TriggerElement
-        ref={useMergedRefs(ref, triggerRef)}
+        ref={useMergedRefs(ref, triggerRef, modality.ref)}
         {...triggerProps}
         onContextMenu={handleTriggerContextMenu}
+        onKeyDown={handleTriggerKeyDown}
         onTouchStart={handleTriggerTouchStart}
         onTouchMove={handleTriggerTouchMove}
         onTouchEnd={handleTriggerTouchEnd}
         onTouchCancel={handleTriggerTouchCancel}
+        onPointerEnter={handleTriggerPointerEnter}
+        onPointerDown={handleTriggerPointerDown}
+        onFocus={handleTriggerFocus}
         data-testid={testId}
         {...stylex.props(
           styles.trigger,
-          !isSheetUnavailable && styles.noCallout,
+          !isMenuUnavailable && styles.noCallout,
           ...(triggerXstyle
             ? Array.isArray(triggerXstyle)
               ? triggerXstyle
@@ -1001,10 +784,10 @@ export function ContextMenu({
           onOpenChange={updateOpenState}
           onLoadFailure={() => setIsSheetUnavailable(true)}
           label={sheetLabel}>
-          {renderedBottomSheetContent}
+          {surface}
         </SheetForContent>
       ) : (
-        layer.render(<LayerDepthProvider>{renderedMenu}</LayerDepthProvider>, {
+        layer.render(surface, {
           placement: 'below',
           alignment: 'start',
           xstyle: [popoverXstyle, layerAnimations.below],

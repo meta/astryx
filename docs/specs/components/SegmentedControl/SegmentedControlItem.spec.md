@@ -30,6 +30,7 @@ verified_by:
     packages/core/src/SegmentedControl/__tests__/SegmentedControlTextSize.interaction.browser.spec.ts,
     packages/core/src/RadioList/__tests__/RadioGroup.a11y.test.tsx,
     packages/core/src/RadioList/__tests__/RadioGroup.a11y.chromium.spec.ts,
+    packages/core/src/RadioList/__tests__/RadioGroup.inventory.a11y.chromium.spec.ts,
     packages/core/src/__tests__/PressedState.a11y.chromium.spec.ts,
     apps/storybook/rtl-audit/targets.json,
   ]
@@ -43,7 +44,7 @@ architecture:
     architecture:public-component-api,
   ]
 contributing: []
-system_specs: [spec:AST-020, spec:AST-085, spec:AST-102]
+system_specs: [spec:AST-020, spec:AST-085, spec:AST-102, spec:AST-085/FR2]
 ---
 
 # SegmentedControlItem component contract

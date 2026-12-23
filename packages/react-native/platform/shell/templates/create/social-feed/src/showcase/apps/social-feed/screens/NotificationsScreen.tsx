@@ -9,7 +9,7 @@
  * profile). Visiting the tab clears its badge; rows stay highlighted until read. At a large text size the avatar sits on
  * its own line above the words, so the words keep the row's width and a name wraps between its words, never inside one.
  */
-import React, {useEffect, useMemo, useState} from 'react';
+import React, {useEffect, useLayoutEffect, useMemo, useState} from 'react';
 import {Platform, ScrollView, View} from 'react-native';
 import {
   AppHeader,
@@ -35,7 +35,16 @@ import {useSocialNav} from '../routes';
 import {useSocialStore} from '../store';
 import {STRINGS} from '../strings';
 import {shortAgo, useScreenStyles} from '../styles';
-import {useIsFocused, useScreenScrollProps} from '../../../../nav';
+import {
+  useIsFocused,
+  useNavigation,
+  useScreenScrollProps,
+} from '../../../../nav';
+import {
+  largeTextTitleDisplayMode,
+  titleDisplayOptions,
+  useLargeTextTitleDisplayMode,
+} from '../../../shared/largeTextTitle';
 import {FULL_WIDTH_ROW} from '../../../shared/rows';
 
 type BadgeVariant = 'neutral' | 'info' | 'success' | 'warning' | 'error';
@@ -78,6 +87,14 @@ export function notificationText(item: Notification): string {
 export type NotificationFilter = 'all' | 'unread';
 
 /**
+ * How the title shows (pure; exported for tests): the large title, except on iOS at accessibility text sizes. There the
+ * system bar's large title is one line in UIKit's own large face, which cut "Notifications" to "Notifica…" at AX5; the
+ * inline title in the bar shows the word whole. Android's drawn large title showed it whole at font 2.0
+ * and stays large. The shared rule (`shared/largeTextTitle`), as Marketplace's.
+ */
+export const notificationsTitleDisplayMode = largeTextTitleDisplayMode;
+
+/**
  * The More menu in the screen's header on both platforms: the screen's AppHeader declares the bar, so under the iOS
  * system bar the menu is the platform's own bar button and menu (its glyph drawn by UIKit at every text size, the large
  * content viewer at accessibility sizes), and under the drawn header the library's bar button. Not a custom view in the
@@ -86,11 +103,18 @@ export type NotificationFilter = 'all' | 'unread';
 function NotificationsHeader(): React.JSX.Element {
   const {dispatch} = useSocialStore();
   const notify = useNotify();
+  const navigation = useNavigation();
+  const titleMode = useLargeTextTitleDisplayMode();
+  // The system bar takes its large title from the stack's options (the screen's AppHeader gives it the title, items and
+  // menu, not the title's display), so the mode goes there too.
+  useLayoutEffect(() => {
+    navigation.setOptions(titleDisplayOptions(titleMode));
+  }, [navigation, titleMode]);
   return (
     <AppHeader
       id="social-notifications-header"
       title={STRINGS.notificationsTitle}
-      titleDisplayMode="large"
+      titleDisplayMode={titleMode}
       endContent={
         <DropdownMenu
           id="social-notifications-more"

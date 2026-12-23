@@ -519,7 +519,7 @@
     },
     "DropdownMenu.button": {
       "type": "DropdownMenuButtonProps",
-      "digest": "1e4bcece",
+      "digest": "336c076b",
       "verdict": "fits",
       "reason": "The words name only values the React Native union takes; values it adds over the web's are named by its own words or the Native values line."
     },
@@ -1329,7 +1329,7 @@
     },
     "Theme.theme": {
       "type": "ThemeDefinition",
-      "digest": "21e1c682",
+      "digest": "720eebd3",
       "verdict": "rewritten",
       "reason": "The motion tempo and character sentence is removed: this package's MotionTokens has neither."
     },
@@ -1479,7 +1479,7 @@
     },
     "TreeList.items": {
       "type": "ReadonlyArray<TreeListItemData>",
-      "digest": "ffe2ced5",
+      "digest": "32447ea3",
       "verdict": "fits",
       "reason": "The words describe content the React Native type takes; no web-only form is offered."
     },

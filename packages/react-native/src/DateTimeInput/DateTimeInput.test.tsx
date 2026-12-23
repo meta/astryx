@@ -21,6 +21,7 @@ import {
   findAllByRole,
   findByTestID,
   isHost,
+  pointWithMouse,
   press,
   queryByTestID,
 } from '../../test/tree';
@@ -51,6 +52,14 @@ const field = (root: ReactTestInstance, label: string) => {
   }
   return hit[0] as ReactTestInstance;
 };
+
+// The typed date field (a mouse or trackpad seen on the field); touch draws a press target that opens the calendar
+// (src/DateInput/fieldOpensPicker.test.tsx).
+function renderTyped(node: React.ReactElement): renderer.ReactTestRenderer {
+  const tree = renderWithTheme(node);
+  pointWithMouse(tree.root);
+  return tree;
+}
 
 beforeEach(() => {
   jest.clearAllTimers();
@@ -90,7 +99,7 @@ describe('DateTimeInput', () => {
 
   it('shows both parts; editing either reports the whole ISO datetime', () => {
     const onChange = jest.fn();
-    const tree = renderWithTheme(
+    const tree = renderTyped(
       <DateTimeInput
         id="dt"
         label="Start"
@@ -108,7 +117,7 @@ describe('DateTimeInput', () => {
 
   it('a lone part waits: onChange fires once both are set; clearing a part reports an empty value', () => {
     const onChange = jest.fn();
-    const tree = renderWithTheme(
+    const tree = renderTyped(
       <DateTimeInput id="dt" label="Start" value="" onChange={onChange} />,
     );
     type(findByTestID(tree.root, 'dt'), '3/25/2026');
@@ -117,7 +126,7 @@ describe('DateTimeInput', () => {
     type(field(tree.root, 'Start time'), '18:00');
     expect(onChange).toHaveBeenLastCalledWith('2026-03-25T18:00');
     const set = jest.fn();
-    const full = renderWithTheme(
+    const full = renderTyped(
       <DateTimeInput
         id="dt"
         label="Start"
@@ -131,7 +140,7 @@ describe('DateTimeInput', () => {
 
   it('min/max bound the date, and the time on min’s day; a whole value is kept inside them', () => {
     const onChange = jest.fn();
-    const tree = renderWithTheme(
+    const tree = renderTyped(
       <DateTimeInput
         id="dt"
         label="Deadline"
@@ -145,7 +154,7 @@ describe('DateTimeInput', () => {
     expect(onChange).not.toHaveBeenCalled();
     type(findByTestID(tree.root, 'dt'), '3/16/2026');
     expect(onChange).toHaveBeenLastCalledWith('2026-03-16T09:00');
-    const onMinDay = renderWithTheme(
+    const onMinDay = renderTyped(
       <DateTimeInput
         id="dt"
         label="Deadline"
@@ -160,7 +169,7 @@ describe('DateTimeInput', () => {
   });
 
   it('accessibility: the date carries the label, the time "<label> time" (or timeLabel); both adjustable; required/error on both', () => {
-    const tree = renderWithTheme(
+    const tree = renderTyped(
       <DateTimeInput
         id="dt"
         label="Start"
@@ -178,7 +187,7 @@ describe('DateTimeInput', () => {
       role: 'adjustable',
       label: 'Start time, required, In the past, invalid',
     });
-    const custom = renderWithTheme(
+    const custom = renderTyped(
       <DateTimeInput
         label="Pickup"
         timeLabel="Pickup hour"
@@ -193,7 +202,7 @@ describe('DateTimeInput', () => {
 
   it('time steps by timeIncrement; hourFormat sets the hour cycle', () => {
     const onChange = jest.fn();
-    const tree = renderWithTheme(
+    const tree = renderTyped(
       <DateTimeInput
         label="Start"
         value="2026-03-21T14:30"
@@ -213,7 +222,7 @@ describe('DateTimeInput', () => {
   });
 
   it('the segments sit in a row from 400 dp and stack below it', () => {
-    const tree = renderWithTheme(
+    const tree = renderTyped(
       <DateTimeInput
         id="dt"
         label="Start"
@@ -244,7 +253,7 @@ describe('DateTimeInput', () => {
 
   it('hasClear: one clear button clears the whole value', () => {
     const onChange = jest.fn();
-    const tree = renderWithTheme(
+    const tree = renderTyped(
       <DateTimeInput
         label="Start"
         value="2026-03-21T14:30"
@@ -261,7 +270,7 @@ describe('DateTimeInput', () => {
   });
 
   it('disabled and loading block both segments; ref is the InputHandle of the date field', () => {
-    const tree = renderWithTheme(
+    const tree = renderTyped(
       <DateTimeInput
         id="dt"
         label="Start"
@@ -277,7 +286,7 @@ describe('DateTimeInput', () => {
       state: {disabled: true},
       hint: 'Locked',
     });
-    const loading = renderWithTheme(
+    const loading = renderTyped(
       <DateTimeInput
         id="dt"
         label="Start"
@@ -288,7 +297,7 @@ describe('DateTimeInput', () => {
     );
     expectAccessible(findByTestID(loading.root, 'dt'), {state: {busy: true}});
     const ref = React.createRef<InputHandle>();
-    renderWithTheme(
+    renderTyped(
       <DateTimeInput ref={ref} label="x" value="" onChange={() => undefined} />,
     );
     expect(Object.keys(ref.current!).sort()).toEqual([
@@ -301,7 +310,7 @@ describe('DateTimeInput', () => {
   it('base props: id → testID + nativeID on the date field; isHidden hides the field', () => {
     expect(
       findByTestID(
-        renderWithTheme(
+        renderTyped(
           <DateTimeInput
             id="dt"
             label="x"
@@ -313,7 +322,7 @@ describe('DateTimeInput', () => {
       ).props.nativeID,
     ).toBe('dt');
     const hidden = findByTestID(
-      renderWithTheme(
+      renderTyped(
         <DateTimeInput
           id="dt"
           label="x"
@@ -329,7 +338,7 @@ describe('DateTimeInput', () => {
   });
 
   it('a status message is announced once when it appears', () => {
-    const tree = renderWithTheme(
+    const tree = renderTyped(
       <DateTimeInput label="Start" value="" onChange={() => undefined} />,
     );
     act(() =>

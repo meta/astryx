@@ -757,6 +757,8 @@ describe('audited package and story routing', () => {
     expect(richTextComponents).toEqual([
       'RichTextEditor',
       'RichTextEditorAutoLinkPlugin',
+      'RichTextEditorLinkPopoverPlugin',
+      'RichTextEditorTablePlugin',
       'RichTextEditorToolbar',
       'RichTextView',
     ]);
@@ -1003,6 +1005,14 @@ describe('audited package and story routing', () => {
           title: 'RichText/RichTextEditor',
         },
         {
+          id: 'richtext-richtexteditor--with-link-popover-plugin',
+          title: 'RichText/RichTextEditor',
+        },
+        {
+          id: 'richtext-richtexteditor--with-table',
+          title: 'RichText/RichTextEditor',
+        },
+        {
           id: 'richtext-richtexteditor--markdown-serializers',
           title: 'RichText/RichTextEditor',
         },
@@ -1016,6 +1026,8 @@ describe('audited package and story routing', () => {
       'richtext-richtexteditor--default',
       'richtext-richtexteditor--with-toolbar',
       'richtext-richtexteditor--with-auto-link',
+      'richtext-richtexteditor--with-link-popover-plugin',
+      'richtext-richtexteditor--with-table',
       'richtext-richtexteditor--markdown-serializers',
     ]);
   });
@@ -1052,7 +1064,7 @@ describe('audited package and story routing', () => {
     });
   });
 
-  it('classifies Rich Text and Vega owners without gaps or package aliases', () => {
+  it('classifies Rich Text and Vega owners without package aliases, with the table and link popover plugins still gaps', () => {
     const components = [
       ...richTextComponents.map(component => `richtext/${component}`),
       ...vegaComponents.map(component => `vega/${component}`),
@@ -1081,11 +1093,16 @@ describe('audited package and story routing', () => {
       })),
     });
 
+    // The table plugin and the link popover plugin have route-only stories
+    // and no curated measurement or verified N/A yet. The table plugin owns
+    // arrow-key movement between cells and its table's scroll region; the
+    // link popover plugin owns an anchored layer whose start edge follows the
+    // text direction. Each stays a gap until it is measured in RTL.
     expect(coverage).toMatchObject({
-      total: 5,
+      total: 7,
       measured: 2,
       verifiedNa: 3,
-      gaps: 0,
+      gaps: 2,
       staleVerifiedNa: 0,
     });
     expect(coverage.results.map(result => result.component)).toEqual(

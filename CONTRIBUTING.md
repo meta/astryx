@@ -977,25 +977,17 @@ Storybook story for anything you added or altered.
 - **Heavy browser suites are shared per author.** They run for an author's
   fifteen oldest open pull requests, up to a hundred such runs a day. A pull
   request past either limit shows `test (held by the heavy-suite cap)` with the
-  reason, and runs at a review-pass run once it is within them, or in full at
-  its pre-merge re-run.
-  Engineering owners listed in `.github/ENGOWNERS` are not limited.
-- **The heavy suites run once review passes, and before merge.** A pull
-  request's run into `main`, from any author, in its first attempt (a push, or
-  the pull request opened, reopened or marked ready) runs lint and, in the CI
-  workflow, only typecheck (path-filtered workflows run as usual); `test`,
-  `build` and `docsite-test` wait, reported as `<name> (waiting for review)`
-  with "Heavy CI deferred", and merging stays blocked. A spec-only or
-  Lab-only change is never deferred, nor a pull request labelled
-  `release-critical` when someone with write access applied the label last.
-  Once the review app (for an author with write access; in React Native lab,
-  only for an engineering owner or a fork a maintainer admitted with `ci:run`)
-  or an engineering owner approves that exact head and the spec gate passes,
-  the `CI review pass` workflow runs that head's run again in full. The
-  `review-required` check can show success earlier, at an engineering owner's
-  own push; that does not start the full run. merge-guard's pre-merge re-run
-  also runs everything. **Re-run all jobs** on the latest run runs everything at
-  that head at once.
+  reason, and runs at a push once it is within them, at an engineering or
+  design owner's approval of its head within six hours of the run (not for a
+  draft), or in full at its pre-merge re-run.
+  Engineering owners listed in `.github/ENGOWNERS` are not limited, and
+  neither is a head an engineering or design owner approved.
+- **CI runs on every push; review is its own gate.** A pull request into
+  `main` that may run CI (not a draft; a fork once it has `ci:run`) runs every
+  suite its change reaches on each push, and when it is opened, reopened or
+  marked ready, whatever its reviews say. `test`, `build` and `docsite-test` report under their own names. The
+  `review-required` check alone says whether the head has the reviews it
+  needs to merge.
 
 ## Code Style
 

@@ -20,6 +20,7 @@ import {ThemeSourceContext} from '../theme/useTheme';
 import {createSharedContext} from '../utils/sharedContext';
 import {warnOnce} from '../utils/devWarning';
 import {createModuleLoader} from '../utils/moduleLoader';
+import {lazyLoadWhenIdle} from '../utils/lazySurface';
 import {
   clearPlainToasts,
   hidePlainToast,
@@ -122,21 +123,9 @@ function preloadViewportWhenIdle(): void {
   if (typeof window === 'undefined') {
     return;
   }
-  const preload = () => {
+  lazyLoadWhenIdle(() => {
     viewportModule.load().catch(() => {});
-  };
-  const whenIdle = () => {
-    if (typeof window.requestIdleCallback === 'function') {
-      window.requestIdleCallback(preload, {timeout: 5000});
-    } else {
-      window.setTimeout(preload, 1);
-    }
-  };
-  if (document.readyState === 'complete') {
-    whenIdle();
-  } else {
-    window.addEventListener('load', whenIdle, {once: true});
-  }
+  });
 }
 preloadViewportWhenIdle();
 
@@ -252,10 +241,9 @@ function syncRootThemeAttrs(container: HTMLElement): void {
         }
       }
     }
-    // Pages whose built theme CSS pins color-scheme unconditionally (#3658)
-    // would otherwise resolve light-dark() tokens by OS preference while the
-    // mirrored mode above follows the app theme; the inline style wins over
-    // that CSS.
+    // Pages whose built theme CSS pins color-scheme unconditionally would
+    // otherwise resolve light-dark() tokens by OS preference while the mirrored
+    // mode above follows the app theme; the inline style wins over that CSS.
     if (mirroredMode === 'light' || mirroredMode === 'dark') {
       container.style.colorScheme = mirroredMode;
     } else {

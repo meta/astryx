@@ -12,6 +12,7 @@ import {View} from 'react-native';
 import type {BaseTargetProps} from '../../internal/base';
 import {isIOS} from '../../platform/constants';
 import {Text} from '../../Text/Text';
+import {screenReaderElementProps} from '../../internal/screenReaderElement';
 
 interface GroupedMetricsLike {
   textInset: number;
@@ -38,7 +39,7 @@ export function GroupedHeaderView({
   return (
     <View
       {...target}
-      accessible={words || undefined}
+      {...(words ? screenReaderElementProps() : null)}
       accessibilityRole={words ? 'header' : undefined}
       style={[
         {paddingHorizontal: metrics.textInset, marginBottom: metrics.headerGap},

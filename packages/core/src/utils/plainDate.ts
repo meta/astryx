@@ -152,6 +152,23 @@ export function plainDateDiffDays(a: PlainDate, b: PlainDate): number {
 }
 
 /**
+ * Whole calendar months from `a` to `b`: the most months that can be added to
+ * the earlier date, its day clamped to the month's last day, without passing
+ * the later one (Temporal.PlainDate's `until` in months). Jan 31 to Feb 28 is
+ * one month; Jun 25 to Dec 22 is five. Positive when `b` is after `a`,
+ * negative when before.
+ */
+export function plainDateDiffMonths(a: PlainDate, b: PlainDate): number {
+  const sign = plainDateIsBefore(b, a) ? -1 : 1;
+  const [from, to] = sign < 0 ? [b, a] : [a, b];
+  let months = (to.year - from.year) * 12 + (to.month - from.month);
+  if (months > 0 && plainDateIsAfter(plainDateAddMonths(from, months), to)) {
+    months -= 1;
+  }
+  return months === 0 ? 0 : sign * months;
+}
+
+/**
  * The wall-clock fields an instant reads as in a given zone.
  *
  * A fixed `'en-US'` locale with `hourCycle: 'h23'` keeps the parts numeric and
@@ -260,9 +277,9 @@ export function plainDateToInstant(
   // this wall time skipped or repeated.
   const offsetBefore = getTimezoneOffsetMS(timezoneID, wallTime - DAY_MS);
   const offsetAfter = getTimezoneOffsetMS(timezoneID, wallTime + DAY_MS);
-  // Temporal's "compatible" disambiguation (AST-067): a wall time that happens
-  // twice resolves to its earlier occurrence, and one that never happens is
-  // read in the offset before the transition, which moves it forward by the
+  // This follows Temporal's "compatible" disambiguation. A wall time that
+  // happens twice resolves to its earlier occurrence. A wall time that never
+  // happens uses the offset before the transition, so it moves forward by the
   // length of the gap.
   const candidates = [offsetBefore, offsetAfter]
     .map(offset => wallTime - offset)

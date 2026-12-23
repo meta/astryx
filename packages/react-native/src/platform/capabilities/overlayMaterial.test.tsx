@@ -36,7 +36,10 @@ import {STACK_AT_TEXT_SCALE} from '../useSystemSettings';
 import {Selector} from '../../Selector/Selector';
 import {FloatingSurface} from '../../Popover/internal/anchored';
 
-jest.mock('../../internal/nativeDriver', () => ({USE_NATIVE_DRIVER: false}));
+jest.mock('../../internal/nativeDriver', () => ({
+  ...jest.requireActual('../../internal/nativeDriver'),
+  USE_NATIVE_DRIVER: false,
+}));
 
 const mounted: ReactTestRenderer[] = [];
 let recording: RecordingPlatform;

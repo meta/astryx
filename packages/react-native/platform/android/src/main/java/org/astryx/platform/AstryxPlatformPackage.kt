@@ -85,6 +85,8 @@ public class AstryxPlatformPackage : BaseReactPackage() {
           ModuleSpec.viewManagerSpec { org.astryx.platform.keyboard.AstryxKeyboardDockManager() },
           // A dialog window's status bar (a drawn full-screen modal route's own style; appearance/AstryxWindowStatusBars.kt).
           ModuleSpec.viewManagerSpec { org.astryx.platform.appearance.AstryxWindowStatusBarManager() },
+          // An inert container (focus/AstryxInertView.kt): its subtree takes no keyboard focus while inert (an unselected drawn tab).
+          ModuleSpec.viewManagerSpec { org.astryx.platform.focus.AstryxInertViewManager() },
       ) +
           // A capability's view managers, through its public createViewManagers (getViewManagers is protected).
           capabilities.flatMap { capability -> capability.createViewManagers(reactContext).map { manager -> ModuleSpec.viewManagerSpec { manager } } }

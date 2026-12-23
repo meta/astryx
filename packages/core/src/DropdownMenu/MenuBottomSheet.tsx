@@ -22,9 +22,9 @@ interface MenuBottomSheetProps {
 }
 
 /**
- * The sheet renders nothing at rest (architecture:component-style-authoring
- * INV7): it mounts as it opens, and after it closes it stays only until its
- * dialog has closed, so the exit plays out and focus returns to the trigger.
+ * The sheet renders nothing at rest: it mounts as it opens, and after it
+ * closes it stays only until its dialog has closed, so the exit plays out and
+ * focus returns to the trigger.
  * The sheet has no content padding: callers inset their content with
  * menuBottomSheetStyles.content, so no wrapper sits between the sheet and it.
  */

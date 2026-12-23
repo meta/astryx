@@ -137,8 +137,8 @@ describe('where runs wait', () => {
       expect(room.outputs[key]).toBe(`\${{ steps.room.outputs.${key} }}`);
     // Every job but the Storybook build reaches admission, directly or through
     // the jobs it needs, never only through the build.
-    // heavy-ci, the agent-push deferral decision (spec:AST-030 FR20), is one
-    // slim job beside admission that the build needs. superseded-runs, one
+    // heavy-ci, which reads the scope and the heavy-suite caps (spec:AST-030
+    // FR16), is one slim job beside admission that the build needs. superseded-runs, one
     // slim job, starts with the run so that a waiting run still cancels its
     // older heads' runs (superseded-runs.test.mjs); `peak` counts it (below).
     const BESIDE = 'build-storybook';
@@ -405,13 +405,13 @@ describe('where runs wait', () => {
     ]);
   });
 
-  it('leaves every required context reporting on drafts, forks, deferred pushes and spec-only pull requests', () => {
+  it('leaves every required context reporting on drafts, forks and spec-only pull requests', () => {
     // build, test and docsite-test, and the build-storybook and typecheck
     // results build reads, each state a status rule and never read admission's
     // result, so admission can change none of their verdicts short of a
     // cancelled run. Admission itself returns at once for a draft or an
     // unlabelled fork (below), and admits every other pull request, a
-    // deferred push or a spec-only change included, like any run.
+    // spec-only change included, like any run.
     for (const id of [
       'build',
       'test',
@@ -549,8 +549,8 @@ describe('peaks', () => {
     const closure = new Set();
     const visit = name => {
       for (const need of needsOf(ci.jobs[name])) {
-        // heavy-ci decides an agent push's deferral and skips for a
-        // release-check (spec:AST-030 FR20).
+        // heavy-ci applies the heavy-suite caps and skips for a
+        // release-check (spec:AST-030 FR16).
         if (
           ['maintenance-request', 'room', 'admission', 'heavy-ci'].includes(
             need,
@@ -672,16 +672,21 @@ describe('peaks', () => {
       '${{ needs.room.outputs.wide }}',
     );
     expect(ci.jobs.room.outputs.wide).toBe('${{ steps.room.outputs.wide }}');
-    // The jobs that need only the waits (and heavy-ci, the deferral decision
-    // that runs only for an agent push; spec:AST-030 FR20) start together the
+    // The jobs that need only the waits (and heavy-ci, which applies the
+    // heavy-suite caps; spec:AST-030 FR16) start together the
     // moment admission ends; the Storybook build may still be running then.
+    // test-ui's legs also need ui-test-list, one short job that starts with
+    // them: they count from the start too, beside it.
     const waits = ['room', 'admission', 'heavy-ci'];
+    const feeders = ['ui-test-list'];
     const first = Object.keys(ci.jobs).filter(
       name =>
         !waits.includes(name) &&
         name !== 'ci-full' &&
         !(name in widths) &&
-        needsOf(ci.jobs[name]).every(need => waits.includes(need)),
+        needsOf(ci.jobs[name]).every(
+          need => waits.includes(need) || feeders.includes(need),
+        ),
     );
     const onPullRequest = first.filter(name => {
       const condition = String(ci.jobs[name].if ?? '');
@@ -690,8 +695,18 @@ describe('peaks', () => {
       );
     });
     // The superseded-runs sweep needs no job: it starts before the waits and
-    // counts here with the first jobs.
+    // counts here with the first jobs. So do the repository checks, the UI
+    // test list and every test-ui leg.
     expect(onPullRequest).toContain('superseded-runs');
+    expect(onPullRequest).toContain('repo-checks');
+    for (const feeder of feeders) {
+      expect(onPullRequest).toContain(feeder);
+      expect(needsOf(ci.jobs[feeder]).every(need => waits.includes(need))).toBe(
+        true,
+      );
+    }
+    expect(onPullRequest).toContain('test-ui');
+    expect(legs(ci.jobs['test-ui'], 'pull_request')).toBe(4);
     const others = onPullRequest
       .map(name => legs(ci.jobs[name], 'pull_request'))
       .reduce((sum, count) => sum + count, 0);
@@ -707,7 +722,9 @@ describe('peaks', () => {
     const peak = Number(
       /\|\| (\d+) \}\}$/.exec(stepOf(ci.jobs.admission).with.peak)[1],
     );
-    expect(peak).toBeGreaterThanOrEqual(startedAt('tight'));
+    // The peak is the full count at tight width: a job or a leg that leaves
+    // the count, or joins it, changes it.
+    expect(peak).toBe(startedAt('tight'));
     // At full width admission reserves `peak + widen`: exactly the legs the
     // matrices add, never fewer.
     expect(startedAt('full') - startedAt('tight')).toBe(widen);
@@ -1066,35 +1083,35 @@ describe('ci admission', () => {
     return {...logs, looks, calls, lookTimes, outputs};
   }
 
-  it('holds CI to 120 concurrent jobs', async () => {
-    expect(CEILING).toBe(120);
-    expect(preloaded.count.CI_CEILING).toBe(120);
-    // Small workflows at their floor (18) and 82 live jobs: 100 other jobs.
+  it('holds CI to 140 concurrent jobs', async () => {
+    expect(CEILING).toBe(140);
+    expect(preloaded.count.CI_CEILING).toBe(140);
+    // Small workflows at their floor (18) and 102 live jobs: 120 other jobs.
     // A run of 20 fits exactly at the ceiling.
     const fits = await admit({
-      active: [admittedRun(10, 82)],
+      active: [admittedRun(10, 102)],
       peak: 20,
       ceiling: CEILING,
     });
     expect(fits.looks).toBe(1);
-    expect(fits.info.at(-2)).toContain('about 100 other jobs + 20 <= 120');
-    // One more job leaves no room: 101 + 20 = 121 waits.
+    expect(fits.info.at(-2)).toContain('about 120 other jobs + 20 <= 140');
+    // One more job leaves no room: 121 + 20 = 141 waits.
     const over = await admit({
-      active: [admittedRun(10, 83)],
+      active: [admittedRun(10, 103)],
       peak: 20,
       ceiling: CEILING,
       maxWait: 12,
       maxLooks: 2,
     });
     expect(over.looks).toBeGreaterThan(1);
-    expect(over.info).toContain('Waiting for room: about 101 other jobs + 20.');
+    expect(over.info).toContain('Waiting for room: about 121 other jobs + 20.');
   });
 
   it('agrees with a capacity tool on a full queue: the same count, and no room for either', async () => {
-    // Six pull-request runs at 15 live jobs, one waiting, and small
-    // workflows: 90 + 1 + 18 = 109 other jobs, no room for a run of 16 under
+    // Eight pull-request runs at 15 live jobs, one waiting, and small
+    // workflows: 120 + 1 + 18 = 139 other jobs, no room for a run of 16 under
     // the shipped ceiling, which both readings use.
-    const active = [...prs(6, 15), waitingRun(40), ...slims(3)];
+    const active = [...prs(8, 15), waitingRun(40), ...slims(3)];
     // The tool's reading: the shared count as a command, through a stub `gh`
     // that answers from the same runs.
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ci-agree-'));
@@ -2404,9 +2421,9 @@ describe('ci admission', () => {
           });
         return run;
       };
-      // 18 small + 21 + 51 = 90 fits; at 21 + 9, 99 does not.
+      // 18 small + 23 + 49 = 90 fits; at 23 + 9, 99 does not.
       const fitsBeside = async (marker, widen) =>
-        (await admit({active: [justAdmitted(marker, widen)], peak: 51}))
+        (await admit({active: [justAdmitted(marker, widen)], peak: 49}))
           .looks === 1;
       expect(await fitsBeside('skipped')).toBe(true);
       expect(await fitsBeside('success')).toBe(false);

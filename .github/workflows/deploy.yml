@@ -36,6 +36,35 @@ concurrency:
   group: "${{ github.event_name == 'push' && 'main-validation' || (inputs.sha != '' && github.triggering_actor != 'github-actions[bot]' && format('main-validation-sha-{0}', github.run_id)) || 'main-unit-tests' }}"
   cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' && inputs.recheck && github.triggering_actor == 'github-actions[bot]' }}
 
+env:
+  # Clears the folder a timed-out first checkout try left: a step runs it
+  # with bash -c "$CLEAR_FIRST_TRY" - <folder>. It first stops each git that
+  # try left running in that folder (from /proc, or pgrep and lsof where there
+  # is no /proc) and waits up to 2 s for them; an empty name clears nothing.
+  # Where pgrep lists its caller's own shell (Linux procps pgrep, which the
+  # test uses for this branch), the script skips its own process id; macOS
+  # pgrep already leaves out its ancestors.
+  CLEAR_FIRST_TRY: |
+    dir="$GITHUB_WORKSPACE/${1:?names no folder to clear}"; dir="${dir%/.}"
+    pids=
+    if [ -r /proc/self/cwd ]; then
+      for p in /proc/[0-9]*; do
+        case "$(cat "$p/comm" 2>/dev/null)" in git | git-remote-http*) ;; *) continue ;; esac
+        case "$(readlink "$p/cwd" 2>/dev/null)" in "$dir" | "$dir"/*) pids="$pids ${p#/proc/}" ;; esac
+      done
+    else
+      for p in $(pgrep -x git; pgrep -f git-remote-http); do
+        [ "$p" = "$$" ] && continue
+        case "$(lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')" in "$dir" | "$dir"/*) pids="$pids $p" ;; esac
+      done
+    fi
+    for p in $pids; do kill "$p" 2>/dev/null; done
+    for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+      alive=; for p in $pids; do kill -0 "$p" 2>/dev/null && alive=1; done
+      [ -z "$alive" ] && break; sleep 0.1
+    done
+    find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+
 jobs:
   # The one commit every lane and leg of this run tests. A push validates the
   # pushed commit; a dispatch, its `sha` input when given (it must be in main's
@@ -192,6 +221,10 @@ jobs:
         with:
           ref: ${{ needs.main-commit.outputs.sha }}
 
+      - name: Clear the first try's folder
+        if: steps.checkout.outcome == 'failure'
+        run: bash -c "$CLEAR_FIRST_TRY" - . || true
+
       - name: Check out the commit under test (second try)
         id: checkout-again
         if: steps.checkout.outcome != 'success'
@@ -254,6 +287,10 @@ jobs:
         with:
           ref: ${{ needs.main-commit.outputs.sha }}
 
+      - name: Clear the first try's folder
+        if: steps.checkout.outcome == 'failure'
+        run: bash -c "$CLEAR_FIRST_TRY" - . || true
+
       - name: Check out the commit under test (second try)
         id: checkout-again
         if: steps.checkout.outcome != 'success'
@@ -308,6 +345,10 @@ jobs:
         with:
           ref: ${{ needs.main-commit.outputs.sha }}
           fetch-depth: 2
+
+      - name: Clear the first try's folder
+        if: steps.checkout.outcome == 'failure'
+        run: bash -c "$CLEAR_FIRST_TRY" - . || true
 
       - name: Check out the commit under test (second try)
         id: checkout-again
@@ -378,6 +419,10 @@ jobs:
         continue-on-error: true
         with:
           ref: ${{ needs.main-commit.outputs.sha }}
+
+      - name: Clear the first try's folder
+        if: steps.checkout.outcome == 'failure'
+        run: bash -c "$CLEAR_FIRST_TRY" - . || true
 
       - name: Check out the commit under test (second try)
         id: checkout-again

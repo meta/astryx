@@ -216,7 +216,7 @@ export const examples = defineExamples<TabBarProps>({
     },
     {
       kind: 'platform',
-      text: 'Android: Material 3’s navigation bar, drawn; minimize hides the bar on scroll (both minimize values).',
+      text: 'Android: Material 3’s navigation bar, drawn; minimize hides the bar on scroll (both minimize values), and while it is wholly away it leaves keyboard focus and the accessibility tree. In a tab navigator the bar also hides while an on-screen keyboard is docked (it leaves touch, the accessibility tree and keyboard focus, and the screens’ bottom inset drops it) and comes back as the keyboard hides, as the keyboard covers the bar on iOS; a hardware keyboard with no on-screen keyboard keeps it.',
     },
   ],
   nativeAdditions: ['minimize on scroll', 'bottom accessory'],
