@@ -511,6 +511,11 @@ for (const theme of SHIPPED_THEMES) {
         // Next hovered, as a phone does.
         await tapOn(dialog.getByRole('button', {name: 'Next'}));
         await expect(dialog.getByText('2 / 4')).toBeVisible();
+        // The viewport, and whatever moved inside it to show the second
+        // photo, rests.
+        await waitForRest(
+          dialog.locator('[data-lightbox-media] > :first-child'),
+        );
       }
       const img = dialog.locator('[data-current] img');
       await expect
@@ -527,7 +532,9 @@ for (const theme of SHIPPED_THEMES) {
           async l => l.boundingBox(),
         ),
       );
-      // Present, painted and over the photo: the photo covers every box.
+      // Present, painted and over the photo. Without zoom the fitted photo
+      // can stop short of the screen's edge, so each control's centre lies
+      // on it; the sampled ring then crosses the white photo under it.
       for (const box of boxes) {
         expect(box).not.toBeNull();
         expect(photo).not.toBeNull();
@@ -535,12 +542,11 @@ for (const theme of SHIPPED_THEMES) {
           return;
         }
         expect(box.width * box.height).toBeGreaterThan(0);
-        expect(photo.x).toBeLessThanOrEqual(box.x);
-        expect(photo.y).toBeLessThanOrEqual(box.y);
-        expect(photo.x + photo.width).toBeGreaterThanOrEqual(box.x + box.width);
-        expect(photo.y + photo.height).toBeGreaterThanOrEqual(
-          box.y + box.height,
-        );
+        const centre = {x: box.x + box.width / 2, y: box.y + box.height / 2};
+        expect(centre.x).toBeGreaterThanOrEqual(photo.x);
+        expect(centre.x).toBeLessThanOrEqual(photo.x + photo.width);
+        expect(centre.y).toBeGreaterThanOrEqual(photo.y);
+        expect(centre.y).toBeLessThanOrEqual(photo.y + photo.height);
       }
       const shot = PNG.sync.read(await page.screenshot());
       const scale = shot.width / (screen.width || shot.width);
