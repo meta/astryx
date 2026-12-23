@@ -360,4 +360,39 @@ describe('ContextMenu surface loading', () => {
       warn.mockRestore();
     }
   });
+
+  it('opens only the latest menu when two triggers are right-clicked before the module arrives', async () => {
+    const {ContextMenu} = await import('./ContextMenu');
+    render(
+      <>
+        <ContextMenu items={[{label: 'Edit row 1'}]}>
+          <div>Row 1</div>
+        </ContextMenu>
+        <ContextMenu items={[{label: 'Edit row 2'}]}>
+          <div>Row 2</div>
+        </ContextMenu>
+      </>,
+    );
+    fireEvent.contextMenu(screen.getByText('Row 1'), {
+      clientX: 40,
+      clientY: 20,
+    });
+    fireEvent.contextMenu(screen.getByText('Row 2'), {
+      clientX: 40,
+      clientY: 60,
+    });
+    await loadsReach(1);
+    await releaseLoad();
+
+    expect(
+      await screen.findByRole(
+        'menuitem',
+        {name: 'Edit row 2', hidden: true},
+        {timeout: 15000},
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole('menuitem', {name: 'Edit row 1', hidden: true}),
+    ).toBeNull();
+  });
 });

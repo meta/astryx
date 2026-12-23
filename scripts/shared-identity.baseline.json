@@ -69,6 +69,10 @@
       "status": "allowed",
       "reason": "Each copy of Core loads its own menu surface and reads only its own load's failure; a second copy keeps its own record."
     },
+    "packages/core/src/ContextMenu/lazyContextMenuSurface.ts:heldOpen": {
+      "status": "allowed",
+      "reason": "Each copy of Core loads its own menu surface and holds only its own triggers' open request; a second copy keeps its own."
+    },
     "packages/core/src/ContextMenu/lazyContextMenuSurface.ts:hasLoadFailed": {
       "status": "allowed",
       "reason": "Each copy of Core loads its own menu surface and reads only its own load's failure; a second copy keeps its own record."

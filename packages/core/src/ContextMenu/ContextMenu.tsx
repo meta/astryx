@@ -76,7 +76,9 @@ import type {
 import {mergeProps} from '../utils/mergeProps';
 import {
   contextMenuSurface,
+  holdContextMenuOpen,
   loadContextMenuSurface,
+  takeHeldContextMenuOpen,
   useContextMenuSurfaceFailed,
 } from './lazyContextMenuSurface';
 import type {ContextMenuSurfaceHandle} from './ContextMenuSurface';
@@ -334,9 +336,6 @@ export function ContextMenu({
   // after the show, which for a first open comes as its layer attaches.
   const focusOnShowRef = useRef(false);
   const surfaceRef = useRef<ContextMenuSurfaceHandle>(null);
-  // An open request made before the menu's module arrives. It opens the menu
-  // once, when the module does.
-  const isShowHeldRef = useRef(false);
   const [submenuPath, setSubmenuPath] = useState<ContextMenuItemData[]>([]);
   // The row reads a node label's text as the level opens. That text names the
   // sheet.
@@ -412,19 +411,20 @@ export function ContextMenu({
   const showMenuRef = useCommittedRef(showMenu);
 
   // Shows the menu now if its module is here; otherwise holds the request and
-  // shows the menu once when the module arrives. A failed load drops the
+  // shows the menu once when the module arrives, unless a later request from
+  // any trigger replaced it. A failed load drops the
   // request and hands the next right-click or long press to the browser.
   const requestShow = useCallback(() => {
     if (contextMenuSurface.loaded()) {
       showMenu();
       return;
     }
-    isShowHeldRef.current = true;
+    const request = {};
+    holdContextMenuOpen(request);
     void loadContextMenuSurface().then(isLoaded => {
-      if (!isShowHeldRef.current) {
+      if (!takeHeldContextMenuOpen(request)) {
         return;
       }
-      isShowHeldRef.current = false;
       if (!isLoaded) {
         return;
       }

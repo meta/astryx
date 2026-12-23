@@ -61,6 +61,28 @@ export async function loadContextMenuSurface(): Promise<boolean> {
   return isLoaded;
 }
 
+// The open request held for the load, one for the page. A newer request from
+// any trigger replaces it, so the load opens only the latest menu, as a
+// second right-click closes the first menu once it is here.
+let heldOpen: object | null = null;
+
+/** Holds `request` as the page's open request until the menu loads. */
+export function holdContextMenuOpen(request: object): void {
+  heldOpen = request;
+}
+
+/**
+ * Takes `request` if it is still the held one. Returns false when a newer
+ * request replaced it.
+ */
+export function takeHeldContextMenuOpen(request: object): boolean {
+  if (heldOpen !== request) {
+    return false;
+  }
+  heldOpen = null;
+  return true;
+}
+
 /** Whether the last load of the menu failed, for every trigger on the page. */
 export function useContextMenuSurfaceFailed(): boolean {
   return useSyncExternalStore(
