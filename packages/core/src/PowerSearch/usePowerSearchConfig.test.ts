@@ -7,10 +7,16 @@
  * @position Testing; validates usePowerSearchConfig.ts
  */
 
-import {describe, it, expect, vi} from 'vitest';
-import {createPowerSearchConfig} from './usePowerSearchConfig';
+import {afterEach, beforeEach, describe, it, expect, vi} from 'vitest';
+import {renderHook} from '@testing-library/react';
+import {
+  createPowerSearchConfig,
+  usePowerSearchConfig,
+} from './usePowerSearchConfig';
 import type {InferData} from './usePowerSearchConfig';
-import type {PowerSearchFilter} from './types';
+import {isoDateToUnixSeconds, resolveDateZone} from './powerSearchDateZone';
+import type {DateTimeRangePart, PowerSearchFilter} from './types';
+import type {ISODateString} from '../utils/dateTypes';
 
 // =============================================================================
 // Test data setup
@@ -94,12 +100,17 @@ function filter(
   return {field, operator, value};
 }
 
-function utcSeconds(iso: string): number {
-  return Date.parse(iso) / 1000;
+/** A picked day as the date editors store it. */
+function pickedDay(day: string, timezoneID: string | undefined): number {
+  return isoDateToUnixSeconds(
+    day as ISODateString,
+    resolveDateZone(timezoneID, true),
+  );
 }
 
-/** The times of the rows that a date filter keeps. */
+/** The times of the rows that one date filter keeps. */
 function keptTimes(
+  timezoneID: string | undefined,
   operator: string,
   value: PowerSearchFilter['value'],
   times: ReadonlyArray<string>,
@@ -109,9 +120,9 @@ function keptTimes(
     time,
     createdAt: new Date(time),
   }));
-  return applyFilters([filter('createdAt', operator, value)], rows).map(
-    row => row.time,
-  );
+  return createPowerSearchConfig(defs, undefined, {timezoneID})
+    .applyFilters([filter('createdAt', operator, value)], rows)
+    .map(row => row.time);
 }
 
 // =============================================================================
@@ -440,141 +451,9 @@ describe('applyFilters', () => {
       expect(result).toHaveLength(1);
       expect(result[0].name).toBe('Diana Prince');
     });
-
-    it('leaves out the whole of a picked day', () => {
-      expect(
-        keptTimes(
-          'after',
-          {
-            type: 'date_absolute',
-            unixSeconds: utcSeconds('2024-01-05T00:00:00Z'),
-          },
-          [
-            '2024-01-05T00:00:00Z',
-            '2024-01-05T12:00:00Z',
-            '2024-01-05T23:59:59Z',
-            '2024-01-06T00:00:00Z',
-          ],
-        ),
-      ).toEqual(['2024-01-06T00:00:00Z']);
-    });
-
-    it('compares a value with a time of day as an instant', () => {
-      expect(
-        keptTimes(
-          'after',
-          {
-            type: 'date_absolute',
-            unixSeconds: utcSeconds('2024-01-05T09:30:00Z'),
-          },
-          ['2024-01-05T09:30:00Z', '2024-01-05T09:30:01Z'],
-        ),
-      ).toEqual(['2024-01-05T09:30:01Z']);
-    });
   });
 
   describe('date: between', () => {
-    it('includes the whole end day of a picked range', () => {
-      expect(
-        keptTimes(
-          'between',
-          {
-            type: 'date_range',
-            value: {
-              start: {
-                type: 'ABSOLUTE',
-                unixSeconds: utcSeconds('2024-01-01T00:00:00Z'),
-              },
-              end: {
-                type: 'ABSOLUTE',
-                unixSeconds: utcSeconds('2024-01-05T00:00:00Z'),
-              },
-            },
-          },
-          [
-            '2023-12-31T23:59:59Z',
-            '2024-01-01T00:00:00Z',
-            '2024-01-05T12:00:00Z',
-            '2024-01-05T23:59:59Z',
-            '2024-01-06T00:00:00Z',
-          ],
-        ),
-      ).toEqual([
-        '2024-01-01T00:00:00Z',
-        '2024-01-05T12:00:00Z',
-        '2024-01-05T23:59:59Z',
-      ]);
-    });
-
-    it('includes the whole day of a one-day range', () => {
-      const day = {
-        type: 'ABSOLUTE',
-        unixSeconds: utcSeconds('2024-01-05T00:00:00Z'),
-      } as const;
-      expect(
-        keptTimes(
-          'between',
-          {type: 'date_range', value: {start: day, end: day}},
-          [
-            '2024-01-04T23:59:59Z',
-            '2024-01-05T00:00:00Z',
-            '2024-01-05T12:00:00Z',
-            '2024-01-06T00:00:00Z',
-          ],
-        ),
-      ).toEqual(['2024-01-05T00:00:00Z', '2024-01-05T12:00:00Z']);
-    });
-
-    it('ends at the instant when the end has a time of day', () => {
-      expect(
-        keptTimes(
-          'between',
-          {
-            type: 'date_range',
-            value: {
-              start: {
-                type: 'ABSOLUTE',
-                unixSeconds: utcSeconds('2024-01-05T09:00:00Z'),
-              },
-              end: {
-                type: 'ABSOLUTE',
-                unixSeconds: utcSeconds('2024-01-05T17:30:00Z'),
-              },
-            },
-          },
-          [
-            '2024-01-05T08:59:59Z',
-            '2024-01-05T09:00:00Z',
-            '2024-01-05T17:30:00Z',
-            '2024-01-05T17:30:01Z',
-          ],
-        ),
-      ).toEqual(['2024-01-05T09:00:00Z', '2024-01-05T17:30:00Z']);
-    });
-
-    it('ends at now when now is midnight', () => {
-      const nowSpy = vi
-        .spyOn(Date, 'now')
-        .mockReturnValue(Date.parse('2024-01-05T00:00:00Z'));
-      try {
-        expect(
-          keptTimes(
-            'between',
-            {
-              type: 'date_range',
-              value: {
-                start: {type: 'RELATIVE', backValue: 1, unit: 'day'},
-                end: {type: 'NOW'},
-              },
-            },
-            ['2024-01-05T00:00:00Z', '2024-01-05T12:00:00Z'],
-          ),
-        ).toEqual(['2024-01-05T00:00:00Z']);
-      } finally {
-        nowSpy.mockRestore();
-      }
-    });
-
     it('matches dates within absolute range', () => {
       const result = applyFilters(
         [
@@ -980,5 +859,341 @@ describe('applyFilters', () => {
       );
       expect(result).toHaveLength(1);
     });
+  });
+});
+
+// =============================================================================
+// Calendar days
+// =============================================================================
+
+const HOST_ZONES = [
+  'UTC',
+  'America/Los_Angeles',
+  'Asia/Tokyo',
+  'Pacific/Honolulu',
+] as const;
+
+/** Each zone with its UTC offset in January 2024. */
+const DAY_ZONES = [
+  {timezoneID: undefined, offset: 'Z'},
+  {timezoneID: 'UTC', offset: 'Z'},
+  {timezoneID: 'America/Los_Angeles', offset: '-08:00'},
+  {timezoneID: 'Asia/Tokyo', offset: '+09:00'},
+] as const;
+
+describe.each(HOST_ZONES)(
+  'applyFilters: calendar days under host zone %s',
+  hostZone => {
+    const originalTZ = process.env.TZ;
+    beforeEach(() => {
+      process.env.TZ = hostZone;
+    });
+    afterEach(() => {
+      vi.restoreAllMocks();
+      if (originalTZ === undefined) {
+        delete process.env.TZ;
+      } else {
+        process.env.TZ = originalTZ;
+      }
+    });
+
+    describe.each(DAY_ZONES)(
+      'timezoneID $timezoneID',
+      ({timezoneID, offset}) => {
+        const inZone = (...times: string[]) =>
+          times.map(time => `${time}${offset}`);
+        const absolute = (unixSeconds: number): DateTimeRangePart => ({
+          type: 'ABSOLUTE',
+          unixSeconds,
+        });
+
+        it('between keeps the whole start day and the whole end day', () => {
+          const kept = inZone(
+            '2024-01-01T00:00:00',
+            '2024-01-01T12:00:00',
+            '2024-01-01T23:59:59',
+            '2024-01-05T00:00:00',
+            '2024-01-05T12:00:00',
+            '2024-01-05T23:59:59',
+          );
+          expect(
+            keptTimes(
+              timezoneID,
+              'between',
+              {
+                type: 'date_range',
+                value: {
+                  start: absolute(pickedDay('2024-01-01', timezoneID)),
+                  end: absolute(pickedDay('2024-01-05', timezoneID)),
+                },
+              },
+              [
+                ...inZone('2023-12-31T23:59:59'),
+                ...kept,
+                ...inZone('2024-01-06T00:00:00'),
+              ],
+            ),
+          ).toEqual(kept);
+        });
+
+        it('between keeps the whole day of a one-day range', () => {
+          const day = absolute(pickedDay('2024-01-05', timezoneID));
+          const kept = inZone(
+            '2024-01-05T00:00:00',
+            '2024-01-05T12:00:00',
+            '2024-01-05T23:59:59',
+          );
+          expect(
+            keptTimes(
+              timezoneID,
+              'between',
+              {type: 'date_range', value: {start: day, end: day}},
+              [
+                ...inZone('2024-01-04T23:59:59'),
+                ...kept,
+                ...inZone('2024-01-06T00:00:00'),
+              ],
+            ),
+          ).toEqual(kept);
+        });
+
+        it('before ends where the picked day starts', () => {
+          expect(
+            keptTimes(
+              timezoneID,
+              'before',
+              {
+                type: 'date_absolute',
+                unixSeconds: pickedDay('2024-01-05', timezoneID),
+              },
+              inZone(
+                '2024-01-04T23:59:59',
+                '2024-01-05T00:00:00',
+                '2024-01-05T12:00:00',
+              ),
+            ),
+          ).toEqual(inZone('2024-01-04T23:59:59'));
+        });
+
+        it('after starts where the picked day ends', () => {
+          expect(
+            keptTimes(
+              timezoneID,
+              'after',
+              {
+                type: 'date_absolute',
+                unixSeconds: pickedDay('2024-01-05', timezoneID),
+              },
+              inZone(
+                '2024-01-05T00:00:00',
+                '2024-01-05T12:00:00',
+                '2024-01-05T23:59:59',
+                '2024-01-06T00:00:00',
+              ),
+            ),
+          ).toEqual(inZone('2024-01-06T00:00:00'));
+        });
+
+        it('reads a value with a time of day as its day', () => {
+          const [morning, evening] = inZone(
+            '2024-01-05T09:30:00',
+            '2024-01-05T17:30:00',
+          ).map(time => Date.parse(time) / 1000);
+          const times = inZone(
+            '2024-01-04T23:59:59',
+            '2024-01-05T00:00:00',
+            '2024-01-05T23:59:59',
+            '2024-01-06T00:00:00',
+          );
+          expect(
+            keptTimes(
+              timezoneID,
+              'before',
+              {type: 'date_absolute', unixSeconds: morning},
+              times,
+            ),
+          ).toEqual(inZone('2024-01-04T23:59:59'));
+          expect(
+            keptTimes(
+              timezoneID,
+              'after',
+              {type: 'date_absolute', unixSeconds: morning},
+              times,
+            ),
+          ).toEqual(inZone('2024-01-06T00:00:00'));
+          expect(
+            keptTimes(
+              timezoneID,
+              'between',
+              {
+                type: 'date_range',
+                value: {start: absolute(morning), end: absolute(evening)},
+              },
+              times,
+            ),
+          ).toEqual(inZone('2024-01-05T00:00:00', '2024-01-05T23:59:59'));
+        });
+
+        it('reads a relative start and a now end as their days', () => {
+          const [now] = inZone('2024-01-08T20:00:00');
+          vi.spyOn(Date, 'now').mockReturnValue(Date.parse(now));
+          const kept = inZone(
+            '2024-01-01T00:00:00',
+            '2024-01-08T20:00:00',
+            '2024-01-08T23:59:59',
+          );
+          expect(
+            keptTimes(
+              timezoneID,
+              'between',
+              {
+                type: 'date_range',
+                value: {
+                  start: {type: 'RELATIVE', backValue: 7, unit: 'day'},
+                  end: {type: 'NOW'},
+                },
+              },
+              [
+                ...inZone('2023-12-31T23:59:59'),
+                ...kept,
+                ...inZone('2024-01-09T00:00:00'),
+              ],
+            ),
+          ).toEqual(kept);
+        });
+      },
+    );
+
+    it.each([
+      {
+        change: 'the 23-hour day',
+        start: '2024-03-10',
+        end: '2024-03-10',
+        before: '2024-03-09T23:59:59-08:00',
+        first: '2024-03-10T00:00:00-08:00',
+        last: '2024-03-10T23:59:59-07:00',
+        after: '2024-03-11T00:00:00-07:00',
+      },
+      {
+        change: 'the 25-hour day',
+        start: '2024-11-03',
+        end: '2024-11-03',
+        before: '2024-11-02T23:59:59-07:00',
+        first: '2024-11-03T00:00:00-07:00',
+        last: '2024-11-03T23:59:59-08:00',
+        after: '2024-11-04T00:00:00-08:00',
+      },
+      {
+        change: 'a range across the spring change',
+        start: '2024-03-08',
+        end: '2024-03-12',
+        before: '2024-03-07T23:59:59-08:00',
+        first: '2024-03-08T00:00:00-08:00',
+        last: '2024-03-12T23:59:59-07:00',
+        after: '2024-03-13T00:00:00-07:00',
+      },
+    ])(
+      'keeps whole Los Angeles days: $change',
+      ({start, end, before, first, last, after}) => {
+        const zone = 'America/Los_Angeles';
+        expect(
+          keptTimes(
+            zone,
+            'between',
+            {
+              type: 'date_range',
+              value: {
+                start: {type: 'ABSOLUTE', unixSeconds: pickedDay(start, zone)},
+                end: {type: 'ABSOLUTE', unixSeconds: pickedDay(end, zone)},
+              },
+            },
+            [before, first, last, after],
+          ),
+        ).toEqual([first, last]);
+        expect(
+          keptTimes(
+            zone,
+            'after',
+            {type: 'date_absolute', unixSeconds: pickedDay(end, zone)},
+            [last, after],
+          ),
+        ).toEqual([after]);
+      },
+    );
+  },
+);
+
+describe('applyFilters: a value that names no day', () => {
+  it.each([Number.NaN, Number.POSITIVE_INFINITY])(
+    'after %s keeps no row',
+    unixSeconds => {
+      expect(
+        keptTimes(
+          'America/Los_Angeles',
+          'after',
+          {type: 'date_absolute', unixSeconds},
+          ['2024-01-05T12:00:00Z'],
+        ),
+      ).toEqual([]);
+    },
+  );
+
+  it('between keeps every row up to an endless end', () => {
+    expect(
+      keptTimes(
+        'America/Los_Angeles',
+        'between',
+        {
+          type: 'date_range',
+          value: {
+            start: {
+              type: 'ABSOLUTE',
+              unixSeconds: pickedDay('2024-01-05', 'America/Los_Angeles'),
+            },
+            end: {type: 'ABSOLUTE', unixSeconds: Number.POSITIVE_INFINITY},
+          },
+        },
+        [
+          '2024-01-05T07:59:59Z',
+          '2024-01-05T08:00:00Z',
+          '2999-01-01T00:00:00Z',
+        ],
+      ),
+    ).toEqual(['2024-01-05T08:00:00Z', '2999-01-01T00:00:00Z']);
+  });
+});
+
+// =============================================================================
+// Hook
+// =============================================================================
+
+describe('usePowerSearchConfig', () => {
+  const dayFilter = filter('createdAt', 'after', {
+    type: 'date_absolute',
+    unixSeconds: pickedDay('2024-01-05', 'America/Los_Angeles'),
+  });
+  const rows = [
+    {...data[0], createdAt: new Date('2024-01-05T12:00:00-08:00')},
+    {...data[0], createdAt: new Date('2024-01-06T00:00:00-08:00')},
+  ];
+
+  it('filters in the timezoneID it is given', () => {
+    const {result} = renderHook(() =>
+      usePowerSearchConfig(defs, 'Rows', {timezoneID: 'America/Los_Angeles'}),
+    );
+    expect(result.current.applyFilters([dayFilter], rows)).toEqual([rows[1]]);
+  });
+
+  it('keeps its result while an inline options object names the same zone', () => {
+    const {result, rerender} = renderHook(
+      ({timezoneID}) => usePowerSearchConfig(defs, 'Rows', {timezoneID}),
+      {initialProps: {timezoneID: 'America/Los_Angeles'}},
+    );
+    const first = result.current;
+    rerender({timezoneID: 'America/Los_Angeles'});
+    expect(result.current).toBe(first);
+
+    rerender({timezoneID: 'Asia/Tokyo'});
+    expect(result.current).not.toBe(first);
   });
 });
