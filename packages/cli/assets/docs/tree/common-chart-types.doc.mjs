@@ -86,7 +86,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'Separate the segments with a 1px line in the surface color behind the chart, and round only the outer end of each stack: its highest segment that has a value. Name the segments as "Non-color cues" in {@link generic:chart-defaults} says, so they read without color. Astryx Charts doesn\'t draw the separator or the segment names yet. For Recharts, D3, and Vega-Lite code, see "Stacked bars" under "Chart type recipes" in {@link generic:layout-and-interactions-about}.',
+          text: 'Separate the segments with a 1px line in the surface color behind the chart, and round only the outer end of each stack: its highest segment that has a value. Keep the segments in legend order, as "Non-color cues" in {@link generic:chart-defaults} says. Astryx Charts doesn\'t draw the separator yet. For Recharts, D3, and Vega-Lite code, see "Stacked bars" under "Chart type recipes" in {@link generic:layout-and-interactions-about}.',
         },
         {
           type: 'heading',
@@ -124,7 +124,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: "Name each group under its bars, and each segment as for stacked bars. Astryx Charts can't draw those labels yet, so this example names the groups in the subtitle.",
+          text: "Name each group under its bars, and keep the segments in legend order, as for stacked bars. Astryx Charts can't label the groups yet, so this example names them in the subtitle.",
         },
         {
           type: 'heading',
@@ -160,7 +160,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'Show **missing values as gaps** (see "Missing, zero, and estimated values" under "Data content" in {@link generic:layout-and-interactions-about}), not as zero. Use the dots and end labels that **Defaults by chart type** (see {@link generic:chart-defaults}) sets for lines.',
+          text: 'Show **missing values as gaps** (see "Missing, zero, and estimated values" under "Data content" in {@link generic:layout-and-interactions-about}), not as zero. Use the dots that **Defaults by chart type** (see {@link generic:chart-defaults}) sets for lines.',
         },
         {
           type: 'prose',
