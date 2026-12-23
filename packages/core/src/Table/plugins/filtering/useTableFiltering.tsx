@@ -400,7 +400,7 @@ const filterStyles = stylex.create({
   triggerInactive: {
     opacity: {
       default: 0.35,
-      ':is(th:hover *)': 1,
+      ':is(th:hover *)': {default: null, '@media (hover: hover)': 1},
       ':focus-visible': 1,
     },
   },
