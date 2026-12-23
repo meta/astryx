@@ -44,7 +44,7 @@ import {
   type LexicalEditor,
   type RangeSelection,
 } from 'lexical';
-import {$linkOf, toLinkHref} from '../linkEditing';
+import {$linkOf, $unlinkKeepingAddressWords, toLinkHref} from '../linkEditing';
 import {LinkForm} from '../linkForm';
 
 /**
@@ -214,6 +214,16 @@ export function useToolbarLink(
     [$noteSelection, editor],
   );
 
+  const unlinkSelection = useCallback(() => {
+    editor.update(() => {
+      const links = $getSelection()?.getNodes().map($linkOf) ?? [];
+      const unique = [...new Set(links)].filter(link => link != null);
+      $unlinkKeepingAddressWords(unique, () =>
+        editor.dispatchCommand(TOGGLE_LINK_COMMAND, null),
+      );
+    });
+  }, [editor]);
+
   const restoreLinkSelection = useCallback(() => {
     const savedSelection = savedSelectionRef.current;
     if (!savedSelection) {
@@ -325,7 +335,7 @@ export function useToolbarLink(
       // already provide their own URL UI.
       if (context.isLink) {
         restoreLinkSelection();
-        editor.dispatchCommand(TOGGLE_LINK_COMMAND, null);
+        unlinkSelection();
         return;
       }
       const entered = promptForUrl(context.selectedText);
@@ -360,6 +370,7 @@ export function useToolbarLink(
     promptForUrl,
     readLinkContext,
     restoreLinkSelection,
+    unlinkSelection,
   ]);
 
   const close = useCallback(() => {
@@ -406,9 +417,9 @@ export function useToolbarLink(
 
   const remove = useCallback(() => {
     restoreLinkSelection();
-    editor.dispatchCommand(TOGGLE_LINK_COMMAND, null);
+    unlinkSelection();
     closeToEditor();
-  }, [closeToEditor, editor, restoreLinkSelection]);
+  }, [closeToEditor, restoreLinkSelection, unlinkSelection]);
 
   const onUrlChange = useCallback((value: string) => {
     setUrl(value);
