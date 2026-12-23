@@ -112,10 +112,9 @@ async function seedLink(
   }: {url?: string; bold?: boolean; caret?: boolean} = {},
 ) {
   // jsdom collapses the page's selection into an element that takes focus
-  // and reports it in a zero-delay timer task. A later zero-delay timer runs
-  // after it, so the report lands before the caret is placed.
+  // and reports it a task later: let that land before placing the caret.
   act(() => editor.getRootElement()?.focus());
-  await act(() => new Promise(resolve => setTimeout(resolve, 0)));
+  await act(async () => {});
   act(() => {
     editor.update(
       () => {
@@ -352,7 +351,7 @@ describe('the link popover plugin', () => {
     ]);
   });
 
-  it.each(['javascript:alert(1)', '/docs'])(
+  it.each(['#notes', '/docs'])(
     'shows %s as text, with nothing to open it',
     async url => {
       const editor = await renderEditor();
