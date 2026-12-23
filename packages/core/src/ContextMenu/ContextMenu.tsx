@@ -76,6 +76,7 @@ import type {
 import {mergeProps} from '../utils/mergeProps';
 import {
   contextMenuSurface,
+  dropHeldContextMenuOpen,
   holdContextMenuOpen,
   loadContextMenuSurface,
   takeHeldContextMenuOpen,
@@ -416,6 +417,7 @@ export function ContextMenu({
   // the next right-click or long press to the browser.
   const requestShow = useCallback(() => {
     if (contextMenuSurface.loaded()) {
+      dropHeldContextMenuOpen();
       showMenu();
       return;
     }

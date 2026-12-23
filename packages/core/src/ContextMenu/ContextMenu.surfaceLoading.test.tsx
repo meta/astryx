@@ -34,11 +34,8 @@ beforeAll(async () => {
   await import('./ContextMenuSurface');
 }, 60000);
 
-beforeEach(() => {
-  loads = 0;
-  release = () => {};
-  failNext = false;
-  vi.resetModules();
+// Each evaluation of the menu module counts as one load, held until released.
+function mockSurfaceLoad() {
   vi.doMock('./ContextMenuSurface', async original => {
     loads += 1;
     if (failNext) {
@@ -54,6 +51,14 @@ beforeEach(() => {
     });
     return original();
   });
+}
+
+beforeEach(() => {
+  loads = 0;
+  release = () => {};
+  failNext = false;
+  vi.resetModules();
+  mockSurfaceLoad();
   HTMLElement.prototype.showPopover = vi.fn(function (this: HTMLElement) {
     this.setAttribute('popover-open', '');
     const event = new Event('toggle', {bubbles: false});
@@ -433,6 +438,58 @@ describe('ContextMenu surface loading', () => {
         {timeout: 15000},
       ),
     ).toBeTruthy();
+    expect(
+      screen.queryByRole('menuitem', {name: 'Copied row', hidden: true}),
+    ).toBeNull();
+  });
+
+  it("drops a copy's waiting open when a loaded ContextMenu opens at once", async () => {
+    // The package copy loads its menu first.
+    const {ContextMenu} = await import('./ContextMenu');
+    const {loadContextMenuSurface} = await import('./lazyContextMenuSurface');
+    const loaded = loadContextMenuSurface();
+    await loadsReach(1);
+    await releaseLoad();
+    expect(await loaded).toBe(true);
+    // A second copy of the code, whose menu is still loading. The mock is
+    // registered again, so the copy evaluates its own menu module.
+    vi.resetModules();
+    mockSurfaceLoad();
+    const {ContextMenu: CopiedContextMenu} = await import('./ContextMenu');
+    render(
+      <>
+        <CopiedContextMenu items={[{label: 'Copied row'}]}>
+          <div>Copy trigger</div>
+        </CopiedContextMenu>
+        <ContextMenu items={[{label: 'Package row'}]}>
+          <div>Package trigger</div>
+        </ContextMenu>
+      </>,
+    );
+    fireEvent.contextMenu(screen.getByText('Copy trigger'), {
+      clientX: 40,
+      clientY: 20,
+    });
+    await loadsReach(2);
+    fireEvent.contextMenu(screen.getByText('Package trigger'), {
+      clientX: 40,
+      clientY: 60,
+    });
+    expect(
+      await screen.findByRole(
+        'menuitem',
+        {name: 'Package row', hidden: true},
+        {timeout: 15000},
+      ),
+    ).toBeTruthy();
+    await releaseLoad();
+    const {contextMenuSurface} = await import('./lazyContextMenuSurface');
+    await vi.waitFor(() => expect(contextMenuSurface.loaded()).not.toBeNull(), {
+      timeout: 15000,
+    });
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
     expect(
       screen.queryByRole('menuitem', {name: 'Copied row', hidden: true}),
     ).toBeNull();

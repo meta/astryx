@@ -78,6 +78,14 @@ export function holdContextMenuOpen(request: object): void {
 }
 
 /**
+ * Drops the page's held open request: a menu opened at once replaces it, as
+ * any later request does.
+ */
+export function dropHeldContextMenuOpen(): void {
+  heldOpen.request = null;
+}
+
+/**
  * Takes `request` if it is still the held one. Returns false when a newer
  * request replaced it.
  */
