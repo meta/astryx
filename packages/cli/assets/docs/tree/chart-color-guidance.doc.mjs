@@ -456,6 +456,11 @@ export const docs = {
               'Match the plotted mark’s color, line, dash pattern, or point shape.',
               'Series color',
             ],
+            [
+              'Dimmed items',
+              'While another series is highlighted, show the label in `--color-text-disabled` and the key at 20% opacity, as "Non-color cues" in {@link generic:chart-defaults} says.',
+              '{@swatch --color-text-disabled light} / {@swatch --color-text-disabled dark}',
+            ],
           ],
         },
         {

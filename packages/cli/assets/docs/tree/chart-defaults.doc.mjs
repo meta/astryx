@@ -47,7 +47,7 @@ export const docs = {
             [
               'Line',
               'Time or the ordered x on the x-axis',
-              'The legend, in the same series order as the tooltip and the table. These identify each line, but nothing in the plot tells lines apart without color',
+              'The legend in series order, with legend highlight',
               'Bottom start',
             ],
             [
@@ -59,13 +59,13 @@ export const docs = {
             [
               'Stacked bar',
               'As for bars',
-              'The legend, segments in legend order, and a 1px separator between segments',
+              'The legend in stack order, with legend highlight, and a 1px separator between segments',
               'Bottom start, in stack order',
             ],
             [
               'Grouped bar',
               'As for bars',
-              "The legend, the same series order in every group, and each group named under its bars. Name the groups in the subtitle only when the renderer can't label them",
+              "The legend in series order, with legend highlight, the same series order in every group, and each group named under its bars. Name the groups in the subtitle only when the renderer can't label them",
               'Bottom start, in group order',
             ],
             [
@@ -83,13 +83,13 @@ export const docs = {
             [
               'Stacked area',
               'Time on the x-axis',
-              'The legend and bands in legend order, each with a top edge in its series color',
+              'The legend in stack order, with legend highlight, and a top edge on each band in its series color',
               'Bottom start, in stack order',
             ],
             [
               'Bars and a line',
               'Time or categories on the x-axis',
-              'The legend, with a square key for the bars and a line key for the line',
+              'The legend, with a square key for the bars and a line key for the line, and legend highlight',
               'Bottom start',
             ],
             [
@@ -264,15 +264,14 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: 'Give each series a cue besides its color where the chart type has one, as **Color and contrast** (see {@link generic:chart-color-and-contrast}) asks. Use the cue for the chart type:',
+          text: 'Give each series a cue besides its color, as **Color and contrast** (see {@link generic:chart-color-and-contrast}) asks. Use the cue for the chart type:',
         },
         {
           type: 'list',
           style: 'unordered',
           items: [
-            'Lines: the legend, with the series in the same order in the legend, the tooltip, and the table. These identify each series and its values, but legend order alone does not tell the plotted lines apart without color, especially where they cross.',
-            'Bars: the legend, and the same series order in the legend, the plot, the tooltip, and the table.',
-            'Stacks: segments in legend order, with a 1px separator between them. In a stacked area, give each band a top edge in its series color.',
+            'Lines, bars, stacks, stacked areas, and scatter charts with several series: the legend, in the same series order as the plot, the tooltip, and the table, with legend highlight.',
+            'Stacks: also segments in legend order, with a 1px separator between them. In a stacked area, give each band a top edge in its series color.',
             "Grouped and stacked bars: each group named under its bars, as category labels, plus the cue for stacks. Name the groups in the subtitle only when the renderer can't label them.",
             'Candlesticks: a visible Up or Down mark on each candle, such as ▲ above a rising candle and ▼ below a falling one. Candles stay filled. The tooltip and the table also name the direction.',
           ],
@@ -283,7 +282,15 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: "Don't draw series names in the plot: no names at the ends of lines, on stacked segments, or on bands. On a chart with several lines, only color tells the lines apart in the plot. Keep the same series order in the legend, the tooltip, and the data table, which identify each series and its values. Astryx Charts doesn't draw group labels under the bars or direction marks yet. In Astryx Charts, name the groups in the subtitle, and for direction marks show a visible table of the values next to the chart.",
+          text: "Legend highlight: when a legend item is hovered or has keyboard focus, its series stays at full strength and the other series dim. Dim the other marks to 20% opacity, and their legend keys too, and show their legend labels in `--color-text-disabled`. The highlighted series and its legend item don't change. When the pointer or focus leaves the legend, every series returns to full strength. Make each legend item focusable, with the visible focus ring. Change opacity only, so nothing moves. Change instantly, or with a transition of 150 ms or less that reduced motion turns off.",
+        },
+        {
+          type: 'prose',
+          text: "Don't draw series names in the plot: no names beside bars, at the ends of lines, on stacked segments or bands, or next to points. Keep the labels on reference lines, trend lines, targets, and other annotations: they aren't in the legend. A static view, such as print or a screenshot, has no highlight, so color alone separates its lines. The tooltip and the data table name each series there.",
+        },
+        {
+          type: 'prose',
+          text: "Astryx Charts doesn't highlight a series from its legend, draw group labels under the bars, or draw direction marks yet. In Astryx Charts, name the groups in the subtitle, and for direction marks show a visible table of the values next to the chart.",
         },
       ],
     },
@@ -361,7 +368,7 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: 'Use one legend place on every chart type: bottom start, which is bottom left in left-to-right layouts, as **Legend layout** (see "Legend layout" under "Layout & responsiveness" in {@link generic:layout-and-interactions-about}) says. List items in the same order as the stack, the group, or the series in the plot. Size each key for its mark, in the legend and in the tooltip:',
+          text: 'Use one legend place on every chart type: bottom start, which is bottom left in left-to-right layouts, as **Legend layout** (see "Legend layout" under "Layout & responsiveness" in {@link generic:layout-and-interactions-about}) says. List items in the same order as the stack, the group, or the series in the plot, and give each item the legend highlight in "Non-color cues" in this guide. Size each key for its mark, in the legend and in the tooltip:',
         },
         {
           type: 'table',
