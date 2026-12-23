@@ -13,6 +13,7 @@
  */
 
 import {StrictMode, useState, type ComponentProps} from 'react';
+import * as stylex from '@stylexjs/stylex';
 import {describe, it, expect, vi, beforeEach, afterEach} from 'vitest';
 import {
   act,
@@ -29,6 +30,24 @@ import {SegmentedControl, type SegmentedControlProps} from './SegmentedControl';
 import type {SegmentedControlContextValue} from './SegmentedControlContext';
 import {SegmentedControlItem} from './SegmentedControlItem';
 import {SizeProvider} from '../SizeContext/SizeContext';
+import {colorVars, fontWeightVars} from '../theme/tokens.stylex';
+import {stubMatchMedia} from '../__tests__/stubMatchMedia';
+
+// Each property is also set by one of the segment's own styles: the base,
+// the size, the fill layout, the icon-only segment, the selected state, the
+// hover overlay, the disabled state and the touch presentation.
+const callerStyles = stylex.create({
+  segment: {
+    justifyContent: 'flex-start',
+    whiteSpace: 'normal',
+    height: '40px',
+    fontWeight: fontWeightVars['--font-weight-normal'],
+    backgroundColor: colorVars['--color-background-muted'],
+    color: colorVars['--color-text-accent'],
+    transitionProperty: 'opacity',
+    flexShrink: 1,
+  },
+});
 import {
   getAllInjectedCss,
   getForcedColorsRules,
@@ -842,6 +861,91 @@ describe('SegmentedControl disabled state', () => {
     const grid = screen.getByRole('radio', {name: 'Grid'});
     expect(grid).toHaveClass('caller-segment');
     expect(grid.style.marginInlineStart).toBe('3px');
+  });
+
+  it('applies a caller xstyle on a segment after all its own styles', () => {
+    const properties = [
+      'justifyContent',
+      'whiteSpace',
+      'height',
+      'fontWeight',
+      'backgroundColor',
+      'color',
+      'transitionProperty',
+      'flexShrink',
+    ] as const;
+    const renderSegments = () =>
+      render(
+        <>
+          <div data-testid="caller" {...stylex.props(callerStyles.segment)} />
+          <SegmentedControl
+            value="grid"
+            onChange={() => {}}
+            label="View mode"
+            layout="fill">
+            <SegmentedControlItem
+              value="grid"
+              label="Grid"
+              xstyle={callerStyles.segment}
+            />
+            <SegmentedControlItem
+              value="list"
+              label="List"
+              xstyle={callerStyles.segment}
+            />
+            <SegmentedControlItem
+              value="tiles"
+              label="Tiles"
+              isDisabled
+              xstyle={callerStyles.segment}
+            />
+            <SegmentedControlItem
+              value="star"
+              label="Star"
+              icon={<span>*</span>}
+              isLabelHidden
+              xstyle={callerStyles.segment}
+            />
+            <SegmentedControlItem value="cards" label="Cards" />
+          </SegmentedControl>
+        </>,
+      );
+    const expectCallerStyles = (isTouch: boolean) => {
+      const caller = getComputedStyle(screen.getByTestId('caller'));
+      // Grid is selected, List takes the hover overlay, Tiles is disabled and
+      // Star is icon-only. Every segment takes the fill layout.
+      for (const name of ['Grid', 'List', 'Tiles', 'Star']) {
+        const style = getComputedStyle(screen.getByRole('radio', {name}));
+        for (const property of properties) {
+          expect(style[property], `${name} ${property}`).toBe(caller[property]);
+        }
+      }
+      const plain = getComputedStyle(
+        screen.getByRole('radio', {name: 'Cards'}),
+      );
+      expect(plain.justifyContent).not.toBe(caller.justifyContent);
+      expect(plain.height).not.toBe(caller.height);
+      // The touch presentation turns the plain segment's transitions off,
+      // which shows that it applied.
+      if (isTouch) {
+        expect(plain.transitionProperty).toBe('none');
+      } else {
+        expect(plain.transitionProperty).not.toBe('none');
+      }
+    };
+
+    const {unmount} = renderSegments();
+    expectCallerStyles(false);
+    unmount();
+
+    // The touch presentation adds its own style to every segment.
+    stubMatchMedia({pointer: 'coarse'});
+    try {
+      renderSegments();
+      expectCallerStyles(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('runs every caller handler on the radiogroup while enabled', () => {
@@ -1800,7 +1904,7 @@ describe('SegmentedControl target, size and ref (FR1, FR6, FR8)', () => {
   it('puts the segmented-control target and data-size on the radiogroup', () => {
     render(<Control />);
     const group = screen.getByRole('radiogroup', {name: 'View mode'});
-    expect(group.className).toContain('astryx-segmented-control');
+    expect(group).toHaveClass('astryx-segmented-control');
     expect(group).toHaveAttribute('data-size', 'md');
   });
 
@@ -2001,9 +2105,8 @@ describe('isClearable (FR15)', () => {
     const onChange = vi.fn();
     render(<Clearable onChange={onChange} />);
     const list = screen.getByRole('radio', {name: 'List'});
-    // A button's keyboard click carries no pointer detail.
-    fireEvent.keyDown(list, {key: 'Enter'});
-    fireEvent.click(list, {detail: 0});
+    // Cancelling Enter's keydown cancels the click the button would make.
+    expect(fireEvent.keyDown(list, {key: 'Enter'})).toBe(false);
     expect(onChange).not.toHaveBeenCalled();
     fireEvent.keyDown(list, {key: ' '});
     fireEvent.click(list, {detail: 0});
@@ -2011,36 +2114,16 @@ describe('isClearable (FR15)', () => {
     expect(onChange).toHaveBeenCalledWith(null);
   });
 
-  it('Enter never clears, also when its click comes in a later task; after its keyup, a click with no pointer clears', async () => {
+  it('Enter is cancelled only on the selected segment of a clearable control; a click with no pointer clears', () => {
     const onChange = vi.fn();
     render(<Clearable onChange={onChange} />);
-    const list = screen.getByRole('radio', {name: 'List'});
-    fireEvent.keyDown(list, {key: 'Enter'});
-    // Chromium raises Enter's click from the keypress, a separate input
-    // event that can come after a timer.
-    await act(async () => new Promise(resolve => setTimeout(resolve, 20)));
-    fireEvent.click(list, {detail: 0});
-    expect(onChange).not.toHaveBeenCalled();
-    fireEvent.keyUp(list, {key: 'Enter'});
+    expect(
+      fireEvent.keyDown(screen.getByRole('radio', {name: 'Grid'}), {
+        key: 'Enter',
+      }),
+    ).toBe(true);
     // A screen reader's browse-mode activation, or element.click().
-    fireEvent.click(list, {detail: 0});
-    expect(onChange).toHaveBeenCalledWith(null);
-  });
-
-  it('after focus leaves between Enter and its keyup, a click with no pointer clears', () => {
-    const onChange = vi.fn();
-    render(
-      <>
-        <Clearable onChange={onChange} />
-        <button type="button">After</button>
-      </>,
-    );
-    const list = screen.getByRole('radio', {name: 'List'});
-    const after = screen.getByRole('button', {name: 'After'});
-    fireEvent.keyDown(list, {key: 'Enter'});
-    fireEvent.focusOut(list, {relatedTarget: after});
-    fireEvent.keyUp(after, {key: 'Enter'});
-    fireEvent.click(list, {detail: 0});
+    fireEvent.click(screen.getByRole('radio', {name: 'List'}), {detail: 0});
     expect(onChange).toHaveBeenCalledWith(null);
   });
 

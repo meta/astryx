@@ -22,6 +22,7 @@ import {joinAriaIDs} from '../utils/inputAria';
 import {segmentDisabledProps} from '../privateAttributes/segmentDisabled.stylex';
 import {segmentTitleProps} from '../privateAttributes/segmentTitle.stylex';
 import * as stylex from '@stylexjs/stylex';
+import {InteractiveHostContext} from '../internal/interactiveHost';
 import {
   colorVars,
   spacingVars,
@@ -93,7 +94,7 @@ const styles = stylex.create({
     fontFamily: 'inherit',
     fontSize: typeScaleVars['--text-label-size'],
     lineHeight: typeScaleVars['--text-label-leading'],
-    fontWeight: fontWeightVars['--font-weight-medium'],
+    fontWeight: fontWeightVars['--font-weight-normal'],
     color: colorVars['--color-text-secondary'],
     cursor: {
       default: 'pointer',
@@ -224,20 +225,21 @@ export function SegmentedControlItem({
   const size: SegmentedControlSize = ctx.size;
   const isFill = ctx.layout === 'fill';
 
-  // Consumer-first: a consumer onClick can call preventDefault() to opt out.
-  // A disabled segment calls no caller callback. So its consumer onClick is
-  // left out, also on the selected segment of a group disabled with a reason,
-  // which stays focusable.
+  // Consumer-first: a consumer onClick can call preventDefault() to opt out of
+  // selection; otherwise selection proceeds when enabled and not selected. A
+  // disabled segment invokes no caller callback, so the consumer onClick is
+  // left out while it is disabled, including the selected segment of a group
+  // disabled with a reason, which stays focusable.
   const handleClick = composeEventHandlers(
     isItemDisabled ? undefined : onClickProp,
-    (event: React.MouseEvent<HTMLButtonElement>) => {
+    () => {
       if (isItemDisabled) {
         return;
       }
       if (!isSelected) {
         ctx.onChange(value);
       } else {
-        ctx.clear?.(event);
+        ctx.clear?.();
       }
     },
   );
@@ -266,9 +268,9 @@ export function SegmentedControlItem({
       // The group's fallback Tab stop skips segments disabled on their own.
       {...segmentDisabledProps(isDisabled)}
       {...(!isSelected && !isItemDisabled ? pressable : undefined)}
-      // The selected segment holds the Tab stop, disabled or not (spec:AST-085
-      // FR1); activation stays blocked by the isItemDisabled guard. With no
-      // selected segment, the group places the stop (SegmentedControl FR2).
+      // The selected segment holds the Tab stop, disabled or not; activation
+      // stays blocked by the isItemDisabled guard. With no selected segment,
+      // the group places the stop.
       tabIndex={isSelected ? 0 : -1}
       onClick={handleClick}
       {...mergeProps(
@@ -290,21 +292,24 @@ export function SegmentedControlItem({
             interactionOverlayStyles.backgroundColor,
           isItemDisabled && styles.disabled,
           hasHitArea && touchHitAreaStyles.layer,
+          hasHitArea && touchHitAreaStyles.member,
           ctx.isTouchPresentation === true && styles.touchPresentation,
           xstyle,
         ),
         className,
         style,
       )}>
-      {iconElement}
-      {!isLabelHidden && (
-        <span
-          {...segmentTitleProps}
-          {...cutTextDirection(label)}
-          {...stylex.props(styles.labelText, truncatedTextStyles.pageAlign)}>
-          {label}
-        </span>
-      )}
+      <InteractiveHostContext value={true}>
+        {iconElement}
+        {!isLabelHidden && (
+          <span
+            {...segmentTitleProps}
+            {...cutTextDirection(label)}
+            {...stylex.props(styles.labelText, truncatedTextStyles.pageAlign)}>
+            {label}
+          </span>
+        )}
+      </InteractiveHostContext>
     </button>
   );
 }

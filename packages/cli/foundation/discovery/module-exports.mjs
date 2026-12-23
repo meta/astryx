@@ -1856,10 +1856,7 @@ export function elementPropOrigins(file, {sources, name, prop, unwrap}) {
   /** @type {Array<{file: string, name: string} | null>} */
   const origins = [];
   for (const element of importedElements(ast, sources, name)) {
-    const attribute = (element.attributes ?? []).find(
-      (/** @type {any} */ item) =>
-        item.type === 'JSXAttribute' && item.name?.name === prop,
-    );
+    const attribute = propAttribute(element, prop);
     if (!attribute) continue;
     const value =
       attribute.value?.type === 'JSXExpressionContainer'
@@ -1873,6 +1870,123 @@ export function elementPropOrigins(file, {sources, name, prop, unwrap}) {
     origins.push(binding ? aliasedOrigin(binding, new Set(), unwrap) : null);
   }
   return origins;
+}
+
+/**
+ * The `prop` attribute of a JSX opening element, or undefined.
+ * @param {any} element
+ * @param {string} prop
+ */
+function propAttribute(element, prop) {
+  return (element.attributes ?? []).find(
+    (/** @type {any} */ item) =>
+      item.type === 'JSXAttribute' && item.name?.name === prop,
+  );
+}
+
+/**
+ * The value each `<Name prop=…>` element of a module gives `prop`, one entry
+ * per rendered element, read without running anything. `Name` is a runtime
+ * import of `name` from one of `sources` (renames included). With
+ * `outermost`, an element inside another `<Name>` of the same module gives
+ * no entry. An entry is the string for a string literal (`prop="x"` or
+ * `prop={'x'}`), false for `prop={false}`, true for any other value, and
+ * null for an element without `prop`.
+ * @param {string} file
+ * @param {{sources: ReadonlySet<string>, name: string, prop: string, outermost?: boolean}} element
+ * @returns {Array<string | boolean | null>}
+ */
+export function elementPropValues(file, {sources, name, prop, outermost}) {
+  let ast;
+  try {
+    ast = parseModule(file);
+  } catch {
+    return [];
+  }
+  const elements = importedElements(ast, sources, name);
+  /** @type {Map<any, number>} */
+  const elementEnd = new Map(
+    nodesOfType(ast.program, 'JSXElement').map((/** @type {any} */ node) => [
+      node.openingElement,
+      node.end,
+    ]),
+  );
+  const kept = outermost
+    ? elements.filter(
+        (/** @type {any} */ inner) =>
+          !elements.some(
+            (/** @type {any} */ outer) =>
+              outer.start < inner.start &&
+              (elementEnd.get(outer) ?? outer.end) > inner.start,
+          ),
+      )
+    : elements;
+  return kept.map((/** @type {any} */ element) => {
+    const attribute = propAttribute(element, prop);
+    if (!attribute) return null;
+    const value =
+      attribute.value?.type === 'JSXExpressionContainer'
+        ? withoutTypeWrappers(attribute.value.expression)
+        : attribute.value;
+    if (value?.type === 'StringLiteral') return value.value;
+    return !(value?.type === 'BooleanLiteral' && value.value === false);
+  });
+}
+
+/** A `color-scheme` value that fixes the scheme instead of following the OS. */
+const FIXED_SCHEME_VALUE = /^(?:only\s+)?(?:light|dark)(?:\s+only)?$/iu;
+
+/**
+ * Whether a module renders an `<html>` element that fixes the page's scheme,
+ * read from its JSX tree without running anything, so comments never count:
+ * a `data-theme` of `light` or `dark`, or any value the module's code picks,
+ * or an inline `style` object whose `colorScheme` is `light` or `dark`.
+ * @param {string} file
+ * @returns {boolean}
+ */
+export function htmlElementSetsScheme(file) {
+  let ast;
+  try {
+    ast = parseModule(file);
+  } catch {
+    return false;
+  }
+  return nodesOfType(ast.program, 'JSXOpeningElement').some(
+    (/** @type {any} */ element) => {
+      if (
+        element.name?.type !== 'JSXIdentifier' ||
+        element.name.name !== 'html'
+      ) {
+        return false;
+      }
+      const theme = propAttribute(element, 'data-theme');
+      if (theme) {
+        const value =
+          theme.value?.type === 'JSXExpressionContainer'
+            ? withoutTypeWrappers(theme.value.expression)
+            : theme.value;
+        if (value?.type !== 'StringLiteral') return Boolean(value);
+        if (value.value === 'light' || value.value === 'dark') return true;
+      }
+      const style = propAttribute(element, 'style');
+      const object =
+        style?.value?.type === 'JSXExpressionContainer'
+          ? withoutTypeWrappers(style.value.expression)
+          : null;
+      return (
+        object?.type === 'ObjectExpression' &&
+        object.properties.some(
+          (/** @type {any} */ property) =>
+            property.type === 'ObjectProperty' &&
+            ['colorScheme', 'color-scheme'].includes(
+              property.key?.name ?? property.key?.value,
+            ) &&
+            property.value?.type === 'StringLiteral' &&
+            FIXED_SCHEME_VALUE.test(property.value.value.trim()),
+        )
+      );
+    },
+  );
 }
 
 /**

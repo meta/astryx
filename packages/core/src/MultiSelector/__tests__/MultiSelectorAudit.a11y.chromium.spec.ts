@@ -12,19 +12,21 @@ import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import AxeBuilder from '@axe-core/playwright';
 import {
   expect,
   test,
   type Locator,
   type Page,
 } from '@astryxdesign/a11y-spec/playwright';
+import {checkAxe, type CheckAxeOptions} from '@astryxdesign/a11y-spec/axe';
 import {holdMotionStill} from '@astryxdesign/a11y-spec/chromium';
 import {
   DEFAULT_STORYBOOK_DIR,
   serveStorybook,
   type StaticServer,
 } from '@astryxdesign/a11y-spec/storybook';
+
+const AXE_OPTIONS: CheckAxeOptions = {include: '#storybook-root'};
 
 const OUTPUT = path.resolve('multi-selector-audit-evidence');
 
@@ -303,30 +305,6 @@ async function readPanel(combobox: Locator) {
   });
 }
 
-async function axe(page: Page) {
-  const results = await new AxeBuilder({page})
-    .include('#storybook-root')
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-    .analyze();
-  return {
-    violations: results.violations.flatMap(violation =>
-      violation.nodes.map(
-        node =>
-          `${violation.id} ${node.target.join(' ')}: ${node.failureSummary}`,
-      ),
-    ),
-    passes: results.passes.map(pass => pass.id),
-  };
-}
-
-function checkAxe(check: Check, result: Awaited<ReturnType<typeof axe>>) {
-  check(
-    result.violations.length === 0,
-    `axe: ${result.violations.join(' | ')}`,
-  );
-  check(result.passes.length > 0, 'axe checked nothing');
-}
-
 /** The combobox contract every built-in trigger holds at rest. */
 function checkRest(check: Check, name: string, c: Combobox) {
   check(c.tag === 'button', `${name}: trigger is a ${c.tag}`);
@@ -375,8 +353,7 @@ for (const mode of ['light', 'dark'] as const) {
         const rest = await readCombobox(combobox);
         checkRest(check, 'Columns', rest);
         check(rest.text === '2 selected', `trigger text ${rest.text}`);
-        const result = await axe(page);
-        checkAxe(check, result);
+        const result = await checkAxe(page, check, AXE_OPTIONS);
         await frame('rest', {rest, axe: result});
 
         const control = page.locator('.astryx-multi-selector', {
@@ -439,8 +416,7 @@ for (const mode of ['light', 'dark'] as const) {
             `popup start edge is ${startEdge}px from the trigger's`,
           );
         }
-        const openAxe = await axe(page);
-        checkAxe(check, openAxe);
+        const openAxe = await checkAxe(page, check, AXE_OPTIONS);
         // The active option's fill is under 3:1. The receipt records it
         // and does not fail on it.
         await frame('open-keyboard', {open, axe: openAxe});
@@ -496,8 +472,7 @@ for (const mode of ['light', 'dark'] as const) {
         heights.sm < heights.md && heights.md < heights.lg,
         `heights ${JSON.stringify(heights)}`,
       );
-      const result = await axe(page);
-      checkAxe(check, result);
+      const result = await checkAxe(page, check, AXE_OPTIONS);
       await frame('rest', {heights, axe: result});
     },
   });
@@ -538,8 +513,7 @@ for (const mode of ['light', 'dark'] as const) {
             `no "${name}" trigger`,
           );
         }
-        const result = await axe(page);
-        checkAxe(check, result);
+        const result = await checkAxe(page, check, AXE_OPTIONS);
         await frame('rest', {observed, axe: result});
       },
     });
@@ -587,8 +561,7 @@ for (const mode of ['light', 'dark'] as const) {
           icons.every(box => box.chevrons === 0 && box.icons === 1),
         `status icons per field: ${JSON.stringify(icons)}`,
       );
-      const result = await axe(page);
-      checkAxe(check, result);
+      const result = await checkAxe(page, check, AXE_OPTIONS);
       await frame('rest', {observed, icons, axe: result});
     },
   });
@@ -624,8 +597,7 @@ for (const mode of ['light', 'dark'] as const) {
       await settle(page);
       const after = await readCombobox(combobox);
       check(after.expanded === 'false', 'a press opened a read-only field');
-      const result = await axe(page);
-      checkAxe(check, result);
+      const result = await checkAxe(page, check, AXE_OPTIONS);
       await frame('rest', {c, hidden, after, axe: result});
     },
   });
@@ -691,8 +663,7 @@ for (const mode of ['light', 'dark'] as const) {
         (await combobox.getAttribute('aria-expanded')) === 'false',
         'ArrowDown opened a disabled field',
       );
-      const result = await axe(page);
-      checkAxe(check, result);
+      const result = await checkAxe(page, check, AXE_OPTIONS);
       await frame('focus', {c, shown, linked, axe: result});
     },
   });
@@ -712,8 +683,7 @@ for (const mode of ['light', 'dark'] as const) {
       check(c.ariaDisabled == null, `loading aria-disabled ${c.ariaDisabled}`);
       check(c.rootDisabled == null, `loading data-disabled ${c.rootDisabled}`);
       check(c.tabIndex === 0, `loading tabIndex ${c.tabIndex}`);
-      const result = await axe(page);
-      checkAxe(check, result);
+      const result = await checkAxe(page, check, AXE_OPTIONS);
       await frame('rest', {loading: c, axe: result});
 
       const none = page.getByRole('combobox', {name: /No options \(custom\)/});
@@ -796,8 +766,7 @@ for (const direction of ['ltr', 'rtl'] as const) {
         .locator(`[id="${popupId}"]`)
         .getAttribute('role');
       check(popupRole === 'group', `empty popup role: ${popupRole}`);
-      const result = await axe(page);
-      checkAxe(check, result);
+      const result = await checkAxe(page, check, AXE_OPTIONS);
       await frame('no-results', {emptyShown, popupRole, axe: result});
       await page.keyboard.press('Escape');
       await expect(trigger).toHaveAttribute('aria-expanded', 'false');
@@ -844,8 +813,7 @@ for (const mode of ['light', 'dark'] as const) {
           .getAttribute('aria-selected')) === 'true',
         'Design not selected',
       );
-      const result = await axe(page);
-      checkAxe(check, result);
+      const result = await checkAxe(page, check, AXE_OPTIONS);
       await frame('toggled', {axe: result});
       await page.keyboard.press('Escape');
       await expect(combobox).toHaveAttribute('aria-expanded', 'false');

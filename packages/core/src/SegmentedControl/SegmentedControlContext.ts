@@ -26,7 +26,7 @@ export interface SegmentedControlContextValue {
   /**
    * The id of the group's disabled-reason tooltip while the group is disabled
    * with a `disabledMessage`. It also describes each segment, so the segment that has focus is
-   * described by the reason (spec:AST-085 FR5).
+   * described by the reason.
    */
   disabledReasonID?: string;
   /**
@@ -36,11 +36,10 @@ export interface SegmentedControlContextValue {
    */
   isTouchPresentation?: boolean;
   /**
-   * A clearable control's clear, called with a click on the selected
-   * segment: its surface fades out and `onChange` receives `null`, unless
-   * Enter made the click. `null` without `isClearable`.
+   * A clearable control's clear, called by a click on the selected segment:
+   * `onChange` receives `null`. `null` without `isClearable`.
    */
-  clear?: ((click: React.MouseEvent<HTMLElement>) => void) | null;
+  clear?: (() => void) | null;
 }
 
 export const SegmentedControlContext =

@@ -19,6 +19,7 @@
 
 import React, {useMemo, useCallback, useRef, type ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
+import {touchHitAreaStyles} from '../internal/touchHitArea.stylex';
 import {colorVars, spacingVars, radiusVars} from '../theme/tokens.stylex';
 import {SegmentedControlContext} from './SegmentedControlContext';
 import {useInternalListFocus} from '../hooks/useListFocus';
@@ -174,7 +175,7 @@ const styles = stylex.create({
   },
   // Disabled: dimmed, with pointer events left on so a press can focus the
   // segment that holds the Tab stop and a reason tooltip can open on hover.
-  // Selection is blocked by the isDisabled guards (spec:AST-085 FR1, FR2).
+  // Selection is blocked by the isDisabled guards.
   disabled: {
     opacity: 0.5,
   },
@@ -373,16 +374,11 @@ export function SegmentedControl({
   // The two value shapes share one handler; only a clearable control ever
   // passes it null.
   const onChange = onChangeProp as (value: string | null) => void;
-  const callerProps = withholdCallerHandlers(rest, isDisabled);
   // A touch device (a coarse primary pointer) gets UIKit's motion: the
   // selection slides on a spring. Under a mouse it slides on the theme's
   // duration and easing.
   const isTouchPresentation = useTouchPresentation().isTouch;
   const trackRef = useRef<HTMLDivElement | null>(null);
-  const lastKeyRef = useRef('');
-  const forgetKey = () => {
-    lastKeyRef.current = '';
-  };
   // Every pointer's press is tracked. A drag from the selected segment
   // carries the lens, and the lift commits the segment nearest the pointer.
   // A lift outside the control commits nothing.
@@ -431,7 +427,6 @@ export function SegmentedControl({
 
   const handleContainerKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLDivElement>) => {
-      lastKeyRef.current = e.key;
       selection.keyPressed();
       if (!isDisabled) {
         onKeyDownProp?.(e);
@@ -441,8 +436,17 @@ export function SegmentedControl({
       }
       hint.onKeyDown(e);
       handleKeyDown(e);
+      // Enter on the selected segment of a clearable control does nothing:
+      // cancelling its keydown cancels the click it would make.
+      if (
+        isClearable &&
+        e.key === 'Enter' &&
+        (e.target as HTMLElement).getAttribute('aria-checked') === 'true'
+      ) {
+        e.preventDefault();
+      }
     },
-    [selection, isDisabled, onKeyDownProp, hint, handleKeyDown],
+    [selection, isDisabled, onKeyDownProp, hint, handleKeyDown, isClearable],
   );
 
   // Selection-follows-focus (APG radiogroup): useListFocus only *moves* focus,
@@ -500,17 +504,7 @@ export function SegmentedControl({
         ? disabledMessageTooltip.describedBy
         : undefined,
       isTouchPresentation,
-      clear: isClearable
-        ? (click: React.MouseEvent<HTMLElement>) => {
-            // Enter on a segment arrives as a click with no pointer, as Space
-            // does; the last key tells them apart. Enter never clears.
-            if (!click.detail && lastKeyRef.current === 'Enter') {
-              return;
-            }
-            selection.clearing(click.currentTarget);
-            onChange(null);
-          }
-        : null,
+      clear: isClearable ? () => onChange(null) : null,
     }),
     [
       value,
@@ -522,7 +516,6 @@ export function SegmentedControl({
       disabledMessageTooltip.describedBy,
       isTouchPresentation,
       isClearable,
-      selection,
     ],
   );
 
@@ -536,11 +529,7 @@ export function SegmentedControl({
           attachTrack,
           disabledMessageTooltip.ref,
         )}
-        {...callerProps}
-        // Enter's click comes before its keyup, so the key is forgotten
-        // there, or when focus leaves first: a later click with no pointer is
-        // not Enter's.
-        onKeyUp={chainEventHandlers(callerProps.onKeyUp, forgetKey)}
+        {...withholdCallerHandlers(rest, isDisabled)}
         role="radiogroup"
         aria-label={label}
         aria-disabled={isDisabled || undefined}
@@ -556,16 +545,13 @@ export function SegmentedControl({
         onFocus={chainEventHandlers(onFocusProp, handleContainerFocus)}
         // A blur places the stop again: a cleared segment holds it only
         // while it has focus.
-        onBlur={chainEventHandlers(
-          onBlurProp,
-          hint.onBlur,
-          handleFocus,
-          forgetKey,
-        )}
+        onBlur={chainEventHandlers(onBlurProp, hint.onBlur, handleFocus)}
         {...mergeProps(
           themeProps('segmented-control', {size}),
           stylex.props(
             styles.container,
+            // Half the gap is each segment's touch room toward the next.
+            touchHitAreaStyles.inlineGroupSpacing05,
             sizeStyles[size],
             layout === 'fill' && styles.fill,
             (isTouchPresentation || !isDisabled) && styles.lens,

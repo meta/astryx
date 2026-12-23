@@ -69,13 +69,9 @@ import {
 
 const storybook = withStorybook(test);
 
-/**
- * A segment's inline style without the touch hit insets utils/hitArea writes
- * under a coarse pointer: only what the selection motion writes.
- */
+/** A segment's inline style: what the selection motion writes. */
 function motionStyle(element: HTMLElement): string {
   return [...element.style]
-    .filter(property => !property.startsWith('--astryx-hit-inset-'))
     .map(property => `${property}: ${element.style.getPropertyValue(property)}`)
     .join('; ');
 }
@@ -2401,12 +2397,7 @@ test('a vetoed tap selects nothing, and the lens goes back to the selection', as
   expect(
     await control.group.evaluate(group =>
       [...group.querySelectorAll<HTMLElement>('[role="radio"]')]
-        .flatMap(segment =>
-          // Only what the motion writes: not utils/hitArea's touch insets.
-          [...segment.style].filter(
-            property => !property.startsWith('--astryx-hit-inset-'),
-          ),
-        )
+        .flatMap(segment => [...segment.style])
         .join(''),
     ),
   ).toBe('');
@@ -3013,7 +3004,7 @@ test('with a mouse a drag that leaves the control and lets go below it commits t
   }
 });
 
-test('with a mouse or a pen under Reduce Motion, a drag’s release lands the selection at once, with no fade (design:reduced-motion DR3)', async ({
+test('with a mouse or a pen under Reduce Motion, a drag’s release cross-fades the selection, as under a finger (design:reduced-motion DR3)', async ({
   browser,
 }) => {
   const {context, page, group, centerOf, lensShown} =
@@ -3068,7 +3059,7 @@ test('with a mouse or a pen under Reduce Motion, a drag’s release lands the se
       'true',
     );
     await expect.poll(lensShown, {timeout: 3000}).toBe(false);
-    expect(await stopSampling()).toEqual([]);
+    expect((await stopSampling()).length).toBeGreaterThan(0);
     // A pen, where the engine has one: back from Table to Grid.
     const driver = await webInputDriver(page);
     if (driver.pens) {
@@ -3085,7 +3076,7 @@ test('with a mouse or a pen under Reduce Motion, a drag’s release lands the se
         'true',
       );
       await expect.poll(lensShown, {timeout: 3000}).toBe(false);
-      expect(await stopSampling()).toEqual([]);
+      expect((await stopSampling()).length).toBeGreaterThan(0);
     }
   } finally {
     await context.close();
@@ -3498,18 +3489,12 @@ test.describe('isClearable (FR15)', () => {
   const checked = (control: Control) =>
     control.group.locator('[role="radio"][aria-checked="true"]');
 
-  test('a tap on the selected segment clears it, and its surface fades out in place', async ({
+  test('a tap on the selected segment clears it, and no surface stays behind', async ({
     page,
   }) => {
     const control = await openControl(page, CLEARABLE);
-    const grid = boxOf(await control.boxes(), 'grid');
     await control.tapSegment('grid');
     await expect(checked(control)).toHaveCount(0);
-    const fading = await readLayer(control.group, '::after');
-    expect(fading.visible).toBe(true);
-    expect(Math.abs(fading.center - (grid.x + grid.width / 2))).toBeLessThan(
-      1.5,
-    );
     await expect
       .poll(async () => (await readLayer(control.group, '::after')).visible, {
         timeout: 3000,
@@ -3559,7 +3544,7 @@ test.describe('isClearable (FR15)', () => {
 test.describe('isClearable (FR15) after a clear', () => {
   const CLEARABLE = 'core-segmentedcontrol--clearable';
 
-  test('the next tap fades the picked segment’s surface in where it is, then hands it back', async ({
+  test('the next tap selects the picked segment, as a first pick does', async ({
     page,
   }) => {
     const control = await openControl(page, CLEARABLE);
@@ -3567,20 +3552,10 @@ test.describe('isClearable (FR15) after a clear', () => {
     await expect(
       control.group.locator('[role="radio"][aria-checked="true"]'),
     ).toHaveCount(0);
-    await expect
-      .poll(async () => (await readLayer(control.group, '::after')).visible)
-      .toBe(false);
-    const table = boxOf(await control.boxes(), 'table');
     await control.tapSegment('table');
     await expect(control.segment('table')).toHaveAttribute(
       'aria-checked',
       'true',
-    );
-    const lens = await readLayer(control.group);
-    expect(lens.visible).toBe(true);
-    expect(lens.opacity).toBeLessThan(1);
-    expect(Math.abs(lens.center - (table.x + table.width / 2))).toBeLessThan(
-      1.5,
     );
     await expectLensHidden(control);
   });

@@ -14,7 +14,7 @@
  */
 
 import {useState, type ReactNode} from 'react';
-import {ContextMenu, type ContextMenuOption} from '../ContextMenu';
+import {ContextMenu, type ContextMenuOption} from '../ContextMenu/ContextMenu';
 import {Icon} from '../Icon';
 import type {StyleXStyles} from '../theme/types';
 import type {TableContextAction, TableContextActions} from './types';

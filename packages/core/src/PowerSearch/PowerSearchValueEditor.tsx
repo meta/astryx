@@ -170,8 +170,8 @@ function StringEditor({
   const width = presentation === 'bottom-sheet' ? '100%' : undefined;
   const currentValue = filterValue?.type === 'string' ? filterValue.value : '';
 
-  // When a searchSource is provided, render a typeahead instead of a plain
-  // text input so users get suggestions (#1103).
+  // When a searchSource is provided, render a typeahead instead of a plain text
+  // input so users get suggestions.
   if (operatorValue.searchSource) {
     const selectedItem: SearchableItem | null = currentValue
       ? {id: currentValue, label: currentValue}
@@ -251,8 +251,8 @@ function StringListEditor({
     };
   }, [operatorValue.searchSource]);
 
-  // Enable creatable mode when no searchSource is provided (free-text tags)
-  // or when isArbitraryStringAllowed is explicitly set (#1107).
+  // Enable creatable mode when no searchSource is provided (free-text tags) or
+  // when isArbitraryStringAllowed is explicitly set.
   const hasCreate =
     operatorValue.isArbitraryStringAllowed || !operatorValue.searchSource;
 
@@ -779,6 +779,9 @@ function DateRangeEditor({
         value={currentValue}
         onChange={handleChange}
         hasClear={false}
+        // The editor sits in PowerSearch's popover. A sheet over that popover
+        // would cover the filter it edits, so the calendar stays a popover.
+        presentation="popover"
       />
     </div>
   );
@@ -905,7 +908,7 @@ function EntityListEditor({
     };
   }, [operatorValue.searchSource]);
 
-  // Preserve photo in auxiliaryData so it round-trips through the tokenizer (#1106).
+  // Preserve photo in auxiliaryData so it round-trips through the tokenizer.
   const currentValue: SearchableItem[] = useMemo(() => {
     if (filterValue?.type !== 'entity_list') {
       return [];

@@ -1,0 +1,46 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+/** @type {import('@astryxdesign/cli/authoring').TemplateDoc} */
+export const doc = {
+  type: 'block',
+  exampleFor: 'CommandPalette',
+  name: 'CommandPalette — Ask',
+  displayName: 'CommandPalette — Ask',
+  description:
+    'A command palette that answers questions as well as finding things: suggested questions and a typing placeholder show what to ask, a pinned last row hands any query to an assistant, and the answer streams in with Stop, Copy and a follow-up field. Ask AI, assistant, copilot or chat in search.',
+  keywords: [
+    'ask',
+    'assistant',
+    'ai',
+    'answer',
+    'streaming',
+    'questions',
+    'suggestions',
+    'placeholder',
+    'follow-up',
+    'search',
+  ],
+  isReady: true,
+  aspectRatio: 4 / 3,
+  componentsUsed: [
+    'CommandPaletteFooter',
+    'CommandPaletteGroup',
+    'CommandPaletteInput',
+    'CommandPaletteItem',
+    'CommandPaletteList',
+    'Dialog',
+    'HStack',
+    'Icon',
+    'IconButton',
+    'Kbd',
+    'Layout',
+    'LayoutContent',
+    'LayoutFooter',
+    'LayoutHeader',
+    'Markdown',
+    'Skeleton',
+    'StackItem',
+    'Text',
+    'VStack',
+  ],
+};

@@ -6,7 +6,7 @@ export const doc = {
   exampleFor: 'Text',
   name: 'Text — Colors',
   displayName: 'Text — Colors',
-  description: 'All text color options (primary, secondary, disabled, placeholder, active) applied to body text to show their intended use.',
+  description: 'Text color options (primary, secondary, accent, disabled, placeholder) applied to body text to show their intended use.',
   isReady: true,
   aspectRatio: 16 / 9,
   componentsUsed: ['Text', 'Stack'],
