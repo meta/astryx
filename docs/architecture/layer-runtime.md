@@ -1024,7 +1024,13 @@ it on the surface inside the layer and run no layout while it plays.
   used by BaseTypeahead, DateInput, DateTimeInput, ChatComposerInput's
   trigger menu and a `usePopover` popover with `tabBehavior: 'pageOrder'`,
   and the per-document count of outside closes that a modal backdrop press
-  reads (`family:overlay-dismissal` FR11).
+  reads (`family:overlay-dismissal` FR11). The internal entry
+  `@astryxdesign/core/internal/outside-press` gives the charts package the
+  same `watchOutsidePress` operation for a tooltip selection that stays after
+  a touch lifts (`module:ChartTooltip/touchInput`): Charts supplies the plot as
+  the inside boundary and its shadow root, and closes on an outside pan. The
+  watch stays internal under `spec:AST-017` FR21; there is no public Layer
+  export and no product compatibility promise.
 - `DropdownMenuContext` and `DropdownMenuSubMenu` own the current local
   menu-cascade parent-close chain.
 - Dialog families own native modal/backdrop presentation and their local channel

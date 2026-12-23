@@ -19,6 +19,8 @@ verified_by:
 modules:
   [
     module:Chart/axisTitle,
+    module:Chart/dataTable,
+    module:Chart/heatmapCells,
     module:Chart/referenceLine,
     module:Chart/timeScale,
     module:Chart/trendLine,
@@ -106,17 +108,17 @@ Draft requirements identify their basis so observed code is not mistaken for an 
 
 ### Representative states
 
-| State               | Required invariant                                                      | Allowed variation                                            |
-| ------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------ |
-| Width not measured  | Height-reserving root only; no invalid SVG geometry.                    | Consumer root styling and DOM props remain applied.          |
-| Normal data         | Shared finite scales and one clipped group per resolved series.         | Mark shape, color, and content come from series definitions. |
-| Empty data          | Finite fallback scales; no invalid mark geometry.                       | Visible empty-state treatment remains unsettled.             |
-| Small data          | Named image plus hidden data table.                                     | Cell text follows supplied row values.                       |
-| More than 100 cells | Named image; built-in hidden table omitted.                             | Equivalent large-data alternative remains unsettled.         |
-| Title and subtitle  | Visible header; SVG title/description associations.                     | Consumer text content.                                       |
-| Legend enabled      | Derived or explicit items at top, bottom, start, or end.                | Alignment and supplied items.                                |
-| Tooltip enabled     | Pointer updates the indicator and grouped tooltip; leave clears it.     | Custom renderer and placement.                               |
-| Narrow / RTL        | No horizontal page overflow; logical stack placement follows direction. | Physical chart-domain order remains data-owned.              |
+| State               | Required invariant                                                                 | Allowed variation                                            |
+| ------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| Width not measured  | Height-reserving root only; no invalid SVG geometry.                               | Consumer root styling and DOM props remain applied.          |
+| Normal data         | Shared finite scales and one clipped group per resolved series.                    | Mark shape, color, and content come from series definitions. |
+| Empty data          | Finite fallback scales; no invalid mark geometry.                                  | Visible empty-state treatment remains unsettled.             |
+| Small data          | Named image plus hidden data table.                                                | Cell text follows supplied row values.                       |
+| More than 100 cells | Named image; a generated summary in place of the table (`module:Chart/dataTable`). | Individual values are not reachable as text.                 |
+| Title and subtitle  | Visible header; SVG title/description associations.                                | Consumer text content.                                       |
+| Legend enabled      | Derived or explicit items at top, bottom, start, or end.                           | Alignment and supplied items.                                |
+| Tooltip enabled     | Pointer updates the indicator and grouped tooltip; leave clears it.                | Custom renderer and placement.                               |
+| Narrow / RTL        | No horizontal page overflow; logical stack placement follows direction.            | Physical chart-domain order remains data-owned.              |
 
 ### Transformation and precedence order
 
@@ -134,7 +136,7 @@ Draft requirements identify their basis so observed code is not mistaken for an 
 - **AR1 — Named image.** The SVG MUST expose `role="img"` with the resolved accessible name.
 - **AR2 — Description.** A supplied subtitle MUST be linked through `aria-describedby` to an SVG `desc`.
 - **AR3 — Small-data alternative.** Up to 100 row×primary-series cells MUST be mirrored in a semantically headed, visually hidden table.
-- **AR4 — Large-data gap.** The current name-only path above the table cutoff does not guarantee an equivalent alternative; resolution requires owner review and remains an audit finding.
+- **AR4 — Large-data alternative.** Above the table cutoff, `module:Chart/dataTable` gives a generated summary in place of each table; individual values are not reachable as text.
 - **AR5 — Tooltip supplement.** Pointer tooltip content MUST NOT be the only available source for required chart information.
 
 ## Design relationships
@@ -214,7 +216,7 @@ None. This draft records observed behavior and open gaps only.
 
 ## Open questions
 
-- **OQ1 — Large-data alternative.** What equivalent nonvisual data or summary contract must Chart guarantee after the 100-cell table cutoff? (`human-api`)
+- **OQ1 — On-demand table.** Whether Chart offers a control that builds the full table on request above the cutoff. (`human-api`)
 - **OQ2 — Directional margins.** Should the experimental physical `left`/`right` margin fields migrate to logical names before a stable release? (`human-api`)
 - **OQ3 — Series metadata.** How should per-chart identity, stack state, and resolved colors move behind a private boundary before the canary API stabilizes? (`human-api`)
 - **OQ4 — Theming root.** Should Chart expose a public target for its plot/root surface, or intentionally remain token-only? (`human-design`)
