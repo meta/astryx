@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 import {describe, expect, it} from 'vitest';
-import {createHeadlessEditor} from '@lexical/headless';
+import {createEditor} from 'lexical';
 import {$createLinkNode} from '@lexical/link';
 import {$createParagraphNode, $createTextNode, $getRoot} from 'lexical';
 import {parseInlineAst} from '@astryxdesign/core/Markdown/parser';
@@ -28,7 +28,7 @@ const coreUrls = (markdown: string): string[] =>
 
 /** A link made in the editor to `url`, exported. */
 function exportLinkTo(url: string): string {
-  const editor = createHeadlessEditor({
+  const editor = createEditor({
     nodes: [...DEFAULT_NODES],
     onError(error) {
       throw error;

@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // The `react-native` topic `astryx docs` serves when a project installs this package (astryx.integration.mjs `docs`):
-// what the package is, how an app's native projects are generated, and the command line. Facts only; the README has
+// what the package is, its component docs, how an app's native projects are generated, and the command line. Facts only; the README has
 // the detail.
 import {createRequire} from 'node:module';
 
@@ -21,7 +21,14 @@ export default {
       id: 'package',
       title: 'One package',
       content: [
-        {type: 'prose', text: `Install ${name} with its peers (react, react-native). Components import from the package root; each native capability is its own entry (\`${name}/storage\`, \`/camera\`, \`/controls\`, \`/media\`, \`/microphone\`, \`/navigation\`, \`/pdf\`, \`/photos\`, \`/web\`) and is linked only when the app's package.json lists it under \`astryx.capabilities\`.`},
+        {type: 'prose', text: `Install ${name} with its peers (react, react-native). Components import from the package root, apart from a few the component docs name with their entry (the navigation and host components); each opt-in native capability is its own entry (\`${name}/camera\`, \`/media\`, \`/microphone\`, \`/pdf\`, \`/photos\`, \`/web\`) and is linked only when the app's package.json lists it under \`astryx.capabilities\`. The native controls (\`/controls\`), the navigation hosts (\`/navigation\`) and core (storage, files, network, haptics, clipboard, permissions, glass, symbols) link in every app.`},
+      ],
+    },
+    {
+      id: 'components',
+      title: 'Component docs',
+      content: [
+        {type: 'prose', text: `{@command component <Name>} answers from ${name}: what the component is for, its React Native props (a prop one platform alone offers says so) and, where the component has them, code examples, then where it differs from the web component and what it adds on iOS and Android. The examples ship with the package, beside each component's doc. They are code to read and copy into an app, and they render only in an app on a device or a simulator.`},
       ],
     },
     {

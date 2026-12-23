@@ -65,6 +65,7 @@ describe('React Native routing', () => {
       RELEASE_BUMP: 'false',
       RELEASE_BUMP_RESULT: 'skipped',
       TEST_UI_RESULT: 'success',
+      REPO_CHECKS_RESULT: 'success',
       TEST_NODE_RESULT: 'success',
       NODE_BROWSER_CONTRACTS_RESULT: 'success',
       SWIZZLE_PROOF_SCOPE_RESULT: 'success',
@@ -173,7 +174,7 @@ describe('React Native routing', () => {
       ]);
       expect(job.if).toMatch(/^\$\{\{ \(github\.event_name != 'pull_request'/);
       expect(ungated(job.if)).toBe(
-        "github.event_name != 'workflow_dispatch' && always() && !cancelled()",
+        "!cancelled() && (github.event_name != 'workflow_dispatch' && always() && !cancelled())",
       );
       expect(job['runs-on']).toBe(
         runsOn === 'ubuntu-latest'

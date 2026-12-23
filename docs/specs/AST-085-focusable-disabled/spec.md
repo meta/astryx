@@ -50,6 +50,14 @@ affects_consumer_docs:
 
 # Focusable disabled controls system spec
 
+<!-- path-applicability:v1 -->
+
+```json
+{
+  "paths": ["packages/core/src/Field/inputDisabledFocus.ts"]
+}
+```
+
 ## Intent
 
 Keyboard and screen-reader users can always reach a disabled control. They can

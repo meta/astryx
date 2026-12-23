@@ -15,6 +15,7 @@ import {useClock, useLocale, useWeekStart} from '../hooks';
 import {useCalendarStore} from '../store';
 import {STRINGS} from '../strings';
 import {useCalendarAppStyles} from '../styles';
+import {usePlainScrollContentStyle} from '../../../hostControl';
 import {EventRow} from './EventRow';
 
 type WeekStart = 0 | 1 | 2 | 3 | 4 | 5 | 6;
@@ -34,8 +35,10 @@ export function MonthView(): React.JSX.Element {
     () => occurrencesOn(state.events, state.selected),
     [state.events, state.selected],
   );
+  // The day's last event row scrolls clear of the navigation bar and of the Showcase's floating tools button (a plain scroll view).
+  const contentStyle = usePlainScrollContentStyle(s.monthScroll);
   return (
-    <ScrollView contentContainerStyle={s.monthScroll} testID="calendar-month">
+    <ScrollView contentContainerStyle={contentStyle} testID="calendar-month">
       <Calendar
         id="calendar-month-grid"
         value={state.selected}

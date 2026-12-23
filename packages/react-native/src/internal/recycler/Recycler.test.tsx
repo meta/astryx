@@ -27,6 +27,8 @@ import {
   stickyAt,
   stickyRange,
 } from './geometry';
+import {InertView} from '../../../platform/src/focus/InertView';
+import {Pressable} from '../../platform/Pressable';
 import {SlotPool} from './pool';
 import {splitContentPadding} from './contentPadding';
 import {Recycler, type RecyclerHandle, type RecyclerProps} from './Recycler';
@@ -341,6 +343,17 @@ describe('slot pool', () => {
     expect(pool.assign(keyed(['n', 'x']), 2).recycled).toBe(1);
   });
 });
+
+/**
+ * Row mounts and unmounts (cumulative) after each step of the parking case, as the recycler before parked slots turned
+ * inert gives them: at rest, parked, back, after the fling.
+ */
+const MAIN_COUNTS: Array<[number, number]> = [
+  [114, 45],
+  [114, 53],
+  [122, 53],
+  [667, 597],
+];
 
 describe('Recycler', () => {
   it('mounts the visible rows plus a viewport (at least 900 pt) each way at rest', () => {
@@ -837,6 +850,84 @@ describe('Recycler', () => {
         node => node.props.importantForAccessibility === 'no-hide-descendants',
       ),
     ).toBe(true);
+  });
+
+  it('parking adds no remount: a viewport that parks slots and brings them back, then a fling, mount and unmount the rows the earlier recycler does', () => {
+    let mounts = 0;
+    let unmounts = 0;
+    function Counted({title}: {title: string}): React.JSX.Element {
+      React.useEffect(() => {
+        mounts += 1;
+        return () => {
+          unmounts += 1;
+        };
+      }, []);
+      return (
+        <Pressable accessibilityRole="button" onPress={() => undefined}>
+          <Text>{title}</Text>
+        </Pressable>
+      );
+    }
+    const tree = mount({
+      data: items(400),
+      itemHeight: 44,
+      renderItem: item => <Counted title={item.title} />,
+      keepParked: 8,
+      slotOrder: 'row',
+    });
+    layout(tree, 1000);
+    scrollTo(tree, 3000);
+    const counts: Array<[number, number]> = [[mounts, unmounts]];
+    // A smaller viewport parks slots; the larger one brings slots back.
+    layout(tree, 500);
+    counts.push([mounts, unmounts]);
+    layout(tree, 1000);
+    counts.push([mounts, unmounts]);
+    // A fling down and back.
+    for (let step = 1; step <= 20; step += 1) {
+      scrollTo(tree, 3000 + step * 600);
+    }
+    for (let step = 19; step >= 0; step -= 1) {
+      scrollTo(tree, 3000 + step * 600);
+    }
+    counts.push([mounts, unmounts]);
+    expect(counts).toEqual(MAIN_COUNTS);
+  });
+
+  it('keyboard focus: a parked slot is inert (on Android its rows’ controls leave the focus search); a live one is not', () => {
+    const tree = mount({
+      data: items(200),
+      itemHeight: 44,
+      renderItem: item => (
+        <Pressable accessibilityRole="button" onPress={() => undefined}>
+          <Text>{item.title}</Text>
+        </Pressable>
+      ),
+      keepParked: 4,
+      slotOrder: 'row',
+    });
+    layout(tree, 1000);
+    scrollTo(tree, 3000);
+    layout(tree, 500);
+    const slots = tree.root.findAll(
+      node => node.type === InertView && node.props.inert !== undefined,
+    );
+    const parked = slots.filter(node => node.props.inert === true);
+    const live = slots.filter(node => node.props.inert === false);
+    expect(parked.length).toBeGreaterThan(0);
+    expect(live.length).toBeGreaterThan(0);
+    // A parked slot's host: off screen, no touch, hidden from assistive technology.
+    for (const slot of parked) {
+      const host = slot.children[0] as ReactTestInstance;
+      expect(host.props.pointerEvents).toBe('none');
+      expect(host.props.importantForAccessibility).toBe('no-hide-descendants');
+    }
+    // Live rows are what the rows show; each live row's button is reachable.
+    for (const slot of live) {
+      expect((slot.children[0] as ReactTestInstance).props.pointerEvents).toBe(
+        'auto',
+      );
+    }
   });
 
   it('scrollToIndex makes the target rows live in the render that issues the native scroll', () => {

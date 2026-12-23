@@ -194,4 +194,50 @@ static uint32_t RGBA(UIColor *color, UITraitCollection *traits)
   [host tearDown];
 }
 
+/**
+ * Themes switched quickly, with no settle between them (the screen starts as a theme with colours but no fill, as
+ * Neutral does): the field's fill is the current theme's after every switch — the theme's own fill, else UIKit's
+ * tertiarySystemFill, never none — and still after the next layout.
+ */
+- (void)testQuickThemeSwitchesKeepTheCurrentThemesFill
+{
+  AstryxStackHostSurfaceView *host = [[AstryxStackHostSurfaceView alloc] initWithFrame:_root.view.bounds];
+  AstryxStackHostHostSetNavigatorKey(host, @"search");
+  AstryxStackHostHostSetColorScheme(host, AstryxStackHostSeamColorSchemeLight);
+  [host didUpdateProps];
+  [_root.view addSubview:host];
+  AstryxStackScreenSurfaceView *screen = [[AstryxStackScreenSurfaceView alloc] initWithFrame:CGRectZero];
+  [screen addSubview:[UIView new]];
+  AstryxStackScreenHostSetRouteKey(screen, @"home");
+  AstryxStackScreenHostSetTitle(screen, @"Components");
+  AstryxStackScreenSeamHeaderSearchBarOptions *noFill = SearchOptions(
+      AstryxSeamColorMake(0x3E481DFF), AstryxSeamColorMake(0x546427FF), AstryxSeamColorMake(0x3E481DFF), AstryxSeamColorUnset());
+  AstryxStackScreenSeamHeaderSearchBarOptions *ownFill = SearchOptions(
+      AstryxSeamColorMake(0x25252AFF), AstryxSeamColorMake(0x5F5F64FF), AstryxSeamColorMake(0x25252AFF), AstryxSeamColorMake(0xE2E2E8FF));
+  AstryxStackScreenSeamHeaderSearchBarOptions *noColours =
+      SearchOptions(AstryxSeamColorUnset(), AstryxSeamColorUnset(), AstryxSeamColorUnset(), AstryxSeamColorUnset());
+  AstryxStackScreenHostSetHeaderSearchBarOptions(screen, noFill);
+  [screen didUpdateProps];
+  [host insertScreen:screen atIndex:0];
+  [host contentDidChange];
+  UISearchController *search = screen.controller.navigationItem.searchController;
+  XCTAssertNotNil(search);
+  UISearchTextField *textField = search.searchBar.searchTextField;
+  XCTAssertTrue([self spinUntil:^BOOL { return search.searchBar.window != nil; } timeout:3]);
+  NSArray<AstryxStackScreenSeamHeaderSearchBarOptions *> *steps = @[ ownFill, noFill, ownFill, noFill, ownFill, noColours ];
+  NSArray<NSString *> *names = @[ @"own fill", @"no fill", @"own fill again", @"no fill again", @"own fill a third time", @"no colours" ];
+  for (NSUInteger i = 0; i < steps.count; i++) {
+    AstryxStackScreenHostSetHeaderSearchBarOptions(screen, steps[i]);
+    [screen didUpdateProps];
+    UITraitCollection *traits = textField.traitCollection;
+    uint32_t expected = steps[i] == ownFill ? 0xE2E2E8FFu : RGBA(UIColor.tertiarySystemFillColor, traits);
+    XCTAssertNotEqual(expected & 0xFFu, 0u);
+    XCTAssertEqual(RGBA(textField.backgroundColor, traits), expected, @"%@: the current theme's fill at once", names[i]);
+    [screen.controller.view setNeedsLayout];
+    [screen.controller.view layoutIfNeeded];
+    XCTAssertEqual(RGBA(textField.backgroundColor, traits), expected, @"%@: the current theme's fill after a layout", names[i]);
+  }
+  [host tearDown];
+}
+
 @end

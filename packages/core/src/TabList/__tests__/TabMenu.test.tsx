@@ -11,7 +11,7 @@
 
 import {createRef} from 'react';
 import {afterAll, beforeAll, describe, expect, it, vi} from 'vitest';
-import {fireEvent, render, screen} from '@testing-library/react';
+import {fireEvent, render, screen, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {TabList} from '../TabList';
 import {Tab} from '../Tab';
@@ -180,5 +180,36 @@ describe('TabMenu menu', () => {
 
     expect(onChange).toHaveBeenCalledWith('reports');
     expect(hidePopover).toHaveBeenCalled();
+  });
+});
+
+describe('TabMenu held opening key', () => {
+  it("the opening key's auto-repeat does not pick the highlighted option", async () => {
+    const onChange = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <TabList value="home" onChange={onChange}>
+        <Tab value="home" label="Home" />
+        <TabMenu
+          label="More"
+          options={[
+            {value: 'analytics', label: 'Analytics'},
+            {value: 'reports', label: 'Reports'},
+          ]}
+        />
+      </TabList>,
+    );
+    screen.getByRole('button', {name: /More/}).focus();
+    await user.keyboard('{Enter>}');
+    const first = screen.getByRole('menuitemradio', {
+      name: 'Analytics',
+      hidden: true,
+    });
+    await waitFor(() => expect(first).toHaveFocus());
+    fireEvent.keyDown(first, {key: 'Enter', repeat: true});
+    fireEvent.keyUp(first, {key: 'Enter'});
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.keyDown(first, {key: 'Enter'});
+    expect(onChange).toHaveBeenCalledWith('analytics');
   });
 });

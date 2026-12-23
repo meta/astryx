@@ -7,9 +7,8 @@
  * @input Global pointerdown/keydown events
  * @output useInteractionModalityTracking, useInteractionModalityTrackingFor,
  *   and getInteractionModality, which reads how the user last interacted in a
- *   document, isTextEntrySincePointer, which reads whether every key since
- *   the last pointer press typed into a text-entry field, and
- *   isTabNavigation, which reads whether the last key was Tab
+ *   document, and isTextEntrySincePointer, which reads whether every key
+ *   since the last pointer press typed into a text-entry field
  * @position Internal document-wide singleton; used where `:focus-visible`
  *   alone is too broad
  */
@@ -45,8 +44,6 @@ type InteractionModalityStore = {
    * field. Undefined in a store that an older bundle made.
    */
   isTextEntrySincePointer?: boolean;
-  /** The last key pressed. */
-  lastKey?: string;
   isListening: boolean;
   /** Mounted consumers holding a second document's listeners. */
   consumers?: number;
@@ -85,7 +82,6 @@ function getStore(targetDocument: Document): InteractionModalityStore {
         return;
       }
       store.modality = 'keyboard';
-      store.lastKey = event.key;
       if (!isTextEntryKey(event)) {
         store.isTextEntrySincePointer = false;
       }
@@ -360,24 +356,6 @@ export function isTextEntrySincePointer(
   }
   const store = getStore(targetDocument);
   return store.isTextEntrySincePointer ?? store.modality === 'pointer';
-}
-
-/**
- * Whether the last input in `target`'s document, or the page's, was Tab, with
- * or without Shift, and no pointer press came after it: focus that arrives
- * now moved in the Tab order.
- */
-export function isTabNavigation(target?: Document | Node | null): boolean {
-  const targetDocument = documentOf(target);
-  const store = targetDocument == null ? null : getStore(targetDocument);
-  return store?.modality === 'keyboard' && store.lastKey === 'Tab';
-}
-
-function documentOf(target?: Document | Node | null): Document | null {
-  if (target == null) {
-    return typeof document === 'undefined' ? null : document;
-  }
-  return target.nodeType === 9 ? (target as Document) : target.ownerDocument;
 }
 
 /** Test-only: restore the initial state between cases. */

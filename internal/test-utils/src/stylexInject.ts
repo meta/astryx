@@ -6,21 +6,17 @@
  * @output The `inject` that vitest.config.ts names as the plugin's
  *   `runtimeInjection`: StyleX's own, plus every rule StyleX's dev runtime
  *   drops because it keys the rule by an at-rule's prelude alone, inserted
- *   into a sheet of its own
+ *   into a sheet of its own; and every jsdom sheet gets its rules without
+ *   StyleX's `:not(#\#)` specificity padding
  * @position Test setup only; production CSS comes from the build
  *   (`processStylexRules`), which keeps every rule
  *
- * StyleX 0.19.0's dev runtime keys each rule it has inserted
+ * StyleX 0.19.2's dev runtime keys each rule it has inserted
  * (`getSeenRuleKey` in `lib/es/inject.mjs`, which it does not export; copied
  * below as `seenRuleKey`) and inserts a rule only once per key. A conditional
- * rule whose prelude has one parenthesized condition,
- * `@media (min-width: 100px)`, is keyed by its prelude plus the key of the
- * rule inside it. Any other at-rule is keyed by its prelude alone:
- * - a prelude with more than one condition, such as
- *   `@media (prefers-reduced-motion: reduce) and (pointer: coarse)`, at the
- *   top level or inside a one-condition prelude;
- * - a named container query;
- * - `@starting-style`.
+ * rule (`@media`, `@supports` or `@container`, with any number of
+ * conditions) is keyed by its prelude plus the key of the rule inside it. Any
+ * other at-rule, such as `@starting-style`, is keyed by its prelude alone.
  *
  * jsdom then gets only the first rule written under such a key, and a test
  * that reads a later one reads nothing. This module inserts each of those
@@ -28,9 +24,7 @@
  * group last-member rule, which the test setup keeps out of jsdom
  * (jsdomRefusedRules.ts).
  *
- * facebook/stylex#1991 keys every conditional prelude by the rule inside it;
- * `@starting-style` rules still share one key there. Remove this module once
- * StyleX keys every rule by its own selector.
+ * Remove this module once StyleX keys every rule by its own selector.
  *
  * SYNC: When modified, update this header, /vitest.config.ts and
  * /internal/test-utils/src/README.md
@@ -41,11 +35,38 @@ import {GROUP_LAST_MEMBER} from './jsdomRefusedRules';
 
 type InjectArgs = Parameters<typeof inject>[0];
 
-// StyleX 0.19.0's `getSeenRuleKey`, as written in `lib/es/inject.mjs`.
+// StyleX's runtime pads a rule's selector with `:not(#\#)` for each priority
+// level, so that in a browser a later level wins by specificity. jsdom's
+// cascade ignores specificity (rules apply in sheet order; see
+// `getCascadedPropertyValue` in jsdom's style-rules.js), so in jsdom the
+// padding changes no computed style, only matching cost: every
+// getComputedStyle, which each role-and-name query calls, matches it against
+// every element. The padding is dropped before a rule reaches a jsdom sheet.
+// It still decides which rule an element with the id `#` matches; no test
+// renders one.
+const PADDING = ':not(#\\#)';
+const UNPADDED = Symbol.for('astryx.stylexUnpaddedInsertRule');
+if (typeof CSSStyleSheet !== 'undefined') {
+  const proto = CSSStyleSheet.prototype as CSSStyleSheet &
+    Record<symbol, boolean | undefined>;
+  if (proto[UNPADDED] !== true) {
+    const insertRule = proto.insertRule;
+    proto.insertRule = function (rule: string, index?: number): number {
+      return insertRule.call(
+        this,
+        rule.includes(PADDING) ? rule.replaceAll(PADDING, '') : rule,
+        index,
+      );
+    };
+    proto[UNPADDED] = true;
+  }
+}
+
+// StyleX 0.19.2's `getSeenRuleKey`, as written in `lib/es/inject.mjs`.
 const SELECTOR = /\s*([,])\s*/g;
-const ONE_CONDITION = /^@(media|supports|container)\s*\([^)]+\)\s*{/;
+const CONDITIONAL = /^@(media|supports|container)\b[^{]*\{/;
 function seenRuleKey(cssText: string): string | null {
-  if (ONE_CONDITION.test(cssText)) {
+  if (CONDITIONAL.test(cssText)) {
     const index = cssText.indexOf('{');
     const query = cssText.substring(0, index).trim();
     const next = seenRuleKey(cssText.substring(index + 1).trim());
@@ -60,7 +81,7 @@ function seenRuleKey(cssText: string): string | null {
 /** Whether StyleX keys `cssText` by an at-rule's prelude, not a selector. */
 function keyedByPrelude(cssText: string): boolean {
   let rest = cssText;
-  while (ONE_CONDITION.test(rest)) {
+  while (CONDITIONAL.test(rest)) {
     rest = rest.slice(rest.indexOf('{') + 1).trim();
   }
   return rest.startsWith('@');

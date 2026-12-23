@@ -22,6 +22,7 @@ import type {HostInstance} from 'react-native';
 import type {RNBaseProps} from '../../contract/base';
 import {Icon} from '../../Icon/Icon';
 import {composeLabel, useTargetAudit} from '../../internal/a11y';
+import {screenReaderElementProps} from '../../internal/screenReaderElement';
 import {baseTargetProps} from '../../internal/base';
 import {useContentAlignSelf} from '../../Stack/internal/selfAlign';
 import {SlotSizeContext} from '../../internal/size';
@@ -125,7 +126,7 @@ export function AnchoredBadge({
         ]}
         {...(label === undefined && !isButton && words
           ? {
-              accessible: true,
+              ...screenReaderElementProps(),
               accessibilityRole: 'text' as const,
               accessibilityLabel: words,
             }
@@ -183,7 +184,7 @@ export function AnchoredBadge({
   if (label !== undefined) {
     return (
       <View
-        accessible
+        {...screenReaderElementProps()}
         accessibilityRole="text"
         accessibilityLabel={name}
         {...baseProps}

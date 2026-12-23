@@ -12,7 +12,7 @@
 import {useState} from 'react';
 import {renderToString} from 'react-dom/server';
 import {describe, it, expect, vi, beforeEach, afterEach} from 'vitest';
-import {render, screen, fireEvent, waitFor} from '@testing-library/react';
+import {act, render, screen, fireEvent, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import * as stylex from '@stylexjs/stylex';
 import {colorVars} from '../theme/tokens.stylex';
@@ -75,7 +75,7 @@ beforeEach(() => {
 // accessibility tree. Use hidden: true to find it.
 const h = {hidden: true} as const;
 
-/** A busy control's Spinner is decorative and silent (spec:AST-086 FR8). */
+/** A busy control's Spinner is decorative and silent. */
 function expectSilentBusySpinner() {
   const spinner = document.querySelector('.astryx-spinner');
   expect(spinner).not.toBeNull();
@@ -1584,5 +1584,135 @@ describe('TextArea error without a message', () => {
       />,
     );
     expect(screen.queryByText('Invalid value')).toBeNull();
+  });
+});
+
+describe('TextArea size and status theme states', () => {
+  it('reflects the resolved size on the input container', () => {
+    const {container} = render(
+      <>
+        <TextArea label="Default" value="" onChange={() => {}} />
+        <TextArea label="Small" value="" onChange={() => {}} size="sm" />
+        <TextArea label="Large" value="" onChange={() => {}} size="lg" />
+      </>,
+    );
+    const sizes = Array.from(
+      container.querySelectorAll('.astryx-text-area'),
+      root => root.getAttribute('data-size'),
+    );
+    expect(sizes).toEqual(['md', 'sm', 'lg']);
+  });
+
+  it('reflects the status type on the input container, and none without a status', () => {
+    const {container} = render(
+      <>
+        <TextArea label="Plain" value="" onChange={() => {}} />
+        <TextArea
+          label="Warned"
+          value=""
+          onChange={() => {}}
+          status={{type: 'warning', message: 'Check this'}}
+        />
+      </>,
+    );
+    const [plain, warned] = Array.from(
+      container.querySelectorAll('.astryx-text-area'),
+    );
+    expect(plain).not.toHaveAttribute('data-status');
+    expect(warned).toHaveAttribute('data-status', 'warning');
+  });
+});
+
+describe('TextArea change Action', () => {
+  it('runs changeAction after onChange and shows the proposed value until it settles', async () => {
+    const calls: string[] = [];
+    let settle = () => {};
+    render(
+      <TextArea
+        label="Notes"
+        value="saved"
+        onChange={value => calls.push(`change:${value}`)}
+        changeAction={async value => {
+          calls.push(`action:${value}`);
+          await new Promise<void>(resolve => {
+            settle = resolve;
+          });
+        }}
+      />,
+    );
+    const textarea = screen.getByRole('textbox');
+    fireEvent.change(textarea, {target: {value: 'draft'}});
+    await waitFor(() =>
+      expect(calls).toEqual(['change:draft', 'action:draft']),
+    );
+    expect(textarea).toHaveValue('draft');
+    expect(textarea).toHaveAttribute('aria-busy', 'true');
+    await act(async () => {
+      settle();
+    });
+    await waitFor(() => expect(textarea).toHaveValue('saved'));
+    expect(textarea).not.toHaveAttribute('aria-busy');
+  });
+
+  it('runs no changeAction when onChange prevents the default', () => {
+    const changeAction = vi.fn(async () => {});
+    render(
+      <TextArea
+        label="Notes"
+        value=""
+        onChange={(_value, event) => event.preventDefault()}
+        changeAction={changeAction}
+      />,
+    );
+    fireEvent.change(screen.getByRole('textbox'), {target: {value: 'a'}});
+    expect(changeAction).not.toHaveBeenCalled();
+  });
+});
+
+describe('TextArea container click while unavailable', () => {
+  it('does not focus the textarea while disabled', () => {
+    render(<TextArea label="Notes" value="" onChange={() => {}} isDisabled />);
+    const textarea = screen.getByRole('textbox');
+    fireEvent.click(textarea.parentElement!);
+    expect(textarea).not.toHaveFocus();
+  });
+
+  it('does not focus the textarea while busy', () => {
+    render(<TextArea label="Notes" value="" onChange={() => {}} isLoading />);
+    const textarea = screen.getByRole('textbox');
+    fireEvent.click(textarea.parentElement!);
+    expect(textarea).not.toHaveFocus();
+  });
+});
+
+describe('TextArea description order', () => {
+  it('lists the caller description, description, status message, counter and disabled reason in that order', () => {
+    render(
+      <>
+        <span id="caller-note">Caller note</span>
+        <TextArea
+          label="Notes"
+          value="abc"
+          onChange={() => {}}
+          aria-describedby="caller-note"
+          description="Plain words only"
+          status={{type: 'error', message: 'Too vague'}}
+          maxLength={10}
+          isDisabled
+          disabledMessage="Locked by an admin"
+        />
+      </>,
+    );
+    const ids = (
+      screen.getByRole('textbox').getAttribute('aria-describedby') ?? ''
+    ).split(' ');
+    const texts = ids.map(id => document.getElementById(id)?.textContent);
+    expect(texts).toEqual([
+      'Caller note',
+      'Plain words only',
+      expect.stringContaining('Too vague'),
+      '3/10',
+      'Locked by an admin',
+    ]);
   });
 });

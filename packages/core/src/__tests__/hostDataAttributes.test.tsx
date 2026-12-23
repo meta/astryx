@@ -111,6 +111,11 @@ const FIXTURES: Readonly<Record<string, (probe: Probe) => ReactElement>> = {
   ChatMessageMetadata: probe => (
     <Core.ChatMessageMetadata timestamp="Now" {...probe} />
   ),
+  SelectableCardIndicatorState: probe => (
+    <Core.SelectableCardIndicatorState {...probe}>
+      {() => null}
+    </Core.SelectableCardIndicatorState>
+  ),
   MobileNavToggle: probe => (
     <Core.AppShellMobileContext value={mobileShell}>
       <Core.MobileNavToggle {...probe} />
@@ -226,6 +231,12 @@ const FIXTURES: Readonly<Record<string, (probe: Probe) => ReactElement>> = {
     <Core.ContextMenuRadioGroup label="Pick" value="a" onChange={noop}>
       <Core.ContextMenuRadioItem value="a" label="A" {...probe} />
     </Core.ContextMenuRadioGroup>
+  ),
+  CodeDiff: probe => (
+    <Core.CodeDiff
+      source={{before: 'a\n', after: 'b\n', path: 'a.ts'}}
+      {...probe}
+    />
   ),
   DropdownMenuRadioItem: probe => (
     <Core.DropdownMenuRadioGroup label="Pick" value="a" onChange={noop}>

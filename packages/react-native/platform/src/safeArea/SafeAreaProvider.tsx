@@ -21,6 +21,7 @@ import type {SafeAreaInsetsChangeEvent} from '../specs/AstryxSafeAreaProviderNat
 import SafeAreaProviderHost from '../specs/AstryxSafeAreaProviderNativeComponent';
 import {AstryxSafeArea} from './safeArea';
 import type {EdgeInsets, Metrics, Rect, SafeAreaProviderProps} from './types';
+import {reportUnknownProps} from '../warnings';
 
 export const SAFE_AREA_PROVIDER_NAME = 'AstryxSafeAreaProvider';
 
@@ -87,6 +88,9 @@ function firstMetrics(
 export function SafeAreaProvider(
   props: SafeAreaProviderProps,
 ): React.JSX.Element {
+  if (__DEV__) {
+    reportUnknownProps('SafeAreaProvider', props);
+  }
   const {children, initialMetrics, onMetricsChange, style, ...rest} = props;
   const parentInsets = React.useContext(SafeAreaInsetsContext);
   const parentFrame = React.useContext(SafeAreaFrameContext);

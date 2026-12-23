@@ -8,19 +8,23 @@
  *   tooltip surface; while a surface that closes on an outside tap is open (a popover, menu, context menu, HoverCard,
  *   tap-opened tooltip, picker list), a dismiss shield under the layers that takes the dismissing touch, so it never
  *   reaches the view under it; while a modal surface is open (a picker's option list) the host is the
- *   accessibility modal (iOS `accessibilityViewIsModal`: VoiceOver ignores the app beside it); LayerContext, LayerFrameContext (safe bounds ending at the docked software keyboard) and TooltipHostContext for the subtree, and the gesture-owner
- *   registry (a nested provider passes its parent's through)
+ *   accessibility modal (iOS `accessibilityViewIsModal`: VoiceOver ignores the app beside it); LayerContext,
+ *   LayerFrameContext (safe bounds ending at the docked software keyboard) and TooltipHostContext for the subtree,
+ *   and the gesture-owner registry (a nested provider passes its parent's through); on Android, the window's
+ *   assertive announcement region when it is a window root (the app's, a presented surface's)
  * @position Mounted once by the app inside AstryxProvider (and InsetsProvider); nearest provider wins (core passes a
- *   nested provider through). `toast` places the toast region; core
- *   `inset` (numbers or CSS lengths) is not in the generated contract yet.
- * RN/system control: RN `Modal` was considered and is used by modal surfaces (Dialog, Drawer, BottomSheet), but
- *   a Modal takes focus and touches from the app, which a tooltip, popover or toast must not; so the host is a
- *   plain absolute-fill View with `pointerEvents: 'box-none'` (A §1.3, rn-library.md section 3.7).
- * Bars (item 4): the host is a later sibling of the navigator's stack and tab hosts, so on iOS it draws above the
- *   system bars. It never covers them on purpose: surfaces that cover the bars present through UIKit (the presentation
- *   host, or RN `Modal`), and the in-page surfaces here place inside the frame's `clear` area — the safe area less the
+ *   nested provider through). `toast` places the toast region; core's `inset` (numbers or CSS lengths) is not in the
+ *   generated contract.
+ * RN/system control: modal surfaces (Dialog, Drawer, BottomSheet) use RN `Modal`, but a Modal takes focus and
+ *   touches from the app, which a tooltip, popover or toast must not; so the host is a plain absolute-fill View with
+ *   `pointerEvents: 'box-none'`.
+ * Bars: the host is a later sibling of the navigator's stack and tab hosts, so on iOS it draws above the system
+ *   bars. It never covers them on purpose: surfaces that cover the bars present through UIKit (the presentation host,
+ *   or RN `Modal`), and the in-page surfaces here place inside the frame's `clear` area — the safe area less the
  *   InsetsProvider `chrome` and the bars the focused screens report (iOS only).
- * Composition: React context; layers render in present() order; layers read the provider's theme context.
+ * Composition: React context; layers render in present() order; a floating surface (menu, popover, tooltip) wraps
+ *   what it presents in its presenter's theme (the theme read where the surface opens, not this provider's); other
+ *   layers present without it.
  */
 import React from 'react';
 import {useWindowDimensions, View} from 'react-native';
@@ -47,11 +51,14 @@ import {
   type BarsRegistry,
   type BarsReport,
 } from '../platform/barsRegistry';
+import {BottomBarAwayContext} from '../internal/bottomBarAway';
+import {TopChromeAwayContext} from '../internal/headerCollapse';
 import {useKeyboardFrame} from '../platform/keyboard';
 import type {Rect} from '../Tooltip/internal/place';
 import {TooltipSurface} from '../Tooltip/internal/TooltipSurface';
 import {
   aboveKeyboard,
+  AnnounceWindow,
   LayerChromeContext,
   LayerContext,
   LayerFrameContext,
@@ -113,7 +120,22 @@ export function LayerProvider({
   const outer = useLayerContext();
   const isPresentedLayer = React.useContext(PresentedLayerContext);
   const insets = useInsets();
-  const providedChrome = useChromeInsets();
+  // Hide-on-scroll can slide the screen's bottom bar away, and a large title can collapse its header. The chrome keeps
+  // their room, so content does not jump. Layers take the part of that room that nothing covers now.
+  const screenChrome = useChromeInsets();
+  const barAway = React.useContext(BottomBarAwayContext);
+  const topAway = React.useContext(TopChromeAwayContext);
+  const providedChrome = React.useMemo<Insets4>(() => {
+    if (topAway <= 0 && barAway <= 0) {
+      return screenChrome;
+    }
+    const less = {
+      ...screenChrome,
+      top: Math.max(0, screenChrome.top - topAway),
+      bottom: Math.max(0, screenChrome.bottom - barAway),
+    };
+    return isZeroInsets(less) ? ZERO_INSETS : less;
+  }, [screenChrome, topAway, barAway]);
   // Bars the focused screens report (platform/barsRegistry; iOS): the navigator's native bars and drawn chrome, which
   // the provider's own InsetsProvider `chrome` cannot see from above the navigator. Reports land in a ref; the provider
   // re-renders for one only while something is presented (the frame is read only by presented layers), so focus and
@@ -509,28 +531,30 @@ export function LayerProvider({
                     {...base}
                     style={[styles.root.fill, base.style]}
                     onTouchStart={onTouchStart}>
-                    {children}
-                    <View
-                      ref={hostRef}
-                      style={styles.root.host}
-                      onLayout={onHostLayout}
-                      testID="astryx-layer-host"
-                      accessibilityViewIsModal={modals > 0}>
-                      <LayerFrameContext.Provider value={frame}>
-                        {shields > 0 || shieldTouch || tip !== null ? (
-                          // The dismiss shield: over the app, under every layer. A touch outside the open surfaces lands
-                          // here, is claimed (so no view under it gets it, a scroll included) and still reaches the root's
-                          // onTouchStart, where the surfaces that close on an outside touch close.
-                          shieldHole ? (
-                            // With a trigger left uncovered: four pieces around it (a touch on the trigger reaches it).
-                            <View
-                              testID="astryx-layer-dismiss-shield"
-                              style={styles.root.shield}
-                              pointerEvents="box-none"
-                              accessible={false}
-                              importantForAccessibility="no">
-                              {shieldPieces(toHost(shieldHole.rect, frame)).map(
-                                (piece, index) => (
+                    <AnnounceWindow isWindow={isPresentedLayer}>
+                      {children}
+                      <View
+                        ref={hostRef}
+                        style={styles.root.host}
+                        onLayout={onHostLayout}
+                        testID="astryx-layer-host"
+                        accessibilityViewIsModal={modals > 0}>
+                        <LayerFrameContext.Provider value={frame}>
+                          {shields > 0 || shieldTouch || tip !== null ? (
+                            // The dismiss shield: over the app, under every layer. A touch outside the open surfaces lands
+                            // here, is claimed (so no view under it gets it, a scroll included) and still reaches the root's
+                            // onTouchStart, where the surfaces that close on an outside touch close.
+                            shieldHole ? (
+                              // With a trigger left uncovered: four pieces around it (a touch on the trigger reaches it).
+                              <View
+                                testID="astryx-layer-dismiss-shield"
+                                style={styles.root.shield}
+                                pointerEvents="box-none"
+                                accessible={false}
+                                importantForAccessibility="no">
+                                {shieldPieces(
+                                  toHost(shieldHole.rect, frame),
+                                ).map((piece, index) => (
                                   <View
                                     key={index}
                                     testID={`astryx-layer-dismiss-shield-${index}`}
@@ -539,41 +563,41 @@ export function LayerProvider({
                                     importantForAccessibility="no"
                                     {...shieldHandlers}
                                   />
-                                ),
-                              )}
-                            </View>
-                          ) : (
-                            <View
-                              testID="astryx-layer-dismiss-shield"
-                              style={styles.root.shield}
-                              accessible={false}
-                              importantForAccessibility="no"
-                              {...shieldHandlers}
+                                ))}
+                              </View>
+                            ) : (
+                              <View
+                                testID="astryx-layer-dismiss-shield"
+                                style={styles.root.shield}
+                                accessible={false}
+                                importantForAccessibility="no"
+                                {...shieldHandlers}
+                              />
+                            )
+                          ) : null}
+                          {/* An AppHeader in a layer (a sheet, a dialog) draws in place: it is never the screen's bar. */}
+                          <HeaderScreenContext.Provider value={null}>
+                            <HeaderPlacementContext.Provider value="inline">
+                              {layers.map(entry => (
+                                <React.Fragment key={entry.key}>
+                                  {entry.render()}
+                                </React.Fragment>
+                              ))}
+                            </HeaderPlacementContext.Provider>
+                          </HeaderScreenContext.Provider>
+                          {tip ? (
+                            <TooltipSurface
+                              content={tip.words}
+                              anchor={toHost(tip.anchor, frame)}
+                              bounds={frame.clear ?? frame.safe}
+                              placement="above"
+                              alignment="center"
+                              testID="astryx-tooltip-host-surface"
                             />
-                          )
-                        ) : null}
-                        {/* An AppHeader in a layer (a sheet, a dialog) draws in place: it is never the screen's bar. */}
-                        <HeaderScreenContext.Provider value={null}>
-                          <HeaderPlacementContext.Provider value="inline">
-                            {layers.map(entry => (
-                              <React.Fragment key={entry.key}>
-                                {entry.render()}
-                              </React.Fragment>
-                            ))}
-                          </HeaderPlacementContext.Provider>
-                        </HeaderScreenContext.Provider>
-                        {tip ? (
-                          <TooltipSurface
-                            content={tip.words}
-                            anchor={toHost(tip.anchor, frame)}
-                            bounds={frame.clear ?? frame.safe}
-                            placement="above"
-                            alignment="center"
-                            testID="astryx-tooltip-host-surface"
-                          />
-                        ) : null}
-                      </LayerFrameContext.Provider>
-                    </View>
+                          ) : null}
+                        </LayerFrameContext.Provider>
+                      </View>
+                    </AnnounceWindow>
                   </View>
                 </TooltipHostContext.Provider>
               </LayerContext.Provider>

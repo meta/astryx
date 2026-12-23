@@ -1852,11 +1852,12 @@ describe('rule 4 — the test join enforces the breaking-change check', () => {
   const gate = join.steps.find(step =>
     /needs\.breaking-changeset\.result/.test(String(step.if)),
   );
-  /** The gate step's condition for a pull request whose breaking-changeset ended `result`. */
+  /** The gate step's condition for a pull request whose breaking-changeset ended `result`, in a run that reports the check. */
   const runs = result =>
     // eslint-disable-next-line no-new-func
     Function(
       `return ${String(gate.if)
+        .replace(/env\.WITHHELD/g, "''")
         .replace(/github\.event_name/g, "'pull_request'")
         .replace(/needs\.breaking-changeset\.result/g, JSON.stringify(result))
         .replace(/!=/g, '!==')

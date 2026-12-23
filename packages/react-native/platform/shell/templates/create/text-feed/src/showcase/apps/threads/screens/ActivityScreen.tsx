@@ -6,7 +6,9 @@
  * avatar with the library Badge's glyph for what they did (a filled heart, a reply bubble, a person, a repost…),
  * the library RichText with their handle as its lead run ("ada.brooks liked your thread"), the time, the post it is
  * about, and on a follow a Follow back button. A row opens the post (or, for a follow, the person) through the
- * library's row press model. Visiting the tab clears its badge.
+ * library's row press model. Visiting the tab clears its badge. At a large text size (useStackAtLargeText) the row
+ * shows the avatar without its corner badge, the handle gets its own lines (wrapping only after a dot), the post's
+ * words take every line they need, and Follow back goes under the words.
  */
 import React, {useCallback, useMemo, useState} from 'react';
 import {FlatList, View} from 'react-native';
@@ -21,7 +23,11 @@ import {
 } from '@astryxdesign/react-native';
 import {RichText} from '../../../../local-components/RichText';
 import type {IconName} from '@astryxdesign/react-native';
-import {Pressable, useRowPressFeedback} from '@astryxdesign/react-native';
+import {
+  Pressable,
+  useRowPressFeedback,
+  useStackAtLargeText,
+} from '@astryxdesign/react-native';
 import {createStyles} from '@astryxdesign/react-native/styles';
 import {ACTIVITY, ago, person} from '../data';
 import type {Activity, ActivityKind} from '../data';
@@ -29,6 +35,7 @@ import {useTextFeedNav} from '../routes';
 import {useTextFeedStore} from '../store';
 import {STRINGS} from '../strings';
 import {EmptyNote} from '../components/EmptyNote';
+import {SHRINK_FLOOR} from '../components/PostRow';
 import {useFocusEffect, useScreenScrollProps} from '../../../../nav';
 
 export type ActivityFilter =
@@ -64,6 +71,23 @@ export const ACTIVITY_LOOK: Readonly<
   repost: {glyph: 'repeat', variant: 'success', verb: STRINGS.verbRepost},
 };
 
+/** The post a row is about shows this many lines at the regular sizes; at a large text size it is never cut. */
+export const POST_PREVIEW_LINES = 2;
+
+/**
+ * A handle may wrap only after a dot ("maximiliana." then "oyelaranwhitfield"): a zero-width space after each dot is the
+ * only place a line can end, since a handle has no spaces and the text would otherwise split it mid-word, beside Follow
+ * back at the default size too (pure; exported for tests).
+ */
+export function handleBreaks(handle: string): string {
+  return handle.split('.').join('.\u200B');
+}
+
+/** One line for each dot-separated part, so the handle is never cut; a part wider than the row shrinks (to SHRINK_FLOOR). */
+export function handleLines(handle: string): number {
+  return handle.split('.').length;
+}
+
 export function filterActivity(
   items: readonly Activity[],
   filter: ActivityFilter,
@@ -77,7 +101,8 @@ const useActivityStyles = createStyles(a => {
   const {space, color} = a.tokens;
   return {
     screen: {flex: 1, backgroundColor: color.backgroundBody},
-    chips: {paddingVertical: space.s2},
+    // The filter chips start on the 16 pt/dp page gutter, the title's and the avatars' edge.
+    chips: {paddingVertical: space.s2, paddingHorizontal: space.s4},
     surface: {backgroundColor: color.backgroundBody},
     row: {
       flexDirection: 'row',
@@ -95,11 +120,16 @@ const useActivityStyles = createStyles(a => {
       alignItems: 'baseline',
       gap: space.s1,
     },
+    followUnder: {alignSelf: 'flex-start', paddingTop: space.s1},
   };
 });
 
 function ActivityRow({item}: {item: Activity}): React.JSX.Element {
   const s = useActivityStyles();
+  // At a large text size the corner badge grows with the text and the avatar does not, so the badge would cover the
+  // avatar. The sentence already names what happened: the row shows the avatar alone, and the words take every line
+  // they need.
+  const isLargeText = useStackAtLargeText();
   const nav = useTextFeedNav();
   const row = useRowPressFeedback();
   const {state, dispatch, findPost} = useTextFeedStore();
@@ -108,6 +138,18 @@ function ActivityRow({item}: {item: Activity}): React.JSX.Element {
   const post = item.postId !== undefined ? findPost(item.postId) : undefined;
   const isFollowing = state.following[who.id] === true;
   const testID = `threads-activity-${item.id}`;
+  // Follow back sits beside the words at the regular sizes; at a large text size it goes under them, since beside them
+  // it took the row's width and left the words a column one letter wide.
+  const followButton =
+    item.kind === 'follow' ? (
+      <Button
+        label={isFollowing ? STRINGS.followingButton : STRINGS.followBack}
+        variant={isFollowing ? 'secondary' : 'primary'}
+        size="sm"
+        onClick={() => dispatch({type: 'toggleFollow', personId: who.id})}
+        id={`${testID}-follow`}
+      />
+    ) : null;
   return (
     <Pressable
       {...row.pressableProps}
@@ -154,18 +196,36 @@ function ActivityRow({item}: {item: Activity}): React.JSX.Element {
         <>
           {row.layer(pressState)}
           <View style={s.row}>
-            <Badge
-              glyph={look.glyph}
-              variant={look.variant}
-              placement="bottom-end"
-              id={`${testID}-badge`}>
-              <Avatar name={who.name} size="md" tooltip={false} />
-            </Badge>
+            {isLargeText ? (
+              <Avatar name={who.name} alt="" size="md" tooltip={false} />
+            ) : (
+              <Badge
+                glyph={look.glyph}
+                variant={look.variant}
+                placement="bottom-end"
+                id={`${testID}-badge`}>
+                <Avatar name={who.name} alt="" size="md" tooltip={false} />
+              </Badge>
+            )}
             <View style={s.words}>
+              {isLargeText ? (
+                <Text
+                  weight="semibold"
+                  maxLines={handleLines(who.handle)}
+                  hasShrinkToFit
+                  minimumScale={SHRINK_FLOOR}
+                  id={`${testID}-handle`}>
+                  {handleBreaks(who.handle)}
+                </Text>
+              ) : null}
               <View style={s.line}>
-                <RichText lead={who.handle} entities={[]}>
-                  {look.verb}
-                </RichText>
+                {isLargeText ? (
+                  <Text>{look.verb}</Text>
+                ) : (
+                  <RichText lead={handleBreaks(who.handle)} entities={[]}>
+                    {look.verb}
+                  </RichText>
+                )}
                 <Timestamp
                   value={ago(item.minutesAgo)}
                   format="relative_short"
@@ -175,24 +235,18 @@ function ActivityRow({item}: {item: Activity}): React.JSX.Element {
                 />
               </View>
               {post ? (
-                <Text color="secondary" maxLines={2}>
+                <Text
+                  color="secondary"
+                  {...(isLargeText ? null : {maxLines: POST_PREVIEW_LINES})}
+                  id={`${testID}-post`}>
                   {post.text}
                 </Text>
               ) : null}
+              {followButton !== null && isLargeText ? (
+                <View style={s.followUnder}>{followButton}</View>
+              ) : null}
             </View>
-            {item.kind === 'follow' ? (
-              <Button
-                label={
-                  isFollowing ? STRINGS.followingButton : STRINGS.followBack
-                }
-                variant={isFollowing ? 'secondary' : 'primary'}
-                size="sm"
-                onClick={() =>
-                  dispatch({type: 'toggleFollow', personId: who.id})
-                }
-                id={`${testID}-follow`}
-              />
-            ) : null}
+            {followButton !== null && !isLargeText ? followButton : null}
           </View>
         </>
       )}

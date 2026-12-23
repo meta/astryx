@@ -133,6 +133,7 @@ function harness(
           return {data: files};
         },
         listReviews: methods.listReviews,
+        dismissReview: async input => calls.push({type: 'dismiss', input}),
       },
       repos: {
         getCommit: async () => ({
@@ -241,6 +242,9 @@ function mutations(calls) {
 }
 
 describe('review-clear exact-head workflow', () => {
+  const statusesOf = calls =>
+    calls.filter(call => call?.type === 'status').map(call => call.input);
+
   it('does not let an H1 approval mutate the H2 gate', async () => {
     const h = harness([review('APPROVED', head1)]);
 
@@ -328,7 +332,7 @@ describe('review-clear exact-head workflow', () => {
     });
   });
 
-  it('restores a previously green owned gate after exact-head changes requested', async () => {
+  it('fails a previously green owned gate after an exact-head request for changes', async () => {
     const h = harness([review('APPROVED'), review('CHANGES_REQUESTED')], {
       labels: [],
       statuses: [clearedGate],
@@ -336,12 +340,12 @@ describe('review-clear exact-head workflow', () => {
 
     await run(h);
 
-    const pendingIndex = h.calls.findIndex(
-      call => call?.type === 'status' && call.input.state === 'pending',
+    const failureIndex = h.calls.findIndex(
+      call => call?.type === 'status' && call.input.state === 'failure',
     );
     const labelIndex = h.calls.findIndex(call => call?.type === 'add-label');
-    expect(pendingIndex).toBeGreaterThan(-1);
-    expect(labelIndex).toBeGreaterThan(pendingIndex);
+    expect(failureIndex).toBeGreaterThan(-1);
+    expect(labelIndex).toBeGreaterThan(failureIndex);
     expect(h.calls).toContainEqual(
       expect.objectContaining({type: 'add-label'}),
     );
@@ -350,10 +354,56 @@ describe('review-clear exact-head workflow', () => {
       input: expect.objectContaining({
         sha: head2,
         context: 'review-required',
+        state: 'failure',
+        description: 'Changes requested by @engineer at this version.',
+      }),
+    });
+  });
+
+  it('fails a waiting gate on an exact-head request for changes with no approval before it', async () => {
+    const h = harness([review('CHANGES_REQUESTED')]);
+
+    await run(h);
+
+    expect(statusesOf(h.calls)).toEqual([
+      expect.objectContaining({
+        state: 'failure',
+        description: 'Changes requested by @engineer at this version.',
+      }),
+    ]);
+  });
+
+  it('keeps the gate waiting, not failing, when the request for changes is dismissed', async () => {
+    const h = harness([review('CHANGES_REQUESTED'), review('DISMISSED')]);
+
+    await run(h);
+
+    expect(statusesOf(h.calls)).toEqual([
+      expect.objectContaining({
         state: 'pending',
         description: 'Waiting on code review after approval withdrawal.',
       }),
+    ]);
+  });
+
+  it('clears a failed gate when that owner later approves the same head', async () => {
+    const h = harness([review('CHANGES_REQUESTED'), review('APPROVED')], {
+      statuses: [
+        gateStatus(
+          'failure',
+          'Changes requested by @engineer at this version.',
+        ),
+      ],
     });
+
+    await run(h);
+
+    expect(statusesOf(h.calls)).toEqual([
+      expect.objectContaining({
+        state: 'success',
+        description: 'Cleared by code-owner approval.',
+      }),
+    ]);
   });
 
   it('restores a gate cleared under a spec wait and then spec-approved, on changes requested', async () => {
@@ -382,13 +432,13 @@ describe('review-clear exact-head workflow', () => {
     expect(h.calls).toContainEqual({
       type: 'status',
       input: expect.objectContaining({
-        state: 'pending',
-        description: 'Waiting on code review after approval withdrawal.',
+        state: 'failure',
+        description: 'Changes requested by @engineer at this version.',
       }),
     });
   });
 
-  it('does not mutate the label when the pending status persistently fails', async () => {
+  it('does not mutate the label when the failing status persistently fails', async () => {
     const h = harness([review('APPROVED'), review('CHANGES_REQUESTED')], {
       labels: [],
       statusFailure: true,
@@ -400,7 +450,7 @@ describe('review-clear exact-head workflow', () => {
     expect(h.calls).toContainEqual(
       expect.objectContaining({
         type: 'status-attempt',
-        input: expect.objectContaining({state: 'pending'}),
+        input: expect.objectContaining({state: 'failure'}),
       }),
     );
     expect(h.calls.some(call => call?.type === 'status')).toBe(false);
@@ -496,8 +546,8 @@ describe('review-clear review-app approval for write-access authors', () => {
 
     expect(statusesOf(h.calls)).toEqual([
       expect.objectContaining({
-        state: 'pending',
-        description: 'Waiting on code review after approval withdrawal.',
+        state: 'failure',
+        description: 'Changes requested by the review app at this version.',
       }),
     ]);
     expect(h.calls).toContainEqual(
@@ -610,8 +660,75 @@ describe('review-clear review-app approval for write-access authors', () => {
     await run(h);
 
     expect(statusesOf(h.calls)).toEqual([
-      expect.objectContaining({state: 'pending'}),
+      expect.objectContaining({
+        state: 'failure',
+        description: 'Changes requested by @engineer at this version.',
+      }),
     ]);
+  });
+});
+
+describe("review-clear dismisses the review app's requests for changes after an engineering owner's exact-head approval", () => {
+  const LATER = '2026-11-20T12:00:00Z';
+  const dismissals = calls => calls.filter(call => call?.type === 'dismiss');
+
+  it("dismisses the app's requests for changes, and clears the gate on the owner's approval", async () => {
+    const h = harness(
+      [
+        {id: 41, ...appReview('CHANGES_REQUESTED', head1)},
+        {id: 42, ...appReview('CHANGES_REQUESTED')},
+        {id: 43, ...review('APPROVED'), submitted_at: LATER},
+      ],
+      {reviewApp: APP},
+    );
+
+    await run(h);
+
+    expect(dismissals(h.calls).map(call => call.input)).toEqual(
+      [41, 42].map(review_id => ({
+        owner: 'meta',
+        repo: 'astryx',
+        pull_number: 17,
+        review_id,
+        message: 'Dismissed: an engineering owner approved this version.',
+      })),
+    );
+    expect(h.calls).toContainEqual({
+      type: 'status',
+      input: expect.objectContaining({
+        context: 'review-required',
+        state: 'success',
+      }),
+    });
+  });
+
+  it("dismisses nothing while the owner's newer request for changes stands", async () => {
+    const h = harness(
+      [
+        {id: 41, ...appReview('CHANGES_REQUESTED')},
+        {id: 43, ...review('APPROVED')},
+        {id: 44, ...review('CHANGES_REQUESTED'), submitted_at: LATER},
+      ],
+      {reviewApp: APP},
+    );
+
+    await run(h);
+
+    expect(dismissals(h.calls)).toEqual([]);
+  });
+
+  it('dismisses nothing once the head moves', async () => {
+    const h = harness(
+      [
+        {id: 41, ...appReview('CHANGES_REQUESTED')},
+        {id: 43, ...review('APPROVED'), submitted_at: LATER},
+      ],
+      {reviewApp: APP, moveAfterFirstRead: true},
+    );
+
+    await run(h);
+
+    expect(dismissals(h.calls)).toEqual([]);
   });
 });
 
@@ -807,7 +924,7 @@ describe("review-clear re-gates a trainer pass on the review app's own pull requ
     ['a request for changes', 'CHANGES_REQUESTED'],
     ['a dismissal', 'DISMISSED'],
   ])(
-    'sets review-required pending again after %s of the trainer pass',
+    'gates review-required again after %s of the trainer pass',
     async (_name, state) => {
       const h = harness([review('APPROVED'), review(state)], {
         labels: [],
@@ -818,13 +935,22 @@ describe("review-clear re-gates a trainer pass on the review app's own pull requ
 
       await run(h);
 
+      // A request for changes fails the gate; a dismissal leaves it waiting.
       expect(h.calls).toContainEqual({
         type: 'status',
         input: expect.objectContaining({
           sha: head2,
           context: 'review-required',
-          state: 'pending',
-          description: 'Waiting on code review after approval withdrawal.',
+          ...(state === 'CHANGES_REQUESTED'
+            ? {
+                state: 'failure',
+                description: 'Changes requested by @engineer at this version.',
+              }
+            : {
+                state: 'pending',
+                description:
+                  'Waiting on code review after approval withdrawal.',
+              }),
         }),
       });
     },
