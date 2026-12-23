@@ -214,7 +214,7 @@ defines it.
 ### DEC-7 — Table's windowing follows Table's scroll container
 
 **Reference:** `architecture:list-windowing/DEC-7`
-**Decider:** `cixzhang`, `2026-12-09 10:07 PT`
+**Decider:** `cixzhang`, `2026-12-09`
 
 > Table virtualizer scroller will need to account for scrollers that are not the table container
 

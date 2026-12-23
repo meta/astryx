@@ -861,9 +861,7 @@ handling are Table's contract.
 **Reference:** `component:Table/DEC-16`
 **Decider:** `cixzhang`, `2026-12-10`
 
-> "Can we include ref and container without two competing props?" — Owner
-> decision, 2026-12-10 04:38 PT (Cindy), choosing `scrollContainer`
-> (`'table'` or `'page'`) or a ref
+Owner decision, 2026-12-10: one prop, `scrollContainer`, takes `'table'`, `'page'` or a ref, instead of two competing props.
 
 DEC-13 makes where a Table scrolls an option. Table names that one scroll
 container with one prop, `scrollContainer`: `'table'`, `'page'`, or a ref to an
