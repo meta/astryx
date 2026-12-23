@@ -109,3 +109,44 @@ test('without opt-in, a later row can start beneath the icon', async ({
   const wrapped = rest.find(token => token.top > first.top + 1);
   expect(wrapped?.left).toBeLessThan(first.left);
 });
+
+for (const [story, tokenCount] of [
+  ['overflow-inline', 6],
+  ['with-start-icon-and-tokens', 3],
+] as const) {
+  test(`${story}: collapsed opt-in keeps tokens that fit and preserves the input`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({width: 300, height: 400});
+    await page.goto(
+      `${origin}/iframe.html?id=core-tokenizer--${story}&viewMode=story&args=alignWrappedTokens:!true;tokenOverflowBehavior:unfocusedInline;presentation:popover`,
+    );
+    const field = page.locator('.astryx-tokenizer');
+    const input = field.getByRole('combobox');
+    const inputBefore = await input.elementHandle();
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+    });
+    const overflow = field.locator('.astryx-overflow-list');
+    const overflowCount = overflow.getByText(/^\+\d+ more$/);
+    await expect(
+      overflow.getByText('Alice Johnson', {exact: true}),
+    ).toBeVisible();
+    await expect(overflowCount).not.toHaveText(`+${tokenCount} more`);
+    await expect(overflowCount).toBeVisible();
+
+    await input.focus();
+    await expect(field.locator('.astryx-token')).toHaveCount(tokenCount);
+    await input.blur();
+    await expect(
+      overflow.getByText('Alice Johnson', {exact: true}),
+    ).toBeVisible();
+    await expect(overflowCount).toBeVisible();
+    expect(
+      await input.evaluate(
+        (current, previous) => current === previous,
+        inputBefore,
+      ),
+    ).toBe(true);
+  });
+}

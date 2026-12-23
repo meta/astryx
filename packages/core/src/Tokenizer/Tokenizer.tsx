@@ -503,6 +503,12 @@ const styles = stylex.create({
     rowGap: TOKEN_ROW_INSET,
   },
   unboxedRows: {display: 'contents'},
+  collapsedTokenRow: {
+    display: 'flex',
+    flex: '1 1 0',
+    minWidth: 0,
+    alignItems: 'center',
+  },
   token: {
     display: 'flex',
     flexShrink: 0,
@@ -1000,11 +1006,16 @@ function TokenTrack({
   children: ReactNode;
 }): ReactNode {
   if (scrollArea == null) {
-    // Keep the same input mounted as selection or focus changes the layout.
+    // Keep the input mounted across layout changes. The collapsed list still
+    // needs a parent box to measure how many tokens fit beside the icon.
     return keepsRows ? (
       <div
         {...stylex.props(
-          hasIconColumn ? styles.tokenRows : styles.unboxedRows,
+          isTruncated
+            ? styles.collapsedTokenRow
+            : hasIconColumn
+              ? styles.tokenRows
+              : styles.unboxedRows,
         )}>
         {children}
       </div>
