@@ -7,7 +7,7 @@ export default defineConfig({
   resolve: {
     alias: {
       '@astryxdesign/theme-neutral/built': path.resolve(
-        __dirname,
+        import.meta.dirname,
         '../../packages/themes/neutral/src/neutralTheme.ts',
       ),
     },
