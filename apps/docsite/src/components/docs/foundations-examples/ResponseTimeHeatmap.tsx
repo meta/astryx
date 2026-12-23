@@ -77,7 +77,7 @@ export default function ResponseTimeHeatmap() {
         </VStack>
       </div>
       <details>
-        <summary>View exact times</summary>
+        <summary>Show data</summary>
         <table>
           <caption>
             Median response time by hour and weekday, in milliseconds

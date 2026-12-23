@@ -170,7 +170,7 @@ export default function HeatmapChart() {
         </div>
       </VStack>
       <details>
-        <summary>View exact changes</summary>
+        <summary>Show data</summary>
         <table>
           <caption>Headcount change by team, in people</caption>
           <thead>

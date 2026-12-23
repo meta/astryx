@@ -33,7 +33,7 @@ export const docs = {
           items: [
             '**Choose a chart** (see {@link generic:choose-a-chart}): match your question and data to a chart type.',
             '**Anatomy** (see {@link generic:chart-anatomy}): learn what each part of a chart does.',
-            '**Chart types** (see {@link namespace:chart-types}) and **Layout & interactions** (see {@link namespace:layout-and-interactions}): build the chart, and keep it readable as its size, data, and input change.',
+            '**Chart types** (see {@link namespace:chart-types}) and **Layout & interactions** (see {@link namespace:layout-and-interactions}): build the chart, and keep it readable as its size, data, and input change. **Defaults by chart type** (see {@link generic:chart-defaults}) gives each chart type one default frame, cue, label, and legend.',
             '**Styling** (see {@link namespace:chart-styling}): apply data colors and chart styles. The **Token reference** (see {@link namespace:references}) lists the token values.',
             '**Accessibility** (see {@link namespace:accessibility}): make the chart work for everyone, and check it before you ship.',
           ],

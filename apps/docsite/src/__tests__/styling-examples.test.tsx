@@ -100,7 +100,8 @@ it('uses default chart styling and no legend for the one-series quarterly chart'
   });
   const [color] = getChartColors(neutralTheme).categorical(1);
   expect(chart.querySelector(`path[stroke="${color}"]`)).toHaveAttribute('d');
-  expect(chart.querySelectorAll(`circle[fill="${color}"]`)).toHaveLength(4);
+  // Dots are off by default: the line draws no point markers.
+  expect(chart.querySelectorAll(`circle[fill="${color}"]`)).toHaveLength(0);
   expect(
     chart.querySelector(
       'line[stroke="var(--color-border-emphasized)"][stroke-dasharray="6 3"]',
@@ -165,7 +166,7 @@ it('labels the response-time scale in milliseconds and lists every time in a tab
   for (const label of ['100 ms', '250 ms', '400 ms']) {
     expect(screen.getByText(label, {exact: true})).toBeInTheDocument();
   }
-  expect(screen.getByText('View exact times')).toBeInTheDocument();
+  expect(screen.getByText('Show data')).toBeInTheDocument();
   const table = screen.getByRole('table', {
     name: 'Median response time by hour and weekday, in milliseconds',
     hidden: true,
@@ -381,7 +382,7 @@ it('labels the order-change scale at both ends and 0%, and lists every change in
       label,
     ).toHaveLength(1);
   }
-  expect(screen.getByText('View exact changes')).toBeInTheDocument();
+  expect(screen.getByText('Show data')).toBeInTheDocument();
   const table = screen.getByRole('table', {
     name: 'Change in online orders from last week',
     hidden: true,

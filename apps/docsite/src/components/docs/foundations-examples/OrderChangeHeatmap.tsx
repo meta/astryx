@@ -88,7 +88,7 @@ export default function OrderChangeHeatmap() {
         </VStack>
       </div>
       <details>
-        <summary>View exact changes</summary>
+        <summary>Show data</summary>
         <table>
           <caption>Change in online orders from last week</caption>
           <thead>

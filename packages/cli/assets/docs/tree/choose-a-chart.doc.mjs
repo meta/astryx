@@ -12,7 +12,7 @@ export const docs = {
   placement: {parent: 'namespace:visualization', slot: 'guides', order: 3},
   category: 'guide',
   description:
-    'Decide whether you need a chart, match the shape of your data to a chart type, and avoid showing more than 8 series on a chart.',
+    'Decide whether you need a chart, match the shape of your data to a chart type, and decide how many series to name.',
   keywords: [
     'choose a chart',
     'which chart',
@@ -72,6 +72,10 @@ export const docs = {
               '**Line chart** (see "Line charts" in {@link generic:common-chart-types})',
             ],
             [
+              'An amount over time that readers see as a volume from zero, such as storage in use',
+              '**Area chart** (see "Area charts" in {@link generic:common-chart-types})',
+            ],
+            [
               'Cumulative or stacked volume over time',
               '**Stacked area chart** (see "Area charts" in {@link generic:common-chart-types})',
             ],
@@ -122,7 +126,7 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: 'Avoid showing more than 8 series on a chart. Beyond that, series become hard to tell apart. If you need to show more data, consider filtering it, splitting it into several charts, or combining the extra series into an "Other" series.',
+          text: 'Name at most 8 series on one chart. The categorical palette has 10 colors, so 8 named series and "Other" each get their own color with one to spare. Beyond that, series become hard to tell apart. Group the rest into one "Other" series: choose the named series by their total over the whole period, and keep the same members in "Other" at every x value. To show more series by name, filter the data or split it into several charts.',
         },
         {
           type: 'prose',

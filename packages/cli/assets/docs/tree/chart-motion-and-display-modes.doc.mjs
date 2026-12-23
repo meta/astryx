@@ -80,7 +80,7 @@ export const docs = {
           type: 'list',
           style: 'unordered',
           items: [
-            'Keep series distinguishable without color, through dash patterns, marker shapes, direct labels, or patterns.',
+            'Keep series distinguishable without color. Keep the cue each chart type uses in **Non-color cues** (see "Non-color cues" in {@link generic:chart-defaults}), and add patterns, such as stripes, only where a forced-colors mode removes the fills.',
             'Keep values readable: the labels, legend, and data table still carry every value when the colors change.',
             'Keep focus and selection visible in forced-colors mode.',
           ],

@@ -21,7 +21,7 @@ const data = [
 export default function ReferenceChart() {
   const series = [
     referenceLine({y: 55, y2: 65}),
-    line('online', {label: 'Online orders', dots: true}),
+    line('online', {label: 'Online orders'}),
     referenceLine({y: 60, label: 'Target: 60'}),
   ];
   return (

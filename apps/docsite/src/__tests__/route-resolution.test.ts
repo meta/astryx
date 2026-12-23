@@ -250,6 +250,7 @@ describe('route resolution', () => {
       'Hover indicator',
       'Hover dots',
       'Placement',
+      'Pointer and keyboard',
       'Focus',
     ]);
     // The sidebar lists the sub-pages under the overview.
@@ -415,7 +416,7 @@ describe('route resolution', () => {
     const page = pageBySlug.get('visualization-chart-types');
     const titles = page?.sections.map(section => section.title) ?? [];
     // The page opens with the guide's first chart type; the namespace has no
-    // intro.
+    // intro. The defaults for each chart type follow the chart types.
     expect(titles).toEqual([
       'Bar charts',
       'Line charts',
@@ -423,6 +424,14 @@ describe('route resolution', () => {
       'Combining marks',
       'Scatter charts',
       'Heatmaps',
+      'Defaults by chart type',
+      'Chart frame',
+      'Non-color cues',
+      'Orientation',
+      'Dots and value labels',
+      'Legend',
+      'Text on data colors',
+      'Show data',
     ]);
     const start = '/docs/visualization-chart-types#bar-charts';
     expect(docRedirects['visualization-chart-types-common-chart-types']).toBe(

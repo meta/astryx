@@ -42,7 +42,7 @@ export default function LiveOrders({
   }
 
   const {neutral} = useChartColors().semantic;
-  const series = [line('orders', {label: 'Orders', dots: true})];
+  const series = [line('orders', {label: 'Orders'})];
   if (data.some(row => row.time === selectedTime)) {
     series.push(referenceLine({x: selectedTime, color: neutral}));
   }

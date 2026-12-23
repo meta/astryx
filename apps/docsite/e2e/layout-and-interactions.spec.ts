@@ -17,7 +17,7 @@ test('zero and missing values are visible without interacting with the chart', a
       )
       .and(card.locator('span')),
   ).toBeVisible();
-  await card.getByText('View counts', {exact: true}).click();
+  await card.getByText('Show data', {exact: true}).click();
   const tables = card.getByRole('table', {name: /Weekly orders/});
   await expect(tables).toHaveCount(2);
   for (const table of await tables.all()) {

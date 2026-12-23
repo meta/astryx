@@ -41,8 +41,8 @@ export default function ChartAnatomy() {
   const colors = useChartColors();
   const [online, store] = colors.categorical(2);
   const series = [
-    line('online', {label: 'Online', color: online, dots: true}),
-    line('store', {label: 'In-store', color: store, dots: true}),
+    line('online', {label: 'Online', color: online}),
+    line('store', {label: 'In-store', color: store}),
     referenceLine({
       y: target,
       label: `Target: ${target} orders`,

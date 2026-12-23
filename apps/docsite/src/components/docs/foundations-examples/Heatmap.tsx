@@ -75,7 +75,7 @@ export default function OrdersHeatmap() {
         </VStack>
       </div>
       <details>
-        <summary>View exact order counts</summary>
+        <summary>Show data</summary>
         <table>
           <caption>Online orders by day and time of day</caption>
           <thead>
