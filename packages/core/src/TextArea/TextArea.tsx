@@ -88,11 +88,12 @@ registerEnglishFallback(english);
 const COUNTER_WARNING_THRESHOLD = 0.8;
 
 const styles = stylex.create({
-  // The wrapper is a bare positioning context. The <textarea> spans the full
-  // container and carries its own internal padding; icons, status/spinner, and
-  // the character counter are absolutely-positioned overlays anchored to the
-  // container corners. This keeps the native resize grip in the true
-  // bottom end corner and lets the scrollbar represent the full input area.
+  // The wrapper is a bare positioning context. The <textarea> spans the
+  // container's width and carries its own internal padding; the icons and the
+  // status/spinner are absolutely-positioned overlays anchored to the
+  // container's top corners. The counter is a row under the textarea, not an
+  // overlay: text scrolls under anything painted over the scroll area, and
+  // bottom padding clears it only at the end of the scroll range.
   wrapper: {
     zIndex: 1,
     display: 'block',
@@ -105,7 +106,7 @@ const styles = stylex.create({
     paddingBlock: 0,
     paddingInline: 0,
     // Internal inline padding for the textarea's text. Defined on the wrapper
-    // so the counter (a sibling overlay) inherits the same value and stays
+    // so the counter (a sibling row) inherits the same value and stays
     // aligned with the text edge. Kept as an internal var so it can later be
     // driven by a theme "padding" translation without touching either child.
     '--_textarea-inline-padding': spacingVars['--spacing-2'],
@@ -157,10 +158,6 @@ const styles = stylex.create({
   textareaWithBusyStatus: {
     paddingInlineEnd: `calc(var(--_textarea-inline-padding) + ${spacingVars['--spacing-12']})`,
   },
-  // Reserve bottom padding so text clears the character counter overlay.
-  textareaWithCounter: {
-    paddingBottom: spacingVars['--spacing-7'],
-  },
   startIcon: {
     position: 'absolute',
     top: spacingVars['--spacing-2'],
@@ -177,16 +174,15 @@ const styles = stylex.create({
     alignItems: 'center',
     gap: spacingVars['--spacing-2'],
   },
-  // Character counter lives inside the input container, anchored at the
-  // bottom end underneath the textarea, aligned to the same inline inset as
-  // the text.
+  // The counter takes its own row at the end edge, aligned to the text's
+  // inline inset, so no line of text runs under it.
   counter: {
-    position: 'absolute',
-    bottom: spacingVars['--spacing-1'],
-    insetInlineEnd: 'var(--_textarea-inline-padding)',
-    pointerEvents: 'none',
     display: 'flex',
+    justifyContent: 'flex-end',
     alignItems: 'center',
+    paddingBlockEnd: spacingVars['--spacing-1'],
+    paddingInline: 'var(--_textarea-inline-padding)',
+    pointerEvents: 'none',
     gap: spacingVars['--spacing-1'],
     fontFamily: typographyVars['--font-family-body'],
     fontSize: typeScaleVars['--text-supporting-size'],
@@ -737,7 +733,6 @@ export function TextArea({
               // text for an icon that never appears.
               (isBusy || statusIcon != null) && styles.textareaWithStatus,
               isBusy && statusIcon != null && styles.textareaWithBusyStatus,
-              maxLength != null && styles.textareaWithCounter,
             ),
           )}
         />
