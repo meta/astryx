@@ -23,6 +23,8 @@ verified_by:
   [
     packages/core/src/CheckboxInput/CheckboxInput.test.tsx,
     packages/core/src/DropdownMenu/DropdownMenu.test.tsx,
+    packages/core/src/MultiSelector/MultiSelector.heldKey.test.tsx,
+    packages/core/src/Selector/Selector.heldKey.test.tsx,
     packages/core/src/Selector/Selector.test.tsx,
     packages/core/src/Slider/Slider.test.tsx,
     packages/core/src/Tooltip/hoverIntent.test.ts,
@@ -265,6 +267,12 @@ work.
   browser takes the pointer (`pointercancel`), or the person presses Escape.
   The highlight then returns at once. SegmentedControl, the family's named
   exception, is the one such group (`spec:AST-020` DEC-6).
+- **INV15 — A held activation key is one press.** A held activation key
+  (Enter, or Space where a component activates on keydown) is one press: the
+  first keydown acts, and the keydowns the keyboard repeats while it stays down
+  do not act again. Arrow keys and typing still repeat. A caller's `onKeyDown`
+  still receives every keydown. `family:buttons` FR13 is the buttons family's
+  form of this rule.
 
 ## Allowed variation
 
@@ -379,6 +387,7 @@ reachability, newer-intent precedence, and the evidence/scope guard were approve
 | INV12      | Unit tests of native scroll's progress and real-browser proofs of its adopters                                                                                                                                                                                                                                                             | Progress routed through React state, a missing edge, travel under Reduce Motion, use where native scroll-driven animation is supported, or a public export fails                                                                                                                                            |
 | INV13      | Source boundary check over Core and each family member's pointer-stream tests                                                                                                                                                                                                                                                              | A member outside menus and Selector's and MultiSelector's options that tracks a held pointer across its actions with its own code, or a public export of the tracker, fails                                                                                                                                 |
 | INV14      | `actionGroupTracker.test.ts` one-axis cases and SegmentedControl's drift, past-the-end, cancel and Escape browser cases                                                                                                                                                                                                                    | A one-axis group that cancels a press on a drift off it, loses its end action past an end, or keeps its highlight after a cancel or Escape, fails                                                                                                                                                           |
+| INV15      | `Selector.heldKey.test.tsx` and `MultiSelector.heldKey.test.tsx` held Enter and Space cases                                                                                                                                                                                                                                                | A repeated keydown of a held activation key that acts again, or a caller `onKeyDown` that stops receiving the repeats, fails                                                                                                                                                                                |
 
 Real-browser evidence is required when the behavior depends on
 `:focus-visible`, pointer capability, touch or pen synthesis, rendered focus
