@@ -5,8 +5,9 @@
 /**
  * @file useTooltip.tsx
  * @input Uses useLayer, useTouchTriggerInternal, the hover recognizer, React hooks
- * @output Exports useTooltip hook with stable trigger refs for hover/focus/tap tooltips
- *   and imperative show() and hide() for an app-built toggle trigger
+ * @output Exports useTooltip hook with stable trigger refs for hover/focus/tap tooltips,
+ *   imperative show() and hide() for an app-built toggle trigger, and the internal
+ *   TooltipAttachment used by Button and Avatar
  * @position Layer hook; builds on useLayer for tooltip behavior
  *
  * SYNC: When modified, update:
@@ -23,6 +24,7 @@ import {
   useState,
   type ReactNode,
   type RefCallback,
+  type RefObject,
   useSyncExternalStore,
 } from 'react';
 import {createPortal} from 'react-dom';
@@ -30,6 +32,7 @@ import {useCommittedRef} from '../hooks/useCommittedRef';
 import {getNodeText} from '../utils/getNodeText';
 import {holdMouseMoves, isMouseMove} from '../utils/inputStream';
 import {createStore, type SharedStore} from '../utils/sharedRealm';
+import {createSharedContext} from '../utils/sharedContext';
 import {useIsomorphicLayoutEffect} from '../hooks/useIsomorphicLayoutEffect';
 import {
   DESCRIPTION_SUFFIX,
@@ -171,6 +174,31 @@ export type TooltipFocusTrigger = 'auto' | 'always' | 'never';
  * Touch trigger behavior for tooltips
  */
 export type TooltipTouchTrigger = LayerTouchTrigger;
+
+interface TooltipAttachmentContextValue {
+  /** The layer id the trigger names in `aria-describedby` in server markup. */
+  id?: string;
+  /** The trigger element the sibling tooltip attaches to. */
+  triggerRef: RefObject<HTMLElement | null>;
+}
+
+/**
+ * The trigger and layer id a sibling tooltip attaches to. Core components that
+ * mount `TooltipAttachment` only while tooltip content is present render the
+ * trigger themselves, so they pass its ref here and the tooltip syncs its
+ * listeners with the element. It is not exported from the package entry.
+ */
+export const TooltipAttachmentContext =
+  createSharedContext<TooltipAttachmentContextValue | null>(
+    'TooltipAttachmentContext',
+    1,
+    null,
+  );
+TooltipAttachmentContext.displayName = 'TooltipAttachmentContext';
+
+// Triggers an attachment mounted to, so a later attachment answers keyboard
+// focus that stayed on the trigger.
+const attachedAnchors = new WeakSet<HTMLElement>();
 
 export interface TooltipOptions {
   /**
@@ -461,6 +489,9 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
     onHide,
   } = options;
   const maxWidthValue = resolveMaxWidth(maxWidth);
+  // Set by a sibling attachment whose component renders the trigger element.
+  const attachment = use(TooltipAttachmentContext);
+  const anchorRef = attachment?.triggerRef ?? null;
 
   // A tooltip stays open while its trigger is hovered, so it must never settle
   // over the trigger. Content taller than the room above and below opens beside
@@ -469,6 +500,7 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
   // first show and then stays. A page of closed tooltips mounts no layers.
   const layer = useLayerInternal({
     mode: 'context',
+    id: attachment?.id,
     onShow,
     onHide,
     keepsAnchorClear: true,
@@ -929,6 +961,7 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
     showNow,
     opensOnFocus,
     presentInterest,
+    reattach: attachment?.id != null,
     answerTap,
   });
 
@@ -1059,11 +1092,16 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
       // dismissed with Escape stays closed.
       const focused = el.ownerDocument.activeElement;
       const wasSuppressed = wasSuppressedRef.current;
+      const reattach = latest().reattach;
+      const wasAttached = reattach && attachedAnchors.has(el);
+      if (reattach) {
+        attachedAnchors.add(el);
+      }
       if (latest().isEnabled) {
         wasSuppressedRef.current = false;
       }
       if (
-        wasSuppressed &&
+        (wasSuppressed || wasAttached) &&
         latest().isEnabled &&
         latest().isOpen === undefined &&
         latest().focusTrigger !== 'never' &&
@@ -1146,6 +1184,36 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
     },
     [layerRef, interactionRef],
   );
+
+  // The element the anchor context's trigger ref named when it was attached.
+  const anchoredElementRef = useRef<HTMLElement | null>(null);
+  // Effect: synchronizes the tooltip's trigger listeners with the element the
+  // anchor context names. Not a callback, ref callback or CSS because the
+  // trigger element belongs to the component that renders it, outside this
+  // tooltip's own tree.
+  useIsomorphicLayoutEffect(() => {
+    if (anchorRef == null) {
+      return;
+    }
+    const el = anchorRef.current;
+    if (el === anchoredElementRef.current) {
+      return;
+    }
+    anchoredElementRef.current = el;
+    ref(el);
+  });
+  // Effect: synchronizes the trigger listeners' lifetime with this tooltip's
+  // mount, detaching them when it unmounts. Not a callback, ref callback or
+  // CSS because the trigger element outlives this tooltip.
+  useIsomorphicLayoutEffect(() => {
+    if (anchorRef == null) {
+      return;
+    }
+    return () => {
+      anchoredElementRef.current = null;
+      ref(null);
+    };
+  }, [anchorRef, ref]);
 
   // Cleanup on unmount
   useEffect(() => {
@@ -1341,4 +1409,37 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
     show,
     hide,
   };
+}
+
+interface TooltipAttachmentProps {
+  content: ReactNode;
+  id: string;
+  triggerRef: RefObject<HTMLElement | null>;
+}
+
+/**
+ * Internal sibling for core components that should not create tooltip behavior
+ * until they have tooltip content. The trigger stays in its existing tree slot;
+ * the caller passes the layer id its trigger names in `aria-describedby` and
+ * its ref. `UndescribedTooltip` provides the same anchor context, so both use
+ * the hook's one attach path, which answers focus that stayed on the trigger.
+ *
+ * @internal
+ */
+export function TooltipAttachment({
+  content,
+  id,
+  triggerRef,
+}: TooltipAttachmentProps): ReactNode {
+  // eslint-disable-next-line @eslint-react/no-unstable-context-value -- the tooltip re-renders with this component
+  const value = {id, triggerRef};
+  return (
+    <TooltipAttachmentContext value={value}>
+      <TooltipAttachmentLayer content={content} />
+    </TooltipAttachmentContext>
+  );
+}
+
+function TooltipAttachmentLayer({content}: {content: ReactNode}): ReactNode {
+  return useTooltip({placement: 'above'}).renderTooltip(content);
 }

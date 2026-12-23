@@ -11,7 +11,7 @@
 
 import {readFileSync} from 'node:fs';
 import {createRef, type ComponentPropsWithRef} from 'react';
-import {describe, it, expect, vi} from 'vitest';
+import {describe, it, expect, beforeEach, afterEach, vi} from 'vitest';
 import {
   render,
   screen,
@@ -1421,5 +1421,67 @@ describe('Button pressed state (touch)', () => {
     // A finger on a touch screen beside a mouse, and the mouse itself, see
     // what they always saw.
     expect(keepsPressOutsideCoarse(button, '::before')).toBe(true);
+  });
+});
+
+describe('tooltip mount and restore', () => {
+  const originalShowPopover = HTMLElement.prototype.showPopover;
+  const originalHidePopover = HTMLElement.prototype.hidePopover;
+
+  beforeEach(() => {
+    HTMLElement.prototype.showPopover = vi.fn();
+    HTMLElement.prototype.hidePopover = vi.fn();
+  });
+
+  afterEach(() => {
+    HTMLElement.prototype.showPopover = originalShowPopover;
+    HTMLElement.prototype.hidePopover = originalHidePopover;
+  });
+
+  function stubFocusVisible(button: HTMLElement, visible: boolean) {
+    const matches = button.matches.bind(button);
+    vi.spyOn(button, 'matches').mockImplementation(selector =>
+      selector === ':focus-visible' ? visible : matches(selector),
+    );
+  }
+
+  it('shows the tooltip again when it returns while keyboard focus stays on the button', () => {
+    const {rerender} = render(
+      <Button label="More actions" tooltip="More actions" />,
+    );
+    const button = screen.getByRole('button', {name: 'More actions'});
+    stubFocusVisible(button, true);
+    act(() => button.focus());
+    vi.mocked(HTMLElement.prototype.showPopover).mockClear();
+
+    rerender(<Button label="More actions" />);
+    rerender(<Button label="More actions" tooltip="More actions" />);
+    expect(button).toHaveFocus();
+    expect(HTMLElement.prototype.showPopover).toHaveBeenCalled();
+  });
+
+  it('keeps the tooltip closed when it returns for pointer focus on the button', () => {
+    const {rerender} = render(
+      <Button label="More actions" tooltip="More actions" />,
+    );
+    const button = screen.getByRole('button', {name: 'More actions'});
+    stubFocusVisible(button, false);
+    act(() => button.focus());
+    vi.mocked(HTMLElement.prototype.showPopover).mockClear();
+
+    rerender(<Button label="More actions" />);
+    rerender(<Button label="More actions" tooltip="More actions" />);
+    expect(button).toHaveFocus();
+    expect(HTMLElement.prototype.showPopover).not.toHaveBeenCalled();
+  });
+
+  it('keeps the tooltip closed when it first attaches to a button with keyboard focus', () => {
+    const {rerender} = render(<Button label="More actions" />);
+    const button = screen.getByRole('button', {name: 'More actions'});
+    stubFocusVisible(button, true);
+    act(() => button.focus());
+
+    rerender(<Button label="More actions" tooltip="More actions" />);
+    expect(HTMLElement.prototype.showPopover).not.toHaveBeenCalled();
   });
 });
