@@ -749,6 +749,7 @@ export function useHoverCardInternal(
       // <body>. Arming the re-show guard is what keeps the refocus from
       // reopening the card through `handleFocusIn`, which shows on any focusin.
       const hadFocus = hasFocusIn(findCard(triggerRef.current, layerId));
+      isFocusFromCardRef.current = false;
       hideLayer();
       if (hadFocus) {
         returnFocusToTrigger();

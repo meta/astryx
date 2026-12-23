@@ -495,6 +495,47 @@ describe('HoverCard renderTrigger focus return', () => {
     expect(onOpenChange).toHaveBeenLastCalledWith(true);
   });
 
+  it('leaves focus alone on a later close after a controlled close the control could not take', () => {
+    const cardFor = (isOpen: boolean | undefined, isDisabled: boolean) => (
+      <HoverCard
+        label="Ruby Cheung"
+        delay={0}
+        hideDelay={0}
+        isOpen={isOpen}
+        content={<button type="button">Follow</button>}
+        renderTrigger={props => (
+          <button type="button" disabled={isDisabled} {...props}>
+            Ruby
+          </button>
+        )}
+      />
+    );
+    const {rerender} = render(cardFor(true, false));
+    focusIntoCard();
+    rerender(cardFor(false, true));
+    rerender(cardFor(undefined, false));
+    const control = screen.getByRole('button', {name: 'Ruby'});
+    act(() => {
+      (document.activeElement as HTMLElement | null)?.blur();
+    });
+    // A hover that simply ends.
+    fireEvent.mouseEnter(control);
+    advance(0);
+    fireEvent.mouseLeave(control);
+    advance(0);
+    expect(document.activeElement).not.toBe(control);
+    // A focus-open, then a blur to the page body.
+    act(() => {
+      control.focus();
+    });
+    advance(0);
+    act(() => {
+      control.blur();
+    });
+    advance(0);
+    expect(document.activeElement).not.toBe(control);
+  });
+
   it('returns focus to the control after a press outside sends it to the page body', () => {
     const {control, onOpenChange} = renderLinkCard();
     fireEvent.mouseEnter(control);

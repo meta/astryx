@@ -258,7 +258,7 @@ export const RenderTrigger: Story = {
           placement="below"
           content={
             <VStack gap={2}>
-              <ProfileCard />
+              <Text type="label">Ruby Cheung</Text>
               <Button label="Message" />
             </VStack>
           }
