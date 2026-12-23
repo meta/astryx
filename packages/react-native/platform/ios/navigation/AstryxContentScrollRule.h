@@ -40,28 +40,6 @@ static inline bool AstryxContentScrollLooksAgain(bool holdsOne, bool fromFallbac
   if (!holdsOne) return true;
   return fromFallback && hasNativeID && !targetLookedUpSinceMount;
 }
-/**
- * Whether the screen still holds its content scroll view as the target's: a held scroll view that is no longer inside
- * the view carrying the screen's `scrollViewNativeID` (the target moved to another list: a feed switch moves the id
- * from one list to the other) is not held any more, so the screen looks again. A fallback (no target found) and a
- * screen without an id keep what they hold.
- */
-static inline bool AstryxContentScrollStillHeld(bool holdsOne, bool hasNativeID, bool fromFallback, bool inTarget)
-{
-  if (!holdsOne) return false;
-  return !hasNativeID || fromFallback || inTarget;
-}
-
-/**
- * Whether the content scroll view changed: another scroll view, or the same view mounted again for another component
- * (the engine recycles a list's views: its React tag is new). The tabs host then follows it (tab-bar expansion at the
- * page's top).
- */
-static inline bool AstryxContentScrollChanged(bool sameView, long heldTag, long tag)
-{
-  return !sameView || heldTag != tag;
-}
-
 /** What a search that found nothing does (a target with no scroll view showing content yet, or none anywhere). */
 typedef enum {
   AstryxContentScrollKeepHeld,       /* keep the scroll view held (UIKit's registration and the screen's agree) */

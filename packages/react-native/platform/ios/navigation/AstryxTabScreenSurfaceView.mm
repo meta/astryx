@@ -37,6 +37,7 @@
 #import "AstryxTabsHostSurfaceView.h"
 #import "AstryxStackHostSurfaceView.h"
 #import "AstryxBackSwipeGate.h"
+#import "AstryxScrollTarget.h"
 #import "AstryxContentScrollRule.h"
 #import "AstryxNavigationIcon.h"
 #import "AstryxVerticalBar.h"
@@ -176,8 +177,10 @@ static const CGFloat AstryxTabImageMaxSide = 28;
   UIEdgeInsets _reportedInsets;
   AstryxVerticalBarEdge _reportedVerticalBarEdge;
   __weak UIScrollView *_contentScrollView;
-  /** The React tag of the view carrying `_contentScrollView` when it was taken (a recycled view mounted again has a new one). */
-  NSInteger _contentScrollTag;
+  /** The view that carried the scroll target id when `_contentScrollView` was taken in it (nil for the screen-wide
+   *  search), and that view's React tag then (AstryxScrollTargetResolver: a recycled view mounted again has a new one). */
+  __weak UIView *_contentOwner;
+  NSInteger _contentOwnerTag;
   BOOL _noScrollViewUntilMount;
   /** The content scroll view came from the whole-screen fallback while the screen names a scroll target. */
   BOOL _contentFromFallback;
@@ -739,12 +742,12 @@ static BOOL AstryxTabSameString(NSString *_Nullable a, NSString *_Nullable b)
   NSString *nativeID = _scrollViewNativeID ?: @"";
   BOOL hasNativeID = nativeID.length > 0;
   BOOL holdsOne = _contentScrollView != nil && [_contentScrollView isDescendantOfView:self];
-  // A held scroll view whose target moved (the id is on another list now) or whose view was mounted again for another
-  // list (a new React tag) is looked up again.
-  UIView *heldCarrier = holdsOne ? [self carrierOf:_contentScrollView] : nil;
-  BOOL heldInTarget = heldCarrier != nil && [[(id)heldCarrier nativeId] isEqualToString:nativeID];
-  holdsOne = AstryxContentScrollStillHeld(holdsOne, hasNativeID, _contentFromFallback, heldInTarget) &&
-             !(heldCarrier != nil && heldCarrier.tag != _contentScrollTag);
+  // A scroll view held as the target's is held only while it is still the target (the shared rule): the id moved to
+  // another list, or the engine recycled the view for another list (a new React tag), and the screen looks again. A
+  // live target, a wrapper View around the list included, is never searched for again.
+  if (holdsOne && hasNativeID && !_contentFromFallback) {
+    holdsOne = [AstryxScrollTargetResolver isScrollView:_contentScrollView heldForOwner:_contentOwner nativeID:nativeID ownerTag:_contentOwnerTag];
+  }
   if (!AstryxContentScrollLooksAgain(holdsOne, _contentFromFallback, hasNativeID, _targetLookedUpSinceMount)) return;
   // The scroll target (§7) when it is mounted; otherwise the whole tab (AstryxContentScrollRule.h).
   UIView *target = hasNativeID ? [self descendantWithNativeID:nativeID from:self] : nil;
@@ -758,9 +761,11 @@ static BOOL AstryxTabSameString(NSString *_Nullable a, NSString *_Nullable b)
     if ([view isKindOfClass:UIScrollView.class] && !CGSizeEqualToSize(((UIScrollView *)view).contentSize, CGSizeZero)) {
       UIScrollView *scrollView = (UIScrollView *)view;
       if (AstryxContentScrollAccepts(where, AstryxBackSwipeIsHorizontalShape(scrollView))) {
-        NSInteger tag = [self carrierOf:scrollView].tag;
-        BOOL changed = AstryxContentScrollChanged(_contentScrollView == scrollView, (long)_contentScrollTag, (long)tag);
-        _contentScrollTag = tag;
+        UIView *owner = where == AstryxContentScrollInTarget ? target : nil;
+        NSInteger tag = owner != nil ? owner.tag : -1;
+        BOOL changed = [AstryxScrollTargetResolver isChangeFrom:_contentScrollView heldTag:_contentOwnerTag to:scrollView tag:tag];
+        _contentOwner = owner;
+        _contentOwnerTag = tag;
         _contentScrollView = scrollView;
         _contentFromFallback = where == AstryxContentScrollInScreen && hasNativeID;
         // The tab bar's minimize behaviour (iOS 26) and scroll-edge appearance read the selected tab's content scroll view.
@@ -780,16 +785,6 @@ static BOOL AstryxTabSameString(NSString *_Nullable a, NSString *_Nullable b)
   if (AstryxContentScrollOnMiss(holdsOne) == AstryxContentScrollKeepHeld) return;
   [_container setContentScrollView:nil forEdge:NSDirectionalRectEdgeAll];
   _noScrollViewUntilMount = YES;
-}
-
-/** The nearest view at or above `scrollView` (inside this screen) that carries a native id: the React component view of
- *  the scroll view (its `nativeId` is the screen's scroll target when it is the target; its `tag` is its React tag). */
-- (UIView *)carrierOf:(UIView *)scrollView
-{
-  for (UIView *view = scrollView; view != nil && view != self; view = view.superview) {
-    if ([view respondsToSelector:@selector(nativeId)]) return view;
-  }
-  return nil;
 }
 
 - (UIView *)descendantWithNativeID:(NSString *)nativeID from:(UIView *)view

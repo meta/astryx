@@ -6,7 +6,9 @@
   its chrome scroll source to another list (a feed switch between two lists, or a list that re-mounts) brought its
   header back, but a minimized tab bar stayed minimized until the next scroll: the tabs host followed the new list only
   after a push or pop. It now follows the new list at once, and shows the whole bar when that list rests at its top; a
-  scrolled list keeps the bar as it is. Android and iOS below 26 are unchanged. No app change is needed.
+  scrolled list keeps the bar as it is. A first list that mounts after a push has settled, or a tab's first list, also
+  shows a minimized bar in full when it rests at its top. On every iOS version the navigation bar's large title and
+  scroll-edge appearance also follow the new list. Android is unchanged. No app change is needed.
 - **A drawn popover shows its whole content wherever the room between the bars holds it.** On iOS and Android, an
   open `Popover` (a date input's calendar included) now re-chooses its side when its content or its room changes: it
   stays where its whole content fits, moves across the trigger when only the other side fits it (a tab bar that slides
