@@ -430,7 +430,8 @@ export interface PowerSearchProps extends Omit<
    * `date_range`, is read and written in: the token, the label and the editor
    * show its day there, and a picked day stores as that midnight. Unset, a
    * day is its UTC day. A `date_absolute` with `isDateOnly: false` shows and
-   * edits its date and time in it; unset, in the viewer's zone.
+   * edits its date and time in it; unset, in the viewer's zone. Pass the same
+   * zone to `usePowerSearchConfig` when its `applyFilters` filters the rows.
    */
   timezoneID?: string;
   /**

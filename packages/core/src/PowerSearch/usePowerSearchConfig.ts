@@ -17,6 +17,11 @@ import type {
   PowerSearchFilter,
   PowerSearchOperator,
 } from './types';
+import {
+  resolveDateZone,
+  unixSecondsToDaySpan,
+  type UnixSecondsSpan,
+} from './powerSearchDateZone';
 import {resolveDateTimeRangePart} from './resolveDateTimeRangePart';
 import {registerEnglishFallback} from '../i18n/englishFallback';
 import english from '../i18n/generated-english/PowerSearch/usePowerSearchConfig.generated';
@@ -55,6 +60,16 @@ export interface FieldDefinition<
   readonly label?: string;
   /** Required for 'enum' and 'enum_list' field types. */
   readonly enumValues?: ReadonlyArray<EnumItem>;
+}
+
+/** Options for createPowerSearchConfig and usePowerSearchConfig. */
+export interface PowerSearchConfigOptions {
+  /**
+   * IANA zone of a date filter's days. Pass the `timezoneID` you give
+   * PowerSearch, so the rows match the day its token shows. Unset, a day is
+   * its UTC day.
+   */
+  readonly timezoneID?: string;
 }
 
 /** Infers the data record type from a tuple of FieldDefinitions. */
@@ -380,18 +395,41 @@ function toUnixSeconds(value: Date | number): number {
   return value;
 }
 
-const SECONDS_PER_DAY = 86400;
-
 /**
- * Whether a row's time is after a stored date value. The date editors store a
- * calendar day as its midnight, so a value at UTC midnight is that whole day.
- * Any other value is an instant. A filter value does not carry the field's
- * `timezoneID`, so the midnight of another zone also reads as an instant.
+ * The instants a date filter matches. Its operators are date-only, so each
+ * value is the calendar day its instant falls on in the zone. Null when the
+ * operator does not compare dates.
  */
-function isAfterDateValue(ts: number, unixSeconds: number): boolean {
-  return unixSeconds % SECONDS_PER_DAY === 0
-    ? ts >= unixSeconds + SECONDS_PER_DAY
-    : ts > unixSeconds;
+function resolveDateSpan(
+  {operator, value}: PowerSearchFilter,
+  timezoneID: string | undefined,
+): UnixSecondsSpan | null {
+  const zone = resolveDateZone(timezoneID, true);
+
+  if (value.type === 'date_absolute') {
+    if (operator === DateOps.BEFORE) {
+      return {
+        start: -Infinity,
+        end: unixSecondsToDaySpan(value.unixSeconds, zone).start,
+      };
+    }
+    if (operator === DateOps.AFTER) {
+      return {
+        start: unixSecondsToDaySpan(value.unixSeconds, zone).end,
+        end: Infinity,
+      };
+    }
+  }
+
+  if (value.type === 'date_range' && operator === DateOps.BETWEEN) {
+    const nowSeconds = Date.now() / 1000;
+    const [startDay, endDay] = [value.value.start, value.value.end].map(part =>
+      unixSecondsToDaySpan(resolveDateTimeRangePart(part, nowSeconds), zone),
+    );
+    return {start: startDay.start, end: endDay.end};
+  }
+
+  return null;
 }
 
 function isStringArray(value: unknown): value is string[] {
@@ -411,6 +449,7 @@ function toStringValues(value: unknown): string[] | null {
 function matchesFilter(
   row: Record<string, unknown>,
   filter: PowerSearchFilter,
+  dateSpan: UnixSecondsSpan | null,
 ): boolean {
   const fieldValue = row[filter.field];
   const {operator, value: filterValue} = filter;
@@ -457,37 +496,16 @@ function matchesFilter(
       return true;
     }
 
-    case 'date_absolute': {
-      if (!(fieldValue instanceof Date) && typeof fieldValue !== 'number') {
-        return false;
-      }
-      const ts = toUnixSeconds(fieldValue);
-      if (operator === DateOps.BEFORE) {
-        return ts < filterValue.unixSeconds;
-      }
-      if (operator === DateOps.AFTER) {
-        return isAfterDateValue(ts, filterValue.unixSeconds);
-      }
-      return true;
-    }
-
+    case 'date_absolute':
     case 'date_range': {
       if (!(fieldValue instanceof Date) && typeof fieldValue !== 'number') {
         return false;
       }
-      const ts = toUnixSeconds(fieldValue);
-      if (operator === DateOps.BETWEEN) {
-        const {start, end} = filterValue.value;
-        const nowSeconds = Date.now() / 1000;
-        const startSeconds = resolveDateTimeRangePart(start, nowSeconds);
-        const endSeconds = resolveDateTimeRangePart(end, nowSeconds);
-        const isAfterEnd =
-          end.type === 'ABSOLUTE'
-            ? isAfterDateValue(ts, endSeconds)
-            : ts > endSeconds;
-        return ts >= startSeconds && !isAfterEnd;
+      if (dateSpan == null) {
+        return true;
       }
-      return true;
+      const ts = toUnixSeconds(fieldValue);
+      return ts >= dateSpan.start && ts < dateSpan.end;
     }
 
     case 'enum': {
@@ -566,6 +584,9 @@ const numberOpHandlers = {
 
 /**
  * Creates a PowerSearchConfig and an applyFilters function from field definitions.
+ * A date filter covers whole days: `before` ends where the day starts, `after`
+ * starts where it ends, and `between` includes both days. When PowerSearch has
+ * a `timezoneID`, pass the same one in `options`.
  *
  * @example
  * ```
@@ -577,6 +598,11 @@ const numberOpHandlers = {
  *
  * const { config, applyFilters } = createPowerSearchConfig(defs);
  * const filtered = applyFilters(filters, data);
+ *
+ * // With <PowerSearch timezoneID="America/New_York" />:
+ * const zoned = createPowerSearchConfig(defs, 'People', {
+ *   timezoneID: 'America/New_York',
+ * });
  * ```
  */
 export function createPowerSearchConfig<
@@ -584,6 +610,7 @@ export function createPowerSearchConfig<
 >(
   definitions: D,
   configName?: string,
+  options?: PowerSearchConfigOptions,
 ): {
   config: PowerSearchConfig;
   applyFilters: <T extends InferData<D>>(
@@ -605,8 +632,14 @@ export function createPowerSearchConfig<
     if (filters.length === 0) {
       return [...data];
     }
+    const resolvedFilters = filters.map(filter => ({
+      filter,
+      dateSpan: resolveDateSpan(filter, options?.timezoneID),
+    }));
     return data.filter(row =>
-      filters.every(f => matchesFilter(row as Record<string, unknown>, f)),
+      resolvedFilters.every(({filter, dateSpan}) =>
+        matchesFilter(row as Record<string, unknown>, filter, dateSpan),
+      ),
     );
   }
 
@@ -614,7 +647,9 @@ export function createPowerSearchConfig<
 }
 
 /**
- * React hook that memoizes the result of createPowerSearchConfig.
+ * React hook that memoizes the result of createPowerSearchConfig. When
+ * PowerSearch has a `timezoneID`, pass the same one in `options`. The options
+ * object needs no memo of its own.
  *
  * @example
  * ```
@@ -638,6 +673,7 @@ export function usePowerSearchConfig<
 >(
   definitions: D,
   configName?: string,
+  options?: PowerSearchConfigOptions,
 ): {
   config: PowerSearchConfig;
   applyFilters: <T extends InferData<D>>(
@@ -645,8 +681,9 @@ export function usePowerSearchConfig<
     data: ReadonlyArray<T>,
   ) => T[];
 } {
+  const timezoneID = options?.timezoneID;
   return useMemo(
-    () => createPowerSearchConfig(definitions, configName),
-    [definitions, configName],
+    () => createPowerSearchConfig(definitions, configName, {timezoneID}),
+    [definitions, configName, timezoneID],
   );
 }
