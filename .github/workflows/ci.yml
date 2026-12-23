@@ -4538,7 +4538,8 @@ jobs:
     # One core per worker: on two cores, four workers starved the CPU-bound
     # "every expectation" specs past their timeouts.
     runs-on: ${{ (github.event_name == 'workflow_dispatch' && inputs.operation == 'release-check' && github.triggering_actor != 'github-actions[bot]') && '4-core-ubuntu' || 'ubuntu-latest' }}
-    timeout-minutes: 15
+    # Only a release check runs this job, and a shard can pass 15 minutes.
+    timeout-minutes: 25
     permissions:
       contents: read
     steps:
