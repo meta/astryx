@@ -2,7 +2,13 @@
 
 'use client';
 
-import {Chart, ChartAxis, ChartGrid, bar} from '@astryxdesign/charts';
+import {
+  Chart,
+  ChartAxis,
+  ChartGrid,
+  bar,
+  useChartColors,
+} from '@astryxdesign/charts';
 
 const data = [
   {
@@ -29,23 +35,30 @@ const data = [
 ];
 
 export default function GroupedStackedBarChart() {
+  // Color by channel, the same in both years, so readers compare each channel
+  // across years. The legend lists the channels once.
+  const [online, store] = useChartColors().categorical(2);
   const series = [
     bar('previousOnline', {
+      color: online,
       label: '2025 Online',
       group: 'years',
       stack: 'previous',
     }),
     bar('previousStore', {
+      color: store,
       label: '2025 In-store',
       group: 'years',
       stack: 'previous',
     }),
     bar('online', {
+      color: online,
       label: '2026 Online',
       group: 'years',
       stack: 'current',
     }),
     bar('store', {
+      color: store,
       label: '2026 In-store',
       group: 'years',
       stack: 'current',
@@ -66,7 +79,12 @@ export default function GroupedStackedBarChart() {
           <ChartAxis position="bottom" />
         </>
       }
-      legend
+      legend={{
+        items: [
+          {label: 'Online', color: online, type: 'bar'},
+          {label: 'In-store', color: store, type: 'bar'},
+        ],
+      }}
       tooltip
       series={series}
     />

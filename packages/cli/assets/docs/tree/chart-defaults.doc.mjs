@@ -71,7 +71,7 @@ export const docs = {
             [
               'Grouped and stacked bar',
               'As for bars',
-              "The cue for stacked bars, and each group named under its bars. Name the groups in the subtitle only when the renderer can't label them",
+              "Each segment in one color in every group, the cue for stacked bars, and each group named under its bars. Name the groups in the subtitle only when the renderer can't label them",
               'Bottom start, in stack order',
             ],
             [
@@ -230,7 +230,7 @@ export const docs = {
             [
               'Legend',
               'Required for more than one series or for a color scale',
-              'One item per series, below the plot at the start. See "Legend" in this guide.',
+              'One item per series, below the plot at the start. A grouped and stacked chart lists each segment once instead. See "Legend" in this guide.',
             ],
             [
               'Source or note',
@@ -272,7 +272,7 @@ export const docs = {
           items: [
             'Lines, bars, stacks, stacked areas, and scatter charts with several series: the legend, in the same series order as the plot, the tooltip, and the table, with legend highlight.',
             'Stacks: also segments in legend order, with a 1px separator between them. In a stacked area, give each band a top edge in its series color.',
-            "Grouped and stacked bars: each group named under its bars, as category labels, plus the cue for stacks. Name the groups in the subtitle only when the renderer can't label them.",
+            "Grouped and stacked bars: each segment in one color in every group, listed once in the legend, each group named under its bars, as category labels, plus the cue for stacks. Name the groups in the subtitle only when the renderer can't label them.",
             'Candlesticks: a visible Up or Down mark on each candle, such as ▲ above a rising candle and ▼ below a falling one. Candles stay filled. The tooltip and the table also name the direction.',
           ],
         },
