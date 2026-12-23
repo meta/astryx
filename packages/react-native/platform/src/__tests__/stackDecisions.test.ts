@@ -211,6 +211,14 @@ int main(void) {
   printf("fs-unseen %d\\n", AstryxLargeTitleFirstShowEligible(true, false, -1));
   printf("fs-below-root %d\\n", AstryxLargeTitleFirstShowEligible(false, true, 0));
   printf("fs-below %d\\n", AstryxLargeTitleFirstShowEligible(false, false, 0));
+  printf("held-in-target %d\\n", AstryxContentScrollStillHeld(true, true, false, true));
+  printf("held-target-moved %d\\n", AstryxContentScrollStillHeld(true, true, false, false));
+  printf("held-no-id %d\\n", AstryxContentScrollStillHeld(true, false, false, false));
+  printf("held-fallback %d\\n", AstryxContentScrollStillHeld(true, true, true, false));
+  printf("held-none %d\\n", AstryxContentScrollStillHeld(false, true, false, true));
+  printf("changed-other-view %d\\n", AstryxContentScrollChanged(false, 12, 12));
+  printf("changed-remounted %d\\n", AstryxContentScrollChanged(true, 12, 40));
+  printf("changed-same %d\\n", AstryxContentScrollChanged(true, 12, 12));
   printf("sv-top %d\\n", AstryxStackReportsScrollViewChange(true, false));
   printf("sv-top-moving %d\\n", AstryxStackReportsScrollViewChange(true, true));
   printf("sv-below %d\\n", AstryxStackReportsScrollViewChange(false, false));
@@ -580,6 +588,25 @@ describe('iOS stack host decisions', () => {
       expect([r['sv-top'], r['sv-top-moving'], r['sv-below']]).toEqual([
         1, 0, 0,
       ]);
+    },
+  );
+
+  (compiler ? it : it.skip)(
+    'looks for the content scroll view again when the scroll target moved to another list, and counts a re-mounted list as a change',
+    () => {
+      const r = run();
+      // A feed switch moves the screen's scroll target id from one list to the other: the held list is no longer in the
+      // target, so the screen looks again. A fallback and a screen without an id keep what they hold.
+      expect([r['held-in-target'], r['held-target-moved']]).toEqual([1, 0]);
+      expect([r['held-no-id'], r['held-fallback'], r['held-none']]).toEqual([
+        1, 1, 0,
+      ]);
+      // The engine recycles a list's views: the same UIScrollView mounted for another list has a new React tag.
+      expect([
+        r['changed-other-view'],
+        r['changed-remounted'],
+        r['changed-same'],
+      ]).toEqual([1, 1, 0]);
     },
   );
 });

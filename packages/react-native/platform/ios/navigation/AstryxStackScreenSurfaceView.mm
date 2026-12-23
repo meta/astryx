@@ -265,6 +265,8 @@ CGFloat AstryxStackCollapsedLargeTitleExtra(UINavigationController *navigation)
   CFTimeInterval _barEdgeLastTrigger;
   __weak UIScrollView *_barEdgeObserved;
   __weak UIScrollView *_contentScrollView;
+  /** The React tag of the view carrying `_contentScrollView` when it was taken (a recycled view mounted again has a new one). */
+  NSInteger _contentScrollTag;
   /** The content scroll view whose right-to-left mirror the screen took off (its indicator side then follows UIKit). */
   __weak UIScrollView *_unmirroredScrollView;
   AstryxBackSwipeGate *_backSwipeGate;
@@ -1196,6 +1198,12 @@ static void *AstryxBarEdgeOffsetContext = &AstryxBarEdgeOffsetContext;
   NSString *nativeID = _scrollViewNativeID ?: @"";
   BOOL hasNativeID = nativeID.length > 0;
   BOOL holdsOne = _contentScrollView != nil && [_contentScrollView isDescendantOfView:self];
+  // A held scroll view whose target moved (the id is on another list now) or whose view was mounted again for another
+  // list (a new React tag) is looked up again.
+  UIView *heldCarrier = holdsOne ? [self carrierOf:_contentScrollView] : nil;
+  BOOL heldInTarget = heldCarrier != nil && [[(id)heldCarrier nativeId] isEqualToString:nativeID];
+  holdsOne = AstryxContentScrollStillHeld(holdsOne, hasNativeID, _contentFromFallback, heldInTarget) &&
+             !(heldCarrier != nil && heldCarrier.tag != _contentScrollTag);
   if (!AstryxContentScrollLooksAgain(holdsOne, _contentFromFallback, hasNativeID, _targetLookedUpSinceMount)) return;
   // The scroll target (§7): the view carrying the screen's `scrollViewNativeID` (a ScrollView's component view, whose
   // UIScrollView is inside it) — searched inside it; without it, the whole screen.
@@ -1211,7 +1219,9 @@ static void *AstryxBarEdgeOffsetContext = &AstryxBarEdgeOffsetContext;
       UIScrollView *scrollView = (UIScrollView *)view;
       // A pager is never the content scroll view of the screen-wide search (the gate's shape rule, ≤ 1 pt tolerance).
       if (AstryxContentScrollAccepts(where, AstryxBackSwipeIsHorizontalShape(scrollView))) {
-        BOOL changed = _contentScrollView != scrollView;
+        NSInteger tag = [self carrierOf:scrollView].tag;
+        BOOL changed = AstryxContentScrollChanged(_contentScrollView == scrollView, (long)_contentScrollTag, (long)tag);
+        _contentScrollTag = tag;
         if (changed) {
           // A re-registered scroll view (a list re-mount) keeps the screen's decision and touch: first appearance only.
           _largeTitleSettlePending = NO;
@@ -1280,6 +1290,16 @@ static void *AstryxBarEdgeOffsetContext = &AstryxBarEdgeOffsetContext;
 }
 
 /** The first view under `view` (breadth first) that answers `nativeId` with `nativeID` (an engine view carrying the screen's scroll target id). */
+/** The nearest view at or above `scrollView` (inside this screen) that carries a native id: the React component view of
+ *  the scroll view (its `nativeId` is the screen's scroll target when it is the target; its `tag` is its React tag). */
+- (UIView *)carrierOf:(UIView *)scrollView
+{
+  for (UIView *view = scrollView; view != nil && view != self; view = view.superview) {
+    if ([view respondsToSelector:@selector(nativeId)]) return view;
+  }
+  return nil;
+}
+
 - (UIView *)descendantWithNativeID:(NSString *)nativeID from:(UIView *)view
 {
   NSMutableArray<UIView *> *queue = [NSMutableArray arrayWithObject:view];
