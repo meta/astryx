@@ -128,8 +128,20 @@ export async function serveStatic(
  * of a page load. Focus and the scroll position start over too. The document
  * itself stays, so a spec calls this only between checks that leave nothing
  * outside the story's own tree.
+ *
+ * Storybook reloads the whole page when a remount tears down a render that is
+ * still pending, so the remount waits until this story's render has finished.
  */
 export async function remountStory(page: Page, storyId: string): Promise<void> {
+  const finished = await page.waitForFunction(id => {
+    const render = (
+      window as unknown as {
+        __STORYBOOK_PREVIEW__?: {currentRender?: {id: string; phase: string}};
+      }
+    ).__STORYBOOK_PREVIEW__?.currentRender;
+    return render?.id === id && render.phase === 'finished';
+  }, storyId);
+  await finished.dispose();
   await page.evaluate(async id => {
     if (document.activeElement instanceof HTMLElement) {
       document.activeElement.blur();
