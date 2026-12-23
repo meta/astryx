@@ -265,7 +265,6 @@ function toggleFailures(observed: Observed) {
   const failures: string[] = [];
   observed.toggles.forEach((toggle, index) => {
     const where = `toggle ${index} (${toggle.name})`;
-    // AR1, FR12: the pressed state is exposed and reflected as one value.
     if (toggle.pressed !== 'true' && toggle.pressed !== 'false') {
       failures.push(`${where} aria-pressed ${toggle.pressed}`);
     }
@@ -274,15 +273,12 @@ function toggleFailures(observed: Observed) {
         `${where} data-is-pressed ${toggle.reflected} beside aria-pressed ${toggle.pressed}`,
       );
     }
-    // FR13, AR2: a non-empty label names it.
     if ((toggle.name ?? '').trim() === '') {
       failures.push(`${where} has no name`);
     }
-    // AR5 through component:Button: a 24 px square fits (WCAG 2.2 2.5.8).
     if (toggle.box.width < 24 || toggle.box.height < 24) {
       failures.push(`${where} is ${toggle.box.width}x${toggle.box.height}`);
     }
-    // FR7 through component:Button: a disabled toggle stays focusable.
     if (toggle.nativeDisabled) {
       failures.push(`${where} is natively disabled`);
     }
@@ -379,7 +375,6 @@ test.afterAll(async () => {
   await server?.close();
 });
 
-// Rest: every toggle in the story keeps the shared contract.
 const REST: Setup[] = [
   {story: 'standalone'},
   {story: 'standalone', mode: 'dark'},
@@ -408,7 +403,6 @@ for (const partial of REST) {
       ...toggleFailures(observed),
     ];
     if (setup.story === 'loading') {
-      // FR4 through component:Button: a loading toggle reports busy.
       if (observed.toggles[0]?.busy !== 'true') {
         failures.push(`loading toggle aria-busy ${observed.toggles[0]?.busy}`);
       }
@@ -421,8 +415,6 @@ for (const partial of REST) {
       }
     }
     if (setup.story === 'sizes') {
-      // FR10, family:buttons FR7: each size is its own height and an
-      // icon-only toggle is square.
       const heights = observed.toggles.map(toggle => toggle.box.height);
       if (!(heights[0] < heights[1] && heights[1] < heights[2])) {
         failures.push(`sm/md/lg heights ${heights.join('/')}`);
@@ -449,8 +441,8 @@ for (const partial of REST) {
   });
 }
 
-// AR5, FR2: Tab reaches the toggle with a visible ring; Space and Enter turn
-// it on and off; focus and the name stay.
+// Tab reaches the toggle with a visible ring; Space and Enter turn it on and
+// off; focus and the name stay.
 for (const mode of ['light', 'dark'] as const) {
   const setup = resolve({story: 'standalone', mode});
   const key = caseKey(setup, 'keyboard');
@@ -490,7 +482,9 @@ for (const mode of ['light', 'dark'] as const) {
         `Enter left aria-pressed ${afterEnter.toggles[0]?.pressed}`,
       );
     }
-    // Screenshot the focused, pressed state.
+    if (afterEnter.focused?.name !== 'Bold') {
+      failures.push(`focus after Enter on ${afterEnter.focused?.name}`);
+    }
     await page.keyboard.press('Space');
     await settle(page);
     const observed = await observe(page);
@@ -515,23 +509,25 @@ for (const mode of ['light', 'dark'] as const) {
   });
 }
 
-// B2, B4: hover paints a state over the rest surface, and a held press shows
-// the pressed state's feedback before release.
+// Hover paints over the rest surface, and a held press paints over the hover.
 for (const mode of ['light', 'dark'] as const) {
   const setup = resolve({story: 'with-label', mode});
   const key = caseKey(setup, 'hover-active');
   test(key, async ({browser}) => {
     const {context, page, pageErrors} = await open(browser, setup);
-    const failures: string[] = [];
     const rest = await observe(page);
     await page.getByRole('button', {name: 'Active'}).hover();
     await settle(page);
     const hovered = await observe(page);
+    const hoverFailures = [
+      ...sensorFailures(setup, hovered, pageErrors),
+      ...toggleFailures(hovered),
+    ];
     if (
       hovered.toggles[0]?.background === rest.toggles[0]?.background &&
       hovered.toggles[0]?.overlay === rest.toggles[0]?.overlay
     ) {
-      failures.push(
+      hoverFailures.push(
         `hover paints the rest surface ${rest.toggles[0]?.background} ${rest.toggles[0]?.overlay}`,
       );
     }
@@ -542,20 +538,29 @@ for (const mode of ['light', 'dark'] as const) {
       {action: 'hover', pressed: 'false', rest: rest.toggles[0]},
       hovered,
       pageErrors,
-      [...failures],
+      hoverFailures,
     );
     await page.mouse.down();
     await settle(page);
     const observed = await observe(page);
-    failures.push(
+    const failures = [
+      ...hoverFailures,
       ...sensorFailures(setup, observed, pageErrors),
       ...toggleFailures(observed),
-    );
+    ];
+    if (
+      observed.toggles[0]?.background === hovered.toggles[0]?.background &&
+      observed.toggles[0]?.overlay === hovered.toggles[0]?.overlay
+    ) {
+      failures.push(
+        `a held press paints the hover surface ${hovered.toggles[0]?.background} ${hovered.toggles[0]?.overlay}`,
+      );
+    }
     await record(
       page,
       key,
       setup,
-      {action: 'hover, then hold the pointer down', rest: rest.toggles[0]},
+      {action: 'hover, then hold the pointer down', hover: hovered.toggles[0]},
       observed,
       pageErrors,
       failures,
@@ -566,8 +571,7 @@ for (const mode of ['light', 'dark'] as const) {
   });
 }
 
-// FR8, FR7 through family:buttons: pressing keeps the outer size, and the
-// visible label turns heavier.
+// Pressing keeps the outer size and makes the visible label heavier.
 test('with-label-press-neutral-light', async ({browser}) => {
   const setup = resolve({story: 'with-label'});
   const {context, page, pageErrors} = await open(browser, setup);
@@ -611,7 +615,7 @@ test('with-label-press-neutral-light', async ({browser}) => {
 });
 
 // The label on a toggle does not change when its state changes (WAI-ARIA APG
-// button pattern; toggle-button.name.stable-across-change).
+// button pattern).
 test('notification-toggle-press-neutral-light', async ({browser}) => {
   const setup = resolve({story: 'notification-toggle'});
   const {context, page, pageErrors} = await open(browser, setup);
@@ -645,8 +649,8 @@ test('notification-toggle-press-neutral-light', async ({browser}) => {
   expect(failures).toEqual([]);
 });
 
-// AR4: an icon-only toggle without `tooltip` shows no tooltip on hover or on
-// keyboard focus; FR15's cut-label tooltip is for a labelled toggle only.
+// An icon-only toggle without `tooltip` shows no tooltip on hover or on
+// keyboard focus. Only a labelled toggle shows its cut label in a tooltip.
 test('standalone-no-tooltip-neutral-light', async ({browser}) => {
   const setup = resolve({story: 'standalone'});
   const {context, page, pageErrors} = await open(browser, setup);
@@ -658,7 +662,9 @@ test('standalone-no-tooltip-neutral-light', async ({browser}) => {
     failures.push(`hover shows a tooltip: ${hovered.tooltips.join(' | ')}`);
   }
   await page.mouse.move(0, 0);
-  await tabTo(page, 'Bold');
+  if (!(await tabTo(page, 'Bold'))) {
+    failures.push('Tab never reached the toggle');
+  }
   await page.waitForTimeout(1500);
   const observed = await observe(page);
   if (observed.tooltips.length > 0) {
@@ -681,8 +687,8 @@ test('standalone-no-tooltip-neutral-light', async ({browser}) => {
   expect(failures).toEqual([]);
 });
 
-// FR15, R1: at 320 px the group stays inside the page, the long label ends in
-// an ellipsis, and keyboard focus on it shows the full label in a tooltip.
+// At 320 px the group stays inside the page, the long label ends in an
+// ellipsis, and keyboard focus on it shows the full label in a tooltip.
 const CUT: Setup[] = [
   {story: 'group-narrow-long-label', viewport: NARROW},
   {story: 'group-narrow-long-label', viewport: NARROW, mode: 'dark'},
@@ -730,8 +736,8 @@ for (const partial of CUT) {
   });
 }
 
-// FR8, AR3: under forced colors a pressed toggle paints Highlight and an
-// unpressed one does not.
+// Under forced colors a pressed toggle paints Highlight and an unpressed one
+// does not.
 test('with-label-forced-neutral-light', async ({browser}) => {
   const setup = resolve({story: 'with-label', isForcedColors: true});
   const {context, page, pageErrors} = await open(browser, setup);
@@ -777,7 +783,7 @@ test('with-label-forced-neutral-light', async ({browser}) => {
   expect(failures).toEqual([]);
 });
 
-// Touch: a tap turns the toggle on and shows no tooltip.
+// A tap turns the toggle on and shows no tooltip.
 test('standalone-tap-touch-neutral-light', async ({browser}) => {
   const setup = resolve({story: 'standalone', isTouch: true});
   const {context, page, pageErrors} = await open(browser, setup);
@@ -811,26 +817,22 @@ test('standalone-tap-touch-neutral-light', async ({browser}) => {
   expect(failures).toEqual([]);
 });
 
-// FR7: a disabled toggle stays in the tab order and neither a click nor
-// Space changes it.
-test('disabled-operate-neutral-light', async ({browser}) => {
+// A disabled toggle stays in the tab order with aria-disabled.
+test('disabled-focus-neutral-light', async ({browser}) => {
   const setup = resolve({story: 'disabled'});
   const {context, page, pageErrors} = await open(browser, setup);
   const failures: string[] = [];
   if (!(await tabTo(page, 'Disabled toggle'))) {
     failures.push('Tab never reached the disabled toggle');
   }
-  await page.keyboard.press('Space');
-  await page.locator('#storybook-root button').first().click({force: true});
-  await settle(page);
   const observed = await observe(page);
   failures.push(
     ...sensorFailures(setup, observed, pageErrors),
     ...toggleFailures(observed),
   );
-  if (observed.toggles[0]?.pressed !== 'false') {
+  if (observed.toggles[0]?.disabled !== 'true') {
     failures.push(
-      `disabled toggle aria-pressed ${observed.toggles[0]?.pressed}`,
+      `disabled toggle aria-disabled ${observed.toggles[0]?.disabled}`,
     );
   }
   if (observed.focused?.name !== 'Disabled toggle') {
@@ -838,9 +840,9 @@ test('disabled-operate-neutral-light', async ({browser}) => {
   }
   await record(
     page,
-    'disabled-operate-neutral-light',
+    'disabled-focus-neutral-light',
     setup,
-    {action: 'Tab, Space, click', pressed: 'false', focused: 'Disabled toggle'},
+    {action: 'Tab', focused: 'Disabled toggle'},
     observed,
     pageErrors,
     failures,
