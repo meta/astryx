@@ -10,7 +10,10 @@
   "commands": [
     {
       "command": "pnpm install --lockfile-only --ignore-scripts",
-      "flags": ["--lockfile-only", "--ignore-scripts"]
+      "flags": [
+        "--lockfile-only",
+        "--ignore-scripts"
+      ]
     }
   ],
   "authoredPatches": [
@@ -28,8 +31,8 @@
     "algorithm": "sha256",
     "files": {
       "index.html": "dc6a838d1c59ef085686780cb2d14afcc76b893906c3d951038858f42d47a601",
-      "package.json": "a0cb3ccf5bca798a72d14b88dc025c0c293ced9987afbfccd5f50dccde7f1488",
-      "pnpm-lock.yaml": "5b50b51c8b1f5045813b3fbdcf9842527e684b34eb7aa1129a7c496b0be3158c",
+      "package.json": "5c3d6f3d360c1d9cf875f99bbea85cc12628416a71918068c03b8e3035790dfb",
+      "pnpm-lock.yaml": "4b158ab0bfbf17ce0f009c8359e99cd823c14f9aa84ca3b9c3f69c1449cd685e",
       "src/App.tsx": "156fee7215d0ade61a56607461b9df7814649505ae37023137d1631faa754943",
       "src/index.css": "2766bb7e84f6737cd44f2f16cb224d3d3ff141794327e849cfc21aa27054e9e3",
       "src/main.tsx": "47cc0b4b1cc9e21351c3a37b160d7f64277f59cd57937659022cdae97608a6a5",
