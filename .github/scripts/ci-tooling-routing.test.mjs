@@ -441,13 +441,22 @@ describe('Node-tooling CI routing', () => {
     expect(
       step(ci.jobs['docsite-build'], 'Skip docsite work for Node tooling').if,
     ).toContain(TOOLING_TRUE);
+    expect(
+      step(ci.jobs['docsite-data'], 'Skip docsite work for Node tooling').if,
+    ).toContain(TOOLING_TRUE);
     for (const name of [
       'Build docsite workspace dependencies',
       'Build the docsite',
+    ]) {
+      expect(step(ci.jobs['docsite-build'], name).if).toContain(TOOLING_FALSE);
+    }
+    for (const name of [
+      'Build docsite workspace dependencies',
+      'Generate the docsite data',
       "Write the docsite's API surface",
       'test-docsite (data tests)',
     ]) {
-      expect(step(ci.jobs['docsite-build'], name).if).toContain(TOOLING_FALSE);
+      expect(step(ci.jobs['docsite-data'], name).if).toContain(TOOLING_FALSE);
     }
     // The browser contracts run only when the build found them in scope,
     // which a tooling-only change never is.

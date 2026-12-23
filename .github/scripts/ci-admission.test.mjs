@@ -288,6 +288,7 @@ describe('where runs wait', () => {
     expect(guarded.sort()).toEqual([
       'a11y-dependent-audits-plan',
       'docsite-build',
+      'docsite-data',
       'interaction-legs',
       'pr-a11y-dependent-audits',
       'pr-component-a11y-contracts',
@@ -2421,9 +2422,9 @@ describe('ci admission', () => {
           });
         return run;
       };
-      // 18 small + 23 + 49 = 90 fits; at 23 + 9, 99 does not.
+      // 18 small + 24 + 48 = 90 fits; at 24 + 9, 99 does not.
       const fitsBeside = async (marker, widen) =>
-        (await admit({active: [justAdmitted(marker, widen)], peak: 49}))
+        (await admit({active: [justAdmitted(marker, widen)], peak: 48}))
           .looks === 1;
       expect(await fitsBeside('skipped')).toBe(true);
       expect(await fitsBeside('success')).toBe(false);

@@ -2,10 +2,10 @@
 
 /**
  * @file ci-docsite-browser.test.mjs
- * @input The docsite-build, docsite-browser and docsite-test jobs in the PR CI
+ * @input The docsite-build, docsite-data, docsite-browser and docsite-test jobs in the PR CI
  *   workflow
  * @output Fail-closed coverage for AST-030's docsite owner: one job builds the
- *   docsite once and runs the data tests on it; the browser contracts run on
+ *   docsite once and another runs the data tests on the same generated data; the browser contracts run on
  *   that same build, never a rebuild; the required docsite-test context passes
  *   only when both did, or when the scope found no browser contract to run.
  * @position Workflow contract over .github/workflows/ci.yml
@@ -24,6 +24,7 @@ const {jobs} = yaml.parse(
   fs.readFileSync(path.join(root, '.github/workflows/ci.yml'), 'utf8'),
 );
 const build = jobs['docsite-build'];
+const data = jobs['docsite-data'];
 const browser = jobs['docsite-browser'];
 const join = jobs['docsite-test'];
 const step = (job, name) =>
@@ -36,17 +37,20 @@ const BROWSER_PATHS = new RegExp(
 );
 
 describe('docsite-build', () => {
-  it('builds the docsite once and runs the data tests and the registry gate on it', () => {
-    expect(build.needs).toEqual(['room', 'admission', 'heavy-ci']);
-    expect(build.if).toBe(
-      gated(
-        "${{ github.event_name != 'workflow_dispatch' && !startsWith(github.base_ref, 'release/v') && !cancelled() && needs.room.outputs.full != 'true' && needs.room.outputs.superseded != 'true' && needs.admission.outputs.full != 'true' }}",
-        PR_CI_GATE,
-      ),
-    );
-    expect(
-      withoutCheckoutRetries(build.steps).findIndex(s => s.id === 'scope'),
-    ).toBe(1);
+  it('builds the docsite once, and runs the data tests and the registry gate in their own job', () => {
+    for (const job of [build, data]) {
+      expect(job.needs).toEqual(['room', 'admission', 'heavy-ci']);
+      expect(job.if).toBe(
+        gated(
+          "${{ github.event_name != 'workflow_dispatch' && !startsWith(github.base_ref, 'release/v') && !cancelled() && needs.room.outputs.full != 'true' && needs.room.outputs.superseded != 'true' && needs.admission.outputs.full != 'true' }}",
+          PR_CI_GATE,
+        ),
+      );
+      expect(job['timeout-minutes']).toBe(15);
+      expect(
+        withoutCheckoutRetries(job.steps).findIndex(s => s.id === 'scope'),
+      ).toBe(1);
+    }
     const builds = Object.values(jobs).flatMap(job =>
       (job.steps ?? []).filter(s =>
         /pnpm -F @astryxdesign\/docsite build/.test(s.run ?? ''),
@@ -56,31 +60,57 @@ describe('docsite-build', () => {
     for (const name of [
       'Build docsite workspace dependencies',
       'Build the docsite',
-      "Write the docsite's API surface",
-      'test-docsite (data tests)',
-      'Verify the hidden production registry gate',
     ]) {
       expect(step(build, name).if, name).toBe(ACTIVE);
       expect(step(build, name)['continue-on-error'], name).toBeUndefined();
     }
-    expect(step(build, 'test-docsite (data tests)').run).toBe(
+    for (const name of [
+      'Build docsite workspace dependencies',
+      'Generate the docsite data',
+      "Write the docsite's API surface",
+      'test-docsite (data tests)',
+      'Verify the hidden production registry gate',
+    ]) {
+      expect(step(data, name).if, name).toBe(ACTIVE);
+      expect(step(data, name)['continue-on-error'], name).toBeUndefined();
+      if (name !== 'Build docsite workspace dependencies') {
+        expect(
+          build.steps.some(s => s.name === name),
+          name,
+        ).toBe(false);
+      }
+    }
+    // The data tests run on data generated the way the build generates it.
+    expect(step(data, 'Generate the docsite data').run).toBe(
+      'pnpm -F @astryxdesign/docsite generate',
+    );
+    expect(step(data, 'Build docsite workspace dependencies').run).toBe(
+      step(build, 'Build docsite workspace dependencies').run,
+    );
+    expect(step(data, "Decide this job's scope").with).toEqual(
+      step(build, "Decide this job's scope").with,
+    );
+    expect(step(data, 'test-docsite (data tests)').run).toBe(
       'pnpm -F @astryxdesign/docsite test',
     );
     // The data tests read the API surface written just before them.
-    const names = build.steps.map(s => s.name);
+    const names = data.steps.map(s => s.name);
+    expect(names.indexOf("Write the docsite's API surface")).toBe(
+      names.indexOf('Generate the docsite data') + 1,
+    );
     expect(names.indexOf('test-docsite (data tests)')).toBe(
       names.indexOf("Write the docsite's API surface") + 1,
     );
-    expect(step(build, "Write the docsite's API surface").run).toBe(
+    expect(step(data, "Write the docsite's API surface").run).toBe(
       'node scripts/api-report/cli.mjs --surface .api-surface-docsite',
     );
-    expect(step(build, 'test-docsite (data tests)').env).toEqual({
+    expect(step(data, 'test-docsite (data tests)').env).toEqual({
       ASTRYX_API_SURFACE: '.api-surface-docsite',
     });
   });
 
   it('builds and tests the docs prompt with placeholder origins only', () => {
-    for (const job of [build, browser]) {
+    for (const job of [build, data, browser]) {
       expect(job.env).toEqual({
         NEXT_PUBLIC_INTERNAL_DOCS_ORIGIN: 'https://docs.example.test',
         NEXT_PUBLIC_DOCS_ACCESS_CHECK_ORIGIN: 'https://probe.example.test',
@@ -306,6 +336,7 @@ describe('docsite-test, the required join', () => {
       'admission',
       'heavy-ci',
       'docsite-build',
+      'docsite-data',
       'docsite-browser',
     ]);
     expect(join.if).toBe(
@@ -335,11 +366,17 @@ describe('docsite-test, the required join', () => {
     join,
     'Require the docsite build and its browser contracts',
   );
-  const passes = (build, browserApplies, browserResult) =>
+  const passes = (
+    build,
+    browserApplies,
+    browserResult,
+    dataResult = 'success',
+  ) =>
     spawnSync('bash', ['-e', '-c', decide.run], {
       env: {
         PATH: process.env.PATH,
         BUILD_RESULT: build,
+        DATA_RESULT: dataResult,
         BROWSER: browserApplies,
         BROWSER_RESULT: browserResult,
       },
@@ -348,6 +385,7 @@ describe('docsite-test, the required join', () => {
   it('reads the build, whether contracts apply, and the browser legs\u2019 whole result', () => {
     expect(decide.env).toEqual({
       BUILD_RESULT: '${{ needs.docsite-build.result }}',
+      DATA_RESULT: '${{ needs.docsite-data.result }}',
       BROWSER: '${{ needs.docsite-build.outputs.browser }}',
       BROWSER_RESULT: '${{ needs.docsite-browser.result }}',
     });
@@ -366,6 +404,11 @@ describe('docsite-test, the required join', () => {
     for (const result of ['failure', 'cancelled', 'skipped', ''])
       expect(passes(result, 'false', 'skipped'), `build ${result}`).toBe(false);
     expect(passes('success', '', 'skipped')).toBe(false);
+    for (const result of ['failure', 'cancelled', 'skipped', ''])
+      expect(
+        passes('success', 'false', 'skipped', result),
+        `data ${result}`,
+      ).toBe(false);
     expect(passes('success', 'false', 'cancelled')).toBe(false);
   });
 });

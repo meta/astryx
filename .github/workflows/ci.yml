@@ -339,7 +339,7 @@ jobs:
         timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 125 || 13 }}
         with:
           phase: room
-          peak: ${{ github.event_name == 'workflow_dispatch' && 48 || 23 }}
+          peak: ${{ github.event_name == 'workflow_dispatch' && 48 || 24 }}
           main: ${{ github.event_name == 'workflow_dispatch' }}
           max-wait-minutes: ${{ github.event_name == 'workflow_dispatch' && 120 || 12 }}
           max-looks: ${{ github.event_name == 'workflow_dispatch' && 30 || 2 }}
@@ -425,7 +425,7 @@ jobs:
           looks: ${{ needs.room.outputs.looks }}
           next: ${{ needs.room.outputs.next }}
           wide: ${{ needs.room.outputs.wide }}
-          peak: ${{ github.event_name == 'workflow_dispatch' && 48 || 23 }}
+          peak: ${{ github.event_name == 'workflow_dispatch' && 48 || 24 }}
           main: ${{ github.event_name == 'workflow_dispatch' }}
           max-wait-minutes: ${{ github.event_name == 'workflow_dispatch' && 120 || 12 }}
           max-looks: ${{ github.event_name == 'workflow_dispatch' && 30 || 2 }}
@@ -885,8 +885,7 @@ jobs:
     if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (github.event_name != 'workflow_dispatch' && !startsWith(github.base_ref, 'release/v') && !cancelled() && needs.room.outputs.full != 'true' && needs.room.outputs.superseded != 'true' && needs.admission.outputs.full != 'true') }}
     # The Next.js production build uses every core it gets.
     runs-on: ubuntu-latest
-    # A green build has taken up to 13.5 minutes on a slow runner.
-    timeout-minutes: 20
+    timeout-minutes: 15
     permissions:
       contents: read
       pull-requests: read
@@ -1012,8 +1011,6 @@ jobs:
             -F @astryxdesign/theme-butter \
             build
 
-      # `build` generates the docsite data first, so the data tests below run
-      # on the same generated files the production build used.
       - name: Build the docsite
         if: steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true'
         run: pnpm -F @astryxdesign/docsite build
@@ -1070,6 +1067,88 @@ jobs:
           # HTML, RSC payloads and JavaScript compress well; the default level
           # takes most of that at a fraction of the highest level's time.
           compression-level: 6
+
+  # The docsite's data tests, apart from its production build so that build
+  # stays inside the 15-minute budget. This job generates the same data from
+  # the same commit as the build does, then runs the data tests on it.
+  docsite-data:
+    needs: [room, admission, heavy-ci]
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (github.event_name != 'workflow_dispatch' && !startsWith(github.base_ref, 'release/v') && !cancelled() && needs.room.outputs.full != 'true' && needs.room.outputs.superseded != 'true' && needs.admission.outputs.full != 'true') }}
+    # The Next.js production build uses every core it gets.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: read
+    # Placeholder docs-prompt origins: the build and its browser contracts
+    # exercise the configured prompt. Deployed values live only in the
+    # deployment environment, never in this repository.
+    env:
+      NEXT_PUBLIC_INTERNAL_DOCS_ORIGIN: https://docs.example.test
+      NEXT_PUBLIC_DOCS_ACCESS_CHECK_ORIGIN: https://probe.example.test
+    steps:
+      - *check-out-the-scope-action
+      - *clear-the-first-try-s-folder
+      - *check-out-the-scope-action-second-try
+      - *stop-when-the-checkout-failed-twice
+      - name: Decide this job's scope
+        id: scope
+        uses: ./.test-scope/.github/actions/test-scope
+        with:
+          paths: '^(?:apps/docsite/|(?!(?:.*/)?__tests__/|.*\.(?:test|spec)\.[cm]?[jt]sx?$|apps/storybook/|.*\.stories\.[jt]sx?$|docs/specs/|\.changeset/|internal/a11y-spec/|internal/interaction-harness/))'
+
+      - *lab-only-lab-tests-storybook-build
+      - name: Skip docsite work for Node tooling
+        if: steps.scope.outputs.tooling_only == 'true'
+        run: echo "Node-tooling PR — docsite generation is not an owned check"
+
+      - name: Check out the repository
+        id: checkout_2
+        if: steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true'
+        uses: actions/checkout@v7
+        timeout-minutes: 5
+        continue-on-error: true
+
+      - *clear-workspace-after-checkout-2
+      - name: Check out the repository (second try)
+        id: checkout_2_again
+        if: (steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
+        uses: actions/checkout@v7
+        timeout-minutes: 5
+        continue-on-error: true
+
+      - name: Stop when the checkout failed twice
+        if: (steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped' && steps.checkout_2_again.outcome != 'success'
+        run: |
+          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
+          exit 1
+
+      # Spec validation imports the canonical CLI discovery path, so the
+      # lightweight docs path needs workspace dependencies too.
+      - uses: ./.github/actions/setup
+        if: steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true'
+
+      - name: Build docsite workspace dependencies
+        if: steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true'
+        run: |
+          pnpm -F @astryxdesign/core build
+          pnpm --workspace-concurrency=4 \
+            -F @astryxdesign/lab \
+            -F @astryxdesign/charts \
+            -F @astryxdesign/richtext \
+            -F @astryxdesign/vega \
+            -F @astryxdesign/theme-neutral \
+            -F @astryxdesign/theme-matcha \
+            -F @astryxdesign/theme-stone \
+            -F @astryxdesign/theme-gothic \
+            -F @astryxdesign/theme-chocolate \
+            -F @astryxdesign/theme-y2k \
+            -F @astryxdesign/theme-butter \
+            build
+
+      - name: Generate the docsite data
+        if: steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true'
+        run: pnpm -F @astryxdesign/docsite generate
 
       # The built API surface the data tests read for public-hook coverage.
       # The CLI and build packages, which the dependency build above skips,
@@ -1180,7 +1259,7 @@ jobs:
   # browser contract to run. A skipped or cancelled leg otherwise fails it.
   docsite-test:
     name: ${{ github.event_name == 'pull_request' && !(github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run')) && 'docsite-test (waiting for the ci:run label)' || (needs.room.outputs.full == 'true' || needs.admission.outputs.full == 'true') && 'docsite-test (CI is full)' || needs.room.outputs.superseded == 'true' && 'docsite-test (superseded head)' || 'docsite-test' }}
-    needs: [room, admission, heavy-ci, docsite-build, docsite-browser]
+    needs: [room, admission, heavy-ci, docsite-build, docsite-data, docsite-browser]
     if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft) && (github.event_name != 'workflow_dispatch' && !cancelled()) }}
     runs-on: ${{ (github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'chore/merge-v') && endsWith(github.head_ref, '-to-main')) && '4-core-ubuntu' || 'ubuntu-latest' }}
     # contents and pull-requests read the pull request's head.
@@ -1282,11 +1361,13 @@ jobs:
         if: env.WITHHELD == '' && !startsWith(github.base_ref, 'release/v')
         env:
           BUILD_RESULT: ${{ needs.docsite-build.result }}
+          DATA_RESULT: ${{ needs.docsite-data.result }}
           BROWSER: ${{ needs.docsite-build.outputs.browser }}
           BROWSER_RESULT: ${{ needs.docsite-browser.result }}
         run: |
-          echo "docsite-build: $BUILD_RESULT; browser contracts apply: ${BROWSER:-unknown}; docsite-browser: $BROWSER_RESULT"
+          echo "docsite-build: $BUILD_RESULT; docsite-data: $DATA_RESULT; browser contracts apply: ${BROWSER:-unknown}; docsite-browser: $BROWSER_RESULT"
           [ "$BUILD_RESULT" = success ] || exit 1
+          [ "$DATA_RESULT" = success ] || exit 1
           if [ "$BROWSER" = true ]; then
             [ "$BROWSER_RESULT" = success ] || exit 1
           else
@@ -2650,7 +2731,7 @@ jobs:
   # (spec:AST-026 FR10, draft): every item through the pinned client. It runs
   # for an explicit release check until the production registry launches; the
   # network-free production gate runs on every pull request that can change
-  # the registry: with the Node unit tests, and in docsite-build for a
+  # the registry: with the Node unit tests, and in docsite-data for a
   # docsite-only change.
   test-registry-e2e:
     name: test-registry-e2e (${{ matrix.leg }}, ${{ matrix.mode }})
