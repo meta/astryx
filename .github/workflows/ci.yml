@@ -4568,8 +4568,9 @@ jobs:
         # Playwright's count-based --shard; every listed test runs in one leg.
         run: |
           set -euo pipefail
-          node .github/scripts/a11y-contract-shard.mjs --shard "${{ matrix.shard }}/${{ strategy.job-total }}" > contract-tests.txt
-          pnpm exec playwright test --test-list contract-tests.txt --config playwright.config.ts --project chromium
+          node .github/scripts/a11y-contract-shard.mjs --shard "${{ matrix.shard }}/${{ strategy.job-total }}" --workers-file contract-workers.txt > contract-tests.txt
+          # The timing proofs' leg runs on one worker, one proof at a time.
+          A11Y_CONTRACT_WORKERS="$(cat contract-workers.txt)" pnpm exec playwright test --test-list contract-tests.txt --config playwright.config.ts --project chromium
 
       # The JSON reporter keeps each spec's attached accessibility report, and
       # the Schedule specs write their receipts beside it. Every leg uploads
