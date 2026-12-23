@@ -62,7 +62,7 @@ export interface FieldDefinition<
   readonly enumValues?: ReadonlyArray<EnumItem>;
 }
 
-/** Options for createPowerSearchConfig and usePowerSearchConfig. */
+/** Options for createPowerSearchConfig, usePowerSearchConfig and toSearchFilters. */
 export interface PowerSearchConfigOptions {
   /**
    * IANA zone of a date filter's days. Pass the `timezoneID` you give
