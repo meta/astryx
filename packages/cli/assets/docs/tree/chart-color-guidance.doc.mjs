@@ -332,7 +332,7 @@ export const docs = {
             ],
             [
               'Tick labels, legend labels, and reference line labels',
-              '`--font-family-body`, `--text-supporting-size`, `--text-supporting-weight`, `--text-supporting-leading`, as Astryx Charts draws tick and legend labels',
+              '`--font-family-body`, `--text-supporting-size`, `--text-supporting-weight`, `--text-supporting-leading`; at a 16px root this is the 12px Astryx Charts draws for tick and legend labels',
               '`--color-text-secondary`',
               '{@swatch --color-text-secondary light} / {@swatch --color-text-secondary dark}',
             ],
@@ -448,7 +448,7 @@ export const docs = {
             ],
             [
               'Filled keys',
-              "Match the series color and any non-color cue. Draw an 8 × 8 px square with fixed 2px corners, so the key stays a rounded square in every theme, never a circle. Use the same key in the legend and the tooltip. No radius token fits: `--radius-inner` is 4px in the default theme, half the key's width, which makes a circle, and `--radius-inner` through `--radius-page` scale with the theme's radius multiplier. `--radius-data-key` is the token for these corners, fixed at 2px, but Core doesn't define it yet, so use 2px until it does. Astryx Charts uses these dimensions for its filled bar keys in legends and tooltips.",
+              "Match the series color and any non-color cue. Draw an 8 × 8 px square with fixed 2px corners, so the key stays a rounded square in every theme, never a circle. Use the same key in the legend and the tooltip. No radius token in Core fits today: `--radius-inner` is 4px in the default theme, half the key's width, which makes a circle, and `--radius-inner` through `--radius-page` scale with the theme's radius multiplier. `--radius-data-key` is the token for these corners, fixed at 2px, but Core doesn't define it yet, so use 2px until it does. Astryx Charts uses these dimensions for its filled bar keys in legends and tooltips.",
               'Series color',
             ],
             [
