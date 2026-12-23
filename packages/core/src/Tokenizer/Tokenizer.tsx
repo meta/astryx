@@ -349,7 +349,7 @@ export interface TokenizerProps<T extends SearchableItem> extends Omit<
    * Splits typed and pasted text into tokens, with `hasCreate`. Strings match
    * literally; a RegExp matches as written. Typing a delimiter creates a token
    * from the text before it. A paste creates one token per value, read before
-   * the input drops its line breaks. Values are trimmed; an empty value, or
+   * the input turns its line breaks into spaces. Values are trimmed; an empty value, or
    * one that equals a token ignoring case, is skipped, and tokens past
    * `maxEntries` are dropped. Text after the last delimiter stays in the
    * input. The new tokens arrive in one `onChange`, with `type: 'create'`,
@@ -1787,8 +1787,8 @@ export function Tokenizer<T extends SearchableItem>({
 
   // Takes the delimited values out of `text`, the input's text after an edit.
   // They become tokens under handleAdd's create rules. What follows the last
-  // delimiter stays in the input. A single-line input cannot hold a line
-  // break, so values drop theirs. Returns false when `text` has no delimiter.
+  // delimiter stays in the input. A single-line input turns a line break into
+  // a space, so values do too. Returns false when `text` has no delimiter.
   const splitIntoTokens = (input: HTMLInputElement, text: string) => {
     const segments =
       hasCreate && delimiters != null && !isDisabled
@@ -1797,7 +1797,7 @@ export function Tokenizer<T extends SearchableItem>({
     if (segments == null) {
       return false;
     }
-    const values = segments.map(segment => segment.replace(/[\r\n]/g, ''));
+    const values = segments.map(segment => segment.replace(/\r\n|\r|\n/g, ' '));
     setInputValue(input, values.pop() ?? '');
     const seen = new Set(selectedLabels);
     const created: T[] = [];
@@ -2193,8 +2193,8 @@ export function Tokenizer<T extends SearchableItem>({
                     debounceMs={debounceMs}
                     onKeyDown={handleKeyDown}
                     // Text an input method is still composing waits for its
-                    // end. A single-line input drops pasted line breaks, so a
-                    // paste reads the clipboard.
+                    // end. A single-line input turns pasted line breaks into
+                    // spaces, so a paste reads the clipboard.
                     onInput={composeEventHandlers(
                       rest.onInput,
                       (event: React.FormEvent<HTMLInputElement>) => {
