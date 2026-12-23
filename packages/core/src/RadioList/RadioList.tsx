@@ -24,6 +24,8 @@ import React, {
   useId,
   useMemo,
   useRef,
+  useState,
+  useSyncExternalStore,
   type ReactNode,
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
@@ -65,6 +67,54 @@ export interface RadioListContextValue {
   size: RadioListSize;
   status?: InputStatus;
 }
+
+/**
+ * Counts the checked, disabled options a group shows. Options register from a
+ * ref callback, and the group reads the count with `useSyncExternalStore`.
+ */
+function createSelectedDisabledStore() {
+  let holds = 0;
+  const listeners = new Set<() => void>();
+  const notify = () => listeners.forEach(listener => listener());
+  return {
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    hasHolds: () => holds > 0,
+    hold() {
+      holds += 1;
+      notify();
+      return () => {
+        holds -= 1;
+        notify();
+      };
+    },
+  };
+}
+
+/**
+ * The group's form membership, internal to RadioList and its items (not part
+ * of the public `RadioListContextValue`).
+ */
+interface RadioListFormContextValue {
+  /**
+   * Whether every radio leaves the form: the group is disabled, or its checked
+   * option is. A disabled value is not submitted, and the radios leave
+   * together so they stay one native radio group.
+   */
+  detachesFromForm: boolean;
+  /** Called by a checked, disabled option while it shows; returns its release. */
+  holdSelectedDisabled: () => () => void;
+}
+
+export const RadioListFormContext =
+  createLayerScopedContext<RadioListFormContextValue | null>(
+    'RadioListFormContext',
+    1,
+    null,
+  );
+RadioListFormContext.displayName = 'RadioListFormContext';
 
 export const RadioListContext =
   createLayerScopedContext<RadioListContextValue | null>(
@@ -306,6 +356,13 @@ export function RadioList({
     isEnabled: showsDisabledMessage,
   });
 
+  const [selectedDisabled] = useState(createSelectedDisabledStore);
+  const hasSelectedDisabled = useSyncExternalStore(
+    selectedDisabled.subscribe,
+    selectedDisabled.hasHolds,
+    () => false,
+  );
+
   const contextValue = useMemo<RadioListContextValue>(
     () => ({
       name,
@@ -329,6 +386,13 @@ export function RadioList({
       status,
     ],
   );
+  const formContextValue = useMemo<RadioListFormContextValue>(
+    () => ({
+      detachesFromForm: isDisabled || hasSelectedDisabled,
+      holdSelectedDisabled: selectedDisabled.hold,
+    }),
+    [isDisabled, hasSelectedDisabled, selectedDisabled],
+  );
 
   /**
    * Make the tab stop deterministic when a radio group has no selected value.
@@ -341,8 +405,8 @@ export function RadioList({
    * Shift+Tab moves focus backward into an unselected group, lands on the
    * *last* radio; forward Tab lands on the *first*. To keep the entry point
    * predictable we redirect focus:
-   *   - forward entry  → first enabled radio (APG default)
-   *   - backward entry → last enabled radio (matches Chrome's backward tab)
+   *   - forward entry  → first radio (APG default)
+   *   - backward entry → last radio (matches Chrome's backward tab)
    *
    * The redirect only runs when focus arrives from *outside* the group's own
    * radios (guarded via `relatedTarget` containment). Moving between radios
@@ -503,18 +567,20 @@ export function RadioList({
           controlClassName,
           controlStyle,
         )}>
-        <RadioListContext value={contextValue}>
-          <RadioListReasonContext
-            value={
-              showsDisabledMessage
-                ? disabledMessageTooltip.describedBy
-                : undefined
-            }>
-            <RadioListClearContext value={clear}>
-              {children}
-            </RadioListClearContext>
-          </RadioListReasonContext>
-        </RadioListContext>
+        <RadioListFormContext value={formContextValue}>
+          <RadioListContext value={contextValue}>
+            <RadioListReasonContext
+              value={
+                showsDisabledMessage
+                  ? disabledMessageTooltip.describedBy
+                  : undefined
+              }>
+              <RadioListClearContext value={clear}>
+                {children}
+              </RadioListClearContext>
+            </RadioListReasonContext>
+          </RadioListContext>
+        </RadioListFormContext>
       </div>
       {showsDisabledMessage &&
         disabledMessageTooltip.renderTooltip(disabledMessage)}
