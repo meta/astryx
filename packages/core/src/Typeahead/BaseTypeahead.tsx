@@ -91,6 +91,7 @@ import {
 } from '../i18n/useComponentTranslator';
 import english from '../i18n/generated-english/Typeahead/BaseTypeahead.generated';
 import {textEntryTraitAttributes} from '../Field/textEntryTraits';
+import {takeMenuActivationKey} from '../DropdownMenu/menuItemRoles';
 
 registerEnglishFallback(english);
 // =============================================================================
@@ -2087,8 +2088,15 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
           }
           break;
         case 'Enter':
-          e.preventDefault();
-          if (highlightedIndex >= 0 && highlightedIndex < results.length) {
+          // A held Enter auto-repeats. The list can stay open after a pick
+          // and the highlight moves to the next choice, so a repeat must
+          // not pick that choice too. The key is still cancelled, so it
+          // does not submit an enclosing form.
+          if (
+            takeMenuActivationKey(e) &&
+            highlightedIndex >= 0 &&
+            highlightedIndex < results.length
+          ) {
             handleSelect(displayedResults[highlightedIndex]);
           }
           break;

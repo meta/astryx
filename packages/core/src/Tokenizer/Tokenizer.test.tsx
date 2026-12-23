@@ -2000,6 +2000,47 @@ describe('Tokenizer', () => {
       expect(input).toHaveAttribute('aria-expanded', 'false');
     });
 
+    it('adds one choice for a held Enter, and a new press adds the next', async () => {
+      const user = userEvent.setup();
+      const {source} = countingSource();
+      render(<Members source={source} />);
+      const input = await openFocusList(user);
+      expect(activeOptionName(input)).toBe('Alice');
+
+      // A repeat with no first press in this list picks nothing.
+      fireEvent.keyDown(input, {key: 'Enter', repeat: true});
+      expect(
+        screen.queryByRole('button', {name: 'Remove Alice'}),
+      ).not.toBeInTheDocument();
+
+      // The first press picks Alice. Its auto-repeats pick nothing, even
+      // though the list stays open and Bob becomes active.
+      fireEvent.keyDown(input, {key: 'Enter'});
+      fireEvent.keyDown(input, {key: 'Enter', repeat: true});
+      fireEvent.keyDown(input, {key: 'Enter', repeat: true});
+      await act(async () => {
+        await new Promise(r => setTimeout(r, 20));
+      });
+      expect(
+        screen.getByRole('button', {name: 'Remove Alice'}),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', {name: 'Remove Bob'}),
+      ).not.toBeInTheDocument();
+      expect(input).toHaveAttribute('aria-expanded', 'true');
+      expect(activeOptionName(input)).toBe('Bob');
+
+      // A new press is not a repeat, so it picks Bob.
+      fireEvent.keyDown(input, {key: 'Enter'});
+      await act(async () => {
+        await new Promise(r => setTimeout(r, 20));
+      });
+      expect(
+        screen.getByRole('button', {name: 'Remove Bob'}),
+      ).toBeInTheDocument();
+      expect(activeOptionName(input)).toBe('Charlie');
+    });
+
     it('keeps a choice the caller does not commit, and a later search still loads', async () => {
       const user = userEvent.setup();
       const {source} = countingSource();
