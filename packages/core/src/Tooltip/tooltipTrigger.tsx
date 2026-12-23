@@ -23,6 +23,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type KeyboardEvent,
   type ReactNode,
 } from 'react';
 import type {ContextRenderProps} from '../Layer/useLayer';
@@ -87,6 +88,21 @@ export async function loadTooltipLayer(): Promise<boolean> {
  */
 export function isTooltipLayerLoaded(): boolean {
   return tooltipLayer.loaded() != null;
+}
+
+/**
+ * The WAI-ARIA button pattern's keys on an element that is not a button:
+ * Enter clicks on its press, and Space on its release. Neither scrolls the
+ * page.
+ */
+function handleButtonKey(event: KeyboardEvent<HTMLElement>): void {
+  const {key} = event;
+  if (key === ' ' || key === 'Enter') {
+    event.preventDefault();
+    if (event.type === (key === ' ' ? 'keyup' : 'keydown') && !event.repeat) {
+      event.currentTarget.click();
+    }
+  }
 }
 
 /** An attached trigger element and how to release it. */
@@ -574,11 +590,9 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
       }
       if (clickTrigger === 'toggle') {
         setIsNotButton(
-          !/^(BUTTON|INPUT)$/.test(el.tagName) ||
-            (el.tagName === 'INPUT' &&
-              !/^(button|submit|reset|image)$/i.test(
-                (el as HTMLInputElement).type,
-              )),
+          !el.matches(
+            'button,input:is([type=button],[type=submit],[type=reset],[type=image])',
+          ),
         );
       }
       return () => {
@@ -656,8 +670,7 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
     if (isNotButton) {
       triggerProps.role = 'button';
       triggerProps.tabIndex = 0;
-      triggerProps.onKeyDown = triggerProps.onKeyUp = event =>
-        layerRef.current?.buttonKey(event);
+      triggerProps.onKeyDown = triggerProps.onKeyUp = handleButtonKey;
     }
   }
 

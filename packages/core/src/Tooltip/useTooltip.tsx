@@ -200,25 +200,6 @@ export interface TooltipTriggerProps {
   onKeyUp?: (event: ReactKeyboardEvent<HTMLElement>) => void;
 }
 
-/**
- * The WAI-ARIA button pattern's keys on an element that is not a button:
- * Enter clicks on its press, and Space clicks on its release.
- */
-function handleButtonKey(event: ReactKeyboardEvent<HTMLElement>): void {
-  const element = event.currentTarget;
-  const isPress = event.type === 'keydown';
-  if (event.key === ' ') {
-    // A pressed Space keeps the page from scrolling.
-    event.preventDefault();
-    if (!isPress) {
-      element.click();
-    }
-  } else if (event.key === 'Enter' && isPress && !event.repeat) {
-    event.preventDefault();
-    element.click();
-  }
-}
-
 export interface TooltipOptions {
   /**
    * Position placement relative to anchor
@@ -1521,7 +1502,6 @@ function useTooltip(
     hide,
     answerPresentInterest: answerTriggerInterest,
     toggleClick,
-    buttonKey: handleButtonKey,
   };
   // The trigger part reads the committed layer when it attaches its trigger
   // elements. This write runs before any ref callback in the same commit.
@@ -1538,8 +1518,6 @@ export interface TooltipLayerReturn extends Omit<
 > {
   /** A click on a `clickTrigger: 'toggle'` trigger: pins or closes. */
   toggleClick: (event: ReactMouseEvent<HTMLElement>) => void;
-  /** Enter and Space as a click on a toggle trigger that is not a button. */
-  buttonKey: (event: ReactKeyboardEvent<HTMLElement>) => void;
   /**
    * Answers an interaction the trigger part recorded after the trigger attached
    * (a tap whose press came before the layer mounted).
