@@ -154,12 +154,6 @@ const MOST_ROWS_THAT_FIT = 12;
 // the same mathematical center.
 const SELECTED_ITEM_OPTICAL_OFFSET = 1;
 
-/**
- * The trigger's own list is open. A press does not scale the box then, so the
- * list anchors to the box at rest.
- */
-const LAYER_OPEN: string = ':has([aria-expanded="true"])';
-
 const styles = stylex.create({
   // Trigger container — the enhanced click target wrapping the combobox button and clear button as siblings
   triggerContainer: {
@@ -308,37 +302,7 @@ const styles = stylex.create({
       ':focus-within': 'none',
     },
     fontWeight: fontWeightVars['--font-weight-medium'],
-    transitionProperty: {
-      default: 'background-image, background-color, color, opacity, transform',
-      // The press scale goes at once as the list opens.
-      [LAYER_OPEN]: 'background-image, background-color, color, opacity',
-    },
-    // An open layer that names this trigger as an anchor apart from its
-    // own trigger sets the factor to 1 on the box (Popover/usePopover.tsx).
-    // `initial` here keeps the factor of a control around the box out.
-    '--_astryx-press-scale': 'initial',
-    transform: {
-      default: 'scale(1)',
-      // A mouse press; under a coarse pointer the touch press model writes
-      // `data-astryx-press` instead (see interactionOverlay.stylex.ts).
-      [`:active:not(${LAYER_OPEN})`]: {
-        default: reducedMotionTransform.pressScale,
-        '@media (pointer: coarse)': 'scale(1)',
-        // Under reduced motion a press never scales the trigger, as with
-        // Button. The overlay alone shows the press.
-        '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
-          'scale(1)',
-        '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-          'scale(1)',
-      },
-      [`[data-astryx-press="on"]:not(${LAYER_OPEN})`]: {
-        default: reducedMotionTransform.pressScale,
-        '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
-          'scale(1)',
-        '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-          'scale(1)',
-      },
-    },
+    transitionProperty: 'background-image, background-color, color, opacity',
   },
   // Secondary is ghost's chrome with the resting fill of a secondary
   // button (`--color-neutral`): no border, no shadow, content width, so a
@@ -359,51 +323,16 @@ const styles = stylex.create({
       ':focus-within': 'none',
     },
     fontWeight: fontWeightVars['--font-weight-medium'],
-    transitionProperty: {
-      default: 'background-image, background-color, color, opacity, transform',
-      // The press scale goes at once as the list opens.
-      [LAYER_OPEN]: 'background-image, background-color, color, opacity',
-    },
-    '--_astryx-press-scale': 'initial',
-    transform: {
-      default: 'scale(1)',
-      [`:active:not(${LAYER_OPEN})`]: {
-        default: reducedMotionTransform.pressScale,
-        '@media (pointer: coarse)': 'scale(1)',
-        // Under reduced motion a press never scales the trigger, as with
-        // Button. The overlay alone shows the press.
-        '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
-          'scale(1)',
-        '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-          'scale(1)',
-      },
-      [`[data-astryx-press="on"]:not(${LAYER_OPEN})`]: {
-        default: reducedMotionTransform.pressScale,
-        '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
-          'scale(1)',
-        '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-          'scale(1)',
-      },
-    },
+    transitionProperty: 'background-image, background-color, color, opacity',
   },
   triggerGhostDisabled: {
     backgroundImage: 'none',
-    transform: {
-      default: 'none',
-      ':active': 'none',
-      '[data-astryx-press="on"]': 'none',
-    },
   },
   triggerReadOnly: {
     cursor: 'default',
   },
   triggerGhostReadOnly: {
     backgroundImage: 'none',
-    transform: {
-      default: 'none',
-      ':active': 'none',
-      '[data-astryx-press="on"]': 'none',
-    },
   },
 
   // Clear button
@@ -454,20 +383,17 @@ const styles = stylex.create({
     paddingBlock: spacingVars['--spacing-1'],
     paddingInline: spacingVars['--spacing-1'],
     opacity: 1,
-    // Under Reduce Motion the list appears at once on a fine pointer, and
-    // takes the shared cross-fade on a coarse one.
+    // Under Reduce Motion the list takes the shared cross-fade on every
+    // pointer.
     transitionProperty: 'opacity',
     transitionDuration: {
       default: durationVars['--duration-fast'],
-      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
+      '@media (prefers-reduced-motion: reduce)':
         reducedMotionFadeConsts.duration,
-      '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-        '0s',
     },
     transitionTimingFunction: {
       default: 'ease',
-      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
-        reducedMotionFadeConsts.easing,
+      '@media (prefers-reduced-motion: reduce)': reducedMotionFadeConsts.easing,
     },
   },
   dropdownInput: {
@@ -1654,9 +1580,12 @@ export function Selector<T extends SelectorOptionType>(
     // eslint-disable-next-line @eslint-react/exhaustive-deps -- mount-only: isDefaultOpen is not reactive
   }, []);
 
-  // Read-only is controlled by caller policy, so an already-open surface must
-  // close when that policy changes. The presentation controller keeps a sheet
-  // mounted through its exit and lets BottomSheet return final focus.
+  // Syncs the layer runtime's logical open state and the browser top layer
+  // with the caller's read-only policy. A read-only render already removes the
+  // popover. This close also ends the open state, so a later editable render
+  // does not show the list again. The hide does nothing once the surface is
+  // closed. The presentation controller keeps a sheet mounted through its
+  // exit, and BottomSheet returns final focus.
   useEffect(() => {
     if (isEffectivelyReadOnly && isSurfaceOpen) {
       hideSurface();

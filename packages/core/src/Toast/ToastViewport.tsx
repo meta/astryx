@@ -211,6 +211,12 @@ const styles = stylex.create({
   toastWrapperExiting: {
     gridTemplateRows: '0fr',
     paddingBlockEnd: 0,
+    // Under reduced motion the row collapses at once, after the card's
+    // 200 ms fade, so the fade shows before the card unmounts.
+    transitionDelay: {
+      default: null,
+      '@media (prefers-reduced-motion: reduce)': '200ms',
+    },
   },
   toastWrapperInner: {
     width: '100%',
@@ -961,6 +967,21 @@ export function ToastViewport({
         if (hadFocus) {
           active.focus({preventScroll: true});
         }
+        // The move cancels a collapsing row's transition, so its
+        // transitionend never comes. Each such exit finishes here.
+        for (const id of exitingIdsRef.current) {
+          const row = host.querySelector(`[data-toast-id="${CSS.escape(id)}"]`);
+          const collapses = row
+            ?.getAnimations?.()
+            .some(
+              animation =>
+                'transitionProperty' in animation &&
+                animation.transitionProperty === 'grid-template-rows',
+            );
+          if (row != null && collapses === false) {
+            handleExited(id);
+          }
+        }
       }
       // Leaving the document hid the popover. Showing it again puts it above
       // the modal that just opened, or above everything once the last modal
@@ -1009,7 +1030,7 @@ export function ToastViewport({
     };
     place();
     return subscribeModalOutlets(place);
-  }, [isTopLayer, host]);
+  }, [isTopLayer, host, handleExited]);
 
   // F6 jumps focus into the toast viewport — the standard "go to
   // notifications" affordance. Focus the first control in the newest toast,

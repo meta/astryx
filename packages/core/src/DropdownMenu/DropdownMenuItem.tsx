@@ -35,8 +35,8 @@ import {
   type ReactNode,
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
-import {renderIconSlot, type IconType} from '../Icon';
-import {Item} from '../Item';
+import {renderIconSlot, type IconType} from '../Icon/Icon';
+import {Item} from '../Item/Item';
 import {useLinkComponent} from '../Link/useLinkComponent';
 import {
   colorVars,

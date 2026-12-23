@@ -26,6 +26,13 @@ the rules the toolbar applies, for your own link UI: only `http`, `https`, `mail
 Markdown imported into the editor exports back byte for byte when nothing was
 edited.
 
+Tables are GFM tables. Content made elsewhere can hold merged cells
+(`colSpan`, `rowSpan`), and the editor and the view keep them; pass
+`plugins={{table: <RichTextEditorTablePlugin hasCellMerge={false} />}}` to
+split them into single cells. Markdown has no merged cells, so the Markdown
+export writes a merged cell's content in its top-left cell and leaves the
+cells it covers empty; that Markdown reads back with the cells split.
+
 Server rendering outputs no document content: `RichTextView` and
 `RichTextEditor` fill their blocks on the client. For content that must be in
 the server HTML, render it with core `Markdown`, which renders the same
@@ -58,7 +65,7 @@ pass it to change a table setting and keep RichText's table layout:
   label="Notes"
   plugins={{
     history: <HistoryPlugin delay={300} externalHistoryState={historyState} />,
-    table: <RichTextEditorTablePlugin hasCellMerge />,
+    table: <RichTextEditorTablePlugin hasCellMerge={false} />,
     autoLink: <RichTextEditorAutoLinkPlugin />,
   }}
 />

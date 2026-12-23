@@ -53,6 +53,7 @@ verified_by:
     packages/core/src/AppShell/__tests__/AppShellLayoutRoot.interaction.browser.spec.ts,
     packages/core/src/Layout/__tests__/ContainerCorners.a11y.chromium.spec.ts,
     packages/core/src/Layout/__tests__/ContainerBlockBleed.a11y.chromium.spec.ts,
+    packages/core/src/Stack/__tests__/StackInheritedPadding.interaction.browser.spec.ts,
     packages/core/src/theme/generateThemeRules.test.ts,
     packages/core/src/theme/derivedVarRegistry.test.ts,
   ]
@@ -132,14 +133,14 @@ The protocol has four layers:
 
 ### Current and admitted publishers and consumers
 
-| Role                       | Participants                                                   | Contract responsibility                                                                                                                                                                                |
-| -------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Container publisher        | Card, Section, Dialog, BottomSheet, Drawer, ScrollableArea     | Resolve component padding or publish explicit content-box padding as logical-edge and Layout inset variables                                                                                           |
-| Region publisher           | LayoutHeader, LayoutContent, LayoutFooter, LayoutPanel         | Publish the padding each region applies, on every edge, on the automatic and explicit-padding paths; LayoutContent's content-width gutter is applied but not published (`component:LayoutContent` FR2) |
-| Bleed consumer             | Section, ScrollableArea, Layout, Divider, Table, TabList, List | Subtract inherited inset on the edges each component is designed to escape; ScrollableArea does so only with `isFullBleed`, TabList and List only with `edge="bleed"`                                  |
-| Edge-compensation consumer | List/ListItem rows and TabList edge tabs with `edge="outset"`  | Move visible content toward the container content line while retaining component-owned interaction padding; exact alignment depends on each component's bounded geometry                               |
-| Alignment consumer         | Toolbar and edge-compensating child components                 | Read the current inline inset to align visible content rather than stacked touch-target padding                                                                                                        |
-| Boundary owner             | Layer surfaces and dialog-based overlay roots; AppShell's root | Apply `overlayPaddingReset`, or at AppShell's root Layout's `layoutReset`, before descendants read inherited page geometry                                                                             |
+| Role                       | Participants                                                                 | Contract responsibility                                                                                                                                                                                                                                           |
+| -------------------------- | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Container publisher        | Card, Section, Dialog, BottomSheet, Drawer, ScrollableArea                   | Resolve component padding or publish explicit content-box padding as logical-edge and Layout inset variables                                                                                                                                                      |
+| Region publisher           | LayoutHeader, LayoutContent, LayoutFooter, LayoutPanel                       | Publish the padding each region applies, on every edge, on the automatic and explicit-padding paths; LayoutContent's content-width gutter is applied but not published (`component:LayoutContent` FR2)                                                            |
+| Bleed consumer             | Section, ScrollableArea, Layout, Divider, Table, TabList, List, DialogHeader | Subtract inherited inset on the edges each component is designed to escape; ScrollableArea does so only with `isFullBleed`, TabList and List only with `edge="bleed"`; DialogHeader does so on both inline edges and the block start outside a Layout header slot |
+| Edge-compensation consumer | List/ListItem rows and TabList edge tabs with `edge="outset"`                | Move visible content toward the container content line while retaining component-owned interaction padding; exact alignment depends on each component's bounded geometry                                                                                          |
+| Alignment consumer         | Toolbar and edge-compensating child components                               | Read the current inline inset to align visible content rather than stacked touch-target padding                                                                                                                                                                   |
+| Boundary owner             | Layer surfaces and dialog-based overlay roots; AppShell's root               | Apply `overlayPaddingReset`, or at AppShell's root Layout's `layoutReset`, before descendants read inherited page geometry                                                                                                                                        |
 
 The participant list is the shared container system, not a Layout-owned family:
 Section and ScrollableArea publish content inset, Section and opt-in full-bleed
@@ -327,7 +328,7 @@ publishers are outside this geometry.
 ### Block-edge bleed
 
 The `--container-padding-block-*` variables inherit through every element that
-does not set them, Stacks and plain wrappers included. A Table reads the block
+does not set them, plain wrappers and the unpadded edges of a Stack or Center included. A Table reads the block
 padding it cancels from two other variables, `--_container-bleed-block-start`
 and `--_container-bleed-block-end`, which follow the corner rule. Each padding
 publisher sets them on the element that publishes its block padding:
@@ -387,6 +388,9 @@ without dropping the active theme's Section default.
 - **INV8 — Participation is explicit.** Padding alone does not enroll a
   component. Stack and Center currently apply local padding without publishing
   this protocol, so descendants cannot assume full-bleed compensation there.
+  On each edge they pad, they end the container padding their descendants
+  inherit, so a descendant that bleeds stops at their content edge and never
+  pulls by an outer host's padding.
 - **INV9 — Edge compensation has two geometry owners, not shared tokens.** A
   participating host publishes only the padding currently available at each
   logical edge. A participating component owns the inset retained around its
@@ -544,6 +548,9 @@ unit rather than as individually compensated buttons; it uses
 - `packages/core/src/Layout/containerBlockBleed.stylex.ts` — holds the one
   block-edge bleed publication padding publishers share; the package does not
   export it.
+- `packages/core/src/Layout/paddedEdgeReset.stylex.ts` — the reset Stack and
+  Center apply on each padded edge, which ends the container padding their
+  descendants inherit (INV8); the package does not export it.
 - `packages/core/src/Layout/padding.stylex.ts` — owns public spacing-step maps,
   logical-edge setters, Section propagation, and the overlay reset.
 - `packages/core/src/Layout/edgeCompensation.internal.stylex.ts` — every
@@ -554,8 +561,9 @@ unit rather than as individually compensated buttons; it uses
   it keeps `edgeCompSlot` for compatibility and draws on the internal module.
 - Card, Section, Dialog, BottomSheet, Drawer, ScrollableArea, and Layout region
   implementations — publish their current geometry.
-- Section, ScrollableArea, Layout, Divider, Table, TabList, List, and Toolbar
-  implementations — consume the current geometry for bleed or alignment.
+- Section, ScrollableArea, Layout, Divider, Table, TabList, List, Toolbar, and
+  DialogHeader implementations — consume the current geometry for bleed or
+  alignment.
 - TabList and List lower their `edge` projections. `component:TabList` and
   `component:List` define their local padding, row/strip geometry, and private
   propagation.
@@ -699,6 +707,7 @@ real fix may need another technique with the same result.
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | INV2, INV5                 | `Section.test.tsx` per-edge and nested-propagation tests                                                                                                                                                                              | A per-edge prop leaves a stale geometry variable, or nested Sections lose the shipped propagation order                                                                                                                                                                                  |
 | INV2, INV3, INV8           | `ScrollableArea.test.tsx` padding and full-bleed tests                                                                                                                                                                                | The content box publishes inset different from its applied padding, or the viewport escapes inherited padding without explicit full bleed                                                                                                                                                |
+| INV8                       | `StackInheritedPadding.interaction.browser.spec.ts`: a full-bleed Divider in a padded Stack, and in a padded Center, in a Card spans that Stack's or Center's content box                                                             | A full-bleed Divider in a padded Stack or Center reaches past its content box by an outer Card's padding                                                                                                                                                                                 |
 | INV4                       | Layout source review plus `Layout.test.tsx` and `LayoutSlots.test.tsx`; `nestedPadding.test.tsx` and the region audit specs (`LayoutPanelAudit`, `LayoutContentAudit`, `LayoutHeaderAudit`, `LayoutFooterAudit`) for published values | Slot presence stops selecting the shipped applied outer/inner edge styles, or a region republishes an edge that differs from the padding it applies                                                                                                                                      |
 | INV2                       | `BottomSheetPanel.test.tsx` padding tests                                                                                                                                                                                             | The Content area publishes an inset that differs from its applied padding on any edge but the block start, its block start publishes more than the padding past the grab bar's band, or the `padding` prop or theme `padding` does not reach it                                          |
 | INV6                       | `overlayPaddingReset.test.tsx`                                                                                                                                                                                                        | An overlay inherits page inset, loses its theme's Section padding, or lets ancestor Section propagation cross the boundary                                                                                                                                                               |

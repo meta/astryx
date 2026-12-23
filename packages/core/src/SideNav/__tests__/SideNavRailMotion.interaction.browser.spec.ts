@@ -11,8 +11,8 @@
  *   animation, the rail's copy is hidden from assistive technology and gone at
  *   rest, the rail ends icons-only or with its labels, a second press mid-motion
  *   stays continuous, an expand whose old wrap is not copied keeps the edges
- *   together, and Reduce Motion cross-fades under a finger (DR2) and changes at
- *   once under a mouse (DR3), also on a loaded machine: those two cases read
+ *   together, and Reduce Motion cross-fades under a finger and under a mouse
+ *   (DR2, DR3), also on a loaded machine: those two cases read
  *   the motion by its own start and end, never at a fixed time. A second press
  *   after a long task starts its fades where the glide carries on.
  * @position Testing; the components' unit cases are
@@ -980,7 +980,7 @@ test.describe('component:SideNav FR6 and component:AppShell FR17 under a mouse',
   });
 
   for (const load of LOADS) {
-    test(`under Reduce Motion a click changes the rail and the page at once${underLoad(load)} (design:reduced-motion DR3)`, async ({
+    test(`under Reduce Motion a click only cross-fades, in 200 ms or less, as a tap does${underLoad(load)} (design:reduced-motion DR2)`, async ({
       page,
     }) => {
       await page.emulateMedia({reducedMotion: 'reduce'});
@@ -989,7 +989,12 @@ test.describe('component:SideNav FR6 and component:AppShell FR17 under a mouse',
       await recordMotion(page);
       await toggleButton(page).click();
       await expect(toggleButton(page)).toHaveAccessibleName('Expand sidebar');
-      expect(await settledMotion(page)).toEqual([]);
+      const motion = await settledMotion(page);
+      expect(motion.length).toBeGreaterThan(0);
+      for (const {properties, endTime} of motion) {
+        expect(properties).toEqual(['opacity']);
+        expect(endTime).toBeLessThanOrEqual(200);
+      }
       expect(await railAtRest(page)).toMatchObject({
         labelsShown: false,
         copies: 0,

@@ -153,17 +153,29 @@ const styles = stylex.create({
     animationTimingFunction: 'linear',
     animationIterationCount: 'infinite',
   },
-  content: {
-    display: 'grid',
-    gridTemplateRows: '0fr',
-    transition: `grid-template-rows ${durationVars['--duration-medium']} ${easeVars['--ease-standard']}`,
+  // A collapse fades the reasoning out where it is, keeping its space, then
+  // hides it, so the message after it moves once, at the end. An expand
+  // shows the reasoning at once and fades it in. Only opacity animates, so no
+  // frame lays out the conversation again. Applied after the first toggle, so
+  // a block that renders expanded does not fade in.
+  contentMotion: {
+    opacity: {
+      default: 1,
+      '@starting-style': 0,
+    },
+    transitionProperty: 'opacity, display',
+    transitionBehavior: 'allow-discrete',
+    transitionDuration: {
+      default: durationVars['--duration-fast'],
+      // Under reduced motion the fade stays, at 200 ms or less, for every
+      // pointer. It moves nothing.
+      '@media (prefers-reduced-motion: reduce)': `min(${durationVars['--duration-fast']}, 200ms)`,
+    },
+    transitionTimingFunction: easeVars['--ease-standard'],
   },
-  contentExpanded: {
-    gridTemplateRows: '1fr',
-  },
-  contentInner: {
-    overflow: 'hidden',
-    minHeight: 0,
+  contentCollapsed: {
+    display: 'none',
+    opacity: 0,
   },
   contentPadding: {
     paddingBlockStart: spacingVars['--spacing-2'],
@@ -248,10 +260,12 @@ export function ChatReasoning(props: ChatReasoningProps) {
   const [internalExpanded, setInternalExpanded] = useState(defaultIsExpanded);
   const isControlled = controlledExpanded !== undefined;
   const isExpanded = isControlled ? controlledExpanded : internalExpanded;
+  const [hasToggled, setHasToggled] = useState(false);
   const contentId = useId();
 
   const toggle = useCallback(() => {
     const next = !isExpanded;
+    setHasToggled(true);
     if (!isControlled) {
       setInternalExpanded(next);
     }
@@ -316,15 +330,14 @@ export function ChatReasoning(props: ChatReasoningProps) {
 
       <div
         id={contentId}
-        // Collapsed content is only clipped visually (0fr grid row + overflow
-        // hidden), which leaves it in the accessibility tree. `inert` removes
-        // it from AT and the tab order while keeping the element rendered, so
-        // the grid-template-rows expand/collapse transition still runs.
+        // `inert` removes the fading content from AT and the tab order while
+        // it stays rendered for the fade.
         inert={!isExpanded}
-        {...stylex.props(styles.content, isExpanded && styles.contentExpanded)}>
-        <div {...stylex.props(styles.contentInner)}>
-          <div {...stylex.props(styles.contentPadding)}>{children}</div>
-        </div>
+        {...stylex.props(
+          hasToggled && styles.contentMotion,
+          !isExpanded && styles.contentCollapsed,
+        )}>
+        <div {...stylex.props(styles.contentPadding)}>{children}</div>
       </div>
     </div>
   );
