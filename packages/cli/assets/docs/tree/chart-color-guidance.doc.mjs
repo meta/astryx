@@ -678,7 +678,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'This bar chart applies the tokens from "Chart styling" in this guide: secondary labels, a quiet grid under a strong axis, a dashed neutral target above rounded bars, a hover band, and a themed tooltip. It needs React, Recharts 3, and Astryx Core with the prebuilt `astryx.css` and your theme\'s CSS, rendered inside the active `Theme`. All three files style with inline token references, so they need no StyleX compiler. The chart is one Tab stop with the `group` role, and a status line above the plot names the quarter that pointer or keyboard inspection reaches. The target label sits in a gutter at the end of the plot, so it never covers a bar. It keeps its series assignment when the theme changes, and the resolved colors follow the theme.',
+          text: 'This bar chart applies the tokens from "Chart styling" in this guide: secondary labels, a quiet grid under a strong axis, a dashed neutral target above rounded bars, a hover band, and a themed tooltip. It needs React, Recharts 3.8 or later, and Astryx Core with the prebuilt `astryx.css` and your theme\'s CSS, rendered inside the active `Theme`. All three files style with inline token references, so they need no StyleX compiler. The chart is one Tab stop with the `group` role, and a status line above the plot names the quarter that pointer or keyboard inspection reaches. The target label sits in a gutter at the end of the plot, so it never covers a bar. It keeps its series assignment when the theme changes, and the resolved colors follow the theme.',
         },
         {
           type: 'prose',
