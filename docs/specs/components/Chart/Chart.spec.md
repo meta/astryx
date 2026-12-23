@@ -188,6 +188,11 @@ Draft requirements identify their basis so observed code is not mistaken for an 
 
 ## Family and system relationships
 
+- `module:Chart/timeScale` owns the optional `xScaleType="time"` and
+  `xTimezoneID`, the shared time scale, calendar ticks and time-bar geometry.
+  Its FR6 excludes categorical-y series; FR10 governs the selected time group.
+  Without the time option, scale selection and bar support are unchanged.
+
 - `architecture:component-test-sufficiency` owns evidence quality and rational state partitioning.
 - `architecture:component-theming-surface` owns anatomy-to-theme reachability.
 - `spec:AST-002` owns public API admission and operation shape.
