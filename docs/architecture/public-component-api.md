@@ -146,11 +146,8 @@ guidance owns the process used to propose and test APIs.
   the correct result from state, content, layout, context, or platform behavior.
 - **INV5 — Accepted consumer props are preserved.** For a DOM-owning component,
   supported DOM, data, ARIA, style, class, and event inputs reach the element that
-  owns the contract. When a component's role element is not its root, a caller's
-  `aria-label`, `aria-labelledby`, `aria-describedby` and other ARIA inputs reach
-  the role element; the component's own state attributes, such as a native
-  checkbox's checked state, stay its own. Component-owned accessibility and
-  behavior cannot be accidentally overwritten.
+  owns the contract. Component-owned accessibility and behavior cannot be
+  accidentally overwritten.
 - **INV6 — Styling inputs combine.** `xstyle`, `className`, and `style` compose in
   their documented order instead of replacing one another. A family record may
   declare an exception to root styling inputs for its members, stating the
