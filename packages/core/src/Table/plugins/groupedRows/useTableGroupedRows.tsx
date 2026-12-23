@@ -183,7 +183,8 @@ const styles = stylex.create({
       },
     },
   },
-  // The group row's cell clips its overflow, so the ring draws inside the box.
+  // The table's scroll region clips at its start edge, so the ring draws inside
+  // the box.
   chevronFocusInset: {
     outlineOffset: {
       default: null,
