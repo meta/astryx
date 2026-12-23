@@ -359,6 +359,8 @@ for (const region of REGIONS) {
     await mount(page, 'core-slider--default', region.page, region.region);
     const thumb = page.getByRole('slider');
     await thumb.focus();
+    // The page's first tooltip opens once its layer code has loaded.
+    await expect(page.getByRole('tooltip')).toBeVisible();
     let m = await measureTooltipAnchor(page);
     // At 50, away from the viewport's edges, the open tooltip is centred on
     // the thumb.
@@ -391,6 +393,8 @@ test('the value tooltip of a vertical slider anchors where layout places the val
   await mount(page, 'core-slider--vertical-orientation', 'ltr', 'ltr');
   const thumb = page.getByRole('slider');
   await thumb.focus();
+  // The anchor takes its name once the tooltip's layer code has loaded.
+  await expect(page.getByRole('tooltip')).toBeVisible();
   for (const key of ['Home', 'End']) {
     await page.keyboard.press(key);
     await page.evaluate(

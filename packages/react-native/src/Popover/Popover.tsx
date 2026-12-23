@@ -330,8 +330,8 @@ export function Popover({
       padding={step}
       // Opaque (no glass): on device its text read through the clear glass to the labels behind it. Glass returns once a
       // capture shows it readable over busy content.
-      // Fits a side or is capped to the roomier one (its body scrolls, CappedBody), never clamped over its own trigger.
-      // The side holds while it stays open: content that grows is capped there rather than jumping across the trigger.
+      // It fits a side, else it slides over its trigger and shows whole. Content taller than the layer is capped and scrolls.
+      // While open it keeps its last side while its content fits there. It moves across when only the other side fits.
       capsContent
       keepsSide
       testID={surfaceId}
