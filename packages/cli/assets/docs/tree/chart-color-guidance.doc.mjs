@@ -414,7 +414,7 @@ export const docs = {
             ],
             [
               'Hover region on bar charts',
-              'Use `--color-overlay-hover` and `--radius-none` to highlight the band without changing the series color.',
+              'Use `--color-overlay-hover` to highlight the band without changing the series color. Round its corners with `--radius-inner`, within the shared corner limit.',
               'The hovered category’s band',
               '{@swatch --color-overlay-hover light} / {@swatch --color-overlay-hover dark}',
             ],
@@ -532,7 +532,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'For bars, cap the radius at the smallest of the theme’s inner radius, `--radius-inner` (6px in Neutral, 4px in the base theme, before the cap), half the rendered width, and half the rendered height. Round that final bounded radius down to a whole CSS pixel. Never round data values, bar dimensions, scales, or baselines as part of this rule. The half-size cap is a geometric ceiling, not a guarantee that the mark keeps a square shape.',
+          text: 'For bars, cap the radius at the smallest of the theme’s inner radius, `--radius-inner` (6px in Neutral at the default 16px root font size, 4px in the base theme, before the cap), half the rendered width, and half the rendered height. Round that final bounded radius down to a whole CSS pixel. Never round data values, bar dimensions, scales, or baselines as part of this rule. The half-size cap is a geometric ceiling, not a guarantee that the mark keeps a square shape.',
         },
       ],
     },
