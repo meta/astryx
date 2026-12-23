@@ -356,7 +356,7 @@ Regenerates ${records} of main's full unit run (${runUrl}). Each leg's times are
 ## Evidence
 
 - Failure before the change: the entries above.
-- Success after the change: ${after.recorded} of ${after.total} Node test files recorded (${percent(after.share)})${ui ? ", and every UI test file main's UI legs ran" : ''}; new and far-off files take that run's time, every other entry keeps its own.
+- Success after the change: ${after.recorded} of ${after.total} Node test files recorded (${percent(after.share)})${ui ? ", and every UI test file main's UI legs ran" : ''}; new and far-off files take that run's time, except the swizzle-proof slices, which keep their largest recorded time; every other entry keeps its own.
 - Product/runtime behavior verified unchanged: only the record changes.
 - CI impact (for a change to workflows, actions or CI scripts): none; the legs balance better.
 

@@ -1131,6 +1131,41 @@ describe('Switch: dragging the drawn thumb (UISwitch and the Material switch all
     ).toBe('s');
   });
 
+  it('a keyboard’s Space or Enter on the focused track toggles once per key (Android clicks the focusable view); a pointer’s click and a screen reader’s activate do not add a second toggle', () => {
+    const {onChange, track} = mountSwitch();
+    expect(track().props.focusable).toBe(true);
+    const stopPropagation = jest.fn();
+    act(() => track().props.onClick({nativeEvent: {}, stopPropagation}));
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenLastCalledWith(true);
+    expect(stopPropagation).toHaveBeenCalledTimes(1);
+    // A click from pointer events belongs to the touch the track already handled.
+    act(() =>
+      track().props.onClick({
+        nativeEvent: {pointerType: 'touch'},
+        stopPropagation,
+      }),
+    );
+    expect(onChange).toHaveBeenCalledTimes(1);
+    act(() =>
+      track().props.onAccessibilityAction({
+        nativeEvent: {actionName: 'activate'},
+      }),
+    );
+    expect(onChange).toHaveBeenCalledTimes(2);
+  });
+
+  it('a key on a disabled switch changes nothing', () => {
+    const {onChange, track} = mountSwitch({isDisabled: true});
+    act(() =>
+      track().props.onClick?.({
+        nativeEvent: {},
+        stopPropagation: () => undefined,
+      }),
+    );
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it('a vertical touch is the list’s: the responder is given up when asked and the travel is no tap; a drag holds the touch, and the system taking it anyway settles the thumb back silently', () => {
     const {onChange, track} = mountSwitch();
     const vertical = finger(track(), X, 20)
