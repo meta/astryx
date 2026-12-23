@@ -13,7 +13,7 @@
  *   FR1, FR5, FR6 and AR1: jsdom has no layout.
  */
 
-import {expect, test} from '@astryxdesign/a11y-spec/playwright';
+import {expect, test, type Locator} from '@astryxdesign/a11y-spec/playwright';
 import {
   DEFAULT_STORYBOOK_DIR,
   serveStorybook,
@@ -129,15 +129,12 @@ test('in a wide table, the popover follows the table scroll and hides once the l
   const editable = page.locator('[contenteditable="true"]');
   const link = editable.locator('a', {hasText: 'the release notes'});
   const scroller = editable.locator('table').locator('xpath=..');
-  // Bring the link into view, then put the caret in it.
-  await scroller.evaluate(node => {
-    node.scrollLeft = node.scrollWidth;
-  });
+  // The link is in the first column, in view at the table's start.
   await link.click();
   const popover = page.getByRole('group', {name: 'Link'});
   await expect(popover).toBeVisible();
-  const startOf = async () => {
-    const box = await popover.boundingBox();
+  const startOf = async (locator: Locator) => {
+    const box = await locator.boundingBox();
     return box?.x ?? Number.NaN;
   };
   // `position-visibility` hides a box from paint and hit testing without
@@ -151,24 +148,34 @@ test('in a wide table, the popover follows the table scroll and hides once the l
       );
       return node.contains(hit);
     });
-  const before = await startOf();
+  const linkBefore = await startOf(link);
+  const popoverBefore = await startOf(popover);
 
-  // Scrolled back part of the way, the link moves and the popover with it.
+  // Scrolled a little, the link moves and the popover moves with it. A small
+  // step keeps both clear of the viewport's edge, where the layer would stop.
   await scroller.evaluate(node => {
-    node.scrollLeft -= 40;
+    node.scrollLeft += 10;
   });
-  await expect.poll(startOf).toBeGreaterThan(before + 20);
+  await expect
+    .poll(async () => (await startOf(link)) - linkBefore)
+    .toBeLessThan(-9);
+  const linkMoved = (await startOf(link)) - linkBefore;
+  await expect
+    .poll(async () =>
+      Math.abs((await startOf(popover)) - popoverBefore - linkMoved),
+    )
+    .toBeLessThan(1.5);
   expect(await isPainted()).toBe(true);
 
   // Scrolled fully out of the table's view, the popover hides.
   await scroller.evaluate(node => {
-    node.scrollLeft = 0;
+    node.scrollLeft = node.scrollWidth;
   });
   await expect.poll(isPainted).toBe(false);
 
   // Scrolled back, it shows again.
   await scroller.evaluate(node => {
-    node.scrollLeft = node.scrollWidth;
+    node.scrollLeft = 0;
   });
   await expect.poll(isPainted).toBe(true);
 });

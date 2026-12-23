@@ -351,7 +351,7 @@ describe('the link popover plugin', () => {
     ]);
   });
 
-  it.each(['javascript:alert(1)', '/docs'])(
+  it.each(['#notes', '/docs'])(
     'shows %s as text, with nothing to open it',
     async url => {
       const editor = await renderEditor();

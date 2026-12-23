@@ -123,7 +123,7 @@ export const docs = {
       name: 'plugins',
       type: 'ReactNode | RichTextEditorPlugins',
       description:
-        "Additional Lexical plugins rendered inside the composer. Compose mentions, autolink, and other editor behavior on top of the base editor. Pass an object of named plugins to replace a built-in plugin: an entry keyed history (undo history), list, link, markdownShortcuts, table or tabIndentation takes the place of that built-in (only a React element is an entry: an absent, null, false or other value keeps it, and an empty fragment (<></>) entry leaves it out; a markdownShortcuts entry also replaces the list-item shortcuts), for example Lexical's HistoryPlugin with your own delay, or RichTextEditorTablePlugin with hasCellMerge. Every other entry renders after the built-in plugins, in the object's key order.",
+        "Additional Lexical plugins rendered inside the composer. Compose mentions, autolink, and other editor behavior on top of the base editor. Pass an object of named plugins to replace a built-in plugin: an entry keyed history (undo history), list, link, markdownShortcuts, table or tabIndentation takes the place of that built-in (only a React element is an entry: an absent, null, false or other value keeps it, and an empty fragment (<></>) entry leaves it out; a markdownShortcuts entry also replaces the list-item shortcuts), for example Lexical's HistoryPlugin with your own delay, or RichTextEditorTablePlugin with hasCellMerge={false}. Every other entry renders after the built-in plugins, in the object's key order.",
     },
     {
       name: 'hasMarkdownShortcuts',
@@ -266,12 +266,7 @@ export const docs = {
       {
         guidance: true,
         description:
-          'To produce a defaultValue from Markdown without mounting an editor (e.g. on the server), use markdownToEditorStateJSON(markdown). Convert the other way with editorStateJSONToMarkdown(json). Both run headless via @lexical/headless and accept the same transformers/nodes options as the editor. The round trip keeps the Markdown as written: exporting unchanged content returns the input exactly, including indentation, escapes, character references, fence metadata, and constructs the editor shows as plain text, and an edit regenerates only the blocks it changed. On the server or in Node, import them from @astryxdesign/richtext/markdown, which loads no React or client code.',
-      },
-      {
-        guidance: true,
-        description:
-          "These Markdown helpers parse no HTML and create no DOM. If your own code parses untrusted HTML with withDOM from @lexical/headless/dom, which creates a happy-dom window when it runs outside the browser with no global window, override happy-dom to 21.0.4 or later in your app's dependencies, because earlier versions have security advisories for untrusted HTML.",
+          'To produce a defaultValue from Markdown without mounting an editor (e.g. on the server), use markdownToEditorStateJSON(markdown). Convert the other way with editorStateJSONToMarkdown(json). Both parse no HTML, create no DOM and need no @lexical/headless; they import lexical, @lexical/markdown, @lexical/code, @lexical/extension, @lexical/link, @lexical/list, @lexical/rich-text, @lexical/table and @lexical/utils, and accept the same transformers/nodes options as the editor. The round trip keeps the Markdown as written: exporting unchanged content returns the input exactly, including indentation, escapes, character references, fence metadata, and constructs the editor shows as plain text, and an edit regenerates only the blocks it changed. On the server or in Node, import them from @astryxdesign/richtext/markdown, which loads no React or client code.',
       },
       {
         guidance: true,
