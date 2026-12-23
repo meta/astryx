@@ -968,6 +968,7 @@ describe("review-clear: a design owner's engineer-only change waits for an engin
     'packages/core/src/theme/tokens.stylex.ts',
     'packages/core/src/theme/syntax/tokens.ts',
     'packages/native/apple/Sources/Astryx/Avatar/Avatar.swift',
+    'packages/richtext/src/ChangelogView.tsx',
   ])(
     "neither clears nor fails %s on the review app's verdict",
     async filename => {
