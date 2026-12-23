@@ -81,14 +81,14 @@ Consumer signatures, imports, examples, and reset instructions belong in consume
 
 `hasMore` and `isLoading` are booleans. `onLoadMore()` returns `Promise<void>` and receives no data-client object. An async wrapper can express synchronous append completion without a required loading-flag cycle. These are the complete v1 configuration fields. The module exposes no `resetKey`, `rootRef`, `lookAhead`, or `loadingRenderer` field and no equivalent renderer/root/mode option.
 
-| Concept            | Closed values or states                                                                       | Meaning                                                          | Default                | Owner                      | Stability                     |
-| ------------------ | --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | ---------------------- | -------------------------- | ----------------------------- |
-| More data          | True/false                                                                                    | Permits requests and controls load affordance presence.          | Controlled             | Caller through this module | Unreleased; contract complete |
-| Controlled loading | True/false                                                                                    | Blocks requests and contributes to current loading presentation. | Controlled             | Caller through this module | Unreleased; contract complete |
-| Request            | Idle, in flight, awaiting commit, failure-paused                                              | One shared automatic/manual request lifecycle.                   | Idle                   | This module                | Unreleased; contract complete |
-| Root               | The element that scrolls the Table's rows (`component:Table` FR39), else the browser viewport | Shared geometry, with native ancestor clipping.                  | Derived                | Parent                     | Unreleased; contract complete |
-| Look-ahead         | Zero                                                                                          | No ahead-of-viewport loading distance.                           | Internal zero          | This module                | Not public                    |
-| Manual command     | Ready, busy/nonoperable, absent                                                               | Present whenever admitted and `hasMore=true`.                    | Present with more data | This module                | Unreleased; contract complete |
+| Concept            | Closed values or states                                                                                                                           | Meaning                                                          | Default                | Owner                      | Stability                     |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | ---------------------- | -------------------------- | ----------------------------- |
+| More data          | True/false                                                                                                                                        | Permits requests and controls load affordance presence.          | Controlled             | Caller through this module | Unreleased; contract complete |
+| Controlled loading | True/false                                                                                                                                        | Blocks requests and contributes to current loading presentation. | Controlled             | Caller through this module | Unreleased; contract complete |
+| Request            | Idle, in flight, awaiting commit, failure-paused                                                                                                  | One shared automatic/manual request lifecycle.                   | Idle                   | This module                | Unreleased; contract complete |
+| Root               | The page or a `scrollContainer` ref's element (`component:Table` FR39), or the parent block viewport while rows window; else the browser viewport | Shared geometry, with native ancestor clipping.                  | Derived                | Parent                     | Unreleased; contract complete |
+| Look-ahead         | Zero                                                                                                                                              | No ahead-of-viewport loading distance.                           | Internal zero          | This module                | Not public                    |
+| Manual command     | Ready, busy/nonoperable, absent                                                                                                                   | Present whenever admitted and `hasMore=true`.                    | Present with more data | This module                | Unreleased; contract complete |
 
 ## Behavioral contract
 
@@ -214,7 +214,7 @@ Rejected: unobservable void completion, a mandatory true-to-false cycle, or trea
 **Reference:** `module:Table/useTableInfiniteScroll/DEC-2`
 **Decider:** `humbertovirtudes`, `2026-11-03`
 
-The parent's block viewport is the root while the Table's rows window, otherwise the browser viewport. Native ancestor clipping handles nesting. One surface appends outside the table.
+The root is the element that scrolls the Table's rows: the browser viewport for `scrollContainer="page"`, a `scrollContainer` ref's element, or the parent's block viewport while the Table's rows window; otherwise the browser viewport (FR11). Native ancestor clipping handles nesting. One surface appends outside the table.
 
 ### DEC-3 — Always-operable manual path and deterministic focus
 
