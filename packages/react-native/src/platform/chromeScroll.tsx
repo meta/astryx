@@ -34,6 +34,10 @@ import type {
   NativeSyntheticEvent,
   ScrollViewProps,
 } from 'react-native';
+import {
+  AnchorSettleContext,
+  composeSettleSource,
+} from '../internal/anchorSettle';
 import {USE_NATIVE_DRIVER, keepAlive} from '../internal/nativeDriver';
 import {flushNativeAnimatedOps} from './internal/nativeAnimatedFlush';
 import {nativeTagOf, scrollHostOf} from '../../platform/src/nativeEvent';
@@ -41,6 +45,7 @@ import {
   CHROME_SCROLL_HOLD_MAX_MS,
   CHROME_SCROLL_REST_MS,
   setChromeScrollRest,
+  subscribeChromeScrollRest,
 } from './internal/chromeScrollRest';
 
 export type ChromeScrollDirection = 'up' | 'down';
@@ -841,9 +846,21 @@ export function ChromeScrollProvider({
   }
   const value = source ?? keyedSource ?? own.current!;
   React.useEffect(() => retain(value), [value]);
+  // An anchored surface in the scrolled content (an open Popover or menu) measures its trigger again each time the
+  // scroll comes to rest (the source's rest detector, which a mouse wheel's scroll also reaches).
+  const outerSettle = React.useContext(AnchorSettleContext);
+  const settle = React.useMemo(
+    () =>
+      composeSettleSource(outerSettle, listener =>
+        subscribeChromeScrollRest(value, listener),
+      ),
+    [outerSettle, value],
+  );
   return (
     <ChromeScrollContext.Provider value={value}>
-      {children}
+      <AnchorSettleContext.Provider value={settle}>
+        {children}
+      </AnchorSettleContext.Provider>
     </ChromeScrollContext.Provider>
   );
 }
