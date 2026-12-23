@@ -5,8 +5,8 @@
  * @input SegmentedControl's "Overflow: scroll" story on a left-to-right and a
  *   right-to-left page, real mouse clicks and arrow keys
  * @output Proves a revealed selected segment never sits under an edge fade,
- *   and that the first and last segments take the track to that end, after
- *   opening, a click and keyboard focus
+ *   that the first and last segments take the track to that end, after
+ *   opening, a click and keyboard focus, and that a reveal scrolls no ancestor
  * @position Interaction proof for SegmentedControl's scrolling track
  *   (SegmentedControl.tsx revealSegment)
  */
@@ -72,6 +72,30 @@ async function expectRevealed(page: Page, row: string) {
     expect(state.atEnd, `${row}: last segment at the end`).toBe(true);
   }
 }
+
+test('opening a scrolling control below the fold leaves the page where it is', async ({
+  page,
+}) => {
+  await page.setViewportSize({width: 390, height: 120});
+  await page.goto(
+    `${storybook()}/iframe.html?id=core-segmentedcontrol--overflow-scroll&viewMode=story`,
+  );
+  await expect(page.locator('[role="radiogroup"]').first()).toBeVisible();
+  await page.evaluate(async () => document.fonts.ready);
+  // The last row opens below the fold. Its track reveals its selected
+  // segment, and no ancestor scrolls.
+  const last = ROWS[ROWS.length - 1];
+  const isBelowFold = await page
+    .locator(`[data-testid="${last}"]`)
+    .evaluate(row => row.getBoundingClientRect().top > window.innerHeight);
+  expect(isBelowFold).toBe(true);
+  await expect
+    .poll(async () => (await readSelected(page, last)).clear)
+    .toBe(true);
+  expect(await page.evaluate(() => [window.scrollX, window.scrollY])).toEqual([
+    0, 0,
+  ]);
+});
 
 for (const direction of ['ltr', 'rtl'] as const) {
   test(`a revealed segment is never under a fade, ${direction}`, async ({
