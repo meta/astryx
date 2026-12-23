@@ -7,6 +7,7 @@
   "main": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
+    "./axe": "./src/axe.ts",
     "./chromium": "./src/harness/chromium.ts",
     "./evidence": "./src/evidence.ts",
     "./playwright": "./src/playwright.ts",
