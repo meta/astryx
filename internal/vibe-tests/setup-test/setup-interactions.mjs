@@ -65,6 +65,12 @@ export async function openInteractionState(page, interaction) {
   }
 
   for (const surface of interaction.surfaces) {
+    // A surface can mount after the step that opens it: a tooltip's first
+    // show waits for its layer code to load. Wait for it before the count.
+    await page
+      .locator(markerSelector(surface))
+      .first()
+      .waitFor({state: 'attached', timeout: 3000});
     const locator = await requireUnique(page, surface);
     await locator.waitFor({state: 'visible', timeout: 3000});
     await locator.evaluate(async element => {

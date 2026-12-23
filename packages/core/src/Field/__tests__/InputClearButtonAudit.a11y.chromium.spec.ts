@@ -528,20 +528,6 @@ for (const story of ['textinput', 'selector'] as const) {
       const button = page
         .locator('#storybook-root .astryx-input-clear-button')
         .first();
-      // Button writes the touch band's insets from script after layout; the
-      // scan waits for them, and a missing band then fails the size check.
-      await expect
-        .poll(
-          async () =>
-            button.evaluate(element =>
-              (element as HTMLElement).style.getPropertyValue(
-                '--astryx-hit-inset-top',
-              ),
-            ),
-          {timeout: 5_000},
-        )
-        .not.toBe('')
-        .catch(() => {});
       const band = await button.evaluate(element => {
         const box = element.getBoundingClientRect();
         const hits = (x: number, y: number) => {

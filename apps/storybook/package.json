@@ -34,7 +34,6 @@
     "@astryxdesign/build": "*",
     "@heroicons/react": "^2.2.0",
     "@lexical/extension": "^0.52.0",
-    "@lexical/headless": "^0.52.0",
     "@lexical/markdown": "^0.52.0",
     "@lexical/react": "^0.52.0",
     "@lexical/table": "^0.52.0",

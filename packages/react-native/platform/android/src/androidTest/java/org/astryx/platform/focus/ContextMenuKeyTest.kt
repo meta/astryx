@@ -439,6 +439,137 @@ internal class ContextMenuKeyTest {
   }
 
   @Test
+  fun closingTheMenuGivesTheFocusStraightToTheControlNeverFirstToAnotherView() {
+    focusBubble()
+    press(KeyEvent.KEYCODE_MENU)
+    waitForFocus(firstMenuRow(), "the menu's first row has the focus")
+    // Every view the focus visits once the menu goes: the window's own pick, then the hand-off's.
+    val visited = ArrayList<View>()
+    val listener = android.view.ViewTreeObserver.OnGlobalFocusChangeListener { _, newFocus -> if (newFocus != null) visited.add(newFocus) }
+    instrumentation.runOnMainSync { activity.window.decorView.viewTreeObserver.addOnGlobalFocusChangeListener(listener) }
+    closeMenu()
+    waitForFocus(bubble, "the bubble has the focus back after the menu closed")
+    instrumentation.runOnMainSync { activity.window.decorView.viewTreeObserver.removeOnGlobalFocusChangeListener(listener) }
+    assertFalse("the focus never visits the window's first control on the way back: $visited", visited.any { it === before })
+    assertWindowTakesFocus()
+  }
+
+  @Test
+  fun aWindowThatGoesAwayWithTheMenuOpenIsNotLeftBlockingFocus() {
+    // A dialog window (as a React Native Modal is) with a control whose key opens a menu in the dialog's layer host.
+    lateinit var dialog: android.app.Dialog
+    lateinit var control: View
+    lateinit var host: FrameLayout
+    var opened = false
+    instrumentation.runOnMainSync {
+      dialog = android.app.Dialog(activity)
+      val content = FrameLayout(activity)
+      control = View(activity).apply { isFocusable = true }
+      control.setTag(R.id.accessibility_actions, JavaOnlyArray.of(JavaOnlyMap.of("name", "showMenu", "label", LABEL)))
+      control.accessibilityDelegate =
+          object : View.AccessibilityDelegate() {
+            override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
+              super.onInitializeAccessibilityNodeInfo(host, info)
+              info.addAction(AccessibilityNodeInfo.AccessibilityAction(CUSTOM_ID, LABEL))
+            }
+
+            override fun performAccessibilityAction(view: View, action: Int, args: Bundle?): Boolean {
+              if (action != CUSTOM_ID) return super.performAccessibilityAction(view, action, args)
+              view.postDelayed({
+                val layer = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+                repeat(2) { layer.addView(View(activity).apply { isFocusable = true }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ROW_PX)) }
+                host.addView(layer, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 2 * ROW_PX).apply { topMargin = 2 * ROW_PX })
+                opened = true
+              }, 50)
+              return true
+            }
+          }
+      content.addView(control, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ROW_PX))
+      host = FrameLayout(activity)
+      content.addView(host, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 5 * ROW_PX))
+      dialog.setContentView(content)
+      dialog.show()
+      dialog.window!!.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+    }
+    instrumentation.waitForIdleSync()
+    // A navigation key to the dialog's window takes it out of touch mode (a modifier key does not).
+    val focusDeadline = SystemClock.uptimeMillis() + 3_000
+    var focused = false
+    var state = ""
+    while (!focused && SystemClock.uptimeMillis() < focusDeadline) {
+      instrumentation.waitForIdleSync()
+      instrumentation.runOnMainSync {
+        focused = control.hasWindowFocus() && !control.isInTouchMode && control.requestFocus()
+        state = "windowFocus=${control.hasWindowFocus()} touchMode=${control.isInTouchMode} size=${control.width}x${control.height}"
+      }
+      if (!focused) {
+        instrumentation.setInTouchMode(false)
+        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN)
+        SystemClock.sleep(50)
+      }
+    }
+    assertTrue("the dialog's control has the focus ($state)", focused)
+    // The Menu key in the dialog's window, as the window's key handling passes it on.
+    val keys = ContextMenuKey.WindowKeys()
+    instrumentation.runOnMainSync {
+      val now = SystemClock.uptimeMillis()
+      val root = dialog.window!!.decorView
+      keys.handle(root, KeyEvent(now, now, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MENU, 0))
+      keys.handle(root, KeyEvent(now, now, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MENU, 0))
+    }
+    val deadline = SystemClock.uptimeMillis() + 3_000
+    var rowFocused = false
+    while (!rowFocused && SystemClock.uptimeMillis() < deadline) {
+      instrumentation.waitForIdleSync()
+      instrumentation.runOnMainSync { rowFocused = opened && dialog.window!!.decorView.findFocus()?.let { it !== control } == true }
+      if (!rowFocused) SystemClock.sleep(20)
+    }
+    assertTrue("the dialog's menu has the focus", rowFocused)
+    // The dialog goes away with the menu's focused row in it: its views leave with no focus change, so no focus-cleared
+    // event reaches the hand-off.
+    lateinit var root: ViewGroup
+    instrumentation.runOnMainSync {
+      root = dialog.window!!.decorView as ViewGroup
+      dialog.dismiss()
+    }
+    instrumentation.waitForIdleSync()
+    var focusability = 0
+    instrumentation.runOnMainSync { focusability = root.descendantFocusability }
+    assertEquals("the dialog's root takes focus in its descendants again", ViewGroup.FOCUS_AFTER_DESCENDANTS, focusability)
+  }
+
+  /** No menu close leaves the window's root blocking its descendants' focus. */
+  private fun assertWindowTakesFocus() {
+    instrumentation.waitForIdleSync()
+    var focusability = 0
+    instrumentation.runOnMainSync { focusability = (activity.window.decorView as ViewGroup).descendantFocusability }
+    assertEquals("the window root takes focus in its descendants again", ViewGroup.FOCUS_AFTER_DESCENDANTS, focusability)
+  }
+
+  @Test
+  fun tabCloseMovesOnPastWhatAPassingFocusWouldHaveShown() {
+    // A control that shows after the bubble only once the first control had the focus, as a chat list's scroll-to-latest
+    // button shows once a focused older row stopped its following.
+    lateinit var shownByPassingFocus: View
+    instrumentation.runOnMainSync {
+      shownByPassingFocus = View(activity).apply { isFocusable = true; visibility = View.GONE }
+      screen.addView(shownByPassingFocus, 2, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ROW_PX))
+    }
+    focusBubble()
+    press(KeyEvent.KEYCODE_MENU)
+    waitForFocus(firstMenuRow(), "the menu's first row has the focus")
+    // Armed once the menu has the focus: leaving touch mode gave the window's first control the focus before that.
+    instrumentation.runOnMainSync {
+      before.onFocusChangeListener = View.OnFocusChangeListener { _, has -> if (has) shownByPassingFocus.visibility = View.VISIBLE }
+    }
+    press(KeyEvent.KEYCODE_TAB)
+    waitForClosed("Tab on a row closes the menu")
+    waitForFocus(plain, "after Tab closed the menu, the focus moved on from the bubble to the control after it")
+    assertEquals("nothing the passing focus would show appeared", View.GONE, shownByPassingFocus.visibility)
+    assertWindowTakesFocus()
+  }
+
+  @Test
   fun tabInADrilledInSubMenuClosesTheWholeMenuAndMovesOn() {
     focusBubble()
     press(KeyEvent.KEYCODE_MENU)
