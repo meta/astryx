@@ -50,7 +50,14 @@ const INSET_INLINE_END = 'var(--astryx-layer-inset-inline-end, 0px)';
 // uncapped layer declares a limit out of reach.
 const KEYBOARD_CAP_PROPERTY = '--_layer-keyboard-max-block-size';
 
-const GUTTER_BLOCK_START = `calc(max(${SPACING}, env(safe-area-inset-top, 0px)) + ${INSET_BLOCK_START})`;
+// The top safe-area inset, corrected on an unfolded iPhone Duo. This repeats
+// `unfoldedDuoInset.topInset` because StyleX refuses an imported value here:
+// "Only static values are allowed inside of a defineConsts() call".
+// SYNC: unfoldedDuoInset.stylex.ts (layerViewportInset.test.ts compares them)
+const SAFE_AREA_TOP =
+  'calc(env(safe-area-inset-top, 0px) * (1 - var(--_is-unfolded-duo, 0)))';
+
+const GUTTER_BLOCK_START = `calc(max(${SPACING}, ${SAFE_AREA_TOP}) + ${INSET_BLOCK_START})`;
 const GUTTER_BLOCK_END = `calc(max(${SPACING}, env(safe-area-inset-bottom, 0px)) + ${INSET_BLOCK_END})`;
 const GUTTER_INLINE_LEFT = `calc(max(${SPACING}, env(safe-area-inset-left, 0px)) + ${INSET_INLINE_START})`;
 const GUTTER_INLINE_RIGHT = `calc(max(${SPACING}, env(safe-area-inset-right, 0px)) + ${INSET_INLINE_END})`;
@@ -59,7 +66,7 @@ const GUTTER_INLINE_RIGHT = `calc(max(${SPACING}, env(safe-area-inset-right, 0px
 const GUTTER_INLINE = `calc(max(${SPACING}, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)) + max(${INSET_INLINE_START}, ${INSET_INLINE_END}))`;
 // The positional gutter on the block axis is an inset the flip tactics mirror
 // between the two edges, so one value serves both: the larger of the two.
-const GUTTER_BLOCK = `calc(max(${SPACING}, env(safe-area-inset-top, 0px), env(safe-area-inset-bottom, 0px)) + max(${INSET_BLOCK_START}, ${INSET_BLOCK_END}))`;
+const GUTTER_BLOCK = `calc(max(${SPACING}, ${SAFE_AREA_TOP}, env(safe-area-inset-bottom, 0px)) + max(${INSET_BLOCK_START}, ${INSET_BLOCK_END}))`;
 
 /**
  * The viewport gutter and the caps derived from it. Every value has an

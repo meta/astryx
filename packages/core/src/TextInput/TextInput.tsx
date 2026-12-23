@@ -48,7 +48,7 @@ import {renderIconSlot, type IconType} from '../Icon/Icon';
 import {isRenderable} from '../utils/isRenderable';
 import {withholdCallerHandlers} from '../utils/disabledInteraction';
 import {Spinner} from '../Spinner/Spinner';
-import {useTooltip} from '../Tooltip/useTooltip';
+import {useTooltip} from '../Tooltip/tooltipTrigger';
 import {VisuallyHidden} from '../VisuallyHidden/VisuallyHidden';
 import {useDevWarning} from '../hooks/useDevWarning';
 import {getInputARIA} from '../utils/inputAria';
@@ -109,7 +109,12 @@ import {useInputStatusIcon} from '../hooks/useInputStatusIcon';
 import {useResolvedRequired} from '../hooks/useResolvedRequired';
 import {useInputGroup} from '../InputGroup/InputGroupContext';
 import {InputGroupInternalContext} from '../InputGroup/InputGroupInternalContext';
-import type {BaseProps} from '../BaseProps';
+import {
+  LabelFieldHostContext,
+  labelFieldControlProps,
+  labelFieldLineStyles,
+  labelFieldStyles,
+} from '../SelectableCard/labelFieldHost';
 import {
   type FieldInputBaseProps,
   useFieldInputStyling,
@@ -128,6 +133,7 @@ import {
   useComponentTranslator,
 } from '../i18n/useComponentTranslator';
 import english from '../i18n/generated-english/TextInput/TextInput.generated';
+import {fieldFrameProps} from '../privateAttributes/fieldFrame.stylex';
 
 registerEnglishFallback(english);
 /**
@@ -304,6 +310,10 @@ export interface TextInputProps
   hasSpellCheck?: boolean;
 }
 
+// Bundlers replace this value at build time. The declaration lets a product
+// without Node's types type-check this file.
+declare const process: {readonly env: {readonly NODE_ENV?: string}};
+
 const WARN_MESSAGELESS_ERROR =
   'an error status has no message, so only colour and an icon show the error. Give status.message the text that says what is wrong.';
 
@@ -327,8 +337,8 @@ export function TextInput({
   isReadOnly = false,
   disabledMessage,
   startIcon,
-  status,
-  statusVariant = 'attached',
+  status: statusProp,
+  statusVariant,
   size: sizeProp,
   onChange,
   changeAction,
@@ -361,7 +371,13 @@ export function TextInput({
 }: TextInputProps) {
   const inputGroup = useInputGroup();
   const inputGroupState = use(InputGroupInternalContext);
-  const isDisabled = isDisabledProp || inputGroupState.isDisabled;
+  const labelFieldHost = use(LabelFieldHostContext);
+  // Inside a labelField the field shows no status; the group shows it.
+  const status = labelFieldHost ? undefined : statusProp;
+  const isDisabled =
+    isDisabledProp ||
+    inputGroupState.isDisabled ||
+    !!labelFieldHost?.isDisabled;
   const {rest, container} = useFieldInputStyling('TextInput', restProps, {
     containerXstyle,
     containerClassName,
@@ -415,12 +431,25 @@ export function TextInput({
   // InputGroup the group's own status carries the text.
   const hasMessagelessError =
     !inputGroup && status?.type === 'error' && !status.message;
-  useDevWarning('TextInput', WARN_MESSAGELESS_ERROR, hasMessagelessError);
+  // Inside a labelField the status is ignored, so the two never meet. The
+  // labelField check runs only in development.
+  useDevWarning(
+    'TextInput',
+    hasMessagelessError || process.env.NODE_ENV === 'production'
+      ? WARN_MESSAGELESS_ERROR
+      : `${statusProp != null ? 'status' : 'statusVariant'} is ignored inside a labelField; the choice's group shows a status.`,
+    process.env.NODE_ENV === 'production'
+      ? hasMessagelessError
+      : hasMessagelessError ||
+          (labelFieldHost != null &&
+            (statusProp != null || statusVariant != null)),
+  );
 
   const {ariaLabelledBy, ariaDescribedBy} = getInputARIA(
     inputLabelID,
     [
-      description ? descriptionID : null,
+      // A labelField renders no Field, so no description to reference.
+      description && !labelFieldHost ? descriptionID : null,
       // The status message element is rendered by Field, which is skipped
       // inside an InputGroup — only reference it when it actually exists.
       !inputGroup &&
@@ -486,6 +515,28 @@ export function TextInput({
       disabled: isDisabled,
     });
 
+  const handleKeyDown =
+    isDisabled || onEnter || onKeyDown
+      ? (e: KeyboardEvent<HTMLInputElement>) => {
+          if (isDisabled) {
+            // A read-only field still submits its form on Enter.
+            if (e.key === 'Enter') {
+              e.preventDefault();
+            }
+            return;
+          }
+          // The composing keydown fires before compositionend, so without
+          // this guard pressing Enter to commit a Japanese/Chinese/Korean
+          // IME conversion would trigger onEnter (submit/save actions)
+          // before the user intends to submit. onKeyDown still receives
+          // the raw event. See utils/ime.ts.
+          if (e.key === 'Enter' && !isImeKeyEvent(e.nativeEvent)) {
+            onEnter?.();
+          }
+          onKeyDown?.(e);
+        }
+      : undefined;
+
   const inputWrapper = (
     <div
       {...fieldBoxProps}
@@ -498,6 +549,7 @@ export function TextInput({
       }}
       onClick={handleWrapperClick}
       onMouseUp={handleWrapperMouseUp}
+      {...fieldFrameProps}
       {...(inputGroup ? inputGroupItemProps : undefined)}
       {...mergeProps(
         themeProps('text-input', {
@@ -516,6 +568,8 @@ export function TextInput({
           status && !isDisabled && inputStatusHoverShadowStyles[status.type],
           status && inputStatusFocusWithinStyles[status.type],
           inputGroup && groupStyles.inGroup,
+          labelFieldHost != null && labelFieldStyles.box,
+          labelFieldHost != null && labelFieldLineStyles[size],
           controlXstyle,
         ),
         controlClassName,
@@ -543,28 +597,7 @@ export function TextInput({
         {...(hasSpellCheck != null ? {spellCheck: hasSpellCheck} : {})}
         value={optimisticValue}
         onChange={handleChange}
-        onKeyDown={
-          isDisabled || onEnter || onKeyDown
-            ? e => {
-                if (isDisabled) {
-                  // A read-only field still submits its form on Enter.
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                  }
-                  return;
-                }
-                // The composing keydown fires before compositionend, so without
-                // this guard pressing Enter to commit a Japanese/Chinese/Korean
-                // IME conversion would trigger onEnter (submit/save actions)
-                // before the user intends to submit. onKeyDown still receives
-                // the raw event. See utils/ime.ts.
-                if (e.key === 'Enter' && !isImeKeyEvent(e.nativeEvent)) {
-                  onEnter?.();
-                }
-                onKeyDown?.(e);
-              }
-            : undefined
-        }
+        onKeyDown={handleKeyDown}
         placeholder={placeholder}
         // A disabled input keeps its place in the tab order: aria-disabled
         // instead of the native attribute, with readOnly + the handleChange
@@ -582,6 +615,13 @@ export function TextInput({
         aria-busy={isBusy || undefined}
         aria-labelledby={inputLabelledBy}
         {...stylex.props(styles.input, isDisabled && styles.inputDisabled)}
+        {...(labelFieldHost &&
+          labelFieldControlProps(
+            labelFieldHost,
+            fieldProps.onFocus,
+            handleKeyDown,
+            ariaLabelledByProp,
+          ))}
       />
       {/* The Spinner comes first so it appears inward of the clear button
           and the button keeps its place when the field turns busy. */}
@@ -596,10 +636,16 @@ export function TextInput({
     </div>
   );
 
-  if (inputGroup) {
+  if (inputGroup || labelFieldHost) {
     return (
       <>
         {inputWrapper}
+        {labelFieldHost && (
+          <span id={labelFieldHost.textID} hidden>
+            {/* A password stays out of the card's description. */}
+            {type === 'password' ? null : optimisticValue}
+          </span>
+        )}
         {showsDisabledMessage &&
           disabledMessageTooltip.renderTooltip(disabledMessage)}
       </>

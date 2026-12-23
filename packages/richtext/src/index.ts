@@ -56,6 +56,8 @@ export {
 } from './RichTextEditorAutoLinkPlugin';
 export type {RichTextEditorAutoLinkPluginProps} from './RichTextEditorAutoLinkPlugin';
 
+export {RichTextEditorLinkPopoverPlugin} from './RichTextEditorLinkPopoverPlugin';
+export type {RichTextEditorLinkPopoverPluginProps} from './RichTextEditorLinkPopoverPlugin';
 export {RichTextEditorTablePlugin} from './RichTextEditorTablePlugin';
 export type {RichTextEditorTablePluginProps} from './RichTextEditorTablePlugin';
 

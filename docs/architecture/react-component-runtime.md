@@ -77,6 +77,11 @@ deciding_specs:
       ],
       "patterns": ["addEventListener\\(\\s*['\"](?:pointerdown|keydown)['\"]"],
       "claims": ["INV16"]
+    },
+    "focus-return-opener": {
+      "names": ["trackLayerFocus"],
+      "patterns": ["\\.activeElement\\b", "\\b\\w*[oO]pener\\w*Ref\\b"],
+      "claims": ["INV16"]
     }
   }
 }
@@ -171,7 +176,10 @@ those contracts, and one user-facing rule that no component owns: how a
   is used from its owner (INV16) (DEC-5). Approved governing hooks: `useDraftState`, Core's one shared draft hook
   (DEC-6); `useTableAccessibilityGrid`, which uses one layout Effect to restore the row Tab
   stop and repair DOM focus after the full commit, including commits that only
-  remove rows. The owner's approval of a hook adds it here. INV3a gap: about 330 Effects remain
+  remove rows; `useHiddenRegionMotion`, AppShell's one hook for its hidden regions, which uses
+  one layout Effect to play the edge motion of the region that changed after the
+  commit, put back a shown region's scroll offsets, and pause a hidden region
+  once its motion ends. The owner's approval of a hook adds it here. INV3a gap: about 330 Effects remain
   in Core and Lab component files and hook helper components, including the
   announcement Effect INV10 keeps in ChatTypingIndicator; about 230 Effects in
   hooks and other modules lack the comment;
@@ -304,7 +312,13 @@ those contracts, and one user-facing rule that no component owns: how a
   component reports a change through an internal, non-exported function that
   takes the `useAnimatedLayout` handle, so the handle stays member-free, and
   each moving element is one the page already renders, except a swap's one
-  transient copy of the old content (`spec:AST-105` FR8). Two Core components hold their own handle
+  transient copy of the old content (`spec:AST-105` FR8).
+  `motion/scrollOffsets.ts` reads a subtree's scroll offsets and restores
+  them. The transient copy and AppShell's hidden regions both use it to keep
+  scroll across a change that drops it (a clone that carries none;
+  `display: none` under Activity). It stays apart from `transientCopy`
+  because this invariant confines the copy mechanism itself to the swap and
+  the layer's exit copy. Two Core components hold their own handle
   for their own change: AppShell's content area and the SideNav rail, during a
   side nav collapse or expand (`component:AppShell` FR17, `component:SideNav`
   FR6), each making its copy through the swap. A resize controller also holds
@@ -360,7 +374,7 @@ those contracts, and one user-facing rule that no component owns: how a
   (`spec:AST-094` FR4, `spec:AST-108` FR3), a closed-form curve played with
   retargets, a companion on its clock and a chosen start (`spec:AST-094` FR5,
   FR6), and the Reduce Motion substitution for a move, an entrance or an exit
-  (`design:reduced-motion` DR1–DR3); the touch hit-area expansion; and List's
+  (`design:reduced-motion` DR1–DR3); the touch hit area's press-time check; and List's
   reorder session, for a collection that adapts the reorderable object to its
   own values or whose rows are not `ListItem`s (`createReorderable` has
   no plain-element `attach`; `spec:AST-103` FR4b owns that form). One chosen
@@ -454,7 +468,7 @@ those contracts, and one user-facing rule that no component owns: how a
   `useInteractionModalityTracking()` and also keeps its own Effect that tracks
   modality in a second document; MobileNav keeps its own page scroll lock Effect
   instead of `useScrollLock`; BottomSheet's gestures and mobile keyboard,
-  DateInput's month scroller, DropdownMenu's overflow check, Layer positioning,
+  DateInput's month scroller, DropdownMenu's overflow check,
   Popover, and Table's sticky columns each keep their own `ResizeObserver`
   beside `sharedResizeObserver`; and other Core sites keep their own
   `MutationObserver` beside `sharedMutationObserver`.)
@@ -479,7 +493,7 @@ those contracts, and one user-facing rule that no component owns: how a
   measuring in JS, as `architecture:component-style-authoring` INV2 prefers. A
   per-frame, scroll or resize path reads no layout, except a read a current
   clause requires there: `architecture:layer-runtime`'s placement re-reads,
-  INV11's keyboard read, INV12's and `component:Resizable` FR8's
+  INV11's keyboard read, a rich-text editor's caret-anchor read (after an edit or a resize, the editor measures the caret's line once to move the one-pixel anchor its anchored layer follows, and reads each ancestor's computed overflow up to the root once to find a scroll region around the link; `component:RichTextEditorLinkPopoverPlugin` FR6), INV12's and `component:Resizable` FR8's
   before-and-after measurement, and the reorder drag's scroll read: during a
   reorder drag, the engine reads its scroller's scroll offset once per frame
   after a scroll it didn't cause, before its writes. Each such read happens

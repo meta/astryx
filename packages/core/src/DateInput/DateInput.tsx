@@ -195,8 +195,6 @@ export type DateInputFormat = Extract<
   'date' | 'date_long' | 'date_weekday' | 'system_date'
 >;
 
-// Re-export shared types for convenience
-
 export type {
   InputStatus as DateInputStatus,
   InputStatusType as DateInputStatusType,
@@ -221,6 +219,7 @@ import {
 } from '../i18n/useComponentTranslator';
 import {isExistingISODate} from '../utils/plainDate';
 import english from '../i18n/generated-english/DateInput/DateInput.generated';
+import {fieldFrameProps} from '../privateAttributes/fieldFrame.stylex';
 
 registerEnglishFallback(english);
 export interface DateInputProps extends Omit<
@@ -704,7 +703,6 @@ function PointerDateField({
     isEnabled: showsDisabledMessage,
   });
 
-  // Constraint checking for text input validation (reuses calendar logic)
   const {isDateDisabled} = useCalendarConstraints({min, max, dateConstraints});
 
   const fireChange = useCallback(
@@ -860,7 +858,6 @@ function PointerDateField({
     }
   }, [isEffectivelyDisabled, popover]);
 
-  // Handle clear button click
   const handleClear = useCallback(
     (e?: React.MouseEvent<HTMLButtonElement>) => {
       fireChange(undefined);
@@ -877,7 +874,6 @@ function PointerDateField({
     [fireChange],
   );
 
-  // Handle date selection from calendar
   const handleDateSelect = useCallback(
     (selectedDate: ISODateString) => {
       // An already-open calendar can outlive an enabled owner. Reject the
@@ -919,7 +915,6 @@ function PointerDateField({
     [popover],
   );
 
-  // Handle keyboard events on input
   const handleInputKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
       // An in-progress IME composition uses Enter to commit the candidate and
@@ -957,6 +952,7 @@ function PointerDateField({
   const inputWrapper = (
     <div
       {...fieldBoxProps}
+      {...fieldFrameProps}
       ref={el => {
         fieldElementRef.current = el;
         popover.triggerRef(el);

@@ -123,9 +123,18 @@ export const CORE_BOUNDARIES = {
   // Trigger contract and context plumbing that live in a surface folder. A
   // truncated Text hands its held intent to the tooltip through
   // `tooltipPresentInterest`; every scoped context uses `layerScopedContext`.
+  // A tooltip's trigger part (`tooltipTrigger`, `tooltipDescription`,
+  // `tooltipIntentRecorder`) holds its ids, hidden description and intent
+  // listeners, and loads its layer module (`useTooltip`) on intent. It
+  // renders the layer's position marker (`layerPositionMarker`) until the
+  // layer loads.
   baseModulesInSurfaceFolders: [
     'Tooltip/tooltipPresentInterest',
+    'Tooltip/tooltipTrigger',
+    'Tooltip/tooltipIntentRecorder',
+    'Tooltip/tooltipDescription',
     'Layer/layerScopedContext',
+    'Layer/layerPositionMarker',
   ],
   // The shared internal touch modules, the layer's touch trigger, and the
   // gesture counter, which holds the touch tap recognizer.
@@ -531,6 +540,7 @@ export async function measureEntry(
  * record's INV9 gap), as does a new call to an existing loader function.
  */
 export const DEFERRED_LOADS = [
+  ['ContextMenu/lazyContextMenuSurface.ts', './ContextMenuSurface'],
   ['DateRangeInput/DateRangeCalendar.tsx', '../Calendar/Calendar'],
   ['DateRangeInput/DateRangeSheet.tsx', './DateRangeSheetFrame'],
   ['DropdownMenu/lazyMenuBottomSheet.ts', './MenuBottomSheetActionList'],
@@ -547,6 +557,7 @@ export const DEFERRED_LOADS = [
   ['Timestamp/Timestamp.tsx', './TimestampHoverCard'],
   ['Toast/useToast.tsx', './ToastViewport'],
   ['Tokenizer/Tokenizer.tsx', './TokenizerBottomSheet'],
+  ['Tooltip/tooltipTrigger.tsx', './useTooltip'],
 ];
 
 const ts = require('typescript');

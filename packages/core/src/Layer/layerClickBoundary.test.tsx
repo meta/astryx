@@ -20,7 +20,15 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
-import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import {useEffect, type ReactNode} from 'react';
 import {Popover} from '../Popover/Popover';
 import {Dialog} from '../Dialog/Dialog';
@@ -39,6 +47,10 @@ import {Tooltip} from '../Tooltip/Tooltip';
 import {Button} from '../Button/Button';
 import {useKeepLayerOpenProps} from './useLayer';
 import type {SearchSource, SearchableItem} from '../Typeahead/types';
+import {warmContextMenuSurface} from '../ContextMenu/__tests__/warmContextMenuSurface';
+
+// Each open below shows a loaded menu.
+beforeAll(warmContextMenuSurface, 20000);
 
 function press(target: Element) {
   fireEvent.pointerDown(target);

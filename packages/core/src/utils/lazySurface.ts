@@ -4,11 +4,14 @@
  * @file lazySurface.ts
  * @input A function that imports a surface's component on demand
  * @output Exports `lazySurface`, a lazy component that loads again after a
- *   failed import, and `LazySurfaceBoundary`, which shows a surface's fallback
- *   when its import fails instead of passing the failure up
- * @position Internal utility for the surfaces that load through `React.lazy`.
- *   A failed lazy load throws while React renders. With no boundary, the error
- *   reaches the root, and React unmounts the whole app.
+ *   failed import; `LazySurfaceBoundary`, which shows a surface's fallback
+ *   when its import fails instead of passing the failure up; and
+ *   `lazyLoadWhenIdle`, which starts a load once the page has loaded and the
+ *   browser is idle
+ * @position Internal utility for the surfaces that load on demand. A failed
+ *   lazy load throws while React renders; with no boundary, the error reaches
+ *   the root, and React unmounts the whole app. The idle load serves any
+ *   deferred surface's preload, not only those that load through `React.lazy`.
  */
 
 import {
@@ -118,4 +121,32 @@ export class LazySurfaceBoundary extends Component<
     }
     return fallback;
   }
+}
+
+/**
+ * Starts `load` once the page has loaded and the browser is idle, so a
+ * deferred surface is ready before its first intent. The page's own load goes
+ * first. Without `requestIdleCallback`, a short timer starts the load. Call it
+ * only in the browser: after mount, or when a module loads behind a check for
+ * `window`. Never call it in the server or hydrating render.
+ * @returns a function that cancels the load if it has not started
+ */
+export function lazyLoadWhenIdle(load: () => void): () => void {
+  let cancel = () => {};
+  const startWhenIdle = () => {
+    if (typeof window.requestIdleCallback === 'function') {
+      const handle = window.requestIdleCallback(load, {timeout: 5000});
+      cancel = () => window.cancelIdleCallback(handle);
+    } else {
+      const handle = window.setTimeout(load, 1);
+      cancel = () => window.clearTimeout(handle);
+    }
+  };
+  if (document.readyState === 'complete') {
+    startWhenIdle();
+  } else {
+    window.addEventListener('load', startWhenIdle, {once: true});
+    cancel = () => window.removeEventListener('load', startWhenIdle);
+  }
+  return () => cancel();
 }

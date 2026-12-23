@@ -14,8 +14,8 @@ export const docs = {
       name: 'hasCellMerge',
       type: 'boolean',
       description:
-        'Whether a table keeps merged cells. When false, merged cells split when a document opens or a table is pasted.',
-      default: 'false',
+        'Whether a table keeps merged cells. When false, merged cells split into single cells when a document opens or a table is pasted.',
+      default: 'true',
     },
   ],
   usage: {
@@ -25,7 +25,7 @@ export const docs = {
       {
         guidance: true,
         description:
-          'Pass it as plugins={{table: <RichTextEditorTablePlugin hasCellMerge />}} to keep merged cells, in RichTextEditor and RichTextView alike.',
+          'Pass it as plugins={{table: <RichTextEditorTablePlugin hasCellMerge={false} />}} to split merged cells into single cells, in RichTextEditor and RichTextView alike.',
       },
       {
         guidance: false,

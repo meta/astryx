@@ -11,7 +11,8 @@
  *   Not re-measured when an ancestor scrolls by itself.
  * - Above/below in a layer: the vertical fit is `fitPanel` (./fit): the preferred side when the surface's natural height
  *   fits, else the other side, else (`capsContent`: content that scrolls inside, a picker's list) the roomier side with
- *   the height capped to the room there; a surface without `capsContent` is clamped inside the bounds instead. The layer's bounds end
+ *   the height capped to the room there (`keepsSide`, Popover: slid over the anchor, whole, while the bounds hold
+ *   it); a surface without `capsContent` is clamped inside the bounds instead. The layer's bounds end
  *   at the docked software keyboard (LayerProvider), so the surface is never behind it; the cap reaches the content
  *   through `useFloatingMaxHeight` (a picker's list scrolls inside it) and the surface clips anything else.
  * - Without one: the surface is drawn in place, absolutely positioned against the trigger wrapper (no flip, no
@@ -52,7 +53,7 @@ import {
   type TooltipAlignment,
   type TooltipPlacement,
 } from '../../Tooltip/internal/place';
-import {fitPanel} from './fit';
+import {fitPanel, type VerticalSide} from './fit';
 import {hangFromAnchor} from './hang';
 import {
   AstryxContext,
@@ -76,6 +77,15 @@ FloatingMaxHeightContext.displayName = 'AstryxFloatingMaxHeightContext';
 export function useFloatingMaxHeight(): number | undefined {
   return React.useContext(FloatingMaxHeightContext);
 }
+
+/**
+ * The view that a Popover inside this provider anchors to in a layer, instead of its own trigger. A date field uses it
+ * to open the calendar below the whole field, never over its text. In place (no LayerProvider) the trigger stays the
+ * anchor.
+ */
+export const PopoverAnchorContext =
+  React.createContext<React.RefObject<HostInstance | null> | null>(null);
+PopoverAnchorContext.displayName = 'AstryxPopoverAnchorContext';
 
 export type SurfaceA11y = Pick<
   ViewProps,
@@ -137,6 +147,14 @@ export interface FloatingSurfaceProps {
    * mega menu leave it off.
    */
   material?: boolean | undefined;
+  /**
+   * With `capsContent`: each fit while the surface stays open prefers the side it took last. It stays there while its
+   * whole content fits, moves to the other side when only that side fits it, and when neither does it takes the
+   * roomier side and slides over the anchor by the shortfall, whole, as long as the bounds hold it (capped and
+   * scrolling only when they do not). Content that shrinks does not move it back. Popover uses it; the pickers fit
+   * their lists again each time.
+   */
+  keepsSide?: boolean | undefined;
   children: React.ReactNode;
 }
 
@@ -159,6 +177,7 @@ export function FloatingSurface({
   hangsFromAnchor,
   isHeld = false,
   material = false,
+  keepsSide = false,
   children,
 }: FloatingSurfaceProps): React.JSX.Element | null {
   const styles = usePopoverStyles();
@@ -176,6 +195,8 @@ export function FloatingSurface({
   } | null>(null);
   // The height cap in force, read by onLayout: a capped surface measures the cap, not its natural height.
   const capRef = React.useRef<number | undefined>(undefined);
+  // keepsSide: the side of the last placement in this opening (the surface mounts once per opening).
+  const keptSide = React.useRef<VerticalSide | undefined>(undefined);
   // Laid out at its position: armed once the placed commit's effect ran, reported once (layout or next frame).
   const laidOut = React.useRef<'idle' | 'armed' | 'reported'>('idle');
   const laidOutCallback = React.useRef(onLaidOut);
@@ -287,11 +308,15 @@ export function FloatingSurface({
           anchor: local,
           height: size.height,
           bounds,
-          preferred: placement,
+          preferred: keptSide.current ?? placement,
           gap,
           margin,
+          slides: keepsSide && capsContent,
         })
       : null;
+  if (keepsSide && capsContent && fitted) {
+    keptSide.current = fitted.side;
+  }
   // A cap only where the content can scroll inside it; otherwise the clamped placement (whole content, may cover the anchor).
   const fit =
     fitted && (fitted.maxHeight === undefined || capsContent) ? fitted : null;
@@ -357,7 +382,9 @@ export function FloatingSurface({
       ? surfacePosition({
           placed,
           side: fit?.side,
-          hangs: hangsFromAnchor !== undefined || capsContent,
+          hangs:
+            (hangsFromAnchor !== undefined || capsContent) &&
+            fit?.slid !== true,
           hostHeight: inLayer && frame ? frame.window.height : undefined,
           anchorTop: local.y,
           gap,
@@ -488,6 +515,8 @@ export function surfacePosition(input: {
 export function useAnchor(
   isOpen: boolean,
   layer: LayerContextValue | null,
+  /** Measured in the window instead of the trigger (PopoverAnchorContext); the trigger keeps its local box. */
+  target?: React.RefObject<HostInstance | null> | null,
 ): {
   ref: React.RefObject<HostInstance | null>;
   windowAnchor: Rect | null;
@@ -500,7 +529,7 @@ export function useAnchor(
   const [windowAnchor, setWindowAnchor] = React.useState<Rect | null>(null);
   const [localSize, setLocalSize] = React.useState({width: 0, height: 0});
   const measure = React.useCallback(() => {
-    ref.current?.measureInWindow((x, y, width, height) =>
+    (target?.current ?? ref.current)?.measureInWindow((x, y, width, height) =>
       setWindowAnchor(previous =>
         previous &&
         previous.x === x &&
@@ -511,7 +540,7 @@ export function useAnchor(
           : {x, y, width, height},
       ),
     );
-  }, []);
+  }, [target]);
   React.useEffect(() => {
     if (isOpen && layer) {
       measure();

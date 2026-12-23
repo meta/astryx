@@ -5,7 +5,8 @@
 /**
  * @file ToolbarLinkPopover.tsx
  * @input Uses React, @lexical/link, the lexical selection API, core Popover,
- *   useTranslator, linkEditing's toLinkHref, and linkForm's LinkForm.
+ *   useTranslator, linkEditing's $linkOf and toLinkHref, and linkForm's
+ *   LinkForm.
  * @output Exports useToolbarLink, the link popover's state and actions for
  *   an editor, which include the mark over the text being linked,
  *   ToolbarLinkPopover, the non-modal popover that holds the URL form, and
@@ -21,7 +22,13 @@
 
 import {useCallback, useEffect, useRef, useState, type RefObject} from 'react';
 import {mergeRegister} from '@lexical/utils';
-import {TOGGLE_LINK_COMMAND, $isLinkNode, $createLinkNode} from '@lexical/link';
+import {
+  TOGGLE_LINK_COMMAND,
+  $isAutoLinkNode,
+  $isLinkNode,
+  $createLinkNode,
+  type AutoLinkNode,
+} from '@lexical/link';
 import {Popover} from '@astryxdesign/core/Popover';
 import {useTranslator} from '@astryxdesign/core/i18n';
 import {showLinkSelectionHighlight} from './linkSelectionHighlight';
@@ -37,7 +44,7 @@ import {
   type LexicalEditor,
   type RangeSelection,
 } from 'lexical';
-import {toLinkHref} from '../linkEditing';
+import {$linkOf, toLinkHref} from '../linkEditing';
 import {LinkForm} from '../linkForm';
 
 /**
@@ -129,13 +136,7 @@ export function useToolbarLink(
     if (!$isRangeSelection(selection)) {
       return null;
     }
-    const node = selection.anchor.getNode();
-    const parent = node.getParent();
-    const linkNode = $isLinkNode(node)
-      ? node
-      : $isLinkNode(parent)
-        ? parent
-        : null;
+    const linkNode = $linkOf(selection.anchor.getNode());
     savedSelectionRef.current = selection.clone();
     lastLinkContextRef.current = {
       selectedText: selection.getTextContent(),
@@ -226,6 +227,32 @@ export function useToolbarLink(
           $setSelection(savedSelection.clone());
         }
         const selection = $getSelection();
+        if ($isRangeSelection(selection)) {
+          // An unlinked auto-link stays unlinked when its URL changes. At a
+          // caret, an applied address makes it a link in its place, children
+          // kept. Over a range, each one the range touches becomes plain text
+          // first, so the whole range is linked below.
+          const unlinkedAutoLinks = new Set<AutoLinkNode>();
+          for (const node of selection.getNodes()) {
+            const autoLink = $isAutoLinkNode(node) ? node : node.getParent();
+            if ($isAutoLinkNode(autoLink) && autoLink.getIsUnlinked()) {
+              unlinkedAutoLinks.add(autoLink);
+            }
+          }
+          if (selection.isCollapsed()) {
+            const [autoLink] = unlinkedAutoLinks;
+            if (autoLink != null) {
+              autoLink.replace($createLinkNode(href, linkAttributes), true);
+              return;
+            }
+          }
+          for (const autoLink of unlinkedAutoLinks) {
+            for (const child of autoLink.getChildren()) {
+              autoLink.insertBefore(child);
+            }
+            autoLink.remove();
+          }
+        }
         if ($isRangeSelection(selection) && selection.isCollapsed()) {
           const node = selection.anchor.getNode();
           const isInLink = $isLinkNode(node) || $isLinkNode(node.getParent());

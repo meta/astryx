@@ -87,7 +87,8 @@ export function baselineUpdates(baseManifest, headManifest) {
  *   so the change is already on `main`;
  * - `mainBaselined`: the pull request leaves the shot's baseline alone, `main`
  *   updated that baseline after the branch point, and the captured image equals
- *   `main`'s new image, so a main merge picks it up;
+ *   an image `main` accepted for it after the branch point (its current one, or
+ *   one a later update replaced), so the change is `main`'s;
   * - `own`: every other changed shot, the pull request's own change, which fails
  *   unless the run reports only (`readFailures`, `blocksWith`).
  * The check compares against the baseline the pull request ships, so a shot whose
@@ -95,7 +96,7 @@ export function baselineUpdates(baseManifest, headManifest) {
  * that still differs is `own`. `baselineUpdated` lists, for the report only, the
  * shots whose baseline the pull request adds or changes. A shot `main` drifted
  * that this run shows with a different image is `own`, unless that image is
- * the baseline `main` updated it to after the branch point (`mainBaselined`).
+ * one `main` accepted for it after the branch point (`mainBaselined`).
  * Without a release report no shot is `mainDrift`; `mainBaselined` still
  * applies, and every other changed shot is `own`.
  * @param {object} options
@@ -105,6 +106,8 @@ export function baselineUpdates(baseManifest, headManifest) {
  * @param {{verdict: any, manifest: any} | null} options.mainReport
  * @param {any} [options.mainBaseline] `main`'s current baseline manifest
  * @param {any} [options.baseBaseline] the merge base's baseline manifest
+ * @param {any[]} [options.mainHistory] the baseline manifests of `main`'s
+ *   commits after the branch point that changed it
  */
 export function decideBlocking({
   verdict,
@@ -113,9 +116,15 @@ export function decideBlocking({
   mainReport,
   mainBaseline = null,
   baseBaseline = null,
+  mainHistory = [],
 }) {
   const drifted = mainReport ? changedImages(mainReport) : new Map();
-  const mainShots = mainBaseline?.shots ?? {};
+  const acceptedOnMain = key =>
+    new Set(
+      [mainBaseline, ...mainHistory]
+        .map(baseline => baseline?.shots?.[key]?.sha256)
+        .filter(Boolean),
+    );
   // Without the merge base's baseline, no change counts as main's re-baseline.
   const branchShots = baseBaseline?.shots ?? null;
   const own = [];
@@ -143,7 +152,7 @@ export function decideBlocking({
       image &&
       branchShots &&
       !updatedBaselines.has(key) &&
-      mainShots[key]?.sha256 === image &&
+      acceptedOnMain(key).has(image) &&
       branchShots[key]?.sha256 !== image
     )
       mainBaselined.push(entry);
@@ -167,8 +176,9 @@ export function decideBlocking({
  * request's own side fails closed: a capture that did not succeed, or a
  * verdict, run manifest or head baseline that cannot be read, fails the check,
  * so a pull request cannot escape it by breaking its own capture. `main`'s side
- * fails open: an unreadable merge-base baseline, base branch tip baseline or
- * latest green release report makes the run report only, because the gate can
+ * fails open: an unreadable merge-base baseline, base branch tip baseline,
+ * baseline history after the branch point or latest green release report
+ * makes the run report only, because the gate can
  * no longer tell which change is the pull request's own.
  * @param {{
  *   captureOutcome?: string | null,
@@ -179,6 +189,7 @@ export function decideBlocking({
  *   baseBaseline: any,
  *   mainBaseline: any,
  *   mainReport: any,
+ *   mainHistoryUnreadable?: boolean,
  * }} reads
  * @returns {{own: string[], main: string[]}}
  */
@@ -203,6 +214,8 @@ export function readFailures(reads) {
   if (reads.mainBaseline == null) main.push("the base branch tip's baseline");
   if (reads.mainReport == null)
     main.push("`main`'s latest green release report");
+  if (reads.mainHistoryUnreadable)
+    main.push("`main`'s baseline history after the branch point");
   return {own, main};
 }
 
@@ -287,7 +300,7 @@ export function blockingSummary(
   }
   if (decision.mainBaselined?.length) {
     lines.push(
-      `Reported only, \`main\` has already updated these baselines to this image; merge \`main\` to pick them up (${decision.mainBaselined.length}):`,
+      `Reported only, \`main\` accepted this image for these shots after the branch point; merge \`main\` to pick up its current baselines (${decision.mainBaselined.length}):`,
       '',
       list(decision.mainBaselined),
       '',
