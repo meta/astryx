@@ -338,9 +338,20 @@ describe('RichTextEditorToolbar link popover', () => {
     );
   });
 
-  it('makes a refused auto-link a working link when a valid URL is applied', async () => {
+  it('makes a refused auto-link a working link when a valid URL is applied at a caret inside it', async () => {
     const editor = await renderEditor();
     await seed(editor, {autoLinkTo: 'data:text/plain,note'});
+    // A caret, not a range: Apply links the whole auto-link in its place
+    // instead of inserting a new link into the word.
+    act(() => {
+      editor.update(
+        () => {
+          ($getRoot().getAllTextNodes()[1] as TextNode).select(2, 2);
+        },
+        {discrete: true},
+      );
+    });
+    await act(async () => {});
     const {field} = await openFromLinkButton();
 
     fireEvent.change(field, {target: {value: 'https://valid.example/'}});
