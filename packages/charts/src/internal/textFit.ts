@@ -37,6 +37,9 @@ const INDIC_THAI_EM = 0.7;
 
 const ELLIPSIS = '\u2026';
 
+/** The least width, in em, the estimate gives a character that is not white space. */
+export const NARROWEST_GLYPH_EM = NARROW_EM;
+
 const NARROW = new Set(Array.from('iljI.,:;\'!|frt()[]{}/\\"`-'));
 const WIDE_LATIN = new Set(Array.from('mwMW@%'));
 const DASHES = new Set(['\u2014', '\u2013', '\u2192', ELLIPSIS]);

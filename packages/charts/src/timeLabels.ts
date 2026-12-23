@@ -1,0 +1,517 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+/**
+ * @file timeLabels.ts
+ * @input The generated ticks of a time axis, their step, pixel centers and
+ *   room, the axis timezone, the provider locale and calendar, and the axis
+ *   `formatTick`, `truncate` and `maxTicks`
+ * @output The default date text of time ticks, and the labels a time axis
+ *   shows: each on one line at its tick, thinned at calendar boundaries
+ * @position Package-internal; ChartAxis reads it for a time x axis
+ *
+ * Default text holds the fields of the step's unit, plus the larger date
+ * fields of the first label and the larger fields that change at each later
+ * label, in ascending time. The fit estimates widths from characters and
+ * measures no text. It calls `formatTick` once per tick per plan.
+ */
+
+import type {CalendarSystem, Locale} from '@astryxdesign/core/i18n';
+import {truncateCharacters} from '@astryxdesign/core/utils';
+import {
+  EDGE_GAP,
+  LABEL_GAP,
+  estimatedLineBox,
+  thinTicks,
+  type LabelMetrics,
+} from './categoryLabelFit';
+import {
+  dateTimeFieldsFormat,
+  localTimeZoneName,
+  type DateTimeFields,
+} from './formatters';
+import {
+  NARROWEST_GLYPH_EM,
+  estimateTextWidth,
+  fitText,
+} from './internal/textFit';
+import {
+  coarserSteps,
+  isOnStepBoundary,
+  wallTime,
+  type TimeStep,
+  type TimeZoneID,
+} from './timeScale';
+import type {ChartValueFormat} from './types';
+
+const ELLIPSIS = '\u2026';
+const LINE_BREAKS = /\r\n|[\n\r\v\f\u0085\u2028\u2029]/g;
+
+type Granularity =
+  'year' | 'month' | 'day' | 'minute' | 'second' | 'millisecond';
+
+function granularityOf(step: TimeStep): Granularity {
+  switch (step.unit) {
+    case 'year':
+    case 'month':
+    case 'millisecond':
+      return step.unit;
+    case 'week':
+    case 'day':
+      return 'day';
+    case 'hour':
+    case 'minute':
+      return 'minute';
+    case 'second':
+      return 'second';
+  }
+}
+
+interface FieldSet {
+  year: boolean;
+  month: boolean;
+  day: boolean;
+  time: boolean;
+  era: boolean;
+  offset: boolean;
+}
+
+function fieldsFor(
+  fields: FieldSet,
+  granularity: Granularity,
+  timeZone: string,
+  calendar: CalendarSystem,
+): DateTimeFields {
+  const options: DateTimeFields = {calendar, timeZone};
+  if (fields.year) {
+    options.year = 'numeric';
+  }
+  if (fields.month) {
+    options.month = 'short';
+  }
+  if (fields.day) {
+    options.day = 'numeric';
+  }
+  if (fields.era) {
+    options.era = 'short';
+  }
+  if (fields.time) {
+    options.hour = 'numeric';
+    options.minute = '2-digit';
+    if (granularity === 'second' || granularity === 'millisecond') {
+      options.second = '2-digit';
+    }
+    if (granularity === 'millisecond') {
+      options.fractionalSecondDigits = 3;
+    }
+  }
+  if (fields.offset) {
+    options.timeZoneName = 'shortOffset';
+  }
+  return options;
+}
+
+/** The Gregorian year and day of `instant`'s wall time in `zone`. */
+function wallDate(instant: number, zone: TimeZoneID) {
+  const wall = new Date(wallTime(instant, zone));
+  const year = wall.getUTCFullYear();
+  return {
+    year,
+    day: Math.floor(wall.getTime() / 86_400_000),
+    wall: wall.getTime(),
+  };
+}
+
+/**
+ * The default text of each retained tick, in the order given. Context reads
+ * the ticks in ascending time.
+ */
+export function defaultTimeTickTexts(
+  instants: readonly number[],
+  step: TimeStep,
+  zone: TimeZoneID,
+  locale: Locale,
+  calendar: CalendarSystem,
+  reuse?: TextReuse,
+): string[] {
+  const granularity = granularityOf(step);
+  // The local zone is named, so a cached formatter never outlives a change
+  // of the runtime's timezone.
+  const timeZone =
+    reuse?.timeZone ?? (zone === 'UTC' ? 'UTC' : localTimeZoneName(locale));
+  const order = instants
+    .map((instant, index) => ({instant, index}))
+    .sort((a, b) => a.instant - b.instant);
+  const dates = order.map(({instant}) => wallDate(instant, zone));
+  const gregorian = calendar === 'gregory';
+  const showsTime =
+    granularity === 'minute' ||
+    granularity === 'second' ||
+    granularity === 'millisecond';
+  const era = gregorian && dates.some(date => date.year < 1);
+  const repeatedWalls = new Set<number>();
+  const firstInstantAtWall = new Map<number, number>();
+  order.forEach(({instant}, i) => {
+    const wall = dates[i].wall;
+    const first = firstInstantAtWall.get(wall);
+    if (first === undefined) {
+      firstInstantAtWall.set(wall, instant);
+    } else if (first !== instant) {
+      repeatedWalls.add(wall);
+    }
+  });
+
+  const texts: string[] = new Array(instants.length);
+  order.forEach(({instant, index}, i) => {
+    const date = dates[i];
+    const previous = i > 0 ? dates[i - 1] : undefined;
+    const fields: FieldSet = {
+      year: granularity === 'year',
+      month: granularity === 'month' || granularity === 'day',
+      day: granularity === 'day',
+      time: showsTime,
+      era: false,
+      offset: repeatedWalls.has(date.wall),
+    };
+    if (!gregorian) {
+      fields.year = true;
+      fields.month = true;
+      fields.day = true;
+    } else if (granularity !== 'year') {
+      const yearChanges = previous === undefined || previous.year !== date.year;
+      if (yearChanges) {
+        fields.year = true;
+      }
+      if (showsTime && (previous === undefined || previous.day !== date.day)) {
+        fields.month = true;
+        fields.day = true;
+      }
+    }
+    fields.era = era && fields.year;
+    const key = `${instant}|${+fields.year}${+fields.month}${+fields.day}${+fields.era}${+fields.offset}`;
+    let text = reuse?.texts.get(key);
+    if (text === undefined) {
+      text = dateTimeFieldsFormat(
+        locale,
+        fieldsFor(fields, granularity, timeZone, calendar),
+      ).format(instant);
+      reuse?.texts.set(key, text);
+    }
+    texts[index] = text;
+  });
+  return texts;
+}
+
+/** Texts one plan has already formatted, by instant and fields. */
+interface TextReuse {
+  readonly timeZone: string;
+  readonly texts: Map<string, string>;
+}
+
+// ─── Fit ──────────────────────────────────────────────────────────────────
+
+export interface TimeLabelInput {
+  /** Generated tick instants, in the order of the domain. */
+  readonly instants: readonly number[];
+  readonly step: TimeStep;
+  readonly zone: TimeZoneID;
+  readonly locale: Locale;
+  readonly calendar: CalendarSystem;
+  readonly formatTick?: ChartValueFormat;
+  readonly truncate?: number;
+  /** The pixel center of each tick along the axis. */
+  readonly offsets: readonly number[];
+  /** The plot length along the axis. */
+  readonly length: number;
+  /** The room from the plot's start and end to the svg's edges. */
+  readonly insetStart: number;
+  readonly insetEnd: number;
+  /** The room outside the axis edge for one line of labels. */
+  readonly room: number;
+  readonly maxTicks?: number;
+  readonly metrics: LabelMetrics;
+}
+
+export interface TimeLabel {
+  /** Index into the generated ticks. */
+  readonly index: number;
+  /** The drawn text. */
+  readonly text: string;
+  /** The text before any shortening, which a shortened label shows on demand. */
+  readonly fullText: string;
+  readonly shortened: boolean;
+  /** The estimated drawn width. */
+  readonly width: number;
+}
+
+/**
+ * The most labels `maxTicks` lets the axis print out of `count`. A positive
+ * whole number is that many. Otherwise the count of the legacy thinning is a
+ * ceiling: an absent, zero, NaN or infinite value leaves every label, a
+ * negative value none, and a positive fraction the legacy count.
+ */
+export function timeLabelCap(
+  count: number,
+  maxTicks: number | undefined,
+): number {
+  if (maxTicks == null) {
+    return count;
+  }
+  if (Number.isInteger(maxTicks) && maxTicks > 0) {
+    return Math.min(count, maxTicks);
+  }
+  if (!maxTicks || !(count > maxTicks)) {
+    return count;
+  }
+  return thinTicks(
+    Array.from({length: count}, (_, i) => i),
+    maxTicks,
+  ).length;
+}
+
+/**
+ * The labels a time axis shows. Every label sits on one line at its tick,
+ * inside the svg, clear of its neighbours by the estimate, within the cap.
+ */
+export function planTimeLabels(input: TimeLabelInput): TimeLabel[] {
+  const {
+    instants,
+    step,
+    zone,
+    locale,
+    calendar,
+    formatTick,
+    truncate,
+    offsets,
+    length,
+    insetStart,
+    insetEnd,
+    room,
+    maxTicks,
+    metrics,
+  } = input;
+  const count = instants.length;
+  const cap = timeLabelCap(count, maxTicks);
+  const lineFits = metrics.gap + estimatedLineBox(metrics.fontSize) <= room;
+  if (count === 0 || cap <= 0 || !lineFits) {
+    return [];
+  }
+
+  // A supplied format runs once per tick for the whole plan.
+  const custom = instants.map(instant => {
+    const text = formatTick?.(new Date(instant), locale, calendar);
+    return text == null ? null : text;
+  });
+  const blank = custom.map(text => text != null && text.trim() === '');
+  const display = instants
+    .map((_, index) => index)
+    .filter(index => !blank[index])
+    .sort((a, b) => offsets[a] - offsets[b]);
+  if (display.length === 0) {
+    return [];
+  }
+
+  const minX = EDGE_GAP - insetStart;
+  const maxX = length + insetEnd - EDGE_GAP;
+  const reuse: TextReuse = {
+    timeZone: zone === 'UTC' ? 'UTC' : localTimeZoneName(locale),
+    texts: new Map(),
+  };
+  const widths = new Map<string, number>();
+  const widthOf = (text: string) => {
+    let width = widths.get(text);
+    if (width === undefined) {
+      width = estimateTextWidth(text, metrics.fontSize);
+      widths.set(text, width);
+    }
+    return width;
+  };
+  // No label that draws a glyph is narrower than one narrow character, so
+  // centers closer than this cannot both hold a label.
+  const minimumPitch = LABEL_GAP + NARROWEST_GLYPH_EM * metrics.fontSize;
+  const couldFit = (retained: readonly number[]) => {
+    for (let i = 1; i < retained.length; i++) {
+      if (offsets[retained[i]] - offsets[retained[i - 1]] < minimumPitch) {
+        return false;
+      }
+    }
+    return true;
+  };
+
+  /** The labels of `retained` in its final wording, in the order given. */
+  const labelsFor = (retained: readonly number[]): TimeLabel[] => {
+    const needDefault = retained.some(index => custom[index] == null);
+    const defaults = needDefault
+      ? defaultTimeTickTexts(
+          retained.map(index => instants[index]),
+          step,
+          zone,
+          locale,
+          calendar,
+          reuse,
+        )
+      : [];
+    return retained.map((index, i) => {
+      const fullText = (custom[index] ?? defaults[i]).replace(LINE_BREAKS, ' ');
+      let text = fullText;
+      if (truncate) {
+        const kept = truncateCharacters(fullText, truncate, '');
+        text = kept === fullText ? fullText : kept + ELLIPSIS;
+      }
+      return {
+        index,
+        text,
+        fullText,
+        shortened: text !== fullText,
+        width: widthOf(text),
+      };
+    });
+  };
+
+  /** Whether labels in display order sit inside the svg and clear of each other. */
+  const fitsTogether = (labels: readonly TimeLabel[]): boolean => {
+    let previousRight = -Infinity;
+    for (const {index, width} of labels) {
+      const left = offsets[index] - width / 2;
+      const right = offsets[index] + width / 2;
+      if (left < minX || right > maxX || left < previousRight + LABEL_GAP) {
+        return false;
+      }
+      previousRight = right;
+    }
+    return true;
+  };
+
+  const tryRetained = (retained: readonly number[]): TimeLabel[] | null => {
+    if (retained.length > cap || !couldFit(retained)) {
+      return null;
+    }
+    const labels = labelsFor(retained);
+    return fitsTogether(labels) ? labels : null;
+  };
+
+  const all = tryRetained(display);
+  if (all) {
+    return all;
+  }
+
+  const fitsAlone = (index: number) => tryRetained([index]) != null;
+
+  if (cap === 1) {
+    const one = display.find(fitsAlone);
+    return one === undefined ? extremeFallback() : (tryRetained([one]) ?? []);
+  }
+
+  const first = display[0];
+  const last = display[display.length - 1];
+  const interior = display.filter(index => index !== first && index !== last);
+  const span = Math.abs(instants[last] - instants[first]);
+  const intervals = coarserSteps(step, span);
+
+  // Both ends first, then the first end that fits alone, then no end. Under
+  // each, the finest coarser interval that fits wins; the ends alone follow.
+  const endSets: number[][] = [];
+  if (first !== last && cap >= 2) {
+    endSets.push([first, last]);
+  }
+  const fittingEnd = [first, last].find(fitsAlone);
+  if (fittingEnd !== undefined) {
+    endSets.push([fittingEnd]);
+  }
+  endSets.push([]);
+
+  for (const ends of endSets) {
+    for (const interval of intervals) {
+      const labels = tryInterval(ends, interval);
+      if (labels) {
+        return labels;
+      }
+    }
+    if (ends.length > 0) {
+      const labels = tryRetained([...ends].sort(byOffset));
+      if (labels) {
+        return labels;
+      }
+    }
+  }
+
+  const single = display.find(fitsAlone);
+  if (single !== undefined) {
+    return tryRetained([single]) ?? [];
+  }
+
+  return extremeFallback();
+
+  function byOffset(a: number, b: number) {
+    return offsets[a] - offsets[b];
+  }
+
+  /**
+   * The ends and the interior ticks on `interval`'s boundaries. An interior
+   * label that would collide with an end gives way to it; the interval needs
+   * at least one interior label.
+   */
+  function tryInterval(
+    ends: readonly number[],
+    interval: TimeStep,
+  ): TimeLabel[] | null {
+    const onBoundary = interior.filter(index =>
+      isOnStepBoundary(instants[index], interval, zone),
+    );
+    if (onBoundary.length === 0) {
+      return null;
+    }
+    const wording = new Map(
+      labelsFor([...ends, ...onBoundary].sort(byOffset)).map(label => [
+        label.index,
+        label,
+      ]),
+    );
+    const clear = onBoundary.filter(index =>
+      ends.every(end => {
+        const pair = [wording.get(end), wording.get(index)].filter(
+          (label): label is TimeLabel => label != null,
+        );
+        pair.sort((a, b) => byOffset(a.index, b.index));
+        return pair.length === 2 && fitsTogether(pair);
+      }),
+    );
+    if (clear.length === 0) {
+      return null;
+    }
+    return tryRetained([...ends, ...clear].sort(byOffset));
+  }
+
+  /**
+   * No whole label fits alone: the tick with the most room on both sides
+   * shows its leading whole characters and one ellipsis.
+   */
+  function extremeFallback(): TimeLabel[] {
+    let best: number | undefined;
+    let bestRoom = -Infinity;
+    for (const index of display) {
+      const half = Math.min(offsets[index] - minX, maxX - offsets[index]);
+      if (half > bestRoom) {
+        bestRoom = half;
+        best = index;
+      }
+    }
+    if (best === undefined || !(bestRoom > 0)) {
+      return [];
+    }
+    const [whole] = labelsFor([best]);
+    const fullText = whole.fullText;
+    const fitted = fitText(fullText, bestRoom * 2, metrics.fontSize);
+    if (!fitted || !fitted.isShortened) {
+      return [];
+    }
+    return [
+      {
+        index: best,
+        text: fitted.text,
+        fullText,
+        shortened: true,
+        width: fitted.width,
+      },
+    ];
+  }
+}

@@ -3,7 +3,8 @@
 /**
  * @file formatters.ts
  * @input Values, a provider locale, and for dates an optional calendar
- * @output Built-in locale-aware tick, value, and list format utilities
+ * @output Built-in locale-aware tick, value, and list format utilities, and
+ *   the cached date-time formatters of time-axis tick text
  * @position Utility; consumed by Chart and ChartAxis
  *
  * Each value formatter is a `ChartValueFormat`. A `null` or `undefined` value
@@ -77,6 +78,47 @@ const getMonthYearFormat = byLocale(
 const getListFormat = byLocale(
   locale => new Intl.ListFormat(locale, {style: 'long', type: 'conjunction'}),
 );
+
+/** The fields of a time-axis tick, as `Intl.DateTimeFormat` takes them. */
+export type DateTimeFields = Pick<
+  Intl.DateTimeFormatOptions,
+  | 'calendar'
+  | 'timeZone'
+  | 'year'
+  | 'month'
+  | 'day'
+  | 'era'
+  | 'hour'
+  | 'minute'
+  | 'second'
+  | 'fractionalSecondDigits'
+  | 'timeZoneName'
+>;
+
+const dateTimeFormats = new Map<string, Intl.DateTimeFormat>();
+const MAX_DATE_TIME_FORMATS = 64;
+
+/** A cached formatter for `fields` in `locale`. */
+export function dateTimeFieldsFormat(
+  locale: Locale,
+  fields: DateTimeFields,
+): Intl.DateTimeFormat {
+  const key = `${locale}|${JSON.stringify(fields)}`;
+  let format = dateTimeFormats.get(key);
+  if (!format) {
+    format = new Intl.DateTimeFormat(locale, fields);
+    if (dateTimeFormats.size >= MAX_DATE_TIME_FORMATS) {
+      dateTimeFormats.clear();
+    }
+    dateTimeFormats.set(key, format);
+  }
+  return format;
+}
+
+/** The IANA name of the runtime's local timezone. */
+export function localTimeZoneName(locale: Locale): string {
+  return new Intl.DateTimeFormat(locale).resolvedOptions().timeZone;
+}
 
 type PresentValue = NonNullable<unknown>;
 
