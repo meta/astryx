@@ -8,7 +8,7 @@
  * what the view tree sets and what the hooks return, not what a device draws.
  */
 import React from 'react';
-import {Dimensions, Platform, StyleSheet, Text} from 'react-native';
+import {Dimensions, Platform, StyleSheet, Text, View} from 'react-native';
 import {act} from 'react-test-renderer';
 import type {ReactTestInstance, ReactTestRenderer} from 'react-test-renderer';
 import {renderWithTheme} from '../../../test/render';
@@ -21,7 +21,12 @@ import {InsetsProvider} from '../../platform/insets';
 import {Popover} from '../../Popover/Popover';
 import {TabBar, TabBarItem} from '../../TabBar/TabBar';
 import {FootBarAwayContext} from '../../TabBar/internal/footBarReport';
-import {NavigationRoot, createTabs, useTabBarHeight} from '../index';
+import {
+  NavigationRoot,
+  createTabs,
+  useReportChromeInset,
+  useTabBarHeight,
+} from '../index';
 
 const os = Platform.OS;
 beforeEach(() =>
@@ -361,5 +366,165 @@ describe('a popover below a mid-screen field in a drawn tab (Android)', () => {
     const placed = StyleSheet.flatten(node!.props.style);
     expect(placed.top).toBe(fieldBottom + 4);
     expect(placed.maxHeight).toBeUndefined();
+  });
+});
+
+/** A field's popover in a layer host inside the tab screen, opened mid-screen; returns the placed surface's style. */
+function openInScreen(tree: ReactTestRenderer, fieldBottom: number) {
+  const wrapper = tree.root.findAll(
+    node => typeof node.type === 'string' && node.props.testID === 'p',
+  )[0]!;
+  const owner = wrapper.instance ? wrapper : wrapper.parent!;
+  (owner.instance as {measureInWindow: Measure}).measureInWindow = callback =>
+    callback(16, fieldBottom - 40, 200, 40);
+  act(() =>
+    wrapper.props.onTouchStart({
+      nativeEvent: {pageX: 20, pageY: fieldBottom - 20, touches: [{}]},
+    }),
+  );
+  act(() => wrapper.props.onTouchEnd({nativeEvent: {}}));
+  act(() =>
+    wrapper.props.onLayout({
+      nativeEvent: {layout: {x: 0, y: 0, width: 200, height: 40}},
+    }),
+  );
+  let node: ReactTestInstance | null = tree.root.findAll(
+    candidate =>
+      typeof candidate.type === 'string' &&
+      candidate.props.testID === 'p-surface',
+  )[0]!;
+  while (
+    node &&
+    !(
+      typeof node.type === 'string' &&
+      StyleSheet.flatten(node.props.style)?.position === 'absolute'
+    )
+  ) {
+    node = node.parent;
+  }
+  act(() =>
+    node!.props.onLayout({
+      nativeEvent: {layout: {x: 0, y: 0, width: 240, height: PANEL}},
+    }),
+  );
+  return StyleSheet.flatten(node!.props.style);
+}
+
+function FieldPopover() {
+  return (
+    <LayerProvider id="inner-layers">
+      <Popover id="p" label="Calendar" content={<Text>Month</Text>}>
+        <Text>Field</Text>
+      </Popover>
+    </LayerProvider>
+  );
+}
+
+describe('the slid-away bar’s room stays covered while something drawn sits above it', () => {
+  const mountTabs = (
+    source: ChromeScroll,
+    Screen: React.ComponentType,
+    options?: React.ComponentProps<typeof T.Screen>['options'],
+  ) => {
+    const tree = renderWithTheme(
+      <AstryxCapabilitiesProvider
+        isPlatformEnabled={false}
+        isHapticsEnabled={false}>
+        <InsetsProvider insets={WINDOW}>
+          <NavigationRoot>
+            <T.Navigator render="drawn" tabBar={() => <Bar source={source} />}>
+              <T.Screen
+                name="Field"
+                component={Screen}
+                {...(options !== undefined ? {options} : null)}
+              />
+              <T.Screen name="Other" component={OtherTab} />
+            </T.Navigator>
+          </NavigationRoot>
+        </InsetsProvider>
+      </AstryxCapabilitiesProvider>,
+    );
+    layOut(tree);
+    return tree;
+  };
+
+  it('an accessory the tabs view docks above the bar: the popover does not take the room (it would open over the accessory)', () => {
+    const {height: H} = Dimensions.get('window');
+    const source = createChromeScroll();
+    const heights: number[] = [];
+    function Screen() {
+      heights.push(useTabBarHeight());
+      return <FieldPopover />;
+    }
+    const tree = mountTabs(source, Screen, {
+      bottomAccessory: () => <View testID="mini" style={{height: 64}} />,
+    });
+    const covered = heights.at(-1)!;
+    act(() => source.scrollY.setValue(BAR * 3));
+    expect(heights.at(-1)).toBe(covered);
+    const placed = openInScreen(tree, H - WINDOW.bottom - PANEL - 40);
+    expect(
+      placed.top === H - WINDOW.bottom - PANEL - 40 + 4 &&
+        placed.maxHeight === undefined,
+    ).toBe(false);
+  });
+
+  it('bottom chrome reported in the screen (a docked bar band): the popover does not take the room', () => {
+    const {height: H} = Dimensions.get('window');
+    const source = createChromeScroll();
+    function Screen() {
+      useReportChromeInset('bottom', 56);
+      return <FieldPopover />;
+    }
+    const tree = mountTabs(source, Screen);
+    act(() => source.scrollY.setValue(BAR * 3));
+    // The band rests above the bar's room (BAR to BAR + 56 above the window's foot). A panel ending 120 above the bottom
+    // edge would cover it.
+    const fieldBottom = H - 120 - PANEL - 4;
+    const placed = openInScreen(tree, fieldBottom);
+    expect(
+      placed.top === fieldBottom + 4 && placed.maxHeight === undefined,
+    ).toBe(false);
+  });
+
+  it('nested drawn tabs: an inner screen under its own bar keeps that bar’s height while the outer bar is away', () => {
+    const source = createChromeScroll();
+    const inner: number[] = [];
+    const I = createTabs<{Inner: undefined}>();
+    function InnerScreen() {
+      inner.push(useTabBarHeight());
+      return null;
+    }
+    function InnerBar() {
+      return <View testID="inner-bar" style={{height: 200}} />;
+    }
+    function Nested() {
+      return (
+        <I.Navigator render="drawn" tabBar={() => <InnerBar />}>
+          <I.Screen name="Inner" component={InnerScreen} />
+        </I.Navigator>
+      );
+    }
+    const tree = mountTabs(source, Nested);
+    // The inner bar's wrapper measures it (a bar in flow).
+    let innerWrapper: ReactTestInstance = tree.root.findAll(
+      node =>
+        typeof node.type === 'string' && node.props.testID === 'inner-bar',
+    )[0]!.parent!;
+    while (!(
+      typeof innerWrapper.type === 'string' &&
+      typeof innerWrapper.props.onLayout === 'function'
+    )) {
+      innerWrapper = innerWrapper.parent!;
+    }
+    act(() =>
+      innerWrapper.props.onLayout({
+        nativeEvent: {layout: {x: 0, y: 0, width: 412, height: 200}},
+      }),
+    );
+    const underInner = inner.at(-1)!;
+    expect(underInner).toBeGreaterThan(0);
+    act(() => source.scrollY.setValue(BAR * 3));
+    expect(inner.at(-1)).toBe(underInner);
   });
 });

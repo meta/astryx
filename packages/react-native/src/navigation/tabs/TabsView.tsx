@@ -195,8 +195,7 @@ export function TabsView({
   // reports its own height: positioned absolutely, its wrapper measures 0. A bar in flow is measured by its wrapper.
   const [barHeight, setBarHeight] = useState(0);
   const [footReport, setFootReport] = useState<number | null>(null);
-  // Hide-on-scroll has slid the floating bar wholly away (Android): the insets keep its room, and the screens' bar on
-  // screen is then only a docked accessory, which stays.
+  // Hide-on-scroll has slid the floating bar wholly away (Android): the insets keep its room.
   const [barAway, setBarAway] = useState(false);
   const measured = footReport ?? barHeight;
   const showBar = tabBar !== undefined && options?.tabBarHidden !== true;
@@ -228,12 +227,10 @@ export function TabsView({
     () => (covered > 0 ? {bottom: covered} : undefined),
     [covered],
   );
+  // The screens may take the bar's room only while nothing stays above it: an accessory this view docks over the bar
+  // keeps its place while the bar is away.
   const onScreenWhileAway =
-    barAway && showBar && !imeCoversBar
-      ? docked
-        ? accessoryHeight
-        : 0
-      : undefined;
+    barAway && showBar && !imeCoversBar && !docked ? 0 : undefined;
   const accessoryPosition = useMemo(
     () => ({bottom: showBar ? measured : 0}),
     [showBar, measured],

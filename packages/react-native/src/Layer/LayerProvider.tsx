@@ -51,7 +51,7 @@ import {
   type BarsRegistry,
   type BarsReport,
 } from '../platform/barsRegistry';
-import {BottomBarAwayContext} from '../platform/internal/bottomBarAway';
+import {BottomBarAwayContext} from '../internal/bottomBarAway';
 import {useKeyboardFrame} from '../platform/keyboard';
 import type {Rect} from '../Tooltip/internal/place';
 import {TooltipSurface} from '../Tooltip/internal/TooltipSurface';
@@ -119,8 +119,8 @@ export function LayerProvider({
   const outer = useLayerContext();
   const isPresentedLayer = React.useContext(PresentedLayerContext);
   const insets = useInsets();
-  // Inside a screen, a bottom bar that hide-on-scroll has slid away covers nothing: its room stays in the chrome (content
-  // and docked bars do not jump), but layers take it.
+  // Hide-on-scroll can slide the screen's bottom bar away. The chrome keeps the bar's room, so content does not jump.
+  // Layers take the part of that room that nothing covers now.
   const screenChrome = useChromeInsets();
   const barAway = React.useContext(BottomBarAwayContext);
   const providedChrome = React.useMemo<Insets4>(() => {

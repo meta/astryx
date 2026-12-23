@@ -37,7 +37,7 @@ import {useWindowDimensions} from 'react-native';
 import {plausibleHostInsets} from './insetRules';
 import {SafeAreaInsetsContext} from '../../../platform/src/safeArea/SafeAreaProvider';
 import {useBarsRegistry} from '../../platform/barsRegistry';
-import {BottomBarAwayContext} from '../../platform/internal/bottomBarAway';
+import {BottomBarAwayContext} from '../../internal/bottomBarAway';
 import type {BarsRegistry} from '../../platform/barsRegistry';
 import {isIOS} from '../../platform/constants';
 import {
@@ -75,11 +75,9 @@ type ScreenInsetsValue = {
   /** What the host reported for the screen (or the seed), before any reported drawn chrome. */
   base: Insets4;
   /**
-   * The bottom bar's height on screen while hide-on-scroll has slid the drawn tab bar wholly away (Android; a docked
-   * accessory stays), inherited by nested screens; undefined otherwise, where the insets alone say what the bar covers.
+   * The part of the bottom inset that is a slid-away drawn bar with nothing drawn above it (0 while the bar is on
+   * screen, and wherever bottom chrome sits above the bar's room). Nested screens inherit it.
    */
-  bottomBarOnScreen: number | undefined;
-  /** The part of the bottom inset that is a slid-away bar (drawn bar room less its height on screen; 0 when on screen). */
   bottomBarAway: number;
   /** The screen's insets: host-reported (or seeded) plus reported drawn chrome. */
   insets: Insets4;
@@ -189,9 +187,6 @@ export function ScreenInsetsProvider({
   // The host's edge for this screen; a screen without a report (a nested drawn screen, an older binary) takes its parent's.
   const barEdge: VerticalBarEdge =
     verticalBarEdge ?? parent?.verticalBarEdge ?? 'none';
-  // A presented route covers the bar (a sheet): it starts without the report, as it starts without drawn bars.
-  const barOnScreen =
-    bottomBarOnScreen ?? (isPresented ? undefined : parent?.bottomBarOnScreen);
   const isRTL = useAstryx().isRTL;
   // A presented route takes no vertical bar, yet UIKit keeps the column's inset in its safe area: the bar's side is 0
   // there (its physical side from the layout direction) — in the host's numbers and in the window the content sees — for
@@ -247,9 +242,6 @@ export function ScreenInsetsProvider({
       drawnBars?.left,
     ],
   );
-  // The drawn bar's room that is off screen while hide-on-scroll has slid the bar away (the insets keep it).
-  const barAway =
-    barOnScreen === undefined ? 0 : Math.max(0, drawn.bottom - barOnScreen);
   const inherited = hostBase ?? parent?.insets ?? window;
   const [reported, setReported] = useState<
     ReadonlyMap<
@@ -288,6 +280,23 @@ export function ScreenInsetsProvider({
     }),
     [rawBase, drawn],
   );
+  // The drawn bar's room that nothing covers while hide-on-scroll has slid the bar away (the insets keep the room). Bottom
+  // chrome reported in this screen (a docked bar band) sits above the bar's room, so a layer may not take it. A screen
+  // with drawn bars of its own (nested tabs) starts from its own report. A presented route covers the bar (a sheet).
+  const reportsBottom = useMemo(
+    () =>
+      [...reported.values()].some(
+        entry => entry.edge === 'bottom' && entry.height > 0,
+      ),
+    [reported],
+  );
+  const barAway = reportsBottom
+    ? 0
+    : bottomBarOnScreen !== undefined
+      ? Math.max(0, drawn.bottom - bottomBarOnScreen)
+      : isPresented || (drawnBars?.bottom ?? 0) > 0
+        ? 0
+        : (parent?.bottomBarAway ?? 0);
   const insets = useMemo<Insets4>(() => {
     const sum = {...baseInsets};
     for (const {edge, height} of reported.values()) {
@@ -508,7 +517,6 @@ export function ScreenInsetsProvider({
       contentWindow,
       frameWidth,
       base: contentBase,
-      bottomBarOnScreen: barOnScreen,
       bottomBarAway: barAway,
       insets: contentInsets,
       native,
@@ -528,7 +536,6 @@ export function ScreenInsetsProvider({
       contentWindow,
       frameWidth,
       contentBase,
-      barOnScreen,
       barAway,
       contentInsets,
       native,
