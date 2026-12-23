@@ -408,10 +408,6 @@ A custom trigger gets its tooltip wiring by spreading one returned object, as
 click toggles the tooltip is a trigger behavior declared beside
 `focusTrigger` and `touchTrigger`, and `triggerProps` follows it.
 
-The owner: "We dont want pin trigger props. Does tooltip take a prop to
-describe its toggle behavior? If the behavior is click to toggle then we
-should aadjust trigger props accordingly".
-
 ```tsx
 import {useTooltip} from '@astryxdesign/core/Tooltip';
 
@@ -460,16 +456,12 @@ and DEC-1 keeps a toggle off the wrapping component).
 ### DEC-4 — A host with no action of its own does not capture clicks
 
 **Reference:** `component:Tooltip/DEC-4`
-**Decider:** `cixzhang`, `2026-12-04 16:51 PT`
+**Decider:** `cixzhang`, `2026-12-04`
 
 A tooltip on a host that does nothing when pressed, such as a status dot or a
 badge, gives that host one focus stop for its tooltip and no click behavior,
 so a press on it reaches the row or card around it (FR16). Only a host that
 is a button pins the tooltip (FR9).
-
-The owner: "hmm for focusable badge and tooltips, I feel like if there's no
-actual interaction it shouldn't block clicks. It should have it's only focus
-target though".
 
 Rejected: a click toggle on every tooltip host, which would take a press away
 from the container around a badge.
