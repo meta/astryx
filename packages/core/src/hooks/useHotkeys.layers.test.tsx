@@ -164,6 +164,12 @@ describe('useHotkeys with open layers (family:overlay-dismissal FR12)', () => {
   });
 
   it('holds a page shortcut under bottom-sheet menus and popovers, whose own shortcuts run', async () => {
+    // Load the menu's sheet and rows before the dialog query so its budget
+    // measures the render, not Vitest's cold module loading.
+    await Promise.all([
+      import('../DropdownMenu/MenuBottomSheet'),
+      import('../DropdownMenu/MenuBottomSheetActionList'),
+    ]);
     const [page, inSheet] = [vi.fn(), vi.fn()];
     render(
       <Keys keys="mod+k" onPress={page}>
