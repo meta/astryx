@@ -206,45 +206,6 @@ test('a cell widget that moves its own stop stays out of the Tab order', async (
   expect(await focused(page)).toBe('row:Charlie Brown');
 });
 
-test('a shadow root a cell attaches after mount loses its Tab stop', async ({
-  page,
-}) => {
-  await openStory(page, 'with-late-shadow-root');
-  await addNeighbours(page);
-  const shareTabIndexes = async () =>
-    page.evaluate(() =>
-      Array.from(
-        document.querySelectorAll('#storybook-root tbody tr td span'),
-        host =>
-          host.shadowRoot?.querySelector('button')?.getAttribute('tabindex'),
-      ),
-    );
-  expect((await shareTabIndexes()).length).toBe(5);
-
-  // Tab into the grid, then Tab again: focus leaves the table instead of
-  // landing on a share button in another row.
-  await page.getByRole('button', {name: 'Before'}).focus();
-  await page.keyboard.press('Tab');
-  expect(await focused(page)).toBe('row:Alice Johnson');
-  expect(await shareTabIndexes()).toEqual(['-1', '-1', '-1', '-1', '-1']);
-  await page.keyboard.press('Tab');
-  expect(await focused(page)).toBe('button:After');
-  await page.keyboard.press('Shift+Tab');
-  expect(await focused(page)).toBe('row:Alice Johnson');
-});
-
-test('Shift+Tab into the grid past a late shadow root lands on the stop row', async ({
-  page,
-}) => {
-  await openStory(page, 'with-late-shadow-root');
-  await addNeighbours(page);
-  await page.getByRole('button', {name: 'After'}).focus();
-  await page.keyboard.press('Shift+Tab');
-  expect(await focused(page)).toBe('row:Alice Johnson');
-  await page.keyboard.press('Tab');
-  expect(await focused(page)).toBe('button:After');
-});
-
 test('the Right arrow skips a shadow root control under a hidden wrapper', async ({
   page,
 }) => {

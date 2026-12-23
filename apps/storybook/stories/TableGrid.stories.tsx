@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-import {useEffect, useRef, useState} from 'react';
+import {useState} from 'react';
 import type {Meta, StoryObj} from '@storybook/react';
 import {Button} from '@astryxdesign/core/Button';
 import {
@@ -317,56 +317,6 @@ export const WithSegmentedControl: Story = {
         aria-label="Team access"
         data={people}
         columns={accessColumns}
-        idKey="id"
-        accessibility={tableAccessibilityGrid}
-      />
-    );
-  },
-};
-
-/**
- * A share button in an open shadow root that its cell attaches after mount,
- * as some web components do.
- */
-function LateShadowShare({person}: {person: Person}) {
-  const hostRef = useRef<HTMLSpanElement>(null);
-  const label = `Share ${firstName(person)}`;
-  // Syncs the host's shadow root, which this widget attaches after mount.
-  useEffect(() => {
-    const host = hostRef.current;
-    if (host == null || host.shadowRoot != null) {
-      return;
-    }
-    const button = host.ownerDocument.createElement('button');
-    button.type = 'button';
-    button.textContent = label;
-    host.attachShadow({mode: 'open'}).append(button);
-  }, [label]);
-  return <span ref={hostRef} />;
-}
-
-const shareColumns: TableColumn<Person>[] = [
-  {key: 'name', header: 'Name'},
-  {key: 'team', header: 'Team'},
-  {
-    key: 'share',
-    header: 'Share',
-    renderCell: person => <LateShadowShare person={person} />,
-  },
-];
-
-/**
- * A cell widget can attach an open shadow root after its row mounts, where no
- * observer sees it. The grid finds its controls when focus enters the grid
- * and before Tab moves focus, so Tab from a row still leaves the grid.
- */
-export const WithLateShadowRoot: Story = {
-  render: () => {
-    return (
-      <Table
-        aria-label="Team sharing"
-        data={people}
-        columns={shareColumns}
         idKey="id"
         accessibility={tableAccessibilityGrid}
       />
