@@ -127,7 +127,6 @@ const styles = stylex.create({
   scrollsOnOverflow: {
     overflowY: 'auto',
   },
-  // Base reset for all layers
   base: {
     marginBlockStart: 0,
     marginBlockEnd: 0,
@@ -2583,7 +2582,6 @@ function useLayerImplementation(
     };
   }, [handleToggle, bindToggleListener, handleBeforeToggle]);
 
-  // Render function for context mode
   const renderContext = useCallback(
     (children: ReactNode, props?: InternalContextRenderProps) => {
       const {
@@ -2751,7 +2749,6 @@ function useLayerImplementation(
     ],
   );
 
-  // Render function for fixed mode
   const renderFixed = useCallback(
     (children: ReactNode, props: FixedRenderProps) => {
       const {
@@ -2762,7 +2759,6 @@ function useLayerImplementation(
         style: extraStyle,
       } = props;
 
-      // Dynamic position values
       const positionStyle: React.CSSProperties = {
         top: y,
         left: x,
