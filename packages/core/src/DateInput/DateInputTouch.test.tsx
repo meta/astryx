@@ -2021,6 +2021,34 @@ describe('DateInput — month/year wheels', () => {
   });
 
   /**
+   * Done goes inert with the wheels. Keyboard focus on it moves to the title
+   * that toggles them, so it never drops to the page.
+   */
+  it('Done hands its focus to the title before the wheels close', () => {
+    renderAndOpen();
+    openWheels();
+    const done = within(panel('wheels').parentElement!.parentElement!)
+      .getAllByRole('button', {name: 'Done'})
+      .at(-1)!;
+    act(() => done.focus());
+    fireEvent.click(done);
+    expect(title()).toHaveAttribute('aria-expanded', 'false');
+    expect(document.activeElement).toBe(title());
+  });
+
+  it('Done leaves focus elsewhere where it is', () => {
+    renderAndOpen();
+    openWheels();
+    const done = within(panel('wheels').parentElement!.parentElement!)
+      .getAllByRole('button', {name: 'Done'})
+      .at(-1)!;
+    act(() => title().focus());
+    fireEvent.click(done);
+    expect(document.activeElement).toBe(title());
+    expect(title()).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  /**
    * The arrows step the calendar, and the calendar is not on screen. They
    * keep their layout box rather than unmounting: they are the tallest thing
    * in the header on a coarse pointer (44px against the title's 36), so
@@ -3753,7 +3781,7 @@ describe('DateInput — scroll CSS (definition-level)', () => {
     // The layer fades, both directions — the transition is on the shown
     // state, so entering and leaving it both animate.
     expect(overlay).toContain("transitionProperty: 'opacity, visibility'");
-    expect(overlay).toContain('transitionDuration: SWAP_DURATION');
+    expect(overlay).toContain('default: SWAP_DURATION');
     expect(declarations(source, 'panelOverlayHidden')).toContain('opacity: 0');
 
     // And it is opaque while it does, in the token the sheet paints itself
@@ -3808,10 +3836,8 @@ describe('DateInput — scroll CSS (definition-level)', () => {
    */
   it('fades the uncovered chrome on the same timing as the layer', () => {
     const source = read('TouchDateField.tsx');
-    for (const name of ['weekdays', 'monthArrows']) {
-      expect(declarations(source, name)).toContain(
-        'transitionDuration: SWAP_DURATION',
-      );
+    for (const name of ['weekdays', 'monthArrows', 'headerReset']) {
+      expect(declarations(source, name)).toContain('default: SWAP_DURATION');
       expect(declarations(source, `${name}Hidden`)).toContain('opacity: 0');
     }
   });
@@ -3866,14 +3892,13 @@ describe('DateInput — scroll CSS (definition-level)', () => {
       styles.indexOf('  titleChevronOpen: {'),
     );
     expect(chevron).toContain("transitionProperty: 'transform'");
-    expect(chevron).toContain(
-      "transitionTimingFunction: easeVars['--ease-standard']",
-    );
-    // The chevron is the only eased transition; every fade is linear.
+    expect(chevron).toContain("default: easeVars['--ease-standard']");
+    // The chevron is the only eased transition; every fade is linear, in its
+    // shown and its hidden style.
     expect(
-      styles.match(/transitionTimingFunction: easeVars\['--ease-standard'\]/g),
+      styles.match(/default: easeVars\['--ease-standard'\]/g),
     ).toHaveLength(1);
-    expect(styles.match(/transitionTimingFunction: 'linear'/g)).toHaveLength(4);
+    expect(styles.match(/default: 'linear'/g)).toHaveLength(8);
   });
 
   /**
@@ -3895,8 +3920,11 @@ describe('DateInput — scroll CSS (definition-level)', () => {
     // above, and the chevron (whose turn also reads the reduced-motion
     // factor).
     expect(
+      styles.match(/default: (?:SWAP_DURATION|`calc\(\$\{SWAP_DURATION\})/g),
+    ).toHaveLength(6);
+    expect(
       styles.match(
-        /transitionDuration: (?:SWAP_DURATION|`calc\(\$\{SWAP_DURATION\})/g,
+        /'@media \(pointer: coarse\)': (?:TOGGLE_DURATION|`calc\(\$\{TOGGLE_DURATION\})/g,
       ),
     ).toHaveLength(6);
     // And no leftover hand-rolled timing beside them.
@@ -3904,6 +3932,62 @@ describe('DateInput — scroll CSS (definition-level)', () => {
     expect(source).toContain(
       "const SWAP_DURATION = durationVars['--duration-fast']",
     );
+    expect(source).toContain(
+      "const TOGGLE_DURATION = durationVars['--duration-medium-min']",
+    );
+  });
+
+  it('under the touch presentation, a mouse or pen pick keeps the fade', () => {
+    renderAndOpen();
+    const day = pane('March 2026').querySelector<HTMLElement>(
+      '[data-date="2026-03-12"]',
+    );
+    const puck = day?.firstElementChild as HTMLElement | null;
+    if (day == null || puck == null) {
+      throw new Error('no day');
+    }
+    const resting = puck.className;
+    const press = (pointerType: string) => {
+      const event = new Event('pointerdown', {bubbles: true});
+      Object.assign(event, {pointerType});
+      act(() => {
+        day.dispatchEvent(event);
+      });
+      return puck.className;
+    };
+    // A finger's press leaves the puck as it rests; a mouse's or a pen's
+    // gives it the fade before the selection lands.
+    expect(press('touch')).toBe(resting);
+    expect(press('pen')).not.toBe(resting);
+    expect(press('mouse')).not.toBe(resting);
+    expect(press('touch')).toBe(resting);
+  });
+
+  it('in the scroller presentation, a finger\u2019s tap selects at once and a mouse pick fades', () => {
+    stubTouchscreenLaptop();
+    renderAndOpen(
+      <Controlled initial="2026-03-21" presentation="bottom-sheet" />,
+    );
+    const day = pane('March 2026').querySelector<HTMLElement>(
+      '[data-date="2026-03-12"]',
+    );
+    const puck = day?.firstElementChild as HTMLElement | null;
+    if (day == null || puck == null) {
+      throw new Error('no day');
+    }
+    // The scroller fades a pick before any press: a keyboard pick fades.
+    const resting = puck.className;
+    const press = (pointerType: string) => {
+      const event = new Event('pointerdown', {bubbles: true});
+      Object.assign(event, {pointerType});
+      act(() => {
+        day.dispatchEvent(event);
+      });
+      return puck.className;
+    };
+    expect(press('touch')).not.toBe(resting);
+    expect(press('mouse')).toBe(resting);
+    expect(press('pen')).toBe(resting);
   });
 
   it('keeps the virtual keyboard down on the touch field', () => {

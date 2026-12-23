@@ -67,6 +67,7 @@ import {
 import * as stylex from '@stylexjs/stylex';
 import {inputRowSizeStyles} from '../Field/inputStyles.stylex';
 import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
+import type {StyleXStyles} from '@stylexjs/stylex';
 import {BottomSheet} from '../BottomSheet';
 import {Button} from '../Button';
 import {useCalendarConstraints} from '../Calendar';
@@ -132,6 +133,7 @@ import {formatCalendarDateText} from '../utils/calendarDateParser';
 import {chainEventHandlers} from '../utils/chainEventHandlers';
 import {withholdCallerHandlers} from '../utils/disabledInteraction';
 import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
+import {reducedMotionFadeConsts} from '../motion/reducedMotion.stylex';
 import {usePressFeedback} from '../hooks/usePressFeedback';
 import {normalizeDayOfWeek, type ISODateString} from '../utils/dateTypes';
 import {getWeekdayHeaders} from '../Calendar/getWeekdayHeaderNames';
@@ -184,6 +186,19 @@ const TOUCH_TARGET = dateInputTouchSizes.daySize;
  * and not half of one.
  */
 const SWAP_DURATION = durationVars['--duration-fast'];
+/**
+ * The month/year toggle under a finger plays the theme duration token nearest
+ * UIDatePicker's measured 0.25 s in the Storybook theme, 225 ms there. A part
+ * that arrives eases on the entrance curve and a part that leaves on the exit
+ * curve. A transition takes the curve of the state it goes to, so the hidden
+ * styles carry the exit curve. The chevron's turn takes the move curve. Each
+ * fade of the swap plays these tokens under a finger. Under Reduced Motion, a
+ * fade is the policy's cross-fade on a touch screen and immediate with a mouse.
+ */
+const TOGGLE_DURATION = durationVars['--duration-medium-min'];
+const TOGGLE_ENTRANCE = easeVars['--ease-entrance'];
+const TOGGLE_EXIT = easeVars['--ease-exit'];
+const TOGGLE_TURN = easeVars['--ease-move'];
 
 const sizeStyles = stylex.create({
   sm: {
@@ -287,10 +302,20 @@ const styles = stylex.create({
     // both directions, so the change reads as one motion rather than chrome
     // blinking out a beat before the grid is covered.
     transitionProperty: 'opacity, visibility',
-    transitionDuration: SWAP_DURATION,
-    transitionTimingFunction: 'linear',
-    '@media (prefers-reduced-motion: reduce)': {
-      transitionDuration: '0.01s',
+    transitionDuration: {
+      default: SWAP_DURATION,
+      '@media (pointer: coarse)': TOGGLE_DURATION,
+      // Last, so they win over the finger's value.
+      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
+        reducedMotionFadeConsts.duration,
+      '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
+        '0s',
+    },
+    transitionTimingFunction: {
+      default: 'linear',
+      '@media (pointer: coarse)': TOGGLE_ENTRANCE,
+      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
+        reducedMotionFadeConsts.easing,
     },
   },
   /**
@@ -316,6 +341,12 @@ const styles = stylex.create({
     visibility: 'hidden',
     opacity: 0,
     pointerEvents: 'none',
+    transitionTimingFunction: {
+      default: 'linear',
+      '@media (pointer: coarse)': TOGGLE_EXIT,
+      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
+        reducedMotionFadeConsts.easing,
+    },
   },
   /**
    * `Button`'s own sizes top out at 36px, which is fine for a mouse and short
@@ -344,16 +375,32 @@ const styles = stylex.create({
     display: 'flex',
     alignItems: 'center',
     transitionProperty: 'opacity, visibility',
-    transitionDuration: SWAP_DURATION,
-    transitionTimingFunction: 'linear',
-    '@media (prefers-reduced-motion: reduce)': {
-      transitionDuration: '0.01s',
+    transitionDuration: {
+      default: SWAP_DURATION,
+      '@media (pointer: coarse)': TOGGLE_DURATION,
+      // Last, so they win over the finger's value.
+      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
+        reducedMotionFadeConsts.duration,
+      '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
+        '0s',
+    },
+    transitionTimingFunction: {
+      default: 'linear',
+      '@media (pointer: coarse)': TOGGLE_ENTRANCE,
+      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
+        reducedMotionFadeConsts.easing,
     },
   },
   headerResetHidden: {
     visibility: 'hidden',
     opacity: 0,
     pointerEvents: 'none',
+    transitionTimingFunction: {
+      default: 'linear',
+      '@media (pointer: coarse)': TOGGLE_EXIT,
+      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
+        reducedMotionFadeConsts.easing,
+    },
   },
   /**
    * The same 44px floor the arrows take. `Button`'s `sm` is 32px, which is
@@ -402,19 +449,44 @@ const styles = stylex.create({
   titleChevron: {
     display: 'inline-flex',
     flexShrink: 0,
-    // The one part of the swap that keeps `--ease-standard`, because it is
-    // the one part that travels: a rotation has a distance to cover, and
-    // fast-out-slow-in is what that curve is for. Same duration as the
-    // surface it announces, so the two land together.
+    // With a mouse, it is the one part of the swap that keeps
+    // `--ease-standard`. It is the one part that travels: a rotation has a
+    // distance to cover. Same duration as the surface it announces, so the
+    // two land together. Under a finger it is UIDatePicker's chevron. It points along
+    // the reading direction for the calendar, and turns down on the toggle's
+    // duration and the move curve. A test holds the quarter turn to the UIKit
+    // table (datePicker.calendar.monthYearToggle.chevronTurnDegrees).
+    transform: {
+      default: 'none',
+      '@media (pointer: coarse)': {
+        default: 'rotate(-90deg)',
+        // Mirrored under RTL, so it points along the reading direction; the
+        // same function list in both states keeps the turn a turn.
+        ':is([dir="rtl"] *)': 'scaleX(-1) rotate(-90deg)',
+      },
+    },
     transitionProperty: 'transform',
-    transitionDuration: `calc(${SWAP_DURATION} * ${reducedMotionTransform.factor} + ${reducedMotionTransform.settle})`,
-    transitionTimingFunction: easeVars['--ease-standard'],
-    '@media (prefers-reduced-motion: reduce)': {
-      transitionDuration: '0.01s',
+    transitionDuration: {
+      default: `calc(${SWAP_DURATION} * ${reducedMotionTransform.factor} + ${reducedMotionTransform.settle})`,
+      '@media (pointer: coarse)': `calc(${TOGGLE_DURATION} * ${reducedMotionTransform.factor} + ${reducedMotionTransform.settle})`,
+      // Under Reduced Motion the chevron does not turn: it lands at once.
+      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)': '0s',
+      '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
+        '0s',
+    },
+    transitionTimingFunction: {
+      default: easeVars['--ease-standard'],
+      '@media (pointer: coarse)': TOGGLE_TURN,
     },
   },
   titleChevronOpen: {
-    transform: 'rotate(180deg)',
+    transform: {
+      default: 'rotate(180deg)',
+      '@media (pointer: coarse)': {
+        default: 'rotate(0deg)',
+        ':is([dir="rtl"] *)': 'scaleX(-1) rotate(0deg)',
+      },
+    },
   },
   weekdays: {
     display: 'grid',
@@ -424,10 +496,20 @@ const styles = stylex.create({
     // Same as the arrows: above the plate's reach, so it fades on the layer's
     // timing rather than clearing on its own.
     transitionProperty: 'opacity, visibility',
-    transitionDuration: SWAP_DURATION,
-    transitionTimingFunction: 'linear',
-    '@media (prefers-reduced-motion: reduce)': {
-      transitionDuration: '0.01s',
+    transitionDuration: {
+      default: SWAP_DURATION,
+      '@media (pointer: coarse)': TOGGLE_DURATION,
+      // Last, so they win over the finger's value.
+      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
+        reducedMotionFadeConsts.duration,
+      '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
+        '0s',
+    },
+    transitionTimingFunction: {
+      default: 'linear',
+      '@media (pointer: coarse)': TOGGLE_ENTRANCE,
+      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
+        reducedMotionFadeConsts.easing,
     },
   },
   weekdaysHidden: {
@@ -435,6 +517,12 @@ const styles = stylex.create({
     // opening the wheels would make the picker shorter.
     visibility: 'hidden',
     opacity: 0,
+    transitionTimingFunction: {
+      default: 'linear',
+      '@media (pointer: coarse)': TOGGLE_EXIT,
+      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
+        reducedMotionFadeConsts.easing,
+    },
   },
   weekday: {
     textAlign: 'center',
@@ -476,9 +564,14 @@ const styles = stylex.create({
    */
   panelBeneath: {
     transitionProperty: 'visibility',
-    transitionDuration: SWAP_DURATION,
-    '@media (prefers-reduced-motion: reduce)': {
-      transitionDuration: '0.01s',
+    transitionDuration: {
+      default: SWAP_DURATION,
+      '@media (pointer: coarse)': TOGGLE_DURATION,
+      // Last, so they win over the finger's value.
+      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
+        reducedMotionFadeConsts.duration,
+      '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
+        '0s',
     },
   },
   panelBeneathHidden: {
@@ -527,16 +620,32 @@ const styles = stylex.create({
     backgroundColor: colorVars['--color-background-surface'],
     isolation: 'isolate',
     transitionProperty: 'opacity, visibility',
-    transitionDuration: SWAP_DURATION,
-    transitionTimingFunction: 'linear',
-    '@media (prefers-reduced-motion: reduce)': {
-      transitionDuration: '0.01s',
+    transitionDuration: {
+      default: SWAP_DURATION,
+      '@media (pointer: coarse)': TOGGLE_DURATION,
+      // Last, so they win over the finger's value.
+      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
+        reducedMotionFadeConsts.duration,
+      '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
+        '0s',
+    },
+    transitionTimingFunction: {
+      default: 'linear',
+      '@media (pointer: coarse)': TOGGLE_ENTRANCE,
+      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
+        reducedMotionFadeConsts.easing,
     },
   },
   panelOverlayHidden: {
     visibility: 'hidden',
     opacity: 0,
     pointerEvents: 'none',
+    transitionTimingFunction: {
+      default: 'linear',
+      '@media (pointer: coarse)': TOGGLE_EXIT,
+      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
+        reducedMotionFadeConsts.easing,
+    },
   },
   footer: {
     paddingBlockStart: spacingVars['--spacing-2'],
@@ -1171,10 +1280,14 @@ export function TouchDateField({
             color="secondary"
             // The transform rides on the Icon itself, not a wrapper span, so
             // the element a theme can target is the element that moves.
-            xstyle={[
-              styles.titleChevron,
-              isWheelOpen && styles.titleChevronOpen,
-            ]}
+            // StyleX's types do not model the touch key's nested RTL
+            // condition, so the styles are cast; they compile as written.
+            xstyle={
+              [
+                styles.titleChevron,
+                isWheelOpen && styles.titleChevronOpen,
+              ] as StyleXStyles
+            }
           />
         </button>
         {/* Both arrows at the trailing corner, as a pair — and only while the
@@ -1280,7 +1393,9 @@ export function TouchDateField({
           {...stylex.props(
             styles.panel,
             styles.panelBeneath,
-            isWheelOpen && styles.panelBeneathHidden,
+            // Under a finger the calendar stays drawn beneath the opaque
+            // wheels; `inert` keeps it out of reach.
+            isWheelOpen && !isTouch && styles.panelBeneathHidden,
           )}>
           <MonthGrid
             key={`${minMonthIndex}:${maxMonthIndex}:${anchorMonthIndex}:${openCount}`}
@@ -1374,7 +1489,14 @@ export function TouchDateField({
             size="md"
             width="100%"
             label={t('@astryx.dateInput.doneChoosingMonth')}
-            onClick={() => setIsWheelOpen(false)}
+            onClick={event => {
+              // Done goes inert with the wheels, so keyboard focus on it moves
+              // to the title that toggles them before they close.
+              if (event.currentTarget.contains(document.activeElement)) {
+                monthYearButtonRef.current?.focus({preventScroll: true});
+              }
+              setIsWheelOpen(false);
+            }}
           />
         </div>
       </div>

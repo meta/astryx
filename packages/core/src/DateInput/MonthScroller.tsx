@@ -203,6 +203,13 @@ const styles = stylex.create({
     borderStyle: 'solid',
     borderColor: 'transparent',
     backgroundColor: 'transparent',
+  },
+  /**
+   * The mouse calendar's selection fades in. Under a finger a tapped day takes
+   * its style in the frame of the lift, as UIDatePicker's does
+   * (datePicker.calendar.selection.tapAnimates).
+   */
+  puckFade: {
     transitionProperty: 'background-color, color, border-color',
     transitionDuration: durationVars['--duration-fast'],
   },
@@ -787,6 +794,7 @@ export function MonthScroller({
               onDayFocus={handleDayFocus}
               hasTabStop
               paneStyle={styles.paneSnap}
+              hasSelectionFade
             />
           ))}
       </div>
@@ -821,6 +829,8 @@ export interface MonthPaneProps {
   paneStyle?: stylex.StyleXStyles;
   /** Called as the pane mounts (`true`) and unmounts (`false`), before paint. */
   onMountChange?: (monthIndex: number, isMounted: boolean) => void;
+  /** Whether a day's selection fades in, as it does with a mouse. */
+  hasSelectionFade?: boolean;
 }
 
 /**
@@ -846,6 +856,7 @@ export const MonthPane = memo(function MonthPane({
   hasTabStop,
   paneStyle,
   onMountChange,
+  hasSelectionFade = false,
 }: MonthPaneProps) {
   const locale = useLocale();
   const reportMount = useCallback(
@@ -858,6 +869,11 @@ export const MonthPane = memo(function MonthPane({
     },
     [onMountChange, monthIndex],
   );
+  // The last press's pointer decides the fade in either presentation: a mouse
+  // or pen pick fades, and a finger's tap selects at once. Before any press,
+  // the presentation's own default holds.
+  const [pointerFade, setPointerFade] = useState<boolean | null>(null);
+  const isSelectionFade = pointerFade ?? hasSelectionFade;
   const {calendar} = monthModel;
   const month = useMemo(
     () => monthModel.monthAt(monthIndex),
@@ -913,6 +929,7 @@ export const MonthPane = memo(function MonthPane({
               !day.isOutside &&
               today != null &&
               plainDateIsEqual(day.date, today);
+            const isTabStop = hasTabStop && day.iso === tabbableISO;
 
             return (
               <div
@@ -924,7 +941,7 @@ export const MonthPane = memo(function MonthPane({
                   type="button"
                   data-date={day.iso}
                   data-outside={day.isOutside ? '' : undefined}
-                  tabIndex={hasTabStop && day.iso === tabbableISO ? 0 : -1}
+                  tabIndex={isTabStop ? 0 : -1}
                   aria-label={formatCalendarDate(
                     calendar,
                     day.date,
@@ -933,12 +950,24 @@ export const MonthPane = memo(function MonthPane({
                   )}
                   aria-disabled={isDisabled || undefined}
                   aria-current={isToday ? 'date' : undefined}
+                  onPointerDown={event => {
+                    setPointerFade(
+                      event.pointerType === 'mouse' ||
+                        event.pointerType === 'pen',
+                    );
+                  }}
                   onClick={() => {
                     if (!isDisabled) {
                       onSelect(day.iso);
                     }
                   }}
-                  onFocus={() => onDayFocus(day.date)}
+                  onFocus={
+                    // The tab stop is already the day a recorded focus would
+                    // name, so its focus records nothing and costs no render.
+                    isTabStop && focusedDate == null
+                      ? undefined
+                      : () => onDayFocus(day.date)
+                  }
                   onKeyDown={event => onDayKeyDown(event, day.date)}
                   {...stylex.props(
                     styles.day,
@@ -952,6 +981,7 @@ export const MonthPane = memo(function MonthPane({
                   <span
                     {...stylex.props(
                       styles.puck,
+                      isSelectionFade && styles.puckFade,
                       !isDisabled && styles.puckHoverable,
                       isToday && styles.puckToday,
                       isSelected && styles.puckSelected,
