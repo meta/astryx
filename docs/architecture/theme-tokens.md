@@ -17,6 +17,7 @@ applies_to:
     packages/core/src/theme/localTokens.ts,
     packages/core/src/theme/domainTokens/,
     packages/core/src/theme/syntax/,
+    packages/core/src/theme/expandRadiusScale.ts,
     packages/cli/assets/theme.template.ts,
   ]
 verified_by:
@@ -27,6 +28,7 @@ verified_by:
     scripts/check-theme-template.test.mjs,
     scripts/generate-token-docs.mjs,
     packages/core/src/theme/syntax/tokens.test.ts,
+    packages/core/src/theme/expandRadiusScale.test.ts,
     packages/core/src/theme/__tests__/ThemeNestedSyntaxValues.a11y.chromium.spec.ts,
   ]
 deciding_specs: [spec:AST-006/DEC-1, spec:AST-006/DEC-5]
@@ -244,10 +246,13 @@ then have contradictory winners.
   `--radius-full`, the theme's radius multiplier does not scale it. At its
   Core default, an 8 × 8 px key stays a rounded square at every multiplier.
   A theme may override the value through `tokens`.
+- INV15 gap: Core's radius defaults have no `--radius-data-key`; a theme cannot
+  set it through `tokens`, and chart keys draw a fixed 2px corner.
 
 This record does not own:
 
-- the `defineTheme` input shape, generated scales, or precedence;
+- the `defineTheme` input shape, generated scales other than which radius
+  tokens the multiplier leaves fixed (INV15), or precedence;
 - local-token names, meanings, enrollment, ownership, lineage, and emission;
 - mounting, nesting, color-mode selection, or runtime theme observation;
 - turning a normalized theme into scoped CSS and build files;
