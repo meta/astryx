@@ -133,7 +133,7 @@ export const docs = {
               'None',
               'Off. Add them when readers need exact numbers without interacting, such as in a static report',
               'None',
-              'End away from the baseline',
+              'End away from the baseline, with `--radius-inner`',
             ],
             [
               'Stacked bar',
