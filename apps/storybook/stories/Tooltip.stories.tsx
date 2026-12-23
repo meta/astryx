@@ -464,8 +464,8 @@ export const MaxWidth: Story = {
 /**
  * Rich content on the inverted surface: a plain string, the docs' `Text`
  * example, default and secondary `Text`, an icon with text, bare text mixed
- * with an element, inline code and accent text all take the tooltip's one
- * text color, in light and dark.
+ * with an element, inline code and accent text take the tooltip's one text
+ * color, in light and dark.
  */
 export const RichContent: Story = {
   render: () => (
@@ -493,6 +493,8 @@ export const RichContent: Story = {
           content={
             <HStack gap={1}>
               <Icon icon="calendar" size="sm" />
+              <Icon icon="calendar" size="sm" color="secondary" />
+              <Icon icon="calendar" size="sm" color="accent" />
               <Text type="body">With icon</Text>
             </HStack>
           }

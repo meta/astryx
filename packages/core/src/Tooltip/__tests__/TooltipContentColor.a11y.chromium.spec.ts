@@ -5,11 +5,10 @@
  * @file TooltipContentColor.a11y.chromium.spec.ts
  * @input The built `Core/Tooltip` RichContent story in every shipped theme
  *   and with no theme, light and dark: a plain string, `Text` (body, default,
- *   secondary, accent), an icon, mixed content, inline `Code` and a `Kbd`,
- *   each in an open tooltip
+ *   secondary, accent), icons (default, secondary, accent), mixed content,
+ *   inline `Code` and a `Kbd`, each in an open tooltip
  * @output Chromium proof that every text part and icon in a tooltip has the
- *   tooltip's own text color. Butter, Gothic and Y2K give default inline code
- *   its own text color, so their code text is left out (a recorded limit)
+ *   tooltip's own text color
  * @position Only a real engine resolves the theme tokens, so the check runs
  *   in a browser.
  *
@@ -48,9 +47,6 @@ const THEMES = [
   'y2k',
 ];
 const MODES = ['light', 'dark'];
-// Themes whose inline code keeps its own text color in a tooltip
-// (`component:Tooltip`, Tooltip text).
-const OWN_CODE_COLOR = new Set(['butter', 'gothic', 'y2k']);
 
 async function openRichContent(page: Page, theme: string, mode: string) {
   await page.goto(
@@ -61,11 +57,8 @@ async function openRichContent(page: Page, theme: string, mode: string) {
 }
 
 /** Each text part or icon whose color is not its tooltip's text color. */
-async function partsOffTooltipColor(
-  page: Page,
-  skipCode: boolean,
-): Promise<string[]> {
-  return page.evaluate(skip => {
+async function partsOffTooltipColor(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
     const out: string[] = [];
     for (const tooltip of document.querySelectorAll('[role="tooltip"]')) {
       const own = getComputedStyle(tooltip).color;
@@ -73,7 +66,7 @@ async function partsOffTooltipColor(
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {
         const text = node.textContent?.trim();
         const element = node.parentElement;
-        if (!text || element == null || (skip && element.closest('code'))) {
+        if (!text || element == null) {
           continue;
         }
         const color = getComputedStyle(element).color;
@@ -89,7 +82,7 @@ async function partsOffTooltipColor(
       }
     }
     return out;
-  }, skipCode);
+  });
 }
 
 for (const theme of THEMES) {
@@ -100,9 +93,7 @@ for (const theme of THEMES) {
     for (const mode of MODES) {
       await openRichContent(page, theme, mode);
       mismatches.push(
-        ...(await partsOffTooltipColor(page, OWN_CODE_COLOR.has(theme))).map(
-          part => `${mode}: ${part}`,
-        ),
+        ...(await partsOffTooltipColor(page)).map(part => `${mode}: ${part}`),
       );
     }
     expect(mismatches).toEqual([]);
