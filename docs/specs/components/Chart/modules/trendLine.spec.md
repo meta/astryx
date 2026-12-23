@@ -185,7 +185,13 @@ Rejected: a gap at each missing row, as on `line()`, because values on two dista
 
 ## Open questions
 
-None.
+- **OQ1 — Does a trend line's label take the reference line's label style?**
+  (`human-design`) FR5 draws a badge in the line color. `module:Chart/referenceLine`
+  FR14 draws its label as 12px secondary text with no badge, and the
+  visualization guides style every annotation label that way.
+  - (a) The trend line's label draws as `module:Chart/referenceLine` FR14
+    says, at the anchor FR5 sets.
+  - (b) The trend line keeps its badge in the line color.
 
 ## Content boundary
 

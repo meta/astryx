@@ -15,7 +15,12 @@ verified_by:
     packages/charts/src/ChartTooltip.test.tsx,
     apps/storybook/stories/charts/Tooltip.stories.tsx,
   ]
-modules: [module:ChartTooltip/pointMode, module:ChartTooltip/groupedPlacement]
+modules:
+  [
+    module:ChartTooltip/pointMode,
+    module:ChartTooltip/groupedPlacement,
+    module:ChartTooltip/cardStyle,
+  ]
 families: []
 design_specs: []
 architecture:
