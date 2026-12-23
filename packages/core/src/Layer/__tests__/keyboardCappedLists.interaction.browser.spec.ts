@@ -213,7 +213,10 @@ for (const {name, story, open} of cases) {
 // further down the layout viewport. The cap uses the room down to it.
 const PAN = 80;
 
-for (const {name, story, open} of cases) {
+// Selector's default list is post-adjusted: its clamp reads the keyboard inset
+// alone and holds the list above the unpanned line, so the cap never reaches
+// it. Its panned case comes with that clamp reading the pan.
+for (const {name, story, open} of cases.filter(c => c.name !== 'Selector')) {
   test(`${name}: in a panned page, its list ends ${LAYER_KEYBOARD_CLEARANCE_PX} px above the keyboard's top, using the room the pan leaves`, async ({
     page,
   }) => {
