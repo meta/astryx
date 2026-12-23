@@ -1,0 +1,80 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+// The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
+
+/** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
+export default {
+  type: "component",
+  name: "DropdownMenuRadioGroup",
+  displayName: "Dropdown Menu Radio Group",
+  import: "@astryxdesign/react-native",
+  group: "DropdownMenu",
+  category: "Action",
+  usage: {
+    description: "A named single-select group of DropdownMenuRadioItem rows.\n\nOn React Native (iOS and Android): it matches the web component, with the platform differences below.\n\nDifferences from the web component:\n- value cannot be undefined (the portable contract keeps string): pass \"\" (or a value no row has) for nothing selected yet.",
+    bestPractices: [
+      {
+        guidance: true,
+        description: "Provide a concise label even when visible text already names the group; label remains required.",
+      },
+      {
+        guidance: false,
+        description: "Add your own focus handling; DropdownMenu owns opening, closing and focus.",
+      },
+    ],
+  },
+  props: [
+    {
+      name: "value",
+      type: "string",
+      description: "value.",
+      required: true,
+    },
+    {
+      name: "onChange",
+      type: "(value: string) => void",
+      description: "onChange.",
+      required: true,
+    },
+    {
+      name: "label",
+      type: "string",
+      description: "Accessible name for the group, applied as the accessibility label so screen readers announce the radios as a named set, e.g. \"Sort by\". Required: it names the group for screen readers.",
+      required: true,
+    },
+    {
+      name: "hasCloseOnSelect",
+      type: "boolean",
+      description: "hasCloseOnSelect.",
+      default: "true",
+    },
+    {
+      name: "children",
+      type: "React.ReactNode",
+      description: "children.",
+      required: true,
+    },
+  ],
+  examples: [
+    {
+      label: "Single choice",
+      code: `
+import {DropdownMenuRadioGroup, DropdownMenuRadioItem} from '@astryxdesign/react-native';
+
+// MenuPreview is the doc site’s static drawing of an open menu; in an app these rows are a DropdownMenu’s children.
+<MenuPreview
+  title="Sort"
+>
+  <DropdownMenuRadioGroup
+    label="Sort by"
+    value="newest"
+    onChange={setValue}
+  >
+    <DropdownMenuRadioItem value="newest" label="Newest" />
+    <DropdownMenuRadioItem value="oldest" label="Oldest" />
+  </DropdownMenuRadioGroup>
+</MenuPreview>
+`,
+    },
+  ],
+};

@@ -2778,7 +2778,7 @@ describe('DateInput onEntryErrorChange', () => {
       expect(alert).toHaveTextContent('Pick a date in 2026');
     });
 
-    it('announces the field message through the field alert when no app error wins', () => {
+    it('shows the field message as the status of the group, when no app error wins', () => {
       const {container} = render(
         <InputGroup label="Availability">
           <InputGroupText>Starts</InputGroupText>
@@ -2795,9 +2795,10 @@ describe('DateInput onEntryErrorChange', () => {
       fireEvent.change(screen.getByRole('combobox'), {
         target: {value: '01/05/2027'},
       });
-      expect(within(container).getByRole('alert')).toHaveTextContent(
+      expect(container.querySelector('.astryx-field-status')).toHaveTextContent(
         OUT_OF_RANGE_MESSAGE,
       );
+      expect(within(container).getByRole('alert')).toHaveTextContent('');
     });
   });
 
@@ -3163,22 +3164,6 @@ describe('DateInput rejected entries', () => {
       expect(statusText(container)).toBe(INVALID);
       expect(input).toHaveAttribute('aria-invalid', 'true');
     }
-  });
-
-  it('announces kept unreadable text through the field alert inside an InputGroup', () => {
-    const {container} = render(
-      <InputGroup label="Availability">
-        <InputGroupText>Starts</InputGroupText>
-        <DateInput label="Date" isLabelHidden onChange={() => {}} />
-      </InputGroup>,
-    );
-    const input = screen.getByRole('combobox');
-    const alert = within(container).getByRole('alert');
-    fireEvent.change(input, {target: {value: 'tomorrowish'}});
-    expect(alert).toHaveTextContent('');
-    fireEvent.blur(input);
-    expect(alert).toHaveTextContent(INVALID);
-    expect(input).toHaveAttribute('aria-invalid', 'true');
   });
 
   describe('in a form', () => {

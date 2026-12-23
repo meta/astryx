@@ -25,6 +25,12 @@ import {tableHeaderControlStyles} from '../../tableHeaderControl.stylex';
 import {resolveContextActions} from '../../tableContextMenu';
 import {useClickableContainerProxy} from '../../../hooks/useClickableContainer';
 import {
+  pickDataAttributes,
+  themeDataAttributeName,
+} from '../../../utils/themeProps';
+import {PRESSABLE_ATTRIBUTE} from '../../../utils/pressFeedback';
+import {dataAttrNamespace} from '../../../naming';
+import {
   cutTextDirection,
   truncatedTextStyles,
 } from '../../../utils/textDirection';
@@ -33,6 +39,7 @@ import type {
   HeaderCellRenderProps,
   TableColumn,
   TableContextAction,
+  TableSortButtonDataAttributes,
 } from '../../types';
 import {
   registerEnglishFallback,
@@ -200,6 +207,37 @@ const sortStyles = stylex.create({
 // Helpers
 // =============================================================================
 
+// Button spreads a caller's props after its theme attributes and its press
+// attributes. The Sort button drops those names, and every name in Astryx's
+// own namespace, from a caller's object.
+const SORT_BUTTON_OWN_ATTRIBUTES = new Set<string>([
+  ...['variant', 'size', 'elevation'].map(themeDataAttributeName),
+  PRESSABLE_ATTRIBUTE,
+]);
+
+// HTML attribute names ignore case, so `data-Variant` sets `data-variant`.
+function isOwnSortButtonAttribute(key: string): boolean {
+  const name = key.toLowerCase();
+  return (
+    SORT_BUTTON_OWN_ATTRIBUTES.has(name) ||
+    name.slice('data-'.length).split('-', 1)[0] === dataAttrNamespace
+  );
+}
+
+function resolveSortButtonDataAttributes<T extends Record<string, unknown>>(
+  column: TableColumn<T>,
+): TableSortButtonDataAttributes | undefined {
+  const {sortable} = column;
+  if (typeof sortable !== 'object' || sortable.buttonDataAttributes == null) {
+    return undefined;
+  }
+  return Object.fromEntries(
+    Object.entries(pickDataAttributes(sortable.buttonDataAttributes)).filter(
+      ([key]) => !isOwnSortButtonAttribute(key),
+    ),
+  );
+}
+
 function resolveSortKey<T extends Record<string, unknown>>(
   column: TableColumn<T>,
 ): string | null {
@@ -268,7 +306,6 @@ function applySortPress<TSortKey extends string>(
     if (idx >= 0) {
       const nextDir = getNextDirection(cfg.sort[idx].direction, allowUnsorted);
       if (nextDir == null) {
-        // Remove from array
         const newSort = [...cfg.sort];
         newSort.splice(idx, 1);
         cfg.onSortChange(newSort);
@@ -278,7 +315,6 @@ function applySortPress<TSortKey extends string>(
         cfg.onSortChange(newSort);
       }
     } else {
-      // Append new entry
       cfg.onSortChange([...cfg.sort, {sortKey, direction: 'ascending'}]);
     }
   } else {
@@ -368,6 +404,7 @@ function SortHeaderButton<T extends Record<string, unknown>>({
       <SortLabel id={labelId}>{children}</SortLabel>
       {/* The column label names the button, so its own label is empty. */}
       <IconButton
+        {...resolveSortButtonDataAttributes(column)}
         label=""
         aria-labelledby={labelId}
         aria-describedby={rank != null ? `${actionId} ${priorityId}` : actionId}

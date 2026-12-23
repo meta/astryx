@@ -24,6 +24,7 @@ architecture:
     architecture:public-component-api,
     architecture:component-theming-surface,
     architecture:internationalization,
+    architecture:public-component-api/INV7,
   ]
 contributing: []
 system_specs: [spec:AST-002/DEC-1, spec:AST-017/FR5, spec:AST-027/FR2]

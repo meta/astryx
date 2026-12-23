@@ -121,7 +121,7 @@ describe('the single contract-leg dispatch', () => {
     );
   });
 
-  it('runs the leg as the release-check does, on a free runner of the same size', () => {
+  it('runs the leg as the release-check does, on a standard runner of the same size', () => {
     const run = step('Run accessibility spec-test contracts');
     // ubuntu-latest has the four vCPUs and 16 GB of the release pool's
     // 4-core-ubuntu (ci-free-runners.test.mjs).

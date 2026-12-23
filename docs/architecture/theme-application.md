@@ -11,6 +11,7 @@ approved_at: 2026-08-30
 owners: [cixzhang, imdreamrunner]
 applies_to:
   [
+    packages/core/src/Popover/Popover.tsx,
     packages/core/src/theme/Theme.tsx,
     packages/core/src/theme/MediaTheme.tsx,
     packages/core/src/theme/useTheme.ts,
@@ -155,7 +156,31 @@ standard width map.
   never `system` and never the raw value.
 - **INV8 — Media surfaces do not replace the theme.** `MediaTheme` changes local
   surface tokens and optional surface-specific component rules. It keeps the
-  active theme and does not remount children when switched off.
+  active theme and does not remount children when switched off. Inside a dark
+  or light media surface, the content roles take that side's content colour,
+  `--color-on-dark` or `--color-on-light`: primary, secondary and accent text
+  and icons, and the neutral and muted fills, which stay translucent so the
+  surface shows through. This also holds where a theme sets one of those roles
+  for the page: on its root, or in a component's rule for a part drawn on the
+  surface, with no fill or a translucent one, such as a track. A part that
+  paints its own opaque fill inside the surface keeps the content roles its
+  theme sets for that fill, so a Butter blue Card keeps its dark ink; a role the
+  theme leaves unset there takes the side's content colour, as primary text
+  does today. A value the
+  theme sets for the media surface itself wins, and a component rule's other
+  properties apply inside the surface as outside it. Tooltip content follows
+  `component:Tooltip` (DEC-1).
+
+  INV8 gap: a media surface sets only primary text, primary icons and the accent
+  fill from its side, so secondary and accent text and icons keep the page's
+  values. On a brand-blue header (`rgb(24, 119, 242)`) in a dark surface, a
+  secondary label reads at 1.58:1 in Neutral and 1.85:1 in Butter, and a link at
+  3.75:1 and 3.59:1. A theme whose accent text or icon is one value, not a light
+  and dark pair, keeps that value on both sides.
+  INV8 gap: a theme's component rule that sets a content role keeps its page
+  value inside a surface. Neutral sets the SegmentedControl item's secondary
+  text, so an unselected segment on that header reads at 2.14:1.
+
 - **INV9 — Application does not change compiled rules.** The provider may mount,
   share, and remove compiler output. It must not create different theme-to-CSS
   behavior from the build path.
@@ -204,6 +229,33 @@ which component parts are public theme targets.
 - `spec:AST-108/DEC-1` lets a theme's `reducedMotion: 'always'` reach nested
   providers (INV1).
 
+### DEC-1 — Content on a media surface takes the surface's content colour
+
+**Reference:** `architecture:theme-application/DEC-1`
+**Decider:** `<owner>`, `<date>`
+
+A media surface sits on a backdrop the theme does not draw: a photo, a video, or
+an app's coloured header. Secondary text, links and tracks that keep the page's
+values can vanish there. For content drawn on the surface itself, the side's
+content colour is the one colour the theme sets to read on that side, so every
+content role there takes it, and the neutral and muted fills are drawn from it
+while staying translucent. A part that paints its own opaque fill is not drawn
+on the surface: the ink its theme sets for that fill is what reads on it, so it
+keeps that ink. A theme keeps control through the values it sets for the media
+surface (INV8). On a surface, secondary text no longer dims against primary
+text, so a component that tells states apart by that dimming carries the
+difference with another cue, such as a selected segment's fill, and placeholder
+text that takes the secondary colour matches the typed value. Inside a part with
+its own opaque fill, the roles its theme sets for that fill stay, and a role it
+leaves unset takes the surface's content colour, as primary text already does.
+
+Rejected: public on-surface roles (a secondary, accent and track colour for
+each side), because they are new public tokens that INV10's naming grammar in
+`architecture:theme-tokens` has no form for, and a theme that leaves one unset
+keeps today's failure. Rejected: an on-tint prop on each component, because each
+new component repeats the gap and a theme's single accent value stays wrong on
+one side.
+
 ## Verification
 
 | Invariant        | Evidence                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Failure signal                                                                                                                                                                                                                                                                     |
@@ -213,6 +265,7 @@ which component parts are public theme targets.
 | INV6             | `useTheme.test.tsx` "useTheme root-attribute observer lifecycle" and "system follows the page root": a consumer under a forced Theme creates no observer; no-provider consumers share the root's mode and name observers; `system` consumers under no forced Theme share one root-scheme observer, re-read on a head stylesheet change, a linked stylesheet's load and a link's attribute change; each observer disconnects after its last consumer; `Theme.test.tsx` "names the scheme the root provider draws in on `<html>` when its mode or the page decides it, and removes it on unmount", and "names the page scheme again when the reader changes their preference, on a root that follows it through a media query" for the re-read on a change of the reader's preference | A consumer under a forced Theme observes the DOM, a `system` consumer under no forced Theme misses a root scheme change, or an observer outlives its last consumer                                                                                                                 |
 | INV7             | `useTheme.test.tsx` "modes outside light\|dark\|system": `"banana"` under a light and a dark platform preference, `"DARK"` and `""` under a light preference only; `useTheme.test.tsx` "system follows the page root": a root that names only dark, a root that names none (light), a forced Theme above that ignores it, the shared observer created once and disconnected after the last consumer; `ThemeColorScheme.a11y.chromium.spec.ts`: `useTheme().mode` under a host's dark root; `Theme.test.tsx` "removes data-theme from `<html>` for root provider in system mode".                                                                                                                                                                                                    | System mode resolves differently from the wrapper's CSS, `useTheme().mode` returns anything but `'light'` or `'dark'` (such as the raw unknown value), a root provider in `system` or an unknown mode writes a forced mode to `<html>`, or the observer outlives its last consumer |
 | INV8             | `MediaTheme.dom.test.tsx`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Surface mode replaces the theme, loses parent component rules, or remounts children                                                                                                                                                                                                |
+| INV8 content     | A dark and a light surface over a saturated and a pale backdrop in each first-party theme: secondary and accent text and icons, and a neutral fill, against the composited surface, plus a theme's own media value, a component rule on a part with no fill, and a Butter blue Card in a dark surface (13.23:1)                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | A content role drawn on the surface keeps the page's value, a theme's media value does not win, a neutral or muted fill is opaque, or a part's own opaque fill loses its theme's ink                                                                                               |
 | INV9             | Runtime/build compiler comparison                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Provider-mounted CSS differs from built CSS for the same theme                                                                                                                                                                                                                     |
 | INV10            | `AppShell.test.tsx`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | A named point ignores the nearest theme or treats equality as mobile                                                                                                                                                                                                               |
 | INV11            | SSR and hydration icon fixtures                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | A server-rendered icon differs from the hydrated icon for the same theme                                                                                                                                                                                                           |

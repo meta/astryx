@@ -29,8 +29,15 @@ export const doc = {
       name: 'exportName',
       type: 'string | undefined',
       description:
-        'The export the set exposes the icon as, such as `Bin`; the set exports it as `<Name>Icon`. Omitted with `options.all`.',
-      required: false,
+        'The export the set exposes the icon as, such as `Bin`; the set exports it as `<Name>Icon`. Pass `undefined` with `options.all`.',
+      required: true,
+    },
+    {
+      name: 'options',
+      type: 'IconAddOptions',
+      description:
+        'Where the icon comes from and how it is added: the `options.*` fields below.',
+      required: true,
     },
     {
       name: 'options.from',
@@ -139,7 +146,7 @@ export const doc = {
     },
     {
       code: 'ERR_PATH_TRAVERSAL',
-      when: '`from`, or the declared `experimental.iconSets` root, escapes the package',
+      when: '`from`, or the declared `experimental.iconSets` root, escapes the package or its location cannot be checked',
     },
     {
       code: 'ERR_WRITE_FAILED',

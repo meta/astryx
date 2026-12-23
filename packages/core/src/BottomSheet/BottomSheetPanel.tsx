@@ -404,7 +404,7 @@ const styles = stylex.create({
     '--_sheet-scrim-duration': 'initial',
     '--_sheet-scrim-easing': 'initial',
   },
-  // A sheet present on page load opens where it rests (spec:AST-013 FR13):
+  // A sheet present on page load opens where it rests:
   // the collapse reduced motion uses, so the transition still ends.
   sheetSettled: {
     transitionDuration: '0.01s',
@@ -762,7 +762,6 @@ function waitForTransition(
   };
 }
 
-// Whether a CSS transition of `propertyName` still runs on `element`.
 function hasRunningTransition(
   element: HTMLElement,
   propertyName: string,
