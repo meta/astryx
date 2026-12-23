@@ -162,9 +162,8 @@ Consumer props, content modes, and presentation policy remain documented in
   once, at the same point, when it does (INV4). After a failed load, whichever
   intent or open request started it, each right-click or long press on every
   ContextMenu of the page is the browser's own and asks for the code again,
-  and the press after a load that succeeds opens the menu (INV6). A browser's
-  own `import()` keeps a module that failed to load, so the menu comes back
-  only where the app's module loader fetches it again. The touch sheet's code
+  and the press after a load that succeeds opens the menu (INV6). Whether a
+  later ask fetches the chunk again is the browser's (INV6). The touch sheet's code
   (its frame and its data-driven action list) loads after mount, and only
   while the menu resolves to the sheet presentation, so a pointer menu
   carries none of it.
