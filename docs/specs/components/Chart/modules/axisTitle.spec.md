@@ -121,7 +121,7 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 ### Transformation and precedence order
 
-- **ORD1 — Inset.** Resolve each edge's base inset from the default and the caller's `margin` → take a category axis's label room in its place (`module:ChartAxis/labelFit` FR9) → add the title allowance on each edge with a selected title → derive the plot size and the reported `margin` from the totals.
+- **ORD1 — Inset.** Resolve each edge's base inset from the default and the caller's `margin` → take a category axis's label room in its place (`module:ChartAxis/labelFit` FR9) → add the right edge's end-label gutter outside it (`module:Chart/referenceLine` FR15) → add the title allowance on each edge with a selected title → derive the plot size and the reported `margin` from the totals.
 - **ORD2 — Description.** The subtitle, when present → the bottom title's entry → the left title's entry.
 
 ### Performance and resources

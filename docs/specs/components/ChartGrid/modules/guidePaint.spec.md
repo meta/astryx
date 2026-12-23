@@ -34,15 +34,15 @@ references: [module:ChartAxis/labelFit, architecture:theme-tokens]
 
 ## Contract at a glance
 
-| Area                    | Contract                                                                                                                                                                                                                                                                                                                        |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Public contract         | None. No prop or field changes.                                                                                                                                                                                                                                                                                                 |
-| Behavior                | Grid lines paint a `--border-width` stroke in `--color-border` with its alpha. The axis line and the zero line it draws paint a `--border-width` stroke in `--color-border-emphasized`. Tick marks keep their 1px `--color-text-primary` stroke (OQ1). Tick labels paint `--color-text-secondary` in the supporting text style. |
-| End-user impact         | The data is the strongest ink on the chart. Grid lines recede behind the marks, and the axis stays a little stronger than the grid, so the baseline still reads as the baseline.                                                                                                                                                |
-| Builder impact          | None. A theme that sets `--color-border` or `--color-border-emphasized` changes the guides.                                                                                                                                                                                                                                     |
-| Compatibility/readiness | A changed default on the canary charts package: the grid is lighter and the axis line changes from the primary text color to the emphasized border color. Tick marks and tick labels do not change.                                                                                                                             |
-| Review checks           | Reject a grid line in `--color-border-emphasized` or an opaque copy of `--color-border`; an axis line or zero line in a text color; a raw color; a width other than `--border-width`.                                                                                                                                           |
-| Governing rules         | `component:ChartGrid` and `component:ChartAxis` (which lines draw and where); `module:ChartAxis/labelFit` (tick label fit).                                                                                                                                                                                                     |
+| Area                    | Contract                                                                                                                                                                                                                                                                                                                                                            |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Public contract         | None. No prop or field changes.                                                                                                                                                                                                                                                                                                                                     |
+| Behavior                | Grid lines paint a `--border-width` stroke in `--color-border` with its alpha. The axis line and the zero line it draws paint a `--border-width` stroke in `--color-border-emphasized`. Tick marks keep their 1px `--color-text-primary` stroke (OQ1). Tick labels paint `--color-text-secondary` in the supporting text style.                                     |
+| End-user impact         | The data is the strongest ink on the chart. Grid lines recede behind the marks, and the axis stays a little stronger than the grid, so the baseline still reads as the baseline.                                                                                                                                                                                    |
+| Builder impact          | None. A theme that sets `--color-border` or `--color-border-emphasized` changes the guides.                                                                                                                                                                                                                                                                         |
+| Compatibility/readiness | A changed default on the canary charts package: the grid is lighter and the axis line changes from the primary text color to the emphasized border color. Tick marks and tick labels do not change. FR1 gap: grid lines paint a fixed 1px `--color-border-emphasized` stroke. FR2 gap: the axis line and zero line paint a fixed 1px `--color-text-primary` stroke. |
+| Review checks           | Reject a grid line in `--color-border-emphasized` or an opaque copy of `--color-border`; an axis line or zero line in a text color; a raw color; a width other than `--border-width`.                                                                                                                                                                               |
+| Governing rules         | `component:ChartGrid` and `component:ChartAxis` (which lines draw and where); `module:ChartAxis/labelFit` (tick label fit).                                                                                                                                                                                                                                         |
 
 This table is a review projection; the body below is authoritative.
 
@@ -99,8 +99,7 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 ### Performance and resources
 
-- **PR1 — Static paint.** FR1–FR3 are static StyleX classes. They add no
-  element, listener or measurement.
+- **PR1 — Static paint.** FR1–FR3 add no element, listener or measurement.
 
 ## Accessibility contract
 
@@ -142,9 +141,7 @@ Consumer migration instructions belong in consumer docs and release notes.
 Grid lines use the translucent border token, so they recede behind the
 marks. The axis line and the zero line use the emphasized border token, so
 they stay distinct from the grid without being the strongest line on the
-chart. These are the grid and axis tokens of the visualization guides. This
-supersedes the 2026-11-18 choice to keep the grid in
-`--color-border-emphasized` and the axis line in `--color-text-primary`.
+chart. These are the grid and axis tokens of the visualization guides.
 
 Rejected: an axis line in `--color-text-primary`, because the baseline becomes the strongest ink on the chart.
 
