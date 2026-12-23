@@ -209,7 +209,7 @@ function seqFor(token: object): number {
  *
  * Modality is not an ordering key. Nesting covers the case modality was meant
  * to catch — a layer opened from inside another is deeper, modal or not.
- * Passive Escape fallbacks are considered separately by `topPresentEntry`.
+ * `topPresentEntry` ranks passive Escape fallbacks after every other entry.
  *
  * Note this is a PARTIAL order: containment relates only nested pairs. Callers
  * must resolve the top with a pairwise max scan, never `Array.sort`, whose
