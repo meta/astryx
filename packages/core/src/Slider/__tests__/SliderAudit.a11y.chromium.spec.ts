@@ -110,6 +110,19 @@ async function pageSensors(page: Page) {
 }
 
 async function checkAxe(page: Page, check: Check) {
+  // A value tooltip that is still fading in has half-blended colors, which
+  // axe reads as low contrast. Let finite animations end first.
+  await page.evaluate(async () => {
+    await Promise.allSettled(
+      document
+        .getAnimations()
+        .filter(
+          animation =>
+            animation.effect?.getComputedTiming().endTime !== Infinity,
+        )
+        .map(async animation => animation.finished),
+    );
+  });
   const results = await new AxeBuilder({page})
     .include('body')
     .exclude('#storybook-docs')
