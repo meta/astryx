@@ -159,6 +159,13 @@ export const docs = {
         default: 'transparent',
         private: true,
       },
+      {
+        name: '--_label-field-trim-end',
+        description:
+          'Whether a one-line labelField gives back the lower half of its extra height: `1` when the card has no content under the field, so the card is as tall as one with a label. Set on the label field part by the card.',
+        default: '0',
+        private: true,
+      },
     ],
   },
   examples: [
