@@ -284,7 +284,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: "Put the cue in the plot, where people compare the marks. A tooltip or a table can repeat it, but can't be the only place it appears. Astryx Charts doesn't draw segment names, group labels under the bars, or direction marks yet. For those chart types in Astryx Charts, show a visible table of the values next to the chart.",
+          text: "Put the cue in the plot, where people compare the marks. A tooltip or a table can repeat it, but can't be the only place it appears. Astryx Charts doesn't draw segment names, group labels under the bars, or direction marks yet. In Astryx Charts, name the groups in the subtitle, and for segment names and direction marks show a visible table of the values next to the chart.",
         },
       ],
     },
@@ -310,7 +310,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: "The rule is the same at every width, including a phone. Switch to horizontal bars only when the category labels still don't fit after the usual fitting steps: wrap, shorten, rotate, and thin last. Time stays on the horizontal axis at every width, with fewer date labels when they crowd. Never switch at a fixed container width: measure the labels at the chart's width, not the width of the screen or container.",
+          text: "The rule is the same at every width, including a phone. Switch to horizontal bars only when the category labels can't fit comfortably below the bars at the chart's width, never because the screen is narrow. Time stays on the horizontal axis at every width, with fewer date labels when they crowd. Never switch at a fixed container width: measure the labels at the chart's width, not the width of the screen or container.",
         },
         {
           type: 'prose',
