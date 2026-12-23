@@ -20,6 +20,7 @@ import {useHighlightedOptionHover} from '../hooks/useHighlightedOptionScroll';
 import type {MultiSelectorOptionData} from './types';
 import {useTypeahead} from '../hooks/useTypeahead';
 import {enabledEdgeIndex} from '../utils/enabledEdgeIndex';
+import {takeMenuActivationKey} from '../DropdownMenu/menuItemRoles';
 
 interface UseMultiComboboxOptions {
   selectableItems: MultiSelectorOptionData[];
@@ -362,7 +363,11 @@ export function useMultiComboboxInternal({
           if (e.key === ' ' && hasSearch) {
             break;
           }
-          e.preventDefault();
+          // A held key auto-repeats: only its first press opens, toggles,
+          // or fires the action cell.
+          if (!takeMenuActivationKey(e)) {
+            break;
+          }
           if (isOpen && !isListShown) {
             // The held open stays, and nothing unseen is toggled.
             break;
@@ -438,7 +443,9 @@ export function useMultiComboboxInternal({
           // the popup is open (arrow navigation owns interaction).
           if (!hasSearch && !isOpen && onClear != null && hasValue) {
             e.preventDefault();
-            onClear();
+            if (!e.repeat) {
+              onClear();
+            }
           }
           break;
       }

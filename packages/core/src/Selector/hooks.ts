@@ -24,6 +24,7 @@ import {isImeKeyEvent} from '../utils/ime';
 import type {RefObject} from 'react';
 import type {SelectorOptionData} from './types';
 import {isShortcutChord} from '../utils/typeaheadMatch';
+import {takeMenuActivationKey} from '../DropdownMenu/menuItemRoles';
 
 // The selected row renders one optical pixel below the closed trigger label at
 // the same mathematical center, so compensate before viewport clamping.
@@ -494,7 +495,10 @@ export function useComboboxInternal<
         // caller's useTypeahead claims it before this handler ever runs.
         // falls through
         case 'Enter':
-          e.preventDefault();
+          // A held key auto-repeats: only its first press opens or picks.
+          if (!takeMenuActivationKey(e)) {
+            break;
+          }
           if (isOpen && !isListShown) {
             // The held open stays, and nothing unseen is picked.
             break;
@@ -565,7 +569,9 @@ export function useComboboxInternal<
           // only handle the closed non-search case with a clearable value.
           if (!hasSearch && !isOpen && onClear != null && value != null) {
             e.preventDefault();
-            onClear();
+            if (!e.repeat) {
+              onClear();
+            }
           }
           break;
 
@@ -675,8 +681,7 @@ export function useComboboxInternal<
           // Only a pick stops the field's own Enter (a send, a newline).
           const item =
             highlightedIndex >= 0 ? selectableItems[highlightedIndex] : null;
-          if (item != null && !item.disabled) {
-            e.preventDefault();
+          if (item != null && !item.disabled && takeMenuActivationKey(e)) {
             selectItem(item);
           }
           break;
