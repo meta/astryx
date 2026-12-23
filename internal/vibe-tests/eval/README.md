@@ -175,11 +175,17 @@ agent run in `records/`, each run's transcript, final `App.tsx` and screenshots
 in `runs/`, and `summary.json`, `report.md` and `report.html`. Set
 `VIBE_EVAL_AGENT_BIN` to use another `claude` binary.
 
+Each workspace has its own copy of the installed packages, 20,000 files or more.
+The runner removes that copy after the grade, and also when the agent fails or
+you stop the run. The installed arms stay in `bases/`, because `--regrade`
+copies their packages, so delete a run directory that you no longer need. macOS
+empties the system temp folder when it starts: use `--out` to keep a run.
+
 ## Self-test
 
 `--self-test` grades every reference (each must pass) and the empty starter
 (each must fail), in every arm. Run it after you change a task, a probe, an arm
-or the grader. It calls no model.
+or the grader. It calls no model, and it removes every package that it installed when it ends.
 
 ```bash
 node internal/vibe-tests/eval/run.mjs --self-test
