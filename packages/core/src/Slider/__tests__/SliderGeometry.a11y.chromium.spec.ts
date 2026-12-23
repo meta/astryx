@@ -352,13 +352,18 @@ async function measureTooltipAnchor(page: Page) {
   });
 }
 
+async function focusThumbAndWaitForTooltip(page: Page) {
+  await page.getByRole('slider').focus();
+  // The first focus loads the layer that gives the anchor its CSS name.
+  await expect(page.getByRole('tooltip')).toBeVisible();
+}
+
 for (const region of REGIONS) {
   test(`the value tooltip anchors where layout places the value: ${region.name}`, async ({
     page,
   }) => {
     await mount(page, 'core-slider--default', region.page, region.region);
-    const thumb = page.getByRole('slider');
-    await thumb.focus();
+    await focusThumbAndWaitForTooltip(page);
     let m = await measureTooltipAnchor(page);
     // At 50, away from the viewport's edges, the open tooltip is centred on
     // the thumb.
@@ -389,8 +394,7 @@ test('the value tooltip of a vertical slider anchors where layout places the val
   page,
 }) => {
   await mount(page, 'core-slider--vertical-orientation', 'ltr', 'ltr');
-  const thumb = page.getByRole('slider');
-  await thumb.focus();
+  await focusThumbAndWaitForTooltip(page);
   for (const key of ['Home', 'End']) {
     await page.keyboard.press(key);
     await page.evaluate(
