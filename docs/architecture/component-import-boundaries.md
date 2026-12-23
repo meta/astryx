@@ -359,7 +359,7 @@ one pending load per module, caches a success, and resets after a failure.
   Named entry: Text's truncation tooltip path, which records a first hover,
   tap or focus through the shared recorder (`Tooltip/tooltipIntentRecorder`)
   and loads the tooltip's layer in its own chunk, costs under 0.35 KB gzip
-  (338 B measured against the 307 B allowance) on a page that renders Text and
+  (312 B measured against the 307 B allowance) on a page that renders Text and
   never shows a tooltip, such as a page that renders only CommandPaletteInput.
   It buys about 18.5 KB gzip less on a page with Button or IconButton and
   about 20 KB less on a page with Link, whose tooltip layer loads on demand
