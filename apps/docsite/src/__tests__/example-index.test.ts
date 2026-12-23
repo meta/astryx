@@ -7,8 +7,8 @@
  *   index (scripts/generate-data.mjs writes all three).
  * @output A failure when the index's live or setup count for a page differs
  *   from the examples that page renders.
- * @position scripts/api-report/docsite-examples.mjs reads the index to decide
- *   whether a new export has a docsite example.
+ * @position scripts/check-new-export-examples.mjs reads the index to decide
+ *   whether a new component or hook page shows a docsite example.
  */
 
 import * as fs from 'node:fs';
@@ -32,6 +32,7 @@ describe('docsite example index', () => {
       for (const entry of entries) {
         expect(packages[packageName]?.[entry.name], entry.name).toEqual({
           isHook: entry.params != null,
+          doc: expect.stringMatching(/\.doc\.mjs$/),
           live: (exampleRegistry[entry.name] ?? []).length,
           setup: (setupExampleRegistry[entry.name] ?? []).length,
         });

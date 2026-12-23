@@ -25,7 +25,7 @@
  *   - blogExampleAssets.ts — each post's live-example assets, loaded on demand
  *   - searchLinks.json     — search destinations and document presentation metadata
  *   - searchIndex.ts       — the candidates the search API ranks
- *   - docsite-example-index.json — live and setup example counts per page
+ *   - docsite-example-index.json — each page's docs file and example counts
  */
 
 import * as fs from 'node:fs';
@@ -740,8 +740,25 @@ async function generateComponentRegistry() {
         }
       }
 
+      // Each page's docs file, for the example index: the pages a docs file
+      // adds are the entries pushed while it is read.
+      let pagesFrom = null;
+      const notePages = () => {
+        if (pagesFrom == null) return;
+        const [file, fromComponents, fromSubs] = pagesFrom;
+        for (const entry of components.slice(fromComponents))
+          PAGE_DOC_FILES.set(entry, file);
+        for (const entry of pendingSubComponents.slice(fromSubs))
+          PAGE_DOC_FILES.set(entry, file);
+      };
       for (const docFileName of docFiles) {
+        notePages();
         const docFile = path.join(dirPath, docFileName);
+        pagesFrom = [
+          path.relative(REPO_ROOT, docFile),
+          components.length,
+          pendingSubComponents.length,
+        ];
 
         let doc;
         try {
@@ -1040,6 +1057,7 @@ async function generateComponentRegistry() {
           });
         }
       }
+      notePages();
     }
 
     for (const sub of pendingSubComponents) {
@@ -2607,11 +2625,14 @@ const DOC_SETUP_EXAMPLES = new Map();
 // How many live examples each page shows, by page name. generateExampleRegistry
 // fills it.
 const LIVE_EXAMPLE_COUNTS = new Map();
+// The docs file of each page entry. generateComponentRegistry fills it.
+const PAGE_DOC_FILES = new WeakMap();
 
 /**
  * Writes the number of live and setup examples each component and hook page
- * shows, by package. scripts/api-report/docsite-examples.mjs reads this file, so
- * the check and the docsite apply the same page and example rules.
+ * shows, and the docs file it comes from, by package.
+ * scripts/check-new-export-examples.mjs reads this file, so the check and the
+ * docsite apply the same page and example rules.
  * @param {Record<string, Array<{name: string, params: unknown}>>} allComponents
  */
 function writeExampleIndex(allComponents) {
@@ -2621,6 +2642,7 @@ function writeExampleIndex(allComponents) {
     for (const entry of entries) {
       pages[entry.name] = {
         isHook: entry.params != null,
+        doc: PAGE_DOC_FILES.get(entry) ?? null,
         live: LIVE_EXAMPLE_COUNTS.get(entry.name) ?? 0,
         setup: (DOC_SETUP_EXAMPLES.get(entry.name) ?? []).length,
       };

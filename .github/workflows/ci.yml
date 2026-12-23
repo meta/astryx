@@ -3745,7 +3745,7 @@ jobs:
       # Core component or hook has a docsite example. It writes only the
       # example index and the registries it reads.
       - name: Write the docsite example index
-        if: steps.api-report.outcome == 'success' && hashFiles('api-changes.json') != ''
+        if: steps.api-report.outcome == 'success'
         continue-on-error: true
         timeout-minutes: 2
         run: |
@@ -4014,12 +4014,12 @@ jobs:
             --changes api-changes.json --report-outcome "$REPORT_OUTCOME" \
             --released-changes api-changes-released.json --released-outcome "$RELEASED_OUTCOME"
 
-      # A Core component or hook this pull request adds needs an example on its
-      # docsite page. With an API delta and no example index, this step fails.
+      # A Core component or hook page whose docs file this pull request adds
+      # needs an example (knowledge-contracts INV34). HEAD^1 is the base of the
+      # merge commit this job checks out. With no example index, this step fails.
       - name: Require a docsite example for a new Core component or hook
-        if: hashFiles('api-changes.json') != ''
         timeout-minutes: 1
-        run: node scripts/api-report/docsite-examples.mjs --changes api-changes.json --index docsite-example-index.json
+        run: node scripts/check-new-export-examples.mjs --base HEAD^1 --index docsite-example-index.json
 
   # CI keeps Storybook's static artifact for visual, accessibility, and RTL
   # checks. Vercel independently hosts both human Storybook and Sandbox
