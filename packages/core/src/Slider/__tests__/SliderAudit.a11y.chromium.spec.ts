@@ -298,6 +298,41 @@ async function visibleTooltip(page: Page) {
   });
 }
 
+/**
+ * Waits until a visible tooltip is fully opaque: it, its ancestors and its
+ * subtree have opacity 1 and no running animation. axe reads a fading
+ * tooltip's blended colors as low contrast.
+ */
+async function waitForOpaqueTooltip(page: Page) {
+  await page.waitForFunction(() => {
+    const tooltip = Array.from(
+      document.querySelectorAll<HTMLElement>('[role="tooltip"]'),
+    ).find(node => {
+      const r = node.getBoundingClientRect();
+      return (
+        getComputedStyle(node).visibility !== 'hidden' &&
+        r.width > 0 &&
+        r.height > 0
+      );
+    });
+    if (tooltip == null) {
+      return false;
+    }
+    for (
+      let node: Element | null = tooltip;
+      node != null;
+      node = node.parentElement
+    ) {
+      if (getComputedStyle(node).opacity !== '1') {
+        return false;
+      }
+    }
+    return tooltip
+      .getAnimations({subtree: true})
+      .every(animation => animation.playState !== 'running');
+  });
+}
+
 /** The first visible tooltip within two seconds, or null. */
 async function waitForTooltip(page: Page) {
   for (let attempt = 0; attempt < 20; attempt++) {
@@ -493,6 +528,9 @@ add('vertical', async (page, check, frame) => {
   await page.keyboard.press('ArrowRight');
   const right = (await readThumb(thumb)).valueNow;
   check(up === '51' && right === '52', `ArrowUp ${up}, ArrowRight ${right}`);
+  // The value tooltip's layer can load after the key press, so its fade can
+  // start after any wait for running animations.
+  await waitForOpaqueTooltip(page);
   const axe = await checkAxe(page, check);
   await frame('focus', {thumb: rest, up, right, axe});
 });
