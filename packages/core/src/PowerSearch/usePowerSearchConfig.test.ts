@@ -94,6 +94,26 @@ function filter(
   return {field, operator, value};
 }
 
+function utcSeconds(iso: string): number {
+  return Date.parse(iso) / 1000;
+}
+
+/** The times of the rows that a date filter keeps. */
+function keptTimes(
+  operator: string,
+  value: PowerSearchFilter['value'],
+  times: ReadonlyArray<string>,
+): string[] {
+  const rows = times.map(time => ({
+    ...data[0],
+    time,
+    createdAt: new Date(time),
+  }));
+  return applyFilters([filter('createdAt', operator, value)], rows).map(
+    row => row.time,
+  );
+}
+
 // =============================================================================
 // Config generation
 // =============================================================================
@@ -420,9 +440,141 @@ describe('applyFilters', () => {
       expect(result).toHaveLength(1);
       expect(result[0].name).toBe('Diana Prince');
     });
+
+    it('leaves out the whole of a picked day', () => {
+      expect(
+        keptTimes(
+          'after',
+          {
+            type: 'date_absolute',
+            unixSeconds: utcSeconds('2024-01-05T00:00:00Z'),
+          },
+          [
+            '2024-01-05T00:00:00Z',
+            '2024-01-05T12:00:00Z',
+            '2024-01-05T23:59:59Z',
+            '2024-01-06T00:00:00Z',
+          ],
+        ),
+      ).toEqual(['2024-01-06T00:00:00Z']);
+    });
+
+    it('compares a value with a time of day as an instant', () => {
+      expect(
+        keptTimes(
+          'after',
+          {
+            type: 'date_absolute',
+            unixSeconds: utcSeconds('2024-01-05T09:30:00Z'),
+          },
+          ['2024-01-05T09:30:00Z', '2024-01-05T09:30:01Z'],
+        ),
+      ).toEqual(['2024-01-05T09:30:01Z']);
+    });
   });
 
   describe('date: between', () => {
+    it('includes the whole end day of a picked range', () => {
+      expect(
+        keptTimes(
+          'between',
+          {
+            type: 'date_range',
+            value: {
+              start: {
+                type: 'ABSOLUTE',
+                unixSeconds: utcSeconds('2024-01-01T00:00:00Z'),
+              },
+              end: {
+                type: 'ABSOLUTE',
+                unixSeconds: utcSeconds('2024-01-05T00:00:00Z'),
+              },
+            },
+          },
+          [
+            '2023-12-31T23:59:59Z',
+            '2024-01-01T00:00:00Z',
+            '2024-01-05T12:00:00Z',
+            '2024-01-05T23:59:59Z',
+            '2024-01-06T00:00:00Z',
+          ],
+        ),
+      ).toEqual([
+        '2024-01-01T00:00:00Z',
+        '2024-01-05T12:00:00Z',
+        '2024-01-05T23:59:59Z',
+      ]);
+    });
+
+    it('includes the whole day of a one-day range', () => {
+      const day = {
+        type: 'ABSOLUTE',
+        unixSeconds: utcSeconds('2024-01-05T00:00:00Z'),
+      } as const;
+      expect(
+        keptTimes(
+          'between',
+          {type: 'date_range', value: {start: day, end: day}},
+          [
+            '2024-01-04T23:59:59Z',
+            '2024-01-05T00:00:00Z',
+            '2024-01-05T12:00:00Z',
+            '2024-01-06T00:00:00Z',
+          ],
+        ),
+      ).toEqual(['2024-01-05T00:00:00Z', '2024-01-05T12:00:00Z']);
+    });
+
+    it('ends at the instant when the end has a time of day', () => {
+      expect(
+        keptTimes(
+          'between',
+          {
+            type: 'date_range',
+            value: {
+              start: {
+                type: 'ABSOLUTE',
+                unixSeconds: utcSeconds('2024-01-05T09:00:00Z'),
+              },
+              end: {
+                type: 'ABSOLUTE',
+                unixSeconds: utcSeconds('2024-01-05T17:30:00Z'),
+              },
+            },
+          },
+          [
+            '2024-01-05T08:59:59Z',
+            '2024-01-05T09:00:00Z',
+            '2024-01-05T17:30:00Z',
+            '2024-01-05T17:30:01Z',
+          ],
+        ),
+      ).toEqual(['2024-01-05T09:00:00Z', '2024-01-05T17:30:00Z']);
+    });
+
+    it('ends at now when now is midnight', () => {
+      const nowSpy = vi
+        .spyOn(Date, 'now')
+        .mockReturnValue(Date.parse('2024-01-05T00:00:00Z'));
+      try {
+        expect(
+          keptTimes(
+            'between',
+            {
+              type: 'date_range',
+              value: {
+                start: {type: 'RELATIVE', backValue: 1, unit: 'day'},
+                end: {type: 'NOW'},
+              },
+            },
+            ['2024-01-05T00:00:00Z', '2024-01-05T12:00:00Z'],
+          ),
+        ).toEqual(['2024-01-05T00:00:00Z']);
+      } finally {
+        nowSpy.mockRestore();
+      }
+    });
+
     it('matches dates within absolute range', () => {
       const result = applyFilters(
         [
