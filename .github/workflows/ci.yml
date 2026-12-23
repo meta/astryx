@@ -3741,6 +3741,17 @@ jobs:
             --base-surface .api-surface-released --base-record "$record" --out .api-released
           cp .api-released/api-changes.json api-changes-released.json
 
+      # What each docsite page shows, for breaking-changeset's check that a new
+      # Core component or hook has a docsite example. It writes only the
+      # example index and the registries it reads.
+      - name: Write the docsite example index
+        if: steps.api-report.outcome == 'success' && hashFiles('api-changes.json') != ''
+        continue-on-error: true
+        timeout-minutes: 2
+        run: |
+          node apps/docsite/scripts/generate-data.mjs --example-index-only
+          cp apps/docsite/src/generated/docsite-example-index.json .
+
       - name: Upload analysis artifact
         if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && (github.event_name == 'pull_request' || inputs.operation == 'release-check')
         uses: actions/upload-artifact@v7
@@ -3753,6 +3764,7 @@ jobs:
             api-changes.json
             api-changes-released.json
             api-changes.md
+            docsite-example-index.json
           # merge-guard reads this run's api-changes.json up to a day after the
           # run, so the artifact outlives that.
           retention-days: 3
@@ -4001,6 +4013,13 @@ jobs:
             --merge-base "$MERGE_BASE" --base HEAD^1 --head HEAD \
             --changes api-changes.json --report-outcome "$REPORT_OUTCOME" \
             --released-changes api-changes-released.json --released-outcome "$RELEASED_OUTCOME"
+
+      # A Core component or hook this pull request adds needs an example on its
+      # docsite page. With an API delta and no example index, this step fails.
+      - name: Require a docsite example for a new Core component or hook
+        if: hashFiles('api-changes.json') != ''
+        timeout-minutes: 1
+        run: node scripts/api-report/docsite-examples.mjs --changes api-changes.json --index docsite-example-index.json
 
   # CI keeps Storybook's static artifact for visual, accessibility, and RTL
   # checks. Vercel independently hosts both human Storybook and Sandbox
