@@ -145,7 +145,7 @@ export interface LayerStackEntry {
    * means present", which is true for layers that register on open.
    */
   isPresent?: () => boolean;
-  /** Whether this surface takes Escape only when no active layer is present. */
+  /** Whether this surface yields Escape to any non-fallback layer in its document. */
   isEscapeFallback?: () => boolean;
   dismiss: () => void;
 }
