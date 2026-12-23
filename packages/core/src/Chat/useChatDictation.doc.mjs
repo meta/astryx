@@ -58,7 +58,7 @@ export const docs = {
     {
       name: 'options.hasSounds',
       type: 'boolean',
-      description: 'Play a short cue when recognition starts and stops.',
+      description: 'Play a short cue when recognition starts and stops. No cue plays on iOS.',
       default: 'false',
       required: false,
     },
@@ -197,7 +197,7 @@ export const docsDense = {
       'rewrites each transcript before the loud-speech upper-case rule.',
     'options.inputRef':
       'composer handle. Focuses it, shows partial text, and inserts each final transcript. onResult still runs.',
-    'options.hasSounds': 'play a cue on start and stop.',
+    'options.hasSounds': 'play a cue on start and stop; no cue on iOS.',
     'options.onResult': 'called with each final transcript.',
     'options.onTranscript':
       'called for each partial and each final transcript.',

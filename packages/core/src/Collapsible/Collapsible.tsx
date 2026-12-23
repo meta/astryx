@@ -50,6 +50,7 @@ import {
 
 import {useCollapsible} from './useCollapsible';
 import {LayoutChangeSnapshot} from '../motion/LayoutChangeSnapshot';
+import {InteractiveHostContext} from '../internal/interactiveHost';
 import {
   moveFocusLeftBehind,
   noteFocusWithin,
@@ -375,8 +376,8 @@ export function Collapsible({
 
   // With an `animatedLayout` handle, the content's size change animates: the
   // content after this Collapsible, up to the handle's container, glides, and
-  // the revealed content plays its own entrance on the same timing
-  // (`architecture:react-component-runtime` INV12). Without one, nothing
+  // the revealed content plays its own entrance on the same timing.
+  // Without one, nothing
   // changes.
   const contentRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -385,8 +386,8 @@ export function Collapsible({
     [animatedLayout],
   );
   // Every open-state change, whatever caused it (a click, an owner-set
-  // `isOpen`, a group's value), is measured before it lands (`spec:AST-105`
-  // FR1): LayoutChangeSnapshot calls this in the commit, before the DOM
+  // `isOpen`, a group's value), is measured before it lands:
+  // LayoutChangeSnapshot calls this in the commit, before the DOM
   // changes. The chevron (the trigger's Icon, its `icon` theming target)
   // turns on the glide's motion too.
   const measureChange = useCallback(() => {
@@ -398,7 +399,7 @@ export function Collapsible({
     layoutChange.measureBefore();
   }, [animatedLayout, layoutChange]);
   // Without a handle the chevron keeps the theme's own turn: a spring a handle
-  // set stays only while it is passed (`spec:AST-105` FR2).
+  // set stays only while it is passed.
   useLayoutEffect(() => {
     if (animatedLayout == null) {
       applyLayoutChangeTransition(
@@ -410,8 +411,8 @@ export function Collapsible({
     }
   }, [animatedLayout]);
   // A close with a handle keeps the content rendered while it plays its exit
-  // (the exit makes it inert and gives up its space), then hides it
-  // (`spec:AST-105` FR4). Derived from the open state as it changes, during
+  // (the exit makes it inert and gives up its space), then hides it.
+  // Derived from the open state as it changes, during
   // render, so the closing commit already keeps it.
   const [renderedIsOpen, setRenderedIsOpen] = useState(isOpen);
   const [isExiting, setIsExiting] = useState(false);
@@ -463,7 +464,7 @@ export function Collapsible({
   }, [isOpen, isExiting]);
 
   // Focus inside the content when it closes would be lost to the page once
-  // the content hides. It moves to the trigger that closes it (AR4); focus
+  // the content hides. It moves to the trigger that closes it; focus
   // anywhere else is not moved. The shared sequence notes it in the commit
   // before the DOM changes and moves it once the close has committed.
   // The trigger's own document's last input decides the moved focus's ring.
@@ -580,7 +581,11 @@ export function Collapsible({
           ),
         )}>
         {isChevronAtStart && chevron}
-        <span {...stylex.props(styles.triggerLabel)}>{trigger}</span>
+        <span {...stylex.props(styles.triggerLabel)}>
+          <InteractiveHostContext value={true}>
+            {trigger}
+          </InteractiveHostContext>
+        </span>
         {!isChevronAtStart && chevron}
       </button>
       <LayoutChangeSnapshot value={isOpen} onBeforeChange={beforeOpenChange} />

@@ -32,7 +32,7 @@ export const docs = {
       {className: 'astryx-tab-list', visualProps: ['size']},
       {className: 'astryx-tab-strip'},
       {className: 'astryx-tab-scroll-button'},
-      {className: 'astryx-tab', states: ['selected']},
+      {className: 'astryx-tab', states: ['selected', 'disabled']},
       {className: 'astryx-tab-indicator', states: ['selected']},
       {className: 'astryx-tab-menu'},
       {className: 'astryx-tab-menu-dropdown'},
@@ -49,14 +49,14 @@ export const docs = {
       {
         name: '--_tab-inset-inline-start',
         description:
-          "The start inline inset of a Tab or TabMenu trigger. Its start padding, the start inset of its selected indicator and its start edge correction under an `edge` value that moves the labels read it. A theme sets it with `paddingInline` (its first value) or `paddingInlineStart` on `tab` or `tab-menu`. On the base `tab` target, that padding also sets how far TabList's `edge` moves the tabs, except in a color-mode block: there `paddingInline` or `paddingInlineStart` sets the tab's own inset but not how far `edge` moves the tabs.",
+          "The start inline inset of a Tab or TabMenu trigger. Its start padding, the start inset of its selected indicator and its start edge correction under an `edge` value that moves the labels read it. A theme sets it with `paddingInline` (its first value), `paddingInlineStart`, or a `padding` shorthand whose left and right match, on `tab` or `tab-menu`. On the base `tab` target, in a color-mode block too, that padding also sets how far TabList's `edge` moves the tabs. A `paddingLeft`, a `paddingRight` or a shorthand whose left and right differ does not set it.",
         default: 'var(--spacing-3)',
         private: true,
       },
       {
         name: '--_tab-inset-inline-end',
         description:
-          "The end inline inset of a Tab or TabMenu trigger. Its end padding, the end inset of its selected indicator and its end edge correction under an `edge` value that moves the labels read it. A theme sets it with `paddingInline` (its last value) or `paddingInlineEnd` on `tab` or `tab-menu`. On the base `tab` target, that padding also sets how far TabList's `edge` moves the tabs, except in a color-mode block: there `paddingInline` or `paddingInlineEnd` sets the tab's own inset but not how far `edge` moves the tabs.",
+          "The end inline inset of a Tab or TabMenu trigger. Its end padding, the end inset of its selected indicator and its end edge correction under an `edge` value that moves the labels read it. A theme sets it with `paddingInline` (its last value), `paddingInlineEnd`, or a `padding` shorthand whose left and right match, on `tab` or `tab-menu`. On the base `tab` target, in a color-mode block too, that padding also sets how far TabList's `edge` moves the tabs. A `paddingLeft`, a `paddingRight` or a shorthand whose left and right differ does not set it.",
         default: 'var(--spacing-3)',
         private: true,
       },
@@ -90,8 +90,8 @@ export const docs = {
     {
       name: 'size',
       type: "'sm' | 'md' | 'lg'",
-      description: 'Size variant applied to all child tabs.',
-      default: "'md'",
+      description: 'Size variant applied to all child tabs. Unset, it takes the size of the nearest size-providing parent (such as a Toolbar), else md.',
+      default: "inherited size, else 'md'",
     },
     {
       name: 'layout',
@@ -111,7 +111,7 @@ export const docs = {
       name: 'edge',
       type: "'padded' | 'outset' | 'outsetStart' | 'outsetEnd' | 'bleed'",
       description:
-        "Where the first and last tab sit relative to the content line of the container around the TabList: the line that a heading above the strip and the content below it start on. 'padded' keeps each tab's own padding, so the first label starts that padding in from the line. 'outset' moves the first label to the line, and the last one too when the tabs reach the end of the row; the edge tabs keep their padding, so their hover, press, and focus paint reaches past it into the container's padding, while the TabList box and its hasDivider divider stay on the line. 'outsetStart' and 'outsetEnd' do the same at one edge only. 'bleed' moves the labels the same way and also stretches the TabList box and its divider to the container's padding edges. The outset values and 'bleed' read the padding of the nearest container that publishes it: a Card, Section, Dialog, BottomSheet, or Drawer, a Layout region, or a padded ScrollableArea. Outside such a container they place the tabs as 'padded' does, and when the container's padding is smaller than a tab's own, the label moves only as far as that padding. The outset values also place the tabs as 'padded' does in a layout=\"fill\" strip, a toolbar or a banner, which aligns its own edge items. 'outset' is for a tab bar that spans its container: when other content shares the row, use 'outsetStart' if the content comes after the tabs and 'outsetEnd' if it comes before them, so the tabs do not reach over it. A theme's paddingInline, paddingInlineStart or paddingInlineEnd on the base tab target sets how far the edge tabs move (a padding shorthand or a physical side does not; one set only in a dark or light block sets the tab's own inset but not how far the strip reaches, so a wider one leaves its label the difference inside the line); a selected-state, size or TabMenu padding wider than it moves its tab only as far as the base padding, so that label stays the difference inside the line. Inline edges only: block-edge docking stays with the surrounding layout.",
+        "Where the first and last tab sit relative to the content line of the container around the TabList: the line that a heading above the strip and the content below it start on. 'padded' keeps each tab's own padding, so the first label starts that padding in from the line. 'outset' moves the first label to the line, and the last one too when the tabs reach the end of the row; the edge tabs keep their padding, so their hover, press, and focus paint reaches past it into the container's padding, while the TabList box and its hasDivider divider stay on the line. 'outsetStart' and 'outsetEnd' do the same at one edge only. 'bleed' moves the labels the same way and also stretches the TabList box and its divider to the container's padding edges. The outset values and 'bleed' read the padding of the nearest container that publishes it: a Card, Section, Dialog, BottomSheet, or Drawer, a Layout region, or a padded ScrollableArea. Outside such a container they place the tabs as 'padded' does, and when the container's padding is smaller than a tab's own, the label moves only as far as that padding. The outset values also place the tabs as 'padded' does in a layout=\"fill\" strip, a toolbar or a banner, which aligns its own edge items. 'outset' is for a tab bar that spans its container: when other content shares the row, use 'outsetStart' if the content comes after the tabs and 'outsetEnd' if it comes before them, so the tabs do not reach over it. A theme's paddingInline, paddingInlineStart, paddingInlineEnd or padding shorthand whose left and right match on the base tab target sets how far the edge tabs move, also when it is set only in a dark or light block (a physical side, or a shorthand whose left and right differ, does not); a selected-state, size or TabMenu padding wider than it moves its tab only as far as the base padding, so that label stays the difference inside the line. Inline edges only: block-edge docking stays with the surrounding layout.",
       default: "'padded'",
     },
     {
@@ -130,13 +130,13 @@ export const docs = {
       name: 'overflow',
       type: "'auto' | 'scroll' | 'visible'",
       description:
-        "What happens when the tabs are wider than the strip. 'auto' lets the component choose, which today always scrolls. 'scroll' scrolls the tabs horizontally, with edge fades and arrow affordances for pointers that can hover. 'visible' turns overflow handling off and lets the tabs spill out of the strip. The selected tab is always scrolled back into view.",
+        "What happens when the tabs are wider than the strip. 'auto' lets the component choose, which today always scrolls. 'scroll' scrolls the tabs horizontally, with edge fades and arrow buttons. 'visible' turns overflow handling off and lets the tabs spill out of the strip. The selected tab is always scrolled back into view.",
       default: "'auto'",
     },
     {
       name: 'children',
       type: 'ReactNode',
-      description: 'Tab and TabMenu items to render inside the strip.',
+      description: 'Tab and TabMenu items to render inside the strip. TabMenu is for the navigation pattern: under role="tablist" put only Tab children in the strip, and render menus and other controls outside it.',
       slotElements: [
         {
           __element: 'Tab',
@@ -214,19 +214,34 @@ export const docs = {
     ],
     anatomy: [
       {
-        name: 'Left Content',
-        required: false,
-        description: 'Most important area; hugs content width.',
+        name: 'Root',
+        required: true,
+        description: 'A nav landmark, or a div when role="tablist" is set.',
       },
       {
-        name: 'Center-Fill Content',
-        required: false,
-        description: 'Stretches to fill available space.',
+        name: 'Tab strip',
+        required: true,
+        description: 'One scrolling row that holds the Tab and TabMenu children.',
       },
       {
-        name: 'Right Content',
+        name: 'Tab',
+        required: true,
+        description: 'One destination or view in the strip.',
+      },
+      {
+        name: 'Selected indicator',
         required: false,
-        description: 'Hugs content width.',
+        description: 'The line under the selected tab.',
+      },
+      {
+        name: 'Scroll buttons',
+        required: false,
+        description: 'Start and end arrows shown when the strip overflows, on every device.',
+      },
+      {
+        name: 'TabMenu',
+        required: false,
+        description: 'A tab that opens a menu of more destinations, in the navigation pattern only.',
       },
     ],
   },
@@ -281,19 +296,34 @@ export const docsZh = {
     ],
     anatomy: [
       {
-        name: 'Left Content',
-        required: false,
-        description: 'Most important area; hugs content width.',
+        name: 'Root',
+        required: true,
+        description: '导航地标（nav）；设置 role="tablist" 时为 div。',
       },
       {
-        name: 'Center-Fill Content',
-        required: false,
-        description: 'Stretches to fill available space.',
+        name: 'Tab strip',
+        required: true,
+        description: '可滚动的一行，容纳 Tab 和 TabMenu 子项。',
       },
       {
-        name: 'Right Content',
+        name: 'Tab',
+        required: true,
+        description: '标签条中的一个目标或视图。',
+      },
+      {
+        name: 'Selected indicator',
         required: false,
-        description: 'Hugs content width.',
+        description: '选中标签下方的线条。',
+      },
+      {
+        name: 'Scroll buttons',
+        required: false,
+        description: '标签条溢出时显示的起始和末尾箭头，适用于所有设备。',
+      },
+      {
+        name: 'TabMenu',
+        required: false,
+        description: '打开更多目标菜单的标签，仅用于导航模式。',
       },
     ],
   },
@@ -349,21 +379,12 @@ export const docsDense = {
       },
     ],
     anatomy: [
-      {
-        name: 'Left Content',
-        required: false,
-        description: 'Most important area; hugs content width.',
-      },
-      {
-        name: 'Center-Fill Content',
-        required: false,
-        description: 'Stretches to fill available space.',
-      },
-      {
-        name: 'Right Content',
-        required: false,
-        description: 'Hugs content width.',
-      },
+      {name: 'Root', required: true, description: 'nav landmark; div under role="tablist".'},
+      {name: 'Tab strip', required: true, description: 'one scrolling row holding Tab + TabMenu children.'},
+      {name: 'Tab', required: true, description: 'one destination / view.'},
+      {name: 'Selected indicator', required: false, description: 'line under the selected tab.'},
+      {name: 'Scroll buttons', required: false, description: 'start/end arrows on overflow; every device.'},
+      {name: 'TabMenu', required: false, description: 'tab opening a menu of more destinations; nav pattern only.'},
     ],
   },
 };

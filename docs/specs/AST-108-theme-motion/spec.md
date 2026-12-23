@@ -27,7 +27,11 @@ affects_consumer_docs: [motion, tokens, theme]
 
 ```json
 {
-  "paths": ["packages/core/src/theme/**", "packages/core/src/motion/**"]
+  "paths": [
+    "packages/core/src/theme/**",
+    "packages/core/src/motion/**",
+    "packages/core/src/utils/pressFeedback.ts"
+  ]
 }
 ```
 

@@ -347,8 +347,7 @@ var(--text-body-leading)` for its own theme (`component:Theme` FR1), so text
   surfaces take different sides in the two page modes. Toast is the first
   user: its card's fill is `--color-background-inverted` or
   `--color-background-error-inverted`, and its attribute's owner is
-  `privateAttributes/mediaDarkPage.ts`, which MediaTheme writes beside its
-  own side when `theme/MediaDarkPage` gives it one.
+  `privateAttributes/mediaDarkPage.ts`, which `theme/MediaThemeSurface` writes beside its own side when `theme/MediaDarkPage` gives it one.
 
 This record does not own:
 
@@ -419,6 +418,10 @@ This record does not own:
 
 - `generateThemeRules.ts` owns the web compiler and canonical CSS output,
   including portable and theme-local declarations in the same scoped block.
+  Every theme rule whose key contains `:hover`, compound keys included,
+  compiles inside `@media (hover: hover)`, so a theme's hover applies only
+  where the primary input can hover. A themed `:active` follows the press
+  model (`spec:AST-094` FR11).
 - `Theme.tsx` mounts compiled CSS for themes that were not built ahead of time.
 - `derivedVarRegistry.ts` owns checked mappings from guaranteed public properties
   to private component variables. A style key's pseudo-class blocks (`:hover`)

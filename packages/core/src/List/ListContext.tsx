@@ -32,7 +32,7 @@ export type ListEdge = 'padded' | 'flush' | 'outset' | 'bleed';
 
 /**
  * Every marker ListItem draws: the public styles, and the square, letter,
- * and roman markers Markdown's nested lists use (spec:AST-061 DEC-6).
+ * and roman markers Markdown's nested lists use.
  */
 export type ListMarker =
   'disc' | 'circle' | 'square' | 'decimal' | 'lower-alpha' | 'lower-roman';

@@ -110,3 +110,12 @@ apps/storybook/.storybook/lab-readiness/
 # PR browser accessibility runner output (pnpm test:a11y-contract:pr)
 /pr-a11y-evidence/
 /pr-a11y-output/
+
+# Generated from their sources at install (prepare), build and pack; never committed.
+packages/cli/foundation/doc-compiler/swatch-colors.generated.mjs
+packages/cli/api/theme/palette/generate/color.mjs
+packages/cli/api/theme/palette/generate/derive-look.mjs
+packages/cli/api/theme/palette/generate/editor-look.mjs
+packages/cli/api/theme/palette/generate/generator.mjs
+packages/cli/api/theme/palette/generate/mapping.mjs
+packages/cli/api/theme/palette/generate/types.mjs

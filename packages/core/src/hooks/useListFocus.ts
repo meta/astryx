@@ -304,11 +304,9 @@ function shouldDeferToCaret(target: EventTarget | null, key: string): boolean {
     return true;
   }
   if (key === 'ArrowLeft' || key === 'ArrowUp' || key === 'Home') {
-    // Defer unless the caret is at the very start.
     return selectionStart > 0;
   }
   if (key === 'ArrowRight' || key === 'ArrowDown' || key === 'End') {
-    // Defer unless the caret is at the very end.
     return selectionStart < value.length;
   }
   return false;
