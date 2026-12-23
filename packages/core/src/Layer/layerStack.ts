@@ -96,11 +96,8 @@ import {sharedState} from '../utils/sharedRealm';
  *   it, and must not fall through and dismiss something behind it either.
  *
  * There is deliberately no "dismiss but let the press continue" variant. Escape
- * affects exactly one layer, always — a rule with no per-component exceptions
- * is one users can predict. Hover layers were the tempting exception (the user
- * never opened the tip, so why should it eat their press?), but guessing wrong
- * that way is destructive: someone dismissing a stray tooltip over a form would
- * lose the whole dialog. Guessing wrong the other way costs one keystroke.
+ * affects exactly one layer. A passive tooltip can take a press only when no
+ * active layer can take it.
  */
 export type LayerEscapeBehavior = 'close' | 'block';
 
@@ -148,6 +145,8 @@ export interface LayerStackEntry {
    * means present", which is true for layers that register on open.
    */
   isPresent?: () => boolean;
+  /** Whether this surface yields Escape to any non-fallback layer in its document. */
+  isEscapeFallback?: () => boolean;
   dismiss: () => void;
 }
 
@@ -208,11 +207,9 @@ function seqFor(token: object): number {
  *    depth or behavior changes cannot jump the queue; a close/reopen cycle gets
  *    a fresh identity from `useLayerDismissal` and moves to the top.
  *
- * Modality is deliberately NOT a key. Ranking modals above everything sounds
- * right and is not: a hover tip shown inside a modal renders on top of it, so
- * a modal-first rule would hand the press to the dialog and strand the tip.
- * Nesting already covers the case modality was meant to catch — a layer opened
- * from inside another is deeper, modal or not.
+ * Modality is not an ordering key. Nesting covers the case modality was meant
+ * to catch — a layer opened from inside another is deeper, modal or not.
+ * `topPresentEntry` ranks passive Escape fallbacks after every other entry.
  *
  * Note this is a PARTIAL order: containment relates only nested pairs. Callers
  * must resolve the top with a pairwise max scan, never `Array.sort`, whose
@@ -283,15 +280,20 @@ function handleCompositionEnd(event: Event): void {
  */
 function topPresentEntry(doc: Document | null): DocumentEntry | null {
   let top: DocumentEntry | null = null;
+  let fallback: DocumentEntry | null = null;
   for (const entry of stack.entries) {
     if (entry.ownerDocument !== doc || !isPresentEntry(entry)) {
       continue;
     }
-    if (top == null || compareEntries(entry, top) > 0) {
+    if (entry.isEscapeFallback?.()) {
+      if (fallback == null || compareEntries(entry, fallback) > 0) {
+        fallback = entry;
+      }
+    } else if (top == null || compareEntries(entry, top) > 0) {
       top = entry;
     }
   }
-  return top;
+  return top ?? fallback;
 }
 
 /**

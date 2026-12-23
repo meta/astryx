@@ -191,19 +191,7 @@ export const PopoverInModal: Story = {
   render: () => <PopoverInModalExample />,
 };
 
-/**
- * A hover tip inside a modal. The visible tip is the top-most layer, so Escape
- * hides the tip and the modal stays open; a second Escape closes the modal.
- *
- * Escape affects exactly one layer here, same as everywhere else — hover layers
- * get no special case. The alternative (hide the tip AND close the modal on one
- * press) was considered and rejected: someone dismissing a stray tooltip over a
- * half-filled form would lose the form. One extra keystroke is the cheaper way
- * to be wrong.
- *
- * A tip that is NOT showing claims nothing: presence is read from the DOM at
- * press time, so merely having a tooltip in the tree never eats an Escape.
- */
+/** The hover tip is passive, so the first Escape closes the modal. */
 function HoverTipInModalExample() {
   const [isOpen, setIsOpen] = useState(false);
 
@@ -231,10 +219,9 @@ function HoverTipInModalExample() {
               <VStack gap={3}>
                 <Text type="body">
                   Hover the button below to show its tip, then press Escape: the
-                  tip hides and this modal stays open. Press Escape again to
-                  close the modal.
+                  modal closes.
                 </Text>
-                <Tooltip content="A hover tip — Escape hides just this">
+                <Tooltip content="A hover tip — Escape closes the modal">
                   <Button label="Hover me" variant="primary" />
                 </Tooltip>
               </VStack>
@@ -526,11 +513,7 @@ function MobileNavAloneExample() {
 
 export const MobileNavAlone: Story = {render: () => <MobileNavAloneExample />};
 
-/**
- * A hover tip inside a non-modal bottom sheet. Both surfaces participate in
- * the shared dismissal stack, so the first Escape closes only the tip and the
- * next Escape closes the sheet.
- */
+/** The hover tip is passive, so the first Escape closes the non-modal sheet. */
 function SheetWithHoverTipExample() {
   const [isOpen, setIsOpen] = useState(false);
 
@@ -551,7 +534,7 @@ function SheetWithHoverTipExample() {
         <VStack gap={3} xstyle={sheetStyles.body}>
           <Text type="body">
             Hover the button to show the tip, then press Escape. The first press
-            closes only the tip; the next press closes the sheet.
+            closes the sheet.
           </Text>
           <Tooltip content="A hover tip, showing">
             <Button label="Hover me" variant="secondary" />

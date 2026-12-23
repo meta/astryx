@@ -62,7 +62,7 @@ import {useMergedRefs} from '../hooks/useMergedRefs';
 import {layerAnimations} from '../Layer/layerAnimations.stylex';
 import {registerLayerSurface} from '../Layer/layerSurfacePress';
 import {noteOutsideDismissal} from '../Layer/outsidePress';
-import {useLayerDismissal} from '../Layer/useLayerDismissal';
+import {useKeyedLayerDismissal} from '../Layer/useLayerDismissal';
 import {themeProps} from '../utils/themeProps';
 import {
   colorVars,
@@ -1219,53 +1219,47 @@ function useTooltip(
     }
   }, [isOpen, clearTimeouts, showLayer, hideLayer, dropHold]);
 
-  // Dismiss on Escape (WCAG 1.4.13 — dismissible) through the shared layer
-  // stack. A visible tip is the top-most layer, so it takes the press and
-  // consumes it: Escape hides the tip and leaves the dialog underneath open.
-  // The user presses Escape again to close that. Consuming (rather than also
-  // dismissing what is beneath) keeps one rule with no per-component
-  // exceptions, and the failure mode is one extra keystroke instead of a
-  // dialog closing under someone who only wanted the tip gone.
-  //
-  // A controlled tooltip stays on the stack and takes the press like any other
-  // layer, but answers it by reporting instead of hiding: `isOpen` is the
-  // consumer's value, so only their update may change it. Same contract as a
-  // controlled Dialog.
-  useLayerDismissal({
-    // Registered for the hook's lifetime rather than gated on `isLayerOpen`:
-    // that state can lag a frame behind the DOM, so a press arriving right after
-    // the layer appears would find nothing registered. Because this layer
-    // CONSUMES the press, a stale registration would be worse than a missed one
-    // — it would silently eat Escapes meant for the dialog underneath — so
-    // presence is answered from the DOM at press time instead of from state.
-    isActive: true,
-    isPresent: () => {
-      const el =
-        typeof document === 'undefined'
-          ? null
-          : document.getElementById(layerId);
-      if (el == null) {
-        return false;
-      }
-      try {
-        return el.matches(':popover-open');
-      } catch {
-        // Browsers without the Popover API (and some test environments) cannot
-        // answer the selector; fall back to the hook's own state.
-        return isLayerOpen;
-      }
+  // A hover or focus preview must not take Escape away from an active layer.
+  // A pin or controlled open keeps the tooltip in the normal layer order.
+  useKeyedLayerDismissal(
+    {
+      isEscapeFallback: () =>
+        latestRef.current.isOpen !== true && !isHeldRef.current,
+      // Registered for the hook's lifetime rather than gated on `isLayerOpen`:
+      // that state can lag a frame behind the DOM, so a press arriving right after
+      // the layer appears would find nothing registered. A pinned or controlled
+      // tooltip can take the press. A stale registration would then take Escapes
+      // meant for the layer beneath, so presence is read from the DOM at press time.
+      isActive: true,
+      isPresent: () => {
+        const el =
+          typeof document === 'undefined'
+            ? null
+            : document.getElementById(layerId);
+        if (el == null) {
+          return false;
+        }
+        try {
+          return el.matches(':popover-open');
+        } catch {
+          // Browsers without the Popover API (and some test environments) cannot
+          // answer the selector; fall back to the hook's own state.
+          return isLayerOpen;
+        }
+      },
+      onDismiss: () => {
+        clearTimeouts();
+        clearTapOpen();
+        dropHold();
+        if (isOpen !== undefined) {
+          onHide?.();
+          return;
+        }
+        hideLayer();
+      },
     },
-    onDismiss: () => {
-      clearTimeouts();
-      clearTapOpen();
-      dropHold();
-      if (isOpen !== undefined) {
-        onHide?.();
-        return;
-      }
-      hideLayer();
-    },
-  });
+    null,
+  );
 
   // Render function that wraps layer.render with tooltip styling
   const renderTooltip = useCallback(
