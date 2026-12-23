@@ -136,33 +136,50 @@ function countViewportHeightReads() {
   return reads;
 }
 
+// Stands in for the ResizeObserver that watches each touch sheet's hidden
+// `100svh` probe: it reports `height` when the probe is observed and on each
+// `set`, the way a real small-viewport change does.
 function mockSmallViewportHeight(initialHeight: number) {
   let height = initialHeight;
-  const original = HTMLElement.prototype.getBoundingClientRect;
-  const spy = vi
-    .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
-    .mockImplementation(function (this: HTMLElement) {
-      if (isSmallViewportProbe(this)) {
-        return {
-          x: 0,
-          y: 0,
-          top: 0,
-          right: 0,
-          bottom: height,
-          left: 0,
-          width: 0,
-          height,
-          toJSON: () => ({}),
-        };
+  const original = globalThis.ResizeObserver;
+  const probes = new Map<Element, ResizeObserverCallback>();
+  const entryFor = (target: Element) =>
+    ({
+      target,
+      borderBoxSize: [{blockSize: height, inlineSize: 0}],
+    }) as unknown as ResizeObserverEntry;
+  class ProbeResizeObserver {
+    callback: ResizeObserverCallback;
+    constructor(callback: ResizeObserverCallback) {
+      this.callback = callback;
+    }
+    observe(target: Element) {
+      if (isSmallViewportProbe(target)) {
+        probes.set(target, this.callback);
+        this.callback([entryFor(target)], this);
       }
-      return original.call(this);
-    });
+    }
+    unobserve(target: Element) {
+      probes.delete(target);
+    }
+    disconnect() {
+      for (const [target, callback] of probes) {
+        if (callback === this.callback) {
+          probes.delete(target);
+        }
+      }
+    }
+  }
+  vi.stubGlobal('ResizeObserver', ProbeResizeObserver);
   return {
     set(nextHeight: number) {
       height = nextHeight;
+      for (const [target, callback] of probes) {
+        callback([entryFor(target)], {} as ResizeObserver);
+      }
     },
     restore() {
-      spy.mockRestore();
+      vi.stubGlobal('ResizeObserver', original);
     },
   };
 }

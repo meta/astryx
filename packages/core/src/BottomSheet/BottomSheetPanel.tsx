@@ -204,10 +204,9 @@ function clearingScrimFade(panel: Element): Animation | undefined {
   ).at(-1);
 }
 
-// Measure the layout viewport, which caller-sized and fine-pointer sheets
-// follow. A touch sheet measures the small viewport (`100svh`) that its named
-// height budgets use with its own hidden probe instead (see
-// `subscribeToSmallViewport`). `useMobileKeyboard` handles the keyboard
+// Measure the layout viewport, which fine-pointer sheets follow. A touch
+// sheet measures the small viewport (`100svh`) that the named height budgets
+// use with its own hidden probe instead (see `attachSmallViewportProbe`). `useMobileKeyboard` handles the keyboard
 // separately and does not change the detents.
 function layoutViewportHeight(): number {
   return typeof window === 'undefined' ? 0 : window.innerHeight;
@@ -893,34 +892,32 @@ export function BottomSheetPanel({
   // sizes, which nothing extends by the reserve; the stretch stops at it.
   const hasTouchPointer = useMediaQuery('(any-pointer: coarse)');
   const tracksViewport = isPresented && hasTouchPointer && !isSizedByCaller;
-  // A tracking sheet renders a hidden `100svh` probe and keeps the height it
-  // last measured. Only a change in that height re-renders the sheet, so the
-  // browser toolbar, which changes the layout viewport and not the small one,
-  // leaves the reserve and the detents alone. 0 means not measured yet.
-  const smallViewportProbeRef = useRef<HTMLDivElement>(null);
-  const smallViewportHeightRef = useRef(0);
-  const subscribeToSmallViewport = useCallback((onChange: () => void) => {
-    const measure = () => {
-      const height =
-        smallViewportProbeRef.current?.getBoundingClientRect().height ?? 0;
-      if (!(height > 0)) {
-        // Nothing laid the probe out (no layout engine), so follow the layout
-        // viewport as a sheet without a probe does.
-        onChange();
-      } else if (height !== smallViewportHeightRef.current) {
-        smallViewportHeightRef.current = height;
-        onChange();
+  // Under a touch pointer, an open sheet renders a hidden `100svh` probe and
+  // keeps the height it last measured; 0 means not measured yet. The probe is
+  // observed after layout, so a plain window resize reads nothing, and its
+  // layout size ignores the recede transform of a sheet stacked above. The
+  // browser toolbar changes the layout viewport, not the small one, so it
+  // leaves the reserve and fractional detents alone; a real change re-renders
+  // the sheet, which re-resolves both.
+  const measuresSmallViewport = isPresented && hasTouchPointer;
+  const [smallViewportHeight, setSmallViewportHeight] = useState(0);
+  const attachSmallViewportProbe = useCallback(
+    (probe: HTMLDivElement | null) => {
+      if (probe == null || typeof ResizeObserver === 'undefined') {
+        return;
       }
-    };
-    const stop = subscribeToViewportHeight(measure);
-    measure();
-    return () => {
-      stop();
-      smallViewportHeightRef.current = 0;
-    };
-  }, []);
-  const readSmallViewportHeight = useCallback(
-    () => smallViewportHeightRef.current || readViewportHeight(),
+      const observer = new ResizeObserver(entries => {
+        const height = entries.at(-1)?.borderBoxSize?.[0]?.blockSize ?? 0;
+        if (height > 0) {
+          setSmallViewportHeight(height);
+        }
+      });
+      observer.observe(probe);
+      return () => {
+        observer.disconnect();
+        setSmallViewportHeight(0);
+      };
+    },
     [],
   );
   const {snapHeights, ignoredSnapPointsWarning} = useMemo(() => {
@@ -933,27 +930,38 @@ export function BottomSheetPanel({
       snapHeights: () =>
         resolveSnapPoints(
           points ?? [],
-          tracksViewport ? readSmallViewportHeight() : layoutViewportHeight(),
+          smallViewportHeight > 0
+            ? smallViewportHeight
+            : tracksViewport
+              ? readViewportHeight()
+              : layoutViewportHeight(),
         ),
       ignoredSnapPointsWarning:
         ignored.length === 0
           ? ''
           : `snapPoints ignored ${JSON.stringify(ignored)}. A snap point is a viewport fraction above 0 and up to 1 (0.5 is half the screen), a px length ('320px'), or a percentage ('50%').`,
     };
-  }, [keyedSnapPoints, tracksViewport, readSmallViewportHeight]);
+  }, [keyedSnapPoints, tracksViewport, smallViewportHeight]);
   useDevWarning(
     'BottomSheet',
     ignoredSnapPointsWarning,
     ignoredSnapPointsWarning !== '',
   );
 
-  // Each argument keeps its identity across renders, so React does not
-  // re-read the snapshot in the commit.
-  const trackedViewportHeight = useSyncExternalStore(
-    tracksViewport ? subscribeToSmallViewport : subscribeToNothing,
-    tracksViewport ? readSmallViewportHeight : readNoViewportHeight,
+  // Each argument is a module function, so React keeps one snapshot function
+  // across renders and does not re-read it in the commit. It stands in until
+  // the probe has a measurement (where nothing lays the probe out).
+  const followsLayoutViewport = tracksViewport && smallViewportHeight === 0;
+  const layoutTrackedHeight = useSyncExternalStore(
+    followsLayoutViewport ? subscribeToViewportHeight : subscribeToNothing,
+    followsLayoutViewport ? readViewportHeight : readNoViewportHeight,
     readNoViewportHeight,
   );
+  const trackedViewportHeight = !tracksViewport
+    ? 0
+    : smallViewportHeight > 0
+      ? smallViewportHeight
+      : layoutTrackedHeight;
   const reserve =
     trackedViewportHeight > 0
       ? sheetReserve(trackedViewportHeight)
@@ -1359,9 +1367,9 @@ export function BottomSheetPanel({
         {...handleProps}
         aria-hidden="true"
       />
-      {tracksViewport && (
+      {measuresSmallViewport && (
         <div
-          ref={smallViewportProbeRef}
+          ref={attachSmallViewportProbe}
           aria-hidden="true"
           {...smallViewportProbeProps}
           {...stylex.props(styles.smallViewportProbe)}

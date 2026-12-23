@@ -340,10 +340,10 @@ it. Consumer props and usage remain documented in `BottomSheet.doc.mjs`.
 - The handle's pill is a pseudo-element and a standalone sheet's dialog holds
   the panel in place, so a standalone sheet's frame has no positioner or pill
   element of its own.
-- Under a touch pointer, an open sheet that its caller does not size holds one
-  hidden, `aria-hidden` element sized to the small viewport (`100svh`) and
-  placed above its box. Its one job is to measure the viewport that the named
-  height budgets use; it exists only while that sheet is open.
+- Under a touch pointer, each open sheet holds one hidden, `aria-hidden`
+  element sized to the small viewport (`100svh`) and placed above its box. Its
+  one job is to measure the viewport that the named height budgets and
+  fractional detents use; it exists only while that sheet is open.
 - Elements a presenting component adds beyond this frame are its own to
   justify.
 - Asking before a close (FR21–FR24) loads with the sheet, as the rest of

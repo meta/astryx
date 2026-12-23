@@ -2234,10 +2234,14 @@ describe('BottomSheet', () => {
       if (probe == null) {
         throw new Error('small viewport probe not found');
       }
-      let smallViewportHeight = 800;
-      const probeSpy = vi
-        .spyOn(probe, 'getBoundingClientRect')
-        .mockImplementation(() => rect({top: 0, bottom: smallViewportHeight}));
+      const probeObserver = observers.find(instance =>
+        instance.observed.has(probe),
+      );
+      const reportSmallViewport = (height: number) =>
+        probeObserver?.callback(
+          [resizeEntry(height)],
+          probeObserver as unknown as ResizeObserver,
+        );
       vi.spyOn(sheet, 'getBoundingClientRect').mockImplementation(() =>
         rect({
           top: 0,
@@ -2249,43 +2253,113 @@ describe('BottomSheet', () => {
       const sheetObserver = observers.find(instance =>
         instance.observed.has(sheet),
       );
-      try {
-        act(() => {
-          sheetObserver?.callback(
-            [resizeEntry(784, 736)],
-            sheetObserver as unknown as ResizeObserver,
-          );
-        });
+      act(() => {
+        reportSmallViewport(800);
+        sheetObserver?.callback(
+          [resizeEntry(784, 736)],
+          sheetObserver as unknown as ResizeObserver,
+        );
+      });
 
-        // With a touch reserve of 320px, the p50 visible detent is 400px.
-        // The fully-open visible height is 464px, so the settled offset is
-        // 64px and its layout height is the visible detent plus the reserve.
-        fireTimedPointer(getHandle(), 'pointerdown', {time: 0, y: 0});
-        fireTimedPointer(getHandle(), 'pointermove', {time: 1000, y: 64});
-        fireTimedPointer(getHandle(), 'pointerup', {time: 2000, y: 64});
-        fireEvent.transitionEnd(sheet, {propertyName: 'transform'});
-        const settledHeight = sheet.style.height;
-        expect(settledHeight).not.toBe('');
+      fireTimedPointer(getHandle(), 'pointerdown', {time: 0, y: 0});
+      fireTimedPointer(getHandle(), 'pointermove', {time: 1000, y: 64});
+      fireTimedPointer(getHandle(), 'pointerup', {time: 2000, y: 64});
+      fireEvent.transitionEnd(sheet, {propertyName: 'transform'});
+      const settledHeight = sheet.style.height;
+      expect(settledHeight).not.toBe('');
 
-        // The layout viewport changes as browser chrome moves, but the small
-        // viewport and therefore the fractional detent do not.
-        act(() => {
-          window.innerHeight = 1000;
-          window.dispatchEvent(new Event('resize'));
-        });
-        expect(sheet.style.height).toBe(settledHeight);
-        expect(sheet.style.getPropertyValue('--_sheet-reserve')).toBe('320px');
+      // The layout viewport changes as browser chrome moves, but the small
+      // viewport and therefore the fractional detent do not.
+      act(() => {
+        window.innerHeight = 1000;
+        window.dispatchEvent(new Event('resize'));
+      });
+      expect(sheet.style.height).toBe(settledHeight);
+      expect(sheet.style.getPropertyValue('--_sheet-reserve')).toBe('320px');
 
-        // A real small-viewport change re-resolves the same fractional stop.
-        act(() => {
-          smallViewportHeight = 600;
-          window.innerHeight = 600;
-          window.dispatchEvent(new Event('resize'));
-        });
-        expect(sheet.style.height).not.toBe(settledHeight);
-      } finally {
-        probeSpy.mockRestore();
+      // A real small-viewport change re-resolves the same fractional stop.
+      act(() => {
+        window.innerHeight = 600;
+        window.dispatchEvent(new Event('resize'));
+        reportSmallViewport(600);
+      });
+      expect(sheet.style.height).not.toBe(settledHeight);
+    });
+
+    it("keeps a styled touch sheet's detent stable through toolbar movement", () => {
+      const observers = mockResizeObserverInstances();
+      mockTouchPointer();
+      mockVisualViewport(800);
+      mockWindowHeight(800);
+      render(
+        <BottomSheet
+          isOpen
+          onOpenChange={() => {}}
+          label="Release notes"
+          snapPoints={SNAP_POINTS}
+          className="caller-styled"
+          height="tall">
+          Content
+        </BottomSheet>,
+      );
+      const sheet = getSheet();
+      const probe = [
+        ...document.body.querySelectorAll<HTMLElement>('div'),
+      ].find(isSmallViewportProbe);
+      if (probe == null) {
+        throw new Error('small viewport probe not found');
       }
+      const probeObserver = observers.find(instance =>
+        instance.observed.has(probe),
+      );
+      const reportSmallViewport = (height: number) =>
+        probeObserver?.callback(
+          [resizeEntry(height)],
+          probeObserver as unknown as ResizeObserver,
+        );
+      vi.spyOn(sheet, 'getBoundingClientRect').mockImplementation(() =>
+        rect({
+          top: 0,
+          bottom: sheet.style.height
+            ? Number.parseFloat(sheet.style.height)
+            : 784,
+        }),
+      );
+      const sheetObserver = observers.find(instance =>
+        instance.observed.has(sheet),
+      );
+      act(() => {
+        reportSmallViewport(800);
+        sheetObserver?.callback(
+          [resizeEntry(784, 736)],
+          sheetObserver as unknown as ResizeObserver,
+        );
+      });
+
+      fireTimedPointer(getHandle(), 'pointerdown', {time: 0, y: 0});
+      fireTimedPointer(getHandle(), 'pointermove', {time: 1000, y: 336});
+      fireTimedPointer(getHandle(), 'pointerup', {time: 2000, y: 336});
+      fireEvent.transitionEnd(sheet, {propertyName: 'transform'});
+      // With the smallest reserve (48px), the p50 visible detent is 400px of
+      // the 736px fully-open visible height, so the drag settles there.
+      const settledOffset = sheet.style.height;
+      expect(settledOffset).not.toBe('');
+
+      // The layout viewport changes as browser chrome moves, but the small
+      // viewport and therefore the fractional detent do not.
+      act(() => {
+        window.innerHeight = 1000;
+        window.dispatchEvent(new Event('resize'));
+      });
+      expect(sheet.style.height).toBe(settledOffset);
+
+      // A real small-viewport change re-resolves the same fractional stop.
+      act(() => {
+        window.innerHeight = 600;
+        window.dispatchEvent(new Event('resize'));
+        reportSmallViewport(600);
+      });
+      expect(sheet.style.height).not.toBe(settledOffset);
     });
 
     it('keeps its detents when the keyboard shrinks the visual viewport', () => {
