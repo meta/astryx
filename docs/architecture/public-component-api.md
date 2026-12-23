@@ -146,8 +146,19 @@ guidance owns the process used to propose and test APIs.
   the correct result from state, content, layout, context, or platform behavior.
 - **INV5 — Accepted consumer props are preserved.** For a DOM-owning component,
   supported DOM, data, ARIA, style, class, and event inputs reach the element that
-  owns the contract. Component-owned accessibility and behavior cannot be
-  accidentally overwritten.
+  owns the contract. When a component's role element is not its root, a caller's
+  `aria-label`, `aria-labelledby`, `aria-describedby` and other ARIA inputs reach
+  the role element; the component's own state attributes, such as a native
+  checkbox's checked state, stay its own. Component-owned accessibility and
+  behavior cannot be accidentally overwritten. INV5 gap: caller ARIA inputs
+  still reach the root instead of the role element in ProgressBar (the
+  `progressbar` inside it), ClickableCard (`aria-label` and `aria-labelledby`;
+  its four other named ARIA inputs reach the hidden control), SelectableCard (the
+  hidden input), ChatDictationButton (its Button), TreeList (inputs other than
+  `aria-label` and `aria-labelledby`, which reach the tree), Token (the link of
+  a link-and-remove token, and inputs beyond the named ones on a clickable
+  token's button), Switch and TabList (each recorded in its own record), Chart,
+  and Lab's CircularProgress, CodeEditor, LogStream and PageControl.
 - **INV6 — Styling inputs combine.** `xstyle`, `className`, and `style` compose in
   their documented order instead of replacing one another. A family record may
   declare an exception to root styling inputs for its members, stating the
