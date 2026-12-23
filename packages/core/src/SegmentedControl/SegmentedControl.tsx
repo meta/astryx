@@ -42,7 +42,6 @@ import {themeProps} from '../utils/themeProps';
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import {useTouchPresentation} from '../utils/touchPresentation';
 import {useSegmentedSelectionMotion} from './useSegmentedSelectionMotion';
-import {revealInScrollport} from '../utils/revealInScrollport';
 
 export interface SegmentedControlProps extends Omit<
   BaseProps<HTMLDivElement>,
@@ -638,22 +637,12 @@ function revealSelected(track: HTMLDivElement): void {
 }
 
 /**
- * Shows a segment of a scrolling track clear of its edge fades. The first and
- * last segments take the track all the way to that end, so the edge they sit
- * at shows no fade.
+ * Shows a segment of a scrolling track clear of its edge fades: the track's
+ * scroll padding covers each fade, and a first or last segment clamps the
+ * track to that end, where no fade shows.
  */
-function revealSegment(track: HTMLElement, segment: Element): void {
-  const segments = track.querySelectorAll('[role="radio"]');
-  const isFirst = segment === segments[0];
-  const isLast = segment === segments[segments.length - 1];
-  if (!isFirst && !isLast) {
-    revealInScrollport(track, segment);
-    return;
-  }
-  // Past the end clamps to the end; in right-to-left the end is negative.
-  const isRtl = getComputedStyle(track).direction === 'rtl';
-  const end = isRtl ? -track.scrollWidth : track.scrollWidth;
-  track.scrollTo({left: isFirst ? 0 : end, behavior: 'instant'});
+function revealSegment(_track: HTMLElement, segment: Element): void {
+  segment.scrollIntoView({block: 'nearest', inline: 'nearest'});
 }
 
 /**
