@@ -102,8 +102,6 @@ present-tense implementation gap note.
   change with no public API change. DEC-3 adds the stable `presentation` prop
   and its `adaptive` default, as the two DEC-3 bullets below state.
 - Controlled/uncontrolled behavior: unchanged.
-- Decider: cixzhang, 2026-12-04: a token whose value PowerSearch cuts at
-  `maxTokenLength` keeps its full value in its name (FR24).
 - Calendar: date values follow the provider's calendar. A provider locale with a
   `-u-ca-` keyword keeps Gregorian dates (`spec:AST-111` DEC-2); set the
   provider's `calendar` to choose one.
