@@ -49,7 +49,8 @@ deciding_specs: [spec:AST-006/DEC-1, spec:AST-006/DEC-5]
       "INV9",
       "INV10",
       "INV11",
-      "INV12"
+      "INV12",
+      "INV15"
     ]
   }
 }
@@ -236,6 +237,13 @@ then have contradictory winners.
   `#445564`, has the hue and chroma of `--color-icon-secondary` (`#4E606F`)
   and is the smallest drop in CIE L* that meets 4.5:1 on every default tint.
   The lowest pair is `--color-background-gray` over the page body (4.52:1).
+- **INV15 — A data key keeps a small fixed corner.** `--radius-data-key` is
+  the corner radius of a filled data key: the 8 × 8 px square that names a
+  series next to its label in a chart legend or tooltip. Core's value is
+  `2px`. It belongs to the radius family and, like `--radius-none` and
+  `--radius-full`, the theme's radius multiplier does not scale it. At its
+  Core default, an 8 × 8 px key stays a rounded square at every multiplier.
+  A theme may override the value through `tokens`.
 
 This record does not own:
 
@@ -353,6 +361,20 @@ broder colors probably shoild just have some guidance attached". No contrast
 floor binds the token itself; the `--color-border-control` guidance under
 Boundaries and invariants replaces the former INV13.
 
+### DEC-3 — Data keys get a fixed radius token
+
+Chart legends and tooltips draw each filled data key as an 8 × 8 px square.
+The smallest scaled radius, `--radius-inner`, is 4px in Core, half the key's
+width, which draws a circle, and every scaled radius grows with the theme's
+multiplier. `--radius-data-key` gives the key its own corner, fixed at 2px,
+the value Astryx Charts already draws. It sits in the radius family beside
+the other fixed radii, because the data domain is the canonical group of
+data colours that `spec:AST-066` defines.
+
+Decided 2026-12-22 (**Decider:** `marie-lucas`, `2026-12-22 15:59 PT`): a
+fixed 2px `--radius-data-key`. Filled legend and tooltip keys are rounded
+squares, not circles.
+
 ## Verification
 
 | Invariant                    | Evidence                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Failure signal                                                                                                                                                                                                                                                                 |
@@ -365,6 +387,7 @@ Boundaries and invariants replaces the former INV13.
 | INV10                        | `tokens.test.ts` name check over Astryx's own `colorDefaults` and `domainTokenDefaults` only                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | A colour token Astryx defines fits none of the five shapes                                                                                                                                                                                                                     |
 | INV11                        | `scripts/check-muted-status-contrast.test.mjs` (resolves global and Banner pale-surface role pairs), `scripts/check-badge-contrast.test.mjs` (resolves Core Badge defaults plus theme overrides), `scripts/check-status-text-contrast.test.mjs` (resolves `--color-on-<status>` on each strong fill, and `--color-text-<status>`, `--color-icon-<status>`, and `--color-border-<status>` against the surface and card tokens and checks that each status fill and text colour is chromatic in every first-party theme), `neutralTheme.test.ts` (pins reviewed role values and pairings), `tailwind-theme.test.ts` (pins the status utilities, including the released base ones), forced-colors assertions in the Badge, StatusDot, and Banner tests, and theme alias-generation tests | A status role is missing, mispaired, grey, routed to the wrong public utility, or falls below its contrast threshold in light or dark mode, a status fill loses its border in forced-colors mode, or a released status fill or utility changes value without a recorded reason |
 | INV12                        | `packages/core/src/theme/contrast.test.ts` "the stock accent pair meets 4.5:1 in the light/dark theme" (current values: light `#0064E0`, dark `#0171E3`, label `#FFFFFF`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | The stock `--color-on-accent` on `--color-accent` falls below 4.5:1 in light or dark mode                                                                                                                                                                                      |
+| INV15                        | `tokens.test.ts` (Core default `2px`) and `expandRadiusScale.test.ts` (the value is the same at multipliers 0, 1, and 2)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | `--radius-data-key` is missing, differs from `2px` in Core, or changes with the radius multiplier                                                                                                                                                                              |
 | INV14                        | `packages/core/src/theme/contrast.test.ts` resolves `--color-text-secondary` on each default palette tint over the surface and the page body for Core's defaults; `expandColorScale.test.ts` does the same over the generated surface and body for each representative colour-scale config                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | `--color-text-secondary` falls below 4.5:1 on a default palette tint over the surface or the page body in either mode                                                                                                                                                          |
 | Syntax token regions         | `syntax/tokens.test.ts` (selector and every token), `Theme.test.tsx` "marks only a wrapper whose theme sets Core color tokens, for the syntax token rule", and `ThemeNestedSyntaxValues.a11y.chromium.spec.ts` with the CodeTheme "Nested Themes" story, as shipped and lowered                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Code in a nested Theme that sets Core color tokens shows the page's syntax colors, or a components-only nested theme, a SyntaxTheme inside a Theme, or a SyntaxTheme around one loses its syntax colors                                                                        |
 | Released token compatibility | Type checking plus representative package/source builds                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | A released CSS variable or typed token name disappears without an explicit migration decision                                                                                                                                                                                  |
