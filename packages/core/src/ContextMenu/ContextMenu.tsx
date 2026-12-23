@@ -15,12 +15,8 @@
  * (via CSS anchor positioning) rather than the viewport. It therefore follows
  * the content on scroll and auto-flips at viewport edges, while still appearing
  * under the cursor.
- * The menu itself, with DropdownMenu's item rendering and keyboard navigation,
- * is ContextMenuSurface.tsx. It loads at the trigger's first intent: a mouse
- * or pen that enters the trigger, a press, focus, or an open request. An open
- * request made before it arrives opens the menu once it does. After a failed
- * load, each right-click or long press is the browser's and asks for the menu
- * again, until a load succeeds.
+ * The menu itself is ContextMenuSurface.tsx, which lazyContextMenuSurface.ts
+ * loads on demand.
  *
  * Supports two content modes with a single keyboard/focus path:
  * - **Data-driven**: pass `items` array (converted to components internally)
@@ -475,11 +471,11 @@ export function ContextMenu({
     }
   }, []);
 
-  // The trigger's first intent starts the menu's load, so a later open
-  // request usually finds it here. After a failed load, the press itself
-  // asks again (retryMenu), once per press.
+  // The trigger's intent starts the menu's load, so a later open request
+  // usually finds it here. After a failed load, a later intent asks again;
+  // the shared loader keeps one load pending, so a press asks once.
   const preloadSurface = () => {
-    if (!isDisabled && !isMenuUnavailable && !contextMenuSurface.loaded()) {
+    if (!isDisabled && !contextMenuSurface.loaded()) {
       void loadContextMenuSurface();
     }
   };

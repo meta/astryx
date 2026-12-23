@@ -394,14 +394,14 @@ one pending load per module, caches a success, and resets after a failure.
 | `Text/TruncationTooltip` → `Layer/gestureCounter`     | Text, Heading, Button, IconButton, Link, Table | 1.4 KB (Text, Heading)      | INV1, INV8 | Text's truncation tooltip path loads statically, so its touch code serves no deferred surface                           |
 | `Tooltip/tooltipTrigger` → `Layer/gestureCounter`     | Button, IconButton                             | 0.0 KB (Button, IconButton) | INV1, INV8 | a tooltip's trigger part no longer recognizes the tap that loads its layer (INV1, INV8)                                 |
 | `Link/Link` → `Tooltip`                               | Link                                           | 3.7 KB                      | INV1       | Text's truncation tooltip path stops loading the Tooltip component on demand (INV11 gap), so the component is base code |
-| `Table/tableContextMenu` → `ContextMenu/ContextMenu`  | Table                                          | 29.5 KB                     | INV10      | cells without actions reach no menu module                                                                              |
+| `Table/tableContextMenu` → `ContextMenu/ContextMenu`  | Table                                          | 29.6 KB                     | INV10      | cells without actions reach no menu module                                                                              |
 
 Costs are the check's own printout in CI: each crossing's removal from the
 entry with every other crossing kept, in the entry build above. A local run
 on another platform or Node version can print gzip sizes a few tenths of a KB
 apart. Rows share modules, so they do not add up. The truncation tooltip's touch code costs Button,
 IconButton, Link, and Table nothing on its own, because another of their
-crossings brings the same module. Table carries 70.0 KB eager.
+crossings brings the same module. Table carries 70.2 KB eager.
 
 ### Must not reach
 
@@ -438,7 +438,7 @@ an allowlist row does.
   part, 3.7 KB gzip, with or without a `tooltip` prop. The tooltip's layer
   loads on demand (INV1).
 - INV10 gap: Table's import reaches the cell context menu's trigger,
-  29.5 KB gzip, for cells with no actions, while `component:TableCell` PR1
+  29.6 KB gzip, for cells with no actions, while `component:TableCell` PR1
   says a cell without actions reaches no menu module. The menu itself loads
   on demand (INV1).
 - INV3 gap: no record says how a tooltip's description reaches assistive

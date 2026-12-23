@@ -161,7 +161,7 @@ describe('ContextMenu surface loading', () => {
     ).toBeTruthy();
   });
 
-  it('starts the load at focus and at a press from any pointer, a finger included', async () => {
+  it('starts the load at focus', async () => {
     const trigger = await renderMenu();
     fireEvent.focusIn(trigger);
     await loadsReach(1);
@@ -310,6 +310,42 @@ describe('ContextMenu surface loading', () => {
       expect(screen.queryByRole('menu', {hidden: true})).toBeNull();
 
       // The next press opens the menu.
+      expect(fireEvent.contextMenu(trigger, {clientX: 40, clientY: 20})).toBe(
+        false,
+      );
+      expect(
+        await screen.findByRole(
+          'menuitem',
+          {name: 'Edit', hidden: true},
+          {timeout: 15000},
+        ),
+      ).toBeTruthy();
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('asks for the menu again at a mouse entry after a failed load, and the next right-click opens it', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      failNext = true;
+      const trigger = await renderMenu();
+
+      fireEvent.pointerEnter(trigger, {pointerType: 'mouse'});
+      await loadsReach(1);
+      await vi.waitFor(() => expect(warn).toHaveBeenCalledTimes(1));
+
+      // A later intent asks the loader again, and this load succeeds.
+      fireEvent.pointerLeave(trigger, {pointerType: 'mouse'});
+      fireEvent.pointerEnter(trigger, {pointerType: 'mouse'});
+      await loadsReach(2);
+      await releaseLoad();
+      const {contextMenuSurface} = await import('./lazyContextMenuSurface');
+      await vi.waitFor(
+        () => expect(contextMenuSurface.loaded()).not.toBeNull(),
+        {timeout: 15000},
+      );
+
       expect(fireEvent.contextMenu(trigger, {clientX: 40, clientY: 20})).toBe(
         false,
       );
