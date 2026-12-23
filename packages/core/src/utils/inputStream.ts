@@ -186,7 +186,9 @@ export function isMouseMove(event: MouseEvent): boolean {
   const before = event.isTrusted
     ? mouseMoves.get(event.view ?? window)?.before
     : undefined;
-  return before?.x !== event.clientX || before.y !== event.clientY;
+  return (
+    before == null || before.x !== event.clientX || before.y !== event.clientY
+  );
 }
 
 /**

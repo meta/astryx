@@ -300,6 +300,7 @@ const DIR_TO_REGISTRY_KEY: Record<string, string | string[]> = {
   CheckboxInput: 'checkbox-input',
   ContextMenu: 'context-menu',
   Dialog: 'dialog',
+  Divider: 'divider',
   Drawer: 'drawer',
   DropdownMenu: 'dropdown-menu',
   Field: 'field',
