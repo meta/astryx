@@ -31,7 +31,7 @@ import {
   type StaticServer,
 } from '@astryxdesign/a11y-spec/storybook';
 
-const OUTPUT = path.resolve('test-results/togglebutton-audit-evidence');
+const OUTPUT = path.resolve('test-results/toggle-button-audit-evidence');
 const WIDE = {width: 800, height: 600};
 const PHONE = {width: 390, height: 844};
 const NARROW = {width: 320, height: 640};
