@@ -132,7 +132,8 @@ hook's own import reaches the engine.
 
 The shared module loader (`utils/moduleLoader.ts`, `createModuleLoader`) holds
 one pending load per module, caches a success, and resets after a failure. It
-catches a failed load and renders the load's `fallback` (INV6).
+catches a failed load, and the host renders the `fallback` its loader call
+passes (INV6).
 `module:LayerProvider/moduleLoader` owns its contract.
 
 ## Boundaries and invariants
@@ -214,14 +215,18 @@ catches a failed load and renders the load's `fallback` (INV6).
   operable, the held intent is dropped, and any native behavior the trigger
   suppressed returns (the browser's own context menu). Development builds
   warn once per loader. A later intent asks the loader again, and the
-  fallback renders until a load succeeds; the loader asks at no other time
+  fallback renders until a load succeeds. The loader asks by itself at no
+  other time; a surface's own record may name more asks, as
+  `component:Toast` FR16 names timed and reconnect retries for its viewport
   (DEC-8). Whether an ask fetches the chunk again is the browser's, so a
   later intent recovers only where the engine fetches a failed URL again: in
   a build that loads chunks as native ES modules, Chromium 159 and WebKit
   27.2 fetch it again and the surface recovers, while Chromium 149, Firefox
   151 and WebKit 26.5 keep the failed module for that URL, so the fallback
   renders until the page reloads. A surface that loads through DEC-7's
-  lazy-surface boundary gets the behavior that boundary gives (DEC-7).
+  lazy-surface boundary gets the behavior that boundary gives (DEC-7). Any
+  other deferred load keeps the trigger and the page mounted, drops the held
+  intent, warns once in development, and imports again at a later intent.
 - **INV7 — Opt-in capabilities are reachable only through their own
   import.** A capability's code lives in modules that only its own public
   import (its hook, constructor, or plugin factory) reaches. The component it
@@ -426,9 +431,6 @@ an allowlist row does.
   no menu renders a `fallback`.
 - INV6 gap: after a failed import, ProgressBar's mark tooltip does not load
   again until the page reloads.
-- INV6 gap: Text's truncation tooltip and the cut-text module ask the loader
-  only from an Effect that a repeated hover, tap or focus does not run again,
-  so after a failed load a later intent does not ask again.
 - INV6 gap: Text's truncation tooltip, the cut-text module, PowerSearch's
   value-only matches, and Lab's EmojiPicker data drop a failed load with no
   development warning.
@@ -778,7 +780,8 @@ fallback renders until a load succeeds (FR4). In an engine that keeps a
 failed module, it renders until the page reloads (INV6).
 
 Rejected: the loader asking again by itself, at a reconnect or on a timer,
-which would add a retry mode.
+which would add a retry mode to every load; a surface whose own record names
+such asks makes them itself.
 
 ## Open questions
 
