@@ -153,7 +153,7 @@ export const docs = {
       {
         name: 'Keyboard',
         category: 'Keyboard',
-        description: 'The tree is one Tab stop, on the selected row or else the first enabled row. Up and Down move between visible rows, and Home and End jump to the first and last. Right expands a row or moves into its first child; Left collapses a row or moves to its parent. Right and Left swap in right-to-left layouts. Typing jumps to the next row whose label starts with the typed text. Enter or Space clicks the first link or button in the row, in this order: a control in startContent, the row\'s own link or onClick, then a control in endContent. A row with none of these toggles.',
+        description: 'The tree is one Tab stop, on the selected row or else the first enabled row. Up and Down move between visible rows, and Home and End jump to the first and last. Right expands a row or moves into its first child; Left collapses a row or moves to its parent. Right and Left swap in right-to-left layouts. Typing jumps to the next row whose label starts with the typed text. Enter or Space clicks the first link or button in the row, in this order: a control in startContent, the row\'s own link or onClick, then a control in endContent. A row with none of these toggles. Controls in startContent and endContent, open shadow roots included, are not Tab stops (a control in a closed shadow root, or in a shadow root attached after the content outside it last changed, keeps its own; label and description content, controls under aria-hidden or inert inside the content, media players with their controls, frames, image-map links, and the controls of a disabled row keep theirs): F2 on an enabled row moves focus to the first of those controls, Tab and Shift+Tab move between the row\'s controls, and Escape or F2 moves focus back to the row; during an IME composition in a row field, every key, F2 included, stays with the composition.',
       },
     ],
     bestPractices: [
@@ -251,7 +251,7 @@ export const docsZh = {
       {
         name: '键盘',
         category: 'Keyboard',
-        description: '树只占一个 Tab 停靠点，位于选中的行，否则位于第一个可用行。上下方向键在可见行之间移动，Home 和 End 跳到第一行和最后一行。右方向键展开一行或移入其第一个子项；左方向键收起一行或移到其父项。在从右到左布局中左右方向键互换。输入字符会跳到下一个以所输入文本开头的行。Enter 或 Space 点击该行中的第一个链接或按钮，顺序为：startContent 中的控件、该行自己的链接或 onClick、endContent 中的控件。都没有时切换该行的展开状态。',
+        description: '树只占一个 Tab 停靠点，位于选中的行，否则位于第一个可用行。上下方向键在可见行之间移动，Home 和 End 跳到第一行和最后一行。右方向键展开一行或移入其第一个子项；左方向键收起一行或移到其父项。在从右到左布局中左右方向键互换。输入字符会跳到下一个以所输入文本开头的行。Enter 或 Space 点击该行中的第一个链接或按钮，顺序为：startContent 中的控件、该行自己的链接或 onClick、endContent 中的控件。都没有时切换该行的展开状态。startContent 和 endContent 中的控件（包括开放 shadow root 中的控件）不是 Tab 停靠点（封闭 shadow root 中的控件，或在该 shadow root 之外的内容最后一次变化之后才附加的 shadow root 中的控件，保留自己的 Tab 停靠点；标签和描述中的内容、内容中 aria-hidden 或 inert 下的控件、带控件的媒体播放器、框架、图像映射链接以及禁用行中的控件也保留）：在可用行上按 F2 会把焦点移到这些控件中的第一个，Tab 和 Shift+Tab 在该行的控件之间移动，按 Escape 或 F2 把焦点移回该行；在行内输入框进行输入法组合输入时，所有按键（包括 F2）都留给组合输入。',
       },
     ],
     bestPractices: [
@@ -281,7 +281,7 @@ export const docsDense = {
       {
         name: 'Keyboard',
         category: 'Keyboard',
-        description: 'One Tab stop (selected row, else first enabled); Up/Down/Home/End move; Right expands or enters child; Left collapses or goes to parent (swapped in RTL); typing jumps by label; Enter/Space clicks the row\'s first link/button (startContent control, row link/onClick, endContent control), else toggles.',
+        description: 'One Tab stop (selected row, else first enabled); Up/Down/Home/End move; Right expands or enters child; Left collapses or goes to parent (swapped in RTL); typing jumps by label; Enter/Space clicks the row\'s first link/button (startContent control, row link/onClick, endContent control), else toggles; slot controls (open shadow roots included; closed shadow roots, shadow roots attached after the content outside them last changed, label, description, aria-hidden/inert, media players with controls, frames, image-map links and disabled rows keep theirs) are not Tab stops: F2 enters them, Tab/Shift+Tab move between them, Escape or F2 returns to the row (not during IME composition).',
       },
     ],
     bestPractices: [
