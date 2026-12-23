@@ -54,18 +54,26 @@ for (const presentation of ['popover', 'bottom-sheet']) {
             center: top + height / 2,
           };
         };
+        const icon = element.querySelector('.astryx-icon');
+        if (!icon) throw new Error('Expected a start icon');
         return {
-          icon: box(element.querySelector('.astryx-icon')!),
+          icon: box(icon),
           tokens: Array.from(element.querySelectorAll('.astryx-token'), box),
         };
       }, direction);
-      const first = position.tokens[0];
-      const next = position.tokens.find(token => token.top > first.top + 1)!;
-      expect(next.start).toBeCloseTo(first.start, 0);
+      const [first, ...otherTokens] = position.tokens;
+      const next = otherTokens.find(token => token.top > first.top + 1);
+      expect(next?.start).toBeCloseTo(first.start, 0);
       expect(position.icon.start).toBeLessThan(first.start);
       expect(position.icon.center).toBeCloseTo(first.center, 0);
       if (presentation === 'bottom-sheet') {
-        await field.locator('.astryx-token').last().click();
+        // The trigger covers the field behind the display-only tokens.
+        const token = await field.locator('.astryx-token').last().boundingBox();
+        if (!token) throw new Error('Expected a visible wrapped token');
+        await page.mouse.click(
+          token.x + token.width / 2,
+          token.y + token.height / 2,
+        );
         await expect(
           page.getByRole('dialog', {name: 'Team Members'}),
         ).toBeVisible();
@@ -98,6 +106,6 @@ test('without opt-in, a later row can start beneath the icon', async ({
         return {left, top};
       }),
     );
-  const wrapped = rest.find(token => token.top > first.top + 1)!;
-  expect(wrapped.left).toBeLessThan(first.left);
+  const wrapped = rest.find(token => token.top > first.top + 1);
+  expect(wrapped?.left).toBeLessThan(first.left);
 });
