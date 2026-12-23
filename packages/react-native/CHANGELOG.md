@@ -68,6 +68,16 @@
   dismissal carries the panel down at the finger's speed with the scrim fading alongside. The palette now calls
   `onOpenChange(false)` once the panel has left, not at the release. Without the native view (the platform layer turned
   off) both keep their drawn swipe unchanged. No app change is needed.
+- **An open `Popover` or `DropdownMenu` follows its trigger when the screen or a library scroll view scrolls under
+  it.** An anchored surface measured its trigger when it opened, and again only when its layout changed or a sheet
+  around it settled. So a scroll with the surface open (a mouse wheel, a focus scroll) moved the trigger away and left
+  the surface where it was, sometimes over its own trigger. A screen's scroll view that feeds its chrome scroll source
+  (`ChromeScrollProvider`, every navigation screen's `ScreenScroll` or `useScreenScrollProps`) and the library's own
+  scroll views (`ScrollableArea`, `Table`, `TabList`, `TopNav`, `Carousel`, `CodeBlock`, Markdown's scrolled blocks)
+  now tell the anchored surfaces inside them when their scroll has come to rest, and the surface measures its trigger
+  again and moves with it. The library's scroll views take a scroll handler for this only while such a surface is
+  open. A scroll view an app renders itself that feeds no chrome scroll source sends no notice. No app change is
+  needed.
 - **An open `ContextMenu` on a `ChatMessageList` row follows its row when the list scrolls.** The drawn menu measured
   its area once, when it opened, so a scroll with the menu open (a mouse wheel, a focus scroll) moved the message away
   and left the menu where it was, over other messages. The list now tells anchored surfaces on its rows when a scroll
