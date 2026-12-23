@@ -16,7 +16,7 @@ export const docs = {
   },
   category: 'guide',
   description:
-    'When to use bar, line, area, and scatter charts and heatmaps, how to combine marks on one chart, the recipes for Recharts, D3, and Vega-Lite, and the mistakes to avoid with each.',
+    'When to use bar, line, area, and scatter charts and heatmaps, how to combine marks on one chart, pointers to the Recharts, D3, and Vega-Lite recipes, and the mistakes to avoid with each.',
   keywords: [
     'bar chart',
     'stacked bar chart',

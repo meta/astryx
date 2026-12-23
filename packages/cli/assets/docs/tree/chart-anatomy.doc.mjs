@@ -156,7 +156,7 @@ export const docs = {
           type: 'list',
           style: 'do',
           items: [
-            'Keep tick labels horizontal and readable. Hide labels to make room, never data or marks.',
+            'Keep tick labels horizontal and readable. When they crowd, show fewer date labels, and wrap or shorten category labels before rotating them. Hide labels, never data or marks.',
             'State the unit once, where readers look first: in the axis label, subtitle, tick format, or series name. Repeat it in tooltip rows and table headers.',
             'Let the value axis show magnitude, and leave value labels off bars unless readers need exact numbers without interacting, as "Dots and value labels" in {@link generic:chart-defaults} says.',
           ],
