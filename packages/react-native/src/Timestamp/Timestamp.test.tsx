@@ -233,6 +233,28 @@ describe('Timestamp', () => {
     ).toBe(dt({month: 'short', day: 'numeric', year: 'numeric'}, 'de-DE'));
   });
 
+  it('relative: the month tier stops at 11 before the year tier starts', () => {
+    const days = (count: number) =>
+      new Date(NOW + count * 86400 * 1000).toISOString();
+    const words = (
+      value: string,
+      format: 'relative' | 'relative_short' = 'relative',
+    ) =>
+      textContent(
+        renderStamp(<Timestamp id="ts" value={value} format={format} />).root,
+      );
+    expect(words(days(-359))).toBe('11 months ago');
+    expect(words(days(-360))).toBe('11 months ago');
+    expect(words(days(-364))).toBe('11 months ago');
+    expect(words(days(-364), 'relative_short')).toBe('11mo ago');
+    expect(words(days(-365))).toBe('1 year ago');
+    expect(words(days(-366))).toBe('1 year ago');
+    expect(words(days(364))).toBe('in 11 months');
+    expect(words(days(365))).toBe('in 1 year');
+    expect(words(days(-29))).toBe('4 weeks ago');
+    expect(words(days(-30))).toBe('1 month ago');
+  });
+
   it("without Intl.RelativeTimeFormat (Hermes): English words from CLDR's English patterns, other locales absolute", () => {
     const units: Array<[number, Intl.RelativeTimeFormatUnit]> = [
       [-30, 'second'],

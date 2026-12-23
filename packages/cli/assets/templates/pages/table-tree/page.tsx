@@ -620,7 +620,13 @@ function commitAge(epochMs: number): string {
   const elapsed = NOW - epochMs;
   for (const [unit, size] of AGE_UNITS) {
     if (elapsed >= size) {
-      return relativeFormat.format(-Math.floor(elapsed / size), unit);
+      // A 30-day month reaches 12 before the 365-day year tier starts. Cap
+      // the count at 11 so the month tier stops below the year it precedes.
+      const count = Math.floor(elapsed / size);
+      return relativeFormat.format(
+        unit === 'month' ? -Math.min(11, count) : -count,
+        unit,
+      );
     }
   }
   return 'just now';

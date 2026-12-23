@@ -134,7 +134,11 @@ function relative(
     'second',
     1,
   ];
-  const value = Math.trunc(seconds / size);
+  const truncated = Math.trunc(seconds / size);
+  // A 30-day month reaches 12 before the 365-day year tier starts. Cap the
+  // count at 11 so the month tier stops below the year it precedes.
+  const value =
+    unit === 'month' ? Math.max(-11, Math.min(11, truncated)) : truncated;
   if (!hasRelativeFormat()) {
     return englishRelative(value, unit, style);
   }

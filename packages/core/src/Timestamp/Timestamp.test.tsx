@@ -933,6 +933,51 @@ describe('Timestamp', () => {
     expect(screen.getByText('2 years ago')).toBeInTheDocument();
   });
 
+  it('stops the month tier at 11 before the year tier starts', () => {
+    const {rerender} = render(
+      <Timestamp value={Date.now() / 1000 - 359 * 86400} format="relative" />,
+    );
+    expect(screen.getByText('11 months ago')).toBeInTheDocument();
+
+    rerender(
+      <Timestamp value={Date.now() / 1000 - 360 * 86400} format="relative" />,
+    );
+    expect(screen.getByText('11 months ago')).toBeInTheDocument();
+
+    rerender(
+      <Timestamp value={Date.now() / 1000 - 364 * 86400} format="relative" />,
+    );
+    expect(screen.getByText('11 months ago')).toBeInTheDocument();
+
+    rerender(
+      <Timestamp
+        value={Date.now() / 1000 - 364 * 86400}
+        format="relative_short"
+      />,
+    );
+    expect(screen.getByText('11mo ago')).toBeInTheDocument();
+
+    rerender(
+      <Timestamp value={Date.now() / 1000 - 365 * 86400} format="relative" />,
+    );
+    expect(screen.getByText('1 year ago')).toBeInTheDocument();
+
+    rerender(
+      <Timestamp value={Date.now() / 1000 - 366 * 86400} format="relative" />,
+    );
+    expect(screen.getByText('1 year ago')).toBeInTheDocument();
+
+    rerender(
+      <Timestamp value={Date.now() / 1000 + 364 * 86400} format="relative" />,
+    );
+    expect(screen.getByText('in 11 months')).toBeInTheDocument();
+
+    rerender(
+      <Timestamp value={Date.now() / 1000 + 365 * 86400} format="relative" />,
+    );
+    expect(screen.getByText('in 1 year')).toBeInTheDocument();
+  });
+
   // --- Auto threshold ---
 
   it('respects custom autoThreshold', () => {

@@ -80,7 +80,9 @@ export function formatRelativeTime(
     count = Math.floor(absDiff / DAY);
     unit = 'day';
   } else if (absDiff < YEAR) {
-    count = Math.floor(absDiff / MONTH);
+    // A 30-day month reaches 12 before the 365-day year tier starts. Cap the
+    // count at 11 so the month tier stops below the year it precedes.
+    count = Math.min(11, Math.floor(absDiff / MONTH));
     unit = 'month';
   } else {
     count = Math.floor(absDiff / YEAR);
