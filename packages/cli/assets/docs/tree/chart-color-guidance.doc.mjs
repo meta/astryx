@@ -414,7 +414,7 @@ export const docs = {
             ],
             [
               'Hover region on bar charts',
-              'Use `--color-overlay-hover` to highlight the band without changing the series color. Round its corners with `--radius-inner`, within the shared corner limit.',
+              'Use `--color-overlay-hover` to highlight the band without changing the series color. Round all four of its corners with `--radius-inner`, within the shared corner limit.',
               'The hovered category’s band',
               '{@swatch --color-overlay-hover light} / {@swatch --color-overlay-hover dark}',
             ],
@@ -532,7 +532,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'For bars, cap the radius at the smallest of the theme’s inner radius, `--radius-inner` (6px in Neutral at the default 16px root font size, 4px in the base theme, before the cap), half the rendered width, and half the rendered height. Round that final bounded radius down to a whole CSS pixel. Never round data values, bar dimensions, scales, or baselines as part of this rule. The half-size cap is a geometric ceiling, not a guarantee that the mark keeps a square shape.',
+          text: 'For bars, cap the radius at the smallest of `--radius-inner`, half the rendered width, and half the rendered height. On a stacked bar, use the height of the segment that carries the rounded end. Round that final bounded radius down to a whole CSS pixel, and draw the corner as a circular arc. Read the radius from the token in the chart, as the hidden probe in "Build a themed Recharts bar chart" under "Style a Recharts chart with theme tokens" does: `useTheme().token()` returns the CSS value, such as `0.375rem`, not pixels. To check the result, with a 16px root font size `--radius-inner` is 6px in Neutral and 4px in the base theme. Never round data values, bar dimensions, scales, or baselines as part of this rule. The half-size cap is a geometric ceiling, not a guarantee that the mark keeps a square shape.',
         },
       ],
     },
