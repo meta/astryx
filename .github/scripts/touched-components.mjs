@@ -20,7 +20,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createRequire} from 'node:module';
-import {changedFolderMembers} from './a11y-pr-scope.mjs';
+import {changedFolderMembers, partHost} from './a11y-pr-scope.mjs';
 import {sharedModules} from './a11y-pr-contracts.mjs';
 import {WIDE_SHOT_CAP} from './visual-gate/lib/blocking.mjs';
 
@@ -338,8 +338,8 @@ export function auditedA11yOwners(report) {
 }
 
 /**
- * The accessibility result for one owner. Its own stories and its folder's
- * umbrella stories count: a new violation in either fails it, and an audit
+ * The accessibility result for one owner. Its own stories, its folder's
+ * umbrella stories and, for a chart part, its chart's stories count: a new violation in either fails it, and an audit
  * that failed before writing its report fails every owner.
  */
 export function a11yResult(
@@ -362,7 +362,13 @@ export function a11yResult(
     folder != null && folder !== identity.name
       ? `${identity.shortPackage}/${folder}`
       : null;
-  const counts = owner => namesOwner(owner, identity) || owner === umbrella;
+  // A chart part's own audit runs on its chart's stories (partHost).
+  const host =
+    folder != null
+      ? partHost(identity.key, `${identity.shortPackage}/${folder}`)
+      : null;
+  const counts = owner =>
+    namesOwner(owner, identity) || owner === umbrella || owner === host;
   const audited =
     auditedA11yOwners(report).some(counts) ||
     Object.keys(report.components ?? {}).some(component =>

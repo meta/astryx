@@ -126,14 +126,26 @@ export function changedFolderMembers(sources, repoRoot = process.cwd()) {
 }
 
 /**
- * Folders whose parts have no stories of their own: each part renders only
- * inside the named component's stories, so a change to a part audits those.
+ * Chart parts with no stories of their own: each renders only inside the named
+ * stories, so a change to the part audits those. A folder entry covers its
+ * parts; a part entry overrides it, and `null` names a part no story renders,
+ * which keeps the scope failing closed for it.
  */
 export const PART_HOSTS = Object.freeze({
   'lab/Radial': 'lab/RadialChart',
+  'lab/RadialTooltip': null,
   'lab/Sankey': 'lab/SankeyChart',
   'lab/ThreeD': 'lab/ThreeDChart',
+  // Only the Lab/3DChart/PopArt stories render the WebGL scatter.
+  'lab/ThreeDScatterGL': 'lab/3dchart-popart',
 });
+
+/** The stories' owner that renders a chart part, or null. */
+export function partHost(owner, umbrella) {
+  return Object.hasOwn(PART_HOSTS, owner)
+    ? PART_HOSTS[owner]
+    : (PART_HOSTS[umbrella] ?? null);
+}
 
 export function resolvePrA11yComponents(
   analysis,
@@ -190,7 +202,7 @@ export function resolvePrA11yComponents(
       owners.add(umbrella);
       continue;
     }
-    const host = PART_HOSTS[umbrella];
+    const host = partHost(owner, umbrella);
     if (host && routed(host)) {
       owners.add(host);
       continue;

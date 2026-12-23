@@ -193,18 +193,6 @@ describe('fast PR accessibility scope', () => {
       'Lab/SankeyChart',
       'lab/SankeyChart',
     ],
-    [
-      'lab/Radial',
-      'lab-radialchart--default',
-      'Lab/RadialChart',
-      'lab/RadialChart',
-    ],
-    [
-      'lab/ThreeD',
-      'lab-threedchart--default',
-      'Lab/ThreeDChart',
-      'lab/ThreeDChart',
-    ],
   ])(
     'routes the parts of %s through the chart stories that render them',
     (source, storyId, title, chart) => {
@@ -236,6 +224,35 @@ describe('fast PR accessibility scope', () => {
       ).toThrow('No scoped Storybook route');
     },
   );
+
+  it('routes a part its chart does not render to the stories that do, or fails closed', () => {
+    const routes = buildStoryComponentRoutes({
+      stories: [
+        {id: 'lab-threedchart--scatter-3-d', title: 'Lab/ThreeDChart'},
+        {id: 'lab-3dchart-popart--gallery', title: 'Lab/3DChart/PopArt'},
+        {id: 'lab-radialchart--pie-chart', title: 'Lab/RadialChart'},
+      ],
+      publicComponentsByPackage: {lab: ['ThreeDChart', 'RadialChart']},
+    });
+    const result = resolvePrA11yComponents(
+      analysis({unresolvedComponentSources: ['lab/ThreeD']}),
+      process.cwd(),
+      routes,
+    );
+    // ThreeDScatterGL renders only in the PopArt stories.
+    expect(result).toContain('lab/3dchart-popart');
+    expect(storyIdsForComponentFilters(routes, result)).toContain(
+      'lab-3dchart-popart--gallery',
+    );
+    // No story renders RadialTooltip, so a Radial change still fails closed.
+    expect(() =>
+      resolvePrA11yComponents(
+        analysis({unresolvedComponentSources: ['lab/Radial']}),
+        process.cwd(),
+        routes,
+      ),
+    ).toThrow('No scoped Storybook route for lab/RadialTooltip or lab/Radial');
+  });
 
   it.each([
     {modifiedComponentOwners: []},
