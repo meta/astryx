@@ -2000,10 +2000,10 @@ describe('RadioList types without isClearable', () => {
 });
 
 describe('RadioList clears the browser radio focus memory on leaving (FR4, PR1)', () => {
-  function renameCount(value: string) {
+  function renameCount(value: string | null) {
     render(
       <>
-        <RadioList label="Plan" value={value} onChange={() => {}}>
+        <RadioList label="Plan" isClearable value={value} onChange={() => {}}>
           <RadioListItem label="Basic" value="basic" />
           <RadioListItem label="Pro" value="pro" />
         </RadioList>
@@ -2029,7 +2029,11 @@ describe('RadioList clears the browser radio focus memory on leaving (FR4, PR1)'
     expect(renameCount('')).toBe(2);
   });
 
-  it('with a value, picked or matching no option, leaving changes nothing', () => {
+  it('with nothing picked in a clearable group, leaving writes the radios name again', () => {
+    expect(renameCount(null)).toBe(2);
+  });
+
+  it('with a picked value, leaving changes nothing', () => {
     expect(renameCount('pro')).toBe(0);
   });
 

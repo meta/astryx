@@ -439,7 +439,10 @@ export function RadioList({
   const clearRadioFocusMemory = useCallback(
     (e: React.FocusEvent<HTMLDivElement>) => {
       const next = e.relatedTarget;
-      if (value !== '' || (isElement(next) && e.currentTarget.contains(next))) {
+      if (
+        (value != null && value !== '') ||
+        (isElement(next) && e.currentTarget.contains(next))
+      ) {
         return;
       }
       const radios = Array.from(
