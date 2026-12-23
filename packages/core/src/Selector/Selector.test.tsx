@@ -31,7 +31,7 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import * as stylex from '@stylexjs/stylex';
-import {Suspense, startTransition, use, useState} from 'react';
+import {StrictMode, Suspense, startTransition, use, useState} from 'react';
 import type {ReactNode} from 'react';
 import {Selector} from './Selector';
 import {SelectorOption} from './SelectorOption';
@@ -691,7 +691,7 @@ describe('Selector', () => {
     expect(popover?.className).toContain('useLayer__styles.alignInlineStart');
   });
 
-  it('clamps the default selected-item overlay to the viewport', async () => {
+  it('places the default selected-item overlay by CSS, clamped to the gutter and the room above a keyboard, with no position fallback', async () => {
     const restoreRects = mockSelectorRects();
     const user = userEvent.setup();
     try {
@@ -707,138 +707,23 @@ describe('Selector', () => {
       await user.click(screen.getByRole('combobox'));
       const popover = screen
         .getByRole('listbox', {hidden: true})
-        .closest('[popover]');
-      // The measured shift, or higher by the software keyboard's term. With
-      // no keyboard inset the term falls back to the room below the anchor,
-      // so it is 0 and the shift stands.
+        .closest('[popover]') as HTMLElement;
+      // The layer owns the placement: the selected row's point on the
+      // anchor's centre, between the block-start gutter and the room above
+      // the block-end gutter or a software keyboard. Scrolling reads nothing.
       await waitFor(() => {
-        expect(popover?.getAttribute('style')).toContain(
-          '--_selector-overlay-margin: min(-110px, max(-190px, calc(-110px - var(--_layer-keyboard-inset-block-end, -110px))))',
+        expect(popover.style.getPropertyValue('--_layer-align-offset')).toBe(
+          '46px',
         );
       });
-      expect(popover?.getAttribute('style')).toContain(
-        'margin-block-start: var(--_selector-overlay-margin)',
+      const style = popover.getAttribute('style') ?? '';
+      expect(style).toContain(
+        'calc(anchor(center) - var(--_layer-align-offset))',
       );
+      expect(style).toContain('var(--_layer-keyboard-inset-block-end, 0px)');
+      expect(style).toContain('position-try-fallbacks: none');
+      expect(style).not.toContain('--_selector-overlay-margin');
     } finally {
-      restoreRects();
-    }
-  });
-
-  it.each([
-    ['below its anchor', 'marginBlockEnd', null],
-    ['already flipped above its anchor', 'marginBlockStart', 'self-end'],
-  ])(
-    "keeps the overlay out of the layer's viewport gutter, the layer %s",
-    async (_, gutterMargin, flippedAlignSelf) => {
-      const restoreRects = mockSelectorRects();
-      // The layer keeps a 16 px gutter from the viewport's block end. A flip
-      // moves it to the block-start margin and mirrors the layer's block
-      // self alignment to the block end.
-      const realGetComputedStyle = window.getComputedStyle.bind(window);
-      const styleSpy = vi
-        .spyOn(window, 'getComputedStyle')
-        .mockImplementation((element, pseudo) => {
-          const style = realGetComputedStyle(element, pseudo);
-          if (
-            element instanceof HTMLElement &&
-            element.hasAttribute('popover')
-          ) {
-            Object.defineProperty(style, gutterMargin, {value: '16px'});
-            if (flippedAlignSelf != null) {
-              Object.defineProperty(style, 'alignSelf', {
-                value: flippedAlignSelf,
-              });
-            }
-          }
-          return style;
-        });
-      const user = userEvent.setup();
-      try {
-        render(
-          <Selector
-            label="Fruit"
-            options={OPTIONS}
-            value="Banana"
-            onChange={() => {}}
-          />,
-        );
-
-        await user.click(screen.getByRole('combobox'));
-        const popover = screen
-          .getByRole('listbox', {hidden: true})
-          .closest('[popover]');
-        // 16 px higher than without the gutter (110 px), so the list ends at
-        // the gutter in the 200 px viewport.
-        await waitFor(() => {
-          expect(popover?.getAttribute('style')).toContain(
-            '--_selector-overlay-margin: min(-126px,',
-          );
-        });
-      } finally {
-        styleSpy.mockRestore();
-        restoreRects();
-      }
-    },
-  );
-
-  it('measures the overlay again when a scroll stop re-picks the list onto the other side', async () => {
-    const restoreRects = mockSelectorRects();
-    // The browser picks the layer's side. A block flip mirrors the layer's
-    // block self alignment to the block end and moves the gutter to the
-    // block-start margin.
-    let isFlipped = false;
-    const realGetComputedStyle = window.getComputedStyle.bind(window);
-    const styleSpy = vi
-      .spyOn(window, 'getComputedStyle')
-      .mockImplementation((element, pseudo) => {
-        const style = realGetComputedStyle(element, pseudo);
-        if (
-          isFlipped &&
-          element instanceof HTMLElement &&
-          element.hasAttribute('popover')
-        ) {
-          Object.defineProperty(style, 'alignSelf', {value: 'self-end'});
-          Object.defineProperty(style, 'marginBlockStart', {value: '16px'});
-        }
-        return style;
-      });
-    // Scroll stops arrive as `scrollend`.
-    const view = window as {onscrollend?: unknown};
-    view.onscrollend = null;
-    const user = userEvent.setup();
-    try {
-      render(
-        <Selector
-          label="Fruit"
-          options={OPTIONS}
-          value="Banana"
-          onChange={() => {}}
-        />,
-      );
-      await user.click(screen.getByRole('combobox'));
-      const popover = screen
-        .getByRole('listbox', {hidden: true})
-        .closest('[popover]');
-      // Opened below its anchor: the margin below the anchor.
-      await waitFor(() => {
-        expect(popover?.getAttribute('style')).toContain(
-          '--_selector-overlay-margin: min(-110px,',
-        );
-      });
-      // A scroll stops, and the re-pick puts the list above its anchor.
-      isFlipped = true;
-      act(() => {
-        document.dispatchEvent(new Event('scrollend'));
-      });
-      // The margin for a list above its anchor ends at the keyboard's term.
-      await waitFor(() => {
-        expect(popover?.getAttribute('style')).toContain(
-          'var(--_layer-keyboard-inset-block-end, 0px))))',
-        );
-      });
-    } finally {
-      delete view.onscrollend;
-      styleSpy.mockRestore();
       restoreRects();
     }
   });
@@ -876,10 +761,13 @@ describe('Selector', () => {
         .getByRole('listbox', {hidden: true})
         .closest('[popover]');
       await waitFor(() => {
-        // 68px geometric alignment plus the 1px optical correction.
-        expect(popover?.getAttribute('style')).toContain(
-          '--_selector-overlay-margin: min(-69px,',
-        );
+        // The row's untransformed centre, 36 + 32 / 2, plus the 1 px optical
+        // correction; the scaled rects play no part.
+        expect(
+          (popover as HTMLElement | null)?.style.getPropertyValue(
+            '--_layer-align-offset',
+          ),
+        ).toBe('53px');
       });
     } finally {
       restoreRects();
@@ -1053,8 +941,8 @@ describe('Selector', () => {
           .getByRole('listbox', {hidden: true})
           .closest('[popover]') as HTMLElement;
         await waitFor(() => {
-          expect(popover.getAttribute('style')).toContain(
-            '--_selector-overlay-margin: min(-110px,',
+          expect(popover.style.getPropertyValue('--_layer-align-offset')).toBe(
+            '46px',
           );
         });
         expect(popover.style.getPropertyValue('--x-marginBlockStart')).toBe('');
@@ -3515,6 +3403,70 @@ describe('Selector', () => {
         await waitFor(() => expect(readOnlyTrigger).toHaveFocus());
         expect(screen.queryByRole('dialog', h)).not.toBeInTheDocument();
         expect(screen.queryByRole('listbox', h)).not.toBeInTheDocument();
+      },
+    );
+
+    // The close follows the caller's prop, not a press, so the layer's open
+    // state must end with it: a later editable render does not reopen the list.
+    const readOnlyCloseCases = [
+      {presentation: 'popover', isStrict: false},
+      {presentation: 'popover', isStrict: true},
+      {presentation: 'bottom-sheet', isStrict: false},
+      {presentation: 'bottom-sheet', isStrict: true},
+    ] as const;
+
+    it.each(readOnlyCloseCases)(
+      'turning read-only on closes and resets the open $presentation, and turning it off keeps it closed (strict=$isStrict)',
+      async ({presentation, isStrict}) => {
+        const user = userEvent.setup();
+        const selector = (isReadOnly: boolean) => {
+          const field = (
+            <Selector
+              label="Fruit"
+              options={OPTIONS}
+              value="Apple"
+              hasSearch
+              presentation={presentation}
+              isReadOnly={isReadOnly}
+            />
+          );
+          return isStrict ? <StrictMode>{field}</StrictMode> : field;
+        };
+        const {rerender} = render(selector(false));
+        await user.click(
+          screen.getByRole('button', {name: SEARCH_TRIGGER_NAME}),
+        );
+        const search = await screen.findByRole('combobox', h);
+        await waitFor(() => expect(search).toHaveFocus());
+        await user.keyboard('ap');
+        await waitFor(() => expect(search).toHaveValue('ap'));
+
+        rerender(selector(true));
+        if (presentation === 'bottom-sheet') {
+          const dialog = screen.getByRole('dialog', {...h, name: 'Fruit'});
+          await waitFor(() => expect(dialog).not.toHaveAttribute('aria-modal'));
+          const panel = dialog.querySelector<HTMLElement>(
+            '.astryx-bottom-sheet',
+          );
+          fireEvent.transitionEnd(panel!, {propertyName: 'transform'});
+        }
+        const readOnlyTrigger = screen.getByRole('combobox', {name: 'Fruit'});
+        await waitFor(() => expect(readOnlyTrigger).toHaveFocus());
+        expect(screen.queryByRole('listbox', h)).not.toBeInTheDocument();
+        expect(readOnlyTrigger).not.toHaveAttribute('aria-expanded', 'true');
+        expect(politeRegion()?.textContent ?? '').toBe('');
+
+        rerender(selector(false));
+        await act(async () => {});
+        const editableTrigger = screen.getByRole('button', {
+          name: SEARCH_TRIGGER_NAME,
+        });
+        expect(editableTrigger).toHaveAttribute('aria-expanded', 'false');
+        expect(document.querySelector('[popover-open]')).toBeNull();
+        expect(document.querySelector('dialog[open]')).toBeNull();
+
+        await user.click(editableTrigger);
+        expect(await screen.findByRole('combobox', h)).toHaveValue('');
       },
     );
 

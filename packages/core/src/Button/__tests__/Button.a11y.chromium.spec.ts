@@ -47,6 +47,7 @@ import {
 } from '@astryxdesign/a11y-spec/chromium';
 import {
   DEFAULT_STORYBOOK_DIR,
+  remountStory,
   serveStorybook,
   type StaticServer,
 } from '@astryxdesign/a11y-spec/storybook';
@@ -75,9 +76,17 @@ function storyUrl(storyId: string): string {
 }
 
 /** Load the story this state names and wait for its control to exist. */
-async function mountState(page: Page, state: ButtonBindingRow): Promise<void> {
-  await page.goto(storyUrl(state.storyId), {waitUntil: 'load'});
-  await holdMotionStill(page);
+async function mountState(
+  page: Page,
+  state: ButtonBindingRow,
+  {remount = false}: {remount?: boolean} = {},
+): Promise<void> {
+  if (remount) {
+    await remountStory(page, state.storyId);
+  } else {
+    await page.goto(storyUrl(state.storyId), {waitUntil: 'load'});
+    await holdMotionStill(page);
+  }
   await page
     .locator('#storybook-root')
     .getByRole('button')
@@ -113,16 +122,19 @@ async function runState(
   cdp: CDPSession,
   state: ButtonBindingRow,
 ): Promise<BindingResult> {
+  let loaded = false;
   return checkAccessibilitySpec({
     spec: BUTTON_PATTERN,
     binding: state.binding,
     state: state.id,
     facts: state.facts,
     knownFailures: BUTTON_KNOWN_FAILURES,
-    // Reload per expectation: each one starts from the state the story renders,
-    // not from whatever the previous expectation left behind.
+    // A fresh mount per expectation: each one starts from the state the story
+    // renders, not from whatever the previous expectation left behind. Only the
+    // first loads the page.
     mount: async () => {
-      await mountState(page, state);
+      await mountState(page, state, {remount: loaded});
+      loaded = true;
       return createChromiumHarness({
         page,
         subject: page.locator('#storybook-root').getByRole('button').first(),

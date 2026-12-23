@@ -90,7 +90,8 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Icon           | caller node             | The visible glyph; required.          | Every state; hidden behind the Spinner while pending, unless it paints its own colors (`component:Button` FR8 gap). | required | `component:IconButton` | Stable    | TypeScript rejects a missing `icon`.                           |
 
 Every other concept (variant, size, elevation, pending, availability, link
-mode, width, tooltip) is Button's, with Button's defaults.
+mode, width, tooltip, and the pressed theme state a caller's `aria-pressed`
+sets) is Button's, with Button's defaults (`component:Button` FR14, DEC-2).
 
 ## Behavioral and layout contract
 
@@ -108,12 +109,13 @@ mode, width, tooltip) is Button's, with Button's defaults.
 
 ### Representative states
 
-| State                | Required invariant                                             | Allowed variation           |
-| -------------------- | -------------------------------------------------------------- | --------------------------- |
-| At rest              | Square by default, named by `label`; icon only.                | Variant, size, theme paint. |
-| Floating (elevation) | Shadow for the chosen tier on the surface.                     | Tier.                       |
-| Loading              | Button's pending state: Spinner, `aria-busy`, still focusable. | Spinner delay.              |
-| Disabled             | Button's disabled state (`component:Button` FR10).             | Tooltip present or not.     |
+| State                | Required invariant                                               | Allowed variation            |
+| -------------------- | ---------------------------------------------------------------- | ---------------------------- |
+| At rest              | Square by default, named by `label`; icon only.                  | Variant, size, theme paint.  |
+| Floating (elevation) | Shadow for the chosen tier on the surface.                       | Tier.                        |
+| Loading              | Button's pending state: Spinner, `aria-busy`, still focusable.   | Spinner delay.               |
+| Disabled             | Button's disabled state (`component:Button` FR10).               | Tooltip present or not.      |
+| Pressed toggle       | `aria-pressed` set; `data-is-pressed` reflects it (Button FR14). | Theme paint for `isPressed`. |
 
 ### Transformation and precedence order
 
