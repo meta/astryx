@@ -504,7 +504,16 @@ export function SegmentedControl({
         ? disabledMessageTooltip.describedBy
         : undefined,
       isTouchPresentation,
-      clear: isClearable ? () => onChange(null) : null,
+      clear: isClearable
+        ? (segment: HTMLElement) => {
+            // The segment paints its surface again, and the browser reads it,
+            // so its CSS transition fades the surface out when the clear
+            // commits.
+            selection.settle();
+            getComputedStyle(segment).getPropertyValue('background-color');
+            onChange(null);
+          }
+        : null,
     }),
     [
       value,
@@ -516,6 +525,7 @@ export function SegmentedControl({
       disabledMessageTooltip.describedBy,
       isTouchPresentation,
       isClearable,
+      selection,
     ],
   );
 

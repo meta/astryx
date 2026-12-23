@@ -39,7 +39,7 @@ export interface SegmentedControlContextValue {
    * A clearable control's clear, called by a click on the selected segment:
    * `onChange` receives `null`. `null` without `isClearable`.
    */
-  clear?: (() => void) | null;
+  clear?: ((segment: HTMLElement) => void) | null;
 }
 
 export const SegmentedControlContext =

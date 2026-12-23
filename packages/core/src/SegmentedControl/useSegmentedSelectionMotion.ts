@@ -371,6 +371,8 @@ export interface SegmentedSelection {
   readonly isPressing: () => boolean;
   /** A key went down: a focus move it causes is the keyboard's, and selects. */
   readonly keyPressed: () => void;
+  /** Hands the surface back to its segment now and hides the lens. */
+  readonly settle: () => void;
 }
 
 export interface SegmentedSelectionMotionOptions {
@@ -1689,6 +1691,7 @@ export function useSegmentedSelectionMotion(
   const [selection] = useState<SegmentedSelection>(() => ({
     isPressing: () => motion.isPressed || clickWait.isAwaiting(),
     keyPressed: clickWait.end,
+    settle: () => motion.settle(),
   }));
   return {selection, attachTrack};
 }
