@@ -13,7 +13,7 @@
  *   CommonMark way (markdownListIndentation.ts), so a child written four
  *   spaces under `100. parent` (content column five) would read back at the
  *   parent's level; indenting to the content column keeps an edited list's
- *   structure when it is read again (spec:AST-062 FR3).
+ *   structure when it is read again.
  */
 
 import {
@@ -74,6 +74,7 @@ function exportList(
   return lines.join('\n');
 }
 
+// Defined by spec:AST-062 FR3.
 export const LIST_EXPORT: ElementTransformer = {
   dependencies: [ListNode, ListItemNode],
   export: (node, exportChildren) =>

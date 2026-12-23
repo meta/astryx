@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Test seams compile only into the XCTest build (security 8205f6fa): the WebRTC hardening override
+// Test seams compile only into the XCTest build: the WebRTC hardening override
 // (AstryxWebSetPrivateHardeningForTesting and its variable) sits inside `#if ASTRYX_TEST_SEAMS`, and the podspec defines
 // that macro only for the XCTest pod install (ASTRYX_POD_TESTS=1). The built-binary check is
 // platform/scripts/check-release-test-seams.sh (run by the app's Release build script). Source facts only.

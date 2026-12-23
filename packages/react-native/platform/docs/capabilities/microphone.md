@@ -21,7 +21,7 @@ microphone permission's host entries. Part of `@astryxdesign/react-native` (nati
   through the URL's resource value), so the capability ships no `PrivacyInfo.xcprivacy`.
 - Background: no background recording in revision 1 (no background-audio mode or microphone foreground service is asked
   for); leaving the app finishes the file and keeps it (`stopped`, reason `background`).
-- Preview projects: the module is served and self-gated; a project's permission read and `start` answer `not-allowed`.
+- Namespaced runtimes: the module is served and self-gated; a project's permission read and `start` answer `not-allowed`.
 - Tests: `/testing`'s `mockAudioRecorder()` / `mockMicrophoneCapability()` over a fake whose permission
   (`scriptMicrophonePermission`), levels (`emitRecordingLevels`), state changes (`emitRecordingState`) and failures
   (`scriptAudioRecorderFailure`) are scripted, with `audioRecordings()` to read what it saw; `describeMicrophoneContract`.

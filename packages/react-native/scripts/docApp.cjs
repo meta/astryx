@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// CommonJS twin of docApp.mjs: the repository's doc app (the folder the root `.doc-app` file names), when the checkout
+// CommonJS twin of docApp.mjs: the repository's example app (the folder the root `.doc-app` file names), when the checkout
 // has one; null in a checkout of the package alone.
 'use strict';
 
@@ -9,7 +9,7 @@ const path = require('node:path');
 
 const REPO_ROOT = path.resolve(__dirname, '..', '..', '..');
 
-/** The doc app's absolute folder, or null when the checkout has none. */
+/** The example app's absolute folder, or null when the checkout has none. */
 function docAppRoot(repoRoot = REPO_ROOT) {
   try {
     const folder = fs.readFileSync(path.join(repoRoot, '.doc-app'), 'utf8').split('\n')[0].trim();

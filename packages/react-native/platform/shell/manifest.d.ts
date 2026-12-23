@@ -195,32 +195,3 @@ export interface AstryxShellManifest {
   /** Named overrides a build picks with `--profile`; several compose in order. */
   profiles?: {[name: string]: ShellProfile};
 }
-
-/**
- * `astryx.preview`, beside `shell`: what a project that runs inside the host app's Preview declares (all optional;
- * `platform/shell/manifest.js` `normalizePreview` checks it, nothing generates from it). `module`, `name`, `port` and
- * `entry` are the CLI `preview` verb's (left out: the app's name, its display name, the start script's port or 8081,
- * `index.js`); `requires`, `ignoreHostCheck` and `fonts` are what the host app hands its host prelude in the project's
- * runtime (`@astryxdesign/react-native/preview/host` `previewPreludeScript`).
- */
-export interface AstryxPreviewManifest {
-  /** The AppRegistry module the Preview link opens. */
-  module?: string;
-  /** The display name the link carries. */
-  name?: string;
-  /** The development server's port. */
-  port?: number;
-  /** The entry file the server bundles. */
-  entry?: string;
-  /** Native names (views or modules) the project cannot run without; the host check fails and names a missing one. */
-  requires?: string[];
-  /** Report the host check but ask the app not to refuse the project on it. */
-  ignoreHostCheck?: boolean;
-  /** The project's font table, family → weight (`100`…`900`) → the PostScript name registered for it. */
-  fonts?: {[family: string]: {[weight: string]: string}};
-  /** What the host app's Preview shows behind the project until its first frame (as its launch screen would standalone). */
-  launch?: {
-    /** A hex colour: `#rgb`, `#rrggbb` or `#rrggbbaa`. */
-    backgroundColor?: string;
-  };
-}

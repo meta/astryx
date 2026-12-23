@@ -11,7 +11,7 @@ NS_ASSUME_NONNULL_BEGIN
 /**
  * The module's work, behind the engine-neutral seam (AstryxPermissionsModule): the React Native module forwards each
  * method here, and another engine calls it directly. `namespaceProvider` answers the namespace of the runtime the calls
- * come from: a Preview project passes the capability gate first.
+ * come from: a namespaced runtime passes the capability gate first.
  */
 @interface AstryxPermissionsService : NSObject <AstryxPermissionsModule>
 - (instancetype)initWithNamespaceProvider:(NSString * (^)(void))namespaceProvider NS_DESIGNATED_INITIALIZER;

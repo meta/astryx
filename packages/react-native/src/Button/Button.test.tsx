@@ -84,13 +84,14 @@ describe('Button', () => {
     expect(renderEveryExample(examples).length).toBe(4 * storyCount(examples));
   });
 
-  it('contract: secondary, md, flat by default — theme fill, label words, element height', () => {
+  it("contract: secondary, md, flat by default — theme fill, label words, Button's md height", () => {
     expect(BUTTON_CONTRACT.core.variant?.default).toBe('secondary');
     expect(BUTTON_CONTRACT.core.size?.default).toBe('md');
     const {tree, style, a} = renderButton(button());
     expect(style).toMatchObject({
       backgroundColor: a.tokens.color.neutral,
-      minHeight: a.scaled(a.tokens.size.elementMd),
+      // The theme's own Button md (`size.buttonMd`) when it sets one, else the md element height.
+      minHeight: a.scaled(a.tokens.size.buttonMd ?? a.tokens.size.elementMd),
       borderRadius: a.tokens.radius.element,
     });
     expect(style.boxShadow).toBeUndefined();
@@ -233,7 +234,13 @@ describe('Button', () => {
     for (const size of ['sm', 'md', 'lg'] as const) {
       const key = `element${size[0]!.toUpperCase()}${size[1]}` as 'elementSm';
       const rendered = renderButton(button({size, icon: 'check'}));
-      expect(rendered.style.minHeight).toBe(a.scaled(a.tokens.size[key]));
+      expect(rendered.style.minHeight).toBe(
+        a.scaled(
+          size === 'md'
+            ? (a.tokens.size.buttonMd ?? a.tokens.size[key])
+            : a.tokens.size[key],
+        ),
+      );
       expect(flattenedStyle(images(rendered.root)[0]!).width).toBe(
         size === 'lg' ? ICON_SIZE_DP.md : ICON_SIZE_DP.sm,
       );

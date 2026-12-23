@@ -48,14 +48,12 @@ class EngineNeutralWorkTest {
           Row("media/java/org/astryx/platform/media/AstryxAudioWork", "AstryxAudioModule", "media/java/org/astryx/platform/media/AstryxAudioModule"),
           Row("microphone/java/org/astryx/platform/microphone/AstryxAudioRecorderWork", "AstryxAudioRecorderModule", "microphone/java/org/astryx/platform/microphone/AstryxAudioRecorderModule"),
           Row("pdf/java/org/astryx/platform/pdf/AstryxPdfModuleWork", "AstryxPdfModuleModule", "pdf/java/org/astryx/platform/pdf/AstryxPdfModule"),
-          Row("preview/java/org/astryx/platform/preview/AstryxPreviewChannelWork", "AstryxPreviewChannelModule", "preview/java/org/astryx/platform/preview/AstryxProjectModules"),
-          Row("preview/java/org/astryx/platform/preview/AstryxPreviewHostModuleWork", "AstryxPreviewHostModuleModule", "preview/java/org/astryx/platform/preview/AstryxPreviewHostModule"),
           Row("web/java/org/astryx/platform/web/AstryxWebBundlesWork", "AstryxWebBundlesModule", "web/java/org/astryx/platform/web/AstryxWebBundles"),
           Row("web/java/org/astryx/platform/web/AstryxWebDataWork", "AstryxWebDataModule", "web/java/org/astryx/platform/web/AstryxWebDataModule"),
           Row("web/java/org/astryx/platform/web/AstryxWebSessionsWork", "AstryxWebSessionsModule", "web/java/org/astryx/platform/web/AstryxWebSessionsModule"),
           Row("web/java/org/astryx/platform/web/AstryxWebViewInfoWork", "AstryxWebViewInfoModule", "web/java/org/astryx/platform/web/AstryxWebViewInfoModule"),
       )
-          // A capability's rows apply where the tree carries its source set (the open package's export has no preview).
+          // A capability's rows apply where the tree carries its source set (a tree without it skips them).
           .filter { File(ModuleSources.moduleDir, "src/${it.work.substringBefore('/')}").isDirectory }
 
   private fun source(path: String): String = File(ModuleSources.moduleDir, "src/$path.kt").readText()
@@ -109,8 +107,8 @@ class EngineNeutralWorkTest {
     assertTrue(app.isApp)
     assertFalse(project.isApp)
     val answers = mutableListOf<String>()
-    app.checkCapability(PreviewCapability.CLIPBOARD_READ, proceed = { answers += "app proceeds" }, deny = { answers += "app denied $it" })
-    project.checkCapability(PreviewCapability.CLIPBOARD_READ, proceed = { answers += "project proceeds" }, deny = { answers += "project denied ${it.token}" })
+    app.checkCapability(ProjectCapability.CLIPBOARD_READ, proceed = { answers += "app proceeds" }, deny = { answers += "app denied $it" })
+    project.checkCapability(ProjectCapability.CLIPBOARD_READ, proceed = { answers += "project proceeds" }, deny = { answers += "project denied ${it.token}" })
     assertEquals(listOf("app proceeds", "project denied blocked"), answers)
     assertNull(app.permissionPrompter())
     assertNull(app.bundleUrl)
@@ -124,7 +122,7 @@ class EngineNeutralWorkTest {
   @Test
   fun aProjectRuntimeIsRefusedTheAppsBackAndIconsAndAppearance() {
     val project = PlainHost(PROJECT)
-    // AstryxBack: a project's runtime changes nothing (no main-thread post, so nothing to run).
+    // AstryxBack: a namespaced runtime changes nothing (no main-thread post, so nothing to run).
     AstryxBackWork(project).setRootBackEnabled(AstryxBackSeamRootBackRequest(enabled = true))
     // AstryxIcons: `not-allowed` at once, nothing fetched.
     var icons: AstryxIconsSeamPrefetchResult? = null
@@ -183,7 +181,7 @@ class EngineNeutralWorkTest {
   }
 
   private companion object {
-    /** A Preview project's namespace, as StorageSpace.forBundleUrl writes one (`preview-` and 16 hex digits). */
-    const val PROJECT = "preview-0123456789abcdef"
+    /** A namespaced runtime's namespace, as StorageSpace.forBundleUrl writes one (`ns-` and 16 hex digits). */
+    const val PROJECT = "ns-0123456789abcdef"
   }
 }

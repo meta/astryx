@@ -17,8 +17,8 @@ import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import AxeBuilder from '@axe-core/playwright';
 import {expect, test, type Page} from '@astryxdesign/a11y-spec/playwright';
+import {checkAxe, type CheckAxeOptions} from '@astryxdesign/a11y-spec/axe';
 import {holdMotionStill} from '@astryxdesign/a11y-spec/chromium';
 import {
   DEFAULT_STORYBOOK_DIR,
@@ -120,30 +120,13 @@ async function isInsideDisabledCard(page: Page, selector: string) {
   );
 }
 
-async function checkAxe(page: Page, check: Check) {
-  const results = await new AxeBuilder({page})
-    .include('#storybook-root')
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-    .analyze();
-  const violations: string[] = [];
-  const excepted: string[] = [];
-  for (const violation of results.violations) {
-    for (const node of violation.nodes) {
-      const target = node.target.join(' ');
-      const line = `${violation.id} ${target}: ${node.failureSummary}`;
-      if (
-        violation.id === 'color-contrast' &&
-        (await isInsideDisabledCard(page, target))
-      ) {
-        excepted.push(line);
-      } else {
-        violations.push(line);
-      }
-    }
-  }
-  check(violations.length === 0, `axe: ${violations.join(' | ')}`);
-  check(results.passes.length > 0, 'axe checked nothing');
-  return {violations, excepted, passes: results.passes.length};
+/** axe options: a contrast failure inside an inactive part is excused. */
+function axeOptions(page: Page): CheckAxeOptions {
+  return {
+    include: '#storybook-root',
+    except: async ({rule, target}) =>
+      rule === 'color-contrast' && isInsideDisabledCard(page, target),
+  };
 }
 
 /** Every card's semantics, paint and geometry, and its overlay layer. */
@@ -309,7 +292,7 @@ for (const mode of ['light', 'dark'] as const) {
           `selected border ${react?.borderColor} unselected ${vue?.borderColor}`,
         );
         check(vue?.cursor === 'pointer', `enabled card cursor ${vue?.cursor}`);
-        const restAxe = await checkAxe(page, check);
+        const restAxe = await checkAxe(page, check, axeOptions(page));
         await frame('rest', {rest, axe: restAxe});
 
         await page.keyboard.press('Tab');
@@ -324,7 +307,7 @@ for (const mode of ['light', 'dark'] as const) {
             ringed.outlineWidth >= 2,
           `card focus ring ${ringed?.outlineStyle} ${ringed?.outlineWidth}`,
         );
-        const focusAxe = await checkAxe(page, check);
+        const focusAxe = await checkAxe(page, check, axeOptions(page));
         await frame('keyboard-focus', {ringed, axe: focusAxe});
 
         await page.keyboard.press('Space');
@@ -451,7 +434,7 @@ for (const mode of ['light', 'dark'] as const) {
         accent?.ratio != null && accent.ratio >= 3,
         `default ring contrast ${accent?.ratio?.toFixed(2)}`,
       );
-      const axe = await checkAxe(page, check);
+      const axe = await checkAxe(page, check, axeOptions(page));
       await frame('all-selected', {rings, axe});
     },
   });
@@ -488,7 +471,7 @@ for (const mode of ['light', 'dark'] as const) {
         enabled?.hasDisabledAttribute === false && enabled.opacity === '1',
         `enabled card: data-disabled present ${enabled?.hasDisabledAttribute} opacity ${enabled?.opacity}`,
       );
-      const axe = await checkAxe(page, check);
+      const axe = await checkAxe(page, check, axeOptions(page));
       await frame('rest', {rest, axe});
 
       const target = page.locator('#storybook-root .astryx-selectable-card', {
@@ -570,7 +553,7 @@ cases.push({
       item != null && item.outlineStyle === 'none',
       `the card also rings while its button has focus: ${item?.outlineStyle}`,
     );
-    const axe = await checkAxe(page, check);
+    const axe = await checkAxe(page, check, axeOptions(page));
     await frame('nested-focus', {item, button, axe});
 
     await page.getByRole('button', {name: 'Details'}).click();
@@ -684,7 +667,7 @@ for (const direction of ['ltr', 'rtl'] as const) {
           `${item.label}: target ${item.box.width}x${item.box.height}`,
         );
       }
-      const axe = await checkAxe(page, check);
+      const axe = await checkAxe(page, check, axeOptions(page));
       await frame('rest', {state, axe});
     },
   });

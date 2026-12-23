@@ -33,7 +33,8 @@
  *   and the next opening tries the host again.
  * Inside the window, on both paths: insets with no app chrome (the window covers the bars, so a layer in it has none to
  *   clear), its own LayerProvider (a tooltip, toast or drawn menu opened in the surface floats over it, not in the page's
- *   layer host beneath; toasts keep the app's placement, its toast-only inset included) and its own sheet-window scope (a drawn sheet opened in the
+ *   layer host beneath; toasts keep the app's placement, its toast-only inset included), its own assertive announcement
+ *   region on Android, and its own sheet-window scope (a drawn sheet opened in the
  *   surface presents from it, above it, instead of joining a sheet window beneath the surface).
  * Accessibility: the host marks the container modal for VoiceOver and gives focus back on dismissal; the RN `Modal`
  *   does both itself. The content's own `onAccessibilityEscape` comes first on either path.
@@ -49,9 +50,10 @@ import {
 import type {HostComponent, ViewProps} from 'react-native';
 import {useDismissedReport} from './dismissedReport';
 import {SheetModalWindowScope} from '../BottomSheet/internal/modalHost';
-import {useLayerToastConfig} from '../Layer/internal/context';
+import {AnnounceWindow, useLayerToastConfig} from '../Layer/internal/context';
 import {LayerProvider} from '../Layer/LayerProvider';
 import {InsetsProvider, useInsets} from '../platform/insets';
+import {ScrollContentBottomProvider} from '../platform/internal/scrollContentBottom';
 import {
   selectPresentation,
   usePresentationHost,
@@ -287,12 +289,17 @@ export function ModalWindow({
     [],
   );
 
+  // The modal covers the screen's bars: its scroll content takes the window's bottom room, not the screen's.
   const content = (
-    <InsetsProvider insets={insets} chrome={NO_CHROME}>
-      <LayerProvider toast={toast}>
-        <SheetModalWindowScope>{children}</SheetModalWindowScope>
-      </LayerProvider>
-    </InsetsProvider>
+    <AnnounceWindow>
+      <InsetsProvider insets={insets} chrome={NO_CHROME}>
+        <ScrollContentBottomProvider value={null}>
+          <LayerProvider toast={toast}>
+            <SheetModalWindowScope>{children}</SheetModalWindowScope>
+          </LayerProvider>
+        </ScrollContentBottomProvider>
+      </InsetsProvider>
+    </AnnounceWindow>
   );
 
   if (isNative && host !== null && !hostFailed) {

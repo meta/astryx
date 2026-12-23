@@ -10,8 +10,8 @@
  * the photo picker's) and resolves `{status: 'found', codes}` (every code of the requested types, in reading order
  * where the platform gives one), `{status: 'none'}`, or `{status: 'unavailable' | 'failed', reason, message}`. Reasons:
  * `unreadable` (the file is missing or not an image), `no-types` (none of `types` is supported here), `not-allowed` (a
- * Preview project's path outside its own files, version 2; or a Preview project whose camera capability the host
- * blocked or whose consent was declined — the decoder is camera-class in the Preview policy), `error`. Each
+ * Namespaced runtime's path outside its own files, version 2; or a namespaced runtime whose camera capability the host
+ * blocked or whose consent was declined — the decoder is camera-class in the project policy), `error`. Each
  * code: its type (CodeType names), its text, and its box in the image's own pixels, upright (EXIF orientation applied),
  * with the image's width and height. Never rejects.
  *

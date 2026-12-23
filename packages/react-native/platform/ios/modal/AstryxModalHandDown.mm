@@ -164,7 +164,7 @@ void AstryxModalTakeTouchesAgain(UIViewController *controller)
     controller.view.accessibilityElementsHidden = NO;
   }
   // Shown again while its old presentation still stands (the close still waited for the chain): that presentation's
-  // container takes touches again too (review dc2682a0).
+  // container takes touches again too.
   if (controller.presentingViewController != nil || controller.isBeingPresented) {
     UIView *container = controller.presentationController.containerView;
     if (container != nil && container.window != nil && container.superview == container.window) container.userInteractionEnabled = YES;

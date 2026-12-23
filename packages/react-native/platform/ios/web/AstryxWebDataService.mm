@@ -9,7 +9,7 @@
 //   store emptied now — the app's page store (`AstryxPageDataStoreIdentifier`, iOS 17+: a data store by identifier,
 //   apart from the default store whose cookies are the shared NSHTTPCookieStorage, the app's `fetch` jar) of every
 //   website data type, plus the default store of every type BUT cookies (what pages left there before revision 9, and
-//   what the fallback's pages leave); or a Preview project's store by identifier (iOS 17+; before 17 a project's views
+//   what the fallback's pages leave); or a namespaced runtime's store by identifier (iOS 17+; before 17 a project's views
 //   use non-persistent stores: nothing to clear). Since the distant past, on the main queue; the result follows WebKit's
 //   completion. Ephemeral views (a non-persistent store of their own) are not touched. Version 1 emptied the default
 //   store whole, cookies included, which signed a cookie-based `fetch` session out. Before iOS 17 (the fallback) the
@@ -173,7 +173,7 @@ static NSURL *AstryxWebDataPendingDirectory(void)
   return [[support URLByAppendingPathComponent:@"AstryxWebData" isDirectory:YES] URLByAppendingPathComponent:@"pending" isDirectory:YES];
 }
 
-/** A namespace is `app` or `preview-<16 hex>`: a safe file name; anything else is refused. */
+/** A namespace is `app` or `ns-<16 hex>`: a safe file name; anything else is refused. */
 static BOOL AstryxWebDataNamespaceIsFileName(NSString *ns)
 {
   if (ns.length == 0 || ns.length > 64) return NO;
@@ -372,7 +372,7 @@ static const NSTimeInterval kAstryxWebDataCacheBound = 5;
   // Version 3: in the app's runtime the explicit clear (sign-out) also empties the runtime's network caches — the HTTP
   // cache its fetch, XMLHttpRequest, image downloads and AstryxFiles share, and the engine's decoded-image memory cache
   // (AstryxClearAppCaches, bounded) — beside the shared store, and says what it emptied. The policy's automatic clear
-  // (the lifetime rule) stays the store's alone; a Preview project's caches go with its data (clearProjectData).
+  // (the lifetime rule) stays the store's alone; a namespaced runtime's caches go with its data (clearProjectData).
   BOOL app = [ns isEqualToString:@"app"];
   id imageLoader = app ? _imageLoaderProvider() : nil;
   // The lifetime rule is main-thread state (AstryxWebView reports from the main thread); both parts report there.

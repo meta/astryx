@@ -6,7 +6,7 @@
  *   status, size, maxTokenLength, maxSearchResults, the raw save label, start icon, end content, result count) and the
  *   pointer handlers of useSearchPresentation
  * @output The sheet presentation (core `presentation="bottom-sheet"`, and the default `adaptive` on a compact touch
- *   screen), following core main d34fe915 PowerSearchBottomSheet: the whole field is one trigger showing display-only
+ *   screen), following core's PowerSearchBottomSheet: the whole field is one trigger showing display-only
  *   filter tokens; a tap opens one tall BottomSheet whose steps are Filters (rows "{field} {operator} **value**" with a
  *   trailing remove, Add filter at the top, Clear all pinned below, one centred Add filter when empty), Add filter (the
  *   fields under "General", a "Search filters" field from eight fields) and the value step (an Operator radio group when
@@ -80,6 +80,7 @@ import {
 } from './filters';
 import {applyEdits, sameFilters, type DraftEdit} from './draft';
 import {carryInspect, withInspectRef} from '../../platform/inspect/registry';
+import {screenReaderElementProps} from '../../internal/screenReaderElement';
 
 const NOOP = () => undefined;
 /** A private-use code point the row formats `labelValue` with, then splits on (core): never part of a label or value. */
@@ -998,7 +999,7 @@ function FilterRow({
     return (
       <View
         style={frame}
-        accessible
+        {...screenReaderElementProps()}
         accessibilityLabel={spoken}
         {...(testID !== undefined ? {testID} : null)}>
         {words}

@@ -35,8 +35,6 @@ import {
   radiusVars,
   durationVars,
   easeVars,
-  typographyVars,
-  typeScaleVars,
   focusVars,
   shadowVars,
 } from '../theme/tokens.stylex';
@@ -46,7 +44,7 @@ import type {IconType} from '../Icon';
 import type {InputStatus} from '../Field/types';
 import {Spinner} from '../Spinner';
 import {useTooltip} from '../Tooltip';
-import {mergeProps, mergeRefs, rtlStyles} from '../utils';
+import {mergeProps, rtlStyles} from '../utils';
 import {switchFocusInput, switchScope} from './switch.markers.stylex';
 import type {BaseProps} from '../BaseProps';
 import type {SizeValue} from '../utils/types';
@@ -72,8 +70,8 @@ import {
 } from '../utils/interactionOverlay.stylex';
 import {pressHoldsDragProps} from '../privateAttributes/pressHoldsDrag.stylex';
 import {useSwitchTouch, type SwitchTouchParts} from './useSwitchTouch';
-import {useIsomorphicLayoutEffect} from '../hooks/useIsomorphicLayoutEffect';
-import {watchHitArea, writeHitInsets} from '../utils/hitArea';
+import {BAND_ON_DESCENDANT, useTouchHitArea} from '../utils/touchHitArea';
+import {grownHitInputProps} from '../privateAttributes/grownHitInput.stylex';
 
 /**
  * The track box of each size, px (width × height), for the touch
@@ -114,12 +112,6 @@ const PRESS_FADING = '[data-astryx-press="fading"]';
 const PRESS_RELEASE_DURATION = durationVars['--duration-exit'];
 const PRESS_RELEASE_DURATION_REDUCED = `min(${durationVars['--duration-exit']}, ${reducedMotionFadeConsts.duration})`;
 const PRESS_RELEASE_EASE = easeVars['--ease-exit'];
-
-// The measured hit insets (utils/hitArea), 0 until measured.
-const HIT_TOP = 'var(--astryx-hit-inset-top, 0px)';
-const HIT_RIGHT = 'var(--astryx-hit-inset-right, 0px)';
-const HIT_BOTTOM = 'var(--astryx-hit-inset-bottom, 0px)';
-const HIT_LEFT = 'var(--astryx-hit-inset-left, 0px)';
 
 // Every touch value sits in the same property as the mouse value, as a
 // nested condition, never in a later style. A later style that names a
@@ -273,8 +265,6 @@ const pressOwnerStyles = stylex.create({
       default: null,
       [PRESS_FADING]: {
         default: pressStrengthRelease,
-        '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-          'none',
         '@media (pointer: coarse)': 'none',
       },
     },
@@ -343,23 +333,16 @@ const styles = stylex.create({
     zIndex: 1,
   },
   // The invisible input covers the track. Under a coarse pointer it is the
-  // hit area a finger needs. It grows toward 44 × 44 px by the insets
-  // utils/hitArea measures, each side stopping at half the gap to a
-  // neighbouring target. Its center moves with any uneven side, and nothing
-  // visible grows. The insets are 0 until measured. Physical left and
-  // translate, as centerInline: the insets are physical sides.
+  // hit area a finger needs: at least 44 × 44 px, centered on the track, and
+  // nothing visible grows. In a row's end slot it grows no taller
+  // (touchHitAreaStyles.rowEnd). Where it lies over another target's visible
+  // box, that target takes the tap (utils/touchHitArea.ts).
   inputCoarse: {
-    width: {
-      default: '100%',
-      '@media (pointer: coarse)': `calc(100% + ${HIT_LEFT} + ${HIT_RIGHT})`,
-    },
+    width: {default: '100%', '@media (pointer: coarse)': 'max(100%, 44px)'},
     height: {
       default: '100%',
-      '@media (pointer: coarse)': `calc(100% + ${HIT_TOP} + ${HIT_BOTTOM})`,
-    },
-    transform: {
-      default: 'translate(-50%, -50%)',
-      '@media (pointer: coarse)': `translate(calc(-50% + (${HIT_RIGHT} - ${HIT_LEFT}) / 2), calc(-50% + (${HIT_BOTTOM} - ${HIT_TOP}) / 2))`,
+      '@media (pointer: coarse)':
+        'max(100%, min(44px, 100% + 2 * var(--_hit-row-block, 22px)))',
     },
   },
   inputDisabled: {
@@ -386,9 +369,7 @@ const styles = stylex.create({
     transitionDuration: {
       default: durationVars['--duration-fast'],
       [TOUCH]: '0s',
-      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)': '0s',
-      '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-        '0s',
+      '@media (prefers-reduced-motion: reduce)': '0s',
     },
     transitionTimingFunction: easeVars['--ease-standard'],
     boxSizing: 'border-box',
@@ -472,7 +453,7 @@ const styles = stylex.create({
           default: null,
           [TOUCH]: {
             default: PRESS_RELEASE_DURATION,
-            '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
+            '@media (prefers-reduced-motion: reduce)':
               PRESS_RELEASE_DURATION_REDUCED,
           },
         },
@@ -597,13 +578,11 @@ const styles = stylex.create({
       default: 'transform, width, height',
       [TOUCH]: 'none',
     },
-    // Under reduced motion nothing slides: under a finger the thumb
-    // cross-fades through the animator, and with a mouse it moves at once.
+    // Under reduced motion nothing slides. Under a finger the animator
+    // cross-fades the thumb; otherwise it moves at once.
     transitionDuration: {
       default: `calc(${durationVars['--duration-fast']} * ${reducedMotionTransform.factor})`,
-      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)': '0s',
-      '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-        '0s',
+      '@media (prefers-reduced-motion: reduce)': '0s',
     },
     transitionTimingFunction: easeVars['--ease-standard'],
     // The lifted shadow, under a finger: the theme's elevation on a layer the
@@ -654,7 +633,7 @@ const styles = stylex.create({
           default: null,
           [TOUCH]: {
             default: PRESS_RELEASE_DURATION,
-            '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
+            '@media (prefers-reduced-motion: reduce)':
               PRESS_RELEASE_DURATION_REDUCED,
           },
         },
@@ -725,12 +704,6 @@ const styles = stylex.create({
     display: 'flex',
     flexDirection: 'column',
     justifyContent: 'center',
-  },
-  description: {
-    fontFamily: typographyVars['--font-family-body'],
-    fontSize: typeScaleVars['--text-supporting-size'],
-    lineHeight: typeScaleVars['--text-supporting-leading'],
-    color: colorVars['--color-text-secondary'],
   },
 });
 
@@ -933,9 +906,9 @@ export function Switch({
   const isBusy = isLoading || optimisticValue !== value;
 
   const announce = useAnnounce();
-  // One announcement per busy start (spec:AST-086 FR6). The ref outlives
-  // StrictMode's effect replay and rerenders, so only a new busy start (busy
-  // again after settling) speaks again.
+  // One announcement per busy start. The ref outlives StrictMode's effect
+  // replay and rerenders, so only a new busy start (busy again after settling)
+  // speaks again.
   const announcedBusyRef = useRef(false);
   useEffect(() => {
     if (!isBusy) {
@@ -1019,17 +992,7 @@ export function Switch({
         isDisabled && !on && styles.trackDisabledOff,
       ),
     );
-  // Syncs the hit area's insets with the layout around the switch, through
-  // utils/hitArea's observers. Under a coarse pointer they grow toward 44 px,
-  // stopping at half the gap to each neighbouring target. A disabled switch
-  // watches nothing.
-  useIsomorphicLayoutEffect(() => {
-    const surface = surfaceRef.current;
-    if (surface == null || isDisabled) {
-      return;
-    }
-    return watchHitArea(surface, insets => writeHitInsets(surface, insets));
-  }, [isDisabled]);
+  const hitAreaRef = useTouchHitArea(!isDisabled, BAND_ON_DESCENDANT);
   useSwitchTouch(touchParts, {
     isOn,
     isInteractive: !isDisabled && !isBusy,
@@ -1041,7 +1004,7 @@ export function Switch({
 
   const switchElement = (
     <div
-      ref={surfaceRef}
+      ref={useMergedRefs(surfaceRef, hitAreaRef)}
       {...stylex.props(
         styles.switchWrapper,
         !isDisabled && !isBusy && styles.switchWrapperInteractive,
@@ -1051,11 +1014,12 @@ export function Switch({
         id={id}
         type="checkbox"
         role="switch"
+        {...grownHitInputProps}
         // Withhold the name while disabled: the input stays focusable (not
         // natively disabled), and a disabled control must not submit.
         name={isDisabled ? undefined : htmlName}
         checked={isOn}
-        // Focusable but detached from the form while disabled (spec:AST-085).
+        // Focusable but detached from the form while disabled.
         aria-disabled={isDisabled ? 'true' : undefined}
         form={isDisabled ? '' : undefined}
         required={isRequired}
@@ -1150,7 +1114,7 @@ export function Switch({
       {...rest}
       // Native `disabled` suppressed clicks and key events on the switch; the
       // switch is no longer natively disabled, so withhold the caller's
-      // handlers while disabled (spec:AST-085 FR2).
+      // handlers while disabled.
       onClick={isDisabled ? undefined : rest.onClick}
       onKeyDown={isDisabled ? undefined : rest.onKeyDown}
       onKeyUp={isDisabled ? undefined : rest.onKeyUp}>

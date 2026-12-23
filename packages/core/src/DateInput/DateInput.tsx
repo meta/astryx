@@ -26,6 +26,10 @@ import {
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {inputRowSizeStyles} from '../Field/inputStyles.stylex';
+import {
+  fieldBoxProps,
+  fieldEditorProps,
+} from '../privateAttributes/focusOwner.stylex';
 import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
 import {useEntryErrorBehavior} from '../Field/useEntryErrorBehavior';
 import type {EntryErrorBehavior} from '../FormLayout/FormLayoutContext';
@@ -183,15 +187,13 @@ export type DateInputSize = keyof typeof sizeStyles;
 /** @deprecated Use {@link DateInputPresentation} via the `presentation` prop. */
 export type DateInputNativePicker = 'touch' | 'always' | 'never';
 
-/** Which surface collects the date (`spec:AST-043` FR1; no `text-input` — TimeInput-only). */
+/** Which surface collects the date (no `text-input`: that one is TimeInput-only). */
 export type DateInputPresentation = PickerPresentation;
 
 export type DateInputFormat = Extract<
   TimestampFormat,
   'date' | 'date_long' | 'date_weekday' | 'system_date'
 >;
-
-// Re-export shared types for convenience
 
 export type {
   InputStatus as DateInputStatus,
@@ -215,7 +217,9 @@ import {
   registerEnglishFallback,
   useComponentTranslator,
 } from '../i18n/useComponentTranslator';
+import {isExistingISODate} from '../utils/plainDate';
 import english from '../i18n/generated-english/DateInput/DateInput.generated';
+import {fieldFrameProps} from '../privateAttributes/fieldFrame.stylex';
 
 registerEnglishFallback(english);
 export interface DateInputProps extends Omit<
@@ -679,13 +683,12 @@ function PointerDateField({
   const [, startTransition] = useTransition();
   const [optimisticValue, setOptimisticValue] = useOptimistic(value);
   const isBusy = isLoading || optimisticValue !== value;
-  // The busy Spinner is decorative; this control announces its busy start
-  // (spec:AST-086 FR8).
+  // The busy Spinner is decorative; this control announces its busy start.
   useBusyAnnouncement(isBusy, t('@astryx.spinner.loading'), inputRef);
   const isEffectivelyDisabled = isDisabled || isBusy;
 
-  // A disabled or busy field never renders native `disabled` (spec:AST-085
-  // FR1): the input and calendar button stay focusable via aria-disabled.
+  // A disabled or busy field never renders native `disabled`: the input
+  // and calendar button stay focusable via aria-disabled.
   // Typing is blocked with readOnly and value mutation guards; calendar
   // activation is blocked by the isEffectivelyDisabled guards. The
   // disabled-reason tooltip's listeners attach to the input container. Only
@@ -700,7 +703,6 @@ function PointerDateField({
     isEnabled: showsDisabledMessage,
   });
 
-  // Constraint checking for text input validation (reuses calendar logic)
   const {isDateDisabled} = useCalendarConstraints({min, max, dateConstraints});
 
   const fireChange = useCallback(
@@ -856,7 +858,6 @@ function PointerDateField({
     }
   }, [isEffectivelyDisabled, popover]);
 
-  // Handle clear button click
   const handleClear = useCallback(
     (e?: React.MouseEvent<HTMLButtonElement>) => {
       fireChange(undefined);
@@ -873,7 +874,6 @@ function PointerDateField({
     [fireChange],
   );
 
-  // Handle date selection from calendar
   const handleDateSelect = useCallback(
     (selectedDate: ISODateString) => {
       // An already-open calendar can outlive an enabled owner. Reject the
@@ -915,7 +915,6 @@ function PointerDateField({
     [popover],
   );
 
-  // Handle keyboard events on input
   const handleInputKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
       // An in-progress IME composition uses Enter to commit the candidate and
@@ -952,6 +951,8 @@ function PointerDateField({
 
   const inputWrapper = (
     <div
+      {...fieldBoxProps}
+      {...fieldFrameProps}
       ref={el => {
         fieldElementRef.current = el;
         popover.triggerRef(el);
@@ -974,8 +975,7 @@ function PointerDateField({
           sizeStyles[size],
           inputRowSizeStyles[size],
           // Disabled paint belongs to the disabled state only; a busy field
-          // keeps its ordinary paint and shows the Spinner (spec:AST-085
-          // FR6, family:buttons FR4).
+          // keeps its ordinary paint and shows the Spinner.
           isDisabled && inputWrapperStyles.disabled,
           isEffectivelyDisabled && inputDisabledFocusStyles.inputFocusRing,
           fieldStatus && inputStatusBorderStyles[fieldStatus.type],
@@ -1025,6 +1025,7 @@ function PointerDateField({
         />
       </button>
       <input
+        {...fieldEditorProps}
         {...controlProps}
         name={hiddenFormValue === null ? formControl.name : undefined}
         ref={useMergedRefs(ref, inputRef)}
@@ -1230,8 +1231,25 @@ export function DateInput(props: DateInputProps) {
     // under every entry error behavior.
     onEntryErrorChange,
     entryErrorBehavior,
-    ...rest
+    ...props_
   } = props;
+  // Caller data never stops the render. A date string that names no real day
+  // reads as no value or no bound.
+  const rest = {
+    ...props_,
+    value:
+      props.value == null || isExistingISODate(props.value)
+        ? props.value
+        : undefined,
+    min:
+      typeof props.min === 'string' && !isExistingISODate(props.min)
+        ? undefined
+        : props.min,
+    max:
+      typeof props.max === 'string' && !isExistingISODate(props.max)
+        ? undefined
+        : props.max,
+  };
   switch (surface) {
     case 'native':
       return (

@@ -5,7 +5,7 @@ podspec and Gradle module, autolinked by React Native — that plugs its native 
 capability system. It does so by **declaring a contract** in one file, the way a capability of this package declares
 its own in `declarations/<capability>.json`. The contract has three parts: the **typed interface** its JavaScript entry
 satisfies, the **test double** it ships, and the **permissions** it needs. The config plugin reads the file for each
-extension the app lists, validates it, and writes the permissions exactly as it writes a capability's. A Preview project
+extension the app lists, validates it, and writes the permissions exactly as it writes a capability's. A namespaced runtime
 is never served an extension and cannot use its permissions.
 
 **What this release ships:** the declaration format (format 2 of `declarations/schema.json`), the shared validation
@@ -13,7 +13,7 @@ is never served an extension and cannot use its permissions.
 every extension declaration in a checkout. **Not in this release:** the runtime side — registering an extension with
 `AstryxPlatform`, `linkState('ext:<name>')`, the authoring kit and the extension's own command-line check. Until it
 lands, an extension's native code works in the app runtime as any React Native library does, with no availability probe
-of the platform's and no entry in `usePlatformStatus()`; the Preview rule below already holds on every host.
+of the platform's and no entry in `usePlatformStatus()`; the hosted-project rule below already holds on every host.
 
 ## The declaration
 
@@ -53,19 +53,19 @@ of the platform's and no entry in `usePlatformStatus()`; the Preview rule below 
 }
 ```
 
-| Field                                                                           | Required            | What it says                                                                                                                                                                                 |
-| ------------------------------------------------------------------------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `schemaVersion`                                                                 | yes, `2`            | The format. Capability declarations are format 1; a reader refuses the other.                                                                                                                |
-| `extension`                                                                     | yes                 | The extension's name: lower-case letters, digits and hyphens, 2 to 32 characters. Unique among the extensions an app lists.                                                                  |
-| `version`                                                                       | yes                 | The package's version; the plugin fails when it differs from `package.json`.                                                                                                                 |
-| `platform`                                                                      | yes                 | A semver range over `@astryxdesign/react-native` (`^0.1`, `>=0.1.0 <0.3.0`). Checked at registration once the runtime side ships.                                                            |
-| `modules`, `views`                                                              | yes (`[]` for none) | Its native module and component names. **Every one starts with `AstryxExt`**: the prefix is reserved for extensions, and a Preview project runtime refuses it before any table is consulted. |
-| `testing.interface`                                                             | yes                 | The typed interface its entry satisfies (below).                                                                                                                                             |
-| `testing.double`                                                                | yes                 | The in-memory test double it ships (below).                                                                                                                                                  |
-| `testing.contract`                                                              | no                  | Its contract suite, when it ships one: `describeContract(api, harness?)`, the behaviour suite that runs against the double in Jest and against the real module on a device.                  |
-| `ios.usageStrings`                                                              | yes (`[]` for none) | Its iOS permissions (below): `{key, option, default?}`; a default only on a hardware-class key.                                                                                              |
-| `android.permissions`                                                           | yes (`[]` for none) | Its Android permissions (below).                                                                                                                                                             |
-| `ios.frameworks`, `android.libraries`, `android.components`, `android.features` | no                  | Documentation of what its podspec and manifest fragment link and declare; the plugin writes nothing for them.                                                                                |
+| Field                                                                           | Required            | What it says                                                                                                                                                                            |
+| ------------------------------------------------------------------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `schemaVersion`                                                                 | yes, `2`            | The format. Capability declarations are format 1; a reader refuses the other.                                                                                                           |
+| `extension`                                                                     | yes                 | The extension's name: lower-case letters, digits and hyphens, 2 to 32 characters. Unique among the extensions an app lists.                                                             |
+| `version`                                                                       | yes                 | The package's version; the plugin fails when it differs from `package.json`.                                                                                                            |
+| `platform`                                                                      | yes                 | A semver range over `@astryxdesign/react-native` (`^0.1`, `>=0.1.0 <0.3.0`). Checked at registration once the runtime side ships.                                                       |
+| `modules`, `views`                                                              | yes (`[]` for none) | Its native module and component names. **Every one starts with `AstryxExt`**: the prefix is reserved for extensions, and a namespaced runtime refuses it before any table is consulted. |
+| `testing.interface`                                                             | yes                 | The typed interface its entry satisfies (below).                                                                                                                                        |
+| `testing.double`                                                                | yes                 | The in-memory test double it ships (below).                                                                                                                                             |
+| `testing.contract`                                                              | no                  | Its contract suite, when it ships one: `describeContract(api, harness?)`, the behaviour suite that runs against the double in Jest and against the real module on a device.             |
+| `ios.usageStrings`                                                              | yes (`[]` for none) | Its iOS permissions (below): `{key, option, default?}`; a default only on a hardware-class key.                                                                                         |
+| `android.permissions`                                                           | yes (`[]` for none) | Its Android permissions (below).                                                                                                                                                        |
+| `ios.frameworks`, `android.libraries`, `android.components`, `android.features` | no                  | Documentation of what its podspec and manifest fragment link and declare; the plugin writes nothing for them.                                                                           |
 
 Any other key fails validation: the format lists every slot it has, so nothing can be smuggled in beside the contract.
 
@@ -129,10 +129,10 @@ package without `astryxExtension`.
 
 Without Expo, declare what the extension's file lists by hand, as for a capability ("Host declarations" in the README).
 
-## Preview: never served, never usable
+## Namespaced runtimes: never served, never usable
 
-A Preview project runs code from wherever its bundle URL points, so its runtime is default-deny: it may use the
-capabilities of the policy table, and everything else is refused ("Preview boundary" in the README). Extensions sit
+A namespaced runtime runs code from wherever its bundle URL points, so its runtime is default-deny: it may use the
+capabilities of the policy table, and everything else is refused ("project boundary" in the README). Extensions sit
 outside that table **by construction**:
 
 - Every extension native name starts with `AstryxExt`, and every host — the iOS module and component verdicts, the
@@ -143,8 +143,8 @@ outside that table **by construction**:
   `uses-permission` is process-wide, so a project's process holds it too — and what keeps it out of a project's reach
   is the module boundary: the only permission calls a project can make go through the project permissions module,
   which answers denied or false for everything outside the table, and every `AstryxExt…` module is refused by prefix
-  before it is looked up. The declaration has no slot to ask for more: a key naming Preview anywhere in the file
-  (`preview`, `previewCapability`, …) fails validation, in the plugin and in the repository check.
+  before it is looked up. The declaration has no slot to ask for more: a key the format does not list fails
+  validation, in the plugin and in the repository check.
 - A host that emulates the native side (not a device build) ignores extensions: an `Astryx…` module it does not
   simulate is absent, never stubbed, so an extension's `isAvailable()` is false there.
 
@@ -155,4 +155,4 @@ outside that table **by construction**:
   and every declaration — the package's own and an extension's — against `declarations/schema.json`.
 - The platform capability check: every extension declaration in the checkout (a
   `package.json` naming `astryxExtension` under apps, packages, samples or tools) validates with the plugin's own check,
-  and the schema's extension kind still requires the three fields with no Preview slot.
+  and the schema's extension kind still requires the three fields with no slot for an embedder.

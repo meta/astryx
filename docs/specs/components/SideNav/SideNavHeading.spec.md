@@ -47,7 +47,7 @@ system_specs: []
 | Behavior                | The product identity block at the top of SideNav. Which parts are links and which part opens the menu follows from the `*Href` props and `menu`; in a collapsed rail it is an icon-only link, menu button, or icon with a tooltip. |
 | End-user impact         | Users reach product, suite, and account destinations and a product menu, in both the expanded and the collapsed rail; screen-reader users hear named links, a named trigger, and a named menu.                                     |
 | Builder impact          | None.                                                                                                                                                                                                                              |
-| Compatibility/readiness | Shipping FR5 delays the first hover-open for mouse and pen users, a hand-off included (see Current-state impact); no public API change. Seven implementation gaps (see Current-state impact).                                      |
+| Compatibility/readiness | Shipping FR5 delays the first hover-open for mouse and pen users, a hand-off included (see Current-state impact); no public API change. Eight implementation gaps (see Current-state impact).                                      |
 | Review checks           | Reject a collapsed icon without a name, a menu popup wrapped in a modal dialog, a heading button inside `role="menu"`, or `headerEndContent` rendered inside the whole-heading link.                                               |
 | Governing rules         | `architecture:public-component-api` INV5; `architecture:interaction-modality`; `family:navigation-destinations`.                                                                                                                   |
 
@@ -107,6 +107,19 @@ Consumer migration instructions belong in consumer docs and release notes.
   In neutral, chocolate, butter, stone and gothic, the suite link takes the
   pointer across 15.5 to 16.5 px, and its 24 px circle meets the heading link.
   Matcha and y2k have the spacing.
+
+- **Some linked lines are small targets (DEC-1).** A link under 24 px tall
+  that touches another target does not meet WCAG 2.2 SC 2.5.8 (Target Size,
+  Minimum), which `spec:AST-020` FR1 makes Core's baseline. In the
+  independent-links configuration (FR2) with a linked heading, each
+  superheading or subheading link, about 13–18 px tall across shipped themes,
+  touches the heading link, so it misses. The heading link misses too where the body text is 14 px:
+  about 20 px tall in the neutral, stone, chocolate, and butter themes, except
+  on a coarse pointer below `lg`. With a 16 px body it is 24 px tall and meets
+  the size rule. In the links-plus-trigger configuration, the subheading link,
+  about 13–18 px tall across shipped themes, touches the heading link and
+  misses except in matcha and y2k. A superheading or subheading
+  link that touches no other target meets the rule's spacing exception.
 
 ## Ownership boundary
 
@@ -209,7 +222,7 @@ map is recorded.
 
 | Contract     | Verification                                                                                                                                                                                                                                                           | Representative states                                                                                                                                                                                                                                                  | Mutation or failure expectation                                                                                                                                                                                                                                                                             | Audit section                        |
 | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
-| FR1–FR4, AR1 | `SideNav.test.tsx` SideNavHeading and headerEndContent suites; `SideNavHeading.test.tsx` "menu trigger area"                                                                                                                                                           | Each configuration                                                                                                                                                                                                                                                     | Wrong element, unnamed link, or misplaced end content fails.                                                                                                                                                                                                                                                | `audit:SideNavHeading/behavior`      |
+| FR1–FR4, AR1 | `SideNav.test.tsx` SideNavHeading and headerEndContent suites; `SideNavHeading.test.tsx` "menu trigger area"; `SideNavHeading.test.tsx` "long heading lines"                                                                                                           | Each configuration; long lines                                                                                                                                                                                                                                         | Wrong element, unnamed link, or misplaced end content fails.                                                                                                                                                                                                                                                | `audit:SideNavHeading/behavior`      |
 | INV5         | `SideNavHeading.test.tsx` "DOM props"                                                                                                                                                                                                                                  | Each form, expanded and collapsed; the chevron button                                                                                                                                                                                                                  | A prop that misses the root (the link beside end content), or a caller handler that replaces or misses the menu's, fails.                                                                                                                                                                                   | `audit:SideNavHeading/api`           |
 | FR5          | `SideNav.test.tsx` SideNavHeading hover/click guard suite; `SideNavHeading.test.tsx` "first hover-open delay"; `SideNavHeadingHoverClick.interaction.browser.spec.ts` (clicks on the open panel after a hover-open). Evidence gap: the hand-off (INV11 gap)            | Hover, first-open delay, click, late click, Escape                                                                                                                                                                                                                     | Lost guard or focus return fails.                                                                                                                                                                                                                                                                           | `audit:SideNavHeading/behavior`      |
 | FR6, AR2     | `SideNav.test.tsx` menu popover semantics suite; `SideNavHeading.test.tsx` "open menu heading button"                                                                                                                                                                  | Whole trigger; mixed; collapsed                                                                                                                                                                                                                                        | A dialog wrapper or misplaced menu role fails.                                                                                                                                                                                                                                                              | `audit:SideNavHeading/accessibility` |
@@ -222,8 +235,8 @@ map is recorded.
 
 Read from source, with no focused test yet:
 
-- FR1: the forwarded `ref`, the `side-nav-heading` target, the order of parts,
-  and one-line truncation.
+- FR1: the forwarded `ref`, the `side-nav-heading` target, and the order of
+  parts.
 - FR2: that the rest of the block opens the menu in the links-plus-trigger
   configuration.
 - FR3: `as` on the icon and menu-configuration heading links, and the Link
@@ -235,7 +248,17 @@ Read from source, with no focused test yet:
 
 ## Decision log
 
-No component-local decision is recorded.
+### DEC-1 — Linked heading lines keep today's spacing
+
+**Reference:** `component:SideNavHeading/DEC-1`
+**Decider:** `cixzhang`, `2026-12-04`, choosing "Keep the layout; record the gap" (07:30:32 PT)
+
+The block keeps today's layout in every configuration: no space is added
+between linked lines. A link that misses the target size is a recorded gap
+(see Current-state impact). A change that grows a link's target without moving
+any line keeps this layout.
+
+Rejected: an 8 px gap between linked lines only, or in every configuration.
 
 ## Open questions
 

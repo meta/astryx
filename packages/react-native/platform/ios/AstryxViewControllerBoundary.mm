@@ -189,7 +189,7 @@ void AstryxPresentForOwnerOrFail(UIViewController *presenter, UIViewController *
     [presenter presentViewController:controller animated:animated completion:completion];
     return;
   }
-  // After the wait it presents only if it still can and is still wanted (review dc2682a0): the presenter still on
+  // After the wait it presents only if it still can and is still wanted: the presenter still on
   // screen, or, when the presenter itself was leaving, the top of what it leaves; the owner (a project's boundary) still
   // there; the controller not already up. Otherwise the owner hears it failed (a picker's promise settles) instead of
   // waiting forever, and nothing comes up over whatever is on screen by then.

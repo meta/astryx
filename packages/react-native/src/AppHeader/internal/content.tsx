@@ -3,7 +3,7 @@
 /**
  * @file src/AppHeader/internal/content.tsx
  * @input AppHeader's content props: `startContent` / `endContent` / `controls` (elements: IconButton, Button, ButtonGroup,
- *   DropdownMenu whose `renderTrigger` draws an IconButton or a Button, or whose `button` has an icon; a dot or count
+ *   DropdownMenu whose `renderTrigger` draws an IconButton with a named icon or a Button, or that has a `button`; a dot or count
  *   badge (Badge in its anchored mode) around an IconButton or such a DropdownMenu; anything else), `search` (a `<TextInput type="search">`
  *   element), `titleMenu` (`{options, value, onChange}`) and `collapseWith`
  * @output The bar's item data (BarButtonItem: the one shape the drawn bar, the floating header and the platform's own bar
@@ -232,9 +232,9 @@ function menuItem(
   // The trigger: the control `renderTrigger` draws (an IconButton or a Button: read, not drawn), else `button`.
   const drawn = props.renderTrigger?.({
     onClick: noop,
-    isExpanded: false,
+    'aria-haspopup': 'menu',
+    'aria-expanded': false,
     isDisabled: props.isDisabled === true,
-    accessibilityState: {expanded: false, disabled: props.isDisabled === true},
   });
   const drawnTrigger = React.isValidElement(drawn) ? drawn : props.button;
   // A trigger with a badge around it (`renderTrigger` drawing `<Badge isDot><IconButton … /></Badge>`).
@@ -644,9 +644,9 @@ export function resolveHeaderProps(
 }
 
 /**
- * Whether a header is written with the data props (item data, a search description, the large / inline variants,
- * a scroll source or offset, the title menu's separate title) or names where it draws (`placement`): it then draws in
- * place, with a large title by default.
+ * Whether a header is written with the data props (item data, a search description, a scroll source or offset, the
+ * title menu's separate title) or names where it draws (`placement`): it then draws in place, with a large title by
+ * default.
  */
 export function usesDeprecatedProps(props: AppHeaderInternalProps): boolean {
   if (

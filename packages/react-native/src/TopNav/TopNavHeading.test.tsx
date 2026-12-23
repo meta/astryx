@@ -175,10 +175,16 @@ describe('TopNavHeading', () => {
   });
 
   it('reads the theme (two themes) and renders with no provider', () => {
-    expectTwoThemes(element(), root => [
-      findByText(root, 'Acme Console'),
-      findByText(root, 'Acme Suite'),
-    ]);
+    // The line height is the large role's size × leading, both tokens Neutral and Y2K share on a phone (the theme's touch
+    // type), so it is equal under both without being a token itself.
+    expectTwoThemes(
+      element(),
+      root => [
+        findByText(root, 'Acme Console'),
+        findByText(root, 'Acme Suite'),
+      ],
+      {allowEqual: ['lineHeight']},
+    );
     let bare!: ReactTestRenderer;
     act(() => {
       bare = renderer.create(element({menu: MENU}));

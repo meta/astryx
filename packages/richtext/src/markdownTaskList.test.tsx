@@ -3,7 +3,7 @@
 import {describe, it, expect} from 'vitest';
 import {createRef} from 'react';
 import {act, fireEvent, render, waitFor} from '@testing-library/react';
-import {createHeadlessEditor} from '@lexical/headless';
+import {createEditor} from 'lexical';
 import {$isListItemNode, registerList} from '@lexical/list';
 import {registerRichText} from '@lexical/rich-text';
 import {
@@ -100,7 +100,7 @@ function topLevelTypes(markdown: string): Array<string> {
 }
 
 function editAndExport(markdown: string, edit: () => void): string {
-  const editor = createHeadlessEditor({
+  const editor = createEditor({
     namespace: 'astryx-task-list-test',
     nodes: [...DEFAULT_NODES],
     onError(error: Error) {
@@ -230,7 +230,7 @@ describe('task lists (spec:AST-061 FR5)', () => {
         typed = '',
       }: {offset?: number; presses?: number; typed?: string} = {},
     ): string => {
-      const editor = createHeadlessEditor({
+      const editor = createEditor({
         namespace: 'astryx-task-enter',
         nodes: [...DEFAULT_NODES],
         onError(error: Error) {

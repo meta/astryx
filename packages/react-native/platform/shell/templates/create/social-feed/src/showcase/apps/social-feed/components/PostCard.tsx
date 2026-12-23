@@ -164,6 +164,7 @@ export function PostCard({
           testID={`${testID}-author`}>
           <Avatar
             name={inGroup ? inGroup.name : author.name}
+            alt=""
             size={40}
             shape={inGroup ? 'rounded' : 'circle'}
             tooltip={false}

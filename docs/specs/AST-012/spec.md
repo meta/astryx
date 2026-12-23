@@ -42,7 +42,11 @@ affects_consumer_docs: [theme, AppShell]
 {
   "paths": [
     "packages/core/src/theme/breakpoints.ts",
-    "packages/core/src/theme/themeAdaptations.ts"
+    "packages/core/src/theme/themeAdaptations.ts",
+    "packages/core/src/utils/presentation.ts",
+    "packages/core/src/utils/pressFeedback.ts",
+    "packages/core/src/utils/touchPresentation.stylex.ts",
+    "packages/core/src/utils/touchPresentation.ts"
   ]
 }
 ```

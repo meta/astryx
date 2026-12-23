@@ -98,20 +98,20 @@
             "navigation",
             "pdf",
             "photos",
-            "preview",
             "web"
           ]
         },
         "status": {
           "enum": [
             "shipped",
-            "reserved"
+            "reserved",
+            "core"
           ],
-          "description": "`shipped` (default): the capability has native sources, a podspec subspec, a Gradle source set and an entry. `reserved`: the name is taken for a later release \u2014 the declaration declares nothing, the plugin, the Podfile helper and the Gradle module accept the name and link nothing, the package exports an empty entry, and the Preview tables list its component names so a project runtime cannot claim them."
+          "description": "`shipped` (default): the capability has native sources, a podspec subspec, a Gradle source set and an entry. `reserved`: the name is taken for a later release \u2014 the declaration declares nothing, the plugin, the Podfile helper and the Gradle module accept the name and link nothing, the package exports an empty entry, and the embedder's tables list its component names so a project runtime cannot claim them. `core`: the native half of library components, linked with core in every app \u2014 its sources stay in their folders (ios/<capability>/, android/src/<capability>/) and build into core's subspec, Gradle module and Swift target; the declaration declares nothing (core's declaration carries what they need); its entry and linkState('<capability>') stay; the plugin, the Podfile helper and the Gradle module accept the name and link nothing more."
         },
         "reserved": {
           "type": "object",
-          "description": "What a name holds for a later release: for a reserved capability, everything it will ship; for a shipped one, the component names a later release will add (still listed as reserved Preview rows). `codegenLibrary` is the library its specs use (`AstryxPlatformSpec`: one codegen library).",
+          "description": "What a name holds for a later release: for a reserved capability, everything it will ship; for a shipped one, the component names a later release will add (still listed as reserved rows of the embedder's tables). `codegenLibrary` is the library its specs use (`AstryxPlatformSpec`: one codegen library).",
           "properties": {
             "codegenLibrary": {
               "type": "string",
@@ -122,7 +122,7 @@
               "items": {
                 "type": "string"
               },
-              "description": "The native component names reserved for it (listed in the Preview served-components tables as reserved rows)."
+              "description": "The native component names reserved for it (listed in the embedder's served-components tables as reserved rows)."
             }
           },
           "additionalProperties": false
@@ -454,7 +454,7 @@
     },
     "extensionDeclaration": {
       "title": "The declaration of one platform extension (format 2)",
-      "description": "`astryx-extension.json` at an extension package's root, named by its package.json `astryxExtension`. An extension is a React Native library that plugs its own native modules and views into the platform's capability system; this file is the contract it declares: its name, version and platform range, its native names (the reserved `AstryxExt` prefix), the typed interface its entry satisfies and the test double it ships (`testing`), and the permissions it needs (`ios.usageStrings`, `android.permissions`). The config plugin reads it for each package the app lists under `extensions`, validates it and writes the permissions exactly as it writes a capability's (an app value wins for a scalar, `permissions.<option>` overrides a usage string); it writes nothing else for an extension (React Native autolinking links its code), and names the keys it wrote. A Preview project is never served an extension and can never use its permissions (the app's shell holds them for the app runtime; a project's calls stop at the module boundary): the file has no Preview slot, and a key the format does not list is refused.",
+      "description": "`astryx-extension.json` at an extension package's root, named by its package.json `astryxExtension`. An extension is a React Native library that plugs its own native modules and views into the platform's capability system; this file is the contract it declares: its name, version and platform range, its native names (the reserved `AstryxExt` prefix), the typed interface its entry satisfies and the test double it ships (`testing`), and the permissions it needs (`ios.usageStrings`, `android.permissions`). The config plugin reads it for each package the app lists under `extensions`, validates it and writes the permissions exactly as it writes a capability's (an app value wins for a scalar, `permissions.<option>` overrides a usage string); it writes nothing else for an extension (React Native autolinking links its code), and names the keys it wrote. A namespaced runtime is never served an extension and can never use its permissions (the app's shell holds them for the app runtime; a project's calls stop at the module boundary): the file has no slot for an embedder, and a key the format does not list is refused.",
       "type": "object",
       "required": [
         "schemaVersion",
@@ -500,7 +500,7 @@
             "type": "string",
             "pattern": "^AstryxExt[A-Z][A-Za-z0-9]*$"
           },
-          "description": "The names of its native modules (what its specs pass to `TurboModuleRegistry.get`), each starting with the reserved `AstryxExt` prefix: a project runtime refuses the prefix before any table, so an extension can never reach a Preview project."
+          "description": "The names of its native modules (what its specs pass to `TurboModuleRegistry.get`), each starting with the reserved `AstryxExt` prefix: a project runtime refuses the prefix before any table, so an extension can never reach a namespaced runtime."
         },
         "views": {
           "type": "array",

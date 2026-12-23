@@ -142,7 +142,7 @@ internal class AstryxFilesWork(private val host: AstryxModuleHost) : FilesSeam {
         AstryxFilesSeamCacheReadResult(status = "found", data = data, uri = Uri.fromFile(file).toString(), reason = "", message = "")
       }
 
-  // Version 4: a file the running bundle ships (BundledAsset.kt: the routes and the Preview boundary), on a pool of its
+  // Version 4: a file the running bundle ships (BundledAsset.kt: the routes and the project boundary), on a pool of its
   // own so a large asset does not hold the storage thread.
   private fun readBundledAssetWork(request: AstryxFilesSeamBundledAssetRequest, promise: AstryxSeamPromise<AstryxFilesSeamBundledAssetResult>) {
     val uri = request.uri
@@ -457,9 +457,9 @@ internal class AstryxFilesWork(private val host: AstryxModuleHost) : FilesSeam {
     val source: Uri? = Uri.parse(request.uri)
     if (mode != "save" && mode != "share") return promise.resolve(exportResult("unavailable", "", "invalid-mode", "mode is save or share"))
     if (source == null || !exists(source)) return promise.resolve(exportResult("unavailable", "", "missing-file", "The source must be an existing file:// or content:// URI"))
-    // A Preview project exports only what it may read (network/AstryxProjectFiles.kt): never the app's own files.
+    // A namespaced runtime exports only what it may read (network/AstryxProjectFiles.kt): never the app's own files.
     if (!AstryxProjectFiles.isAllowedLocalUri(context, host.namespace, source.toString())) {
-      return promise.resolve(exportResult("unavailable", "", "not-allowed", "A Preview project exports only files in its own cache"))
+      return promise.resolve(exportResult("unavailable", "", "not-allowed", "A namespaced runtime exports only files in its own cache"))
     }
     val name = request.name?.takeIf { validName(it) } ?: source.lastPathSegment?.substringAfterLast('/') ?: "file"
     val type = request.mimeType?.takeIf { it.isNotEmpty() } ?: mimeType(name)
@@ -545,7 +545,7 @@ internal class AstryxFilesWork(private val host: AstryxModuleHost) : FilesSeam {
           exportResult("unavailable", "", "error", "Could not open the source or the new document")
         } else {
           input.use { from -> output.use { to -> from.copyTo(to) } }
-          // The document a Preview project saved is one it may read back (network/AstryxProjectFiles.kt).
+          // The document a namespaced runtime saved is one it may read back (network/AstryxProjectFiles.kt).
           AstryxProjectFiles.recordGrant(host.namespace, target)
           exportResult("saved", target.toString(), "", "")
         }

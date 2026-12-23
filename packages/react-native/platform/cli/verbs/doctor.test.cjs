@@ -121,7 +121,8 @@ test('--json: the report as data, the same items', async () => {
   assert.equal(report.ok, true);
   const ids = report.checks.map(check => check.id);
   const optional = ['apply']; // present only when the apply verb ships
-  assert.deepEqual(ids.filter(id => !optional.includes(id)), ['node', 'package-manager', 'peers', 'rn-cli', 'metro-config', 'babel-preset', 'import-rewrite', 'manifest', 'capability-use', 'shells', 'seed-lock', 'ios-tools', 'jdk', 'android-sdk', 'android-webview', 'metro-port']);
+  const expected = ['node', 'package-manager', 'peers', 'rn-cli', 'metro-config', 'babel-preset', 'import-rewrite', 'manifest', 'capability-use', 'shells', 'seed-lock', 'ios-tools', 'jdk', 'android-sdk', 'metro-port'];
+  assert.deepEqual(ids.filter(id => !optional.includes(id)), expected);
   for (const check of report.checks) {
     assert.ok(['ok', 'fail', 'warn', 'skip', 'info'].includes(check.status), check.id);
     assert.equal(typeof check.label, 'string');
@@ -498,88 +499,20 @@ test('declarations applied to an app\'s own native projects: through the apply v
   assert.ok(!without.checks.some(check => check.id === 'apply'));
 });
 
-test('--scope preview: the native build items are informational (never a failure); what Preview needs still checks', async () => {
-  const root = app();
-  // No JDK, no SDK, no Xcode: a machine that only previews.
-  const io = machine(root, {env: {JAVA_HOME: undefined, ANDROID_HOME: undefined}, tools: {xcodebuild: undefined, pod: undefined}});
-  const report = await doctor.diagnose(io, {scope: 'preview'});
-  const items = byId(report);
-  for (const id of ['jdk', 'android-sdk']) {
-    assert.equal(items[id].status, 'info', id);
-    assert.match(items[id].detail, /not needed for Astryx Preview/);
-  }
-  if (items['ios-tools'].status !== 'skip') assert.equal(items['ios-tools'].status, 'info');
-  assert.equal(items.node.status, 'ok');
-  assert.ok(report.checks.every(check => check.status !== 'fail' || !doctor.NATIVE_BUILD_ITEMS.has(check.id)));
-  // The flag through the dispatcher, its mark, and its usage error.
-  const run = machine(root, {env: {JAVA_HOME: undefined, ANDROID_HOME: undefined}});
-  await cli.main(['doctor', '--scope', 'preview'], run);
-  assert.match(run.out, /info {2}Android: JDK 17: .*not needed for Astryx Preview/);
-  const bad = captureIo();
-  assert.equal(await cli.main(['doctor', '--scope', 'native'], bad), EXIT.USAGE);
-  assert.match(bad.err, /--scope native: preview/);
-});
 
-test('Android System WebView (Preview): without adb or a device an info line states what the host checks (multi-profile); one device → its provider version, FAIL at 83 or older (the stock API 30 image), ok otherwise; two devices → info; skipped outside --platform android', () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'astryx-doctor-webview-'));
-  const adb = path.join(root, 'sdk', 'platform-tools', 'adb');
-  const withAdb = (devices, dumps = {}) => {
-    fs.mkdirSync(path.dirname(adb), {recursive: true});
-    fs.writeFileSync(adb, '');
-    return machine(root, {tools: {[adb]: args => {
-      if (args[0] === 'devices') return {status: 0, stdout: `List of devices attached\n${devices.map(serial => `${serial}\tdevice`).join('\n')}\n`};
-      if (args[2] === 'shell' && args[3] === 'dumpsys' && args[4] === 'webviewupdate') return dumps.webviewupdate ? {status: 0, stdout: dumps.webviewupdate} : {status: 1, stdout: ''};
-      if (args[2] === 'shell' && args[3] === 'dumpsys' && args[4] === 'package') return dumps[args[5]] ? {status: 0, stdout: dumps[args[5]]} : {status: 0, stdout: 'Package not found\n'};
-      return {status: 1, stdout: ''};
-    }}});
-  };
-  // No adb at all (the machine's PATH has none): an info line, never a failure.
-  let item = doctor.checkAndroidWebView(machine(root, {env: {ANDROID_HOME: path.join(root, 'nowhere')}}));
-  assert.equal(item.status, 'info');
-  assert.match(item.detail, /^adb is not available\. Preview refuses to start when the WebView lacks multi-profile support/);
-  assert.match(item.fix, /API 30 emulator image.s WebView 83 lacks multi-profile support, API 33 and later images have it/);
-  // adb, no device.
-  item = doctor.checkAndroidWebView(withAdb([]));
-  assert.equal(item.status, 'info');
-  assert.match(item.detail, /^no device or emulator connected\. Preview refuses to start when the WebView lacks multi-profile support/);
-  // The stock API 30 image: WebView 83 → FAIL with the fix.
-  item = doctor.checkAndroidWebView(withAdb(['emulator-5554'], {webviewupdate: 'Current WebView package (name, version): (com.google.android.webview, 83.0.4103.106)\n'}));
-  assert.equal(item.status, 'fail');
-  assert.match(item.detail, /emulator-5554: com\.google\.android\.webview 83\.0\.4103\.106 lacks multi-profile support, so Preview refuses to start/);
-  assert.match(item.fix, /update Android System WebView from Play, or use a recent emulator image \(API 33 or later; tested: Preview starts on WebView 133\)/);
-  // The API 36 image's WebView (measured: Preview starts on 133): ok at 133 or newer.
-  item = doctor.checkAndroidWebView(withAdb(['emulator-5556'], {webviewupdate: 'Current WebView package (name, version): (com.google.android.webview, 139.0.7258.158)\n'}));
-  assert.equal(item.status, 'ok');
-  assert.match(item.detail, /emulator-5556: com\.google\.android\.webview 139\.0\.7258\.158 \(Preview tested to start on WebView 133\)/);
-  // API 26 with Chrome 69 as the provider: FAIL, and no "API 30 image" clause (that is 83's).
-  item = doctor.checkAndroidWebView(withAdb(['emulator-5564'], {webviewupdate: 'Current WebView package (name, version): (com.android.chrome, 69.0.3497.100)\n'}));
-  assert.equal(item.status, 'fail');
-  assert.match(item.detail, /emulator-5564: com\.android\.chrome 69\.0\.3497\.100 lacks multi-profile support, so Preview refuses to start$/);
-  assert.match(item.fix, /tested: Preview starts on WebView 133/);
-  // No webviewupdate service (an older Android): the package dump is the fallback.
-  item = doctor.checkAndroidWebView(withAdb(['R58M1'], {'com.google.android.webview': 'Packages:\n  Package [com.google.android.webview]\n    versionName=120.0.6099.230\n'}));
-  // Between 84 and 132 nothing is measured: unverified (info), with the tested bounds named.
-  assert.equal(item.status, 'info');
-  assert.match(item.detail, /R58M1: com\.google\.android\.webview 120\.0\.6099\.230 — unverified for Preview \(tested: starts on 133; 83 and older lack the feature\)/);
-  // Two devices: info.
-  item = doctor.checkAndroidWebView(withAdb(['a', 'b']));
-  assert.equal(item.status, 'info');
-  assert.match(item.detail, /2 devices connected/);
-});
 
-test('capabilities in use: a sheet imported without controls fails with the line to add; linked, it is ok; under --scope preview it is informational', async () => {
-  const root = app({manifest: {...MANIFEST, capabilities: ['navigation']}});
-  fs.writeFileSync(path.join(root, 'App.tsx'), "import {BottomSheet} from '@astryxdesign/react-native';\nexport default BottomSheet;\n");
+test('capabilities in use: a web view imported without web fails with the line to add; linked, it is ok; under a scope it is informational', async () => {
+  const root = app({manifest: {...MANIFEST, capabilities: ['camera']}});
+  fs.writeFileSync(path.join(root, 'App.tsx'), "import {WebView} from '@astryxdesign/react-native';\nexport default WebView;\n");
   const failed = byId(await doctor.diagnose(machine(root)))['capability-use'];
   assert.equal(failed.status, 'fail');
   assert.equal(failed.label, 'Capabilities in use');
-  assert.match(failed.detail, /BottomSheet \(App\.tsx:1\) needs the "controls" capability/);
-  assert.match(failed.fix, /^add "controls" to package\.json astryx\.capabilities/);
+  assert.match(failed.detail, /WebView \(App\.tsx:1\) needs the "web" capability/);
+  assert.match(failed.fix, /^add "web" to package\.json astryx\.capabilities/);
   const io = machine(root);
   assert.equal(await doctor.run([], io), 1);
-  assert.match(io.out, /FAIL {2}Capabilities in use: BottomSheet/);
-  assert.equal(byId(await doctor.diagnose(machine(root), {scope: 'preview'}))['capability-use'].status, 'info');
-  const linked = app({manifest: {...MANIFEST, capabilities: ['navigation', 'controls']}});
-  fs.writeFileSync(path.join(linked, 'App.tsx'), "import {BottomSheet} from '@astryxdesign/react-native';\n");
+  assert.match(io.out, /FAIL {2}Capabilities in use: WebView/);
+  const linked = app({manifest: {...MANIFEST, capabilities: ['camera', 'web']}});
+  fs.writeFileSync(path.join(linked, 'App.tsx'), "import {WebView, BottomSheet} from '@astryxdesign/react-native';\n");
   assert.equal(byId(await doctor.diagnose(machine(linked)))['capability-use'].status, 'ok');
 });

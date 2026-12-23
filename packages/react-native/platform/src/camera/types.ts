@@ -250,7 +250,7 @@ export interface ImageCode {
 }
 
 /**
- * The reasons `AstryxBarcode` answers besides the common ones (src/result.ts; `not-allowed` — a Preview project may not
+ * The reasons `AstryxBarcode` answers besides the common ones (src/result.ts; `not-allowed` — a namespaced runtime may not
  * read the file — is common): `no-types` (an empty `types` list), `unreadable` (the image could not be opened),
  * `unavailable` (the module is here but its decoder cannot run on this device; `isAvailable()` is false).
  */

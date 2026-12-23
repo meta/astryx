@@ -23,7 +23,8 @@ test('the seam names this copy and its revision, and package.json exports it at 
 });
 
 test('every function and value a host adapter reads is there', () => {
-  for (const name of ['applyInfoPlist', 'applyPrivacyManifest', 'applyPodfile', 'applyGradleProperties', 'applyAndroidManifest', 'androidWarnings', 'extensionNotices', 'normalize', 'packageOptions', 'declarations', 'installedName']) {
+  const names = ['applyInfoPlist', 'applyPrivacyManifest', 'applyPodfile', 'applyGradleProperties', 'applyAndroidManifest', 'extensionNotices', 'normalize', 'packageOptions', 'declarations', 'installedName'];
+  for (const name of names) {
     assert.equal(typeof host.plugin[name], 'function', `plugin.${name}`);
   }
   for (const name of ['PACKAGE', 'NETWORK_CONFIG', 'NETWORK_CONFIG_XML', 'PODFILE_MARK', 'CAPABILITY_LISTING']) assert.equal(typeof host.plugin[name], 'string', `plugin.${name}`);

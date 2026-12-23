@@ -20,6 +20,7 @@ import {useCallback, useEffect, useRef, type ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {spacingVars, sizeVars, typeScaleVars} from '../theme/tokens.stylex';
 import {LayoutHeader} from '../Layout/LayoutHeader';
+import {containerPaddingEscape} from '../Layout/edgeCompensation.internal.stylex';
 import {Button} from '../Button/Button';
 import {Icon} from '../Icon/Icon';
 import {Heading} from '../Heading/Heading';
@@ -239,7 +240,10 @@ export function DialogHeader({
     <LayoutHeader
       ref={ref}
       hasDivider={hasDivider}
-      xstyle={xstyle}
+      // Cancel the container's published padding, so LayoutHeader's inset is
+      // the only one. A Layout zeroes these variables, so the escape is zero
+      // in its slots.
+      xstyle={[containerPaddingEscape.inlineAndBlockStart, xstyle]}
       className={className}
       style={style}
       {...rest}>

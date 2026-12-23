@@ -3,13 +3,13 @@
 // HAND-WRITTEN CONTRACT: no core .doc.mjs; reduced from packages/core/src/PowerSearch/PowerSearchFilterEditor.tsx by A §1.2
 // Core exports `PowerSearchFilterEditor({config, filter, mode, onSave, onCancel, saveButtonLabel, isReadOnly,
 // timezoneID}:
-// PowerSearchEditorProps)` (vendored at main d34fe915),
+// PowerSearchEditorProps)` (in the vendored core source),
 // which passes every member to its internal PowerSearchEditPopover. core's types file and the popover are not vendored, so the
 // member types are reduced from the names and from PowerSearch's documented contract: `config`/`filter` are the
 // PowerSearch records (imported from the generated PowerSearch contract, not redeclared); `mode` is whether the editor
 // adds a new filter or edits an existing one (PowerSearch's `onChange` change types `add` | `edit`); `onSave` receives
 // the edited filter; `onCancel` takes no arguments; `saveButtonLabel` defaults to PowerSearch's `popoverSaveButtonLabel`
-// default ('Apply'); `isReadOnly` shows the filter without editing. `timezoneID` (added at main d34fe915) is the zone a date value is read and written in; the
+// default ('Apply'); `isReadOnly` shows the filter without editing. `timezoneID` is the zone a date value is read and written in; the
 // portable value types (string, enum) carry no date, so it is accepted and has nothing to act on. Nothing in the source is
 // web-only.
 // web-only, not offered here: none

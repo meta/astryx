@@ -2,7 +2,7 @@
 # `public` Kotlin declaration under android/src/*/java and every `public` top-level Java type, one per line as `<kind>
 # <qualified name>  # why it is public`, sorted. PublicApiSurfaceTest fails when the sources and this list differ. Regenerate, keeping the reasons:
 #   ./gradlew :astryxdesign_react-native:testDebugUnitTest --tests '*PublicApiSurfaceTest*' -PastryxWritePublicApi=true
-# A new line is API under the package's 0.x rule (it keeps working for one minor, with notice, before it goes), so it is reviewed as one.
+# A new line is public API, so it is reviewed as one (the package is in lab: its API may change in any release).
 
 class androidx.fragment.app.AstryxFragmentBackBridge  # Java bridge in a foreign package (androidx.fragment's package-private back-press state); public is the only visibility Kotlin can call from this module, not host API
 class com.google.android.material.appbar.AstryxAppBarOffsetBridge  # Java bridge in a foreign package (Material's package-private app-bar offset); public is the only visibility Kotlin can call from this module, not host API
@@ -38,6 +38,8 @@ class org.astryx.platform.dragdrop.AstryxDragItemView  # the view `AstryxDragIte
 class org.astryx.platform.dragdrop.AstryxDropZoneController  # the drop zone's React-free work behind the seam (AstryxDropZoneHost): the class another engine binds to its own view
 class org.astryx.platform.dragdrop.AstryxDropZoneManager  # view manager of the native component `AstryxDropZone`, created through the package; its contract is the component spec
 class org.astryx.platform.dragdrop.AstryxDropZoneView  # the view `AstryxDropZoneManager` creates and names in its signature (React Native's component contract, not a host API)
+class org.astryx.platform.focus.AstryxInertView  # the view `AstryxInertViewManager` creates and names in its signature (React Native's component contract, not a host API)
+class org.astryx.platform.focus.AstryxInertViewManager  # view manager of the native component `AstryxInertView`, created through the package; its contract is the component spec
 class org.astryx.platform.gestures.AstryxDragSnapManager  # view manager of the native component `AstryxDragSnap`, created through the package; its contract is the component spec
 class org.astryx.platform.gestures.AstryxDragSnapView  # the view `AstryxDragSnapManager` creates and names in its signature (React Native's component contract, not a host API)
 class org.astryx.platform.gestures.AstryxGestureOwnerView  # the view `AstryxGestureOwnerViewManager` creates and names in its signature (React Native's component contract, not a host API)
@@ -508,6 +510,7 @@ fun org.astryx.platform.seam.AstryxImageViewSeamPriority.Companion.fromWire  # n
 fun org.astryx.platform.seam.AstryxImagesModule.clearCache  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 fun org.astryx.platform.seam.AstryxImagesModule.constants  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 fun org.astryx.platform.seam.AstryxImagesModule.prefetch  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
+fun org.astryx.platform.seam.AstryxInertViewHost.didUpdateProps  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 fun org.astryx.platform.seam.AstryxKeyboardDockEvents.onKeyboardDockChange  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 fun org.astryx.platform.seam.AstryxKeyboardDockHost.didUpdateProps  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 fun org.astryx.platform.seam.AstryxLaunchModule.constants  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
@@ -822,6 +825,8 @@ interface org.astryx.platform.seam.AstryxImageMarkupModule  # native seam, gener
 interface org.astryx.platform.seam.AstryxImageViewEvents  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 interface org.astryx.platform.seam.AstryxImageViewHost  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 interface org.astryx.platform.seam.AstryxImagesModule  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
+interface org.astryx.platform.seam.AstryxInertViewEvents  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
+interface org.astryx.platform.seam.AstryxInertViewHost  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 interface org.astryx.platform.seam.AstryxKeyboardDockEvents  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 interface org.astryx.platform.seam.AstryxKeyboardDockHost  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 interface org.astryx.platform.seam.AstryxLaunchModule  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
@@ -1089,6 +1094,7 @@ fun org.astryx.platform.dragdrop.AstryxDropZoneManager.setAcceptsText  # `@React
 fun org.astryx.platform.dragdrop.AstryxDropZoneManager.setAutoScrollEdge  # `@ReactProp` setter React Native finds by reflection on `AstryxDropZoneManager`
 fun org.astryx.platform.dragdrop.AstryxDropZoneManager.setDropEnabled  # `@ReactProp` setter React Native finds by reflection on `AstryxDropZoneManager`
 fun org.astryx.platform.dragdrop.AstryxDropZoneManager.setDropOperation  # `@ReactProp` setter React Native finds by reflection on `AstryxDropZoneManager`
+fun org.astryx.platform.focus.AstryxInertViewManager.setInert  # `@ReactProp` setter React Native finds by reflection on `AstryxInertViewManager`
 fun org.astryx.platform.gestures.AstryxDragSnapManager.setCanDismiss  # `@ReactProp` setter React Native finds by reflection on `AstryxDragSnapManager`
 fun org.astryx.platform.gestures.AstryxDragSnapManager.setClaim  # `@ReactProp` setter React Native finds by reflection on `AstryxDragSnapManager`
 fun org.astryx.platform.gestures.AstryxDragSnapManager.setDetents  # `@ReactProp` setter React Native finds by reflection on `AstryxDragSnapManager`
@@ -1100,6 +1106,10 @@ fun org.astryx.platform.gestures.AstryxDragSnapManager.setHorizontalAfter  # `@R
 fun org.astryx.platform.gestures.AstryxDragSnapManager.setHorizontalBefore  # `@ReactProp` setter React Native finds by reflection on `AstryxDragSnapManager`
 fun org.astryx.platform.gestures.AstryxDragSnapManager.setHorizontalDismissAfter  # `@ReactProp` setter React Native finds by reflection on `AstryxDragSnapManager`
 fun org.astryx.platform.gestures.AstryxDragSnapManager.setHorizontalDismissBefore  # `@ReactProp` setter React Native finds by reflection on `AstryxDragSnapManager`
+fun org.astryx.platform.gestures.AstryxDragSnapManager.setMoveDuration  # `@ReactProp` setter React Native finds by reflection on `AstryxDragSnapManager`
+fun org.astryx.platform.gestures.AstryxDragSnapManager.setMoveEasing  # `@ReactProp` setter React Native finds by reflection on `AstryxDragSnapManager`
+fun org.astryx.platform.gestures.AstryxDragSnapManager.setMoveSettles  # `@ReactProp` setter React Native finds by reflection on `AstryxDragSnapManager`
+fun org.astryx.platform.gestures.AstryxDragSnapManager.setNearestTieHigher  # `@ReactProp` setter React Native finds by reflection on `AstryxDragSnapManager`
 fun org.astryx.platform.gestures.AstryxDragSnapManager.setProjectionFactor  # `@ReactProp` setter React Native finds by reflection on `AstryxDragSnapManager`
 fun org.astryx.platform.gestures.AstryxDragSnapManager.setProjectionMinTravel  # `@ReactProp` setter React Native finds by reflection on `AstryxDragSnapManager`
 fun org.astryx.platform.gestures.AstryxDragSnapManager.setReduceMotion  # `@ReactProp` setter React Native finds by reflection on `AstryxDragSnapManager`
@@ -1111,6 +1121,8 @@ fun org.astryx.platform.gestures.AstryxDragSnapManager.setScrollHandoff  # `@Rea
 fun org.astryx.platform.gestures.AstryxDragSnapManager.setSpringDamping  # `@ReactProp` setter React Native finds by reflection on `AstryxDragSnapManager`
 fun org.astryx.platform.gestures.AstryxDragSnapManager.setSpringMass  # `@ReactProp` setter React Native finds by reflection on `AstryxDragSnapManager`
 fun org.astryx.platform.gestures.AstryxDragSnapManager.setSpringStiffness  # `@ReactProp` setter React Native finds by reflection on `AstryxDragSnapManager`
+fun org.astryx.platform.gestures.AstryxDragSnapManager.setStepFlickMinTravel  # `@ReactProp` setter React Native finds by reflection on `AstryxDragSnapManager`
+fun org.astryx.platform.gestures.AstryxDragSnapManager.setStepFlickVelocity  # `@ReactProp` setter React Native finds by reflection on `AstryxDragSnapManager`
 fun org.astryx.platform.gestures.AstryxDragSnapManager.setStepPerFling  # `@ReactProp` setter React Native finds by reflection on `AstryxDragSnapManager`
 fun org.astryx.platform.gestures.AstryxDragSnapManager.setVerticalAfter  # `@ReactProp` setter React Native finds by reflection on `AstryxDragSnapManager`
 fun org.astryx.platform.gestures.AstryxDragSnapManager.setVerticalBefore  # `@ReactProp` setter React Native finds by reflection on `AstryxDragSnapManager`
@@ -1192,7 +1204,7 @@ fun org.astryx.platform.gestures.AstryxZoomPagerManager.setViewportWidth  # `@Re
 fun org.astryx.platform.gestures.AstryxZoomPagerManager.setZoomMax  # `@ReactProp` setter React Native finds by reflection on `AstryxZoomPagerManager`
 fun org.astryx.platform.gestures.AstryxZoomPagerManager.setZoomMs  # `@ReactProp` setter React Native finds by reflection on `AstryxZoomPagerManager`
 fun org.astryx.platform.images.AstryxImagePipeline.config  # host install hook: the Fresco configuration with the project guard
-fun org.astryx.platform.images.AstryxImagePipeline.setUp  # host install hook: sets the pipeline up once per process (AstryxReactApplication.onCreate; the Preview initializer)
+fun org.astryx.platform.images.AstryxImagePipeline.setUp  # host install hook: sets the pipeline up once per process (AstryxReactApplication.onCreate; the embedder's initializer)
 fun org.astryx.platform.images.AstryxImagePipeline.setsUp  # host install hook: the manifest meta-data opt-out rule (tests, the initializer)
 fun org.astryx.platform.keyboard.AstryxKeyboardDockManager.setBottomInset  # `@ReactProp` setter React Native finds by reflection on `AstryxKeyboardDockManager`
 fun org.astryx.platform.keyboard.AstryxKeyboardDockManager.setFollowsKeyboard  # `@ReactProp` setter React Native finds by reflection on `AstryxKeyboardDockManager`
@@ -1221,7 +1233,7 @@ fun org.astryx.platform.selectableText.AstryxSelectableTextManager.setSelectionC
 fun org.astryx.platform.vector.AstryxVectorViewManager.setScene  # `@ReactProp` setter React Native finds by reflection on `AstryxVectorViewManager`
 fun org.astryx.platform.web.AstryxWebView.drop  # the web view's end: React Native's manager calls it from onDropViewInstance, another engine when it removes the view for good
 interface org.astryx.platform.AstryxPlatformRegistry.Registration  # registry seam type: undoes one registration
-interface org.astryx.platform.CapabilityPolicy  # registry seam type: the Preview boundary's policy an app may register instead of the package's
+interface org.astryx.platform.CapabilityPolicy  # registry seam type: the project boundary's policy an app may register instead of the package's
 interface org.astryx.platform.ClientCertificateProvider  # registry seam type: the client certificate a namespace presents to a host
 interface org.astryx.platform.ExternalLinkHandler  # registry seam type: opens a link outside the app behind the project's Linking gate
 interface org.astryx.platform.NamespaceClearer  # registry seam type: clears one namespace's data in a package's stores
@@ -1889,15 +1901,19 @@ val org.astryx.platform.seam.AstryxStackScreenSeamHeaderSearchBarOptions.autoCap
 val org.astryx.platform.seam.AstryxStackScreenSeamHeaderSearchBarOptions.autoFocus  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 val org.astryx.platform.seam.AstryxStackScreenSeamHeaderSearchBarOptions.cancelButtonText  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 val org.astryx.platform.seam.AstryxStackScreenSeamHeaderSearchBarOptions.enabled  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
+val org.astryx.platform.seam.AstryxStackScreenSeamHeaderSearchBarOptions.fieldColor  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 val org.astryx.platform.seam.AstryxStackScreenSeamHeaderSearchBarOptions.hidesWhenScrolling  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 val org.astryx.platform.seam.AstryxStackScreenSeamHeaderSearchBarOptions.integratedAsButton  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 val org.astryx.platform.seam.AstryxStackScreenSeamHeaderSearchBarOptions.obscuresBackground  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 val org.astryx.platform.seam.AstryxStackScreenSeamHeaderSearchBarOptions.placeholder  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
+val org.astryx.platform.seam.AstryxStackScreenSeamHeaderSearchBarOptions.placeholderColor  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 val org.astryx.platform.seam.AstryxStackScreenSeamHeaderSearchBarOptions.placement  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 val org.astryx.platform.seam.AstryxStackScreenSeamHeaderSearchBarOptions.scopeTitles  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 val org.astryx.platform.seam.AstryxStackScreenSeamHeaderSearchBarOptions.selectedScopeIndex  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 val org.astryx.platform.seam.AstryxStackScreenSeamHeaderSearchBarOptions.text  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
+val org.astryx.platform.seam.AstryxStackScreenSeamHeaderSearchBarOptions.textColor  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 val org.astryx.platform.seam.AstryxStackScreenSeamHeaderSearchBarOptions.textRevision  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
+val org.astryx.platform.seam.AstryxStackScreenSeamHeaderSearchBarOptions.tintColor  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 val org.astryx.platform.seam.AstryxStackScreenSeamHeaderSearchBarOptionsAutoCapitalize.wire  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 val org.astryx.platform.seam.AstryxStackScreenSeamHeaderSearchBarOptionsPlacement.wire  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 val org.astryx.platform.seam.AstryxStackScreenSeamHeaderStyle.backgroundColor  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
@@ -2064,7 +2080,7 @@ val org.astryx.platform.seam.AstryxWebViewSeamWebSessionCookie.path  # native se
 val org.astryx.platform.seam.AstryxWebViewSeamWebSessionCookie.value  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 val org.astryx.platform.seam.AstryxZoomPagerSeamDecelerationRate.wire  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 val org.astryx.platform.selectableText.AstryxSelectableText.host  # the selectable text's seam host (AstryxSelectableTextHost): how another engine binds the React-free view
-var org.astryx.platform.icons.AstryxIconView.mayLoadSource  # engine hook: which remote and file masks the view may draw (the creating engine's Preview rule); null draws bundled and data: masks only
+var org.astryx.platform.icons.AstryxIconView.mayLoadSource  # engine hook: which remote and file masks the view may draw (the creating engine's project rule); null draws bundled and data: masks only
 var org.astryx.platform.icons.AstryxIconView.Companion.httpClientFactory  # engine hook: the HTTP client remote masks load through (React Native sets its OkHttp provider)
 val org.astryx.platform.icons.AstryxIconView.host  # the view's native seam (`AstryxIconViewHost`): what an engine writes props to
 val org.astryx.platform.app.AstryxAppLifecycle.META_DATA  # the manifest meta-data name of the opt-out
@@ -2072,7 +2088,7 @@ val org.astryx.platform.images.AstryxImagePipeline.META_DATA  # the manifest met
 val org.astryx.platform.navigation.AstryxNavigationEngine.currentActivity  # member of the engine interface the navigation hosts take: the activity the engine's views are shown in
 val org.astryx.platform.navigation.AstryxNavigationEngine.runtime  # member of the engine interface the navigation hosts take: the runtime the back order compares
 val org.astryx.platform.network.AstryxCleartextPolicy.interceptor  # host install hook: the OkHttp interceptor an app adds to its own clients
-var org.astryx.platform.pdf.AstryxPdfView.mayOpen  # engine hook: which sources the view may open (the creating engine's Preview rule); null opens what the app may read
+var org.astryx.platform.pdf.AstryxPdfView.mayOpen  # engine hook: which sources the view may open (the creating engine's project rule); null opens what the app may read
 var org.astryx.platform.pdf.AstryxPdfView.documentLabel  # engine hook: TalkBack's name for the document (React Native passes accessibilityLabel)
 val org.astryx.platform.pdf.AstryxPdfView.seamHost  # the view's engine-neutral seam host (org.astryx.platform.seam.AstryxPdfViewHost): another engine that creates the view sets its event sink, props and commands through it
 val org.astryx.platform.storage.AstryxFilesModule.seam  # the module's engine-neutral seam (org.astryx.platform.seam.AstryxFilesModule): another engine in the same runtime calls the file cache, downloads, bundled assets and exports through it
@@ -2130,6 +2146,10 @@ var org.astryx.platform.seam.AstryxDragSnapHost.horizontalAfter  # native seam, 
 var org.astryx.platform.seam.AstryxDragSnapHost.horizontalBefore  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 var org.astryx.platform.seam.AstryxDragSnapHost.horizontalDismissAfter  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 var org.astryx.platform.seam.AstryxDragSnapHost.horizontalDismissBefore  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
+var org.astryx.platform.seam.AstryxDragSnapHost.moveDuration  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
+var org.astryx.platform.seam.AstryxDragSnapHost.moveEasing  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
+var org.astryx.platform.seam.AstryxDragSnapHost.moveSettles  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
+var org.astryx.platform.seam.AstryxDragSnapHost.nearestTieHigher  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 var org.astryx.platform.seam.AstryxDragSnapHost.projectionFactor  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 var org.astryx.platform.seam.AstryxDragSnapHost.projectionMinTravel  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 var org.astryx.platform.seam.AstryxDragSnapHost.reduceMotion  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
@@ -2141,6 +2161,8 @@ var org.astryx.platform.seam.AstryxDragSnapHost.scrollHandoff  # native seam, ge
 var org.astryx.platform.seam.AstryxDragSnapHost.springDamping  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 var org.astryx.platform.seam.AstryxDragSnapHost.springMass  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 var org.astryx.platform.seam.AstryxDragSnapHost.springStiffness  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
+var org.astryx.platform.seam.AstryxDragSnapHost.stepFlickMinTravel  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
+var org.astryx.platform.seam.AstryxDragSnapHost.stepFlickVelocity  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 var org.astryx.platform.seam.AstryxDragSnapHost.stepPerFling  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 var org.astryx.platform.seam.AstryxDragSnapHost.verticalAfter  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 var org.astryx.platform.seam.AstryxDragSnapHost.verticalBefore  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
@@ -2191,6 +2213,7 @@ var org.astryx.platform.seam.AstryxImageViewHost.priority  # native seam, genera
 var org.astryx.platform.seam.AstryxImageViewHost.thumbhash  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 var org.astryx.platform.seam.AstryxImageViewHost.transitionDuration  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 var org.astryx.platform.seam.AstryxImageViewHost.uri  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
+var org.astryx.platform.seam.AstryxInertViewHost.inert  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 var org.astryx.platform.seam.AstryxKeyboardDockHost.animatesSideInsets  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 var org.astryx.platform.seam.AstryxKeyboardDockHost.bottomInset  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 var org.astryx.platform.seam.AstryxKeyboardDockHost.eventSink  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds

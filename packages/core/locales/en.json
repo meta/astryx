@@ -495,6 +495,14 @@
     "defaultMessage": "Chart of {series} by {xKey}",
     "description": "Generated screen-reader name for a Chart without a consumer-supplied title. `{series}` is a locale-formatted list of series labels; `{xKey}` is the consumer's horizontal data-field name."
   },
+  "@astryx.chart.bottomAxisTitle": {
+    "defaultMessage": "Bottom axis: {title}",
+    "description": "Screen-reader entry in a Chart's accessible description that names what the chart's bottom axis measures. `{title}` is the consumer's full bottom axis title, such as \"Month\"."
+  },
+  "@astryx.chart.leftAxisTitle": {
+    "defaultMessage": "Left axis: {title}",
+    "description": "Screen-reader entry in a Chart's accessible description that names what the chart's left axis measures. `{title}` is the consumer's full left axis title, such as \"Revenue (USD)\"."
+  },
   "@astryx.chart.dataTableCaption": {
     "defaultMessage": "{label} data",
     "description": "Screen-reader-only caption for the small-data table that mirrors a Chart. `{label}` is the Chart's resolved accessible name."
@@ -627,6 +635,10 @@
     "defaultMessage": "Drag to move this item, or press Space or Enter, then the arrow keys to move it one place at a time. Press Escape when you are done.",
     "description": "Description read after the label of every reorder handle in a List: how to move a row by dragging, or in reorder mode, which the handle's Space or Enter turns on and Escape ends."
   },
+  "@astryx.list.reorderHintKeyboard": {
+    "defaultMessage": "Press Space or Enter, then the arrow keys to move this item one place at a time. Press Escape when you are done.",
+    "description": "Description read after the label of a reorder handle that `createReorderable`'s `attach` wires, while attached handles start no drag: how to move the item in reorder mode, which the handle's Space or Enter turns on and Escape ends."
+  },
   "@astryx.list.reorderPlace": {
     "defaultMessage": "{label}, position {position, number} of {total, number}, after {previous}, before {next}",
     "description": "Screen-reader announcement after each move of a List row in reorder mode. `{label}` is the row's text, `{position}` its new 1-based place, `{total}` the number of rows, and `{previous}` and `{next}` the texts of the rows now before and after it (e.g. \"Milk, position 3 of 5, after Eggs, before Bread\")."
@@ -642,6 +654,10 @@
   "@astryx.list.reorderRefused": {
     "defaultMessage": "Can't move past {label}",
     "description": "Screen-reader announcement when an arrow key in reorder mode would move a List row past a row that keeps its place. `{label}` is that row's text (e.g. \"Can't move past Pinned\")."
+  },
+  "@astryx.list.reorderNotMoved": {
+    "defaultMessage": "Can't move {label}",
+    "description": "Screen-reader announcement when a move made in reorder mode on an attached container is not applied by the app by the end of the task. `{label}` is the item's text (e.g. \"Can't move King of hearts\")."
   },
   "@astryx.list.reorderItemAt": {
     "defaultMessage": "Item {position, number}",
@@ -747,93 +763,93 @@
     "defaultMessage": "This {itemName} is already {boundary, select, first {first} last {last} other {}}.",
     "description": "Screen-reader-only live announcement when an arrow-key reorder attempt has no effect because the record is already at that end of the list. `{itemName}` is the consumer's singular noun for one record; `{boundary}` is always exactly \"first\" or \"last\"."
   },
-  "@astryx.diffViewer.label": {
+  "@astryx.codeDiff.label": {
     "defaultMessage": "Diff",
-    "description": "Accessible name of a lab DiffViewer's scrollable code area when the file has no path to name it."
+    "description": "Accessible name of a CodeDiff's scrollable code area when the file has no path to name it."
   },
-  "@astryx.diffViewer.renamedPath": {
+  "@astryx.codeDiff.renamedPath": {
     "defaultMessage": "{oldPath} → {newPath}",
-    "description": "File path shown in a lab DiffViewer header when the file was renamed. `{oldPath}` and `{newPath}` are file paths and must stay untranslated; keep the arrow pointing from the old path to the new one."
+    "description": "File path shown in a CodeDiff header when the file was renamed. `{oldPath}` and `{newPath}` are file paths and must stay untranslated; keep the arrow pointing from the old path to the new one."
   },
-  "@astryx.diffViewer.statusAdded": {
+  "@astryx.codeDiff.statusAdded": {
     "defaultMessage": "Added",
-    "description": "Badge in a lab DiffViewer file header marking a file that the change creates."
+    "description": "Badge in a CodeDiff file header marking a file that the change creates."
   },
-  "@astryx.diffViewer.statusDeleted": {
+  "@astryx.codeDiff.statusDeleted": {
     "defaultMessage": "Deleted",
-    "description": "Badge in a lab DiffViewer file header marking a file that the change removes."
+    "description": "Badge in a CodeDiff file header marking a file that the change removes."
   },
-  "@astryx.diffViewer.statusRenamed": {
+  "@astryx.codeDiff.statusRenamed": {
     "defaultMessage": "Renamed",
-    "description": "Badge in a lab DiffViewer file header marking a file that the change moves to a new path."
+    "description": "Badge in a CodeDiff file header marking a file that the change moves to a new path."
   },
-  "@astryx.diffViewer.addedCount": {
+  "@astryx.codeDiff.addedCount": {
     "defaultMessage": "+{count, number}",
-    "description": "Compact count of added lines shown in a lab DiffViewer file header, e.g. \"+12\". Hidden from screen readers, which hear `@astryx.diffViewer.stats` instead."
+    "description": "Compact count of added lines shown in a CodeDiff file header, e.g. \"+12\". Hidden from screen readers, which hear `@astryx.codeDiff.stats` instead."
   },
-  "@astryx.diffViewer.removedCount": {
+  "@astryx.codeDiff.removedCount": {
     "defaultMessage": "−{count, number}",
-    "description": "Compact count of removed lines shown in a lab DiffViewer file header, e.g. \"−3\" (a minus sign). Hidden from screen readers, which hear `@astryx.diffViewer.stats` instead."
+    "description": "Compact count of removed lines shown in a CodeDiff file header, e.g. \"−3\" (a minus sign). Hidden from screen readers, which hear `@astryx.codeDiff.stats` instead."
   },
-  "@astryx.diffViewer.stats": {
+  "@astryx.codeDiff.stats": {
     "defaultMessage": "{added, plural, one {# line added} other {# lines added}}, {removed, plural, one {# line removed} other {# lines removed}}",
-    "description": "Screen-reader text for the line counts in a lab DiffViewer file header, e.g. \"12 lines added, 3 lines removed\"."
+    "description": "Screen-reader text for the line counts in a CodeDiff file header, e.g. \"12 lines added, 3 lines removed\"."
   },
-  "@astryx.diffViewer.added": {
+  "@astryx.codeDiff.added": {
     "defaultMessage": "Added",
-    "description": "Screen-reader text marking one line of a lab DiffViewer as added by the change; sighted readers see a + sign and a tinted row."
+    "description": "Screen-reader text marking one line of a CodeDiff as added by the change; sighted readers see a + sign and a tinted row."
   },
-  "@astryx.diffViewer.removed": {
+  "@astryx.codeDiff.removed": {
     "defaultMessage": "Removed",
-    "description": "Screen-reader text marking one line of a lab DiffViewer as removed by the change; sighted readers see a - sign and a tinted row."
+    "description": "Screen-reader text marking one line of a CodeDiff as removed by the change; sighted readers see a - sign and a tinted row."
   },
-  "@astryx.diffViewer.lineNumberButton": {
+  "@astryx.codeDiff.lineNumberButton": {
     "defaultMessage": "{side, select, old {Original line {line, number}} other {Changed line {line, number}}}",
-    "description": "Accessible label of a clickable line number in a lab DiffViewer (callers use it, for example, to start a comment on that line). `side` is `old` for the file before the change and `new` for the file after it; `line` is the line number in that version."
+    "description": "Accessible label of a clickable line number in a CodeDiff (callers use it, for example, to start a comment on that line). `side` is `old` for the file before the change and `new` for the file after it; `line` is the line number in that version."
   },
-  "@astryx.diffViewer.columnOldLine": {
+  "@astryx.codeDiff.columnOldLine": {
     "defaultMessage": "Original line number",
-    "description": "Screen-reader-only header of a lab DiffViewer column holding line numbers in the file before the change. Pairs with `@astryx.diffViewer.lineNumberButton` (\"Original line …\")."
+    "description": "Screen-reader-only header of a CodeDiff column holding line numbers in the file before the change. Pairs with `@astryx.codeDiff.lineNumberButton` (\"Original line …\")."
   },
-  "@astryx.diffViewer.columnNewLine": {
+  "@astryx.codeDiff.columnNewLine": {
     "defaultMessage": "Changed line number",
-    "description": "Screen-reader-only header of a lab DiffViewer column holding line numbers in the file after the change. Pairs with `@astryx.diffViewer.lineNumberButton` (\"Changed line …\")."
+    "description": "Screen-reader-only header of a CodeDiff column holding line numbers in the file after the change. Pairs with `@astryx.codeDiff.lineNumberButton` (\"Changed line …\")."
   },
-  "@astryx.diffViewer.columnChange": {
+  "@astryx.codeDiff.columnChange": {
     "defaultMessage": "Change",
-    "description": "Screen-reader-only header of a lab DiffViewer column that marks each line as added or removed (noun: the kind of change)."
+    "description": "Screen-reader-only header of a CodeDiff column that marks each line as added or removed (noun: the kind of change)."
   },
-  "@astryx.diffViewer.columnCode": {
+  "@astryx.codeDiff.columnCode": {
     "defaultMessage": "Code",
-    "description": "Screen-reader-only header of the source-code column in a lab DiffViewer's single-column (unified) view."
+    "description": "Screen-reader-only header of the source-code column in a CodeDiff's single-column (unified) view."
   },
-  "@astryx.diffViewer.columnOldCode": {
+  "@astryx.codeDiff.columnOldCode": {
     "defaultMessage": "Original code",
-    "description": "Screen-reader-only header of the source-code column for the file before the change, in a lab DiffViewer's side-by-side (split) view."
+    "description": "Screen-reader-only header of the source-code column for the file before the change, in a CodeDiff's side-by-side (split) view."
   },
-  "@astryx.diffViewer.columnNewCode": {
+  "@astryx.codeDiff.columnNewCode": {
     "defaultMessage": "Changed code",
-    "description": "Screen-reader-only header of the source-code column for the file after the change, in a lab DiffViewer's side-by-side (split) view."
+    "description": "Screen-reader-only header of the source-code column for the file after the change, in a CodeDiff's side-by-side (split) view."
   },
-  "@astryx.diffViewer.binary": {
+  "@astryx.codeDiff.binary": {
     "defaultMessage": "Binary file not shown",
-    "description": "Message in place of line changes in a lab DiffViewer when the file is binary and has no text diff."
+    "description": "Message in place of line changes in a CodeDiff when the file is binary and has no text diff."
   },
-  "@astryx.diffViewer.noChanges": {
+  "@astryx.codeDiff.noChanges": {
     "defaultMessage": "No content changes",
-    "description": "Message in a lab DiffViewer when a file changed only its path or mode, so there are no line changes to show."
+    "description": "Message in a CodeDiff when a file changed only its path or mode, so there are no line changes to show."
   },
-  "@astryx.diffViewer.largeChange": {
+  "@astryx.codeDiff.largeChange": {
     "defaultMessage": "Large change: {count, plural, one {# line} other {# lines}}",
-    "description": "Label of a folded block in a lab DiffViewer. The change was too large to compare line by line, so the block shows its old lines as removed and its new lines as added, folded until the reader opens it. `{count}` is the number of removed plus added lines in the block; some can be the same on both sides, because the block was not compared. Keep it short: it shares one row with the Show full diff button."
+    "description": "Label of a folded block in a CodeDiff. The change was too large to compare line by line, so the block shows its old lines as removed and its new lines as added, folded until the reader opens it. `{count}` is the number of removed plus added lines in the block; some can be the same on both sides, because the block was not compared. Keep it short: it shares one row with the Show full diff button."
   },
-  "@astryx.diffViewer.showFullDiff": {
+  "@astryx.codeDiff.showFullDiff": {
     "defaultMessage": "Show full diff",
-    "description": "Button beside `@astryx.diffViewer.largeChange` in a lab DiffViewer that shows the folded lines of a large change. Pairs with `@astryx.diffViewer.hideFullDiff`."
+    "description": "Button beside `@astryx.codeDiff.largeChange` in a CodeDiff that shows the folded lines of a large change. Pairs with `@astryx.codeDiff.hideFullDiff`."
   },
-  "@astryx.diffViewer.hideFullDiff": {
+  "@astryx.codeDiff.hideFullDiff": {
     "defaultMessage": "Hide full diff",
-    "description": "Button beside `@astryx.diffViewer.largeChange` in a lab DiffViewer that folds the lines of a large change again after `@astryx.diffViewer.showFullDiff` showed them."
+    "description": "Button beside `@astryx.codeDiff.largeChange` in a CodeDiff that folds the lines of a large change again after `@astryx.codeDiff.showFullDiff` showed them."
   },
   "@astryx.markdownHeadingLinks.copied": {
     "defaultMessage": "Link copied",
@@ -945,19 +961,19 @@
   },
   "@astryx.richTextEditor.link.urlPlaceholder": {
     "defaultMessage": "example.com",
-    "description": "Placeholder of the web address field in the RichTextEditor link popover: an example address, shown while the field is empty. An address without a scheme is accepted and becomes an https link, so keep it a bare domain."
+    "description": "Placeholder of the web address field in the RichTextEditor link form (the toolbar's link popover, and the edit form of the link popover plugin): an example address, shown while the field is empty. An address without a scheme is accepted and becomes an https link, so keep it a bare domain."
   },
   "@astryx.richTextEditor.link.invalidUrl": {
     "defaultMessage": "Enter a valid http, https, mailto, or tel URL.",
-    "description": "Error under the link popover address field when the entered address is not allowed. Keep the scheme names http, https, mailto, and tel untranslated."
+    "description": "Error under the address field of the RichTextEditor link form (the toolbar's link popover, or the link popover plugin's edit form) when the entered address is not allowed. Keep the scheme names http, https, mailto, and tel untranslated."
   },
   "@astryx.richTextEditor.link.remove": {
     "defaultMessage": "Remove link",
-    "description": "Label and tooltip of the icon button in the RichTextEditor link popover that removes the link from the selected text and keeps the text."
+    "description": "Label and tooltip of the icon button in the RichTextEditor link form and the link popover plugin that removes the link and keeps its text."
   },
   "@astryx.richTextEditor.link.cancel": {
     "defaultMessage": "Cancel",
-    "description": "Label and tooltip of the icon button that closes the RichTextEditor link popover without changing anything."
+    "description": "Label and tooltip of the icon button that closes the RichTextEditor link form without changing anything."
   },
   "@astryx.richTextEditor.link.add": {
     "defaultMessage": "Add link",
@@ -965,7 +981,19 @@
   },
   "@astryx.richTextEditor.link.update": {
     "defaultMessage": "Update link",
-    "description": "Label and tooltip of the icon button that applies the address in the RichTextEditor link popover when changing an existing link address."
+    "description": "Label and tooltip of the icon button that applies the address to an existing link in the RichTextEditor link form."
+  },
+  "@astryx.richTextEditor.linkPopover.label": {
+    "defaultMessage": "Link",
+    "description": "Screen-reader name of the popover the RichTextEditor link popover plugin shows for the link at the caret, which holds the link's address and its actions. Noun."
+  },
+  "@astryx.richTextEditor.linkPopover.openInNewTab": {
+    "defaultMessage": "Open in new tab",
+    "description": "Label and tooltip of the icon button in the RichTextEditor link popover plugin that opens the link in a new browser tab."
+  },
+  "@astryx.richTextEditor.linkPopover.edit": {
+    "defaultMessage": "Edit link",
+    "description": "Label and tooltip of the icon button in the RichTextEditor link popover plugin that shows the form for the link's address."
   },
   "@astryx.markdown.taskList": {
     "defaultMessage": "Task list",

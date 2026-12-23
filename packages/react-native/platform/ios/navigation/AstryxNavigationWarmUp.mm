@@ -32,7 +32,7 @@
 // source reads a file and a purged cache only skips one warm-up): an app whose launch has no tabs or no search
 // warms none; the first launch after an install warms nothing. A host that finds no pooled object creates its own.
 //
-// Two hosts, one process (a Preview project beside the app's runtime): the pool holds controllers in their initial
+// Two hosts, one process (a namespaced runtime beside the app's runtime): the pool holds controllers in their initial
 // state, no host's data, so a project's host that takes one gets what it would have created; the record holds only
 // chrome kinds and a count (scripts/host-state.json).
 //

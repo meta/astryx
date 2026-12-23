@@ -9,7 +9,7 @@ package org.astryx.platform.web
 
 internal object AstryxWebHardening {
   /**
-   * Whether page JavaScript may run in a web view: always in the app's own runtime; in a Preview project's only where
+   * Whether page JavaScript may run in a web view: always in the app's own runtime; in a namespaced runtime's only where
    * the WebView injects this script at document start in every frame. Without that (an old WebView), the script could
    * only run at page start, after the page's own script and in no frame, so WebRTC would be unguarded: the project's
    * web views run with JavaScript off instead.

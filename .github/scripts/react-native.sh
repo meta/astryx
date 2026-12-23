@@ -55,6 +55,15 @@ case "$leg" in
       echo "react-native.sh: building with $(xcodebuild -version | head -n1) ($newest)" >&2
     fi
     dir="$(make_shell)"
+    # pod install resolves every pod source file with Ruby's File.realdirpath. Before Ruby 3.4.13, a GC run during
+    # that call can return a path with a NUL byte behind a relative symlink (Ruby bug 22479), and CocoaPods then
+    # stops with "pathname contains null byte". pnpm's default layout puts every package behind a relative symlink,
+    # so the shell's packages are linked again as plain directories before pod install.
+    printf 'nodeLinker: hoisted\n' >> "$dir/pnpm-workspace.yaml"
+    rm -rf "$dir/node_modules"
+    (cd "$dir" && pnpm install)
+    link="$(find "$dir/node_modules" -mindepth 1 -type l -not -path '*/.bin/*' -print -quit)"
+    [[ -z "$link" ]] || { echo "react-native.sh: $link is still a symlink after the hoisted install" >&2; exit 1; }
     (cd "$dir/ios" && pod install)
     workspace="$(ls -d "$dir"/ios/*.xcworkspace | head -n1)"
     scheme="$(basename "$workspace" .xcworkspace)"
@@ -75,7 +84,10 @@ case "$leg" in
     actual="$(sha256sum "$wrapper/gradle-wrapper.jar" | cut -d' ' -f1)"
     [[ "$actual" == "$expected" ]] ||
       { echo "react-native.sh: gradle-wrapper.jar is not Gradle $version's published wrapper ($actual)" >&2; exit 1; }
-    (cd "$dir/android" && ./gradlew --no-daemon assembleDebug testDebugUnitTest)
+    (cd "$dir/android" && sh ./gradlew --no-daemon assembleDebug)
+    # The JVM unit tests from the source tree (the shell's install is the packed package, which leaves them out), hosted
+    # by the same shell; no SDK or no results fails the leg, and each failing test is printed.
+    ASTRYX_JVM_APP="$dir" ASTRYX_JVM_REQUIRED=1 sh "$pkg/platform/scripts/android-jvm-tests.sh"
     ;;
   *)
     echo "usage: react-native.sh js|ios|android" >&2

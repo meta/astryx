@@ -50,7 +50,7 @@ import {chatGestureMetrics} from '../styles';
  * Where the platform's drag view is present (every app build with the controls capability) the drags themselves run on
  * the UI thread and these springs are never started; they serve the drawn fallback, whose finger follow sets the value
  * per touch move, which the touch already runs in JS (a natively driven value accepts that). History: this was false
- * from the thread's first commit (946f28eef), borrowed from the nub's JS driver; no chat bug was ever filed against a
+ * from the thread's first version, borrowed from the nub's JS driver; no chat bug was ever filed against a
  * native driver.
  */
 const NATIVE_DRIVER = true;

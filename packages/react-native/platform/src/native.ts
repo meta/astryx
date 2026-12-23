@@ -5,8 +5,8 @@
  * spec imports live only in `.ios.ts`/`.android.ts` files). This shared file is what web and any platform without
  * native code load: every handle is absent and every object reports unavailable.
  *
- * Only core's own modules and views are here. Each capability subpath (`src/camera`, `media`, `web`, `pdf`, `controls`,
- * `preview`; one package) registers its handles with the registry in src/nativeHandles.ts under its name; the
+ * Only core's own modules and views are here. Each capability subpath (`src/camera`, `media`, `web`, `pdf`, `controls`; one
+ * package) registers its handles with the registry in src/nativeHandles.ts under its name; the
  * index signature lets a test lay any capability's handle over them by key (`setNativeForTesting({audio, WebView})`).
  */
 import type {PlatformNative} from './nativeTypes';

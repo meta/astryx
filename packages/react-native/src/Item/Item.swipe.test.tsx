@@ -637,7 +637,7 @@ describe('Item swipe gesture', () => {
     const {swipeActions} = actions();
     const slop = neutralTheme.light.space.s2;
     const grants: string[] = [];
-    // Stand-ins for the doc site's stack (the doc app's transition/useBackSwipe): the content swipe claims in the
+    // Stand-ins for the doc site's stack (the example app's transition/useBackSwipe): the content swipe claims in the
     // bubble phase once a move toward the trailing edge passes the slop with |dx| > 1.5 × |dy|; the edge band claims in
     // the capture phase from the leading 24 dp.
     let origin = {x: 0, y: 0};

@@ -10,7 +10,7 @@
 // differ here (other values, a library default or type, in the "diverges from upstream" list but not library
 // additions): those are web's props, and the page says how they differ. An app developer reading the doc page must be
 // able to tell the React Native-only props apart from web's props, see where each is offered and what it is for. The doc site's page data
-// (the doc app's src/data/docs-pages/<Name>.json, generated from the contracts by generate-docs-data.mjs, kept
+// (the example app's src/data/docs-pages/<Name>.json, generated from the contracts by generate-docs-data.mjs, kept
 // current by check:generated) carries exactly what the contract says (each prop's `kind`: `web`, `differsFromWeb` or
 // `reactNativeOnly`), so this reads it and asks, for every React Native-only prop:
 //   marker     the prop is marked React Native only: a reason in the contract header's "diverges from upstream"
@@ -30,7 +30,7 @@ import {docAppPaths} from './docApp.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const PACKAGE_ROOT = path.resolve(HERE, '..');
 export const PAGES_DIR = path.resolve(PACKAGE_ROOT, '../..', docAppPaths('src/data/docs-pages')[0] ?? 'docs-pages');
-/** Whether this checkout has the doc pages (the doc app generates them; a checkout of the package alone has none). */
+/** Whether this checkout has the doc pages (the example app generates them; a checkout of the package alone has none). */
 export const HAS_PAGES = docAppPaths('src/data/docs-pages').length > 0;
 export const COVERAGE = path.join(PACKAGE_ROOT, 'src/coverage.json');
 
@@ -90,7 +90,7 @@ export function checkRnOnlyProps({pagesDir = PAGES_DIR, coverageFile = COVERAGE}
 
 function main() {
   if (!HAS_PAGES) {
-    console.log('check:rn-only-props: skipped (no doc app in this checkout: the doc pages it reads are generated there)');
+    console.log('check:rn-only-props: skipped (no example app in this checkout: the doc pages it reads are generated there)');
     return;
   }
   const {findings, props, differing, components} = checkRnOnlyProps();

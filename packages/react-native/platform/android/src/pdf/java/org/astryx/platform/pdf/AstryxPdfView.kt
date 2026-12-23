@@ -20,7 +20,7 @@
 // - Events: onPdfLoad {pageCount}, onPdfPageChange {page, pageCount} (the page under the viewport's centre),
 //   onPdfScaleChange {scale} (a multiple of the fitted scale), onPdfError {reason, message}: `missing-file`,
 //   `unreadable` (not a PDF, or PdfRenderer refused it), `locked` (password protected; PdfRenderer cannot open those
-//   before API 35), `not-allowed` (a Preview project's path outside its own files, or the pdf capability blocked).
+//   before API 35), `not-allowed` (a namespaced runtime's path outside its own files, or the pdf capability blocked).
 // - Find (revision 2): on API 35+ `find(requestId, query, caseSensitive)` searches each page with
 //   PdfRenderer.Page.searchText on the view's lane, one page per task (renders interleave), keeps every match (no
 //   limit; PdfFindCursor.kt), draws them over the pages (the current one stronger) and scrolls to the first on or after
@@ -75,7 +75,7 @@ public class AstryxPdfView(context: Context) : View(context) {
   /**
    * Engine hook: whether the view may open a source, asked with the source URI on the view's render lane before the file
    * is opened; false answers `onPdfError` `not-allowed`. The engine that creates the view sets it once: React Native's
-   * manager answers from the view's runtime (a Preview project's opens only files it may read). Null (the default): any
+   * manager answers from the view's runtime (a namespaced runtime's opens only files it may read). Null (the default): any
    * `file://` or `content://` source the app itself may read, so an engine that runs untrusted projects sets it.
    */
   public var mayOpen: ((String) -> Boolean)? = null
@@ -256,7 +256,7 @@ public class AstryxPdfView(context: Context) : View(context) {
       val opened =
           try {
             val uri = Uri.parse(target)
-            // A Preview project's view opens only files it may read (the creating engine decides: [mayOpen]).
+            // A namespaced runtime's view opens only files it may read (the creating engine decides: [mayOpen]).
             if (mayOpen?.invoke(target) == false) {
               return@drain post(token) { emitError("not-allowed", "This project may not read that file") }
             }

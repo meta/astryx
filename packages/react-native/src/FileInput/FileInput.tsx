@@ -121,6 +121,7 @@ import {
 } from './internal/validate';
 import {useInspectable} from '../platform/inspect/InspectProvider';
 import {withInspectRef} from '../platform/inspect/registry';
+import {screenReaderElementProps} from '../internal/screenReaderElement';
 
 export type FileInputProps = FileInputCoreProps & RNBaseProps;
 
@@ -469,8 +470,7 @@ export function FileInput(props: FileInputProps): React.JSX.Element {
       isMultiple,
       limit: isMultiple ? (room ?? 0) : 1,
       media: plan.media ?? 'all',
-      mimeTypes: plan.mimeTypes,
-      extensions: plan.extensions,
+      ...(accept !== undefined ? {accept} : null),
     } as const;
     picker
       .pick(request, {onLoading: () => mounted.current && setCopying(true)})
@@ -877,7 +877,7 @@ function FileRow({
         </View>
         <View
           style={s.fileText}
-          accessible
+          {...screenReaderElementProps()}
           accessibilityLabel={composeLabel(strings, [
             file.name,
             size,

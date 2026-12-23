@@ -18,6 +18,7 @@ import {
   beforeEach,
   afterEach,
   afterAll,
+  onTestFinished,
 } from 'vitest';
 import {
   render,
@@ -2318,6 +2319,71 @@ describe('HoverCard timing, hold, and controlled state', () => {
     expect(onOpenChange).toHaveBeenCalledWith(true);
   });
 
+  it('opens on the next trigger focus after the caller closes a focused card while the trigger is disabled', () => {
+    const {trigger, onOpenChange, rerender} = renderCard({isOpen: true});
+    const action = screen.getByText('Card action');
+    act(() => {
+      action.focus();
+    });
+    const card = (isOpen: boolean | undefined, isBlocked: boolean) => (
+      <HoverCard
+        content={<button type="button">Card action</button>}
+        onOpenChange={onOpenChange}
+        isOpen={isOpen}>
+        <button type="button" disabled={isBlocked}>
+          Trigger
+        </button>
+      </HoverCard>
+    );
+    // The trigger cannot take focus when the caller closes the card.
+    rerender(card(true, true));
+    rerender(card(false, true));
+    advance(500);
+    expect(trigger).not.toHaveFocus();
+
+    rerender(card(undefined, false));
+    onOpenChange.mockClear();
+    act(() => {
+      trigger.focus();
+    });
+    advance(500);
+    expect(onOpenChange).toHaveBeenCalledWith(true);
+  });
+
+  it('opens on the next trigger focus after Escape closes a focused card while the trigger is disabled', () => {
+    const card = (isBlocked: boolean) => (
+      <HoverCard
+        content={<button type="button">Card action</button>}
+        onOpenChange={onOpenChange}
+        isDefaultOpen>
+        <button type="button" disabled={isBlocked}>
+          Trigger
+        </button>
+      </HoverCard>
+    );
+    const onOpenChange = vi.fn();
+    const {rerender} = render(card(false));
+    const trigger = screen.getByRole('button', {name: 'Trigger'});
+    const action = screen.getByText('Card action');
+    act(() => {
+      action.focus();
+    });
+    // The trigger cannot take focus when Escape closes the card.
+    rerender(card(true));
+    fireEvent.keyDown(action, {key: 'Escape'});
+    advance(500);
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(trigger).not.toHaveFocus();
+
+    rerender(card(false));
+    onOpenChange.mockClear();
+    act(() => {
+      trigger.focus();
+    });
+    advance(500);
+    expect(onOpenChange).toHaveBeenCalledWith(true);
+  });
+
   it('applies xstyle to the themed card surface', () => {
     const overrides = stylex.create({card: {minWidth: 240}});
     renderCard({isOpen: true, xstyle: overrides.card});
@@ -2373,5 +2439,74 @@ describe('HoverCard timing, hold, and controlled state', () => {
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
     expect(trigger).toHaveAttribute('aria-controls', 'own-menu');
     expect(trigger).toHaveAttribute('aria-describedby');
+  });
+});
+
+/** Renders an open HoverCard inside an open shadow root. */
+function renderCardInShadowRoot() {
+  const host = document.createElement('div');
+  document.body.append(host);
+  onTestFinished(() => host.remove());
+  const shadow = host.attachShadow({mode: 'open'});
+  const container = document.createElement('div');
+  shadow.append(container);
+  const onOpenChange = vi.fn();
+  render(
+    <HoverCard
+      isDefaultOpen
+      onOpenChange={onOpenChange}
+      content={<button type="button">Card action</button>}>
+      <button type="button">Trigger</button>
+    </HoverCard>,
+    {container},
+  );
+  const buttons = [...shadow.querySelectorAll('button')];
+  const trigger = buttons.find(button => button.textContent === 'Trigger');
+  const action = buttons.find(button => button.textContent === 'Card action');
+  if (trigger == null || action == null) {
+    throw new Error('The trigger and the card render in the shadow root.');
+  }
+  return {shadow, trigger, action, onOpenChange};
+}
+
+describe('HoverCard in a shadow root', () => {
+  it('closes on Escape from inside the card and returns focus to the trigger', () => {
+    const {shadow, trigger, action, onOpenChange} = renderCardInShadowRoot();
+    act(() => {
+      action.focus();
+    });
+    expect(shadow.activeElement).toBe(action);
+
+    act(() => {
+      action.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: 'Escape',
+          bubbles: true,
+          composed: true,
+        }),
+      );
+    });
+
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(shadow.activeElement).toBe(trigger);
+  });
+
+  it('stays open while focus moves from the trigger into the card', () => {
+    vi.useFakeTimers();
+    const {trigger, action, onOpenChange} = renderCardInShadowRoot();
+    act(() => {
+      trigger.focus();
+    });
+    onOpenChange.mockClear();
+
+    act(() => {
+      action.focus();
+    });
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+
+    expect(onOpenChange).not.toHaveBeenCalledWith(false);
+    vi.useRealTimers();
   });
 });

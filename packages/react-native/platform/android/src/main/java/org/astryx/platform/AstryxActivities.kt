@@ -1,15 +1,16 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // Lab code: not a support claim. The app's live activities, tracked from process start (AstryxPlatformInitializer, a
-// content provider in core's manifest): a Preview project's runtime has no current activity, so a view finds the window
+// content provider in core's manifest): a namespaced runtime has no current activity, so a view finds the window
 // it is shown in (the web view's preventsCapture) and a system dialog finds the activity in front (useSystemIdentity's
 // picker) here, and the safe-area module's live window metrics follow the activity in front
-// (safeArea/SafeAreaSnapshot.kt). Platform-internal (public for the capability source sets).
+// (safeArea/SafeAreaSnapshot.kt), and every activity's window keeps keyboard focus in sight
+// (focus/AstryxFocusReveal.kt). Platform-internal (public for the capability source sets).
 package org.astryx.platform
 
 
 /**
- * The app's live activities (weakly held), so a view can find the window it is shown in: a Preview project's runtime
+ * The app's live activities (weakly held), so a view can find the window it is shown in: a namespaced runtime
  * has no current activity, and its views' contexts are the application's.
  */
 internal object AstryxActivities {
@@ -31,13 +32,18 @@ internal object AstryxActivities {
         object : android.app.Application.ActivityLifecycleCallbacks {
           override fun onActivityCreated(activity: android.app.Activity, state: android.os.Bundle?) {
             activities.add(activity)
+            // Keyboard focus stays in sight in the activity's window (focus/AstryxFocusReveal.kt).
+            org.astryx.platform.focus.AstryxFocusReveal.install(activity)
           }
           override fun onActivityDestroyed(activity: android.app.Activity) {
             activities.remove(activity)
             org.astryx.platform.safeArea.SafeAreaSnapshot.forget(activity)
             if (resumed?.get() === activity) resumed = null
           }
-          override fun onActivityStarted(activity: android.app.Activity) {}
+          override fun onActivityStarted(activity: android.app.Activity) {
+            // An activity whose onCreate made no window content yet gets the focus watch once it has (idempotent).
+            org.astryx.platform.focus.AstryxFocusReveal.install(activity)
+          }
           override fun onActivityResumed(activity: android.app.Activity) {
             resumed = java.lang.ref.WeakReference(activity)
             // The safe-area module's live window metrics follow the activity in front.

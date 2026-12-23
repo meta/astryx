@@ -159,7 +159,7 @@ export const doc = {
     },
     {
       code: 'ERR_PATH_TRAVERSAL',
-      when: 'a project skill file `to` would write or clear resolves outside the project (as through a skills folder linked out of it), with nothing changed; the template output path resolves outside cwd (for example through a symlinked src directory), or, with removeAgents, a managed agent-docs file in cwd, or at the project root when run there, resolves outside that folder through a symlink (run below the root, a project-root file is left as it is with a note)',
+      when: 'a project skill file `to` would write or clear resolves outside the project (as through a skills folder linked out of it), with nothing changed; the template output path resolves outside cwd (for example through a symlinked src directory), or, with removeAgents, a managed agent-docs file in cwd, or at the project root when run there, resolves outside that folder through a symlink (run below the root, a project-root file is left as it is with a note); or the location of one of those files cannot be checked',
     },
   ],
   examples: [

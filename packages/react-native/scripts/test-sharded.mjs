@@ -37,7 +37,7 @@ import {docAppFolder} from './docApp.mjs';
 export {deal};
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-// The Jest run of the repository's doc app, which runs the library's tests and its own.
+// The Jest run of the repository's example app, which runs the library's tests and its own.
 const APP = path.resolve(HERE, '../../..', docAppFolder() ?? '.');
 const JEST = path.join(APP, 'node_modules/.bin/jest');
 
