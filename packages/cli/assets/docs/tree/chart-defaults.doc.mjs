@@ -298,7 +298,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'Keep time on the horizontal axis. When date or time labels become crowded, show fewer labels before rotating them.',
+          text: 'Keep time on the horizontal axis. Keep each date or time label on one horizontal line: never wrap or rotate it. When the labels become crowded, show fewer of them, and keep every mark.',
         },
         {
           type: 'prose',

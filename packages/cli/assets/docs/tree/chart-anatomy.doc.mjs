@@ -135,7 +135,7 @@ export const docs = {
             ],
             [
               'Tick labels',
-              'Keep labels horizontal when they fit. When they don\'t, **make room for labels** (see "Labels and available space" under "Layout & responsiveness" in {@link generic:layout-and-interactions-about}): a date or time axis and a category axis fit their labels differently.',
+              'Keep labels horizontal when they fit. When they don\'t, **make room for labels** (see "Labels and available space" under "Layout & responsiveness" in {@link generic:layout-and-interactions-about}): date and time labels stay on one line, and only category labels wrap.',
             ],
             [
               'Units and formats',
