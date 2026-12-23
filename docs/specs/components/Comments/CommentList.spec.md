@@ -136,11 +136,11 @@ No component-local design decision is recorded.
 
 ## Verification map
 
-| Contract | Verification           | Representative states                      | Mutation or failure expectation                                    | Audit section                |
-| -------- | ---------------------- | ------------------------------------------ | ------------------------------------------------------------------ | ---------------------------- |
-| FR1–FR3  | `CommentList.test.tsx` | threads; empty; typing only; `onLoadOlder` | A second empty state, a missing log name, or a lost sentinel fails | `audit:CommentList/behavior` |
-| AR1–AR2  | `CommentList.test.tsx` | a new reply; a typing line                 | A double announcement fails                                        | `audit:CommentList/a11y`     |
-| FR4      | source review          | —                                          | State, an Effect, or reading children fails                        | `audit:CommentList/behavior` |
+| Contract | Verification                                                                                                                                                                                                 | Representative states                               | Mutation or failure expectation                                               | Audit section                |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------- | ----------------------------------------------------------------------------- | ---------------------------- |
+| FR1–FR3  | `CommentList.test.tsx` log-name, empty-state and `onLoadOlder` cases. Evidence gap: no test covers a typing line alone hiding the empty state                                                                | threads; empty; `onLoadOlder` from the top sentinel | A second empty state, a missing log name, or `onLoadOlder` not run once fails | `audit:CommentList/behavior` |
+| AR1–AR2  | None in this record; `component:ChatMessageList` FR1 and Lab's `ChatTypingIndicator` own the announcements. Evidence gap: no Comments test covers a new reply's announcement or a single typing announcement | —                                                   | —                                                                             | `audit:CommentList/a11y`     |
+| FR4      | source review                                                                                                                                                                                                | —                                                   | State, an Effect, or reading children fails                                   | `audit:CommentList/behavior` |
 
 ## Decision log
 

@@ -98,9 +98,7 @@ ChatComposer's `sendButton` slot, so the button can say "Post", "Reply" or
 | FR3 | The composer MUST take the container radius and no shadow; the submit button's radius MUST be the composer's radius less its padding.                                          | owner decision, 2026-12-22 (the container radius)                   |
 | FR4 | CommentComposer MUST add no state and no Effect of its own.                                                                                                                    | `architecture:react-component-runtime`; owner direction, 2026-12-22 |
 
-Gap: ChatComposerInput adds its own 4 px inset, so the text starts 12 px in
-while the button sits 8 px in, and at `balanced` density the button's radius
-reaches 0. Published `ChatComposer` has no prop to change either.
+FR3 limit: ChatComposerInput adds its own 4 px inset, so the text starts 12 px in while the button sits 8 px in, and published `ChatComposer` has no prop to change it. At `balanced` density the padding equals the radius, so the button's corners are square.
 
 ### Representative states
 
@@ -148,11 +146,11 @@ reaches 0. Published `ChatComposer` has no prop to change either.
 
 ## Verification map
 
-| Contract     | Verification                      | Representative states                 | Mutation or failure expectation                              | Audit section                    |
-| ------------ | --------------------------------- | ------------------------------------- | ------------------------------------------------------------ | -------------------------------- |
-| FR1–FR2, AR1 | `CommentComposer.test.tsx`        | default; reply; edit; empty; disabled | Chat wording, a wrong name, or an enabled empty submit fails | `audit:CommentComposer/behavior` |
-| FR3          | `CommentParts.stories.tsx` visual | compact and balanced                  | A shadow or a non-concentric button fails                    | `audit:CommentComposer/visual`   |
-| FR4          | source review                     | —                                     | State or an Effect fails                                     | `audit:CommentComposer/behavior` |
+| Contract     | Verification                                                                                             | Representative states                 | Mutation or failure expectation                              | Audit section                    |
+| ------------ | -------------------------------------------------------------------------------------------------------- | ------------------------------------- | ------------------------------------------------------------ | -------------------------------- |
+| FR1–FR2, AR1 | `CommentComposer.test.tsx`                                                                               | default; reply; edit; empty; disabled | Chat wording, a wrong name, or an enabled empty submit fails | `audit:CommentComposer/behavior` |
+| FR3          | `CommentParts.stories.tsx` (Core/Comments › Composers). Evidence gap: no test reads the radius or shadow | compact and balanced                  | —                                                            | `audit:CommentComposer/visual`   |
+| FR4          | source review                                                                                            | —                                     | State or an Effect fails                                     | `audit:CommentComposer/behavior` |
 
 ## Decision log
 

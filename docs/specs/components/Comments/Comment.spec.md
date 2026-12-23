@@ -15,6 +15,7 @@ verified_by:
     packages/core/src/Comments/Comment.test.tsx,
     packages/core/src/theme/themingTargets.test.ts,
     apps/storybook/stories/CommentParts.stories.tsx,
+    packages/core/src/Comments/__tests__/CommentThreadLine.a11y.browser.spec.ts,
   ]
 modules: []
 families: []
@@ -75,7 +76,7 @@ Consumer syntax and examples belong in `Comments.doc.mjs`.
 - The avatar column, the name line (name, a separator, the time, then the
   actions at the line's end) and the body, in that order.
 - The article's accessible name (AR1).
-- The `comment` target, and the `data-avatar` state its thread reads (FR5).
+- The `comment` target, the private avatar mark, and its own segment of the thread line inside a `CommentThread` (FR5).
 
 **Does not own / non-goals**
 
@@ -107,7 +108,7 @@ Consumer syntax and examples belong in `Comments.doc.mjs`.
 | FR2 | `name`, `avatar` and `actions` MUST follow `component:ChatMessage`'s slot rule: `null`, booleans and `""` create no slot, any other value passes to React unchanged, and a wrapper whose content renders nothing collapses.                 | owner decision, 2026-12-22 (the avatar like Chat)                                              |
 | FR3 | A plain-text `name` MUST draw in the body type at semibold. A `Link` with `type="inherit"` or a `HoverCard` trigger in `name` MUST draw in that same weight and color. A name longer than the line wraps; it does not cut off.              | owner decision, 2026-12-22 (a linked name with `Link type="inherit"`)                          |
 | FR4 | Outside a `CommentThread`, a skipped `avatar` leaves no column. Inside a `CommentThread`, it leaves the empty avatar column so the indent and the thread line stay aligned.                                                                 | owner decision, 2026-12-22 (the parts gallery)                                                 |
-| FR5 | The article MUST reflect whether it has an avatar in `data-avatar` (`true` or `false`), which `CommentThread`'s line reads.                                                                                                                 | owner decision, 2026-12-22 (the thread line as drawn)                                          |
+| FR5 | The article MUST mark whether it has an avatar with a private attribute (`architecture:public-component-api` INV23), which the thread line reads; Comment exposes no public attribute for it.                                               | owner decision, 2026-12-22 (the thread line as drawn)                                          |
 | FR6 | `time` MUST render through `component:Timestamp` with the `relative_short` format, in secondary color.                                                                                                                                      | owner decision, 2026-12-22 (the parts gallery)                                                 |
 | FR7 | Comment MUST NOT read, clone or inspect its slot elements, and holds no state and no Effect.                                                                                                                                                | `architecture:react-component-runtime`; owner direction, 2026-12-22 (components only, no data) |
 | FR8 | Accepted `ref`, DOM/data/ARIA props, `className`, `style` and `xstyle` MUST reach the article that carries the `comment` target, except `aria-labelledby`, which the component owns (AR1).                                                  | `architecture:public-component-api/INV5–INV6, INV8`                                            |
@@ -162,7 +163,7 @@ Consumer syntax and examples belong in `Comments.doc.mjs`.
 - **AR5 — No inspection.** Slot content is never inspected, cloned or executed;
   collapse follows the rendered DOM.
 
-Gap: a badge or status inside `name` becomes part of the comment's accessible
+AR1 limit: a badge or status inside `name` becomes part of the comment's accessible
 name ("Tomás Ruiz Editor 23h ago"). Comment has no separate slot for it.
 
 ## Design relationships
@@ -193,13 +194,13 @@ name ("Tomás Ruiz Editor 23h ago"). Comment has no separate slot for it.
 
 ## Verification map
 
-| Contract         | Verification                                   | Representative states                                     | Mutation or failure expectation                                             | Audit section            |
-| ---------------- | ---------------------------------------------- | --------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------------ |
-| FR1–FR2, FR4–FR5 | `Comment.test.tsx`; `CommentParts.stories.tsx` | all slots; skipped values; inside and outside a thread    | An empty wrapper, a lost column in a thread, or a wrong `data-avatar` fails | `audit:Comment/behavior` |
-| FR3              | `Comment.test.tsx` computed styles             | text, `Link type="inherit"`, HoverCard trigger, long name | A different weight or a cut-off name fails                                  | `audit:Comment/visual`   |
-| AR1–AR2          | `Comment.test.tsx` accessible name             | text name; HoverCard closed and open; empty name          | The card's content in the name, or a missing time, fails                    | `audit:Comment/a11y`     |
-| FR7, PR1         | source review                                  | —                                                         | An Effect, state, or a read of a slot element's props fails                 | `audit:Comment/behavior` |
-| FR8              | `Comment.test.tsx`; `themingTargets.test.ts`   | ref; data prop; class; style                              | Passthrough off the article fails                                           | `audit:Comment/theming`  |
+| Contract         | Verification                                                                                                                                        | Representative states                                                              | Mutation or failure expectation                                           | Audit section            |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ------------------------ |
+| FR1–FR2, FR4–FR5 | `Comment.test.tsx` slot, skipped-value, empty-wrapper and avatar-mark cases; `CommentThreadLine.a11y.browser.spec.ts`                               | all slots; skipped values (`null`, booleans, `""`, 0); inside and outside a thread | An empty wrapper, a lost column in a thread, or a wrong avatar mark fails | `audit:Comment/behavior` |
+| FR3              | `CommentThreadLine.a11y.browser.spec.ts` long-name case. Evidence gap: no test reads the weight of a plain, `Link type="inherit"` or HoverCard name | long name                                                                          | A cut-off name fails                                                      | `audit:Comment/visual`   |
+| AR1–AR2          | `Comment.test.tsx` naming cases. Evidence gap: no test covers a HoverCard name, open or closed, or an empty name                                    | name and time; time as milliseconds and as ISO                                     | A missing name or time fails                                              | `audit:Comment/a11y`     |
+| FR7, PR1         | source review                                                                                                                                       | —                                                                                  | An Effect, state, or a read of a slot element's props fails               | `audit:Comment/behavior` |
+| FR8              | `Comment.test.tsx`; `themingTargets.test.ts`                                                                                                        | ref; data prop; class; style                                                       | Passthrough off the article fails                                         | `audit:Comment/theming`  |
 
 ## Decision log
 

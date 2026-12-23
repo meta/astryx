@@ -89,7 +89,7 @@ and adds comment density.
 | FR2 | It MUST have no empty-state prop.                                                                                               | owner decision, 2026-12-22 (the empty state only on the list)       |
 | FR3 | It MUST add no state and no Effect of its own.                                                                                  | `architecture:react-component-runtime`; owner direction, 2026-12-22 |
 
-Gap: the panel opens scrolled to the newest comment, as a chat does
+FR1 limit: the panel opens scrolled to the newest comment, as a chat does
 (`component:ChatLayout`). A document's comment panel often reads from the top;
 CommentLayout has no way to open there.
 
@@ -126,9 +126,9 @@ No component-local design decision is recorded.
 
 ## Verification map
 
-| Contract | Verification                                         | Representative states        | Mutation or failure expectation                             | Audit section                  |
-| -------- | ---------------------------------------------------- | ---------------------------- | ----------------------------------------------------------- | ------------------------------ |
-| FR1–FR3  | `CommentLayout.test.tsx`; `CommentParts.stories.tsx` | list and composer; long list | A composer that scrolls away, or an empty-state prop, fails | `audit:CommentLayout/behavior` |
+| Contract | Verification                                                               | Representative states | Mutation or failure expectation            | Audit section                  |
+| -------- | -------------------------------------------------------------------------- | --------------------- | ------------------------------------------ | ------------------------------ |
+| FR1–FR3  | `CommentLayout.test.tsx` docked-composer case; FR2 holds in the props type | list and composer     | A composer inside the scrolling area fails | `audit:CommentLayout/behavior` |
 
 ## Decision log
 

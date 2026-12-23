@@ -15,6 +15,7 @@ verified_by:
     packages/core/src/Comments/CommentThread.test.tsx,
     packages/core/src/theme/themingTargets.test.ts,
     apps/storybook/stories/CommentParts.stories.tsx,
+    packages/core/src/Comments/__tests__/CommentThreadLine.a11y.browser.spec.ts,
   ]
 modules: []
 families: []
@@ -91,14 +92,14 @@ reply box shows.
 
 ## Behavioral and layout contract
 
-| ID  | Invariant                                                                                                                                                                                                                                                                                                                            | Basis                                                               |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------- |
-| FR1 | CommentThread MUST render its children in the order given, then the `composer` slot. `composer` follows `component:ChatMessage`'s slot rule.                                                                                                                                                                                         | owner decision, 2026-12-22 (the parts gallery)                      |
-| FR2 | The thread line MUST run unbroken from under one comment's avatar to the next comment's avatar, with the same gap at every avatar, straight through a comment without an avatar, and end at the last comment, so the reply box gets no line. The line MUST read only each comment's `data-avatar` and its next sibling, through CSS. | owner decision, 2026-12-22 (the thread line as drawn)               |
-| FR3 | A `Comment` inside the thread with no avatar MUST keep the empty avatar column (`component:Comment` FR4).                                                                                                                                                                                                                            | owner decision, 2026-12-22                                          |
-| FR4 | A Lab `ChatTypingIndicator` placed as the thread's last row MUST sit with its dots centred under the avatar column and its text where comment text starts. The thread sets the indicator's dots-column width to the avatar column. The line leads into it as into a row without an avatar.                                           | owner decision, 2026-12-22 (the typing row as drawn)                |
-| FR5 | CommentThread MUST NOT read, clone or inspect its children, and holds no state and no Effect.                                                                                                                                                                                                                                        | `architecture:react-component-runtime`; owner direction, 2026-12-22 |
-| FR6 | Accepted `ref`, DOM/data/ARIA props, `className`, `style` and `xstyle` MUST reach the group that carries the `comment-thread` target, except `aria-label`, which `label` sets.                                                                                                                                                       | `architecture:public-component-api/INV5–INV6, INV8`                 |
+| ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                | Basis                                                               |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| FR1 | CommentThread MUST render its children in the order given, then the `composer` slot. `composer` follows `component:ChatMessage`'s slot rule.                                                                                                                                                                                                                                                             | owner decision, 2026-12-22 (the parts gallery)                      |
+| FR2 | The thread line MUST run unbroken from under one comment's avatar to the next comment's avatar, with the same gap at every avatar, straight through a comment without an avatar, and end at the last comment, so the reply box gets no line. The line MUST read only each comment's private avatar mark (`component:Comment` FR5) and its next sibling, through CSS; each comment draws its own segment. | owner decision, 2026-12-22 (the thread line as drawn)               |
+| FR3 | A `Comment` inside the thread with no avatar MUST keep the empty avatar column (`component:Comment` FR4).                                                                                                                                                                                                                                                                                                | owner decision, 2026-12-22                                          |
+| FR4 | A Lab `ChatTypingIndicator` placed as the thread's last row MUST sit with its dots centred under the avatar column and its text where comment text starts. The thread sets the indicator's dots-column width to the avatar column. The line leads into it as into a row without an avatar.                                                                                                               | owner decision, 2026-12-22 (the typing row as drawn)                |
+| FR5 | CommentThread MUST NOT read, clone or inspect its children, and holds no state and no Effect.                                                                                                                                                                                                                                                                                                            | `architecture:react-component-runtime`; owner direction, 2026-12-22 |
+| FR6 | Accepted `ref`, DOM/data/ARIA props, `className`, `style` and `xstyle` MUST reach the group that carries the `comment-thread` target, except `aria-label`, which `label` sets.                                                                                                                                                                                                                           | `architecture:public-component-api/INV5–INV6, INV8`                 |
 
 ### Allowed variation
 
@@ -141,26 +142,26 @@ reply box shows.
 
 ### Theming reachability
 
-| Anatomy part       | Disposition                                                  |
-| ------------------ | ------------------------------------------------------------ |
-| Thread root        | `target` — `comment-thread`, on the group.                   |
-| Thread line        | `none` — drawn by the root's CSS from tokens.                |
-| Comments, composer | `delegatesTo` `component:Comment` and the supplied composer. |
+| Anatomy part       | Disposition                                                    |
+| ------------------ | -------------------------------------------------------------- |
+| Thread root        | `target` — `comment-thread`, on the group.                     |
+| Thread line        | `none` — drawn by each comment inside the thread, from tokens. | `none` — drawn by the root's CSS from tokens. |
+| Comments, composer | `delegatesTo` `component:Comment` and the supplied composer.   |
 
 ## Family and system relationships
 
-- `component:Comment` supplies `data-avatar` and keeps the empty column.
+- `component:Comment` marks whether it has an avatar, draws its segment of the line, and keeps the empty column.
 - `component:CommentList` lists threads and owns the announcement.
 - Lab `ChatTypingIndicator` owns the typing row's content.
 
 ## Verification map
 
-| Contract     | Verification                                         | Representative states                                                                      | Mutation or failure expectation                    | Audit section                  |
-| ------------ | ---------------------------------------------------- | ------------------------------------------------------------------------------------------ | -------------------------------------------------- | ------------------------------ |
-| FR1, FR3     | `CommentThread.test.tsx`; `CommentParts.stories.tsx` | replies; reply box; a reply without an avatar                                              | A wrong order or a lost column fails               | `audit:CommentThread/behavior` |
-| FR2, FR4     | Real-browser geometry in `CommentParts.stories.tsx`  | line at avatars, through a row without one, into a typing row; no line under the reply box | A gap, a break, or a line under the composer fails | `audit:CommentThread/visual`   |
-| AR1–AR2      | `CommentThread.test.tsx`                             | default and custom label; focus by script                                                  | A missing name, or a Tab stop, fails               | `audit:CommentThread/a11y`     |
-| FR5–FR6, PR1 | source review; `themingTargets.test.ts`              | —                                                                                          | State, an Effect, or reading children fails        | `audit:CommentThread/behavior` |
+| Contract     | Verification                                                                                                                                              | Representative states                                                                          | Mutation or failure expectation                    | Audit section                  |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | -------------------------------------------------- | ------------------------------ |
+| FR1, FR3     | `CommentThreadLine.a11y.browser.spec.ts` (a reply without an avatar keeps the text start). Evidence gap: no test asserts child order or the composer slot | replies; reply box; a reply without an avatar                                                  | A lost column fails                                | `audit:CommentThread/behavior` |
+| FR2, FR4     | `CommentThreadLine.a11y.browser.spec.ts` (Chromium; CI's WebKit project)                                                                                  | line at each avatar, through a row without one, into a typing row; no line under the reply box | A gap, a break, or a line under the composer fails | `audit:CommentThread/visual`   |
+| AR1–AR2      | `CommentThread.test.tsx` group-name, focus and Tab-stop cases                                                                                             | the label; focus by script                                                                     | A missing name, or a Tab stop, fails               | `audit:CommentThread/a11y`     |
+| FR5–FR6, PR1 | source review; `themingTargets.test.ts`                                                                                                                   | —                                                                                              | State, an Effect, or reading children fails        | `audit:CommentThread/behavior` |
 
 ## Decision log
 
