@@ -16,6 +16,7 @@ import {
   bumpFixedGroup,
   projectMergeBack,
   refreshPagesAssets,
+  validateStagedMergeBack,
 } from './post-release-prs.mjs';
 
 const git = (root, ...args) =>
@@ -90,6 +91,52 @@ describe('merge-back projection', () => {
     ]);
     expect(fs.existsSync(path.join(root, '.changeset/later.md'))).toBe(true);
     expect(fs.existsSync(path.join(root, '.release/active.json'))).toBe(false);
+  });
+
+  it('validates the staged change the way CI does, then leaves it staged', () => {
+    const root = repo();
+    // A stand-in validator that records what CI's validator would compare.
+    write(
+      root,
+      'scripts/release/active-release.mjs',
+      `import {execFileSync} from 'node:child_process';
+import fs from 'node:fs';
+const [command, ...args] = process.argv.slice(2);
+if (command === 'list-active') { console.log('release/v1.2.3'); process.exit(0); }
+const diff = execFileSync('git', ['diff', '--name-only', args[args.indexOf('--base') + 1], 'HEAD'], {encoding: 'utf8'});
+fs.writeFileSync('seen.txt', JSON.stringify({args, diff}));
+if (diff.includes('stray.js')) { console.error('non-release path'); process.exit(1); }
+`,
+    );
+    git(root, 'add', 'scripts');
+    git(root, 'commit', '-qm', 'validator');
+    const head = git(root, 'rev-parse', 'HEAD');
+    projectMergeBack(root, '1.2.3');
+    validateStagedMergeBack(root, 'v1.2.3');
+    const seen = JSON.parse(
+      fs.readFileSync(path.join(root, 'seen.txt'), 'utf8'),
+    );
+    expect(seen.diff.split('\n').filter(Boolean).sort()).toEqual([
+      '.changeset/fix.md',
+      'packages/core/CHANGELOG.md',
+    ]);
+    expect(seen.args).toEqual(
+      expect.arrayContaining([
+        '--base',
+        'HEAD^1',
+        '--active-branches',
+        'release/v1.2.3',
+      ]),
+    );
+    expect(git(root, 'rev-parse', 'HEAD')).toBe(head);
+    expect(git(root, 'diff', '--cached', '--name-only')).toContain(
+      'packages/core/CHANGELOG.md',
+    );
+    // A stray file in the staged merge-back fails, and HEAD still returns.
+    write(root, 'stray.js', 'x\n');
+    git(root, 'add', 'stray.js');
+    expect(() => validateStagedMergeBack(root, 'v1.2.3')).toThrow();
+    expect(git(root, 'rev-parse', 'HEAD')).toBe(head);
   });
 
   it('refuses a tag without a release marker', () => {

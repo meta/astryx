@@ -4,7 +4,7 @@
  * @file Stage the two pull requests that follow a stable release.
  * @input A published `vX.Y.Z` tag and a checkout of current `main`.
  * @output The merge-back or next-plan change, staged in the index.
- * @position Called by post-release-prs.yml for release steps 5.3 and 5.4
+ * @position Called by post-release-prs.yml for release steps 5 and 6
  *   (docs/release.md). It writes only the working tree and the index.
  */
 
@@ -22,11 +22,12 @@ const ROOT = path.resolve(
   '../..',
 );
 
-const run = (args, {root = ROOT, input} = {}) =>
+const run = (args, {root = ROOT, input, env} = {}) =>
   execFileSync(args[0], args.slice(1), {
     cwd: root,
     encoding: 'utf8',
     input,
+    env: {...process.env, ...env},
     stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', 'inherit'],
     maxBuffer: 256 * 1024 * 1024,
   });
@@ -44,6 +45,54 @@ export function projectMergeBack(root, version) {
     {root},
   );
   run(['git', 'apply', '-3', '--index'], {root, input: patch});
+}
+
+/**
+ * Run the release-merge-back validator on the staged merge-back the way CI
+ * runs it: against a commit of the staged tree, with its parent as the base
+ * and the active branches listed. The commit is plumbing only (no hooks run)
+ * and HEAD returns to where it was, so the change stays staged.
+ */
+export function validateStagedMergeBack(root, tag) {
+  const head = run(['git', 'rev-parse', 'HEAD'], {root}).trim();
+  const tree = run(['git', 'write-tree'], {root}).trim();
+  const who = 'astryx-release-prs';
+  const commit = run(
+    ['git', 'commit-tree', tree, '-p', head, '-m', `merge back ${tag}`],
+    {
+      root,
+      env: {
+        GIT_AUTHOR_NAME: who,
+        GIT_AUTHOR_EMAIL: `${who}@users.noreply.github.com`,
+        GIT_COMMITTER_NAME: who,
+        GIT_COMMITTER_EMAIL: `${who}@users.noreply.github.com`,
+      },
+    },
+  ).trim();
+  run(['git', 'reset', '-q', '--soft', commit], {root});
+  try {
+    const validator = ['node', 'scripts/release/active-release.mjs'];
+    const active = run([...validator, 'list-active', '--root', root], {
+      root,
+    }).trim();
+    run(
+      [
+        ...validator,
+        'validate-merge-back',
+        '--root',
+        root,
+        '--base',
+        'HEAD^1',
+        '--release-ref',
+        tag,
+        '--active-branches',
+        active,
+      ],
+      {root},
+    );
+  } finally {
+    run(['git', 'reset', '-q', '--soft', head], {root});
+  }
 }
 
 /** Move the fixed group's `version` fields from `released` to `next`, nothing else. */
@@ -112,23 +161,10 @@ function main(argv) {
   const tag = `v${version}`;
   if (command === 'merge-back') {
     projectMergeBack(ROOT, version);
-    const validate = [
-      'validate-merge-back',
-      '--release-ref',
-      tag,
-      '--base',
-      'HEAD',
-    ];
-    run([
-      'node',
-      'scripts/release/active-release.mjs',
-      ...validate,
-      '--active-branches',
-      `release/${tag}`,
-    ]);
+    validateStagedMergeBack(ROOT, tag);
   } else if (command === 'next-plan') {
     // The release's marker and npm decide readiness; a parity run against an
-    // old release skips the live npm read.
+    // old release skips the marker check and the live npm read.
     const next = values['skip-publication-check']
       ? nextPlannedVersion(version, values.next ?? null)
       : run([
@@ -142,7 +178,9 @@ function main(argv) {
           ...(values.next ? ['--owner-version', values.next] : []),
         ]).trim();
     if (!next)
-      throw new Error(`no next plan after ${version} for ${values.next}`);
+      throw new Error(
+        `no next plan after ${version} for ${values.next ?? 'the patch successor'}`,
+      );
     bumpFixedGroup(ROOT, version, next);
     run(['node', 'scripts/sync-internal-deps.mjs']);
     run(['pnpm', 'install', '--lockfile-only']);

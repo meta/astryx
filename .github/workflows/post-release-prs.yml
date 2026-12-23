@@ -1,7 +1,7 @@
 # Copyright (c) Meta Platforms, Inc. and affiliates.
 
-# Post-release pull requests: the merge-back and the next plan (release process
-# steps 5.3 and 5.4, docs/release.md).
+# Post-release pull requests: the merge-back and the next plan (steps 5 and 6
+# of docs/release.md).
 #
 # Dispatch-only for now: it runs only when a maintainer starts it. A trigger on
 # `release: published` comes later, as its own change, once the identity below
