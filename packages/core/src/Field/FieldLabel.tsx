@@ -124,6 +124,9 @@ const styles = stylex.create({
     lineHeight: typeScaleVars['--text-supporting-leading'],
     color: colorVars['--color-text-secondary'],
     whiteSpace: 'nowrap',
+    // The marker sits in the label's line with a smaller font. Its line box
+    // starts at the top of that line, so it does not make the label taller.
+    verticalAlign: 'top',
   },
   description: {
     fontFamily: typographyVars['--font-family-body'],
