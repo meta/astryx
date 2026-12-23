@@ -37,8 +37,8 @@ export const docs = {
       name: 'renderSelectionLabel',
       type: '(selectedCount: number) => ReactNode',
       description:
-        'Overrides the visible count text for localisation or domain-specific copy.',
-      default: 'count => `${count} selected`',
+        'Replaces the default count text with domain-specific copy. The default text comes from the localized catalog and formats the count for the locale.',
+      default: '"{count} selected", localized',
     },
     {
       name: 'clearLabel',
@@ -129,6 +129,8 @@ const selectionPlugin = useTableSelection({
   onSelectItem: ({item, isSelected}) => setRows([item], isSelected),
   onSelectAll: ({isAllSelected}) => setRows(pageRows, isAllSelected),
   getIsAllSelected: () => isPageSelected,
+  // A partly selected page shows the header checkbox as partly checked.
+  getIsIndeterminate: () => !isPageSelected && pageRows.some(isSelected),
 });
 
 <TableSelectionToolbar
@@ -143,6 +145,7 @@ const selectionPlugin = useTableSelection({
       setExcluded(new Set());
     },
   }}
+  // The app owns this label. Localize it, with plural rules for the counts.
   renderSelectionLabel={count =>
     !isAllMatching
       ? count + ' selected'

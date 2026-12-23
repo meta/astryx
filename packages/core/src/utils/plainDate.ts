@@ -39,6 +39,27 @@ export function plainDateCreate(
   return {year, month, day};
 }
 
+/**
+ * Whether a string is a `YYYY-MM-DD` date that exists: a year from 1, a
+ * month from 1 to 12, and a day in that month.
+ */
+export function isExistingISODate(str: string): str is ISODateString {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(str);
+  if (match == null) {
+    return false;
+  }
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  return (
+    year >= 1 &&
+    month >= 1 &&
+    month <= 12 &&
+    day >= 1 &&
+    day <= getDaysInMonth(year, month)
+  );
+}
+
 export function plainDateFromISO(str: ISODateString): PlainDate {
   const [year, month, day] = str.split('-').map(Number);
   return plainDateCreate(year, month, day);
@@ -239,9 +260,9 @@ export function plainDateToInstant(
   // this wall time skipped or repeated.
   const offsetBefore = getTimezoneOffsetMS(timezoneID, wallTime - DAY_MS);
   const offsetAfter = getTimezoneOffsetMS(timezoneID, wallTime + DAY_MS);
-  // Temporal's "compatible" disambiguation (AST-067): a wall time that happens
-  // twice resolves to its earlier occurrence, and one that never happens is
-  // read in the offset before the transition, which moves it forward by the
+  // This follows Temporal's "compatible" disambiguation. A wall time that
+  // happens twice resolves to its earlier occurrence. A wall time that never
+  // happens uses the offset before the transition, so it moves forward by the
   // length of the gap.
   const candidates = [offsetBefore, offsetAfter]
     .map(offset => wallTime - offset)

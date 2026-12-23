@@ -34,6 +34,10 @@ import {
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {inputRowSizeStyles} from '../Field/inputStyles.stylex';
+import {
+  fieldBoxProps,
+  fieldEditorProps,
+} from '../privateAttributes/focusOwner.stylex';
 import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
 import {useEntryErrorBehavior} from '../Field/useEntryErrorBehavior';
 import type {EntryErrorBehavior} from '../FormLayout/FormLayoutContext';
@@ -133,6 +137,7 @@ import {
   registerEnglishFallback,
   useComponentTranslator,
 } from '../i18n/useComponentTranslator';
+import {isExistingISODate} from '../utils/plainDate';
 import english from '../i18n/generated-english/DateTimeInput/DateTimeInput.generated';
 
 registerEnglishFallback(english);
@@ -145,7 +150,7 @@ export type ISODateTimeString = string & {
 /** @deprecated Use {@link DateTimeInputPresentation} via the `presentation` prop. */
 export type DateTimeInputNativePicker = 'touch' | 'always' | 'never';
 
-/** Which surfaces collect the date and time (`spec:AST-043` FR1; no `text-input` — TimeInput-only). */
+/** Which surfaces collect the date and time (no `text-input`: that one is TimeInput-only). */
 export type DateTimeInputPresentation = PickerPresentation;
 
 export type DateTimeInputHourFormat = '12h' | '24h';
@@ -165,6 +170,7 @@ export type {
   InputStatus as DateTimeInputStatus,
   InputStatusType as DateTimeInputStatusType,
 } from '../Field';
+import {fieldFrameProps} from '../privateAttributes/fieldFrame.stylex';
 
 // Two 196px segments plus the 8px gap fit at exactly 400px. Below that,
 // flex wrapping moves each growing segment onto its own full-width row.
@@ -657,6 +663,13 @@ function splitDateTime(dt: ISODateTimeString | undefined): {
   };
 }
 
+// The date formatter throws on a day that does not exist. An unreadable time
+// already shows as no time.
+function hasExistingDate(value: ISODateTimeString): boolean {
+  const {date} = splitDateTime(value);
+  return date != null && isExistingISODate(date);
+}
+
 function combineDateTime(
   date: ISODateString | undefined,
   time: ISOTimeString | undefined,
@@ -803,8 +816,7 @@ function PointerDateTimeField({
   const [optimisticValue, setOptimisticValue] = useOptimistic(value);
   const isPendingChange = optimisticValue !== value;
   const isBusy = isLoading || isPendingChange;
-  // The busy Spinner is decorative; this control announces its busy start
-  // (spec:AST-086 FR8).
+  // The busy Spinner is decorative; this control announces its busy start.
   useBusyAnnouncement(isBusy, t('@astryx.spinner.loading'), dateInputRef);
   // A native wheel emits several edits while it remains open. Disabling the
   // control after the first optimistic edit detaches the iOS picker, so pending
@@ -927,7 +939,7 @@ function PointerDateTimeField({
   const resolvedTimeLabel =
     timeLabel ?? t('@astryx.dateTimeInput.timeSuffix', {label});
 
-  // --- Preset time options (#2727) ---
+  // --- Preset time options ---
   // Opt-in: without timeOptionInterval the time field keeps exactly the
   // semantics it shipped with — a plain text input, no combobox role, no
   // second listbox in the accessibility tree.
@@ -1238,7 +1250,7 @@ function PointerDateTimeField({
     [popover, commitDatePendingInput, isEffectivelyDisabled, isDatePending],
   );
 
-  // --- Time-option popover (#2727) ---
+  // --- Time-option popover ---
   const timeListboxId = useId();
   const [highlightedTimeIndex, setHighlightedTimeIndex] = useState(-1);
 
@@ -1348,7 +1360,7 @@ function PointerDateTimeField({
       ? timeOptions.length - 1
       : highlightedTimeIndex;
 
-  // Keep the active option visible; hover highlights never scroll (#6077).
+  // Keep the active option visible; hover highlights never scroll.
   // Both sides live in useHighlightedOptionScroll.
   const highlightTimeOnHover = useHighlightedOptionScroll({
     isOpen: timePopover.isOpen,
@@ -1494,7 +1506,7 @@ function PointerDateTimeField({
 
   const handleTimeInputChange = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
-      // The input is never natively disabled (AST-085 FR1), so
+      // The input is never natively disabled, so
       // guard value mutation explicitly (readOnly also blocks typing).
       if (isEffectivelyDisabled) {
         return;
@@ -1777,6 +1789,8 @@ function PointerDateTimeField({
         )}>
         {/* Date input */}
         <div
+          {...fieldBoxProps}
+          {...fieldFrameProps}
           ref={usesNativePicker ? undefined : popover.triggerRef}
           {...mergeProps(
             themeProps('date-time-input-date-segment', {
@@ -1861,6 +1875,7 @@ function PointerDateTimeField({
                 />
               </button>
               <input
+                {...fieldEditorProps}
                 {...controlProps}
                 name={hiddenFormValue === null ? formControl.name : undefined}
                 ref={mergedDateInputRef}
@@ -1936,6 +1951,8 @@ function PointerDateTimeField({
 
         {/* Time input */}
         <div
+          {...fieldBoxProps}
+          {...fieldFrameProps}
           ref={timeContainerRef}
           onClick={usesNativeTimePicker ? undefined : handleTimeWrapperClick}
           onMouseUp={
@@ -2005,6 +2022,7 @@ function PointerDateTimeField({
                 />
               </div>
               <input
+                {...fieldEditorProps}
                 ref={timeInputRef}
                 id={timeInputId}
                 type="text"
@@ -2150,9 +2168,9 @@ PointerDateTimeField.displayName = 'PointerDateTimeField';
 
 /**
  * A combined date and time picker whose `presentation` prop chooses both
- * surfaces (`spec:AST-043`). Native modes use OS-owned date and time controls
+ * surfaces. Native modes use OS-owned date and time controls
  * in Astryx field chrome; the deprecated `nativePicker` maps to the same
- * surfaces (FR3).
+ * surfaces.
  *
  * Base props (`ref`, `id`, `data-*`, `aria-*`, DOM event handlers) go to the date input.
  * A DOM handler runs after the component's own handler for the same event
@@ -2182,6 +2200,16 @@ export function DateTimeInput(props: DateTimeInputProps) {
   // field's resting text, preset times, and the sheet wheels agree.
   const rest = {
     ...surfaceProps,
+    // Caller data never stops the render. A value whose date does not exist
+    // reads as no value, and such a bound as no bound.
+    value:
+      props.value == null || hasExistingDate(props.value)
+        ? props.value
+        : undefined,
+    min:
+      props.min != null && hasExistingDate(props.min) ? props.min : undefined,
+    max:
+      props.max != null && hasExistingDate(props.max) ? props.max : undefined,
     calendar,
     hourFormat: resolveHourFormat(locale, props.hourFormat),
   };

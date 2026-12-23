@@ -128,6 +128,7 @@ export const docs = {
       {
         className: 'astryx-selectable-card-group',
         visualProps: ['orientation', 'type'],
+        states: ['disabled'],
       },
     ],
   },
@@ -293,6 +294,7 @@ export const docsZh = {
       {
         className: 'astryx-selectable-card-group',
         visualProps: ['orientation', 'type'],
+        states: ['disabled'],
       },
     ],
   },

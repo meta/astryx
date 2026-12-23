@@ -2,7 +2,7 @@
 
 /**
  * @file markdownExtensionNode.test.ts
- * @input Uses @lexical/headless, lexical, ./editorNodes,
+ * @input Uses lexical, ./editorNodes,
  *   ./markdownExtensionNode
  * @output Pins the registered-node-class contract: RichTextExtensionNode is
  *   constructible with no arguments, and such a node reads as the empty
@@ -11,7 +11,7 @@
  */
 
 import {describe, expect, it} from 'vitest';
-import {createHeadlessEditor} from '@lexical/headless';
+import {createEditor} from 'lexical';
 
 import {DEFAULT_NODES} from './editorNodes';
 import {
@@ -22,7 +22,7 @@ import {
 
 /** Runs `work` in an editor that registers this package's default nodes. */
 function inEditor<T>(work: () => T): T {
-  const editor = createHeadlessEditor({
+  const editor = createEditor({
     nodes: [...DEFAULT_NODES],
     onError(error) {
       throw error;

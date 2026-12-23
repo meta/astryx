@@ -115,7 +115,7 @@ DropdownMenuSurfaceContext.displayName = 'DropdownMenuSurfaceContext';
  * `DropdownMenuContextValue` surface stays unchanged. A sub-menu's hover
  * intent must die with the menu: a hover-open scheduled on its trigger
  * before the menu closed from elsewhere would otherwise fire into the
- * hidden menu and reopen the flyout behind it (#6893). `null` means no
+ * hidden menu and reopen the flyout behind it. `null` means no
  * signal, treated as open, matching providers that have no state to give.
  * @internal
  */

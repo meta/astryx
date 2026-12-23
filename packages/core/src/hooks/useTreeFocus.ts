@@ -503,7 +503,6 @@ export function useTreeFocusInternal<T extends HTMLElement = HTMLElement>(
       const currentIndex = items.findIndex(item => item === activeItem);
       const current = currentIndex >= 0 ? items[currentIndex] : undefined;
 
-      // Typeahead: printable single characters jump to the next matching item.
       if (
         typeahead &&
         e.key.length === 1 &&
@@ -551,19 +550,16 @@ export function useTreeFocusInternal<T extends HTMLElement = HTMLElement>(
           }
           e.preventDefault();
           if (collapsedOf(current)) {
-            // Collapsed parent → expand.
             const id = idOf(current);
             if (id != null) {
               onToggleExpand?.(id);
             }
           } else if (expandedOf(current)) {
-            // Expanded parent → move to first child.
             const next = items[currentIndex + 1];
             if (next != null && levelOf(next) > levelOf(current)) {
               focusItem(next);
             }
           }
-          // Leaf → no-op.
           break;
         }
         case 'ArrowLeft': {
@@ -572,14 +568,11 @@ export function useTreeFocusInternal<T extends HTMLElement = HTMLElement>(
           }
           e.preventDefault();
           if (expandedOf(current)) {
-            // Expanded parent → collapse.
             const id = idOf(current);
             if (id != null) {
               onToggleExpand?.(id);
             }
           } else {
-            // Otherwise → move to parent treeitem (nearest shallower item
-            // scanning upward in visible order).
             const currentLevel = levelOf(current);
             for (let i = currentIndex - 1; i >= 0; i--) {
               const candidate = items[i];
@@ -608,9 +601,6 @@ export function useTreeFocusInternal<T extends HTMLElement = HTMLElement>(
           }
           e.preventDefault();
           const id = idOf(current);
-          // Activate the item: prefer the consumer's onActivate (e.g. click an
-          // inner link/button). Fall back to toggling expansion for a parent
-          // without its own action.
           const handled = onActivate ? onActivate(current, id) === true : false;
           if (!handled && current.getAttribute('aria-expanded') != null) {
             if (id != null) {

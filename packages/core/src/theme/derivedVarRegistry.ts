@@ -87,9 +87,11 @@ export interface InlineSideVars {
  * target's side variables, never the value as written, so a two-value
  * padding never reaches a length calculation. One `paddingInline` value sets
  * both sides, two values set each, and `paddingInlineStart` or
- * `paddingInlineEnd` sets its own side. A padding on the base block, with no
- * prop, state or pseudo-class, also reaches the `root` target, so TabList's
- * edge math follows the theme's tab padding. The `paddingInline` entries
+ * `paddingInlineEnd` sets its own side. A `padding` shorthand sets both
+ * sides when its left and right are the same. A padding on the base block,
+ * or in one of its color-mode blocks, with no prop, state or pseudo-class,
+ * also reaches the `root` target, so TabList's edge math follows the
+ * theme's tab padding. The `paddingInline` entries
  * below name the same variables, as the docs do.
  */
 export const inlineSideVars: Record<string, InlineSideVars> = {
@@ -132,6 +134,18 @@ export const derivedVarRegistry: Record<string, DerivedVarEntry[]> = {
     {property: 'borderRadius', vars: ['--_dialog-radius'], corners: true},
     {property: 'padding', expand: 'container'},
   ],
+  divider: [
+    'backgroundColor',
+    'background-color',
+    'background',
+    'backgroundImage',
+    'background-image',
+    'boxShadow',
+    'box-shadow',
+  ].map(property => ({
+    property,
+    vars: ['--_divider-root-paint'],
+  })),
   drawer: [{property: 'padding', expand: 'container'}],
   'context-menu': [
     {property: 'borderRadius', vars: ['--_dropdown-menu-radius']},

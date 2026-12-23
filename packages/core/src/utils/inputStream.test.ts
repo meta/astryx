@@ -83,6 +83,8 @@ describe('inputStream', () => {
     expect(added.map(r => r.type)).toEqual(['pointermove']);
     // An untrusted move counts as a move.
     expect(isMouseMove(new MouseEvent('pointermove'))).toBe(true);
+    // So does an untrusted event that carries no point, as a plain `Event`.
+    expect(isMouseMove(new Event('pointermove') as MouseEvent)).toBe(true);
     releases[0]();
     releases[1]();
     expect(removed).toEqual([]);
@@ -414,6 +416,34 @@ describe('inputStream', () => {
     );
     expect(getLastMousePoint(view)).toEqual({x: 40, y: 60});
     stop();
+  });
+
+  it('records nothing from a click: WebKit\'s click after a finger\'s tap says "mouse", and a click after the lift adds no press', () => {
+    const view = document.defaultView as Window;
+    const stops = (['pointerdown', 'pointerup', 'click'] as const).map(type =>
+      subscribeInput(view, type, () => {}),
+    );
+    const send = (type: string, pointerType: string) =>
+      document.body.dispatchEvent(
+        new PointerEvent(type, {
+          bubbles: true,
+          pointerType,
+          pointerId: 41,
+          clientX: 90,
+          clientY: 70,
+        }),
+      );
+    const mouseBefore = getLastMousePoint(view);
+    send('pointerdown', 'touch');
+    send('pointerup', 'touch');
+    send('click', 'mouse');
+    expect(getLastPointerType(view)).toBe('touch');
+    expect(getLastMousePoint(view)).toEqual(mouseBefore);
+    send('click', 'touch');
+    expect([...getDownPresses(view)]).toEqual([]);
+    for (const stop of stops) {
+      stop();
+    }
   });
 
   it('keeps the press feedback controller free of the gesture system', () => {
