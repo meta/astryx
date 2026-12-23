@@ -224,15 +224,17 @@ durable constraints and their verification target.
 
 ## Decision log
 
-### DEC-1 — Down moves to the next star
+### DEC-1 — Rating is a Lab addition
 
-**Decider:** `cixzhang`, `2026-12-22`
+**Decider:** `cixzhang`, `2026-11-04`
 
-Owner decision, 2026-11-04: a Lab-only addition gets the owner's okay. Down
-and the inline-end arrow move to the next star, as the next radio in
-`component:RadioList`, so one keyboard model serves every radio group.
-Rejected: Down lowering the rating, as on a vertical scale, which would make
-Rating the one radio group whose arrows run the other way.
+A Lab-only addition gets the owner's okay. Rating is a Lab-only addition,
+so this record is current.
+
+- **Down arrow (FR3).** Down and the inline-end arrow move to the next star,
+  as Down moves to the next radio in `component:RadioList` (FR4), so one
+  keyboard model serves every radio group. This follows RadioList's shipped
+  behavior; it is not an owner decision.
 
 ## Open questions
 
