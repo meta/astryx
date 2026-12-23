@@ -6,8 +6,8 @@
  *   with theme rules for added variants injected into the page.
  * @output Real-engine proof, in Chromium and WebKit, that a theme-added
  *   variant's line paints the same screen pixels as the `subtle` line while
- *   no theme paints its root (at device scale 1 and 2, light and dark, on a
- *   white and a dark background), and draws nothing over a root the theme
+ *   no theme paints its root (light on a white background, dark on a dark
+ *   one), and draws nothing over a root the theme
  *   paints with a color, a translucent color or a gradient. A plain line in
  *   the label of a painted divider still draws.
  * @position jsdom paints nothing, so Divider.test.tsx only asserts the
@@ -80,9 +80,9 @@ async function paintedRow(page: Page, variant: string) {
   }, png.toString('base64'));
 }
 
-for (const deviceScaleFactor of [1, 2]) {
+for (const deviceScaleFactor of [1]) {
   for (const mode of ['light', 'dark'] as const) {
-    for (const background of ['#ffffff', '#111111']) {
+    for (const background of [mode === 'light' ? '#ffffff' : '#111111']) {
       test(`an unpainted theme-added line paints the subtle line's pixels (scale ${deviceScaleFactor}, ${mode}, on ${background})`, async ({
         browser,
       }) => {

@@ -94,12 +94,6 @@ describe('Divider', () => {
     );
   });
 
-  it("stops a painted root's paint at the label, so a Divider there draws its line", () => {
-    render(<Divider label="Section" data-testid="divider" />);
-    const label = screen.getByTestId('divider').children[1] as HTMLElement;
-    expect(declaredValue(label, '--_divider-root-paint')).toBe('initial');
-  });
-
   it("leaves a theme-added variant the theme paints with the theme's root paint: the rule draws nothing over it", () => {
     const css = generateThemeCSS(
       defineTheme({

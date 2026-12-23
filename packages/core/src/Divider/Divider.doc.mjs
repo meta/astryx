@@ -74,6 +74,15 @@ export const docs = {
     targets: [
       {className: 'astryx-divider', visualProps: ['orientation', 'variant']},
     ],
+    vars: [
+      {
+        name: '--_divider-root-paint',
+        description:
+          "The theme's root paint, copied by the theme compiler. While it is set, a theme-added variant's rule draws nothing. The label resets it, so a Divider in the label draws its own rule.",
+        default: 'unset',
+        private: true,
+      },
+    ],
     derived: [
       {
         property: 'backgroundColor',
