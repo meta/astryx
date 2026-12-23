@@ -83,6 +83,8 @@ describe('inputStream', () => {
     expect(added.map(r => r.type)).toEqual(['pointermove']);
     // An untrusted move counts as a move.
     expect(isMouseMove(new MouseEvent('pointermove'))).toBe(true);
+    // So does an untrusted event that carries no point, as a plain `Event`.
+    expect(isMouseMove(new Event('pointermove') as MouseEvent)).toBe(true);
     releases[0]();
     releases[1]();
     expect(removed).toEqual([]);
