@@ -42,7 +42,14 @@
  * - /packages/cli/assets/templates/blocks/components/ContextMenu/ (showcase blocks)
  */
 
-import React, {useCallback, useEffect, useId, useRef, useState} from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import type {ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {useLayerInternal} from '../Layer/useLayer';
@@ -210,6 +217,11 @@ export type ContextMenuProps = ContextMenuDataProps | ContextMenuCompoundProps;
 // =============================================================================
 // ContextMenu
 // =============================================================================
+
+// The menu renders from the commit that follows its load, so the layer that a
+// show mounts already holds it: the layer reads its box at that show.
+const readSurface = () => contextMenuSurface.loaded();
+const readNoSurface = () => null;
 
 /**
  * A context menu component that appears on right-click at cursor position.
@@ -671,7 +683,11 @@ export function ContextMenu({
     ? styles.popoverCustomWidth(menuWidth)
     : styles.popover;
 
-  const Surface = contextMenuSurface.loaded()?.ContextMenuSurface;
+  const Surface = useSyncExternalStore(
+    contextMenuSurface.subscribe,
+    readSurface,
+    readNoSurface,
+  )?.ContextMenuSurface;
   const surface = Surface ? (
     <Surface
       isOpen={isOpen}
