@@ -155,6 +155,42 @@ export const WithHook: Story = {
   },
 };
 
+/**
+ * A toggle-style trigger built on `useTooltip`'s `show()` and `hide()`: the
+ * app's own button pins the tooltip on a press and closes it on the next one.
+ * Escape, a press outside, or focus leaving also close it. The button carries
+ * `aria-expanded` while the press holds it, and `aria-describedby` names the
+ * tooltip's hidden description. Hover and keyboard focus still preview it.
+ */
+export const CustomToggleTrigger: Story = {
+  render: function CustomToggleTriggerExample() {
+    const [isPinned, setIsPinned] = useState(false);
+    const tooltip = useTooltip({onHide: () => setIsPinned(false)});
+
+    return (
+      <div style={{padding: 100}}>
+        <Button
+          label="About billing"
+          variant="secondary"
+          ref={tooltip.ref}
+          aria-describedby={tooltip.describedBy}
+          aria-expanded={isPinned}
+          onClick={() => {
+            if (isPinned) {
+              tooltip.hide();
+            } else {
+              tooltip.show();
+            }
+            setIsPinned(!isPinned);
+          }}>
+          ?
+        </Button>
+        {tooltip.renderTooltip('Billed monthly, on the first day')}
+      </div>
+    );
+  },
+};
+
 export const LongContent: Story = {
   args: {
     placement: 'above',
@@ -376,6 +412,47 @@ export const TouchTriggers: Story = {
           </Button>
         </Tooltip>
       </HStack>
+    </div>
+  ),
+};
+
+const MAX_WIDTH_CASES: ReadonlyArray<{
+  name: string;
+  maxWidth: number | string | undefined;
+}> = [
+  {name: 'default', maxWidth: undefined},
+  {name: '384', maxWidth: 384},
+  {name: '24rem', maxWidth: '24rem'},
+  {name: '-5', maxWidth: -5},
+  {name: '0', maxWidth: 0},
+  {name: '"384"', maxWidth: '384'},
+  {name: '"wide"', maxWidth: 'wide'},
+  {name: '"5foo"', maxWidth: '5foo'},
+  {name: '"50%"', maxWidth: '50%'},
+  {name: '"inherit"', maxWidth: 'inherit'},
+];
+
+/**
+ * One open tooltip per `maxWidth` value, each with text long enough to wrap
+ * at any cap. A number that is not positive, and a string that is not a
+ * plain positive length, keep the default 300 px cap.
+ */
+export const MaxWidth: Story = {
+  parameters: {layout: 'fullscreen'},
+  render: () => (
+    <div
+      style={{display: 'grid', gap: 100, padding: 24, justifyItems: 'start'}}>
+      {MAX_WIDTH_CASES.map(({name, maxWidth}) => (
+        <Tooltip
+          key={name}
+          isOpen
+          placement="end"
+          alignment="start"
+          maxWidth={maxWidth}
+          content={`maxWidth ${name}: ${'This text is long enough to wrap at any cap the tooltip has. '.repeat(4)}`}>
+          <Button label={`maxWidth ${name}`}>maxWidth {name}</Button>
+        </Tooltip>
+      ))}
     </div>
   ),
 };

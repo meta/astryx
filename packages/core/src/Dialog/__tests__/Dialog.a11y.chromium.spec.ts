@@ -16,7 +16,7 @@ import {
   type CDPSession,
   type Locator,
   type Page,
-} from '@playwright/test';
+} from '@astryxdesign/a11y-spec/playwright';
 import {
   MissingBindingCapability,
   MODAL_DIALOG_PATTERN,
@@ -193,8 +193,10 @@ for (const state of DIALOG_MODAL_BINDING_STATES) {
     const result = await runState(page, cdp, state);
     recorded.set(state.id, result);
     const report = summarize(MODAL_DIALOG_PATTERN, [result]);
-    // eslint-disable-next-line no-console -- the report is this run's artifact
-    console.log(formatReport(report));
+    await test.info().attach('dialog-a11y-report.txt', {
+      body: formatReport(report),
+      contentType: 'text/plain',
+    });
 
     expect(formatFailures(blockingResults([result]))).toBe('');
     expect(report.unrunLayers).toEqual([]);

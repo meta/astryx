@@ -9,7 +9,8 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {describe, it, expect} from 'vitest';
-import {program, JSON_SUPPORTED} from '../index.mjs';
+import {JSON_SUPPORTED} from '../index.mjs';
+import {program} from '../program.mjs';
 import {buildManifest} from './manifest.mjs';
 import {runCli} from '../../../test-utils/run-cli.mjs';
 
@@ -106,6 +107,20 @@ describe('command exit codes', () => {
       expect(entries.get(doc.name)?.exitCodes, doc.name).toEqual(
         doc.exitCodes.map(({code, when}) => ({code, when})),
       );
+    }
+  });
+  it('an extra argument fails with ERR_INVALID_ARGUMENT, and a group still names its subcommands', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'astryx-exit-extra-'));
+    try {
+      for (const args of [['manifest', 'extra'], ['hook', 'useFocusTrap', 'extra'], ['build', 'analytics', 'dashboard']]) {
+        const run = await runCli([...args, '--json'], {cwd: dir});
+        expect(run.status, args.join(' ')).toBe(1);
+        expect(JSON.parse(run.stdout).code, args.join(' ')).toBe('ERR_INVALID_ARGUMENT');
+      }
+      const group = await runCli(['theme', 'bogus', '--json'], {cwd: dir});
+      expect(JSON.parse(group.stdout).code).toBe('ERR_UNKNOWN_SUBCOMMAND');
+    } finally {
+      fs.rmSync(dir, {recursive: true, force: true});
     }
   });
 });

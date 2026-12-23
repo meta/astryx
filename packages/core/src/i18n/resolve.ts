@@ -11,36 +11,26 @@
  *   2. Per-locale override for a parent locale (pt-BR → pt)
  *   3. Shipped catalog entry for the exact locale
  *   4. Shipped catalog entry for a parent locale (pt-BR → pt)
- *   5. Shipped en catalog (the source of truth, always present)
+ *   5. Shipped English: the English registered by the loaded modules that
+ *      name the key (englishFallback.ts), or the whole catalog on public
+ *      paths that resolve arbitrary keys
  *   6. The key itself (dev-visible fallback, warns once)
  *
  * SYNC: When modified, update these files to stay in sync:
  * - /packages/core/src/i18n/useTranslator.ts
+ * - /packages/core/src/i18n/englishFallback.ts
  * - /packages/core/src/i18n/__tests__/resolve.test.ts
  */
 
-import IntlMessageFormat from 'intl-messageformat';
-import type {Locale, Overrides, ProviderMessagesByLocale} from './types';
-import enCatalog from './generated-locales/en.generated';
+import type {
+  Locale,
+  Overrides,
+  ProviderMessagesByLocale,
+  RuntimeCatalog,
+} from './types';
+import {englishFallback} from './englishFallback';
 import {warnOnce, __resetDevWarnings} from '../utils/devWarning';
-
-/**
- * Cache of parsed ICU MessageFormat objects keyed by `${locale}::${message}`.
- * IntlMessageFormat parsing is non-trivial; caching avoids reparsing on every
- * render. The cache is unbounded in principle but bounded in practice by the
- * static set of astryx keys.
- */
-const formatterCache = new Map<string, IntlMessageFormat>();
-
-function getFormatter(message: string, locale: Locale): IntlMessageFormat {
-  const cacheKey = `${locale}::${message}`;
-  let f = formatterCache.get(cacheKey);
-  if (f === undefined) {
-    f = new IntlMessageFormat(message, locale);
-    formatterCache.set(cacheKey, f);
-  }
-  return f;
-}
+import {__resetMessageFormatForTests, formatMessage} from './messageFormat';
 
 /**
  * Walk a BCP 47 tag from most-specific to least-specific.
@@ -105,15 +95,20 @@ function getLookup(
   return lookup;
 }
 
+/**
+ * `english` defaults to the shipped English registry; tests pass a fixed map
+ * to compare one module's English with the whole catalog.
+ */
 export function getResolve(
   locale: Locale,
   messages: ProviderMessagesByLocale,
   overrides?: Overrides,
+  english: RuntimeCatalog = englishFallback,
 ) {
   const lookup = getLookup(locale, messages, overrides);
 
   return (key: string, values: Record<string, unknown> | undefined) => {
-    const result = lookup[key] ?? enCatalog[key];
+    const result = lookup[key] ?? english[key];
     if (result === undefined) {
       // Fires ONLY when a key is missing from every source including the
       // shipped `en` catalog — a real bug (typo, stale catalog, deleted key).
@@ -128,15 +123,20 @@ export function getResolve(
     }
 
     if (values === undefined) {
-      // Static string — skip the parser entirely for the common case
-      return result;
+      // ICU quoting needs the formatter: '' is one apostrophe, and an
+      // apostrophe can quote a brace. A message with no apostrophe has none.
+      if (!result.includes("'")) {
+        return result;
+      }
+      try {
+        return formatMessage(result, {}, locale);
+      } catch {
+        // The formatter throws when an argument has no value.
+        return result;
+      }
     }
 
-    const formatted = getFormatter(result, locale).format(values);
-    // IntlMessageFormat.format returns string | (string | React elements) — we
-    // only ever pass string values so it will be a string; assert for the type
-    // system.
-    return formatted as string;
+    return formatMessage(result, values, locale);
   };
 }
 
@@ -145,6 +145,6 @@ export function getResolve(
  * @internal
  */
 export function __resetForTests(): void {
-  formatterCache.clear();
+  __resetMessageFormatForTests();
   __resetDevWarnings();
 }

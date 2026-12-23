@@ -22,26 +22,27 @@ import type {BaseProps} from '../BaseProps';
 import type {SizeValue} from '../utils/types';
 import {FieldLabel} from './FieldLabel';
 import {FieldStatus} from '../FieldStatus/FieldStatus';
-import type {FieldStatusVariant} from '../FieldStatus/FieldStatus';
 import {useFieldStatusAnnouncement} from '../FieldStatus/useFieldStatusAnnouncement';
 import {spacingVars, borderVars, sizeVars} from '../theme/tokens.stylex';
 import type {IconType} from '../Icon';
-import {mergeProps} from '../utils';
+import {mergeProps} from '../utils/mergeProps';
 import {useDevWarning} from '../hooks/useDevWarning';
 import {FormLayoutContext} from '../FormLayout/FormLayoutContext';
 import {Text} from '../Text/Text';
-import {VisuallyHidden} from '../VisuallyHidden';
+import {VisuallyHidden} from '../VisuallyHidden/VisuallyHidden';
 import {themeProps} from '../utils/themeProps';
+import {withTextDirection} from '../utils/textDirection';
+import type {FieldStatusPlacement} from './fieldStatusPlacement';
 
 const styles = stylex.create({
   container: {
     display: 'flex',
     flexDirection: 'column',
-    // The Field root owns the local stacking boundary (AST-027): the input
+    // The Field root owns the local stacking boundary: the input
     // wrapper's z-index (1, above the attached status box) and the attached
     // status layer (-1) order parts inside this surface only. Without this,
     // detached/tooltip fields — whose input wrapper renders outside the
-    // attached-status wrapper — compete with page-level stacking (#5689).
+    // attached-status wrapper — compete with page-level stacking.
     isolation: 'isolate',
     // The Field root is the flex/grid item a row actually sizes. With the
     // automatic minimum it held a filter bar at its controls' intrinsic
@@ -177,7 +178,7 @@ export interface FieldProps extends Omit<
    */
   status?: FieldStatusInput;
   /**
-   * Tooltip text to display in an info icon at the end of the label.
+   * Help text for an info button after the label, named "About {label}".
    */
   labelTooltip?: string;
   /**
@@ -187,7 +188,7 @@ export interface FieldProps extends Omit<
    * - 'tooltip': No message box; the input surfaces status through a tooltip on its on-field icon
    * @default 'attached'
    */
-  statusVariant?: FieldStatusVariant;
+  statusVariant?: FieldStatusPlacement;
   /**
    * Width of the field. Numbers are treated as pixels, strings are used as-is
    * (e.g. `'100%'`). Sizes the whole field — label, control, and status — so
@@ -318,7 +319,7 @@ export function Field({
                 type="supporting"
                 display="block"
                 id={resolvedDescriptionID}>
-                {description}
+                {withTextDirection(description)}
               </Text>
             ))}
           {children}

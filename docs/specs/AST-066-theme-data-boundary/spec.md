@@ -47,7 +47,7 @@ raw global data-token block. Unspecified data colors use the StyleX defaults and
 normal CSS inheritance; a nested theme changes only the subset it authors.
 
 The public CSS custom-property names, JavaScript token resolution, generated
-JavaScript marker, and three existing global `color-scheme` rules remain stable.
+JavaScript marker, and the two global `color-scheme` mode pins remain stable; FR16 owns the root rule.
 Runtime and built theme compilation produce the same sparse scoped override.
 
 StyleX 0.19 tree-shakes `defineVars` at the module/group boundary, not per
@@ -63,8 +63,7 @@ contract does not claim token-granular pruning that the compiler does not provid
 - Adding a separate CSS defaults asset or keeping a parallel plain-JavaScript
   token family as an independent source of truth.
 - Making concrete themes repeat defaults they do not author.
-- Scoping, renaming, or redesigning the three existing global `color-scheme`
-  selectors.
+- Scoping, renaming, or redesigning the two global `color-scheme` mode pins.
 - Changing scoped prose defaults, non-data token declarations, component
   overrides, adaptations, MediaTheme rules, icon output, or type augmentation.
 - Defining the separate `@astryxdesign/build` source-build composition contract,
@@ -293,30 +292,19 @@ contract does not claim token-granular pruning that the compiler does not provid
   file contains each selected member's explicit data overrides under that
   member's identity. A zero-data-delta member contributes no data declaration.
   The family file never repeats the canonical 56. Nested members follow FR8,
-  switching follows FR10, and the family file emits the global color-scheme
-  policy at most once.
+  switching follows FR10, and the family file emits the global color-scheme mode pins and FR16's root rules at most once each.
 
 ### Global color-scheme compatibility
 
-- **FR16 — Complete bundles may keep one compatible global environment policy.**
-  A concrete bundle MAY continue to emit exactly these three rules:
+- **FR16 — A theme sets the page's scheme to the modes it supports.** A theme's `colorModes` decides which modes it supports. A concrete bundle emits, in `@layer reset`, `:root { color-scheme: light dark; }` for a theme that supports both modes and uses `light-dark()`, and `:root[data-astryx-theme="<name>"] { color-scheme: light; }` or `{ color-scheme: dark; }` for a theme that supports one, so a one-mode theme used on part of a page leaves `html` alone. A theme without a one-mode `colorModes` export emits `:root { color-scheme: light dark; }` when its values use `light-dark()`, and no root rule otherwise. At `:root` specificity in the `reset` layer the rule wins over `reset.css` and loses to a scheme the app sets unlayered or in any layer after `reset`. With several themes loaded, the page follows its main theme, the one named on `html`, whatever the load order. Bundles keep the two forced-mode pins, and a `--family` build emits one rule per theme on the same terms.
 
-  ```text
-  @layer astryx-theme {
-    :root { color-scheme: light dark; }
-    html[data-theme="light"] { color-scheme: light; }
-    html[data-theme="dark"] { color-scheme: dark; }
-  }
-  ```
+FR16 cost: a page with no scheme of its own that loads a two-mode theme follows the reader's device, so a host page that draws light around Astryx content turns dark for a dark-mode reader until it sets `:where(html:not([data-theme])) { color-scheme: light; }`, which leaves a mode forced on `<html data-theme>` in charge.
 
-  A standalone concrete bundle that emits the policy MUST emit all three
-  byte-equivalent selectors, declarations, and layer ownership. A theme MUST NOT
-  specialize, partially emit, reorder, or otherwise diverge from that policy. A
-  standalone bundle MAY omit the policy only as a complete set. Family
-  aggregation retains its existing identity-scoped color-scheme composition;
-  this specification neither redesigns that composition nor treats it as a new
-  concrete-theme policy. These environment declarations do not permit theme
-  build to emit data defaults globally.
+FR16 cost: a host page that sets its scheme only with `<meta name="color-scheme">` follows the theme's root rule instead, so a light-only meta host also needs `:where(html:not([data-theme])) { color-scheme: light; }`.
+
+FR16 limit: a scheme an app sets in a layer it declares before `reset` loses to the theme's rule, as it already loses to `reset.css`.
+
+FR16 limit: before the page's script runs, a server-rendered page whose main theme supports one mode follows `reset.css` or a two-mode theme's rule until the root `Theme` names the theme on `html`. To avoid that first paint in the other mode, the server markup sets `data-astryx-theme="<name>"` on `<html>`.
 
 ### Compatibility, migration, and documentation
 
@@ -372,8 +360,8 @@ PostCSS integration always emits it.
 
 Concrete standalone and family themes contain only authored scoped overrides.
 Nested themes inherit omissions, JavaScript resolution remains compatible, and
-the global `color-scheme` rules, built marker, filenames, and paired CSS/JS/type
-outputs are unchanged.
+the built marker, filenames, and paired CSS/JS/type outputs are unchanged.
+A theme bundle sets the page's color scheme to the modes the theme supports, and the page follows its main theme (FR16, DEC-12).
 
 `architecture:theme-compilation` owns runtime/static sparse theme output.
 `architecture:theme-application` owns provider nesting and style lifetime.
@@ -422,10 +410,7 @@ Theme-output verification MUST enumerate all 56 canonical names and fail if an
 un-authored canonical value appears in standalone, multi-file, family, or runtime
 Theme CSS. It MUST fail on any raw `:root` data declaration from theme build and
 on removal of the explicit `reset, astryx-base, astryx-theme` order registration.
-Global color-scheme verification separately compares the complete standalone
-three-rule policy across representative emitting bundles, asserts that a
-non-emitting standalone bundle contains none of the three, and preserves existing
-family composition.
+Bundle tests assert the root rule for a two-mode, a one-mode and a no-`colorModes` theme and for a `--family` build. A real-browser matrix, with light-dark() as shipped and lowered, `reset.css` on and off, and light and dark devices, checks: a whole app inside a system Theme with no `reset.css` paints its surfaces and layers; a light host with no scheme turns dark and keeps its look once it sets `html { color-scheme: light }`; an app scheme unlayered or in a later layer wins; a one-mode theme on part of a page leaves `html` alone; with two themes loaded, in either order, `html` follows the theme named on it, and switching that name updates it both ways.
 
 ### Completion criteria
 
@@ -542,6 +527,8 @@ the complete set. Tests prevent specialization or partial emission.
 
 Rejected: scoping or splitting color-scheme packaging.
 
+DEC-12 restores the root rule as the theme's own: a bundle emits the two mode pins and the one root rule FR16 names for its modes.
+
 ### DEC-8 — Migrate through an atomic stack and breaking minor
 
 **Reference:** `spec:AST-066/DEC-8`
@@ -588,40 +575,63 @@ without a `dataVars` import are unsupported (FR4).
 Rejected: an upgrade check that infers the build mode and requires fallbacks,
 since no project signal reliably separates prebuilt from source builds.
 
+### DEC-11 — A theme follows the page's color scheme
+
+**Reference:** `spec:AST-066/DEC-11`
+**Decider:** `josephfarina` (HQ, under his delegation), `2026-11-17`
+**Superseded by:** `spec:AST-066/DEC-12`, `2026-12-22`
+
+Theme bundles pin the scheme only where the page or the Theme provider forces a
+mode on `html`, and complete bundles repeat those two pins when identical or
+omit both (FR16). The page alone chooses to follow the reader's device, through
+`reset.css` or its own `color-scheme` on `html`, so installing a theme leaves a
+host's scheme alone. Tests prevent a root or scope `light dark` declaration and
+partial emission.
+
+Rejected: a theme declaring `:root { color-scheme: light dark; }`, which turns a
+host with no scheme of its own to the reader's device.
+
+### DEC-12 — A theme sets the page's scheme to the modes it supports
+
+**Reference:** `spec:AST-066/DEC-12`
+**Decider:** `cixzhang`, `2026-12-22 10:53 PT`
+
+A theme knows which modes it can draw, so it writes `light dark` on the page where it supports both, and its one mode where it supports one; with several themes loaded, the page's main theme decides (owner decision, 2026-12-22 10:54 PT: the active theme wins). Without a root scheme, a bundler that lowers `light-dark()` leaves every themed surface transparent on a page that loads no `reset.css`. This replaces DEC-11. A host page with no scheme of its own pays FR16's stated cost. Rejected: setting the scheme only on the theme's own element, which leaves light text on a light page when a whole app sits inside a dark Theme and leaves layers outside the theme element transparent.
+
 ## Deprecation and cleanup records
 
 ### IFIX-0009 — Themes stop emitting raw global data-color defaults
 
-| Field         | Value                                                                                                                                                                                                                                                       |
-| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| id            | `IFIX-0009`                                                                                                                                                                                                                                                 |
-| cleanup       | `CLN-0016`                                                                                                                                                                                                                                                  |
-| package       | `@astryxdesign/core`, `@astryxdesign/cli`                                                                                                                                                                                                                   |
-| surface       | The unscoped raw `:root` block of canonical data-color defaults that `Theme` runtime and `theme build` (standalone and family) emit for every theme                                                                                                         |
-| authority     | FR6 (concrete themes emit only explicitly authored data values), FR7 (theme build never emits raw global data defaults), and FR12 (availability follows compilation mode, not Theme presence). Owners: `spec:AST-066`: `cixzhang`                           |
-| reproducer    | With the latest stable packages, a theme that authors no data colors emits every canonical data default in an unscoped root block, in runtime CSS and in `theme build` output                                                                               |
-| affected      | CSS that reads a raw data-color custom property directly, relying on a theme to define it, without compiling a `dataVars` consumer; and stale generated theme CSS checked into an app                                                                       |
-| matrix        | Theme with no authored data colors: every canonical default before; none after. Authored override: emitted before and after, scoped to its theme. StyleX `dataVars` consumers: same painted values before and after. Global `color-scheme` rules: unchanged |
-| coexistence   | The public `dataVars` group supplies canonical values through retained source compilation or the prebuilt Core stylesheet; a compiled import alone does not emit CSS.                                                                                       |
-| migration     | Read data colors through the public `dataVars` group, or author the needed values in the theme. Regenerate built theme CSS                                                                                                                                  |
-| codemod       | `astryx upgrade` runs a validator that rejects stale generated CSS; direct raw consumers need no codemod                                                                                                                                                    |
-| downstream    | Maintained docs and templates read data colors through `dataVars`                                                                                                                                                                                           |
-| rollback      | Restore the raw default block in runtime and `theme build` output from the final-patch baseline                                                                                                                                                             |
-| harm of delay | Every theme keeps shipping a second global palette that survives without any consumer and can disagree with the canonical StyleX group                                                                                                                      |
-| harm of apply | CSS that reads a raw data variable without `dataVars` or an authored value paints with the variable unset until it migrates                                                                                                                                 |
-| transition    | no prior transition                                                                                                                                                                                                                                         |
-| state         | `proposed`                                                                                                                                                                                                                                                  |
-| open decision | None beyond approving this proposed record and its cleanup                                                                                                                                                                                                  |
+| Field         | Value                                                                                                                                                                                                                                                                                         |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| id            | `IFIX-0009`                                                                                                                                                                                                                                                                                   |
+| cleanup       | `CLN-0016`                                                                                                                                                                                                                                                                                    |
+| package       | `@astryxdesign/core`, `@astryxdesign/cli`                                                                                                                                                                                                                                                     |
+| surface       | The unscoped raw `:root` block of canonical data-color defaults that `Theme` runtime and `theme build` (standalone and family) emit for every theme                                                                                                                                           |
+| authority     | FR6 (concrete themes emit only explicitly authored data values), FR7 (theme build never emits raw global data defaults), and FR12 (availability follows compilation mode, not Theme presence). Owners: `spec:AST-066`: `cixzhang`                                                             |
+| reproducer    | With the latest stable packages, a theme that authors no data colors emits every canonical data default in an unscoped root block, in runtime CSS and in `theme build` output                                                                                                                 |
+| affected      | CSS that reads a raw data-color custom property directly, relying on a theme to define it, without compiling a `dataVars` consumer; and stale generated theme CSS checked into an app                                                                                                         |
+| matrix        | Theme with no authored data colors: every canonical default before; none after. Authored override: emitted before and after, scoped to its theme. StyleX `dataVars` consumers: same painted values before and after. Global `color-scheme` rules: the two mode pins and the root rule of FR16 |
+| coexistence   | The public `dataVars` group supplies canonical values through retained source compilation or the prebuilt Core stylesheet; a compiled import alone does not emit CSS.                                                                                                                         |
+| migration     | Read data colors through the public `dataVars` group, or author the needed values in the theme. Regenerate built theme CSS                                                                                                                                                                    |
+| codemod       | `astryx upgrade` runs a validator that rejects stale generated CSS; direct raw consumers need no codemod                                                                                                                                                                                      |
+| downstream    | Maintained docs and templates read data colors through `dataVars`                                                                                                                                                                                                                             |
+| rollback      | Restore the raw default block in runtime and `theme build` output from the final-patch baseline                                                                                                                                                                                               |
+| harm of delay | Every theme keeps shipping a second global palette that survives without any consumer and can disagree with the canonical StyleX group                                                                                                                                                        |
+| harm of apply | CSS that reads a raw data variable without `dataVars` or an authored value paints with the variable unset until it migrates                                                                                                                                                                   |
+| transition    | no prior transition                                                                                                                                                                                                                                                                           |
+| state         | `proposed`                                                                                                                                                                                                                                                                                    |
+| open decision | None beyond approving this proposed record and its cleanup                                                                                                                                                                                                                                    |
 
 ### CLN-0016 — Remove raw global data-color defaults from theme output
 
-| Field     | Value                                                                                                                                              |
-| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| id        | `CLN-0016`                                                                                                                                         |
-| lifecycle | `IFIX-0009`                                                                                                                                        |
-| delta     | Runtime and built themes emit only authored data values, scoped to their theme. Explicit layer order and global `color-scheme` rules are unchanged |
-| rollback  | Restore the raw default block from the final-patch baseline                                                                                        |
-| state     | `pending` — lands in a declared minor with its `[breaking]` Changeset                                                                              |
+| Field     | Value                                                                                                                                                                                |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| id        | `CLN-0016`                                                                                                                                                                           |
+| lifecycle | `IFIX-0009`                                                                                                                                                                          |
+| delta     | Runtime and built themes emit only authored data values, scoped to their theme. Explicit layer order and global `color-scheme` rules are the two mode pins and the root rule of FR16 |
+| rollback  | Restore the raw default block from the final-patch baseline                                                                                                                          |
+| state     | `pending` — lands in a declared minor with its `[breaking]` Changeset                                                                                                                |
 
 ## Open questions
 

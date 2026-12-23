@@ -17,7 +17,7 @@
  *   needs alignment without a visual boundary.
  * - For custom content (cards, attachments, citations) that should span
  *   the full message column instead of the default width cap, combine
- *   `ghost` with `width="100%"` (#2574).
+ *   `ghost` with `width="100%"`.
  * - Put `name` on the first bubble in a message, `metadata` on the last.
  * - For unbubbled messages, use ChatMessage's `name` and `metadata`
  *   props instead.
@@ -109,8 +109,8 @@ const styles = stylex.create({
     display: 'flex',
     flexDirection: 'column',
     maxWidth: 'max(80%, 280px)',
-    // Bubbles are intentionally rounder than cards in the same view, so they
-    // use the dedicated chat radius rather than coupling to --radius-page. #2072
+    // The chat radius follows the container radius unless a theme makes chat
+    // rounder or squarer than its cards.
     borderRadius: radiusVars['--radius-chat'],
     fontFamily: typographyVars['--font-family-body'],
     fontSize: typeScaleVars['--text-body-size'],

@@ -14,6 +14,7 @@ verified_by:
     packages/themes/y2k/src/y2kColorMapping.test.ts,
     packages/themes/y2k/src/y2kPalettes.test.ts,
     scripts/generate-y2k-palette-refs.test.mjs,
+    scripts/check-secondary-text-contrast.test.mjs,
   ]
 package: '@astryxdesign/theme-y2k'
 source_theme: packages/themes/y2k/src/y2kTheme.ts
@@ -22,6 +23,7 @@ references:
     architecture:theme-authoring-contract,
     architecture:theme-tokens,
     architecture:theme-compilation,
+    design:non-text-contrast,
   ]
 ---
 
@@ -91,23 +93,34 @@ Y2K-specific mapping and rendered-component evidence covers light and dark
 semantic and categorical states. A palette stop alone is not an accessibility
 claim; contextual component evidence remains authoritative.
 
-The known light-mode text exception is secondary text
-(`--color-text-secondary`) on the Periwinkle body
-(`--color-background-body`), which measures 4.25:1.
+Light secondary text (`--color-text-secondary`, Neutral Light 35) measures
+5.14:1 on the Periwinkle body (`--color-background-body`) and 7.78:1 on the
+surface and card.
 
-The dark neutral border audit suppresses each border and checks whether another
-visible cue still identifies the component or state:
+The dark neutral border assessment follows `design:non-text-contrast`.
+Its applicability depends on the complete presentation, not only the contrast
+of the input surface. The boundary pairing below applies when that boundary
+is the necessary identifying cue; a qualifying independent cue is assessed
+under the canonical design rule instead.
 
-| Component or state                                   | Border role and removal result                                                                                                                                                                    | Requirement and result                                                                               |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| Resting Selector, text input, and InputGroup members | Without the emphasized border, the input surface is only 1.09:1 against the body and the editable or selectable boundary becomes materially less identifiable.                                    | The boundary is necessary. Neutral Dark 45 `#636889` measures 3.23:1 on the `#16182B` input surface. |
-| Unchecked Checkbox and Radio                         | Without the emphasized outline, the empty control disappears into its surface and leaves only the adjacent label and spacing; those cues do not identify the unchecked control's shape or target. | The outline is necessary and uses the same passing 3.23:1 Neutral Dark 45 pairing.                   |
-| Checked or indeterminate Checkbox and Radio          | Accent fill plus the check, bar, or radio dot independently identifies the state.                                                                                                                 | The low neutral border is not the state cue; the accent treatment remains authoritative.             |
-| Decorative container edges using `--color-border`    | Removing the edge does not erase a control or state; fill, content, spacing, grouping, or elevation still identifies the surface.                                                                 | The inherited 1.31:1 dark default border is decorative and is not required to meet 3:1.              |
-| Disabled controls                                    | Their reduced treatment is not used to identify an available interaction.                                                                                                                         | WCAG's inactive-component exception applies.                                                         |
+| Component or state                                   | Border role and removal result                                                                                                                                                                               | Requirement and result                                                                                                                                                            |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Resting Selector, text input, and InputGroup members | When the border is suppressed, assess whether the remaining label, content, layout, and context still identify each control. The input surface's 1.09:1 contrast alone does not make the boundary necessary. | Where the boundary is necessary, Neutral Dark 45 `#636889` measures 3.23:1 on the `#16182B` input surface. Otherwise assess the independent cue under `design:non-text-contrast`. |
+| Unchecked Checkbox and Radio                         | Without the control outline, the empty control disappears into its surface and leaves only the adjacent label and spacing; those cues do not identify the unchecked control's shape or target.               | The outline is necessary and uses the same passing 3.23:1 Neutral Dark 45 pairing.                                                                                                |
+| Checked or indeterminate Checkbox and Radio          | Accent fill plus the check, bar, or radio dot independently identifies the state.                                                                                                                            | The low neutral border is not the state cue; the accent treatment remains authoritative.                                                                                          |
+| Decorative container edges using `--color-border`    | Removing the edge does not erase a control or state; fill, content, spacing, grouping, or elevation still identifies the surface.                                                                            | The inherited 1.31:1 dark default border is decorative and is not required to meet 3:1.                                                                                           |
+| Disabled controls                                    | Their reduced treatment is not used to identify an available interaction.                                                                                                                                    | WCAG's inactive-component exception applies.                                                                                                                                      |
 
 Focus and semantic-status states continue to use their dedicated accent or status
 rims and visible icons or text rather than the resting neutral border alone.
+
+`architecture:theme-application` INV8 gap: Y2K's coloured Cards set primary,
+secondary and accent text for their fill but no icon role, and their pale fills
+stay pale in dark mode (blue `#addbff`), so their secondary and accent icons take
+colours chosen for another surface. In dark mode they read at 1.51:1 and 1.28:1
+on the blue Card today (1.44–1.74:1 and 1.11–1.34:1 across the ten coloured
+variants); under INV8 a dark media surface gives them its white, at 1.46:1 on
+the blue Card and 1.27–1.53:1 across the variants.
 
 ## Build and artifact contract
 
@@ -202,11 +215,7 @@ selection manifest.
 
 ## Open questions
 
-- **OQ1 — Shared non-text contrast applicability** (`human-design`): Which
-  current design record owns the cross-theme suppression method and independent
-  cue rule? Y2K owns only the component/state matrix, measured pairings, and
-  theme mappings above; applying the method to other themes waits on a current
-  global authority.
+None.
 
 ## Content boundary
 

@@ -1,7 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 import {describe, it, expect, vi} from 'vitest';
-import {render, screen, fireEvent} from '@testing-library/react';
+import {render, screen, fireEvent, waitFor} from '@testing-library/react';
+import {InternationalizationProvider} from '../i18n/InternationalizationProvider';
 import userEvent from '@testing-library/user-event';
 import {Thumbnail} from './Thumbnail';
 import {
@@ -10,6 +11,25 @@ import {
   pressArmsShadowedByDefault,
   readsPressStrength,
 } from '../__tests__/pressState';
+
+/** The outline-style values `element`'s classes set with no focus condition. */
+function outlineStylesAtRest(element: Element): string[] {
+  const classes = Array.from(element.classList, name => `.${name}`);
+  const values: string[] = [];
+  for (const sheet of Array.from(document.styleSheets)) {
+    for (const rule of Array.from(sheet.cssRules)) {
+      if (
+        rule instanceof CSSStyleRule &&
+        classes.some(cls => rule.selectorText.startsWith(cls)) &&
+        !rule.selectorText.includes('focus') &&
+        rule.style.getPropertyValue('outline-style') !== ''
+      ) {
+        values.push(rule.style.getPropertyValue('outline-style'));
+      }
+    }
+  }
+  return values;
+}
 
 describe('Thumbnail', () => {
   it('renders an image when src is provided', () => {
@@ -66,6 +86,42 @@ describe('Thumbnail', () => {
     expect(thumb).toHaveAttribute('role', 'group');
   });
 
+  it('keeps the group role when a caller passes a role', () => {
+    render(<Thumbnail label="photo.png" role="img" />);
+    expect(screen.getByRole('group', {name: 'photo.png'})).toBeInTheDocument();
+  });
+
+  it('names the group from alt alone, and from "Thumbnail" with no name source', () => {
+    const {rerender} = render(<Thumbnail src="/img.jpg" alt="Beach" />);
+    expect(screen.getByRole('group', {name: 'Beach'})).toBeInTheDocument();
+    rerender(<Thumbnail />);
+    expect(screen.getByRole('group', {name: 'Thumbnail'})).toBeInTheDocument();
+  });
+
+  it("names the group from a caller's aria-label or aria-labelledby", () => {
+    const {rerender} = render(
+      <Thumbnail label="photo.png" aria-label="Cover image" />,
+    );
+    expect(
+      screen.getByRole('group', {name: 'Cover image'}),
+    ).toBeInTheDocument();
+    rerender(
+      <>
+        <span id="caption">Hero shot</span>
+        <Thumbnail label="photo.png" aria-labelledby="caption" />
+      </>,
+    );
+    expect(screen.getByRole('group', {name: 'Hero shot'})).toBeInTheDocument();
+  });
+
+  it('reflects the disabled state on the thumbnail target', () => {
+    const {rerender} = render(<Thumbnail label="photo.png" isDisabled />);
+    const group = screen.getByRole('group', {name: 'photo.png'});
+    expect(group).toHaveAttribute('data-disabled', 'disabled');
+    rerender(<Thumbnail label="photo.png" />);
+    expect(group).not.toHaveAttribute('data-disabled');
+  });
+
   it('keeps interactive children accessible while exposing the group name', () => {
     const onRemove = vi.fn();
     render(
@@ -86,6 +142,19 @@ describe('Thumbnail', () => {
     ).toBeInTheDocument();
     expect(
       screen.getByRole('button', {name: 'Remove file.png — Clickable'}),
+    ).toBeInTheDocument();
+  });
+
+  it('joins the label and alt through one catalog message', () => {
+    render(
+      <InternationalizationProvider
+        locale="ja"
+        overrides={{ja: {'@astryx.thumbnail.nameWithAlt': '{alt}（{label}）'}}}>
+        <Thumbnail src="/img.jpg" alt="表紙" label="file.png" />
+      </InternationalizationProvider>,
+    );
+    expect(
+      screen.getByRole('group', {name: '表紙（file.png）'}),
     ).toBeInTheDocument();
   });
 
@@ -124,11 +193,105 @@ describe('Thumbnail', () => {
     warnSpy.mockRestore();
   });
 
+  it('describes a label-only thumbnail with nothing, since the label is its whole name', () => {
+    render(<Thumbnail src="/img.jpg" label="file.png" />);
+    const group = screen.getByRole('group', {name: 'file.png'});
+    expect(group).not.toHaveAttribute('aria-describedby');
+  });
+
+  it('describes a thumbnail with a label and alt with its label', () => {
+    render(<Thumbnail src="/img.jpg" alt="Cover" label="file.png" />);
+    expect(
+      screen.getByRole('group', {name: 'file.png — Cover'}),
+    ).toHaveAccessibleDescription('file.png');
+  });
+
   it('label is shown via tooltip, not as inline text', () => {
     render(<Thumbnail label="photo.png" data-testid="thumb" />);
     // Label should exist in DOM (tooltip) but not as a direct child text node
     const thumb = screen.getByTestId('thumb');
     expect(thumb.textContent).not.toContain('photo.png');
+  });
+
+  describe('label tooltip', () => {
+    /** A finger's tap, in the order a browser dispatches it. */
+    const tap = (element: HTMLElement) => {
+      fireEvent.pointerEnter(element, {pointerType: 'touch'});
+      fireEvent.pointerDown(element, {pointerType: 'touch'});
+      fireEvent.pointerUp(element, {pointerType: 'touch'});
+      fireEvent.mouseEnter(element);
+      fireEvent.click(element);
+    };
+    /** The open label tooltips: the layer mounts when it opens. */
+    const openTooltips = () => screen.queryAllByRole('tooltip', {hidden: true});
+
+    it.each(['Open', 'Remove'])(
+      'shows the label on keyboard focus of %s, which keeps focus',
+      async action => {
+        const user = userEvent.setup();
+        render(
+          <Thumbnail label="file.png" onClick={() => {}} onRemove={() => {}} />,
+        );
+        const button = screen.getByRole('button', {
+          name: `${action} file.png`,
+        });
+        await user.tab();
+        if (action === 'Remove') {
+          await user.tab();
+        }
+        expect(button).toHaveFocus();
+        await waitFor(() => {
+          expect(openTooltips().map(tip => tip.textContent)).toEqual([
+            'file.png',
+          ]);
+        });
+        expect(button).toHaveFocus();
+      },
+    );
+
+    it('opens the thumbnail on a tap on Open, without the label', async () => {
+      const onClick = vi.fn();
+      render(<Thumbnail label="file.png" onClick={onClick} />);
+      tap(screen.getByRole('button', {name: 'Open file.png'}));
+      expect(onClick).toHaveBeenCalledOnce();
+      await new Promise(resolve => setTimeout(resolve, 300));
+      expect(openTooltips()).toEqual([]);
+    });
+
+    it('removes on a tap on Remove of an openable thumbnail, without the label', async () => {
+      const onRemove = vi.fn();
+      render(
+        <Thumbnail label="file.png" onClick={() => {}} onRemove={onRemove} />,
+      );
+      tap(screen.getByRole('button', {name: 'Remove file.png'}));
+      expect(onRemove).toHaveBeenCalledOnce();
+      await new Promise(resolve => setTimeout(resolve, 300));
+      expect(openTooltips()).toEqual([]);
+    });
+
+    it('shows the label on a tap on a loading Open, which cannot act', async () => {
+      const onClick = vi.fn();
+      render(
+        <Thumbnail label="file.png" src="/a.png" onClick={onClick} isLoading />,
+      );
+      tap(screen.getByRole('button', {name: 'Open file.png'}));
+      expect(onClick).not.toHaveBeenCalled();
+      await waitFor(() => {
+        expect(openTooltips().map(tip => tip.textContent)).toEqual([
+          'file.png',
+        ]);
+      });
+    });
+
+    it('shows the label on a tap on the image of a thumbnail without Open', async () => {
+      render(<Thumbnail label="file.png" src="/a.png" onRemove={() => {}} />);
+      tap(screen.getByRole('presentation', {hidden: true}));
+      await waitFor(() => {
+        expect(openTooltips().map(tip => tip.textContent)).toEqual([
+          'file.png',
+        ]);
+      });
+    });
   });
 
   it('calls onRemove when remove button is clicked', async () => {
@@ -147,6 +310,23 @@ describe('Thumbnail', () => {
     const btn = screen.getByRole('button', {name: 'Open Clickable'});
     await user.click(btn);
     expect(onClick).toHaveBeenCalledOnce();
+  });
+
+  it('calls only onRemove, never onClick, when Remove is clicked', async () => {
+    const user = userEvent.setup();
+    const onClick = vi.fn();
+    const onRemove = vi.fn();
+    render(
+      <Thumbnail
+        src="/img.jpg"
+        alt="Clickable"
+        onClick={onClick}
+        onRemove={onRemove}
+      />,
+    );
+    await user.click(screen.getByRole('button', {name: 'Remove Clickable'}));
+    expect(onRemove).toHaveBeenCalledOnce();
+    expect(onClick).not.toHaveBeenCalled();
   });
 
   it('keeps a disabled Remove mounted, focusable and announced as disabled, without calling onRemove', async () => {
@@ -276,6 +456,22 @@ describe('Thumbnail', () => {
     const ref = vi.fn();
     render(<Thumbnail ref={ref} data-testid="thumb" />);
     expect(ref).toHaveBeenCalled();
+  });
+
+  it('draws no ring of its own on Open, inside the image container ring', () => {
+    render(
+      <Thumbnail
+        src="/photo.jpg"
+        alt="Photo"
+        onClick={() => {}}
+        onRemove={() => {}}
+        showRemoveOn="always"
+      />,
+    );
+    const open = screen.getByRole('button', {name: 'Open Photo'});
+    const atRest = outlineStylesAtRest(open);
+    expect(atRest.length).toBeGreaterThan(0);
+    expect(atRest.every(value => value === 'none')).toBe(true);
   });
 
   describe('showRemoveOn', () => {

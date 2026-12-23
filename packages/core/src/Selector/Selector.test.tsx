@@ -9,10 +9,20 @@
  * SYNC: When Selector.tsx API changes, update these tests.
  */
 
-import {describe, it, expect, vi, beforeEach, afterEach} from 'vitest';
+import {
+  describe,
+  it,
+  expect,
+  vi,
+  beforeAll,
+  beforeEach,
+  afterEach,
+  onTestFinished,
+} from 'vitest';
 import {readFileSync} from 'node:fs';
 import {
   act,
+  cleanup,
   render,
   screen,
   fireEvent,
@@ -21,7 +31,7 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import * as stylex from '@stylexjs/stylex';
-import {useState} from 'react';
+import {StrictMode, Suspense, startTransition, use, useState} from 'react';
 import type {ReactNode} from 'react';
 import {Selector} from './Selector';
 import {SelectorOption} from './SelectorOption';
@@ -40,6 +50,18 @@ import {colorVars, spacingVars} from '../theme/tokens.stylex';
 import {selectorPresentationStyles} from './selectorPresentation.stylex';
 import {groupStyles} from '../InputGroup/groupStyles';
 import {COMPACT_TOUCH_PRESENTATION_QUERY} from '../hooks/useAdaptivePresentation';
+import {getTooltip} from '../__tests__/tooltipDescription';
+
+/** The popup the combobox names in `aria-controls`. */
+function popupOf(combobox: HTMLElement): HTMLElement {
+  const popup = document.getElementById(
+    combobox.getAttribute('aria-controls') ?? '',
+  );
+  if (popup == null) {
+    throw new Error('aria-controls names no element in the document');
+  }
+  return popup;
+}
 
 /**
  * Enters a search query as one change. Typing it key by key can land several
@@ -61,6 +83,17 @@ function generateThemeTestCSS(theme: Parameters<typeof generateThemeCSS>[0]) {
 }
 
 // Mock showPopover and hidePopover methods since they're not implemented in jsdom
+// The bottom-sheet presentation renders BottomSheet through React.lazy. Its
+// first import transforms the BottomSheet module tree, which on a loaded
+// runner takes longer than a query's 1 s wait, so the first sheet test timed
+// out before the dialog existed. Load the module once up front: lazy() then
+// resolves from the module cache and every sheet test waits only on the open.
+beforeAll(async () => {
+  await import('../BottomSheet/BottomSheet');
+  await import('./SelectorBottomSheet');
+  await import('./SelectorBottomSheetFrame');
+});
+
 beforeEach(() => {
   // The live regions are a document-level singleton; start each test clean.
   __resetLiveRegionsForTest();
@@ -119,6 +152,10 @@ afterEach(() => {
 const h = {hidden: true} as const;
 
 const OPTIONS = ['Apple', 'Banana', 'Cherry'];
+
+// A searchable trigger's name is the label followed by the value text, so the
+// "Fruit" field's trigger is found by the start of its name.
+const SEARCH_TRIGGER_NAME = /^Fruit\b/;
 
 // Mirrors useTypeahead's default resetMs — how long the typed buffer survives.
 const TYPEAHEAD_RESET_MS = 750;
@@ -276,6 +313,15 @@ function expectSilentBusySpinner() {
   expect(screen.queryByRole('status', {name: 'Loading'})).toBeNull();
 }
 
+// The bottom sheet is loaded on demand (SelectorBottomSheet's lazy import).
+// Loading its module is not part of an open, so the file waits for it once
+// here, and each test's open waits only for the open.
+beforeAll(async () => {
+  await import('../BottomSheet/BottomSheet');
+  await import('./SelectorBottomSheet');
+  await import('./SelectorBottomSheetFrame');
+});
+
 describe('Selector', () => {
   it('uses a bottom sheet and closes after a selection when requested', async () => {
     const user = userEvent.setup();
@@ -300,6 +346,30 @@ describe('Selector', () => {
     await user.click(screen.getByRole('option', {name: /Banana/}));
     expect(onChange).toHaveBeenCalledWith('Banana');
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('with no options, focuses a group named by the label in the sheet', async () => {
+    const user = userEvent.setup();
+    render(
+      <Selector
+        label="Fruit"
+        options={[]}
+        onChange={() => {}}
+        presentation="bottom-sheet"
+      />,
+    );
+    const trigger = screen.getByRole('combobox');
+    await user.click(trigger);
+    await screen.findByRole('dialog', {name: 'Fruit'});
+    // The field is a group named "Fruit" too; the popup is the one the trigger
+    // controls.
+    const group = popupOf(trigger);
+    expect(group).toHaveAttribute('role', 'group');
+    expect(group).toHaveAccessibleName('Fruit');
+    await waitFor(() => {
+      expect(group).toHaveFocus();
+    });
+    expect(group).toHaveTextContent('No options');
   });
 
   it('restores touch focus without painting a trigger focus ring', async () => {
@@ -367,7 +437,7 @@ describe('Selector', () => {
 
   it('uses content-hugging height without extra bottom content padding', () => {
     const source = readFileSync(
-      'packages/core/src/Selector/SelectorBottomSheet.tsx',
+      'packages/core/src/Selector/SelectorBottomSheetFrame.tsx',
       'utf8',
     );
 
@@ -518,6 +588,46 @@ describe('Selector', () => {
     expect(screen.getByTestId('option-badge')).toHaveTextContent('Owner');
   });
 
+  it('keeps the option id when a SelectorOption row takes a caller id', async () => {
+    const user = userEvent.setup();
+    render(
+      <Selector
+        label="Role"
+        options={[
+          {value: 'admin', label: 'Admin'},
+          {value: 'viewer', label: 'Viewer'},
+        ]}
+        value={undefined}
+        onChange={() => {}}
+        renderOption={option => (
+          <SelectorOption
+            id={`caller-${option.value}`}
+            label={option.label}
+            {...({tabIndex: 0} as unknown as Record<string, never>)}
+          />
+        )}
+      />,
+    );
+
+    const trigger = screen.getByRole('combobox');
+    await user.click(trigger);
+    await user.keyboard('{ArrowDown}');
+    const options = screen.getAllByRole('option', h);
+    const active = trigger.getAttribute('aria-activedescendant');
+    // The active-descendant reference names the option element, whose id is
+    // the Selector's own; the caller's id sits on the content row inside it.
+    expect(active).not.toBeNull();
+    expect(options.map(option => option.id)).toContain(active);
+    expect(active?.startsWith('caller-')).toBe(false);
+    const row = document.getElementById('caller-admin');
+    expect(row).not.toBeNull();
+    expect(options[0]).toContainElement(row);
+    // A caller tabIndex adds no tab stop inside the listbox.
+    expect(
+      screen.getByRole('listbox', h).querySelectorAll('[tabindex="0"]'),
+    ).toHaveLength(0);
+  });
+
   it('exposes the popup as a listbox, not a modal dialog', () => {
     render(
       <Selector
@@ -552,14 +662,13 @@ describe('Selector', () => {
     const popover = screen
       .getByRole('listbox', {hidden: true})
       .closest('[popover]');
-    expect(popover?.getAttribute('style')).toContain(
-      'position-area: self-block-start span-self-inline-end',
-    );
+    expect(popover?.className).toContain('useLayer__styles.sideAbove');
+    expect(popover?.className).toContain('useLayer__styles.alignInlineStart');
   });
 
   it('emits the direction-independent logical mapping under an RTL ancestor (#3389)', async () => {
-    // The self-* position-area keywords resolve against the popover's own
-    // inherited direction in the browser, so RTL emits the same string as
+    // The logical anchor insets resolve against the popover's own
+    // inherited direction in the browser, so RTL emits the same styles as
     // LTR and the mirroring is pure CSS — jsdom can only assert the string.
     const user = userEvent.setup();
     render(
@@ -578,12 +687,11 @@ describe('Selector', () => {
     const popover = screen
       .getByRole('listbox', {hidden: true})
       .closest('[popover]');
-    expect(popover?.getAttribute('style')).toContain(
-      'position-area: self-block-end span-self-inline-end',
-    );
+    expect(popover?.className).toContain('useLayer__styles.sideBelow');
+    expect(popover?.className).toContain('useLayer__styles.alignInlineStart');
   });
 
-  it('clamps the default selected-item overlay to the viewport', async () => {
+  it('places the default selected-item overlay by CSS, clamped to the gutter and the room above a keyboard, with no position fallback', async () => {
     const restoreRects = mockSelectorRects();
     const user = userEvent.setup();
     try {
@@ -599,12 +707,22 @@ describe('Selector', () => {
       await user.click(screen.getByRole('combobox'));
       const popover = screen
         .getByRole('listbox', {hidden: true})
-        .closest('[popover]');
+        .closest('[popover]') as HTMLElement;
+      // The layer owns the placement: the selected row's point on the
+      // anchor's centre, between the block-start gutter and the room above
+      // the block-end gutter or a software keyboard. Scrolling reads nothing.
       await waitFor(() => {
-        expect(popover?.getAttribute('style')).toContain(
-          'margin-block-start: -110px',
+        expect(popover.style.getPropertyValue('--_layer-align-offset')).toBe(
+          '46px',
         );
       });
+      const style = popover.getAttribute('style') ?? '';
+      expect(style).toContain(
+        'calc(anchor(center) - var(--_layer-align-offset))',
+      );
+      expect(style).toContain('var(--_layer-keyboard-inset-block-end, 0px)');
+      expect(style).toContain('position-try-fallbacks: none');
+      expect(style).not.toContain('--_selector-overlay-margin');
     } finally {
       restoreRects();
     }
@@ -643,10 +761,13 @@ describe('Selector', () => {
         .getByRole('listbox', {hidden: true})
         .closest('[popover]');
       await waitFor(() => {
-        // 68px geometric alignment plus the 1px optical correction.
-        expect(popover?.getAttribute('style')).toContain(
-          'margin-block-start: -69px',
-        );
+        // The row's untransformed centre, 36 + 32 / 2, plus the 1 px optical
+        // correction; the scaled rects play no part.
+        expect(
+          (popover as HTMLElement | null)?.style.getPropertyValue(
+            '--_layer-align-offset',
+          ),
+        ).toBe('53px');
       });
     } finally {
       restoreRects();
@@ -768,7 +889,7 @@ describe('Selector', () => {
       );
 
       // In hasSearch mode the trigger is a plain button, not a combobox.
-      await user.click(screen.getByRole('button', {name: 'Fruit'}));
+      await user.click(screen.getByRole('button', {name: SEARCH_TRIGGER_NAME}));
       const popover = screen
         .getByRole('listbox', {hidden: true})
         .closest('[popover]') as HTMLElement;
@@ -777,6 +898,29 @@ describe('Selector', () => {
           spacingVars['--spacing-1'],
         );
       });
+    });
+
+    it('opens the selected-item overlay without a flush inside its commit', async () => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+      try {
+        const user = userEvent.setup();
+        render(
+          <Selector
+            label="Fruit"
+            options={OPTIONS}
+            value="Banana"
+            onChange={() => {}}
+          />,
+        );
+
+        await user.click(screen.getByRole('combobox'));
+        await screen.findByRole('listbox', {hidden: true});
+        // The list's resize report at registration runs inside the open's
+        // commit, where React cannot flush and warns.
+        expect(error.mock.calls.flat().join(' ')).not.toContain('flushSync');
+      } finally {
+        error.mockRestore();
+      }
     });
 
     it('stays flush in the default selected-item overlay', async () => {
@@ -797,8 +941,8 @@ describe('Selector', () => {
           .getByRole('listbox', {hidden: true})
           .closest('[popover]') as HTMLElement;
         await waitFor(() => {
-          expect(popover.getAttribute('style')).toContain(
-            'margin-block-start: -110px',
+          expect(popover.style.getPropertyValue('--_layer-align-offset')).toBe(
+            '46px',
           );
         });
         expect(popover.style.getPropertyValue('--x-marginBlockStart')).toBe('');
@@ -938,7 +1082,7 @@ describe('Selector', () => {
       }
       const user = userEvent.setup();
       render(<Controlled />);
-      await user.click(screen.getByRole('button', {name: 'Fruit'}));
+      await user.click(screen.getByRole('button', {name: SEARCH_TRIGGER_NAME}));
       const search = screen.getByRole('combobox', {
         name: 'Search options',
         hidden: true,
@@ -1038,6 +1182,42 @@ describe('Selector', () => {
   });
 
   describe('hasSearch', () => {
+    it('focuses the search input on open after React discards a render without search', async () => {
+      // A transition that suspends for good: React renders it, then keeps the
+      // committed tree and never commits that render.
+      const forever = new Promise<never>(() => {});
+      function Forever(): null {
+        use(forever);
+        return null;
+      }
+      const field = (hasSearch: boolean, isPending = false) => (
+        <Suspense fallback={null}>
+          <Selector
+            label="Fruit"
+            options={OPTIONS}
+            value="Apple"
+            onChange={() => {}}
+            hasSearch={hasSearch}
+          />
+          {isPending ? <Forever /> : null}
+        </Suspense>
+      );
+      const user = userEvent.setup();
+      const {rerender} = render(field(true));
+      await act(async () => {
+        startTransition(() => {
+          rerender(field(false, true));
+        });
+      });
+
+      await user.click(screen.getByRole('button', {name: SEARCH_TRIGGER_NAME}));
+
+      // The committed selector has search, so its show focuses the input.
+      await waitFor(() =>
+        expect(screen.getByRole('combobox', h)).toHaveFocus(),
+      );
+    });
+
     it('renders search input when hasSearch is true', async () => {
       const user = userEvent.setup();
       render(
@@ -1049,8 +1229,32 @@ describe('Selector', () => {
           hasSearch
         />,
       );
-      await user.click(screen.getByRole('button', {name: 'Fruit'}));
+      await user.click(screen.getByRole('button', {name: SEARCH_TRIGGER_NAME}));
       expect(screen.getByRole('combobox', h)).toBeInTheDocument();
+    });
+
+    it('asks a touch keyboard for its Search key and no autocorrection in the search row, and Enter still selects the highlighted option', async () => {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      render(
+        <Selector
+          label="Fruit"
+          options={OPTIONS}
+          value="Apple"
+          onChange={onChange}
+          hasSearch
+        />,
+      );
+      await user.click(screen.getByRole('button', {name: SEARCH_TRIGGER_NAME}));
+      const search = screen.getByRole('combobox', h);
+      expect(search).toHaveAttribute('enterkeyhint', 'search');
+      expect(search).toHaveAttribute('autocorrect', 'off');
+
+      await user.type(search, 'ban');
+      await user.keyboard('{ArrowDown}');
+      expect(search).toHaveAttribute('aria-activedescendant');
+      fireEvent.keyDown(search, {key: 'Enter'});
+      expect(onChange).toHaveBeenCalledWith('Banana');
     });
 
     // The search input's expanded state, popup relationship, and active option
@@ -1067,7 +1271,9 @@ describe('Selector', () => {
           hasSearch
         />,
       );
-      const triggerBtn = screen.getByRole('button', {name: 'Fruit'});
+      const triggerBtn = screen.getByRole('button', {
+        name: SEARCH_TRIGGER_NAME,
+      });
       // In hasSearch mode the trigger is a plain button, not a combobox.
       expect(triggerBtn).not.toHaveAttribute('role', 'combobox');
       await user.click(triggerBtn);
@@ -1086,7 +1292,7 @@ describe('Selector', () => {
           hasSearch
         />,
       );
-      await user.click(screen.getByRole('button', {name: 'Fruit'}));
+      await user.click(screen.getByRole('button', {name: SEARCH_TRIGGER_NAME}));
       const search = screen.getByRole('combobox', h);
       // Filter to Apple and Banana so "last" means last *visible* option.
       await user.type(search, 'a');
@@ -1112,7 +1318,7 @@ describe('Selector', () => {
           hasSearch
         />,
       );
-      await user.click(screen.getByRole('button', {name: 'Fruit'}));
+      await user.click(screen.getByRole('button', {name: SEARCH_TRIGGER_NAME}));
       const search = screen.getByRole<HTMLInputElement>('combobox', h);
       await user.type(search, 'an');
       expect(search.selectionStart).toBe(2);
@@ -1154,7 +1360,7 @@ describe('Selector', () => {
           hasSearch
         />,
       );
-      await user.click(screen.getByRole('button', {name: 'Fruit'}));
+      await user.click(screen.getByRole('button', {name: SEARCH_TRIGGER_NAME}));
       await user.type(screen.getByRole('combobox', h), 'ban');
       const options = screen.getAllByRole('option', h);
       expect(options).toHaveLength(1);
@@ -1172,17 +1378,17 @@ describe('Selector', () => {
           hasSearch
         />,
       );
-      await user.click(screen.getByRole('button', {name: 'Fruit'}));
+      await user.click(screen.getByRole('button', {name: SEARCH_TRIGGER_NAME}));
       await user.type(screen.getByRole('combobox', h), 'xyz');
       expect(screen.queryAllByRole('option', h)).toHaveLength(0);
-      // Scope to the listbox: the polite live region also announces "No results
+      // Scope to the popup: the polite live region also announces "No results
       // found", so an unscoped query matches both the visible empty state and
       // the a11y announcement.
-      const listbox = screen.getByRole('listbox', h);
-      expect(within(listbox).getByText('No results found')).toBeInTheDocument();
+      const popup = popupOf(screen.getByRole('combobox', h));
+      expect(within(popup).getByText('No results found')).toBeInTheDocument();
     });
 
-    it('empty-state message is not exposed as a listbox child', async () => {
+    it('with no matching options, the popup is a named group, not a listbox, and the input still controls it', async () => {
       const user = userEvent.setup();
       render(
         <Selector
@@ -1193,15 +1399,21 @@ describe('Selector', () => {
           hasSearch
         />,
       );
-      await user.click(screen.getByRole('button', {name: 'Fruit'}));
+      await user.click(screen.getByRole('button', {name: SEARCH_TRIGGER_NAME}));
       await user.type(screen.getByRole('combobox', h), 'xyz');
 
-      // role="listbox" only permits option/group children — the visual
-      // empty-state message must be presentational (it is announced through
-      // the result-count live region instead).
-      const listbox = screen.getByRole('listbox', h);
-      const empty = within(listbox).getByText('No results found');
-      expect(empty).toHaveAttribute('role', 'presentation');
+      // An empty listbox is invalid (AST-020 1.3.1, 4.1.2): with no options the
+      // popup is a group named by the label, and the message is its content.
+      const combobox = screen.getByRole('combobox', h);
+      expect(screen.queryByRole('listbox', h)).toBeNull();
+      expect(combobox).toHaveAttribute('aria-expanded', 'true');
+      const popup = popupOf(combobox);
+      expect(popup).toBe(screen.getByRole('group', {name: 'Fruit', ...h}));
+      expect(within(popup).getByText('No results found')).toBeInTheDocument();
+
+      // Matching options bring the listbox back.
+      await user.clear(combobox);
+      expect(screen.getByRole('listbox', h)).toBe(popupOf(combobox));
     });
 
     it('renders emptySearchText in place of the default message', async () => {
@@ -1216,15 +1428,15 @@ describe('Selector', () => {
           emptySearchText="Nothing like that here"
         />,
       );
-      await user.click(screen.getByRole('button', {name: 'Fruit'}));
+      await user.click(screen.getByRole('button', {name: SEARCH_TRIGGER_NAME}));
       await user.type(screen.getByRole('combobox', h), 'xyz');
 
-      const listbox = screen.getByRole('listbox', h);
+      const popup = popupOf(screen.getByRole('combobox', h));
       expect(
-        within(listbox).getByText('Nothing like that here'),
+        within(popup).getByText('Nothing like that here'),
       ).toBeInTheDocument();
       expect(
-        within(listbox).queryByText('No results found'),
+        within(popup).queryByText('No results found'),
       ).not.toBeInTheDocument();
     });
 
@@ -1239,12 +1451,12 @@ describe('Selector', () => {
           emptySearchText="Nothing like that here"
         />,
       );
-      await user.click(screen.getByRole('button', {name: 'Fruit'}));
+      await user.click(screen.getByRole('button', {name: SEARCH_TRIGGER_NAME}));
 
-      const listbox = screen.getByRole('listbox', h);
-      expect(within(listbox).getByText('No options')).toBeInTheDocument();
+      const popup = popupOf(screen.getByRole('combobox', h));
+      expect(within(popup).getByText('No options')).toBeInTheDocument();
       expect(
-        within(listbox).queryByText('Nothing like that here'),
+        within(popup).queryByText('Nothing like that here'),
       ).not.toBeInTheDocument();
     });
 
@@ -1260,11 +1472,11 @@ describe('Selector', () => {
           emptySearchText="Nothing like that here"
         />,
       );
-      await user.click(screen.getByRole('button', {name: 'Fruit'}));
+      await user.click(screen.getByRole('button', {name: SEARCH_TRIGGER_NAME}));
       await enterQuery(user, screen.getByRole('combobox', h), 'xyz');
 
-      // The panel message is role="presentation", so the live region is the
-      // only thing a screen reader gets — it has to say the same words.
+      // The live region announces the panel message, so it has to say the
+      // same words.
       await waitFor(() =>
         expect(politeRegion()?.textContent).toBe('Nothing like that here'),
       );
@@ -1291,7 +1503,7 @@ describe('Selector', () => {
           }
         />,
       );
-      await user.click(screen.getByRole('button', {name: 'Fruit'}));
+      await user.click(screen.getByRole('button', {name: SEARCH_TRIGGER_NAME}));
       await enterQuery(user, screen.getByRole('combobox', h), 'xyz');
 
       await waitFor(() =>
@@ -1342,7 +1554,7 @@ describe('Selector', () => {
           emptySearchText={<Message />}
         />,
       );
-      await user.click(screen.getByRole('button', {name: 'Fruit'}));
+      await user.click(screen.getByRole('button', {name: SEARCH_TRIGGER_NAME}));
       await enterQuery(user, screen.getByRole('combobox', h), 'xyz');
 
       await waitFor(() =>
@@ -1446,7 +1658,7 @@ describe('Selector', () => {
           emptySearchText="Nothing like that here"
         />,
       );
-      await user.click(screen.getByRole('button', {name: 'Fruit'}));
+      await user.click(screen.getByRole('button', {name: SEARCH_TRIGGER_NAME}));
       await user.type(screen.getByRole('combobox', h), 'xyz');
 
       // useAnnounce writes on the next animation frame, so an immediate read
@@ -1483,7 +1695,7 @@ describe('Selector', () => {
       // Typing on the closed trigger opens the popup and seeds the query. That
       // path bypasses the search input's own change handler, so it has to
       // announce for itself.
-      const trigger = screen.getByRole('button', {name: 'Fruit'});
+      const trigger = screen.getByRole('button', {name: SEARCH_TRIGGER_NAME});
       trigger.focus();
       fireEvent.keyDown(trigger, {key: 'z'});
 
@@ -1545,7 +1757,7 @@ describe('Selector', () => {
       // Without hasSearch the trigger itself is the combobox.
       await user.click(screen.getByRole('combobox', {name: 'Fruit'}));
 
-      const listbox = screen.getByRole('listbox', h);
+      const listbox = popupOf(screen.getByRole('combobox', {name: 'Fruit'}));
       expect(
         within(listbox).getByText('Add a fruit first'),
       ).toBeInTheDocument();
@@ -1563,7 +1775,7 @@ describe('Selector', () => {
           hasSearch
         />,
       );
-      await user.click(screen.getByRole('button', {name: 'Fruit'}));
+      await user.click(screen.getByRole('button', {name: SEARCH_TRIGGER_NAME}));
       await user.type(screen.getByRole('combobox', h), 'ban');
       await user.click(screen.getByRole('option', {name: /Banana/, ...h}));
       expect(onChange).toHaveBeenCalledWith('Banana');
@@ -1586,7 +1798,7 @@ describe('Selector', () => {
 
       // In hasSearch mode the trigger is a plain button (the popup's search
       // input is the combobox); it still owns aria-expanded.
-      const trigger = screen.getByRole('button', {name: 'Fruit'});
+      const trigger = screen.getByRole('button', {name: SEARCH_TRIGGER_NAME});
       await user.click(trigger);
       expect(trigger).toHaveAttribute('aria-expanded', 'true');
 
@@ -1606,7 +1818,7 @@ describe('Selector', () => {
           searchPlaceholder="Find a fruit..."
         />,
       );
-      await user.click(screen.getByRole('button', {name: 'Fruit'}));
+      await user.click(screen.getByRole('button', {name: SEARCH_TRIGGER_NAME}));
       expect(
         screen.getByPlaceholderText('Find a fruit...'),
       ).toBeInTheDocument();
@@ -1623,7 +1835,7 @@ describe('Selector', () => {
           hasSearch
         />,
       );
-      await user.click(screen.getByRole('button', {name: 'Fruit'}));
+      await user.click(screen.getByRole('button', {name: SEARCH_TRIGGER_NAME}));
       const search = screen.getByRole('combobox', h);
       // Filter to Banana and highlight it so an unguarded Enter would commit a
       // selection.
@@ -1666,7 +1878,9 @@ describe('Selector', () => {
             />
           </InternationalizationProvider>,
         );
-        await user.click(screen.getByRole('button', {name: 'Fruit'}));
+        await user.click(
+          screen.getByRole('button', {name: SEARCH_TRIGGER_NAME}),
+        );
         // "a" matches Apple and Banana.
         await user.type(screen.getByRole('combobox', h), 'a');
         await waitFor(() => {
@@ -1695,7 +1909,9 @@ describe('Selector', () => {
             />
           </InternationalizationProvider>,
         );
-        await user.click(screen.getByRole('button', {name: 'Fruit'}));
+        await user.click(
+          screen.getByRole('button', {name: SEARCH_TRIGGER_NAME}),
+        );
         // "ban" matches only Banana. Exact, so "1 résultats" would fail.
         await enterQuery(user, screen.getByRole('combobox', h), 'ban');
         await waitFor(() => {
@@ -1720,7 +1936,9 @@ describe('Selector', () => {
             />
           </InternationalizationProvider>,
         );
-        await user.click(screen.getByRole('button', {name: 'Fruit'}));
+        await user.click(
+          screen.getByRole('button', {name: SEARCH_TRIGGER_NAME}),
+        );
         await enterQuery(user, screen.getByRole('combobox', h), 'xyz');
         await waitFor(() => {
           expect(politeRegion()?.textContent).toBe('Aucun résultat');
@@ -1741,7 +1959,9 @@ describe('Selector', () => {
         // Popover closed: nothing announced.
         expect(politeRegion()?.textContent ?? '').toBe('');
         // Open with an empty query: still nothing announced.
-        await user.click(screen.getByRole('button', {name: 'Fruit'}));
+        await user.click(
+          screen.getByRole('button', {name: SEARCH_TRIGGER_NAME}),
+        );
         expect(politeRegion()?.textContent ?? '').toBe('');
       });
     });
@@ -1776,7 +1996,9 @@ describe('Selector', () => {
             hasSearch
           />,
         );
-        await user.click(screen.getByRole('button', {name: 'Fruit'}));
+        await user.click(
+          screen.getByRole('button', {name: SEARCH_TRIGGER_NAME}),
+        );
         // "orange" only matches within the Citrus group.
         await user.type(screen.getByRole('combobox', h), 'orange');
 
@@ -1798,7 +2020,9 @@ describe('Selector', () => {
             hasSearch
           />,
         );
-        await user.click(screen.getByRole('button', {name: 'Fruit'}));
+        await user.click(
+          screen.getByRole('button', {name: SEARCH_TRIGGER_NAME}),
+        );
         // "berry" only matches items inside the Berries group.
         await user.type(screen.getByRole('combobox', h), 'berry');
 
@@ -1821,7 +2045,9 @@ describe('Selector', () => {
             hasSearch
           />,
         );
-        await user.click(screen.getByRole('button', {name: 'Fruit'}));
+        await user.click(
+          screen.getByRole('button', {name: SEARCH_TRIGGER_NAME}),
+        );
         const search = screen.getByRole('combobox', h);
         // "berry" leaves Strawberry, Blueberry (in that document order).
         await user.type(search, 'berry');
@@ -1846,13 +2072,15 @@ describe('Selector', () => {
             hasSearch
           />,
         );
-        await user.click(screen.getByRole('button', {name: 'Fruit'}));
+        await user.click(
+          screen.getByRole('button', {name: SEARCH_TRIGGER_NAME}),
+        );
         await user.type(screen.getByRole('combobox', h), 'zzz');
         expect(screen.queryAllByRole('option', h)).toHaveLength(0);
         expect(
           screen.queryByRole('group', {name: 'Citrus', ...h}),
         ).not.toBeInTheDocument();
-        const listbox = screen.getByRole('listbox', h);
+        const listbox = popupOf(screen.getByRole('combobox', h));
         expect(
           within(listbox).getByText('No results found'),
         ).toBeInTheDocument();
@@ -2004,6 +2232,8 @@ describe('Selector', () => {
         scrollIntoView.mockClear();
 
         const options = screen.getAllByRole('option', {hidden: true});
+        // The mouse moves onto the row: a hover after keyboard use.
+        fireEvent.pointerMove(options[3], {screenX: 40, screenY: 80});
         fireEvent.mouseEnter(options[3]);
 
         const trigger = screen.getByRole('combobox');
@@ -2036,6 +2266,65 @@ describe('Selector', () => {
         'aria-expanded',
         'false',
       );
+    });
+
+    it('reaches accented and stroked options with a plain letter (INV17)', async () => {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      render(
+        <Selector
+          label="Name"
+          options={['Anh', 'Dung', 'Đào', 'Ánh']}
+          value="Dung"
+          onChange={onChange}
+        />,
+      );
+
+      await user.tab();
+      await user.keyboard('d');
+
+      expect(onChange).toHaveBeenLastCalledWith('Đào');
+    });
+
+    it('selects an option from a letter typed with AltGr (INV17)', async () => {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      render(
+        <Selector
+          label="City"
+          options={['Kraków', 'Lublin', 'Łódź']}
+          value="Kraków"
+          onChange={onChange}
+        />,
+      );
+
+      await user.tab();
+      fireEvent.keyDown(document.activeElement as Element, {
+        key: 'ł',
+        ctrlKey: true,
+        altKey: true,
+        modifierAltGraph: true,
+      });
+
+      expect(onChange).toHaveBeenLastCalledWith('Łódź');
+    });
+
+    it('puts the exact option first for a typed mark (INV17)', async () => {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      render(
+        <Selector
+          label="Name"
+          options={['Anh', 'Dung', 'Đào']}
+          value="Anh"
+          onChange={onChange}
+        />,
+      );
+
+      await user.tab();
+      await user.keyboard('đ');
+
+      expect(onChange).toHaveBeenLastCalledWith('Đào');
     });
 
     it('cycles through options sharing a first letter on repeated presses', async () => {
@@ -2145,6 +2434,27 @@ describe('Selector', () => {
       const search = screen.getByPlaceholderText('Search…');
       expect(search).toHaveValue('c');
       await waitFor(() => expect(search).toHaveFocus());
+    });
+
+    it('seeds a letter typed with AltGr on a closed hasSearch trigger (INV17)', async () => {
+      const user = userEvent.setup();
+      render(
+        <Selector
+          label="City"
+          options={['Kraków', 'Lublin', 'Łódź']}
+          hasSearch
+        />,
+      );
+
+      await user.tab();
+      fireEvent.keyDown(document.activeElement as Element, {
+        key: 'ł',
+        ctrlKey: true,
+        altKey: true,
+        modifierAltGraph: true,
+      });
+
+      expect(await screen.findByPlaceholderText('Search…')).toHaveValue('ł');
     });
 
     it('accumulates a multi-character prefix and resets it after the timeout', async () => {
@@ -2662,7 +2972,7 @@ describe('Selector', () => {
       const trigger = screen.getByRole('combobox', {
         name: 'Destination Channel',
       });
-      const tooltip = screen.getByRole('tooltip', h);
+      const tooltip = getTooltip();
 
       expect(trigger).not.toBeDisabled();
       expect(trigger).toHaveAttribute('aria-disabled', 'true');
@@ -2687,21 +2997,37 @@ describe('Selector', () => {
       const container = screen
         .getByTestId('fruit-selector')
         .closest('.astryx-selector') as HTMLElement;
-      const tooltip = screen.getByRole('tooltip', h);
+      const tooltip = getTooltip();
       expect(tooltip).toHaveTextContent('You need the Editor role');
 
       fireEvent.mouseEnter(container);
+      fireEvent.pointerMove(container);
       await waitFor(() => {
-        expect(tooltip).toHaveAttribute('popover-open');
+        expect(screen.getByRole('tooltip', h)).toHaveAttribute('popover-open');
       });
 
       fireEvent.mouseLeave(container);
       await waitFor(() => {
-        expect(tooltip).not.toHaveAttribute('popover-open');
+        expect(screen.getByRole('tooltip', h)).not.toHaveAttribute(
+          'popover-open',
+        );
       });
     });
 
     it('shows the reason tooltip on keyboard focus', async () => {
+      // jsdom guesses `:focus-visible` from the key and focus events that it
+      // saw earlier in this file, so an earlier case can make this Tab focus
+      // look like a pointer focus. A browser shows focus that Tab moves as
+      // focus-visible, so this case states that rule.
+      const matches = HTMLElement.prototype.matches;
+      const focusVisible = vi
+        .spyOn(HTMLElement.prototype, 'matches')
+        .mockImplementation(function (this: HTMLElement, selector: string) {
+          return selector === ':focus-visible'
+            ? this === this.ownerDocument.activeElement
+            : matches.call(this, selector);
+        });
+      onTestFinished(() => focusVisible.mockRestore());
       const user = userEvent.setup();
       render(
         <Selector
@@ -2712,11 +3038,10 @@ describe('Selector', () => {
         />,
       );
 
-      const tooltip = screen.getByRole('tooltip', h);
       await user.tab();
       expect(screen.getByRole('combobox')).toHaveFocus();
       await waitFor(() => {
-        expect(tooltip).toHaveAttribute('popover-open');
+        expect(screen.getByRole('tooltip', h)).toHaveAttribute('popover-open');
       });
     });
 
@@ -2761,7 +3086,7 @@ describe('Selector', () => {
         />,
       );
       const trigger = screen.getByRole('combobox');
-      const tooltip = screen.getByRole('tooltip', h);
+      const tooltip = getTooltip();
       expect(trigger.getAttribute('aria-describedby')).toContain(tooltip.id);
     });
 
@@ -2796,6 +3121,50 @@ describe('Selector', () => {
       expect(trigger).toHaveAttribute('tabIndex', '0');
     });
   });
+  describe('isDefaultOpen', () => {
+    it('opens on mount when enabled', () => {
+      render(<Selector label="Fruit" options={OPTIONS} isDefaultOpen />);
+
+      expect(screen.getByRole('combobox')).toHaveAttribute(
+        'aria-expanded',
+        'true',
+      );
+    });
+
+    it('stays closed on mount when disabled and read-only', () => {
+      render(
+        <Selector
+          label="Fruit"
+          options={OPTIONS}
+          isDefaultOpen
+          isDisabled
+          isReadOnly
+        />,
+      );
+
+      expect(screen.getByRole('combobox')).toHaveAttribute(
+        'aria-expanded',
+        'false',
+      );
+    });
+
+    it('does not retry a group-disabled default opening when enabled later', () => {
+      const field = (isDisabled: boolean) => (
+        <InputGroup label="Fruit" isDisabled={isDisabled}>
+          <Selector label="Fruit" options={OPTIONS} isDefaultOpen />
+        </InputGroup>
+      );
+      const {rerender} = render(field(true));
+      const trigger = screen.getByRole('combobox');
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+      rerender(field(false));
+
+      expect(trigger).not.toHaveAttribute('aria-disabled');
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    });
+  });
+
   describe('isReadOnly', () => {
     const readOnlyCases = [
       {presentation: 'popover', hasSearch: false},
@@ -2975,7 +3344,7 @@ describe('Selector', () => {
         const {rerender} = render(selector(false));
         const editableTrigger = screen.getByRole(
           hasSearch ? 'button' : 'combobox',
-          {name: 'Fruit'},
+          {name: hasSearch ? SEARCH_TRIGGER_NAME : 'Fruit'},
         );
         await user.click(editableTrigger);
         if (hasSearch) {
@@ -3010,7 +3379,7 @@ describe('Selector', () => {
         const {rerender} = render(selector(false));
         const editableTrigger = screen.getByRole(
           hasSearch ? 'button' : 'combobox',
-          {name: 'Fruit'},
+          {name: hasSearch ? SEARCH_TRIGGER_NAME : 'Fruit'},
         );
         await user.click(editableTrigger);
         const dialog = await screen.findByRole('dialog', {name: 'Fruit'});
@@ -3026,12 +3395,78 @@ describe('Selector', () => {
 
         rerender(selector(true));
 
-        await waitFor(() => expect(dialog).toHaveAttribute('inert'));
+        // The sheet starts its exit; focus stays inside it until the exit
+        // ends, so it is not inert yet.
+        await waitFor(() => expect(dialog).not.toHaveAttribute('aria-modal'));
         fireEvent.transitionEnd(panel!, {propertyName: 'transform'});
         const readOnlyTrigger = screen.getByRole('combobox', {name: 'Fruit'});
         await waitFor(() => expect(readOnlyTrigger).toHaveFocus());
         expect(screen.queryByRole('dialog', h)).not.toBeInTheDocument();
         expect(screen.queryByRole('listbox', h)).not.toBeInTheDocument();
+      },
+    );
+
+    // The close follows the caller's prop, not a press, so the layer's open
+    // state must end with it: a later editable render does not reopen the list.
+    const readOnlyCloseCases = [
+      {presentation: 'popover', isStrict: false},
+      {presentation: 'popover', isStrict: true},
+      {presentation: 'bottom-sheet', isStrict: false},
+      {presentation: 'bottom-sheet', isStrict: true},
+    ] as const;
+
+    it.each(readOnlyCloseCases)(
+      'turning read-only on closes and resets the open $presentation, and turning it off keeps it closed (strict=$isStrict)',
+      async ({presentation, isStrict}) => {
+        const user = userEvent.setup();
+        const selector = (isReadOnly: boolean) => {
+          const field = (
+            <Selector
+              label="Fruit"
+              options={OPTIONS}
+              value="Apple"
+              hasSearch
+              presentation={presentation}
+              isReadOnly={isReadOnly}
+            />
+          );
+          return isStrict ? <StrictMode>{field}</StrictMode> : field;
+        };
+        const {rerender} = render(selector(false));
+        await user.click(
+          screen.getByRole('button', {name: SEARCH_TRIGGER_NAME}),
+        );
+        const search = await screen.findByRole('combobox', h);
+        await waitFor(() => expect(search).toHaveFocus());
+        await user.keyboard('ap');
+        await waitFor(() => expect(search).toHaveValue('ap'));
+
+        rerender(selector(true));
+        if (presentation === 'bottom-sheet') {
+          const dialog = screen.getByRole('dialog', {...h, name: 'Fruit'});
+          await waitFor(() => expect(dialog).not.toHaveAttribute('aria-modal'));
+          const panel = dialog.querySelector<HTMLElement>(
+            '.astryx-bottom-sheet',
+          );
+          fireEvent.transitionEnd(panel!, {propertyName: 'transform'});
+        }
+        const readOnlyTrigger = screen.getByRole('combobox', {name: 'Fruit'});
+        await waitFor(() => expect(readOnlyTrigger).toHaveFocus());
+        expect(screen.queryByRole('listbox', h)).not.toBeInTheDocument();
+        expect(readOnlyTrigger).not.toHaveAttribute('aria-expanded', 'true');
+        expect(politeRegion()?.textContent ?? '').toBe('');
+
+        rerender(selector(false));
+        await act(async () => {});
+        const editableTrigger = screen.getByRole('button', {
+          name: SEARCH_TRIGGER_NAME,
+        });
+        expect(editableTrigger).toHaveAttribute('aria-expanded', 'false');
+        expect(document.querySelector('[popover-open]')).toBeNull();
+        expect(document.querySelector('dialog[open]')).toBeNull();
+
+        await user.click(editableTrigger);
+        expect(await screen.findByRole('combobox', h)).toHaveValue('');
       },
     );
 
@@ -3064,7 +3499,9 @@ describe('Selector', () => {
         );
         const {container, rerender} = render(selector(false));
         const getTrigger = () =>
-          screen.getByRole(hasSearch ? 'button' : 'combobox', {name: 'Fruit'});
+          screen.getByRole(hasSearch ? 'button' : 'combobox', {
+            name: hasSearch ? SEARCH_TRIGGER_NAME : 'Fruit',
+          });
         const snapshot = () => {
           const trigger = getTrigger();
           const root = container.querySelector('.astryx-selector');
@@ -3154,30 +3591,39 @@ describe('Selector', () => {
 });
 
 describe('Selector caller-supplied id', () => {
-  it('names the listbox with the id the caller put on the trigger', () => {
-    render(<Selector label="Fruit" options={OPTIONS} id="fruit-picker" />);
+  it('names the listbox with the field label, not the trigger that shows the value', () => {
+    render(
+      <Selector
+        label="Fruit"
+        options={OPTIONS}
+        id="fruit-picker"
+        value={OPTIONS[1]}
+        onChange={() => {}}
+      />,
+    );
 
     const trigger = screen.getByRole('combobox');
     expect(trigger).toHaveAttribute('id', 'fruit-picker');
-
-    const labelledBy = screen
-      .getByRole('listbox', h)
-      .getAttribute('aria-labelledby');
-    expect(document.getElementById(labelledBy!)).toBe(trigger);
+    const listbox = screen.getByRole('listbox', h);
+    expect(listbox).toHaveAccessibleName('Fruit');
+    expect(listbox).not.toHaveAttribute('aria-labelledby');
   });
 
-  it('names the search-variant listbox with the caller id', () => {
+  it('names the search-variant listbox with the field label too', () => {
     render(
-      <Selector label="Fruit" options={OPTIONS} id="fruit-picker" hasSearch />,
+      <Selector
+        label="Fruit"
+        options={OPTIONS}
+        id="fruit-picker"
+        hasSearch
+        value={OPTIONS[1]}
+        onChange={() => {}}
+      />,
     );
 
-    const trigger = document.getElementById('fruit-picker');
-    expect(trigger?.tagName).toBe('BUTTON');
-
-    const labelledBy = screen
-      .getByRole('listbox', h)
-      .getAttribute('aria-labelledby');
-    expect(document.getElementById(labelledBy!)).toBe(trigger);
+    const listbox = screen.getByRole('listbox', h);
+    expect(listbox).toHaveAccessibleName('Fruit');
+    expect(listbox).not.toHaveAttribute('aria-labelledby');
   });
 
   it('points the field label at the caller id', () => {
@@ -3185,7 +3631,7 @@ describe('Selector caller-supplied id', () => {
 
     const trigger = screen.getByRole('combobox', {name: 'Fruit'});
     expect(trigger).toHaveAttribute('id', 'fruit-picker');
-    expect(screen.getByLabelText('Fruit')).toBe(trigger);
+    expect(screen.getByLabelText('Fruit', {selector: 'button'})).toBe(trigger);
   });
 
   it('generates the trigger id when the caller supplies none', () => {
@@ -3193,12 +3639,7 @@ describe('Selector caller-supplied id', () => {
 
     const trigger = screen.getByRole('combobox', {name: 'Fruit'});
     expect(trigger.id).not.toBe('');
-    expect(screen.getByLabelText('Fruit')).toBe(trigger);
-
-    const labelledBy = screen
-      .getByRole('listbox', h)
-      .getAttribute('aria-labelledby');
-    expect(document.getElementById(labelledBy!)).toBe(trigger);
+    expect(screen.getByLabelText('Fruit', {selector: 'button'})).toBe(trigger);
   });
 });
 
@@ -3337,12 +3778,35 @@ describe('Selector statusVariant forwarding', () => {
     const statusButton = screen.getByRole('button', {
       name: /warning details/i,
     });
-    const tooltip = screen.getByRole('tooltip', h);
+    const tooltip = getTooltip();
     expect(tooltip).toHaveTextContent('Visible to all users');
     expect(statusButton.getAttribute('aria-describedby')).toContain(tooltip.id);
     expect(
       screen.getByRole('combobox').getAttribute('aria-describedby'),
     ).toContain(tooltip.id);
+  });
+
+  it('keeps the written order of the status tooltip message under right-to-left', async () => {
+    render(
+      <div dir="rtl">
+        <Selector
+          label="Fruit"
+          options={['Apple', 'Banana']}
+          variant="ghost"
+          status={{type: 'warning', message: '-42 items'}}
+          statusVariant="tooltip"
+        />
+      </div>,
+    );
+    // The tooltip mounts on the first hover; its text keeps the written order.
+    await userEvent.hover(
+      screen.getByRole('button', {name: /warning details/i}),
+    );
+    const tooltip = await screen.findByRole('tooltip', h);
+    expect(within(tooltip).getByText('-42 items')).toHaveAttribute(
+      'dir',
+      'ltr',
+    );
   });
 });
 
@@ -3359,7 +3823,7 @@ describe('Selector empty-state theme target', () => {
         hasSearch
       />,
     );
-    await user.click(screen.getByRole('button', {name: 'Fruit'}));
+    await user.click(screen.getByRole('button', {name: SEARCH_TRIGGER_NAME}));
     await user.type(screen.getByRole('combobox', h), 'xyz');
 
     const empty = container.querySelector('.astryx-selector-empty-state');
@@ -3677,7 +4141,7 @@ describe('Selector search focus ring', () => {
         hasSearch
       />,
     );
-    await user.click(screen.getByRole('button', {name: 'Fruit'}));
+    await user.click(screen.getByRole('button', {name: SEARCH_TRIGGER_NAME}));
     await waitForSearchFocus();
     expect(field()).not.toHaveAttribute('data-keyboard-focus');
   });
@@ -3693,7 +4157,7 @@ describe('Selector search focus ring', () => {
         hasSearch
       />,
     );
-    await user.click(screen.getByRole('button', {name: 'Fruit'}));
+    await user.click(screen.getByRole('button', {name: SEARCH_TRIGGER_NAME}));
     await waitForSearchFocus();
     await user.keyboard('an');
     // Typing does not retroactively make a pointer focus a keyboard one; the
@@ -3729,20 +4193,23 @@ describe('Selector search focus ring', () => {
         hasSearch
       />,
     );
-    await user.click(screen.getByRole('button', {name: 'Fruit'}));
+    await user.click(screen.getByRole('button', {name: SEARCH_TRIGGER_NAME}));
     await waitForSearchFocus();
     const search = screen.getByRole('combobox', {hidden: true});
     await user.type(search, 'a');
+    const clear = screen.getByRole('button', {
+      name: 'Clear Search options',
+      hidden: true,
+    });
 
-    await user.tab();
-    expect(
-      screen.getByRole('button', {
-        name: 'Clear Search options',
-        hidden: true,
-      }),
-    ).toHaveFocus();
+    // Tab and Shift+Tab between the input and the clear button are the
+    // browser's own moves; the focus region leaves both alone.
+    expect(fireEvent.keyDown(search, {key: 'Tab'})).toBe(true);
+    act(() => clear.focus());
+    expect(clear).toHaveFocus();
 
-    await user.tab({shift: true});
+    expect(fireEvent.keyDown(clear, {key: 'Tab', shiftKey: true})).toBe(true);
+    act(() => search.focus());
     expect(search).toHaveFocus();
     expect(field()).toHaveAttribute('data-keyboard-focus', 'true');
   });
@@ -3760,7 +4227,7 @@ describe('Selector search affordances', () => {
         hasSearch
       />,
     );
-    await user.click(screen.getByRole('button', {name: 'Fruit'}));
+    await user.click(screen.getByRole('button', {name: SEARCH_TRIGGER_NAME}));
 
     const search = screen.getByRole('combobox', {hidden: true});
     // The row is the outer gutter; the input sits inside the rounded field.
@@ -3805,7 +4272,7 @@ describe('Selector search affordances', () => {
         hasSearch
       />,
     );
-    await user.click(screen.getByRole('button', {name: 'Fruit'}));
+    await user.click(screen.getByRole('button', {name: SEARCH_TRIGGER_NAME}));
     const search = screen.getByRole('combobox', {hidden: true});
     // The magnifier leads the search row, as a sibling of the <input>.
     const container = search.parentElement;
@@ -3827,7 +4294,7 @@ describe('Selector search affordances', () => {
         hasSearch
       />,
     );
-    await user.click(screen.getByRole('button', {name: 'Fruit'}));
+    await user.click(screen.getByRole('button', {name: SEARCH_TRIGGER_NAME}));
     const search = screen.getByRole('combobox', {hidden: true});
     await user.type(search, 'ap');
     expect(search).toHaveValue('ap');
@@ -3858,7 +4325,7 @@ describe('Selector search affordances', () => {
         hasSearch
       />,
     );
-    await user.click(screen.getByRole('button', {name: 'Fruit'}));
+    await user.click(screen.getByRole('button', {name: SEARCH_TRIGGER_NAME}));
     const search = screen.getByRole<HTMLInputElement>('combobox', {
       hidden: true,
     });
@@ -3899,7 +4366,7 @@ describe('Selector search affordances', () => {
         hasSearch
       />,
     );
-    await user.click(screen.getByRole('button', {name: 'Fruit'}));
+    await user.click(screen.getByRole('button', {name: SEARCH_TRIGGER_NAME}));
     expect(
       screen.queryByRole('button', {
         name: 'Clear Search options',
@@ -3919,7 +4386,7 @@ describe('Selector search affordances', () => {
         hasSearch
       />,
     );
-    await user.click(screen.getByRole('button', {name: 'Fruit'}));
+    await user.click(screen.getByRole('button', {name: SEARCH_TRIGGER_NAME}));
     // Exactly one combobox — the input. The magnifier and clear button are not
     // part of the combobox contract.
     const comboboxes = screen.getAllByRole('combobox', {hidden: true});
@@ -3939,20 +4406,25 @@ describe('Selector search affordances', () => {
         hasSearch
       />,
     );
-    await user.click(screen.getByRole('button', {name: 'Fruit'}));
-    const trigger = screen.getByRole('button', {name: 'Fruit'});
+    await user.click(screen.getByRole('button', {name: SEARCH_TRIGGER_NAME}));
+    const trigger = screen.getByRole('button', {name: SEARCH_TRIGGER_NAME});
     const search = screen.getByRole('combobox', {hidden: true});
     await user.type(search, 'ap');
     expect(search).toHaveFocus();
 
-    // Forward-tab lands on the clear (✕) button and the popup stays open, so
-    // the affordance is keyboard-reachable rather than being skipped when the
-    // input's Tab dismisses the popup.
-    await user.tab();
+    // The clear (✕) button is the next Tab stop after the input, the focus
+    // region leaves the input's Tab to the browser, and the popup stays open
+    // when focus moves there, so the affordance is keyboard-reachable rather
+    // than skipped by the input's Tab dismissing the popup.
     const clear = screen.getByRole('button', {
       name: 'Clear Search options',
       hidden: true,
     });
+    expect(
+      search.compareDocumentPosition(clear) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(fireEvent.keyDown(search, {key: 'Tab'})).toBe(true);
+    act(() => clear.focus());
     expect(clear).toHaveFocus();
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
   });
@@ -4268,6 +4740,422 @@ describe('Selector popup theme target', () => {
     expect(trigger.parentElement).toHaveClass(
       stylex.props(selectorPresentationStyles.pointerRestoredFocus).className!,
     );
+  });
+});
+
+describe('Selector light dismiss focus (spec:Popover AR4)', () => {
+  function closeByLightDismiss() {
+    const popover = document.querySelector('[popover]') as HTMLElement;
+    act(() => {
+      popover.dispatchEvent(
+        Object.assign(new Event('toggle'), {
+          oldState: 'open',
+          newState: 'closed',
+        }),
+      );
+    });
+  }
+
+  it('leaves focus on the field a press moved it to', async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <Selector
+          label="Fruit"
+          options={OPTIONS}
+          value="Banana"
+          onChange={() => {}}
+          placement="below"
+        />
+        <input aria-label="Notes" />
+      </>,
+    );
+    const trigger = screen.getByRole('combobox');
+    await user.click(trigger);
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+
+    // The press on another field focuses it before the browser's light
+    // dismiss closes the list.
+    const notes = screen.getByRole('textbox', {name: 'Notes'});
+    act(() => {
+      notes.focus();
+    });
+    closeByLightDismiss();
+
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(notes).toHaveFocus();
+  });
+
+  it('returns focus to the trigger when the press lands on nothing focusable', async () => {
+    const user = userEvent.setup();
+    render(
+      <Selector
+        label="Fruit"
+        options={OPTIONS}
+        value="Banana"
+        onChange={() => {}}
+        placement="below"
+      />,
+    );
+    const trigger = screen.getByRole('combobox');
+    await user.click(trigger);
+    act(() => {
+      (document.activeElement as HTMLElement | null)?.blur();
+    });
+    closeByLightDismiss();
+
+    expect(trigger).toHaveFocus();
+  });
+
+  it('returns focus to the trigger after a pick that moved focus to a focusable container around the list', async () => {
+    const user = userEvent.setup();
+    let focusAtPick: Element | null = null;
+    render(
+      <div tabIndex={-1} data-testid="container">
+        <Selector
+          label="Fruit"
+          options={OPTIONS}
+          value="Banana"
+          onChange={() => {
+            focusAtPick = document.activeElement;
+          }}
+          placement="below"
+        />
+      </div>,
+    );
+    const trigger = screen.getByRole('combobox');
+    await user.click(trigger);
+    await user.click(
+      screen.getByRole('option', {name: 'Cherry', hidden: true}),
+    );
+
+    // The press on the option moved focus to the container before the pick.
+    expect(focusAtPick).toBe(screen.getByTestId('container'));
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(trigger).toHaveFocus();
+  });
+
+  it('returns focus to the trigger after a press on a focusable container around the list', async () => {
+    const user = userEvent.setup();
+    render(
+      <div tabIndex={-1} data-testid="container">
+        <Selector
+          label="Fruit"
+          options={OPTIONS}
+          value="Banana"
+          onChange={() => {}}
+          placement="below"
+        />
+      </div>,
+    );
+    const trigger = screen.getByRole('combobox');
+    await user.click(trigger);
+    act(() => {
+      screen.getByTestId('container').focus();
+    });
+    closeByLightDismiss();
+
+    expect(trigger).toHaveFocus();
+  });
+
+  it('returns focus to the trigger when a tap on a focusable container moves focus after the list closed', async () => {
+    const user = userEvent.setup();
+    render(
+      <div tabIndex={-1} data-testid="container">
+        <Selector
+          label="Fruit"
+          options={OPTIONS}
+          value="Banana"
+          onChange={() => {}}
+          placement="below"
+        />
+      </div>,
+    );
+    const trigger = screen.getByRole('combobox');
+    await user.click(trigger);
+    const container = screen.getByTestId('container');
+    // A busy device: the tap's lift closes the list, and the close's focus
+    // check runs, before the tap's compat mousedown moves focus.
+    fireEvent.pointerDown(container, {pointerType: 'touch', pointerId: 9});
+    fireEvent.pointerUp(container, {pointerType: 'touch', pointerId: 9});
+    closeByLightDismiss();
+    expect(trigger).toHaveFocus();
+    act(() => {
+      container.focus();
+    });
+    fireEvent.click(container, {detail: 1});
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+
+    expect(trigger).toHaveFocus();
+  });
+
+  it('returns focus to the trigger when a tapped control moves focus to the container in its click, after the list closed', async () => {
+    const user = userEvent.setup();
+    render(
+      <div tabIndex={-1} data-testid="container">
+        <Selector
+          label="Fruit"
+          options={OPTIONS}
+          value="Banana"
+          onChange={() => {}}
+          placement="below"
+        />
+        <button
+          type="button"
+          onClick={() => screen.getByTestId('container').focus()}>
+          Show details
+        </button>
+      </div>,
+    );
+    const trigger = screen.getByRole('combobox');
+    await user.click(trigger);
+    const details = screen.getByRole('button', {
+      name: 'Show details',
+      hidden: true,
+    });
+    fireEvent.pointerDown(details, {pointerType: 'touch', pointerId: 9});
+    fireEvent.pointerUp(details, {pointerType: 'touch', pointerId: 9});
+    closeByLightDismiss();
+    act(() => {
+      details.focus();
+    });
+    // The button's click moves focus to the container.
+    fireEvent.click(details, {detail: 1});
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+
+    expect(trigger).toHaveFocus();
+  });
+
+  it('leaves focus on the container after a later tap on it, once the list is closed', async () => {
+    const user = userEvent.setup();
+    render(
+      <div tabIndex={-1} data-testid="container">
+        <Selector
+          label="Fruit"
+          options={OPTIONS}
+          value="Banana"
+          onChange={() => {}}
+          placement="below"
+        />
+      </div>,
+    );
+    const trigger = screen.getByRole('combobox');
+    await user.click(trigger);
+    const container = screen.getByTestId('container');
+    // The tap closes the list and brings no click: the finger slid off.
+    fireEvent.pointerDown(container, {pointerType: 'touch', pointerId: 9});
+    fireEvent.pointerUp(container, {pointerType: 'touch', pointerId: 9});
+    closeByLightDismiss();
+    expect(trigger).toHaveFocus();
+    // A later tap on the container, with no list open, focuses it and clicks.
+    // It is a new press, so the closed list's check does not run for it.
+    fireEvent.pointerDown(container, {pointerType: 'touch', pointerId: 10});
+    fireEvent.pointerUp(container, {pointerType: 'touch', pointerId: 10});
+    act(() => {
+      container.focus();
+    });
+    fireEvent.click(container, {detail: 1});
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+
+    expect(container).toHaveFocus();
+  });
+
+  it('leaves focus on a field a press moved it to inside the same focusable container', async () => {
+    const user = userEvent.setup();
+    render(
+      <div tabIndex={-1}>
+        <Selector
+          label="Fruit"
+          options={OPTIONS}
+          value="Banana"
+          onChange={() => {}}
+          placement="below"
+        />
+        <input aria-label="Notes" />
+      </div>,
+    );
+    const trigger = screen.getByRole('combobox');
+    await user.click(trigger);
+    const notes = screen.getByRole('textbox', {name: 'Notes'});
+    act(() => {
+      notes.focus();
+    });
+    closeByLightDismiss();
+
+    expect(notes).toHaveFocus();
+  });
+
+  it('leaves focus on a Tab-stop container that a press outside the list moved it to', async () => {
+    const user = userEvent.setup();
+    render(
+      <div tabIndex={0} data-testid="container">
+        <Selector
+          label="Fruit"
+          options={OPTIONS}
+          value="Banana"
+          onChange={() => {}}
+          placement="below"
+        />
+      </div>,
+    );
+    const trigger = screen.getByRole('combobox');
+    await user.click(trigger);
+    const container = screen.getByTestId('container');
+    await user.click(container);
+    closeByLightDismiss();
+
+    expect(container).toHaveFocus();
+  });
+
+  it('leaves focus on a control outside the list that is no Tab stop, as an unselected tab is', async () => {
+    const user = userEvent.setup();
+    render(
+      <div tabIndex={-1}>
+        <Selector
+          label="Fruit"
+          options={OPTIONS}
+          value="Banana"
+          onChange={() => {}}
+          placement="below"
+        />
+        <button type="button" tabIndex={-1}>
+          Next tab
+        </button>
+      </div>,
+    );
+    const trigger = screen.getByRole('combobox');
+    await user.click(trigger);
+    const nextTab = screen.getByRole('button', {
+      name: 'Next tab',
+      hidden: true,
+    });
+    await user.click(nextTab);
+    closeByLightDismiss();
+
+    expect(nextTab).toHaveFocus();
+  });
+
+  it('returns focus to the trigger after a pick inside a Tab-stop container', async () => {
+    const user = userEvent.setup();
+    let focusAtPick: Element | null = null;
+    render(
+      <div tabIndex={0} data-testid="container">
+        <Selector
+          label="Fruit"
+          options={OPTIONS}
+          value="Banana"
+          onChange={() => {
+            focusAtPick = document.activeElement;
+          }}
+          placement="below"
+        />
+      </div>,
+    );
+    const trigger = screen.getByRole('combobox');
+    await user.click(trigger);
+    await user.click(
+      screen.getByRole('option', {name: 'Cherry', hidden: true}),
+    );
+
+    expect(focusAtPick).toBe(screen.getByTestId('container'));
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(trigger).toHaveFocus();
+  });
+
+  it('returns focus to the trigger after a pick from a list inside a shadow root', async () => {
+    const user = userEvent.setup();
+    const host = document.createElement('div');
+    document.body.append(host);
+    const shadow = host.attachShadow({mode: 'open'});
+    const container = document.createElement('div');
+    container.tabIndex = -1;
+    shadow.append(container);
+    try {
+      render(
+        <Selector
+          label="Fruit"
+          options={OPTIONS}
+          value="Banana"
+          onChange={() => {}}
+          placement="below"
+        />,
+        {container},
+      );
+      const view = within(container);
+      const trigger = view.getByRole('combobox');
+      await user.click(trigger);
+      await user.click(
+        view.getByRole('option', {name: 'Cherry', hidden: true}),
+      );
+
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+      expect(shadow.activeElement).toBe(trigger);
+    } finally {
+      cleanup();
+      host.remove();
+    }
+  });
+
+  it('returns focus to the trigger after a pick from a list inside a closed shadow root', async () => {
+    const user = userEvent.setup();
+    const host = document.createElement('div');
+    document.body.append(host);
+    const shadow = host.attachShadow({mode: 'closed'});
+    const container = document.createElement('div');
+    container.tabIndex = -1;
+    shadow.append(container);
+    try {
+      render(
+        <Selector
+          label="Fruit"
+          options={OPTIONS}
+          value="Banana"
+          onChange={() => {}}
+          placement="below"
+        />,
+        {container},
+      );
+      const view = within(container);
+      const trigger = view.getByRole('combobox');
+      await user.click(trigger);
+      await user.click(
+        view.getByRole('option', {name: 'Cherry', hidden: true}),
+      );
+
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+      expect(shadow.activeElement).toBe(trigger);
+    } finally {
+      cleanup();
+      host.remove();
+    }
+  });
+
+  it('returns focus to the trigger after a keyboard pick from the search field inside the list', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <Selector
+        label="Fruit"
+        options={OPTIONS}
+        onChange={onChange}
+        hasSearch
+      />,
+    );
+    await user.tab();
+    const trigger = document.activeElement as HTMLElement;
+    await user.keyboard('c');
+    const search = screen.getByPlaceholderText('Search…');
+    await waitFor(() => expect(search).toHaveFocus());
+    await user.keyboard('{ArrowDown}{Enter}');
+
+    expect(onChange).toHaveBeenCalledWith('Cherry');
+    expect(trigger).toHaveFocus();
   });
 });
 
@@ -4796,6 +5684,145 @@ describe('Selector option descriptions and trigger value', () => {
   });
 });
 
+describe('Selector disabled selection transitions', () => {
+  it.each([
+    {presentation: 'popover', hasSearch: false, withReason: false},
+    {presentation: 'popover', hasSearch: true, withReason: true},
+    {presentation: 'bottom-sheet', hasSearch: false, withReason: true},
+    {presentation: 'bottom-sheet', hasSearch: true, withReason: false},
+  ] as const)(
+    'rejects a pointer selection from a popup opened before disablement ($presentation, search=$hasSearch, reason=$withReason)',
+    async ({presentation, hasSearch, withReason}) => {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      const changeAction = vi.fn();
+      function ControlledSelector({isDisabled}: {isDisabled: boolean}) {
+        const [value, setValue] = useState('Apple');
+        return (
+          <form aria-label="Fruit form">
+            <Selector
+              label="Fruit"
+              htmlName="fruit"
+              options={OPTIONS}
+              value={value}
+              isDisabled={isDisabled}
+              presentation={presentation}
+              hasSearch={hasSearch}
+              disabledMessage={withReason ? 'Unavailable reason' : undefined}
+              onChange={next => {
+                onChange(next);
+                setValue(next);
+              }}
+              changeAction={changeAction}
+            />
+          </form>
+        );
+      }
+      const {rerender} = render(<ControlledSelector isDisabled={false} />);
+      const trigger = screen.getByRole(hasSearch ? 'button' : 'combobox', {
+        name: hasSearch ? SEARCH_TRIGGER_NAME : 'Fruit',
+      });
+      const form = screen.getByRole<HTMLFormElement>('form', {
+        name: 'Fruit form',
+      });
+      await user.click(trigger);
+      // The bottom-sheet presentation loads lazily on its first opening.
+      const banana = await screen.findByRole('option', {name: 'Banana', ...h});
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
+      if (hasSearch) {
+        await waitFor(() =>
+          expect(screen.getByRole('combobox', h)).toHaveFocus(),
+        );
+      }
+      const focused = document.activeElement;
+
+      rerender(<ControlledSelector isDisabled />);
+      expect(document.activeElement).toBe(focused);
+      expect(trigger).toHaveAttribute('aria-disabled', 'true');
+      expect(new FormData(form).getAll('fruit')).toEqual([]);
+      await user.click(banana);
+
+      expect(onChange).not.toHaveBeenCalled();
+      expect(changeAction).not.toHaveBeenCalled();
+      expect(trigger).toHaveTextContent('Apple');
+      rerender(<ControlledSelector isDisabled={false} />);
+      expect(new FormData(form).getAll('fruit')).toEqual(['Apple']);
+      await user.click(banana);
+      expect(onChange).toHaveBeenCalledExactlyOnceWith('Banana');
+      expect(changeAction).toHaveBeenCalledExactlyOnceWith('Banana');
+      expect(new FormData(form).getAll('fruit')).toEqual(['Banana']);
+    },
+  );
+
+  it('rejects activation of a retained option after closing and disabling', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const changeAction = vi.fn();
+    const selector = (isDisabled: boolean) => (
+      <Selector
+        label="Fruit"
+        options={OPTIONS}
+        value="Apple"
+        isDisabled={isDisabled}
+        onChange={onChange}
+        changeAction={changeAction}
+      />
+    );
+    const {rerender} = render(selector(false));
+    const trigger = screen.getByRole('combobox', {name: 'Fruit'});
+    await user.click(trigger);
+    const banana = screen.getByRole('option', {name: 'Banana', ...h});
+    await user.keyboard('{Escape}');
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(banana).toBeInTheDocument();
+
+    rerender(selector(true));
+    fireEvent.click(banana, {detail: 0});
+
+    expect(onChange).not.toHaveBeenCalled();
+    expect(changeAction).not.toHaveBeenCalled();
+    expect(trigger).toHaveTextContent('Apple');
+    expect(trigger).toHaveFocus();
+  });
+
+  it.each(['mouse', 'touch', 'pen'])(
+    'rejects a %s gesture released after the selector becomes disabled',
+    async pointerType => {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      const changeAction = vi.fn();
+      const selector = (isDisabled: boolean) => (
+        <Selector
+          label="Fruit"
+          options={OPTIONS}
+          value="Apple"
+          isDisabled={isDisabled}
+          onChange={onChange}
+          changeAction={changeAction}
+        />
+      );
+      const {rerender} = render(selector(false));
+      const trigger = screen.getByRole('combobox', {name: 'Fruit'});
+      await user.click(trigger);
+      const apple = screen.getByRole('option', {name: 'Apple', ...h});
+      const banana = screen.getByRole('option', {name: 'Banana', ...h});
+      const pointer = {pointerType, pointerId: 1, button: 0};
+      fireEvent.pointerDown(apple, pointer);
+      fireEvent.pointerMove(banana, pointer);
+      rerender(selector(true));
+      fireEvent.pointerUp(banana, pointer);
+      // Include the delayed click that a browser can send after the gesture.
+      fireEvent.click(apple, {detail: 1});
+      // Assistive activation reaches the same component-owned selection path.
+      fireEvent.click(banana, {detail: 0});
+      expect(onChange).not.toHaveBeenCalled();
+      expect(changeAction).not.toHaveBeenCalled();
+      expect(trigger).toHaveTextContent('Apple');
+      expect(trigger).toHaveFocus();
+    },
+  );
+});
+
 describe('Selector press model', () => {
   const touch = {pointerType: 'touch', pointerId: 1};
   const h = {hidden: true};
@@ -4887,6 +5914,159 @@ describe('Selector press model', () => {
     expect(listbox).toHaveClass(hash(touchStyles.pinchZoom));
     expect(listbox).not.toHaveClass(hash(touchStyles.none));
     expect(listbox).not.toHaveClass(hash(touchStyles.panYPinchZoom));
+  });
+
+  it('a press held still after a key lights the pressed row', async () => {
+    const user = userEvent.setup();
+    const many = Array.from({length: 30}, (_, i) => `Option ${i}`);
+    render(<Selector label="Item" options={many} onChange={() => {}} />);
+    const trigger = screen.getByRole('combobox');
+    trigger.focus();
+    await user.keyboard('{ArrowDown}');
+    const listbox = screen.getByRole('listbox', h);
+    const rows = within(listbox).getAllByRole('option', h);
+    await user.keyboard('{End}');
+    expect(trigger).toHaveAttribute('aria-activedescendant', rows[29].id);
+    // The browser reports the row under the still mouse as entered.
+    fireEvent.mouseOver(rows[20]);
+    expect(trigger).toHaveAttribute('aria-activedescendant', rows[29].id);
+    // The mouse presses without moving: the pressed row lights.
+    fireEvent.pointerDown(rows[20], {
+      pointerType: 'mouse',
+      button: 0,
+      buttons: 1,
+    });
+    expect(trigger).toHaveAttribute('aria-activedescendant', rows[20].id);
+  });
+
+  it('a row that scrolls under a still mouse after a key does not take the highlight; a mouse that moves does', async () => {
+    const user = userEvent.setup();
+    const many = Array.from({length: 30}, (_, i) => `Option ${i}`);
+    render(<Selector label="Item" options={many} onChange={() => {}} />);
+    const trigger = screen.getByRole('combobox');
+    trigger.focus();
+    await user.keyboard('{ArrowDown}');
+    const listbox = screen.getByRole('listbox', h);
+    const rows = within(listbox).getAllByRole('option', h);
+    const active = () =>
+      document
+        .querySelector('[aria-activedescendant]')
+        ?.getAttribute('aria-activedescendant');
+    // The mouse rests over row 3.
+    fireEvent.pointerMove(rows[3], {screenX: 100, screenY: 200});
+    fireEvent.mouseOver(rows[3]);
+    expect(active()).toBe(rows[3].id);
+    // End moves the highlight to the last row and scrolls; the browser then
+    // reports whichever row is now under the still mouse as entered.
+    await user.keyboard('{End}');
+    expect(active()).toBe(rows[29].id);
+    fireEvent.pointerMove(rows[20], {screenX: 100, screenY: 200});
+    fireEvent.mouseOver(rows[20]);
+    expect(active()).toBe(rows[29].id);
+    // The mouse moves. The browser reports entering the next row before the
+    // move that reaches it; that row takes the highlight with the move.
+    fireEvent.mouseOver(rows[21]);
+    expect(active()).toBe(rows[29].id);
+    fireEvent.pointerMove(rows[21], {screenX: 100, screenY: 230});
+    expect(active()).toBe(rows[21].id);
+    fireEvent.mouseOver(rows[22]);
+    expect(active()).toBe(rows[22].id);
+  });
+
+  it('re-renders only the rows a highlight move or the open changes, not the whole list', async () => {
+    const user = userEvent.setup();
+    const many = Array.from({length: 50}, (_, i) => `Option ${i}`);
+    // A stable renderOption: it runs once per row render.
+    const rendered: string[] = [];
+    const renderOption = (option: {value: string}) => {
+      rendered.push(option.value);
+      return option.value;
+    };
+    function Harness() {
+      return (
+        <Selector
+          label="Item"
+          options={many}
+          onChange={() => {}}
+          renderOption={renderOption}
+        />
+      );
+    }
+    render(<Harness />);
+    expect(new Set(rendered).size).toBe(50);
+    rendered.length = 0;
+    await user.click(screen.getByRole('combobox'));
+    // Opening highlights the first row; no other row's props change.
+    expect(rendered.length).toBeLessThanOrEqual(2);
+    rendered.length = 0;
+    await user.keyboard('{ArrowDown}');
+    // The highlight moves from row 0 to row 1: those two rows only.
+    expect([...new Set(rendered)].sort()).toEqual(['Option 0', 'Option 1']);
+  });
+
+  it('a long list renders its scrolling touch-action from the first open, with no class swap after the open measure', async () => {
+    const user = userEvent.setup();
+    const many = Array.from({length: 249}, (_, i) => `Option ${i}`);
+    const touchStyles = stylex.create({
+      pinchZoom: {touchAction: 'pinch-zoom'},
+      panYPinchZoom: {touchAction: 'pan-y pinch-zoom'},
+    });
+    const hash = (style: stylex.StyleXStyles) =>
+      stylex.props(style).className!.split(' ').pop()!;
+    // A 249-row list overflows its 300 px box.
+    Object.defineProperty(HTMLElement.prototype, 'scrollHeight', {
+      configurable: true,
+      get() {
+        return (this as HTMLElement).getAttribute('role') === 'listbox'
+          ? 7968
+          : 0;
+      },
+    });
+    Object.defineProperty(HTMLElement.prototype, 'clientHeight', {
+      configurable: true,
+      get() {
+        return (this as HTMLElement).getAttribute('role') === 'listbox'
+          ? 300
+          : 0;
+      },
+    });
+    try {
+      render(<Selector label="Country" options={many} onChange={() => {}} />);
+      const listbox = screen.getByRole('listbox', h);
+      // The class is already the scrolling one while closed, so the open
+      // never swaps it (a swap restyles every row a second time).
+      expect(listbox).toHaveClass(hash(touchStyles.panYPinchZoom));
+      const swaps: string[] = [];
+      const observer = new MutationObserver(() => {
+        if (listbox.classList.contains(hash(touchStyles.pinchZoom))) {
+          swaps.push(listbox.className);
+        }
+      });
+      observer.observe(listbox, {attributes: true, attributeFilter: ['class']});
+      await user.click(screen.getByRole('combobox'));
+      observer.disconnect();
+      expect(swaps).toEqual([]);
+      expect(listbox).toHaveClass(hash(touchStyles.panYPinchZoom));
+    } finally {
+      // jsdom defines both on Element.prototype; drop the overrides.
+      delete (HTMLElement.prototype as {scrollHeight?: number}).scrollHeight;
+      delete (HTMLElement.prototype as {clientHeight?: number}).clientHeight;
+    }
+  });
+
+  it('a list guessed long that fits after the open measure gets the fitting touch-action', async () => {
+    const user = userEvent.setup();
+    const many = Array.from({length: 20}, (_, i) => `Option ${i}`);
+    render(<Selector label="Country" options={many} onChange={() => {}} />);
+    await user.click(screen.getByRole('combobox'));
+    const touchStyles = stylex.create({
+      pinchZoom: {touchAction: 'pinch-zoom'},
+    });
+    // jsdom measures every element at 0 px, so the measure says it fits and
+    // corrects the guess.
+    expect(screen.getByRole('listbox', h)).toHaveClass(
+      stylex.props(touchStyles.pinchZoom).className!.split(' ').pop()!,
+    );
   });
 
   it('marks the listbox as carrying the press model', async () => {
@@ -5024,5 +6204,96 @@ describe('Selector caller aria-labelledby', () => {
     render(<Selector label="Fruit" options={FRUITS} onChange={() => {}} />);
     const trigger = screen.getByRole('combobox', {name: 'Fruit'});
     expect(trigger).not.toHaveAttribute('aria-labelledby');
+  });
+});
+
+// A searchable Selector's closed trigger is a button, so a screen reader
+// reads its name, not a value. The name carries the selection.
+describe('Selector with hasSearch: the closed trigger names the selection', () => {
+  it('names the trigger with the label and the selected option', () => {
+    render(
+      <Selector
+        label="Team"
+        options={OPTIONS}
+        value="Banana"
+        onChange={() => {}}
+        hasSearch
+      />,
+    );
+    expect(screen.getByRole('button', {name: 'Team Banana'})).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+  });
+
+  it('names the trigger with the label and the placeholder when nothing is selected', () => {
+    render(
+      <Selector
+        label="Team"
+        options={OPTIONS}
+        placeholder="Pick one"
+        hasSearch
+      />,
+    );
+    expect(
+      screen.getByRole('button', {name: 'Team Pick one'}),
+    ).toBeInTheDocument();
+  });
+
+  it('names the trigger with the label alone when the value text is empty', () => {
+    render(
+      <Selector label="Team" options={OPTIONS} placeholder="" hasSearch />,
+    );
+    expect(screen.getByRole('button', {name: 'Team'})).toBeInTheDocument();
+  });
+
+  it('keeps a caller aria-label as the first part of the name', () => {
+    render(
+      <Selector
+        label="Team"
+        aria-label="Pick a team"
+        options={OPTIONS}
+        value="Banana"
+        onChange={() => {}}
+        hasSearch
+      />,
+    );
+    expect(
+      screen.getByRole('button', {name: 'Pick a team Banana'}),
+    ).toBeInTheDocument();
+  });
+
+  it('keeps a caller aria-labelledby ahead of a caller aria-label, as the combobox shape does', () => {
+    render(
+      <>
+        <span id="lunch">Lunch</span>
+        <Selector
+          label="Team"
+          aria-label="Pick a team"
+          aria-labelledby="lunch"
+          options={OPTIONS}
+          value="Banana"
+          onChange={() => {}}
+          hasSearch
+        />
+      </>,
+    );
+    expect(
+      screen.getByRole('button', {name: 'Team Lunch Banana'}),
+    ).toBeInTheDocument();
+  });
+
+  it('keeps the combobox shape named by its label, with the value as its value', () => {
+    render(
+      <Selector
+        label="Team"
+        options={OPTIONS}
+        value="Banana"
+        onChange={() => {}}
+      />,
+    );
+    expect(screen.getByRole('combobox', {name: 'Team'})).toHaveTextContent(
+      'Banana',
+    );
   });
 });

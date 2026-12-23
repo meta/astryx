@@ -1,7 +1,5 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-'use client';
-
 /**
  * @file index.ts
  * @input Imports from component directories (Button/, Card/, Layout/, Layer/, Toast/)
@@ -30,9 +28,12 @@ export * from './IconButton';
 export * from './Card';
 export * from './ClickableCard';
 export * from './Carousel';
+export * from './SnapPaging';
 export * from './Calendar';
 export * from './Center';
 export * from './CodeBlock';
+export * from './CodeDiff';
+export * from './CommentPin';
 export * from './CommandPalette';
 export * from './ComplexSelector';
 export * from './Chat';
@@ -50,6 +51,7 @@ export * from './EmptyState';
 export * from './Lightbox';
 export * from './Link';
 export * from './List';
+export * from './ListInput';
 export * from './MetadataList';
 export * from './NavIcon';
 // NavItem (navItemStyles) is internal — shared styles consumed by SideNav/TopNav/MobileNav
@@ -68,12 +70,15 @@ export * from './Grid';
 export * from './Section';
 export * from './SegmentedControl';
 export * from './SelectableCard';
+export * from './SelectableCardGroup';
 export * from './Selector';
 export * from './MultiSelector';
 export * from './Icon';
+export * from './InfoTip';
 export * from './Indicator';
 export * from './InputGroup';
 export * from './Item';
+export * from './Swipe';
 export * from './Text';
 export * from './TextInput';
 export * from './TabList';
@@ -88,6 +93,7 @@ export * from './Tokenizer';
 export * from './Thumbnail';
 export * from './PowerSearch';
 export * from './TreeList';
+export * from './TransferList';
 
 // Keyboard shortcut display
 export * from './Kbd';
@@ -172,8 +178,40 @@ export * from './Outline';
 // Overflow list
 export * from './OverflowList';
 
+// Animating one element: from the package root only, since one API has one
+// entry. Its hook ships from './hooks'.
+export {
+  createAnimator,
+  type Animator,
+  type AnimatorAnimateOptions,
+  type AnimatorChannel,
+  type AnimatorDecayVelocity,
+  type AnimatorHandle,
+  type AnimatorSnapshot,
+  type AnimatorValues,
+} from './animator/createAnimator';
+
+// Settling an element on snap points: from the package root only, since one
+// API has one entry. Its hook ships from './hooks'.
+export {
+  createDragToSnapPoints,
+  type DragToSnapPoints,
+  type DragToSnapPointsOptions,
+} from './dragToSnapPoints/createDragToSnapPoints';
+
+// Reorder (a collection's `reorderable` prop)
+export {
+  createReorderable,
+  type Reorderable,
+  type ReorderableOptions,
+  type ReorderHandleOptions,
+  type ReorderMove,
+} from './reorderable/createReorderable';
+
 // Hooks
 export * from './hooks';
+
+export {createPanGesture} from './gestures/createPanGesture';
 
 // Utilities
 export * from './utils';

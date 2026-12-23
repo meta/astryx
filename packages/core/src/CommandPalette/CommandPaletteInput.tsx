@@ -37,14 +37,18 @@ import {useDialogContext} from '../Dialog/DialogContext';
 import type {BaseProps} from '../BaseProps';
 import {themeProps} from '../utils/themeProps';
 import {focusOutlineProps} from '../utils/focusOutline.stylex';
-import {
-  getInteractionModality,
-  useInteractionModalityTracking,
-} from '../utils/interactionModality';
-import {useTranslator} from '../i18n';
+import {useInteractionModalityTracking} from '../utils/interactionModality';
 
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import {useBusyAnnouncement} from '../hooks/useBusyAnnouncement';
+import {
+  registerEnglishFallback,
+  useComponentTranslator,
+} from '../i18n/useComponentTranslator';
+import english from '../i18n/generated-english/CommandPalette/CommandPaletteInput.generated';
+import {textEntryTraitAttributes} from '../Field/textEntryTraits';
+
+registerEnglishFallback(english);
 const styles = stylex.create({
   wrapper: {
     display: 'flex',
@@ -190,7 +194,7 @@ export function CommandPaletteInput({
   style,
   ...props
 }: CommandPaletteInputProps) {
-  const t = useTranslator();
+  const t = useComponentTranslator();
   const placeholder =
     placeholderFromProps ?? t('@astryx.commandPalette.input.placeholder');
   const ctx = useCommandPaletteContext();
@@ -201,7 +205,7 @@ export function CommandPaletteInput({
   const inputRef = useRef<HTMLInputElement>(null);
   // The search Spinner is decorative; the input announces each busy start,
   // including the load on opening or clearing the query. Inside the palette's
-  // native modal it does so from a region in the dialog (spec:AST-086 FR8, FR3).
+  // native modal it does so from a region in the dialog.
   const settleBusyAnnouncement = useBusyAnnouncement(
     ctx?.isBusy === true,
     t('@astryx.commandPalette.loading'),
@@ -209,7 +213,7 @@ export function CommandPaletteInput({
   );
   // Keeps the palette holding this input's settle function, so the palette can
   // drop a busy start not yet announced when a search's outcome is about to be
-  // announced (spec:AST-086 FR8).
+  // announced.
   const registerSettle = use(BusyStartSettleContext);
   useEffect(() => {
     if (registerSettle == null) {
@@ -223,13 +227,13 @@ export function CommandPaletteInput({
   // Text-entry controls match :focus-visible after pointer focus in Chromium.
   // Keep the shared selector, but narrow its ring to focus acquired through
   // keyboard navigation so a click or pointer-opened palette stays unringed.
-  useInteractionModalityTracking();
+  const {ref: modalityRef, readModality} = useInteractionModalityTracking();
   const handleFocus = useCallback(
     (event: React.FocusEvent<HTMLInputElement>) => {
-      setIsKeyboardFocus(getInteractionModality() === 'keyboard');
+      setIsKeyboardFocus(readModality() === 'keyboard');
       onFocus?.(event);
     },
-    [onFocus],
+    [onFocus, readModality],
   );
   const handleBlur = useCallback(
     (event: React.FocusEvent<HTMLInputElement>) => {
@@ -312,11 +316,16 @@ export function CommandPaletteInput({
       </span>
       <input
         {...props}
-        ref={useMergedRefs(ref, inputRef)}
+        ref={useMergedRefs(ref, inputRef, modalityRef)}
         {...(isKeyboardFocus
           ? focusOutlineProps.focusVisible(styles.input)
           : focusOutlineProps.suppressed(styles.input))}
         type="text"
+        // Autocorrect would rewrite names and identifiers.
+        {...textEntryTraitAttributes({
+          enterKeyHint: 'search',
+          hasAutoCorrect: false,
+        })}
         role={ctx ? 'combobox' : standaloneRole}
         aria-expanded={
           ctx
@@ -346,7 +355,7 @@ export function CommandPaletteInput({
               : undefined
             : props['aria-activedescendant']
         }
-        // Placeholder text is never the field's name (AST-056 AR2).
+        // Placeholder text is never the field's name.
         aria-label={accessibleLabel}
         placeholder={placeholder}
         value={value}

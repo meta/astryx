@@ -4,9 +4,9 @@
  * Astryx theme template — every `defineTheme` field, with a note on what it
  * does and when to reach for it.
  *
- * Only `name` is required. Delete what you do not need: the values here are
- * placeholders that reproduce the built-in defaults, so a field you leave
- * untouched changes nothing.
+ * Only `name` is required. Most values here are examples that change the
+ * theme; `radius` and the accent, on-accent, page-body and focus-ring tokens
+ * repeat the built-in defaults. Delete every field you do not mean to set.
  *
  * Each section names the CLI command that prints the authoritative reference
  * for it. These comments are a map; the CLI is the territory — it reads the
@@ -82,6 +82,7 @@
 
 import {defineTheme} from '@astryxdesign/core/theme';
 // import {palette} from './palette.generated';
+// import {themePalette} from '@astryxdesign/core/palette';
 // import {dracula} from '@astryxdesign/core/theme/syntax';
 // import {neutralTheme} from '@astryxdesign/theme-neutral';
 
@@ -130,7 +131,8 @@ export const myTheme = defineTheme({
    *                 gap, for dense data UI or bright and clinical screens
    *
    * Whatever seed you pass, generated text holds >= 4.5:1 against its surface
-   * and --color-border-emphasized >= 3:1. Two limits on that guarantee:
+   * and --color-border-emphasized >= 3:1 against its surface. Two limits on
+   * that guarantee:
    *
    *   - It covers what this config generates. Write one side of a pair by hand
    *     in `tokens` below — an accent without its --color-on-accent, a surface
@@ -138,6 +140,15 @@ export const myTheme = defineTheme({
    *   - Status colours (success, warning, error) and the categorical data hues
    *     are not derived from the accent. They keep their defaults, which are
    *     tuned for the default surfaces; check them against yours.
+   *
+   * The generator also tone-bumps --color-border-control (the edge of a field
+   * or a checkbox or radio box) toward 3:1 against its surface and page body
+   * today. That is not a guarantee: whether a rendered control needs a 3:1 edge
+   * is decided per control, in context (design:non-text-contrast DR3, DR6), so
+   * check each control's identifying cue, not the token alone. A
+   * --color-border you set below replaces that generated edge: the control
+   * edge then follows your border, unless you also set --color-border-control
+   * or your border refers to var(--color-border-control).
    *
    * Either way the check is the same: resolve the pair in BOTH modes and
    * measure it. `useTheme()` and `resolveThemeTokens()` return the resolved
@@ -150,12 +161,22 @@ export const myTheme = defineTheme({
   // color: {accent: '#0064E0', neutralStyle: 'cool', contrast: 'standard'},
 
   /**
+   * Or take the color tokens from a few seeds: `themePalette()` from
+   * `@astryxdesign/core/palette` maps them to the color tokens for surfaces,
+   * text, borders, icons, the accent and the status colors, and explicit
+   * `tokens` still win, token by token. Name the
+   * recipe: a palette with none runs the first one, `astryx-oklch-v1`.
+   */
+  // palette: themePalette({accent: '#0064E0', recipe: 'astryx-oklch-v2'}),
+
+  /**
    * Type scale and the three font roles.
    *   scale.base   body size in px; scale.ratio  step between sizes
    *                (1.125 tight/dense · 1.2 default · 1.333 dramatic)
    *   body / heading / code: {family, fallbacks, weight, weights}
-   *   heading inherits family and fallbacks from body when omitted; `weights`
-   *   sets per-level weight for headings 1–6.
+   *   heading without a family of its own uses body's full list; given a
+   *   family, it keeps just its own fallbacks (fallbacks alone do nothing).
+   *   `weights` sets per-level weight for headings 1–6.
    *
    * See §2 above — naming a family here does not load it.
    *
@@ -181,12 +202,26 @@ export const myTheme = defineTheme({
   radius: {base: 4, multiplier: 1},
 
   /**
-   * Duration scale in ms. Each of fast/medium/slow also gets a -min and -max
-   * sibling computed with `ratio` (min = base × ratio, max = base ÷ ratio), so
-   * a component can pick a longer or shorter variant of the same tempo.
+   * Motion. Two knobs set how it feels. tempo also times the touch springs;
+   * character sets only the CSS curves for now:
+   *   tempo — 1 is Astryx's own; 0.75 the quickest, 1.5 the slowest.
+   *   character — 'crisp' | 'standard' | 'expressive': the entrance and move
+   *     curves (--ease-entrance, --ease-move). --ease-exit, the curve for
+   *     something leaving, is the same at every character; exits and fades
+   *     never overshoot.
+   *   e.g. motion: {tempo: 0.85, character: 'crisp'}
+   * Finger tracking, momentum, the rubber band, the on-screen keyboard,
+   * hover-intent delays, gesture thresholds, the press's onset delay, cancel
+   * distance and tap flash, and busy loops never follow them; the press
+   * release fade follows tempo, up to the 200 ms Reduce Motion cap.
+   *
+   * A duration scale in ms wins over tempo for the durations it sets. Each of
+   * fast/medium/slow also gets a -min and -max sibling computed with `ratio`
+   * (min = base × ratio, max = base ÷ ratio), so a component can pick a longer
+   * or shorter variant of the same tempo.
    *   Snappy {fast: 100, medium: 250} · Default {fast: 175, medium: 410, slow: 975}
    *   Cinematic {fast: 200, medium: 500, slow: 1200}
-   * `easing` overrides --ease-standard.
+   * `easing` overrides --ease-standard. Explicit `tokens` win over both.
    *
    * Reference: `astryx docs motion`.
    */
@@ -205,7 +240,8 @@ export const myTheme = defineTheme({
   // The families, so you know what exists:
   //   --color-*        accent, on-accent · background-{body,surface,card,popover,
   //                    muted,inverted} · text-* · icon-* · border,
-  //                    border-emphasized · overlay{,-hover,-pressed} ·
+  //                    border-emphasized, border-control ·
+  //                    overlay{,-hover,-pressed} ·
   //                    success/warning/error (+ -muted, on-*) · skeleton, track,
   //                    shadow, tint-hover · categorical {blue,cyan,gray,green,
   //                    orange,pink,purple,red,teal,yellow} ×
@@ -215,9 +251,12 @@ export const myTheme = defineTheme({
   //   --focus-outline-* width · style · color · offset
   //   --border-width   hairline thickness shared by bordered surfaces
   //   --radius-*       none · inner · element · container · page · chat · full
+  //                    (chat defaults to container)
   //   --shadow-*       low/med/high + inset-{hover,selected,success,warning,error}
-  //   --duration-*     {fast,medium,slow} × {-min, base, -max}
-  //   --ease-standard
+  //   --duration-*     {fast,medium,slow} × {-min, base, -max} · exit
+  //                    (dismissal; defaults to fast)
+  //   --ease-*         standard (state) · entrance (arriving) · move (on
+  //                    screen) · exit (leaving)
   //   --font-family-*  body · heading · code
   //   --font-size-*    4xs … 5xl
   //   --font-weight-*  normal · medium · semibold · bold
@@ -232,7 +271,7 @@ export const myTheme = defineTheme({
     //   palette.neutral.light[100],
     //   palette.neutral.dark[15],
     // ],
-    '--color-accent': ['#0064E0', '#2694FE'],
+    '--color-accent': ['#0064E0', '#0171E3'],
     // Changing an accent means owning its on-colour: this is the label that
     // sits on top of the fill above, in each mode.
     '--color-on-accent': ['#FFFFFF', '#FFFFFF'],
@@ -253,8 +292,8 @@ export const myTheme = defineTheme({
   // (`astryx-button` → `button`, `astryx-side-nav-item` → `side-nav-item`),
   // including inner parts like `progress-bar-fill`.
   //
-  // `astryx component <Name>` IS THE REFERENCE HERE. It prints that
-  // component's theming targets, the visual props and states you can key on,
+  // `astryx component <Name> --detail full` IS THE REFERENCE HERE. It prints
+  // that component's theming targets, the visual props and states you can key on,
   // its public CSS variables with defaults, and which standard CSS properties
   // it expands. `astryx component --list` names every component, and
   // `astryx docs styling` covers the escape hatches outside a theme.
@@ -265,25 +304,31 @@ export const myTheme = defineTheme({
   //   'variant:ghost+size:sm'   intersection of two
   //   'checked'                 a state the component reflects
   //   ':hover' / ':focus-visible' / ':disabled' — nested inside any of the above
+  //   '@light' / '@dark'        a block inside any of the above that applies
+  //                             only in that color mode (properties and
+  //                             ':hover' etc. as above); the other mode is
+  //                             left as written
   //
   // Write ordinary CSS properties: `borderRadius` and `padding` expand into
   // the component's internal vars for you, concentric radius math included.
   // Set a public CSS var directly when no standard property reaches it — take
-  // the name from `astryx component <Name>`, since a var no component defines
-  // compiles to CSS that never applies. Never set a private `--_`-prefixed
-  // var; the build rejects it.
+  // the name from `astryx component <Name> --detail full`, since a var no
+  // component defines compiles to CSS that never applies. Never set a private
+  // `--_`-prefixed var; the build rejects it.
   // ───────────────────────────────────────────────────────────────────────
   components: {
     button: {
       base: {
         borderRadius: 'var(--radius-full)',
         fontWeight: 'var(--font-weight-semibold)',
-        // A public var from `astryx component Button` — no CSS-property
-        // equivalent exists for it.
+        // A public var from `astryx component Button --detail full` — no
+        // CSS-property equivalent exists for it.
         '--button-focus-offset': '2px',
         // Interaction states live inside the same block.
         ':hover': {transform: 'translateY(-1px)'},
         ':active': {transform: 'translateY(0)'},
+        // A value for one color mode only — any property, not just a colour:
+        // '@dark': {fontWeight: 'var(--font-weight-medium)'},
       },
       'variant:ghost': {borderWidth: '1px', borderStyle: 'solid'},
       'variant:destructive+size:sm': {letterSpacing: '0.02em'},
@@ -329,6 +374,18 @@ export const myTheme = defineTheme({
    * Reference: `astryx docs icons`.
    */
   // iconVariants: ['outline', 'filled'],
+
+  /**
+   * Choose which shared icon a component's own icon role uses, by slot, such
+   * as `code-block-copy` for CodeBlock's copy button. A value is an icon name,
+   * `null` to hide the icon, a partial `{icon, variant, size}` request, or a
+   * pure function of the slot's state that returns one.
+   * Keep a slot function in its own module and import it, so a built theme
+   * can import it too. Here `copySlot` is
+   * `({copied}) => ({icon: copied ? 'checkDouble' : 'copy'})`.
+   * Reference: `astryx docs icons`; each component's docs list its slots.
+   */
+  // componentIcons: {'code-block-copy': copySlot},
 
   /**
    * Replace the small components that DRAW control state — the checkbox box,

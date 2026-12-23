@@ -1,7 +1,5 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-'use client';
-
 /**
  * @file index.ts
  * @input DateRangeInput component exports
@@ -11,6 +9,7 @@
 
 export {DateRangeInput} from './DateRangeInput';
 export type {
+  DateRangeInputPresentation,
   DateRangeInputProps,
   DateRangeInputSize,
   DateRangeInputStatus,

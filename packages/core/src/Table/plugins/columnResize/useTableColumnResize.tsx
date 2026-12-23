@@ -13,7 +13,16 @@
  * - /packages/core/src/Table/index.ts (exports)
  */
 
-import {useRef, useMemo, useCallback, useEffect, type ReactNode} from 'react';
+import {
+  useRef,
+  useMemo,
+  useCallback,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react';
+import {useIsomorphicLayoutEffect} from '../../../hooks/useIsomorphicLayoutEffect';
 import * as stylex from '@stylexjs/stylex';
 import {colorVars} from '../../../theme/tokens.stylex';
 import type {
@@ -29,6 +38,20 @@ import {
   DEFAULT_MIN_COLUMN_WIDTH,
 } from '../../columnUtils';
 import {observeResize} from '../../../utils/sharedResizeObserver';
+import {
+  readNoWindowWidth,
+  readWindowWidth,
+  standInMaximum,
+  subscribeToWindowWidth,
+} from '../../../utils/windowExtent';
+import {getNodeText} from '../../../utils/getNodeText';
+import {
+  registerEnglishFallback,
+  useComponentTranslator,
+} from '../../../i18n/useComponentTranslator';
+import english from '../../../i18n/generated-english/Table/plugins/columnResize/useTableColumnResize.generated';
+
+registerEnglishFallback(english);
 
 // =============================================================================
 // Config Type
@@ -46,14 +69,15 @@ export interface UseTableColumnResizeConfig {
   columnWidths?: Record<string, number>;
 
   /**
-   * Called when a resize operation completes (pointerup / Enter key).
-   * Consumer updates their `columnWidths` state here.
-   */
-  /**
-   * Called when a resize operation completes (pointerup / Enter key).
-   * Receives a map of ALL column keys that changed width — the resized column
-   * plus any other columns that were committed to pixel widths to prevent
-   * layout shift. Consumer should merge these into their columnWidths state.
+   * Called on pointerup after a drag, and on each ArrowLeft, ArrowRight, Home
+   * or End keypress (End only when `maxWidth` is finite). A cancelled drag
+   * calls nothing.
+   * Receives the pixel widths of every resizable header column Table has
+   * rendered except the last of them, which flexes: every rendered header
+   * column the `columns` config does not mark `resizable: false`, including a
+   * column a plugin adds; with column virtualization, only mounted columns. When that leaves no
+   * column, nothing is called. Consumer should merge these into their
+   * columnWidths state.
    */
   onColumnResizeEnd?: (updates: Record<string, number>) => void;
 
@@ -164,16 +188,13 @@ function computeColumnWidths(drag: DragState, delta: number): number[] {
     const neighbor = snapshots[neighborIndex];
     const self = snapshots[resizeIndex];
 
-    // Clamp: neighbor can't go below its min
     const maxDelta = neighbor.initialWidth - neighbor.minWidth;
-    // Clamp: self can't go below its min
     const minDelta = self.minWidth - self.initialWidth;
     const clampedDelta = Math.max(minDelta, Math.min(delta, maxDelta));
 
     widths[neighborIndex] = neighbor.initialWidth - clampedDelta;
     widths[resizeIndex] = self.initialWidth + clampedDelta;
   } else {
-    // Direct resize: clamp to min/max
     const self = snapshots[resizeIndex];
     const newWidth = Math.min(
       self.maxWidth,
@@ -333,6 +354,70 @@ const headerCellRelative = stylex.create({
 // Drag State (ref-based, not React state — avoids re-renders during drag)
 // =============================================================================
 
+type InlineSizes = readonly [width: string, minWidth: string, maxWidth: string];
+
+function readInlineSizes(th: HTMLTableCellElement): InlineSizes {
+  return [th.style.width, th.style.minWidth, th.style.maxWidth];
+}
+
+function setInlineSizes(th: HTMLTableCellElement, sizes: InlineSizes) {
+  th.style.width = sizes[0];
+  th.style.minWidth = sizes[1];
+  th.style.maxWidth = sizes[2];
+}
+
+/**
+ * A header cell's sizes during a pointer drag. The drag writes each size as
+ * `calc(<n>px)`, so another write during the drag of the same pixels still
+ * differs from the drag's own write.
+ */
+interface HeldCell {
+  th: HTMLTableCellElement;
+  /** The sizes before the drag, with any value another writer set during it. */
+  restore: InlineSizes;
+  /** The drag's last write, or `null` before its first write. */
+  written: InlineSizes | null;
+}
+
+/**
+ * The sizes to give back on a cancel. A size another writer set during the
+ * drag stays.
+ */
+function restoredSizes(cell: HeldCell): InlineSizes {
+  const written = cell.written;
+  if (written == null) {
+    return cell.restore;
+  }
+  const current = readInlineSizes(cell.th);
+  return [
+    current[0] === written[0] ? cell.restore[0] : current[0],
+    current[1] === written[1] ? cell.restore[1] : current[1],
+    current[2] === written[2] ? cell.restore[2] : current[2],
+  ];
+}
+
+function holdCellWidth(cell: HeldCell, px: string) {
+  cell.restore = restoredSizes(cell);
+  const marked = `calc(${px})`;
+  setInlineSizes(cell.th, [marked, marked, marked]);
+  cell.written = readInlineSizes(cell.th);
+}
+
+/** Leaves the drag's last sizes on the cell as plain pixels. */
+function releaseCell(cell: HeldCell) {
+  const written = cell.written;
+  if (written == null) {
+    return;
+  }
+  const current = readInlineSizes(cell.th);
+  const plain = (size: string) => size.replace(/^calc\((.*)\)$/, '$1');
+  setInlineSizes(cell.th, [
+    current[0] === written[0] ? plain(current[0]) : current[0],
+    current[1] === written[1] ? plain(current[1]) : current[1],
+    current[2] === written[2] ? plain(current[2]) : current[2],
+  ]);
+}
+
 interface ColumnSnapshot {
   key: string;
   th: HTMLTableCellElement;
@@ -357,6 +442,20 @@ interface DragState {
 // =============================================================================
 // Resize Handle Component
 // =============================================================================
+
+/**
+ * The window's inline extent, which a column with no maximum announces as its
+ * maximum, as an unbounded Resizable region does. Every handle shares one
+ * store and one listener, and render reads the stored width. The server has
+ * no window, so it renders none, and hydration then reads it.
+ */
+function useWindowInlineExtent(): number | null {
+  return useSyncExternalStore(
+    subscribeToWindowWidth,
+    readWindowWidth,
+    readNoWindowWidth,
+  );
+}
 
 interface ResizeHandleProps {
   columnKey: string;
@@ -384,6 +483,25 @@ function ResizeHandle({
   isDraggingRef,
   tableRef,
 }: ResizeHandleProps) {
+  const t = useComponentTranslator();
+  // The column's rendered width, which the handle announces. The shared
+  // resize observer reports it after layout, so render never reads layout.
+  // The handle's ref observes its header cell while the handle is attached.
+  const [renderedWidth, setRenderedWidth] = useState<number | null>(null);
+  const observeColumn = useCallback((handle: HTMLDivElement | null) => {
+    const th = handle?.closest('th');
+    if (th == null) {
+      return undefined;
+    }
+    return observeResize(th, entry => {
+      const width =
+        entry.borderBoxSize?.[0]?.inlineSize ??
+        th.getBoundingClientRect().width;
+      if (width > 0) {
+        setRenderedWidth(Math.round(width));
+      }
+    });
+  }, []);
   const setTableDragging = useCallback(
     (dragging: boolean) => {
       const table = tableRef.current;
@@ -455,7 +573,6 @@ function ResizeHandle({
         });
       }
 
-      // Find our column and neighbor in the snapshots by key
       const resizeIndex = snapshots.findIndex(s => s.key === columnKey);
       let neighborIdx: number | null = null;
       if (neighborKey) {
@@ -480,16 +597,16 @@ function ResizeHandle({
       handle.style.setProperty('--indicator-width', '2px');
 
       // Apply initial snapshot widths to ALL columns (freezes layout)
+      const held: HeldCell[] = snapshots.map(s => ({
+        th: s.th,
+        restore: readInlineSizes(s.th),
+        written: null,
+      }));
       const initialWidths = computeColumnWidths(drag, 0);
-      snapshots.forEach((s, i) => {
-        const px = `${initialWidths[i]}px`;
-        s.th.style.width = px;
-        s.th.style.minWidth = px;
-        s.th.style.maxWidth = px;
+      held.forEach((cell, i) => {
+        holdCellWidth(cell, `${initialWidths[i]}px`);
       });
       setTableDragging(true);
-
-      // --- Window-level listeners ---
 
       function onMove(ev: PointerEvent) {
         const d = dragStateRef.current;
@@ -502,11 +619,8 @@ function ResizeHandle({
           getRTLMultiplier(d.snapshots[d.resizeIndex].th);
         const widths = computeColumnWidths(d, rawDelta);
 
-        d.snapshots.forEach((s, i) => {
-          const px = `${widths[i]}px`;
-          s.th.style.width = px;
-          s.th.style.minWidth = px;
-          s.th.style.maxWidth = px;
+        held.forEach((cell, i) => {
+          holdCellWidth(cell, `${widths[i]}px`);
         });
       }
 
@@ -543,6 +657,9 @@ function ResizeHandle({
         // between clearing and React re-rendering with the new columnWidths.
         // The plugin's transformHeaderCell will set the same pixel values on
         // the next render, seamlessly replacing these inline styles.
+        for (const cell of held) {
+          releaseCell(cell);
+        }
 
         if (Object.keys(updates).length > 0) {
           configRef.current.onColumnResizeEnd?.(updates);
@@ -563,12 +680,11 @@ function ResizeHandle({
         dragStateRef.current = null;
         setTableDragging(false);
 
-        // Restore to pre-drag state by clearing all inline styles
-        d.snapshots.forEach(s => {
-          s.th.style.width = '';
-          s.th.style.minWidth = '';
-          s.th.style.maxWidth = '';
-        });
+        // Clearing the sizes would also drop the declared widths and floors
+        // that Table wrote, so each cell gets back the sizes it had.
+        for (const cell of held) {
+          setInlineSizes(cell.th, restoredSizes(cell));
+        }
       }
 
       function cleanup() {
@@ -659,7 +775,6 @@ function ResizeHandle({
 
       const widths = computeColumnWidths(drag, delta);
 
-      // Apply computed widths to DOM
       snapshots.forEach((s, i) => {
         const px = `${widths[i]}px`;
         s.th.style.width = px;
@@ -743,20 +858,41 @@ function ResizeHandle({
     ],
   );
 
-  const ariaLabel =
-    typeof columnHeader === 'string'
-      ? `Resize column ${columnHeader}`
-      : `Resize column ${columnKey}`;
+  // Named by the column's visible text, also when its header is a node; the key
+  // is the fallback only for a header with no reachable text.
+  const ariaLabel = t('@astryx.table.columnResize.resizeColumn', {
+    label: getNodeText(columnHeader) || columnKey,
+  });
+
+  // A focusable role="separator" requires a numeric aria-valuenow, so it
+  // falls back to the width the table asked for, then to the column's
+  // minWidth, until the column has been measured.
+  const valueNow = renderedWidth ?? currentWidth ?? minWidth;
+  // Without a maximum, ARIA's default of 100 applies, below most column
+  // widths. So an unbounded column announces a stand-in maximum that it never
+  // goes below. That range is not a real limit, so the handle also says its
+  // value in words.
+  const isUnbounded = !Number.isFinite(maxWidth);
+  const windowExtent = useWindowInlineExtent();
+  // The layout can render a column past its limits (a stretched table), so
+  // the announced range widens to hold the value it reports.
+  const announcedMax = isUnbounded
+    ? standInMaximum(windowExtent, valueNow, minWidth)
+    : Math.max(maxWidth, valueNow);
+  const announcedMin = Math.min(minWidth, valueNow);
+  const valueText = isUnbounded
+    ? t('@astryx.table.columnResize.widthValue', {width: Math.round(valueNow)})
+    : undefined;
 
   return (
     <div
+      ref={observeColumn}
       role="separator"
       aria-orientation="vertical"
-      // A focusable role="separator" requires a numeric aria-valuenow, so fall
-      // back to the column's minWidth before the width has been measured.
-      aria-valuenow={currentWidth ?? minWidth}
-      aria-valuemin={minWidth}
-      aria-valuemax={maxWidth === Infinity ? undefined : maxWidth}
+      aria-valuenow={valueNow}
+      aria-valuemin={announcedMin}
+      aria-valuemax={announcedMax}
+      aria-valuetext={valueText}
       aria-label={ariaLabel}
       tabIndex={0}
       // Lets the height observer find its own handles without matching any
@@ -777,7 +913,11 @@ export function useTableColumnResize<T extends Record<string, unknown>>(
   config: UseTableColumnResizeConfig,
 ): TablePlugin<T> {
   const configRef = useRef(config);
-  configRef.current = config;
+  // Syncs configRef with the committed render. A render that React discards,
+  // as a suspended transition does, must not leave its config behind.
+  useIsomorphicLayoutEffect(() => {
+    configRef.current = config;
+  });
 
   const dragStateRef = useRef<DragState | null>(null);
   const isDraggingRef = useRef(false);
@@ -855,7 +995,7 @@ export function useTableColumnResize<T extends Record<string, unknown>>(
     }
   }, []);
 
-  // Clean up observer on unmount
+  // Releases the table resize observer on unmount.
   useEffect(() => {
     return () => {
       unobserveTableRef.current?.();
@@ -924,6 +1064,7 @@ export function useTableColumnResize<T extends Record<string, unknown>>(
     };
   }, []);
 
+  // Releases the resize gate on unmount.
   useEffect(() => {
     return () => {
       gateCleanupRef.current?.();
@@ -974,14 +1115,12 @@ export function useTableColumnResize<T extends Record<string, unknown>>(
         props: HeaderCellRenderProps,
         column: TableColumn<T>,
       ): HeaderCellRenderProps {
-        // Skip columns that opt out of resizing
         if (column.resizable === false) {
           return props;
         }
 
         const overrideWidth = columnWidths?.[column.key];
 
-        // Derive per-column min width from the column's own width config
         const effectiveMinWidth = resolveColumnMinWidth(
           column.width,
           globalMinWidth,

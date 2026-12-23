@@ -13,6 +13,7 @@ export const docs = {
       {guidance: true, description: 'Use for cards that navigate to a detail page or trigger a single action.'},
       {guidance: true, description: 'Nest buttons or links freely inside; they handle their own events.'},
       {guidance: false, description: 'Use for toggling selection; use SelectableCard for that.'},
+      {guidance: false, description: 'Use with a transparent variant and no padding only to borrow the press model for a surface that owns its own box. Compose the chrome-free recipe in the useClickableContainer docs instead: it adds no Card styles to the page.'},
     ],
     anatomy: [
       {name: 'Container', required: true, description: 'Interactive div with hover/focus/active states.'},
@@ -26,7 +27,7 @@ export const docs = {
     {name: 'target', type: 'string', description: 'Link target.', default: "'_self'"},
     {name: 'isDisabled', type: 'boolean', description: 'Disables the card and removes a link destination; the card keeps its tab stop and is announced as disabled.', default: 'false'},
     {name: 'children', type: 'ReactNode', description: 'Card content.'},
-    {name: 'padding', type: '0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10', description: 'Inner padding.', default: '4'},
+    {name: 'padding', type: '0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10', description: "Inner padding. Omit it and the card takes the theme's card padding, as Card does.", default: "the theme's card padding (spacing step 4 with no theme)"},
     {name: 'variant', type: "'default' | 'transparent' | 'muted' | 'blue' | 'cyan' | 'gray' | 'green' | 'orange' | 'pink' | 'purple' | 'red' | 'teal' | 'yellow'", description: 'Background color variant.', default: "'default'"},
     {name: 'elevation', type: "'none' | 'low' | 'med' | 'high'", description: 'Resting shadow depth. Often raised to signal the whole card is clickable.', default: "'none'"},
     {name: 'width', type: 'SizeValue', description: 'Card width.'},
@@ -67,6 +68,7 @@ export const docsDense = {
       {guidance: true, description: 'Use for cards navigating to detail page or triggering single action.'},
       {guidance: true, description: 'Nest buttons/links freely inside; they handle own events.'},
       {guidance: false, description: 'Use for toggling selection; use SelectableCard instead.'},
+      {guidance: false, description: 'Use w/ transparent variant + no padding only to borrow press model for surface owning its own box; compose chrome-free recipe in useClickableContainer docs instead (no Card styles).'},
     ],
   },
   propDescriptions: {
@@ -75,11 +77,12 @@ export const docsDense = {
     href: 'navigation URL; every activation follows the shared navigation rule (see Link href)',
     target: 'link target',
     isDisabled: 'disables card, removes link destination, keeps tab stop',
-    padding: 'inner padding',
+    padding: "inner padding; default = theme's card padding (step 4 with no theme)",
     variant: 'background color variant',
     elevation: 'resting shadow depth: none|low|med|high; often raised to signal clickability',
     width: 'card width',
     height: 'card height',
     maxWidth: 'max card width',
+    children: 'card content',
   },
 };

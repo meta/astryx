@@ -13,13 +13,30 @@
  * jsdom-visible, plugin-owned signal that a column is pinned and at what offset.
  */
 
+import {createRef, useState} from 'react';
 import {afterEach, describe, it, expect, vi} from 'vitest';
-import {render, screen} from '@testing-library/react';
+import {act, render, screen} from '@testing-library/react';
 import {Table} from '../../Table';
 import {useTableStickyColumns} from './useTableStickyColumns';
 import {useTableColumnResize} from '../columnResize/useTableColumnResize';
-import {pixel, proportional} from '../../columnUtils';
-import type {TableColumn} from '../../types';
+import {useTableRowIndex} from '../rowIndex/useTableRowIndex';
+import {useTableColumnsVirtualization} from '../virtualization/useTableColumnsVirtualization';
+import {pixel, proportional, resolveColumnFloorWidths} from '../../columnUtils';
+import type {
+  ScrollWrapperRenderProps,
+  TableColumn,
+  TablePlugin,
+  TableRenderContext,
+} from '../../types';
+import type * as ColumnUtils from '../../columnUtils';
+
+vi.mock('../../columnUtils', async importOriginal => {
+  const actual = await importOriginal<typeof ColumnUtils>();
+  return {
+    ...actual,
+    resolveColumnFloorWidths: vi.fn(actual.resolveColumnFloorWidths),
+  };
+});
 
 // =============================================================================
 // Test Data
@@ -54,6 +71,34 @@ function getHeader(name: string): HTMLElement {
 // =============================================================================
 
 describe('useTableStickyColumns', () => {
+  it('resolves the column widths for the pinned offsets once per render, not once per cell', () => {
+    function Harness({rows}: {rows: Row[]}) {
+      const sticky = useTableStickyColumns<Row>({startKeys: ['name']});
+      return (
+        <Table
+          data={rows}
+          columns={columns}
+          idKey="id"
+          plugins={{stickyColumns: sticky}}
+        />
+      );
+    }
+    const many = Array.from({length: 20}, (_, index) => ({
+      ...data[index % 2],
+      id: String(index + 1),
+    }));
+    const resolve = vi.mocked(resolveColumnFloorWidths);
+    resolve.mockClear();
+    const {unmount} = render(<Harness rows={data} />);
+    const forTwoRows = resolve.mock.calls.length;
+    unmount();
+    resolve.mockClear();
+    render(<Harness rows={many} />);
+    // Twenty rows resolve the widths as often as two rows do.
+    expect(resolve.mock.calls.length).toBe(forTwoRows);
+    expect(getHeader('Name').style.insetInlineStart).toBe('0px');
+  });
+
   it('pins a start column at inset-inline-start: 0', () => {
     function Harness() {
       const sticky = useTableStickyColumns<Row>({startKeys: ['name']});
@@ -68,6 +113,30 @@ describe('useTableStickyColumns', () => {
     }
     render(<Harness />);
     expect(getHeader('Name').style.insetInlineStart).toBe('0px');
+  });
+
+  it("adds a row-number column's windowed extra width to the pinned offsets after it", () => {
+    function Harness() {
+      const rowIndex = useTableRowIndex<Row>();
+      const sticky = useTableStickyColumns<Row>({startKeys: ['name']});
+      return (
+        <Table
+          data={data}
+          columns={columns}
+          idKey="id"
+          plugins={{rowIndex, stickyColumns: sticky}}
+        />
+      );
+    }
+    render(<Harness />);
+    // The number column comes first, so Name sits after its 48px floor plus
+    // whatever extra width a windowed table gives it (none here).
+    expect(getHeader('Name').getAttribute('style')).toContain(
+      'calc(48px + var(--_table-logical-extra-0, 0px))',
+    );
+    expect(screen.getByRole('table').getAttribute('style') ?? '').not.toContain(
+      '--_table-logical-extra',
+    );
   });
 
   it('computes cumulative start offsets for contiguous pinned columns', () => {
@@ -178,6 +247,30 @@ describe('useTableStickyColumns', () => {
     expect(firstBodyCell!.style.insetInlineStart).toBe('0px');
   });
 
+  it('leaves the scroll wrapper untouched in children mode', () => {
+    let plugin: TablePlugin<Row> | undefined;
+    function Capture() {
+      plugin = useTableStickyColumns<Row>({
+        startKeys: ['name'],
+        endKeys: ['status'],
+      });
+      return null;
+    }
+    render(<Capture />);
+    const wrapper: ScrollWrapperRenderProps = {htmlProps: {}, xstyle: []};
+    const context: TableRenderContext = {
+      mode: 'children',
+      rowModel: 'flat',
+      logicalRowCount: 0,
+      headerRowCount: 1,
+      viewport: createRef<HTMLDivElement>(),
+    };
+    expect(plugin?.transformScrollWrapper?.(wrapper, context)).toBe(wrapper);
+    expect(
+      plugin?.transformScrollWrapper?.(wrapper, {...context, mode: 'data'}),
+    ).not.toBe(wrapper);
+  });
+
   it('is a no-op with an empty config — no cell gets an offset', () => {
     function Harness() {
       const sticky = useTableStickyColumns<Row>({});
@@ -285,6 +378,7 @@ describe('useTableStickyColumns', () => {
   describe('the scroll container attaches once', () => {
     afterEach(() => {
       vi.unstubAllGlobals();
+      vi.restoreAllMocks();
     });
 
     it.each([true, false])(
@@ -330,5 +424,192 @@ describe('useTableStickyColumns', () => {
         expect(observers).toBe(attached);
       },
     );
+
+    it('measures the shadows in each commit after a commit mounts a new table in the same scroll container', () => {
+      const observed = new Set<Element>();
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          observe(target: Element) {
+            observed.add(target);
+          }
+          unobserve(target: Element) {
+            observed.delete(target);
+          }
+          disconnect() {
+            observed.clear();
+          }
+        },
+      );
+      const reads = vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get');
+      function Harness({
+        isWindowed,
+        tick,
+      }: {
+        isWindowed: boolean;
+        tick: number;
+      }) {
+        const sticky = useTableStickyColumns<Row>({startKeys: ['name']});
+        const windowing = useTableColumnsVirtualization({
+          initialViewportWidth: 500,
+        });
+        return (
+          <Table
+            data={data}
+            columns={columns}
+            idKey="id"
+            aria-describedby={`tick-${tick}`}
+            plugins={{stickyColumns: sticky}}
+            virtualization={isWindowed ? windowing : undefined}
+          />
+        );
+      }
+      const {container, rerender} = render(
+        <Harness isWindowed={false} tick={0} />,
+      );
+      const wrapper = container.querySelector('.astryx-table-scroll-wrapper');
+      const first = container.querySelector('table');
+      expect(first != null && observed.has(first)).toBe(true);
+      reads.mockClear();
+      rerender(<Harness isWindowed={false} tick={1} />);
+      // A commit with the same table reads no layout.
+      expect(reads).not.toHaveBeenCalled();
+
+      rerender(<Harness isWindowed tick={2} />);
+      const second = container.querySelector('table');
+      // Windowing mounts a new table in the same scroll container.
+      expect(container.querySelector('.astryx-table-scroll-wrapper')).toBe(
+        wrapper,
+      );
+      expect(second).not.toBe(first);
+      expect(reads).toHaveBeenCalled();
+      reads.mockClear();
+      rerender(<Harness isWindowed tick={3} />);
+      // The new table is not observed, so each commit measures again.
+      expect(second != null && observed.has(second)).toBe(false);
+      expect(reads).toHaveBeenCalled();
+    });
+
+    it('measures the shadows at the resize notification when a component below the owner mounts a new table', () => {
+      const callbacks: ((entries: ResizeObserverEntry[]) => void)[] = [];
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(callback: (entries: ResizeObserverEntry[]) => void) {
+            callbacks.push(callback);
+          }
+          observe() {}
+          unobserve() {}
+          disconnect() {}
+        },
+      );
+      const reads = vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get');
+      let setWindowed: (isWindowed: boolean) => void = () => {};
+      function WindowedTable({
+        sticky,
+      }: {
+        sticky: ReturnType<typeof useTableStickyColumns<Row>>;
+      }) {
+        const [isWindowed, setIsWindowed] = useState(false);
+        setWindowed = setIsWindowed;
+        const windowing = useTableColumnsVirtualization({
+          initialViewportWidth: 500,
+        });
+        return (
+          <Table
+            data={data}
+            columns={columns}
+            idKey="id"
+            plugins={{stickyColumns: sticky}}
+            virtualization={isWindowed ? windowing : undefined}
+          />
+        );
+      }
+      function Owner() {
+        const sticky = useTableStickyColumns<Row>({startKeys: ['name']});
+        return <WindowedTable sticky={sticky} />;
+      }
+      const {container} = render(<Owner />);
+      const first = container.querySelector('table');
+
+      // Only the component below the owner commits: no refresh runs.
+      reads.mockClear();
+      act(() => {
+        setWindowed(true);
+      });
+      expect(container.querySelector('table')).not.toBe(first);
+      expect(reads).not.toHaveBeenCalled();
+
+      // The old table leaves, and the browser sends a notification, which
+      // measures the shadows.
+      for (const callback of callbacks) {
+        callback([]);
+      }
+      expect(reads).toHaveBeenCalled();
+    });
+  });
+});
+
+describe('useTableStickyColumns key changes', () => {
+  const pinColumns: TableColumn<Record<string, string>>[] = Array.from(
+    {length: 6},
+    (_, index) => ({key: `c${index}`, header: `Column ${index}`}),
+  );
+  const pinData = Array.from({length: 3}, (_, row) => {
+    const item: Record<string, string> = {id: `r${row}`};
+    for (const column of pinColumns) {
+      item[column.key] = `${row}:${column.key}`;
+    }
+    return item;
+  });
+  function Pinned({startKeys}: {startKeys?: string[]}) {
+    const sticky = useTableStickyColumns<Record<string, string>>({startKeys});
+    return (
+      <Table
+        aria-label="Pinned"
+        data={pinData}
+        columns={pinColumns}
+        idKey="id"
+        plugins={{sticky}}
+      />
+    );
+  }
+  function firstColumnPinned(container: HTMLElement) {
+    const header = container.querySelector('thead [data-column-key="c0"]');
+    return {
+      header: header?.hasAttribute('data-astryx-table-pinned'),
+      body: Array.from(container.querySelectorAll('tbody tr')).map(row =>
+        (row as HTMLTableRowElement).cells[0].hasAttribute(
+          'data-astryx-table-pinned',
+        ),
+      ),
+    };
+  }
+
+  it('pins and unpins body cells with their header when the keys change', () => {
+    const {container, rerender} = render(<Pinned />);
+    rerender(<Pinned startKeys={['c0']} />);
+    expect(firstColumnPinned(container)).toEqual({
+      header: true,
+      body: [true, true, true],
+    });
+    rerender(<Pinned />);
+    expect(firstColumnPinned(container)).toEqual({
+      header: false,
+      body: [false, false, false],
+    });
+  });
+
+  it('keeps one plugin object while the keys keep their values', () => {
+    const seen = new Set<unknown>();
+    function Recorder({startKeys}: {startKeys: string[]}) {
+      seen.add(useTableStickyColumns({startKeys}));
+      return null;
+    }
+    const {rerender} = render(<Recorder startKeys={['c0']} />);
+    rerender(<Recorder startKeys={['c0']} />);
+    expect(seen.size).toBe(1);
+    rerender(<Recorder startKeys={['c0', 'c1']} />);
+    expect(seen.size).toBe(2);
   });
 });

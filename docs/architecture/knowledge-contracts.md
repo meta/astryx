@@ -9,11 +9,21 @@ superseded_by: null
 approved_by: cixzhang
 approved_at: 2026-08-30
 owners: [cixzhang]
-applies_to: [AGENTS.md, .github/PULL_REQUEST_TEMPLATE/, docs/, packages/]
+applies_to:
+  [
+    AGENTS.md,
+    .github/PULL_REQUEST_TEMPLATE/,
+    .github/pull_request_template.md,
+    .github/scripts/api-tagalong.mjs,
+    scripts/lib/knowledge-status-phrases.mjs,
+    docs/,
+    packages/,
+  ]
 verified_by:
   [
     scripts/check-knowledge.test.mjs,
     scripts/specs-for-file.test.mjs,
+    scripts/lib/review-diff.test.mjs,
     .github/scripts/change-scope.test.mjs,
     .github/scripts/component-design-decisions.test.mjs,
     .github/scripts/lib/classify-visual.test.mjs,
@@ -21,6 +31,9 @@ verified_by:
     .github/scripts/review-signal-decision.test.mjs,
     .github/scripts/review-signal-workflow.test.mjs,
     .github/scripts/spec-owner-decision.test.mjs,
+    .github/scripts/api-tagalong.test.mjs,
+    scripts/lib/knowledge-status-phrases.test.mjs,
+    apps/docsite/src/__tests__/example-coverage.test.ts,
   ]
 deciding_specs: []
 ---
@@ -47,9 +60,28 @@ deciding_specs: []
       "INV27",
       "DEC-10",
       "DEC-12",
-      "DEC-13"
+      "DEC-13",
+      "DEC-15",
+      "INV28",
+      "INV31"
     ]
+  },
+  "concerns": {
+    "cross-folder-internal-module": {
+      "patterns": [
+        "from\\s+['\"]\\.\\./([A-Z]\\w*)/(?!\\1['\"])[A-Za-z]\\w*['\"]"
+      ],
+      "claims": ["DEC-22"]
+    }
   }
+}
+```
+
+<!-- path-applicability:v1 -->
+
+```json
+{
+  "paths": ["apps/docsite/**"]
 }
 ```
 
@@ -68,7 +100,10 @@ Astryx keeps different facts in different places:
 - Component contracts describe aggregate behavior one component promises.
 - Module contracts describe an independently contractible public hook, plugin,
   utility, or subsystem owned by one component. Private implementation helpers do
-  not require records.
+  not require records. A new internal module or hook that another component can
+  import, such as a package `internal/` export or a hook used outside the
+  component that owns it, is not a private helper: until a record defines it, it
+  needs an owner decision (contract before escalation step 5, DEC-22).
 - An optional `Design decisions` table inside a component or module contract
   records durable visual intent local to that owner. It does not hold exact pixel
   tuning or rules shared across components.
@@ -100,15 +135,24 @@ changed code or theme source
 
 A lookup can also start from any repository path. `pnpm specs:for <path>`
 lists every current record linked to that path, the system specs that decided
-those records, and the global claims the path's component triggers route. It
+those records, and the global claims the path's component triggers route, and
+for a JavaScript or TypeScript `*.test.*` or `*.spec.*` file those of the
+`testing` trigger too
+(DEC-23); with
+`--diff`, the claims the change's concerns route come first (INV20). It
 follows only links that records and files declare:
 
 - placement: the record itself, the component, module, or theme record whose
-  canonical location contains the path;
+  canonical location contains the path (a component or module record's location
+  is the source directory its folder under `docs/specs/components/` mirrors);
 - path fields: `applies_to`, `verified_by`, and `path-applicability:v1` patterns;
 - names: family `members`, design `components`, and `affects_consumer_docs` ids
   naming the path's component or consumer-doc topic;
-- citations: a system-spec number such as `AST-030` written in the file;
+- citations: a system-spec number such as `AST-030`, or a claim such as
+  `AST-108 FR4`, written in the file's prose, such as a Markdown document. The
+  lookup also reads one in a source comment, but INV29 moves each such link
+  into a record before the comment is removed, so removing a comment never
+  drops a file's only link to a record;
 - inheritance: the references a linked record relies on.
 
 A current record may cite a previous human decision. When the new case is within
@@ -155,9 +199,11 @@ Every record is either:
   kinds. Adding or removing a required field or section from an existing kind
   creates a later schema definition for that kind and migrates every active record
   of that kind in the same pull request.
-- **INV7 — Only pure spec changes use lightweight CI.** Every changed file must
-  be a component, module, family, design, theme, or system spec. A change to code,
-  architecture, guidance, templates, schemas, audits, or any unknown path runs
+- **INV7 — Only spec and document changes use lightweight CI.** Every changed
+  file must be a component, module, family, design, theme, or system spec, or a
+  document: root Markdown, `LICENSE`, a Changeset, or a file under `docs/` other
+  than the knowledge schemas and templates and the component import-boundaries
+  record. A change to code, templates, schemas, audits, or any unknown path runs
   normal CI.
 - **INV8 — Private operations stay private.** Public records never name or link
   private release or automation systems.
@@ -204,7 +250,46 @@ Every record is either:
   separable delta that violates current authority or requires a new human decision
   is removed or split before review asks the primary change to carry new authority.
   A specification is the path for an intentional durable decision, not the default
-  remedy for unrelated scope discovered during review.
+  remedy for unrelated scope discovered during review. An added or changed public
+  API row that no current record decides is the exception: it goes to human
+  review for an owner's decision instead (change coupling step 6).
+  Each review finding names its cause, read against the base: **introduced**,
+  when the pull request's own lines create the defect or make one on the base
+  worse; **pre-existing**, when the base already has it and the head leaves it
+  as the base had it; or **depends on an open decision**, when an open owner
+  ruling decides it. Only an introduced finding blocks. A pre-existing finding
+  becomes a follow-up with an owner, not the author's work, and a finding that
+  depends on an open decision waits for that decision instead of being posted
+  as a fix. When an open ruling decides the pull request, the review states
+  that one ruling first, names the owner group DEC-14 requires for what the
+  ruling decides, and routes it to one owner decision with a date; the fixes it
+  lists for either outcome are defects in the pull request's own lines. The
+  opening intent is the scope ceiling, and the first submitted implementation
+  is the baseline: a re-review reports what grew since that baseline, and
+  growth beyond the intent becomes a request to split it. After three review
+  generations at changed heads that each still find a blocking item, the review
+  adds no new findings and escalates the open items to the owner, each with its
+  landing-ready remedy (DEC-29).
+  On a failing contrast check, a theme's contrast test, Core's text-contrast
+  checks, the command line's media-surface check, or a `design:non-text-contrast`
+  review finding, the automated reviewer posts one image card for each rendered
+  use of the failing token or pair. A card shows the use at the head, and at
+  the base when the use exists there, in each colour mode the theme draws, with
+  the measured pair marked and its ratio and threshold. Each use carries its
+  finding's cause, and **another cue carries it** where, with the measured
+  treatment suppressed, another independent cue meets its own threshold
+  (`design:non-text-contrast` DR3).
+
+  INV15 gap: in the automated reviews of open pull requests, each review
+  generation checks again each place that states a claim the pull request
+  touches, whether or not that place changed, attaches no cause to a finding,
+  and lists fixes for both outcomes of an open owner ruling, so a pull request
+  that waits on a ruling collects new findings on unchanged text at each
+  generation.
+  INV15 gap: a failing contrast check reports a token, a pair and a ratio, with
+  no image of where the pair renders at the base or the head, so an author and
+  an owner judge a number instead of what a person sees.
+
 - **INV16 — Specs govern; generated review context only informs.** Committed current
   component, module, family, design, theme, architecture, and system records own
   intended product behavior. Reviewer-generated summaries, sections, checklists,
@@ -244,12 +329,17 @@ Every record is either:
 - **INV20 — Global review routing is explicit and claim-scoped.** A cross-cutting
   baseline participates without a component backlink only when its
   `review-applicability:v1` block declares `scope: "global"` and maps a semantic
-  trigger to exact claim ids in that same record. Review loads matching current
+  trigger or a concern to exact claim ids in that same record. Review loads matching current
   global claims before narrower records, then resolves the direct component,
   module, or family owner first when it governs the delta. The marker never makes
   the whole record, adjacent claims, drafts, or proposed-head authority govern.
   Every routed match records the base authority commit, record digest, record id,
-  path, trigger, claim id, claim title, and deterministic match reason.
+  path, trigger or concern, claim id, claim title, and deterministic match
+  reason. A record that owns a shared concern MAY list it in the block's
+  `concerns` map: the shared utility's names, the code patterns that re-implement it, and
+  the claims it routes. A change whose added shipped-source lines match a
+  concern routes those claims whatever the component record's
+  `review_triggers` list, and each match names the line that matched.
 - **INV21 — Component-local visual intent stays local and durable.** The optional
   `### Design decisions` table under `## Design relationships` belongs only to
   component- or module-local appearance intent that a future redesign must
@@ -260,7 +350,7 @@ Every record is either:
   pull request. External contributors follow the normal contribution flow and
   MUST NOT be asked to author specifications; maintainers own any missing
   authority. A human request supplies intent but becomes committed current
-  authority only through exact-head owner approval.
+  authority only through owner approval of the current spec content (DEC-14).
 
 ### Review evidence placement
 
@@ -273,6 +363,10 @@ Every record is either:
   individual run inventories. Accepted visual baselines, reusable stories and
   test fixtures, shipped documentation media, and repository-owned receipts
   explicitly permitted by their current owner remain versioned with the code.
+  A device or emulator clip that a verification row needs is kept by the
+  maintainers who checked it; the pull request states it in text (device or
+  emulator, browser, head, animation scale or slow-device profile, result) and
+  does not attach or link it.
 - **INV23 — Cleanup preserves historical evidence.** Removing disposable assets
   from the current tree MUST NOT rewrite history or break existing commit-pinned
   evidence links. Before deletion, every removed file has a verified public
@@ -285,7 +379,9 @@ Every record is either:
   the remote anchor, exact bytes, and existing links before removing source files.
 - **INV24 — Storage does not change proof or authority.** The pull request's text
   states the claim, tested build, relevant state, observed result, and evidence
-  links; an image or expiring artifact is not the only record of the conclusion.
+  links (none for a device or emulator clip that INV22 keeps with the
+  maintainers); an image or expiring artifact is not the only record of the
+  conclusion.
   Attachments remain evidence under INV16, not authority. Owner-specific receipt
   requirements, operational audit stores, and CI artifact lifetimes remain with
   their current owners. [AST-009](../specs/AST-009/spec.md) owns real-AT receipts;
@@ -325,6 +421,165 @@ Every record is either:
   and a candidate that is not a valid record fails `pnpm check:knowledge`.
   `README.md` index files, `plan.md` implementation plans, and the paths
   discovery already ignores are not candidates.
+
+### Consumer docs
+
+- **INV28 — Every public hook has a minimal, runnable example that demonstrates
+  it.** A public hook is a hook that a published package exports from a
+  published entry point, as the built API surface lists it
+  (`architecture:public-component-api` INV24). Its documentation includes at
+  least one realistic, runnable example: a live template block that names the
+  hook as its example target (`exampleFor`, or `alsoExampleFor` when the block
+  also serves another page).
+  The example:
+  - shows the hook inside a component solving the use case its docs state;
+  - imports the package's own code only through its public entry points;
+  - covers the hook's main parameters and return values;
+  - passes the docs build;
+  - gets its visible behavior from the hook itself, so removing the hook breaks
+    what the example shows; and
+  - is minimal: only the code needed to show the use case, with no unrelated UI
+    or styling.
+
+  How a docs page selects and orders its example blocks belongs to
+  `architecture:template-authoring`. A public hook without a conforming example
+  is a docs gap, tracked as an issue in the repository's issue queue (DEC-16).
+
+### Source comments
+
+- **INV29 — Source comments explain only non-obvious work.** Names, structure,
+  and control flow make source code explain itself. A comment that restates
+  what the code does is a defect: the fix is clearer code, not a comment. A
+  source comment explains only what a reader cannot see in the code: a reason,
+  a constraint, an invariant, or a browser or platform quirk. It never narrates
+  the code, restates a name or a type, names a pull request, an issue, or a
+  date, or quotes or cites a knowledge record. The record links the code, so
+  `pnpm specs:for <path>` finds the governing record, and a component's
+  `{Name}.spec.md` holds its record ids. When a comment's citation is a file's
+  only link to a record or claim, a record links the file first, and only then
+  is the comment removed, so `pnpm specs:for <path>` lists the same records and
+  cited claims before and after. A whole-record citation, such as `AST-108`,
+  becomes an `applies_to`, `verified_by`, or `path-applicability:v1` link in
+  the cited record. Those links reach the whole record, so they cannot keep a
+  cited claim, such as `AST-108 FR4`. A claim-scoped reference in the file's
+  own component, module, or theme record keeps it, in the reference field for
+  the cited record's kind, such as `system_specs: [spec:AST-108/FR4]` in the
+  `Spinner` record for `Spinner.tsx`. Until a record holds one of these
+  links, the citation stays. Comments follow the
+  ASD-STE100 Simplified Technical English style: at most 20 words in an
+  instruction and 25 in a description,
+  one topic per sentence, active voice, present tense, simple words with one
+  meaning each, and no idioms or filler. These comments stay:
+  - the copyright line;
+  - the file header: `@input`, `@output`, `@position`, and `SYNC:` reminders,
+    in about 12 lines at most, with no prose that repeats the main JSDoc;
+  - JSDoc on exported components, props, hooks, and utilities, with untagged
+    `@example` fences;
+  - the note on each Effect that names the external system it synchronizes
+    (`architecture:react-component-runtime` INV3);
+  - directives a tool reads: lint and TypeScript directives, the `@pr-a11y`
+    routing lines in the header comments of browser accessibility spec files
+    that `spec:AST-030` FR12 reads, and any other comment line a repository
+    tool parses.
+
+Example. This comment breaks INV29. It cites a record, packs several topics
+into long sentences, and restates the `finalFocusRef` line below it:
+
+```ts
+// The returned focus shows the focus-visible ring only after keyboard
+// input (`architecture:interaction-modality` INV1). The native close
+// may already have restored focus to the target with a ring; the helper
+// clears it first.
+//
+// With a sheet still open beneath this one, focus returns into that
+// sheet: to the opener when it is there, else to the sheet's panel.
+//
+// An explicit `finalFocusRef` always receives focus, as released. The
+// recorded opener of a non-modal sheet does so only if the person was
+// still in the sheet when it closed (`hidePopover()` never moves
+// focus, and the page behind it was live, so focus the person took
+// elsewhere stays there).
+```
+
+This comment follows INV29. Each sentence states one fact, and the code states
+the rest:
+
+```ts
+// The native close can show a focus ring on the target. Clear it. The ring
+// shows only after keyboard input.
+//
+// If a sheet is open below, focus goes to this sheet's opener when it is in
+// that sheet, else to that sheet's panel.
+//
+// A non-modal sheet returns focus to its opener only if focus was still in
+// the sheet. The page behind it stays live, so the person can move focus
+// away first.
+```
+
+### External links
+
+- **INV30 — A new external link from outside the team needs a human owner.** A
+  pull request whose author is not on the team that adds an external URL (a
+  link to a site other than this repository and Astryx's own sites) to the
+  docsite or to package documentation is never approved or merged by
+  automation. A human owner approves it, and the reviewer checks that each new
+  link belongs. Team-authored links follow the normal gates (DEC-17). In this
+  rule:
+  - **the team** is the accounts listed in `.github/ENGOWNERS` or
+    `.github/DESIGNOWNERS` on `main`. Bot accounts are never on the team.
+  - **Astryx's own sites** are this repository on GitHub, the Astryx docsite,
+    Astryx preview deployments, and the `@astryxdesign` packages on npm. Links
+    to web standards and platform references (W3C, WHATWG, MDN, TC39) and
+    reserved example domains are not external links for this rule.
+  - **a human owner** is `cixzhang` or a DESIGNOWNER, approving the exact head.
+
+### Approval lines
+
+- **INV31 — A record's approval lines are append-only.** A pull request that
+  changes or removes an existing decision's Decider line, or replaces a
+  record's `approved_by` with a different account, needs that original
+  decider's approval at its exact head; `cixzhang`'s own pull request counts as
+  hers. Adding a decision or an approver needs nothing extra (DEC-18). In this
+  rule:
+  - **the original decider** is the account the existing line names.
+  - **approval** is an approving review at the exact head, or a
+    `/approve-spec <full head SHA>` comment, from that account. Any decider
+    other than `cixzhang` approves the exact head, also on their own pull
+    request.
+  - **a change** is an edit to or removal of the line, a removed decision
+    included. A line that only moves, text added after an unchanged Decider
+    line, and a placeholder decider that a real decider replaces are not
+    changes.
+
+### Record status
+
+- **INV32 — Records state behavior and decisions, not project status.** A
+  record states intended behavior, boundaries, owners, evidence, and
+  decisions. It does not state how far the work behind it has got or the
+  order in which that work happens (DEC-20). This holds in every section, a
+  gap or current-state section included. In this rule:
+  - **build status** is a statement of what is written, built, or shipped so
+    far: "the build has not started", "no code yet", "no module exists yet",
+    "not built", "not yet implemented", "follow-up work".
+  - **sequencing** is a statement of work order: "first consumer", "first
+    adopter", "adoption order", "Table adopts it first", "lands before",
+    "phase 1". An order the system itself follows, such as a release rule that
+    a deprecation ships before a removal, is behavior, not sequencing.
+  - **a requirement gap** is allowed in the form
+    `<FR or INV id> gap: <observable mismatch>`. It names what the system does
+    today that the requirement forbids, and it states no build status or
+    sequencing.
+  - **a status line** is allowed: at most one line, such as
+    `Status: in progress`, that says only that the record is still in
+    progress.
+  - **a lifecycle field** is allowed: a field a knowledge template requires,
+    such as a system spec's `phase` or the `Released default preserved`
+    line, states the record's own lifecycle, not build progress, and stays.
+  - Implementation plans (`plan.md`) track work and are outside this rule.
+
+### Public API scope
+
+- **INV33 — Every public API row a pull request adds or changes is named in its scope.** A pull request names the components and modules it changes, and lists its public API rows by component. A row outside that named scope that no current owner-approved record decides is sent to an owner with the row listed, and the pull request doesn't merge until the row is named and owner-approved, or split into its own pull request. A row outside the scope that a current record decides needs no further step (INV25), but the status still lists it as outside the scope, so a reviewer sees it. A behavior handler (a public event or callback prop, such as `onClick`, that makes a component act on input) added outside the scope warns.
 
 ## Path applicability
 
@@ -373,11 +628,31 @@ In an opted-in record, replace the example marker with
 `public-api`, `react-runtime`, `responsive`, `scrolling`, `specification`,
 `styling`, `testing`, `theming`, `tokens`, and `visual`. Every trigger has a
 non-empty list of unique claim ids, and each id resolves to an explicit numbered
-claim in that record. The checked-in validator rejects unsupported triggers,
-malformed blocks, missing or duplicate claims, and empty routing.
+claim in that record. A block may add, or carry instead of `triggers`, a
+`concerns` map (INV20). Each lower-kebab concern lists `claims` and at least one
+of `names` (identifiers of the shared utility) and `patterns` (regular
+expressions for code that re-implements it):
+
+```json
+{
+  "scope": "global",
+  "concerns": {
+    "slot-presence": {
+      "names": ["isRenderable"],
+      "patterns": ["typeof [\\w.]+ !== 'boolean'"],
+      "claims": ["INV16"]
+    }
+  }
+}
+```
+
+A concern lives in the record that owns its claims, so a claim is routed from
+one source. The checked-in validator rejects unsupported triggers, malformed
+blocks, missing or duplicate claims, invalid patterns, and empty routing.
 `scripts/review-global-baselines.mjs` requires both the exact reviewed head and
 its full base authority commit, verifies that commit is the head's `origin/main`
-merge base, and emits deterministically sorted match rows. It therefore cannot
+merge base, emits deterministically sorted match rows, and lists in
+`concernMatches` the claims whose concerns the head's added lines match. It therefore cannot
 read a proposed head as its own authority. Consumers load those rows before narrow lookup, preserve their
 provenance in a review receipt, and apply only the cited claim after the direct
 owner has been resolved.
@@ -401,15 +676,15 @@ Before writing:
 Begin each component or module contract with this reader-first projection after its
 title:
 
-| Area                    | Contract                                                                                                                        |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| Public contract         | State the exact public API, concept, or syntax delta; write `None` when none changes.                                           |
-| Behavior                | State the observable governing behavior, including the decisive default, boundary, or precedence rule.                          |
-| End-user impact         | Name who is affected, in what state, and what improves, worsens, or remains unchanged.                                          |
-| Builder impact          | Name migration work and every new caller choice; write `None` when there is no new burden.                                      |
-| Compatibility/readiness | State default compatibility, additive/breaking status, authority and implementation state, and material evidence still pending. |
-| Review checks           | List the few concrete conditions that make an implementation or proposal rejectable under this contract.                        |
-| Governing rules         | Link the canonical owner and only the current clauses needed to justify the projection.                                         |
+| Area                    | Contract                                                                                                                         |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Public contract         | State the exact public API, concept, or syntax delta; write `None` when none changes.                                            |
+| Behavior                | State the observable governing behavior, including the decisive default, boundary, or precedence rule.                           |
+| End-user impact         | Name who is affected, in what state, and what improves, worsens, or remains unchanged.                                           |
+| Builder impact          | Name migration work and every new caller choice; write `None` when there is no new burden.                                       |
+| Compatibility/readiness | State default compatibility, additive/breaking status, authority, requirement gaps (INV32), and material evidence still pending. |
+| Review checks           | List the few concrete conditions that make an implementation or proposal rejectable under this contract.                         |
+| Governing rules         | Link the canonical owner and only the current clauses needed to justify the projection.                                          |
 
 Architecture records use the same position and footer with architecture-specific
 rows:
@@ -420,7 +695,7 @@ rows:
 | System behavior         | State shipped system behavior, including the decisive invariant, boundary, or precedence rule.                                 |
 | End-user impact         | Name who is affected, in what state, and what improves, worsens, or remains unchanged.                                         |
 | Builder impact          | Name the implementation decisions, coordination work, or workarounds this architecture removes or adds.                        |
-| Compatibility/readiness | State compatibility effect, authority and implementation state, and material evidence still pending.                           |
+| Compatibility/readiness | State compatibility effect, authority, requirement gaps (INV32), and material evidence still pending.                          |
 | Review checks           | List boundary violations, product-API mechanism leaks, or lost invariants/evidence distinctions that make a change rejectable. |
 | Governing rules         | Link the deciding specs and only the current clauses needed to justify the projection.                                         |
 
@@ -438,6 +713,11 @@ Then write the authoritative body:
   `docs/contributing/spec-writing.md` turns this rule and INV10 into a rubric;
   a pull request that creates or changes a record reports that rubric's results
   in its description before review.
+- State intended behavior and decisions, not project status: no build status
+  and no work order (INV32). A requirement gap reads
+  `<FR or INV id> gap: <observable mismatch>`, one line such as
+  `Status: in progress` may say the record is still in progress, and the
+  lifecycle fields a template requires stay.
 - Use familiar words and short, direct sentences.
 - State each rule fully once, beside the conditions and exceptions that control it.
   Later sections cite its ID or canonical owner instead of restating the prose.
@@ -553,7 +833,12 @@ Before any component, module, family, design, theme, or architecture record beco
    Review may request that contraction without deciding the tagalong's semantics,
    then continue reviewing the remaining change. A `novel-human` delta enters a
    private human hold only when it is the primary intent, is inseparable from it,
-   or the author or owner explicitly chooses to pursue it.
+   or the author or owner explicitly chooses to pursue it. An added or changed
+   row of a pull request's public API delta
+   (`architecture:public-component-api` INV24) that is `novel-human` instead
+   sends the pull request to human review with that row listed, whether or not
+   it is separable; an owner of that record accepts, splits, or removes it, and
+   review never requests changes for that row alone.
 7. A bug fix is `preserves` only when it restores existing current authority
    without changing public API or public behavior beyond that contract. Any
    separable API, visual, layout, or interaction tagalong follows step 5 or 6
@@ -584,8 +869,12 @@ Review and build should converge on the smallest ideal change that can land:
    specification unless changing policy is itself an intentional, separately
    reviewable goal.
 4. For an unsettled but separable delta, remove or split it. Continue the primary
-   change without asking the contributor to solve adjacent system design.
-5. Escalate only a surviving, intentional `novel-human` delta. Record only the
+   change without asking the contributor to solve adjacent system design. An
+   undeclared public API row is the exception: it goes to human review for an
+   owner to accept, split, or remove (change coupling step 6).
+5. Escalate only a surviving, intentional `novel-human` delta, an undeclared
+   public API row, or a new internal module or hook that no record defines
+   (System model, DEC-22). Record only the
    exact decision needed for that delta; adjacent module behavior may stay
    uncontracted.
 
@@ -600,7 +889,9 @@ contraction. It does not merely report that authority is missing.
    specification.
 2. A reviewer or agent applies the contraction path above. Only a surviving,
    intentional `novel-human` question proceeds; the contributor does not invent
-   the answer or specify unrelated adjacent behavior.
+   the answer or specify unrelated adjacent behavior. An undeclared public API
+   row also proceeds, as change coupling step 6 describes, rather than being
+   removed or split by review.
 3. An authorized owner answers in the pull-request review.
 4. A maintainer or agent records that ruling in the canonical owning record.
    - Prefer a commit in the same pull request when maintainers can update the
@@ -669,22 +960,33 @@ this flow passes the historical review benchmark and is enforced on pull request
 - `AGENTS.md` points reviewers to the narrowest relevant record.
 - `docs/templates/knowledge/` contains the only authoring forms; a package keeps
   no template of its own (INV27).
-- Component records are direct `<PublicName>.spec.md` children of a component
-  root. Component roots are the component directories of Core
-  (`packages/core/src/`) and Lab (`packages/lab/src/`), the source roots of the
-  flat component packages `scripts/component-packages.cjs` registers (Charts,
-  RichText, and Vega keep their records directly in `src/`), and the component
-  directories of every platform implementation package, such as
-  `packages/native/apple/Sources/Astryx/` for Swift. A platform implementation's record has the id
+- Component records live in `docs/specs/components/<ComponentRoot>/`, one
+  folder per component root, as direct `<PublicName>.spec.md` children
+  (DEC-15). The folder tree mirrors the component's source tree: a component
+  root is a component directory of Core (`packages/core/src/`) or Lab
+  (`packages/lab/src/`), or a top-level module of a flat component package
+  `scripts/component-packages.cjs` registers (Charts, RichText, and Vega), whose
+  record is `docs/specs/components/<PublicName>/<PublicName>.spec.md`. The
+  package that owns a record is the one whose source tree has its component
+  root; when two packages have a root of that name, it is the one holding the
+  record's code. A platform implementation's record sits in the same folder as
+  `<PublicName>.<language>.spec.md` (for example
+  `docs/specs/components/Button/Button.swift.spec.md`), has the id
   `component:<language>/<PublicName>` (for example `component:swift/Button`),
   names its core component in `platform_of` (`component:<PublicName>`), and
   states only what that platform adds or must do differently; the core record
   keeps the shared contract (INV2). Until the core component has its own
-  record, its public source and documentation stand in as that contract. The public name normally matches the root; a parent/member
-  exception requires an exact top-level or full inline consumer-doc entry in
-  that root. Public semantic module records are nested at least one directory
-  beneath the same root as `<PublicName>.spec.md`; the parent component's
-  `modules` list and the module's `parent_component` field must agree. Hidden,
+  record, its public source and documentation stand in as that contract. The
+  public name normally matches the root; a parent/member exception requires an
+  exact top-level or full inline consumer-doc entry in that root. Public
+  semantic module records are nested at least one directory beneath the same
+  folder as `<PublicName>.spec.md`, usually in `modules/`, or in a plugin's
+  own folder such as `Table/plugins/rowStatus/`. The subdirectory need not
+  match where the module's code sits: lookup reaches the record by the code's
+  file name or its `verified_by` evidence. The parent component's `modules`
+  list and the module's `parent_component` field must agree. Neither a
+  component package's source tree nor `packages/native/apple/Sources/` holds a
+  `*.spec.md`. Hidden,
   fixture, test, generated, build-output, coverage, dependency, and
   `*.generated.spec.md` paths are ignored consistently by discovery and PR
   routing.
@@ -711,13 +1013,31 @@ this flow passes the historical review benchmark and is enforced on pull request
   component/module changes as no DD change, DD-only, or mixed from trusted base
   and head bytes. DD-only requires unchanged path, kind, authority, and every byte
   outside a valid optional block.
-- `.github/scripts/change-scope.cjs` identifies pure spec-record changes.
-- `.github/workflows/spec-owner-gate.yml` binds approval to the exact pull
-  request head. Approval for every record kind derives from `.github/ENGOWNERS`;
-  current design and theme records, normative design assets, and DD-only current
-  component/module changes additionally accept `.github/DESIGNOWNERS`. A mixed
-  DD plus other component/module edit requires both groups. Record metadata never
-  self-authorizes. The workflow enables auto-merge only for pure spec changes.
+- `.github/scripts/knowledge-paths.cjs` holds the one list of record paths.
+  It names the records `check:knowledge` discovers and the owner-gated paths:
+  every record; every Markdown file under `docs/specs/` or a package's
+  `specs/` or `docs/architecture/`, READMEs included; every Markdown file in
+  the family, design, architecture and theme-docs folders except each
+  folder's `README.md` index; every `*.spec.md` in a theme package; and the
+  normative design assets. Ignored locations stay ignored.
+- `.github/scripts/change-scope.cjs` identifies pure spec-record changes and
+  the owner-gated paths a change touches, and classifies paths for callers
+  outside the workflow (`--classify-paths`).
+- `.github/workflows/review-signal.yml` publishes the one review gate,
+  `review-required`, which carries spec-owner approval too (DEC-14). One owner approval covers every knowledge-record change in the pull
+  request and binds the approved spec content, not a commit. Approval for every
+  record kind derives from `.github/ENGOWNERS`; current design and theme records,
+  normative design assets, and DD-only current component/module changes
+  additionally accept `.github/DESIGNOWNERS`, except that a design owner's
+  approval (a review or `/approve-spec`) does not alone approve an accessibility
+  requirement or a deprecation, even inside a current design or theme record
+  (DEC-14). A mixed DD plus other
+  component/module edit requires both groups. An owner-gated Markdown file with
+  no authority of its own, such as a generated table beside a spec, requires an
+  engineering owner. Record metadata never
+  self-authorizes. The gate decides approval only; it never enables auto-merge.
+  The gate does not detect a new external link from outside the team (INV30);
+  see the enforcement gap under Verification.
 - `.github/workflows/review-signal.yml` lets a DESIGNOWNER author bypass the
   engineering gate only when trusted-base code verifies every changed Core line
   against the fetched base/head source bytes as a conservative declaration inside
@@ -729,20 +1049,26 @@ this flow passes the historical review benchmark and is enforced on pull request
   Safe-space classification considers both current and previous paths: only
   changes whose every path is safe are excluded, and any rename crossing that
   boundary is an engineering reason.
-  Engineering and design reviews count only when their `commit_id` equals the
-  current pull-request head. The direct reconciler clears only a current-head
+  Engineering and design reviews count for the current pull-request head only
+  when their `commit_id` equals the head and they were submitted at or after
+  the head was pushed: the later of the head commit's committer date and the
+  creation of its first check suite. GitHub can re-bind an older review to a
+  new head. An unreadable push time counts no review. The direct reconciler clears only a current-head
   gate already owned by `review-signal`; an effective ENGOWNER
-  `CHANGES_REQUESTED` or `DISMISSED` state first restores the hard status gate to
-  pending, then restores its advisory label. A failed status write performs no
+  `CHANGES_REQUESTED` state first fails the hard status gate, and a `DISMISSED`
+  state first restores it to pending (`spec:AST-030` FR15); then it restores its
+  advisory label. A failed status write performs no
   preceding label mutation.
   Approval, withdrawal, and dismissal all recheck the head immediately before
   mutation, and an ungated head never acquires a gate from review state alone.
   For an author whose live repository permission is write or admin, the
   review app named in the `REVIEW_APP` repository variable also satisfies the
-  engineering gate under DEC-11. Only that app's latest `APPROVED`,
-  `CHANGES_REQUESTED`, or `DISMISSED` review whose `commit_id` equals the current
-  head counts. Both workflows read the author's permission at every evaluation
-  and publish the status with their own Actions token.
+  engineering gate under DEC-11 outside React Native lab (DEC-25). Only that app's latest `APPROVED`,
+  `CHANGES_REQUESTED`, or `DISMISSED` review that counts for the current head
+  under the same rule counts. Both workflows read the author's permission at every evaluation
+  and publish the status with their own Actions token. The direct reconciler
+  also reads the pull request's changed files, and a list it cannot read in full
+  leaves the app's reviews without effect.
 
 ## Deciding specs
 
@@ -770,8 +1096,8 @@ maintainers and review agents are responsible for the spec system. They record
 the ruling in the same branch when possible, or in a small linked lower spec PR
 when the contributor branch cannot be updated. Rejected implementation is
 removed or changed; a rejected alternative is recorded only when it protects a
-consequential boundary from being debated again. Final exact-head approval
-attests that the decision and implementation agree.
+consequential boundary from being debated again. Final owner approval of the
+current spec content attests that the decision and implementation agree.
 
 Rejected: requiring the owner to open a second pull request for every ruling,
 because it separates the answer from the change and adds unnecessary review
@@ -801,7 +1127,7 @@ authority.
 When an otherwise reviewable change carries a separable contradiction or unsettled
 decision, remove or split that delta and keep the primary intent moving. Recommend
 a specification only when the surviving delta is intentionally pursued as durable
-behavior, not because review discovered adjacent incompleteness.
+behavior, not because review discovered adjacent incompleteness. An undeclared public API row is the exception: change coupling step 6 sends it to human review for an owner's decision, and review does not remove or split it.
 
 Rejected: turning every uncontracted tagalong into a specification project, because
 that makes a narrow repair absorb unrelated design work and leaves the contributor
@@ -908,8 +1234,8 @@ remains in `docs/design/`.
 A team DESIGNOWNER may include the local decision, implementation, and evidence
 in one atomic appearance-only pull request. DD-only current-record changes route
 to design approval; mixing a DD edit with another component/module contract edit
-requires both design and engineering. A DESIGNOWNER's exact-head ready transition
-may satisfy the design group. The Core code gate is bypassed only when trusted-base
+requires both design and engineering. A DESIGNOWNER approves with
+`/approve-spec <sha>` like every other owner. The Core code gate is bypassed only when trusted-base
 classification proves an existing-file declaration-only appearance diff and no
 other code reason applies. Any uncertainty, contributor-authored change, behavior,
 JSX, API, package, barrel, new component, or unknown runtime path fails closed to
@@ -918,11 +1244,11 @@ engineering review.
 External contributors explain intent and supply normal evidence; maintainers own
 specification work and never require contributors to author it. A request or
 conversation is decision input, not committed authority. The edited current
-record becomes reusable only after exact-head owner approval.
+record becomes reusable only after owner approval of its content (DEC-14).
 
 Rejected: sidecar records or one design record per pixel tweak, because they split
 routine intent from its owner; treating a design request as authority before
-exact-head approval, because reviewable intent is not yet committed policy.
+owner approval, because reviewable intent is not yet committed policy.
 
 ### DEC-11 — A review-app approval clears the code gate for write-access authors
 
@@ -938,6 +1264,11 @@ commit makes it pending again. An effective ENGOWNER request for changes on the
 exact head keeps the gate pending over an app approval, and an ENGOWNER approval
 still clears the gate for every author.
 
+Amended by `spec:AST-030` DEC-35: a request for changes at the exact head, from
+an engineering owner or from the review app where its verdict counts, fails the
+gate instead of keeping it pending; a dismissal or a new commit still makes it
+pending.
+
 Authors without write permission, including read-only members and fork
 contributors, keep ENGOWNER approval as the only way to clear the gate. The
 permission comes from the repository's collaborator permission at evaluation
@@ -945,6 +1276,8 @@ time, not from owner lists, organization membership, or author association. An
 unset `REVIEW_APP`, an unreadable permission, or any lower permission leaves the
 app's reviews without effect. The status is published by the workflow's own
 identity, never by a person's account.
+
+In React Native lab (DEC-25), only an ENGOWNER approval clears the gate. For a design owner's code in a package other than Core, Lab and the themes, or an added, removed or renamed token (DEC-30), only an ENGOWNER approval clears the gate.
 
 Rejected: counting any app approval on the pull request, because an approval of
 an earlier head or one followed by a request for changes would keep the gate
@@ -984,41 +1317,421 @@ documentation stand in as that contract.
 Rejected: package-local spec formats, because their records skip structure
 checks, the owner gate, and path routing.
 
+### DEC-14 — One owner approval binds a pull request's spec content
+
+**Reference:** `architecture:knowledge-contracts/DEC-14`
+**Decider:** `cixzhang`, `2026-10-28`
+
+A spec owner reviews a pull request's knowledge-record changes together and
+approves or reworks them as a whole. The approval binds the **spec content**:
+one fingerprint over every changed owner-gated path, each read at a commit. In
+Markdown records the fingerprint omits the front-matter `authority`,
+`approved_by`, and `approved_at` values, so recording an approval and moving a
+record from `draft` to `current` never change it. The workflow computes every
+fingerprint from the pull request's files; no comment, label, or status
+supplies it.
+
+- **Approving acts.** Each of these, by an eligible owner, approves the content
+  of the commit it names, and counts while that commit's fingerprint equals the
+  current head's:
+  - an `/approve-spec <sha>` comment naming a full commit SHA; the SHA states
+    which content the owner reviewed;
+  - a GitHub approving review, for its commit.
+
+  `/revoke-spec`, with or without a SHA, and a request for changes on other
+  spec content withdraw that owner's approval until they approve again. A
+  request for changes on the current spec content holds the gate until that
+  owner approves again. Reactions are not approvals.
+  Eligibility follows the owner groups above. An ENGOWNER author may approve
+  their own pull request with `/approve-spec`, and that approval is complete
+  (DEC-27); an approving review by the author never counts. Design owners
+  listed in `.github/DESIGNOWNERS` approve
+  design and theme records (design rules and decisions: the visual and
+  interaction look), including on their own pull requests with
+  `/approve-spec`. Public API, behavior rules, accessibility requirements and
+  deprecations need an engineering owner (`.github/ENGOWNERS`): a design
+  owner's approval (a review or `/approve-spec`) does not alone approve an
+  accessibility requirement or a deprecation, even inside a current design or
+  theme record. Current gap: the gate routes approval by record kind, so a
+  design owner's approval alone clears a current design or theme record whose
+  change carries an accessibility requirement or a deprecation, both their own
+  `/approve-spec` on their pull request and their approving review on a
+  contributor's pull request. `.github/scripts/spec-owner-decision.cjs` picks
+  the owner group by record kind only and has no check for an accessibility
+  requirement or a deprecation.
+
+- **What keeps approval.** Commits that change only other paths, merges from
+  the base branch, rebases, and approval bookkeeping keep the fingerprint, so
+  they keep every approval.
+- **What resets it.** A change to approved spec text, a newly changed spec
+  path, or a head that drops an approved spec change; the earlier approval stops
+  counting until an owner approves a commit that carries the current content.
+- **One review gate.** `review-required` carries both the code review and the
+  spec approval. Code review leads while it is missing; once it is satisfied, a
+  missing spec approval shows on the same status; success needs both. A missing
+  approval is `pending`, never a failure; a request for changes on the code
+  review fails it (`spec:AST-030` FR15). The status names who can approve:
+
+  | Spec groups still missing                | `review-required` text                                                                    |
+  | ---------------------------------------- | ----------------------------------------------------------------------------------------- |
+  | engineering (alone or with design/theme) | `⏳ Waiting for human spec approval: an eng owner can reply /approve-spec <sha>`          |
+  | design or theme only                     | `⏳ Waiting for human spec approval: a design or eng owner can reply /approve-spec <sha>` |
+
+  A request for changes holding the gate names its owner instead: `…: @owner
+requested changes and can reply /approve-spec <sha>`. An approved spec change
+  reads `✅ Spec approved by @owner` beside the code review result. An ENGOWNER
+  approval satisfies every group.
+
+- **Details.** The gate's details give the head's command to copy, list the
+  changed records (id, title, authority change, and the group each needs), the
+  changed paths and the fingerprint, and say why an earlier act no longer
+  counts: the spec changed after approval, it was revoked, or the command was
+  malformed.
+- **Decision record.** `spec-owner-approval` reports the spec half with a
+  minimal description, and the other writers of `review-required` read the
+  spec half from it. It is not a required check and decides nothing
+  `review-required` does not already show.
+- **Event coverage.** Every pull-request event, same-repository review, and
+  owner command re-evaluates the gate, and each evaluation publishes a terminal
+  state for the head it read. A fork review carries a read-only token and is
+  skipped, so owners approve a fork pull request with the command. Comments that
+  are not owner commands start no runner. A run that would exceed the
+  spec-owner job's request budget leaves the gate pending as too large to
+  reconcile automatically, and a maintainer-dispatched run decides it
+  (`spec:AST-030` FR15).
+
+Rejected: exact-head binding (recording the approval and every base merge
+forced re-approval of unchanged text); per-record or per-section approval
+(spec review is all or nothing); a command without a SHA (a push just before
+it would be approved unseen); a separate spec status (one gate, one message);
+reaction approvals (no event, so a polling job); a workflow-pushed
+`draft`-to-`current` change (it starts no checks and cannot write a fork).
+
+### DEC-15 — A component's records live in one folder under docs, for every platform
+
+**Reference:** `architecture:knowledge-contracts/DEC-15`
+**Decider:** `cixzhang`, `2026-10-28`
+
+Every component record and module record lives in
+`docs/specs/components/<ComponentRoot>/`, structured as the component's source
+tree, so a person working on a component on any platform finds its core
+contract and each platform's record side by side in one folder. Lookup stays
+path-first: discovery reads that tree, and placement maps each record to the
+source directory its folder mirrors. Record ids and contents do not change with
+the move.
+
+Rejected: records beside each package's code, because a component's core and
+platform records then sit in different packages and every platform package
+needs its own spec location.
+
+### DEC-16 — Hook examples are governed by spec, and gaps are issues
+
+**Reference:** `architecture:knowledge-contracts/DEC-16`
+**Decider:** `cixzhang`, `2026-11-01`
+
+Hook documentation is governed by this record, and every public hook's docs
+carry a minimal, runnable example that demonstrates the hook (INV28). A missing
+or non-conforming example is an issue in the repository's issue queue, sized as
+a contributor's first pick-up. The owner's direction: "should be governed by
+spec and any gaps should be issues in astryx issue queue. They would be good
+first pick ups by contributors" and "for any example, make sure it actually
+demonstrates the hook. Ideally it should appear fairly minimal".
+
+The example-coverage report checks hook examples the way it checks
+component-doc examples: it reports missing and non-conforming examples and never
+gates a merge or release (owner decision, 2026-09-30).
+
+Rejected: an example that renders a component which calls the hook internally,
+because the reader never sees the hook wired.
+
+### DEC-17 — An outside contributor's new external link needs a human owner
+
+**Reference:** `architecture:knowledge-contracts/DEC-17`
+**Decider:** `cixzhang`, `2026-11-08`
+
+A pull request from an author outside the team that adds an external URL to the
+docsite or to package documentation is approved by a human owner, never by
+automation (INV30). Automated approval must not publish links an outside
+contributor added without a person checking them. Team-authored links follow
+the normal gates.
+
+### DEC-18 — A record's approval lines are append-only
+
+**Reference:** `architecture:knowledge-contracts/DEC-18`
+**Decider:** `cixzhang`, `2026-11-08`
+
+An existing decision's Decider line and a record's `approved_by` change only
+with the original decider's approval at the exact head (INV31). An approval line
+records who decided, so a rewrite without that person names someone who did not
+make the decision. Only `cixzhang`'s own pull request counts as approval of her
+own lines; every other decider approves the exact head. New decisions and added
+approvers follow the normal gates.
+
+### DEC-19 — A Lab-only pull request needs no owner decision
+
+**Reference:** `architecture:knowledge-contracts/DEC-19`
+**Decider:** `cixzhang`, `2026-11-04`
+
+The owner said: "Anything lab only gets an ok". A Lab-only pull request, as `spec:AST-030` FR26 defines it, needs no owner decision (INV4) for its Lab behavior or Lab API. A Lab record it changes still takes an engineering owner's `/approve-spec` at the pull request's head (DEC-14). A pull request that is not Lab-only under FR26 follows the normal owner rules for every part it changes; splitting out the non-Lab part makes the rest Lab-only.
+
+Rejected: treating a pull request that also changes Core or another package as Lab-only.
+
+### DEC-20 — Records state behavior and decisions, not project status
+
+**Reference:** `architecture:knowledge-contracts/DEC-20`
+**Decider:** `cixzhang`, `2026-11-09`
+
+The owner said: "Let’s also put in writing guidelines that specs should avoid including temporary status of projects like what’s been written or what goes first. It can have a statement like it’s still in progress though". A record states intended behavior and decisions (INV32). Build status and work order go stale as the work moves, and a later reader cannot tell a stale status line from a requirement. A requirement gap stays, in the form `<FR or INV id> gap: <observable mismatch>`, because it names behavior the system must change. One status line, such as `Status: in progress`, may say the record is still in progress. Implementation plans and pull requests carry the work's progress and order.
+
+Rejected: a check that fails on status phrases, because the same words also describe behavior ("focus lands", "while the Action is pending").
+
+### DEC-21 — A public API row outside a pull request's scope needs a decision
+
+**Reference:** `architecture:knowledge-contracts/DEC-21`
+**Decider:** `cixzhang`, `2026-11-09`
+
+The owner said: "I think for big prs like 3280 we need better guard rails around preventing tagalongs". A single large import once carried Item's row `onClick` and container click with no decision recorded. The rule above makes such a tag-along visible before merge. Rejected: relying on review to catch tag-alongs in large pull requests.
+
+### DEC-22 — An undefined internal module or hook needs an owner decision
+
+**Decider:** `cixzhang`, `2026-11-10`
+
+The owner said: "essentially we should not be approving anything where the api
+is ambiguous and undefined by the spec. Those got onhuman review". An
+undeclared public API row already goes to owner review. A new internal module
+or hook that other components can import is API between components too, so
+review requests changes for one that no record defines until an owner decides
+it, with the delta shown as usage, why it is needed, and why existing modules
+are not enough.
+
+Rejected: treating every internal module or hook as a private helper.
+
+### DEC-23 — A lookup on a test file surfaces test sufficiency
+
+**Reference:** `architecture:knowledge-contracts/DEC-23`
+**Decider:** `cixzhang`, `2026-12-04`
+
+The owner said: "spec search on test files should surface it", about
+`architecture:component-test-sufficiency`. A test file is reviewed for test
+sufficiency whatever its component's other triggers are, so `pnpm specs:for` on
+a JavaScript or TypeScript `*.test.*` or `*.spec.*` file routes the `testing`
+trigger's global claims too.
+
+Rejected: a test file that lists only its component's triggers.
+
+### DEC-24 — A requirement states what Astryx delivers
+
+**Decider:** `cixzhang`, `2026-12-04 10:23 PT`
+
+The owner said: "We dont' spec anything that can't be implemented by the
+system". A requirement states what Astryx itself delivers; a record never places
+a rule on callers to work around a limit. Where Astryx can't deliver an outcome,
+the record states a present-tense gap (`<FR or INV id> gap: <observable
+mismatch>`) or limit (`<FR or INV id> limit: <what Astryx can't deliver>`). A
+record a pull request creates or changes states no caller rule; an existing
+caller rule is restated when its record next changes.
+
+Rejected: a caller rule that works around a limit Astryx has.
+
+### DEC-25 — React Native lab: an engineering owner's lab-only pull request needs no owner decision
+
+**Reference:** `architecture:knowledge-contracts/DEC-25`
+**Decider:** `imdreamrunner`, `2026-12-09`
+
+React Native lab is `packages/react-native/` and `packages/react-native-expo/`
+while their `package.json` carries `"astryx": {"canaryOnly": true}`
+(`spec:AST-033/FR4`): a lab space beside `packages/lab/`. The review gate reads
+it from the two folders.
+
+A pull request whose author is listed in `.github/ENGOWNERS`, and whose every
+changed path is in React Native lab, beside any Changesets and draft records,
+needs no owner decision (INV4) for the lab's behavior or API.
+
+Every other author's pull request that changes a path in React Native lab, a
+bot's included, follows the normal owner rules and is code-gated whatever it
+changes. Only an engineering owner's approval of the exact head clears its code
+gate; the review app's approval does not, since DEC-11 applies outside React
+Native lab. For a write-access author, the review app's approval does not start
+its heavy suites either, since they follow the review gate (`spec:AST-030`
+FR20); a maintainer-admitted fork keeps FR20's route, which starts the suites
+only and clears no gate. A React Native-only pull request (`spec:AST-030`
+FR33) defers nothing, so its React Native jobs run on every push that may run
+CI, whoever the author is; only its merge waits for the review gate.
+
+Amended by `spec:AST-030` DEC-34: every push runs the heavy suites whatever
+the review state, so no approval, the review app's included, starts them,
+except the owner route `spec:AST-030` FR20 states (an engineering or design
+owner's approval of a head lifts the per-author limits and starts a held run
+again in full, within FR20's limits); the review gate decides only whether the pull request may merge.
+
+A current record that any of these pull requests changes still takes an
+engineering owner's `/approve-spec` at the head (DEC-14). The pull request that
+removes a package's canary-only metadata takes it out of React Native lab,
+removes its folder from the review gate's list, and follows the normal owner
+rules.
+
+### DEC-27 — An engineering owner's own approval settles their spec
+
+**Reference:** `architecture:knowledge-contracts/DEC-27`
+**Decider:** `cixzhang`, `2026-12-11` (11:50:24 PT): "engowners should be able to self approve their specs"; (13:55 PT): "I don't think those need my approval, mostly the owner needs to be aware of the constraints like it can only go in next breaking version (minors while in v0) and need codemods"
+
+An author listed in `.github/ENGOWNERS` approves the spec content of their own
+pull request with `/approve-spec <full head SHA>` (DEC-14). That approval is
+complete. It needs no second approver and no other owner decision for the
+decisions the author makes in it, a new decision whose Decider line names the
+author included.
+
+The approval does not change another decider's lines. A record that `cixzhang`
+owns keeps her Decider lines and her `approved_by` value: a pull request that
+changes or removes a Decider line or an `approved_by` value naming another
+account still needs that account's approval at the exact head (INV31,
+DEC-18).
+
+The approval also covers a deprecation in the author's own spec; it needs no
+decision by `cixzhang`. Removing a deprecated API is a `[breaking]` change
+(`spec:AST-017` FR7; while Astryx is on `0.x`, the incompatible tier is minor).
+It is admitted only when `main` declares that version (`spec:AST-017` FR46,
+FR48), and `scripts/check-changesets.mjs` enforces this. Its migration and
+codemod follow `spec:AST-017` FR8 and `spec:AST-040`.
+
+### DEC-29 — A review converges on the pull request's own change
+
+**Reference:** `architecture:knowledge-contracts/DEC-29`
+**Decider:** `<owner>`, `<date>`
+
+A pull request that waits on an owner ruling no one routes collects findings at
+each review generation, and its author builds workarounds for a decision that is
+not theirs. Tagging each finding's cause against the base keeps the author's job
+to what their change does; stating the one open ruling first, with its owner
+group, gets it decided; and the opening intent's scope, with an escalation after
+three generations at changed heads that keeps each open item's remedy, ends a
+loop that does not converge (INV15).
+
+Rejected: checking every place that states a touched claim at every
+generation, because each generation then re-audits the whole pull request and
+finds text the author never changed. Rejected: listing fixes for both outcomes
+of an open ruling, because the author then builds both and the ruling still
+waits. Rejected: blocking on a pre-existing defect, because it makes the author
+repair the base. Rejected: a contrast finding as a ratio alone, because the
+author and the owner then cannot see which use fails or whether the pull
+request made it worse.
+
+### DEC-30 — A design owner's merge without an engineering owner needs the review app's spec review
+
+**Reference:** `architecture:knowledge-contracts/DEC-30`
+**Decider:** `cixzhang`, `2026-12-22`
+
+Owner decision, 2026-12-22: a pull request whose author is listed in
+`.github/DESIGNOWNERS` merges without an engineering owner's decision only where
+the review gate already allows it (`spec:AST-030` FR15, DEC-10), and only once
+the review app has approved its exact head against the applicable specs. A
+change only in the gate's safe spaces (`packages/lab/`, `apps/sandbox/`,
+`apps/storybook/`) needs neither. An engineering owner still reviews code in a
+package other than Core, Lab and the themes, such as the CLI or RichText
+(templates under `packages/cli/assets/templates/` are not CLI code), and any
+added, removed or renamed token. A knowledge record in the pull request still
+takes the owner approval DEC-14 requires.
+
 ## Verification
 
-| Invariant                         | Evidence                                                                                                                                                                                                     | Failure signal                                                                                                                                                                                                                                                |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| INV1, INV6                        | `scripts/check-knowledge.test.mjs`                                                                                                                                                                           | An unapproved current record or unmigrated active record passes                                                                                                                                                                                               |
-| INV5, INV7                        | `.github/scripts/change-scope.test.mjs`                                                                                                                                                                      | A template, schema, guidance, architecture, code change, unsafe rename, or truncated list qualifies as spec-only                                                                                                                                              |
-| Approval follows the current head | `.github/scripts/spec-owner-decision.test.mjs`                                                                                                                                                               | An approval for another commit clears the gate, a self-declared owner becomes an approver, or the wrong owner group approves a current record                                                                                                                 |
-| INV3, INV4, INV11                 | Blinded historical review benchmark                                                                                                                                                                          | Reviewer re-asks a settled decision, invents a new one, approves an unsettled public delta, or treats a contradiction as preserves                                                                                                                            |
-| INV10                             | Record-content and review-disposition fixtures                                                                                                                                                               | A spec assigns a PR verdict, or a reviewer treats a PR link as authority                                                                                                                                                                                      |
-| INV13                             | Blinded spec-authorship fixture plus overlap-search receipt                                                                                                                                                  | An author creates parallel authority, searches only landed records or filenames, misses open work on the canonical owner, or treats an open PR as authority                                                                                                   |
-| INV14, INV15                      | Narrow-decision and mixed-intent review fixtures                                                                                                                                                             | A current visual slice is forced to contract its whole module, a separable tagalong blocks a repair, or review reports a gap without a landing-ready remedy                                                                                                   |
-| INV16, INV17                      | Spec-first review and missing-context fixtures                                                                                                                                                               | Generated checklist completeness overrides authority, review invents product direction, restates supplied context, or fails to identify an unrelated tagalong or affected caller state                                                                        |
-| INV18                             | Spec-review mechanism analysis plus owner migration receipt                                                                                                                                                  | A new/amended product spec requires a private mechanism without proving it is public, silently invalidates an existing current record, or leaves touched architecture wording in the product contract                                                         |
-| INV19                             | Spec-review ownership-collision receipt and human decision                                                                                                                                                   | Automated review approves a product contract, omits current/open owner overlap, misses a collision or architecture leak, or returns only a human hold without actionable written analysis                                                                     |
-| INV20, DEC-9                      | `scripts/check-knowledge.test.mjs` and `scripts/review-global-baselines.mjs`                                                                                                                                 | A matching review misses a current global claim, loads a draft/nonmatching claim, loses base-commit provenance, or treats the rest of a routed record as authority                                                                                            |
-| INV21, DEC-10                     | `.github/scripts/component-design-decisions.test.mjs`, `.github/scripts/review-signal-decision.test.mjs`, `.github/scripts/spec-owner-decision.test.mjs`, and `.github/scripts/lib/classify-visual.test.mjs` | A malformed/local DD escapes validation, stale approval clears a new head, owner routing loses mixed-change gates, or executable/API/unknown runtime code is misclassified as appearance-only                                                                 |
-| DEC-11                            | `.github/scripts/review-signal-decision.test.mjs`, `.github/scripts/review-clear-workflow.test.mjs`, and `.github/scripts/review-signal-workflow.test.mjs`                                                   | An app approval clears a read-only or fork author or an earlier head; a later app request for changes or dismissal leaves the gate clear; an app approval overrides an ENGOWNER request for changes; or an unset app or unreadable permission clears the gate |
+| Invariant                         | Evidence                                                                                                                                                                                                                                                                                                                                                                            | Failure signal                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| INV1, INV6                        | `scripts/check-knowledge.test.mjs`                                                                                                                                                                                                                                                                                                                                                  | An unapproved current record or unmigrated active record passes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| INV5, INV7                        | `.github/scripts/change-scope.test.mjs`                                                                                                                                                                                                                                                                                                                                             | A template, schema, code change, unsafe rename, or truncated list takes the spec-only lane                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Approval follows the spec content | `.github/scripts/spec-owner-decision.test.mjs`                                                                                                                                                                                                                                                                                                                                      | An approval of other spec content clears the gate, a self-declared owner becomes an approver, or the wrong owner group approves a current record                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| INV3, INV4, INV11                 | Blinded historical review benchmark                                                                                                                                                                                                                                                                                                                                                 | Reviewer re-asks a settled decision, invents a new one, approves an unsettled public delta, or treats a contradiction as preserves                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| INV10                             | Record-content and review-disposition fixtures                                                                                                                                                                                                                                                                                                                                      | A spec assigns a PR verdict, or a reviewer treats a PR link as authority                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| INV13                             | Blinded spec-authorship fixture plus overlap-search receipt                                                                                                                                                                                                                                                                                                                         | An author creates parallel authority, searches only landed records or filenames, misses open work on the canonical owner, or treats an open PR as authority                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| INV14, INV15                      | Narrow-decision and mixed-intent review fixtures                                                                                                                                                                                                                                                                                                                                    | A current visual slice is forced to contract its whole module, a separable tagalong blocks a repair, or review reports a gap without a landing-ready remedy                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| INV15 causes, DEC-29              | Review-disposition fixtures: an introduced, a worsened, a pre-existing and a decision-dependent finding, a re-review with growth, and a fourth generation                                                                                                                                                                                                                           | A pre-existing or decision-dependent finding blocks, a worsened base defect is not introduced, an open ruling names no owner group, growth since the baseline is not reported, or a fourth non-converging generation at a changed head adds findings or drops an open item's remedy                                                                                                                                                                                                                                                                                                                                                 |
+| INV15 contrast cards              | A failing contrast check on a two-mode theme, a dark-only theme and a Core text pair, and a new use: one card per rendered use, the head and any base, each mode drawn, the pair marked                                                                                                                                                                                             | A failing use with no card, a card missing the head, an existing use's base or a mode the theme draws, an unmarked pair, or a use with no cause                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| INV16, INV17                      | Spec-first review and missing-context fixtures                                                                                                                                                                                                                                                                                                                                      | Generated checklist completeness overrides authority, review invents product direction, restates supplied context, or fails to identify an unrelated tagalong or affected caller state                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| INV18                             | Spec-review mechanism analysis plus owner migration receipt                                                                                                                                                                                                                                                                                                                         | A new/amended product spec requires a private mechanism without proving it is public, silently invalidates an existing current record, or leaves touched architecture wording in the product contract                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| INV19                             | Spec-review ownership-collision receipt and human decision                                                                                                                                                                                                                                                                                                                          | Automated review approves a product contract, omits current/open owner overlap, misses a collision or architecture leak, or returns only a human hold without actionable written analysis                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| INV20, DEC-9                      | `scripts/check-knowledge.test.mjs` and `scripts/review-global-baselines.mjs`                                                                                                                                                                                                                                                                                                        | A matching review misses a current global claim, loads a draft/nonmatching claim, loses base-commit provenance, or treats the rest of a routed record as authority                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| INV21, DEC-10                     | `.github/scripts/component-design-decisions.test.mjs`, `.github/scripts/review-signal-decision.test.mjs`, `.github/scripts/spec-owner-decision.test.mjs`, and `.github/scripts/lib/classify-visual.test.mjs`                                                                                                                                                                        | A malformed/local DD escapes validation, stale approval clears a new head, owner routing loses mixed-change gates, or executable/API/unknown runtime code is misclassified as appearance-only                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| DEC-14                            | `.github/scripts/spec-owner-reconcile.test.mjs`, `.github/scripts/spec-owner-decision.test.mjs`, `.github/scripts/spec-owner-workflow.test.mjs`, and `.github/scripts/knowledge-paths.test.mjs`                                                                                                                                                                                     | A non-spec commit, base merge, rebase, or status flip resets approval; changed spec text or a new spec path keeps it; a command naming other spec content, a reaction, a non-owner act, or an author review approves; `review-required` succeeds while spec approval is missing or before the spec decision is published; a revoke or request for changes naming other spec content is ignored; a missing approval reports failure; an evaluation leaves its head without a terminal state; or a current record `check:knowledge` discovers, or an owner-gated Markdown file with no authority of its own, changes without an owner |
+| DEC-14 (design owner's own PR)    | `.github/scripts/spec-owner-reconcile.test.mjs` "accepts a DESIGNOWNER author's own /approve-spec on a design record"; the accessibility-requirement and deprecation limit has no gate check (the Current gap in DEC-14)                                                                                                                                                            | A DESIGNOWNER author's own `/approve-spec` does not approve a current design record on their own pull request; the accessibility-requirement and deprecation limit has no failure signal because the gate does not check it (Current gap)                                                                                                                                                                                                                                                                                                                                                                                           |
+| DEC-11                            | `.github/scripts/review-signal-decision.test.mjs`, `.github/scripts/review-clear-workflow.test.mjs`, and `.github/scripts/review-signal-workflow.test.mjs`                                                                                                                                                                                                                          | An app approval clears a read-only or fork author or an earlier head; a later app request for changes or dismissal leaves the gate clear; an app approval overrides an ENGOWNER request for changes; or an unset app or unreadable permission clears the gate                                                                                                                                                                                                                                                                                                                                                                       |
+| DEC-25                            | `.github/scripts/review-signal-decision.test.mjs`, `review-signal-workflow.test.mjs`, `review-clear-workflow.test.mjs` and `ci-review-pass.test.mjs`; review of owner, mixed-path and non-owner cases                                                                                                                                                                               | The review app clears a non-owner's pull request in React Native lab (a write-access author's, a mixed-path one, or one whose file list cannot be read) or starts a write-access non-owner's heavy suites there, a non-owner's change in React Native lab (a design owner's low-risk one or a bot's included) is not code-gated, an engineering owner's approval does not clear it, or a reviewer asks for an owner decision on an engineering owner's lab-only pull request there or skips it on a mixed one                                                                                                                       |
+| DEC-27                            | `.github/scripts/spec-owner-reconcile.test.mjs` "keeps an ENGOWNER-authored spec PR pending until /approve-spec <head>"; no case has an engineering owner other than `cixzhang` approve their own record. Not yet covered: no repository check requires another decider's approval for a rewritten Decider or `approved_by` line (the INV31 enforcement gap; the INV31, DEC-18 row) | An ENGOWNER author's own exact-head `/approve-spec` leaves `review-required` pending                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 
-| Invariant            | Evidence                                                                                                                                 | Failure signal                                                                                                                                                                                                   |
-| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| INV22–INV24          | Contributor/reviewer evidence inventory; public-link and byte verification; retained remote refs; unchanged fixture/baseline/media paths | Disposable captures enter the source tree, cleanup loses a referenced image, a temporary branch is called durable, or storage changes overwrite an owner's proof or retention contract                           |
-| INV25, INV26, DEC-12 | `scripts/specs-for-file.test.mjs`, `scripts/check-knowledge.test.mjs`, and `pnpm check:knowledge`                                        | A current record is reached by no tracked non-record path, a lookup infers a link from a name, a pattern matches nothing or the whole repository, or a pattern match widens a claim or outranks a narrower owner |
-| INV27, DEC-13        | `scripts/check-knowledge.test.mjs` and `pnpm check:knowledge`                                                                            | A `*.spec.md` file or a Markdown file under a `specs` directory without valid record frontmatter, outside its kind's location, or following a package-local template passes                                      |
+| Invariant            | Evidence                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Failure signal                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| INV22–INV24          | Contributor/reviewer evidence inventory; public-link and byte verification; retained remote refs; unchanged fixture/baseline/media paths                                                                                                                                                                                                                                                                                                                         | Disposable captures enter the source tree, cleanup loses a referenced image, a temporary branch is called durable, or storage changes overwrite an owner's proof or retention contract                                                                                                                                                                                                                                                                          |
+| INV25, INV26, DEC-12 | `scripts/specs-for-file.test.mjs`, `scripts/check-knowledge.test.mjs`, and `pnpm check:knowledge`                                                                                                                                                                                                                                                                                                                                                                | A current record is reached by no tracked non-record path, a lookup infers a link from a name, a pattern matches nothing or the whole repository, or a pattern match widens a claim or outranks a narrower owner                                                                                                                                                                                                                                                |
+| DEC-23               | `scripts/specs-for-file.test.mjs`                                                                                                                                                                                                                                                                                                                                                                                                                                | A test file lists only its component's triggers, or a non-test file gains the `testing` trigger                                                                                                                                                                                                                                                                                                                                                                 |
+| INV27, DEC-13        | `scripts/check-knowledge.test.mjs`, `.github/scripts/change-scope.test.mjs`, and `pnpm check:knowledge`                                                                                                                                                                                                                                                                                                                                                          | A `*.spec.md` file or a Markdown file under a `specs` directory without valid record frontmatter, outside its kind's location, or following a package-local template passes                                                                                                                                                                                                                                                                                     |
+| INV28, DEC-16        | `apps/docsite/src/lib/exampleCoverage.mjs` over the built surface's hook rows and `apps/docsite/src/__tests__/example-coverage.test.ts` (advisory: the report prints and never gates), plus review of each hook example against INV28's criteria                                                                                                                                                                                                                 | The report omits a public hook that has no hook doc or no conforming example block, or a missing or non-conforming hook example fails a merge or release                                                                                                                                                                                                                                                                                                        |
+| INV29                | Baselined lint over comments in package source (`@astryx/no-comment-provenance`): record ids, pull request and issue numbers, date stamps, and long quote blocks fail in new comments, and existing sites are baselined. Review reports narration and file headers past about 12 lines as non-blocking findings. Cleanup lands in per-area pull requests with no behavior change, each with a `pnpm specs:for` comparison of every touched file before and after | A new comment cites a record, pull request, issue, or date, quotes a record, or narrates the code; a header grows past about 12 lines, with no lint failure or review finding; removing a comment drops a record or cited claim from a file's `pnpm specs:for` result because that comment was the file's only link to it; or cleanup removes or rewrites a directive a tool reads, such as a `@pr-a11y` line                                                   |
+| INV30, DEC-17        | Human-owner review of each new external URL in a pull request from an author outside the team, enforced by review and merge tooling outside the repository; no repository CI check (the INV30 enforcement gap below)                                                                                                                                                                                                                                             | An outside pull request that adds an external URL under package docs or the docsite is approved or merged without a human owner's exact-head approval, or a team pull request that adds one is held for a human owner                                                                                                                                                                                                                                           |
+| INV31, DEC-18        | `scripts/check-knowledge.test.mjs` "approval line history"; `pnpm check:knowledge --base <base>` lists each changed approval line with its original decider; review and merge tooling outside the repository require that decider's exact-head approval (the INV31 enforcement gap below)                                                                                                                                                                        | A pull request that changes or removes an existing Decider or `approved_by` line is approved or merged without the original decider's exact-head approval, or a pull request that only adds a decision or an approver is held                                                                                                                                                                                                                                   |
+| INV32, DEC-20        | `scripts/lib/knowledge-status-phrases.test.mjs`; `pnpm check:knowledge` warns on each build-status or sequencing phrase in a spec or architecture record and does not fail (DEC-20); review of each changed record against rubric item R7 in `docs/contributing/spec-writing.md`, reported under `## Writing rubric results`                                                                                                                                     | A changed record states build status or work order outside a requirement gap or one status line, with no R7 finding; or a requirement gap in the `<FR or INV id> gap:` form, a single status line, or a template-required lifecycle field is reported as an R7 finding                                                                                                                                                                                          |
+| INV33, DEC-21        | `.github/scripts/api-tagalong.test.mjs`                                                                                                                                                                                                                                                                                                                                                                                                                          | An added or changed row whose component is outside the title scope and the `Components:` line, not named in a code span or the `Components:` line under `## Scope`, and not decided by a current record, is not listed as a tag-along; an in-scope, named, removed, or decided row is listed as a tag-along; a decided row outside the scope is missing from the summary; a row matches another package's components; or an unreadable API changes file exits 0 |
+| DEC-15               | `.github/scripts/knowledge-paths.test.mjs`, `.github/scripts/change-scope.test.mjs`, `scripts/check-knowledge.test.mjs`, `scripts/specs-for-file.test.mjs`, and `pnpm check:knowledge`                                                                                                                                                                                                                                                                           | A component or module record outside `docs/specs/components/<ComponentRoot>/`, a `*.spec.md` left in a component package's source tree or beside a Swift view, a record matched to the wrong package when two share a root, a record whose component root no registered package's source tree has, a platform record whose id or `platform_of` does not match its path, or a platform record change that skips the spec-owner gate                              |
 
 Evidence placement is enforced by contributors and reviewers. The local
 `docs/pr-assets/` ignore prevents accidental staging; it is not a blocking CI
 check and does not prevent force-added evidence elsewhere.
 
-Current enforcement gap: discovery does not yet read record candidates outside
-registered component packages, themes, and `docs/`; component records have no
+Discovery reads each package's architecture records
+(`packages/<package>/specs/…/<slug>.spec.md`): `pnpm check:knowledge` checks
+them as it checks any architecture record, plus their kind and the id their
+path gives, and the spec-owner gate treats them like records in
+`docs/architecture/`.
+
+Current enforcement gap: discovery does not yet read other record candidates
+outside `docs/`, themes, and package `specs/` records, such as Markdown under a
+`specs` directory that is not a `<slug>.spec.md`; component records have no
 `platform_of` field until the next schema version; and the component id
 pattern does not yet accept a language-qualified id such as
-`component:swift/Button`. Until all three land, records under
-`packages/native/` are checked only by review.
+`component:swift/Button`. Until all three land, those other candidates are
+checked only by review. `pnpm check:knowledge` checks a platform record
+(`docs/specs/components/<ComponentRoot>/<PublicName>.<language>.spec.md`) as it
+checks a core component record (its folder and public name, schema rules,
+applicability blocks, and id), accepting its language-qualified id, and also
+checks that `platform_of` names its core component and that its `verified_by`
+paths exist. Its theme-target block has no core theming contract to check
+against. The spec-owner gate and `pnpm specs:for` treat a platform record like
+the core record beside it.
 
-Current enforcement gap: no checked-in gate yet proves the open-pull-request
-search. Until one exists, the pull-request summary records the search terms,
-canonical owner/path, and overlapping open work inspected.
+Review enforces the open-pull-request search (INV13): the pull-request
+summary records the search terms, canonical owner/path, and overlapping open
+work inspected.
+
+Current enforcement gap: the example-coverage report lists each public hook
+that has no hook doc or no example block naming it, but it cannot see whether
+an example demonstrates its hook, so review checks that part of INV28. Each public hook without a conforming example is an open
+docs gap under INV28, tracked in the repository's issue queue.
+
+Current enforcement gap: no repository CI check detects a new external URL in a
+pull request from an author outside the team (INV30). Review and merge tooling
+outside the repository enforces this.
+
+Current enforcement gap: no repository check reads approvals (INV31).
+`pnpm check:knowledge --base <base>` reports each changed approval line as a
+warning and does not fail. Review and merge tooling outside the repository
+requires the original decider's approval.
+
+Current enforcement gap: `.github/scripts/api-tagalong.mjs` lists each added or
+changed public API row outside a pull request's named scope (INV33), and lists
+a row a current record decides as outside the scope without counting it as a
+tag-along when its caller supplies those rows. No CI job runs the script yet,
+so review sends an undecided row to an owner. The script reads API rows only:
+review checks owner approval of a named row and a behavior handler change
+outside the scope that adds no API row.
+
+Current enforcement gap: `pnpm check:knowledge` warns on each build-status
+or sequencing phrase in a spec or architecture record (INV32) and does not
+fail (DEC-20). Review against rubric item R7 decides each line.
+
+## Open questions
+
+- **OQ2 — Does a new finding on unchanged code block a re-review?**
+  (`human-policy`) A re-review can find a defect in lines that were already
+  there at the last reviewed head, which an earlier generation missed. INV15
+  changes by one line with the answer:
+  - **a miss blocks only at P0 or P1:** the re-review tags it as a miss; a P0
+    or P1 miss blocks, and any other miss becomes a follow-up with an owner;
+  - **a miss blocks like any introduced finding:** the pull request's own lines
+    cause it, so it blocks whatever generation finds it.

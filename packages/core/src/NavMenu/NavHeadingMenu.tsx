@@ -17,17 +17,19 @@ import * as stylex from '@stylexjs/stylex';
 import {spacingVars} from '../theme/tokens.stylex';
 import {mergeProps} from '../utils';
 import type {BaseProps} from '../BaseProps';
-import {useListFocus} from '../hooks/useListFocus';
+import {useInternalListFocus} from '../hooks/useListFocus';
 import {useMenuPress} from '../hooks/useMenuPress';
 import {pressOnItemsOnly} from '../hooks/menuPressOnItems';
 import {menuTouchActionStyles} from '../DropdownMenu/menuTouchAction.stylex';
 import {useMenuOverflow} from '../DropdownMenu/useMenuOverflow';
+import {takeMenuActivationKey} from '../DropdownMenu/menuItemRoles';
 import {composeEventHandlers} from '../utils/composeEventHandlers';
 import {useTypeahead} from '../hooks/useTypeahead';
 import {themeProps} from '../utils/themeProps';
 import {
   NavHeadingDismissContext,
   NavHeadingMenuContext,
+  NavHeadingMenuHostContext,
   useNavHeadingCloseContext,
   type NavHeadingMenuSize,
 } from './NavMenuContext';
@@ -53,8 +55,11 @@ const sizeStyles = stylex.create({
   },
 });
 
-/** The rows a press, a key or typeahead can reach. */
+/** The rows a press can act on. */
 const ENABLED_ITEM_SELECTOR = '[role="menuitem"]:not([aria-disabled="true"])';
+
+/** The rows a key or typeahead visits: a disabled row too, which stays inert. */
+const ROW_SELECTOR = '[role="menuitem"]';
 
 export interface NavHeadingMenuProps extends BaseProps<HTMLDivElement> {
   ref?: React.Ref<HTMLDivElement>;
@@ -115,15 +120,19 @@ export function NavHeadingMenu({
   // A heading whose menu items do not close it on selection (an expanded
   // SideNavHeading) still lets a mouse released outside dismiss it.
   const dismissMenu = use(NavHeadingDismissContext)?.dismiss;
+  // Inside a heading's named menu, this element is only a wrapper: one menu
+  // holds the items, as WAI-ARIA requires.
+  const isInHeadingMenu = use(NavHeadingMenuHostContext);
 
-  const {listRef, handleKeyDown, focusItem} = useListFocus({
-    itemSelector: ENABLED_ITEM_SELECTOR,
+  const {listRef, handleKeyDown, focusItem} = useInternalListFocus({
+    itemSelector: ROW_SELECTOR,
+    reachesDisabledItems: true,
     onEscape: closeMenu,
   });
 
   // A press that slides across the rows acts on the row it lifts on, the
-  // highlight following the pointer, as every menu does
-  // (`family:action-groups` FR1-FR3); a mouse released outside closes it.
+  // highlight following the pointer, as every menu does; a mouse released
+  // outside closes it.
   const menuPress = useMenuPress({
     menuRef: listRef,
     itemSelector: ENABLED_ITEM_SELECTOR,
@@ -131,14 +140,12 @@ export function NavHeadingMenu({
   });
   const hasOverflow = useMenuOverflow(listRef, children, true);
 
-  // First-character typeahead over the (enabled) menu items (menus-11).
+  // First-character typeahead over the menu items, disabled ones included.
   const getMenuItems = useCallback(
     (): HTMLElement[] =>
       listRef.current
         ? Array.from(
-            listRef.current.querySelectorAll<HTMLElement>(
-              ENABLED_ITEM_SELECTOR,
-            ),
+            listRef.current.querySelectorAll<HTMLElement>(ROW_SELECTOR),
           )
         : [],
     [listRef],
@@ -162,8 +169,9 @@ export function NavHeadingMenu({
       if (e.key === 'Enter' || e.key === ' ') {
         const focused = document.activeElement as HTMLElement | null;
         if (focused?.getAttribute('role') === 'menuitem') {
-          e.preventDefault();
-          focused.click();
+          if (takeMenuActivationKey(e)) {
+            focused.click();
+          }
           return;
         }
       }
@@ -232,7 +240,7 @@ export function NavHeadingMenu({
             ENABLED_ITEM_SELECTOR,
           ),
         )}
-        role="menu"
+        role={isInHeadingMenu ? 'none' : 'menu'}
         onKeyDownCapture={handleMenuKeyDownCapture}
         onKeyDown={handleMenuKeyDown}>
         {children}

@@ -3,7 +3,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import {pathToFileURL} from 'node:url';
+import {fileURLToPath} from 'node:url';
 import componentPackages from '../../scripts/component-packages.cjs';
 
 const {COMPONENT_PACKAGE_NAMES} = componentPackages;
@@ -158,10 +158,18 @@ export function evaluateRtlJoin({
       message: 'All applicable RTL package shards produced reports.',
     };
   }
-  return shardResult === 'skipped'
+  // Out of scope, each shard job either did not start or decided its own
+  // scope and did no work, reporting success with no manifest or report. The
+  // shard and merge jobs can land on different sides (`skipped/success`).
+  const parts = String(shardResult ?? '').split('/');
+  const noOpShards =
+    parts.every(part => part === 'skipped' || part === 'success') &&
+    evidence.scopes.length === 0 &&
+    evidence.reports.length === 0;
+  return shardResult === 'skipped' || noOpShards
     ? {
         ok: true,
-        message: 'No RTL-owned scope; package shards correctly skipped.',
+        message: 'No RTL-owned scope; package shards did no RTL work.',
       }
     : {
         ok: false,
@@ -184,7 +192,8 @@ function booleanArg(name) {
 
 if (
   process.argv[1] &&
-  import.meta.url === pathToFileURL(process.argv[1]).href
+  fs.existsSync(process.argv[1]) &&
+  fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
   try {
     const result = evaluateRtlJoin({

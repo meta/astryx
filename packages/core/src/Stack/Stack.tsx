@@ -30,7 +30,8 @@ import {
   paddingBlockStartStyles,
   paddingBlockEndStyles,
 } from '../Layout/padding.stylex';
-import {mergeProps} from '../utils';
+import {paddedEdgeReset} from '../Layout/paddedEdgeReset.stylex';
+import {mergeProps} from '../utils/mergeProps';
 import {themeProps} from '../utils/themeProps';
 
 const overflowStyles = stylex.create({
@@ -56,7 +57,7 @@ export interface StackProps extends BaseProps<HTMLElement> {
   ref?: React.Ref<HTMLElement>;
   /**
    * Direction of the stack layout.
-   * - `horizontal`: Items flow left-to-right (like HStack)
+   * - `horizontal`: Items flow along the inline axis, right to left in RTL (like HStack)
    * - `vertical`: Items flow top-to-bottom (like VStack)
    * @default 'vertical'
    */
@@ -299,6 +300,10 @@ export function Stack({
       paddingBlockStartStyles[resolvedPaddingBlockStart],
     resolvedPaddingBlockEnd != null &&
       paddingBlockEndStyles[resolvedPaddingBlockEnd],
+    (resolvedPaddingInlineStart ?? 0) !== 0 && paddedEdgeReset.inlineStart,
+    (resolvedPaddingInlineEnd ?? 0) !== 0 && paddedEdgeReset.inlineEnd,
+    (resolvedPaddingBlockStart ?? 0) !== 0 && paddedEdgeReset.blockStart,
+    (resolvedPaddingBlockEnd ?? 0) !== 0 && paddedEdgeReset.blockEnd,
     isScrollable && overflowStyles.scrollable,
     xstyle,
   );

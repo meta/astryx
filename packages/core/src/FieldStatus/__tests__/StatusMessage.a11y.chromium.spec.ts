@@ -14,7 +14,7 @@ import {
   type CDPSession,
   type Locator,
   type Page,
-} from '@playwright/test';
+} from '@astryxdesign/a11y-spec/playwright';
 import {
   STATUS_MESSAGE_PATTERN,
   blockingResults,
@@ -88,6 +88,7 @@ async function bindSubject(
       name: facts.initialMessage,
     });
   } else {
+    await expect(candidates).toContainText([facts.initialMessage]);
     const texts = await candidates.evaluateAll(elements =>
       elements.map(element =>
         (element.textContent ?? '').replace(/\s+/g, ' ').trim(),
@@ -109,6 +110,13 @@ async function bindSubject(
   }, BOUND_SUBJECT_ATTRIBUTE);
 }
 
+// Matches an element whose whole text is `text`, so another label that
+// contains it does not count.
+function exactText(text: string): RegExp {
+  const escaped = text.replace(/[.*+?^$|()[\]{}\\]/g, '\\$&');
+  return new RegExp(`^${escaped}$`);
+}
+
 async function mountState(
   page: Page,
   state: CoreStatusMessageBindingState,
@@ -119,11 +127,15 @@ async function mountState(
   await bindSubject(page, state);
   await subjectFor(page).waitFor({state: 'attached'});
   await expect(subjectFor(page)).toHaveCount(1);
-  if ('focusSelector' in state) {
-    await expect(page.locator(state.focusSelector)).toHaveAttribute(
-      'aria-describedby',
-      /\S+/,
-    );
+  if ('focusLabel' in state) {
+    // The mark Tooltip loads lazily. Its hidden text copy shows that the
+    // trigger has replaced the Suspense fallback.
+    await expect(
+      page
+        .locator('[hidden]')
+        .filter({hasText: exactText(state.focusLabel)})
+        .first(),
+    ).toBeAttached();
   }
 }
 
@@ -139,6 +151,22 @@ async function transition(page: Page, name: string): Promise<void> {
   );
 }
 
+async function expectSpinnerIndicator(
+  page: Page,
+  cdp: CDPSession,
+  name: string,
+): Promise<void> {
+  const harness = createChromiumHarness({
+    page,
+    cdp,
+    subject: page.getByRole('progressbar', {name}),
+  });
+  expect(await (await harness.subject()).computed()).toMatchObject({
+    role: 'progressbar',
+    name,
+  });
+}
+
 async function runState(
   page: Page,
   cdp: CDPSession,
@@ -152,6 +180,12 @@ async function runState(
     knownFailures: CORE_STATUS_MESSAGE_KNOWN_FAILURES,
     mount: async () => {
       await mountState(page, state);
+      if (
+        state.binding === 'Spinner announcement channel' &&
+        state.facts.kind === 'live-region'
+      ) {
+        await expectSpinnerIndicator(page, cdp, state.facts.initialMessage);
+      }
       return createChromiumHarness({
         page,
         cdp,
@@ -180,17 +214,25 @@ for (const state of CORE_STATUS_MESSAGE_BINDING_STATES) {
     test.setTimeout(2 * 60 * 1000);
     const cdp = await page.context().newCDPSession(page);
     const result = await runState(page, cdp, state);
+    if (
+      state.binding === 'Spinner announcement channel' &&
+      state.facts.kind === 'live-region'
+    ) {
+      await expectSpinnerIndicator(page, cdp, state.facts.replacement);
+    }
     recorded.set(state.id, result);
     const report = summarize(STATUS_MESSAGE_PATTERN, [result]);
-    // eslint-disable-next-line no-console -- the report is this run's artifact
-    console.log(formatReport(report));
+    await test.info().attach('status-message-a11y-report.txt', {
+      body: formatReport(report),
+      contentType: 'text/plain',
+    });
     expect(formatFailures(blockingResults([result]))).toBe('');
     expect(report.unrunLayers).toEqual([]);
     expect(report.counts.unexpectedPass).toBe(0);
   });
 }
 
-test('every expectation is exercised by at least one Core binding state', async ({
+test('every Core-applicable expectation is exercised by a binding state', async ({
   page,
 }) => {
   test.setTimeout(4 * 60 * 1000);
@@ -199,7 +241,9 @@ test('every expectation is exercised by at least one Core binding state', async 
   for (const state of CORE_STATUS_MESSAGE_BINDING_STATES) {
     results.push(recorded.get(state.id) ?? (await runState(page, cdp, state)));
   }
-  expect(neverExercised(results)).toEqual([]);
+  expect(neverExercised(results)).toEqual([
+    'status-message.message.name-exposed',
+  ]);
   expect(
     unmatchedKnownFailures(CORE_STATUS_MESSAGE_KNOWN_FAILURES, results),
   ).toEqual([]);

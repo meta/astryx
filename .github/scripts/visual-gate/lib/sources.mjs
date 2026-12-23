@@ -28,6 +28,16 @@ const CORE_THEME_ENTRY = 'packages/core/dist/theme/index.js';
 const BUILD_TIMEOUT_MS = 300_000;
 
 /**
+ * Set to `1` by the Node test project only (vitest.config.ts). A gate a test
+ * runs then builds nothing: it reads the themes that are built and names the
+ * rest, because a build writes into the checkout that other tests read at the
+ * same time. The visual-gate job never sets it, so there the gate builds what
+ * it cannot read.
+ */
+export const READ_ONLY_ENV = 'ASTRYX_VISUAL_GATE_READ_ONLY';
+export const readOnlyGate = () => process.env[READ_ONLY_ENV] === '1';
+
+/**
  * @param {string} repoRoot
  * @param {string} pkg
  */
@@ -94,12 +104,21 @@ export async function loadThemingTargets(repoRoot) {
  * prerequisites now, so how they get onto the runner is an optimisation rather
  * than a correctness dependency.
  *
+ * With `readOnly`, it builds nothing: a theme whose built source is missing
+ * is left out and its folder name is added to `notBuilt`.
+ *
  * @param {string} repoRoot
  * @param {string} [probeTheme] - name of the coverage fixture to leave out
  * @param {(repoRoot: string, pkg: string) => void} [build] - seam for tests
+ * @param {{readOnly?: boolean, notBuilt?: string[]}} [options]
  * @returns {Promise<Record<string, Record<string, string[]>>>}
  */
-export async function loadThemeOverrides(repoRoot, probeTheme = 'probe', build = pnpmBuild) {
+export async function loadThemeOverrides(
+  repoRoot,
+  probeTheme = 'probe',
+  build = pnpmBuild,
+  {readOnly = readOnlyGate(), notBuilt = []} = {},
+) {
   const themesDir = path.join(repoRoot, 'packages/themes');
   /** @type {Record<string, Record<string, string[]>>} */
   const overrides = {};
@@ -123,6 +142,13 @@ export async function loadThemeOverrides(repoRoot, probeTheme = 'probe', build =
     const built = path.join(dir, 'dist/source.mjs');
 
     let loaded = await importBuilt(built);
+    if (!loaded.ok && readOnly) {
+      if (fs.existsSync(built) && fs.existsSync(path.join(repoRoot, CORE_THEME_ENTRY))) {
+        throw unreadableTheme(repoRoot, entry.name, built, loaded.error, rebuilt);
+      }
+      notBuilt.push(entry.name);
+      continue;
+    }
     if (!loaded.ok) {
       if (!fs.existsSync(path.join(repoRoot, CORE_THEME_ENTRY))) {
         buildOnce(
@@ -174,7 +200,7 @@ function unreadableTheme(repoRoot, name, built, error, rebuilt) {
 
 /**
  * @param {string} repoRoot
- * @returns {{excludeStories: Record<string, string>, viewport: {width: number, height: number}, settleMs: number, scoutConcurrency: number, captureConcurrency: number, compareConcurrency: number, threshold: number, maxDiffPixels: number, defaultTheme: string, probeTheme: string, baselineThemes: string[], stableStoryPackages: string[], stableStoryGroups: string[], prVisualShotLimit: number, visualPlanSafetyLimit: number, tiers: string[]}}
+ * @returns {{excludeStories: Record<string, string>, viewport: {width: number, height: number}, settleMs: number, scoutConcurrency: number, captureConcurrency: number, compareConcurrency: number, threshold: number, storyThresholds: Record<string, number>, maxDiffPixels: number, defaultTheme: string, probeTheme: string, baselineThemes: string[], stableStoryPackages: string[], stableStoryGroups: string[], prVisualShotLimit: number, visualPlanSafetyLimit: number, tiers: string[]}}
  */
 export function loadConfig(repoRoot) {
   const defaults = {
@@ -185,6 +211,7 @@ export function loadConfig(repoRoot) {
     captureConcurrency: 2,
     compareConcurrency: 2,
     threshold: 0.1,
+    storyThresholds: {},
     maxDiffPixels: 0,
     defaultTheme: 'neutral',
     probeTheme: 'probe',

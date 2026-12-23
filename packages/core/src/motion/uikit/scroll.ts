@@ -4,8 +4,8 @@
  * @file scroll.ts
  * @input Nothing; data only
  * @output Exports `scroll`, the UIScrollView constants: deceleration rates,
- *   the rubber-band coefficient, the bounce-back spring, paging and the
- *   content-touch delay
+ *   the rubber-band coefficient, the bounce-back spring and the content-touch
+ *   delay
  * @position The scroll domain of the UIKit constants table (motion/uikit);
  *   read by the motion math and components
  *
@@ -82,22 +82,6 @@ export const scroll = {
    * @measure M-S3
    */
   bounce: {duration: 0.5, bounce: 0},
-  paging: {
-    /**
-     * Deceleration rate a paging release is projected with to pick the next
-     * page.
-     * @source GUESS — UIScrollView paging behaves like a fast scroll view;
-     *   the rate it uses internally is not documented
-     * @measure M-PG1
-     */
-    projectionRate: 0.99,
-    /**
-     * The spring that carries a paging scroll view onto its page.
-     * @source GUESS — SwiftUI `.smooth` default until measured
-     * @measure M-PG1
-     */
-    snap: {duration: 0.5, bounce: 0},
-  },
   /**
    * `delaysContentTouches`: how long a scroll view holds a touch-down from
    * its content while it decides whether the touch is a scroll (no highlight
@@ -117,8 +101,7 @@ export const scroll = {
    * rate (e^(−0.0097)) whose rest point is the top: a decay with a
    * starting velocity of 9.7 × the distance per second. A tap starts it, not
    * a throw, so under Reduce Motion it is a transition, not a coast: it
-   * cross-fades to the top within 200 ms on a coarse pointer (DR2) and jumps
-   * there on any other (DR3). Only momentum that continues a throw keeps
+   * cross-fades to the top within 200 ms on every pointer (DR2, DR3). Only momentum that continues a throw keeps
    * decaying under Reduce Motion (`design:reduced-motion` DR2, DEC-2), so a
    * component checks for Reduce Motion before it plays this decay.
    * @source measured: UIKit lab (injected host app), iOS 26.2 simulator,

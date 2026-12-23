@@ -3,14 +3,18 @@
 /**
  * @file linkUtils.ts
  * @input Uses only the DOM URL constructor (guarded via try/catch for SSR/edge).
- * @output Exports `sanitizeUrl`, `validateUrl`, and the URL/email matcher regexes
- *   used by the AutoLink wiring.
+ * @output Exports `sanitizeUrl`, `validateUrl`, `isAllowedLinkTarget`,
+ *   `isOpenableUrl`, and the
+ *   URL/email matcher regexes used by the AutoLink wiring.
  * @position @astryxdesign/richtext helper shared by RichTextEditorToolbar (link
- *   button) and the AutoLink matchers in RichTextEditor. Kept dependency-free so
- *   both can import it without pulling in extra `@lexical/*` surface.
+ *   button), linkEditing (which opens links), and the AutoLink matchers in
+ *   RichTextEditor. Kept dependency-free so all of them can import it without
+ *   pulling in extra `@lexical/*` surface. `isOpenableUrl` is internal: the
+ *   package entry does not export it.
  *
  * SYNC: When modified, update:
  * - /packages/richtext/src/RichTextEditorToolbar.tsx (link button)
+ * - /packages/richtext/src/linkEditing.ts (opening links)
  * - /packages/richtext/src/RichTextEditor.tsx (AutoLink matchers)
  * - /packages/richtext/src/RichTextEditor.test.tsx (tests)
  * - /packages/richtext/src/RichTextEditor.doc.mjs (link docs)
@@ -41,13 +45,27 @@ const HAS_SCHEME = /^[a-z][a-z0-9+.-]*:/i;
 export const URL_MATCHER =
   /((https?:\/\/(www\.)?)|(www\.))[-a-zA-Z0-9@:%._+~#=]{1,256}\.[a-zA-Z0-9()]{1,6}\b([-a-zA-Z0-9()@:%_+.~#?&/=]*)/;
 
-/** Matches a bare email address for AutoLink (rendered as a `mailto:` link). */
+/**
+ * Matches a bare email address for AutoLink (rendered as a `mailto:` link).
+ * An unquoted local part starts only at the text start, after whitespace, or
+ * after one of `<>()[]\,;:@"`. A quoted local part ends at the next quote or
+ * line break. Each run is read once, so matching time stays linear.
+ */
 export const EMAIL_MATCHER =
-  /(([^<>()[\]\\.,;:\s@"]+(\.[^<>()[\]\\.,;:\s@"]+)*)|(".+"))@((\[[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}])|(([a-zA-Z\-0-9]+\.)+[a-zA-Z]{2,}))/;
+  /((?<![^<>()[\]\\,;:\s@"])[^<>()[\]\\.,;:\s@"]+(\.[^<>()[\]\\.,;:\s@"]+)*|("[^"\r\n]+"))@((\[[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}])|(([a-zA-Z\-0-9]+\.)+[a-zA-Z]{2,}))/;
+
+/**
+ * A host with a port also looks like a scheme (`example.com:`).
+ * The host needs a dot or is `localhost`, so `tel:911` keeps its scheme.
+ */
+const HOST_WITH_PORT =
+  /^(?:localhost|[a-z0-9-]+(?:\.[a-z0-9-]+)+):\d{1,5}(?:[/?#]|$)/i;
 
 /** Prepend a default `https://` scheme to a bare host so it parses as absolute. */
 function withDefaultScheme(url: string): string {
-  return HAS_SCHEME.test(url) ? url : `https://${url}`;
+  return HAS_SCHEME.test(url) && !HOST_WITH_PORT.test(url)
+    ? url
+    : `https://${url}`;
 }
 
 /**
@@ -72,6 +90,24 @@ export function sanitizeUrl(url: string): string {
   }
 }
 
+// A relative target resolves against this base, so it reads as https.
+const RELATIVE_TARGET_BASE = 'https://relative.invalid/';
+
+/**
+ * Whether `url`, as written, is a link target with an allowed scheme: an
+ * absolute URL with one of the {@link SAFE_PROTOCOLS}, or a relative target
+ * (`/path`, `#anchor`). The URL parser reads the scheme as a browser does, so
+ * a scheme with whitespace or control characters in it is read correctly.
+ */
+export function isAllowedLinkTarget(url: string): boolean {
+  try {
+    const parsed = new URL(url, RELATIVE_TARGET_BASE);
+    return SAFE_PROTOCOLS.has(parsed.protocol.toLowerCase());
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Whether `url` is a well-formed, safe (http/https/mailto/tel) URL. Used to
  * decide whether an entered link value is acceptable before dispatching the
@@ -89,4 +125,16 @@ export function validateUrl(url: string): boolean {
   } catch {
     return false;
   }
+}
+
+/**
+ * Whether a stored link may be opened from the editor (its card, or
+ * Cmd/Ctrl-click): its address names one of the schemes {@link sanitizeUrl}
+ * allows. An address with no scheme of its own, such as a relative path or an
+ * in-page `#anchor`, is not opened, because {@link sanitizeUrl} would read it
+ * as a host rather than as the address it is.
+ */
+export function isOpenableUrl(url: string): boolean {
+  const trimmed = url.trim();
+  return HAS_SCHEME.test(trimmed) && validateUrl(trimmed);
 }

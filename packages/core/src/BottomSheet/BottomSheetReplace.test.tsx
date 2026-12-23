@@ -21,13 +21,33 @@ import {act, fireEvent, render, screen} from '@testing-library/react';
 import {useEffect, useRef, useState} from 'react';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {BottomSheet} from './BottomSheet';
-import {REDUCED_MOTION_COARSE_QUERY} from './BottomSheetPanel';
 import {BottomSheetSwitcher} from './BottomSheetSwitcher';
 import {
   getBottomSheetStackForTests,
   resetBottomSheetStackForTests,
 } from './bottomSheetStack';
+import {isScrollLockActive} from '../hooks/rootScrollStyles';
 import {__resetInteractionModalityForTest} from '../utils/interactionModality';
+import {defineTheme} from '../theme/defineTheme';
+import {Theme} from '../theme/Theme';
+import type * as ThemeMotion from '../theme/themeMotion';
+
+// No public theme can set reducedMotion yet, so a theme whose motion has
+// tempo 0.76 resolves to 'always' through this mock.
+vi.mock('../theme/themeMotion', async importOriginal => {
+  const actual = await importOriginal<typeof ThemeMotion>();
+  return {
+    ...actual,
+    resolveMotionKnobs: (config?: {tempo?: number}) => {
+      const resolved = actual.resolveMotionKnobs(config);
+      return config?.tempo === 0.76
+        ? {...resolved, reducedMotion: 'always' as const}
+        : resolved;
+    },
+  };
+});
+
+const stillTheme = defineTheme({name: 'SheetStill', motion: {tempo: 0.76}});
 
 let nativeLog: {
   call: 'showModal' | 'show' | 'close' | 'showPopover' | 'hidePopover';
@@ -168,6 +188,58 @@ function pressEscape(): void {
 /** Give an element a fixed box, the way the browser would lay it out. */
 function layout(element: HTMLElement, top: number, height: number) {
   element.getBoundingClientRect = () => new DOMRect(0, top, 390, height);
+}
+
+/**
+ * Lay out a standalone step as the browser does: its dialog spans the
+ * viewport and its panel sits directly in it, `top` from the viewport top.
+ * Nothing between them marks where the panel rests.
+ */
+function layoutSheet(dialog: HTMLElement, top: number, height: number) {
+  layout(dialog, 0, 844);
+  layout(getPanel(dialog), top, height);
+}
+
+/**
+ * Give a panel the computed transform a browser reports while it travels
+ * `offset` px below where it rests (an entrance in flight), with the matrix
+ * type the browser has and jsdom lacks. Returns the undo.
+ */
+function travel(panel: HTMLElement, offset: number): () => void {
+  const view = panel.ownerDocument.defaultView as Window & {
+    DOMMatrixReadOnly?: unknown;
+  };
+  class Matrix {
+    m42: number;
+    constructor(transform: string) {
+      const values = /^matrix\((.*)\)$/.exec(transform)?.[1].split(',') ?? [];
+      this.m42 = Number(values[5] ?? 0);
+    }
+  }
+  const hadMatrix = 'DOMMatrixReadOnly' in view;
+  const previousMatrix = view.DOMMatrixReadOnly;
+  view.DOMMatrixReadOnly = Matrix;
+  const getComputedStyle = view.getComputedStyle.bind(view);
+  const spy = vi
+    .spyOn(view, 'getComputedStyle')
+    .mockImplementation((element, pseudo) => {
+      const style = getComputedStyle(element, pseudo);
+      if (element === panel) {
+        // Each call returns a fresh declaration; shadow its `transform`.
+        Object.defineProperty(style, 'transform', {
+          value: `matrix(1, 0, 0, 1, 0, ${offset})`,
+        });
+      }
+      return style;
+    });
+  return () => {
+    spy.mockRestore();
+    if (hadMatrix) {
+      view.DOMMatrixReadOnly = previousMatrix;
+    } else {
+      delete view.DOMMatrixReadOnly;
+    }
+  };
 }
 
 type Step = 'one' | 'two' | 'three' | null;
@@ -455,8 +527,8 @@ describe('BottomSheet replace: the handoff', () => {
     // Step one is 400px tall; step two will rest 160px lower. The panels are
     // mounted already, so lay them out before the switch: the alignment is
     // measured when the entering motion starts.
-    layout(getPanel(one), 444, 400);
-    layout(getPanel(two).parentElement as HTMLElement, 604, 240);
+    layoutSheet(one, 444, 400);
+    layoutSheet(two, 604, 240);
     fireEvent.click(screen.getByRole('button', {name: 'Continue to two'}));
     expect(summary()).toEqual(['One:replaced-aligning:0', 'Two:replacing:0']);
     expect(getPanel(one).style.transform).toBe('translateY(160px)');
@@ -474,8 +546,8 @@ describe('BottomSheet replace: the handoff', () => {
     openFlow();
     const one = getDialog('One');
     const two = getDialog('Two');
-    layout(getPanel(one), 444, 400);
-    layout(getPanel(two).parentElement as HTMLElement, 604, 240);
+    layoutSheet(one, 444, 400);
+    layoutSheet(two, 604, 240);
     fireEvent.click(screen.getByRole('button', {name: 'Continue to two'}));
     endMotion(one, 'transform');
     expect(summary()).toEqual(['One:replaced-aligning:0', 'Two:replacing:0']);
@@ -488,11 +560,53 @@ describe('BottomSheet replace: the handoff', () => {
     openFlow();
     const one = getDialog('One');
     const two = getDialog('Two');
-    layout(getPanel(one), 604, 240);
-    layout(getPanel(two).parentElement as HTMLElement, 444, 400);
+    layoutSheet(one, 604, 240);
+    layoutSheet(two, 444, 400);
     fireEvent.click(screen.getByRole('button', {name: 'Continue to two'}));
     expect(summary()).toEqual(['One:replaced-covered:0', 'Two:replacing:0']);
     expect(getPanel(one).style.transform).toBe('');
+  });
+
+  it('aligns to where the entering sheet comes to rest, not where its entrance has it', () => {
+    render(<Flow />);
+    openFlow();
+    const one = getDialog('One');
+    const two = getDialog('Two');
+    layoutSheet(one, 444, 400);
+    // Two rests at 604 but is still 240px below that, rising.
+    layoutSheet(two, 844, 240);
+    const restore = travel(getPanel(two), 240);
+    try {
+      fireEvent.click(screen.getByRole('button', {name: 'Continue to two'}));
+    } finally {
+      restore();
+    }
+    expect(summary()).toEqual(['One:replaced-aligning:0', 'Two:replacing:0']);
+    expect(getPanel(one).style.transform).toBe('translateY(160px)');
+  });
+
+  it('moves the taller sheet back down when the person goes back to a shorter step', () => {
+    render(<Flow />);
+    openFlow();
+    fireEvent.click(screen.getByRole('button', {name: 'Continue to two'}));
+    endMotion(getDialog('Two'), 'transform');
+    endMotion(getDialog('One'), 'opacity');
+    fireEvent.click(screen.getByRole('button', {name: 'Continue to three'}));
+    endMotion(getDialog('Three'), 'transform');
+    endMotion(getDialog('Two'), 'opacity');
+    expect(summary()).toEqual(['Three:top:0']);
+    const two = getDialog('Two');
+    const three = getDialog('Three');
+    layoutSheet(three, 388, 456);
+    layoutSheet(two, 444, 400);
+    fireEvent.click(screen.getByRole('button', {name: 'Back to two'}));
+    expect(summary()).toEqual(['Three:replaced-aligning:0', 'Two:replacing:0']);
+    expect(getPanel(three).style.transform).toBe('translateY(56px)');
+    endMotion(two, 'transform');
+    endMotion(three, 'transform');
+    expect(summary()).toEqual(['Three:replaced-fading:0', 'Two:replacing:0']);
+    endMotion(three, 'opacity');
+    expect(summary()).toEqual(['Two:top:0']);
   });
 
   it('keeps the scrim on the replaced sheet and hands it to the new sheet with no fade', () => {
@@ -934,7 +1048,7 @@ describe('BottomSheet replace: reduced motion (design:reduced-motion)', () => {
   // most 200 ms on a coarse pointer, an immediate change on a fine one) is
   // real-browser evidence; here is what ends each motion in each class.
   it('coarse pointer (DR2): an exit ends on its opacity fade, not a transform, and a handoff still closes the retained step after its fade', () => {
-    stubMedia([REDUCED_MOTION_COARSE_QUERY]);
+    stubMedia(['(prefers-reduced-motion: reduce)', '(pointer: coarse)']);
     render(<Flow />);
     openFlow();
     const one = getDialog('One');
@@ -956,7 +1070,63 @@ describe('BottomSheet replace: reduced motion (design:reduced-motion)', () => {
     expect(openDialogs()).toEqual([]);
   });
 
-  it('fine pointer (DR3): an exit ends on its (collapsed) transform, as without the preference', () => {
+  it("under a theme's reducedMotion: 'always', with the setting off, a coarse pointer's exit ends on its opacity fade", () => {
+    stubMedia(['(pointer: coarse)']);
+    render(
+      <Theme theme={stillTheme}>
+        <Flow />
+      </Theme>,
+    );
+    openFlow();
+    const one = getDialog('One');
+    fireEvent.click(screen.getByRole('button', {name: 'Continue to two'}));
+    const two = getDialog('Two');
+    endMotion(two, 'transform');
+    expect(one).toHaveAttribute('open');
+    endMotion(one, 'opacity');
+    expect(one).not.toHaveAttribute('open');
+    fireEvent.click(screen.getByRole('button', {name: 'Finish'}));
+    endMotion(two, 'transform');
+    expect(two).toHaveAttribute('open');
+    endMotion(two, 'opacity');
+    expect(two).not.toHaveAttribute('open');
+  });
+
+  it("under a theme's reducedMotion: 'always', with the setting off, the replaced sheet does not move down to a shorter entering sheet", () => {
+    stubMedia([]);
+    render(
+      <Theme theme={stillTheme}>
+        <Flow />
+      </Theme>,
+    );
+    openFlow();
+    const one = getDialog('One');
+    const two = getDialog('Two');
+    layoutSheet(one, 444, 400);
+    layoutSheet(two, 604, 240);
+    fireEvent.click(screen.getByRole('button', {name: 'Continue to two'}));
+    expect(getPanel(one).style.transform).toBe('');
+  });
+
+  it('the replaced sheet does not move down to a shorter entering sheet (DR1), and the handoff still ends after its fade', () => {
+    stubMedia(['(prefers-reduced-motion: reduce)']);
+    render(<Flow />);
+    openFlow();
+    const one = getDialog('One');
+    const two = getDialog('Two');
+    layoutSheet(one, 444, 400);
+    layoutSheet(two, 604, 240);
+    fireEvent.click(screen.getByRole('button', {name: 'Continue to two'}));
+    expect(summary()).toEqual(['One:replaced-aligning:0', 'Two:replacing:0']);
+    expect(getPanel(one).style.transform).toBe('');
+    endMotion(two, 'transform');
+    endMotion(one, 'transform');
+    expect(summary()).toEqual(['One:replaced-fading:0', 'Two:replacing:0']);
+    endMotion(one, 'opacity');
+    expect(summary()).toEqual(['Two:top:0']);
+  });
+
+  it('fine pointer (DR3): an exit fades out, as under a finger', () => {
     stubMedia(['(prefers-reduced-motion: reduce)']);
     render(<Flow />);
     openFlow();
@@ -968,6 +1138,8 @@ describe('BottomSheet replace: reduced motion (design:reduced-motion)', () => {
     expect(summary()).toEqual(['Two:top:0']);
     fireEvent.click(screen.getByRole('button', {name: 'Finish'}));
     endMotion(two, 'transform');
+    expect(two).toHaveAttribute('open');
+    endMotion(two, 'opacity');
     expect(two).not.toHaveAttribute('open');
     expect(openDialogs()).toEqual([]);
   });
@@ -1343,7 +1515,7 @@ describe('BottomSheet replace: non-modal sheets', () => {
       'hidePopover:One',
     ]);
     // The page stayed interactive: no scroll lock, no focus steal.
-    expect(document.body.style.position).not.toBe('fixed');
+    expect(isScrollLockActive()).toBe(false);
   });
 
   it('a non-modal reversal re-shows the returning sheet above the other', () => {

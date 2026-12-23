@@ -4,9 +4,12 @@
 
 /**
  * @file MonthScroller.tsx
- * @input Month bounds, selected value, constraints, week start
- * @output Exports MonthScroller and MonthScrollerHandle
- * @position Internal component; consumed by TouchDateField.tsx
+ * @input A calendar's month model, month bounds, selected value, constraints,
+ *   week start
+ * @output Exports MonthScroller and MonthScrollerHandle, and the month grid
+ *   MonthPager shares: MonthPane, monthGridKeyTarget and useMonthGridFocus
+ * @position Internal component; consumed by TouchDateField.tsx. MonthPager.tsx
+ *   renders its MonthPane and uses its useMonthGridFocus.
  *
  * The continuous surface: months stacked vertically in one scroller, each pane
  * exactly as tall as the scrollport and snapped to its start. Two consequences
@@ -31,16 +34,23 @@
  */
 
 import {
+  memo,
   useCallback,
   useEffect,
   useImperativeHandle,
   useLayoutEffect,
   useRef,
+  useMemo,
   useState,
+  type KeyboardEvent,
+  type RefObject,
 } from 'react';
+import {flushSync} from 'react-dom';
 import * as stylex from '@stylexjs/stylex';
-import {useCalendarDays} from '../Calendar';
-import {useDirection, useLocale} from '../i18n';
+import {useCalendarDays} from '../Calendar/hooks/useCalendarDays';
+import {useMergedRefs} from '../hooks/useMergedRefs';
+import {useDirection} from '../i18n/useDirection';
+import {useLocale} from '../i18n/useLocale';
 import {
   colorVars,
   radiusVars,
@@ -49,33 +59,43 @@ import {
   durationVars,
   borderVars,
 } from '../theme/tokens.stylex';
-import {focusOutlineStyles} from '../utils';
+import {focusOutlineStyles} from '../utils/focusOutline.stylex';
+import type {DayOfWeek, ISODateString, PlainDate} from '../utils/dateTypes';
 import {
-  type DayOfWeek,
-  type ISODateString,
-  type PlainDate,
   plainDateAddDays,
   plainDateDayOfWeek,
-  plainDateFormat,
+  plainDateFormatDayNumber,
   plainDateIsEqual,
   plainDateToISO,
-  DATE_FORMAT_MONTH_YEAR,
   DATE_FORMAT_WITH_WEEKDAY,
-} from '../utils';
+} from '../utils/plainDate';
+import {
+  playReducedMotionDip,
+  reducedMotionFade,
+  type ReducedMotionDip,
+} from '../motion/reducedMotion';
+import {
+  type CalendarSystem,
+  calendarShiftMonths,
+  calendarShiftYears,
+  calendarYearMonthOf,
+  formatCalendarDate,
+  formatCalendarMonthLabel,
+  isInCalendarMonth,
+} from '../utils/calendarSystem';
 import {dateInputTouchSizes, dateInputTouchGeometry} from './tokens.stylex';
 import {useOwnScrollGesture} from './useOwnScrollGesture';
-import {useScrollSettle} from './useScrollSettle';
+import {useScrollSettle, useScrollSteer} from './useScrollSettle';
 import {
-  fromMonthIndex,
-  monthIndexOf,
+  type MonthModel,
   paneWindow,
   rowAtScrollOffset,
   rowsIn,
   scrollOffsetForRow,
 } from './monthGeometry';
 
-const DAY_SIZE = dateInputTouchSizes.daySize;
-
+/** The month dip's share of the Reduced Motion fade (see scrollToMonth). */
+const DIP_SHARE = 0.75;
 /**
  * Panes mounted on each side of the visible one. Sized against a fast fling:
  * the window widens once per animation frame, so it only fails if a single
@@ -84,6 +104,11 @@ const DAY_SIZE = dateInputTouchSizes.daySize;
  * would not merely show a gap, it would re-snap to the nearest mounted one.
  */
 const OVERSCAN = 3;
+
+/** Every listener on the scroller is passive; one options object serves all. */
+const PASSIVE: AddEventListenerOptions = {passive: true};
+
+const DAY_SIZE = dateInputTouchSizes.daySize;
 
 const styles = stylex.create({
   scroller: {
@@ -113,15 +138,18 @@ const styles = stylex.create({
     position: 'relative',
     blockSize: '100%',
   },
-  pane: {
-    position: 'absolute',
-    insetBlock: 0,
-    blockSize: dateInputTouchGeometry.paneBlockSize,
+  /** Each pane snaps at its start. */
+  paneSnap: {
     scrollSnapAlign: 'start',
     // No `scroll-snap-stop: always`. It would cap every fling at one month,
     // which is tidy but stops the surface being continuous — "three months
     // ahead" should be one throw, not three flicks. Momentum carrying past
     // several panes is why OVERSCAN is what it is.
+  },
+  pane: {
+    position: 'absolute',
+    insetBlock: 0,
+    blockSize: dateInputTouchGeometry.paneBlockSize,
     display: 'grid',
     gridTemplateColumns: 'repeat(7, 1fr)',
     gridTemplateRows: dateInputTouchGeometry.paneRows,
@@ -149,6 +177,7 @@ const styles = stylex.create({
     backgroundColor: 'transparent',
     color: colorVars['--color-text-primary'],
     fontSize: typeScaleVars['--text-body-size'],
+    lineHeight: typeScaleVars['--text-body-leading'],
     fontWeight: fontWeightVars['--font-weight-normal'],
     cursor: {
       default: 'pointer',
@@ -184,12 +213,10 @@ const styles = stylex.create({
     // last tapped day until something else is tapped.
     //
     // `:where(:not(:disabled,[aria-disabled="true"]))`: a browser suppresses a
-    // disabled control's EVENTS, not its hover styling, so an unguarded
-    // :hover tints a day you cannot pick. The day's disabled state lives on
-    // the button (as `aria-disabled`, which keeps it focusable) and this puck
-    // is the span inside it, so today the working mechanism is the JS gate at
-    // the call site — this guard is what keeps the rule true if the styles
-    // ever move onto the button itself.
+    // disabled control's events, not its hover styling, so an unguarded
+    // :hover tints a day you cannot pick. The disabled state sits on the
+    // button, and this puck is the span inside it. So the call site's gate
+    // does the work, and this guard holds if the styles move to the button.
     backgroundColor: {
       default: 'transparent',
       '@media (hover: hover)': {
@@ -217,38 +244,23 @@ const styles = stylex.create({
     fontWeight: fontWeightVars['--font-weight-semibold'],
   },
   /**
-   * A day belonging to the month either side of this pane. Muted the way
-   * Calendar mutes its own, and unselectable for the same reason it is
-   * there: it exists to show where the month ends, not to offer a date. A
-   * pane is one month, and tapping out of it would move the calendar under
-   * your thumb; the swipe or the arrow says "next month" without ambiguity.
+   * A day belonging to the month either side of this pane. It is muted and
+   * unselectable, as in Calendar: it shows where the month ends. A tap out of
+   * the pane would move the calendar under the thumb.
    *
-   * It needs no special handling for the roving tab order: `tabbableISO` is
-   * resolved per pane and only ever names a date in THAT pane's own month,
-   * so an outside cell can never match it. Which is the property that keeps
-   * a date from having two tab stops — the pane that owns it, and the
-   * neighbour that merely shows it.
+   * It takes no tab stop: `tabbableISO` names only a date in its own pane's
+   * month. So a date never has two tab stops.
    */
   dayOutside: {
-    // Exactly what the desktop calendar does to its own spill days: the
-    // secondary text colour AND half opacity, which is what makes them read
-    // as background rather than as dimmer choices. (Calendar splits these
-    // across two style objects — `dayOutside` in its theme layer carries the
-    // colour, the one in its structural layer the opacity — so applying only
-    // the colour, as this did at first, was half the treatment.)
+    // Calendar's spill-day treatment: the secondary text colour and half
+    // opacity, so these days read as background, not as dimmer choices.
     color: colorVars['--color-text-secondary'],
     opacity: 0.5,
   },
   dayDisabled: {
-    // The desktop's disabled treatment, and deliberately not a disabled
-    // COLOUR: it fades whatever colour the day already had (0.3), so an
-    // in-month day and a spilled one stay a step apart while disabled, and
-    // both land LIGHTER than an enabled spill day rather than darker.
-    //
-    // A flat `--color-text-disabled` is what this had, and it put an enabled
-    // adjacent day at ~168 against a disabled in-month day at ~163 on white:
-    // five levels apart, which is no difference at all. That is the whole
-    // reason the two were hard to tell apart.
+    // Calendar's disabled treatment: it fades the day's own colour to 0.3.
+    // So a disabled in-month day and a disabled spill day stay a step apart,
+    // and both read lighter than an enabled spill day.
     opacity: 0.3,
     cursor: 'default',
   },
@@ -258,22 +270,26 @@ const dynamic = stylex.create({
   spacer: (inlineSize: number) => ({
     inlineSize: `${inlineSize}px`,
   }),
-  // insetInlineStart, not left: under RTL the panes have to lay out from the
-  // right, and the scroll math mirrors with them (see scrollOffsetForRow).
+  // insetInlineStart, not left: under RTL the panes lay out from the right,
+  // and the scroller and the pager mirror with them.
   pane: (insetInlineStart: number, inlineSize: number) => ({
     insetInlineStart: `${insetInlineStart}px`,
     inlineSize: `${inlineSize}px`,
   }),
 });
 
+/** The handle of MonthScroller and of MonthPager, its touch counterpart. */
 export interface MonthScrollerHandle {
   /** Bring a month to rest at the top of the scrollport. */
   scrollToMonth: (monthIndex: number, behavior?: ScrollBehavior) => void;
 }
 
+/** The props of MonthScroller and of MonthPager, its touch counterpart. */
 export interface MonthScrollerProps {
   /** Imperative handle for programmatic navigation (Today, the wheels). */
   handleRef?: React.RefObject<MonthScrollerHandle | null>;
+  /** The calendar's months, by index. */
+  monthModel: MonthModel;
   /** First reachable month, as a month index. */
   minMonthIndex: number;
   /** Last reachable month, as a month index. */
@@ -284,8 +300,11 @@ export interface MonthScrollerProps {
   onVisibleMonthChange: (monthIndex: number) => void;
   /** Currently selected date. */
   selectedDate: PlainDate | null;
-  /** Today, for the `aria-current` marker. */
-  today: PlainDate;
+  /**
+   * Today, for the `aria-current` marker; `null` while it is not known yet
+   * (server render, hydration).
+   */
+  today: PlainDate | null;
   /** Whether a date fails min/max or a custom constraint. */
   isDateDisabled: (date: PlainDate) => boolean;
   /** First column of the week. */
@@ -299,6 +318,7 @@ export interface MonthScrollerProps {
  */
 export function MonthScroller({
   handleRef,
+  monthModel,
   minMonthIndex,
   maxMonthIndex,
   initialMonthIndex,
@@ -326,21 +346,61 @@ export function MonthScroller({
   // updater — React runs updaters during render, where another component's
   // setState is illegal.
   const centerRowRef = useRef(centerRow);
+
+  /**
+   * Scroll snapping is off from a re-center until the frame after its
+   * commit. WebKit keeps the position it snapped to as an index into the
+   * container's snap offsets, and re-snaps to that index after a layout: a
+   * re-center that unmounts panes before the snapped one shifts the index,
+   * so the re-snap lands a month further on, and the scroll that makes
+   * re-centers again. One stalled frame right after an arrow (300 ms,
+   * measured) was enough to set the calendar paging on by itself, a month
+   * every few frames. With snapping off across the commit nothing re-snaps,
+   * and switching it back on a frame later snaps to the pane in place.
+   *
+   * Each pause counts itself, so a batch of re-centers that ends on the
+   * center it began from, which commits no new center, still restores
+   * snapping.
+   *
+   * Not while a finger drives the scroll, from its touch until the scroll it
+   * started comes to rest: iOS tracks a snap target for the gesture, and
+   * turning snapping off drops it, so the swipe coasted past the month for
+   * about two seconds and was corrected late (iOS 26.2 simulator, where the
+   * same swipe snaps in about 0.6 s with snapping left on).
+   */
+  const [snapPauses, setSnapPauses] = useState(0);
+  const isFingerScrollRef = useRef(false);
+  const recenter = useCallback((scroller: HTMLElement, row: number) => {
+    if (!isFingerScrollRef.current) {
+      scroller.style.scrollSnapType = 'none';
+      setSnapPauses(count => count + 1);
+    }
+    setCenterRow(row);
+  }, []);
+  // Synchronizes the scroller's snapping with the browser's frame loop: it
+  // comes back on in the frame after the pause's commit, and a restore still
+  // pending at the next pause or at unmount is dropped.
+  useLayoutEffect(() => {
+    const scroller = scrollerRef.current;
+    if (snapPauses === 0 || scroller == null) {
+      return undefined;
+    }
+    const frame = requestAnimationFrame(() => {
+      scroller.style.scrollSnapType = '';
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [snapPauses]);
   // A row to scroll to once its pane is mounted; see scrollToMonth.
   const pendingScrollRef = useRef<number | null>(null);
 
   /**
-   * The row a programmatic scroll is heading for, so its own scroll events
-   * are not reported back as if the user had gone there. Null once a finger
-   * touches the scroller, or once the steered scroll has arrived.
+   * The row a programmatic scroll is heading for. Its own scroll events are
+   * not reported back as if the user had gone there. The settle correction
+   * finishes the steer instead of rounding it back. The steer ends once its
+   * scroll has arrived, or once the user's own input reaches the scroller
+   * (useScrollSettle).
    */
-  const steeredRowRef = useRef<number | null>(null);
-
-  // Keyboard focus moves by date, not by cell index, so it crosses month
-  // boundaries the way a calendar should. Null until the user takes the grid
-  // with the keyboard.
-  const [focusedDate, setFocusedDate] = useState<PlainDate | null>(null);
-  const shouldRestoreFocusRef = useRef(false);
+  const steer = useScrollSteer();
 
   const onVisibleMonthChangeRef = useRef(onVisibleMonthChange);
   onVisibleMonthChangeRef.current = onVisibleMonthChange;
@@ -382,8 +442,25 @@ export function MonthScroller({
     );
   }, [paneSize, initialMonthIndex, minMonthIndex, isRTL]);
 
+  // The Reduced Motion dip of a step, owned here so a second step or the
+  // unmount clears it.
+  const dipRef = useRef<ReducedMotionDip | null>(null);
+  const stopDip = useCallback(() => {
+    dipRef.current?.cancel();
+    dipRef.current = null;
+  }, []);
+  // The dip's animations do not outlive the scroller: its ref's cleanup stops
+  // them when the scroller leaves the page.
+  const scrollerRefWithDip = useMergedRefs(
+    scrollerRef,
+    useCallback(() => stopDip, [stopDip]),
+  );
+
   const scrollToMonth = useCallback(
     (monthIndex: number, behavior: ScrollBehavior = 'smooth') => {
+      // Every step replaces a running dip, whichever way it moves. Otherwise
+      // the dip's landing would undo a jump or an immediate step made after it.
+      stopDip();
       const scroller = scrollerRef.current;
       if (scroller == null || paneSize === 0) {
         return;
@@ -401,16 +478,56 @@ export function MonthScroller({
         // below); a jump that far is never worth animating either.
         pendingScrollRef.current = row;
         centerRowRef.current = row;
-        setCenterRow(row);
+        // The jump is a steer too. Recording it replaces a steer left behind
+        // by a scroll that moved nothing (the re-assert when the month and
+        // year wheels close), which the settle would otherwise finish,
+        // pulling the scroller back off the jump's month.
+        steer.start(row);
+        recenter(scroller, row);
         return;
       }
-      steeredRowRef.current = row;
-      scroller.scrollTo({
-        left: scrollOffsetForRow(row, paneSize, isRTL),
-        behavior,
-      });
+      const left = scrollOffsetForRow(row, paneSize, isRTL);
+      // Under reduced motion the month changes without travel, under an opacity
+      // dip (reducedMotionFade).
+      const fade = behavior === 'smooth' ? reducedMotionFade(scroller) : null;
+      if (fade != null) {
+        // The window mounts around the target first, and the scroll lands in
+        // the layout effect below, as a far jump does. So nothing moves the
+        // window after the jump. If the window followed the jump, WebKit would
+        // re-snap it one pane further on every frame. A scroll that lands on
+        // the centre row reports nothing.
+        const land = () => {
+          // The landing is the newest steer. An earlier steer whose scroll
+          // never arrived would otherwise hide every scroll after it, a
+          // trackpad's included. Closing the wheels makes such a steer: it
+          // re-asserts the month already in view.
+          steer.end();
+          if (row === centerRowRef.current) {
+            scroller.scrollTo({left, behavior: 'auto'});
+            return;
+          }
+          pendingScrollRef.current = row;
+          centerRowRef.current = row;
+          setCenterRow(row);
+        };
+        // A newer step replaces this one: only its scroll lands. Landing
+        // mounts the month's panes, and the dip's fade-in can start up to a
+        // quarter of the dip late after it. So the dip runs at three quarters
+        // of the fade's length, and the whole change stays within the fade.
+        const dip = {...fade, duration: fade.duration * DIP_SHARE};
+        dipRef.current = playReducedMotionDip(scroller, dip, () => {
+          dipRef.current = null;
+          // The fade-in starts as soon as this returns. So render now: the
+          // scroll lands in the layout effect, before the fade-in.
+          // eslint-disable-next-line @eslint-react/dom-no-flush-sync -- the month must change before the dip's fade-in starts
+          flushSync(land);
+        });
+        return;
+      }
+      steer.start(row);
+      scroller.scrollTo({left, behavior});
     },
-    [paneSize, minMonthIndex, rowCount, isRTL],
+    [paneSize, minMonthIndex, rowCount, isRTL, recenter, stopDip, steer],
   );
 
   // Deliberately un-keyed: it runs after every render, costs a null check, and
@@ -476,10 +593,14 @@ export function MonthScroller({
    * A tail crawling slower than half a pixel a frame has effectively arrived,
    * so treating it as arrived is right anyway.
    *
-   * The correction is at most half a pane by construction, and its own scroll
-   * settles onto the boundary it just aimed at, so it cannot oscillate.
+   * After the user's own scroll the correction goes to the nearest boundary,
+   * at most half a pane away. After a steer it goes on to the steered month,
+   * however early the browser cut the steer short. Either way its own scroll
+   * settles onto the boundary it aimed at, where a steer counts as arrived, so
+   * it cannot oscillate.
    */
   const settleFrameRef = useRef<number | undefined>(undefined);
+  // Releases the settle frame on unmount.
   useEffect(
     () => () => {
       if (settleFrameRef.current != null) {
@@ -489,7 +610,9 @@ export function MonthScroller({
     [],
   );
 
-  useScrollSettle(scrollerRef, scroller => {
+  const settleOnRest = (scroller: HTMLElement) => {
+    // At rest, momentum included: the finger no longer drives the scroll.
+    isFingerScrollRef.current = false;
     if (paneSize === 0) {
       return;
     }
@@ -505,20 +628,28 @@ export function MonthScroller({
       if (Math.abs(scroller.scrollLeft - offsetBefore) >= 0.5) {
         return;
       }
-      const row = rowAtScrollOffset(
-        scroller.scrollLeft,
-        paneSize,
-        rowCount,
-        isRTL,
-      );
+      // A steer the browser cut short is finished, not rounded back. WebKit
+      // ends a smooth scroll that a second one retargeted once the first
+      // one's time is up, firing `scrollend` part-way: an arrow tapped late
+      // in the previous arrow's scroll stopped near that month, and rounding
+      // to the nearest pane put the scroller back on it while the title named
+      // the new one.
+      const steered = steer.current();
+      const row =
+        steered ??
+        rowAtScrollOffset(scroller.scrollLeft, paneSize, rowCount, isRTL);
       const target = scrollOffsetForRow(row, paneSize, isRTL);
       // Sub-pixel drift is the browser's own rounding, not a failed snap.
       if (Math.abs(scroller.scrollLeft - target) < 1) {
+        // At rest on its target, a steer has arrived even if no scroll
+        // crossed into its month.
+        steer.end();
         return;
       }
       scroller.scrollTo({left: target, behavior: 'smooth'});
     });
-  });
+  };
+  useScrollSettle(scrollerRef, settleOnRest, true, undefined, steer);
 
   // Claim horizontal gestures, leave vertical ones to the sheet.
   //
@@ -543,6 +674,8 @@ export function MonthScroller({
   // rAF-throttled: a touch scroll fires far more scroll events than frames,
   // and all this does is move a label and widen a window.
   const frameRef = useRef<number | undefined>(undefined);
+  // Syncs scroll and touch listeners on the scroller with its measured
+  // height.
   useEffect(() => {
     const scroller = scrollerRef.current;
     // Not before the height is known. A listener attached while it was zero
@@ -554,10 +687,10 @@ export function MonthScroller({
     if (scroller == null || paneSize === 0) {
       return;
     }
-    // A finger on the scroller ends any steering: from here the months it
-    // passes are the user's doing and every one of them is worth reporting.
+    // From a touch until its scroll comes to rest (the settle above), the
+    // finger drives the scroll and a re-center leaves snapping on.
     const onTouchStart = () => {
-      steeredRowRef.current = null;
+      isFingerScrollRef.current = true;
     };
 
     const onScroll = () => {
@@ -576,7 +709,7 @@ export function MonthScroller({
           return;
         }
         centerRowRef.current = row;
-        setCenterRow(row);
+        recenter(scroller, row);
         // Report nothing while a steer is in flight. `scrollToMonth` is only
         // ever called by something that already knows the month — a wheel
         // commit, a header arrow, the re-assert when the wheels close — so
@@ -590,125 +723,48 @@ export function MonthScroller({
         // the exact moment reports start being trusted again. The month drifted
         // on the way back to the calendar.
         //
-        // Cleared on arrival, or by a touch below — once a finger is on the
-        // scroller the user owns it, and every month it passes is worth
+        // Ended on arrival, or by the user's input (useScrollSettle). From then
+        // the user owns the scroller, and every month it passes is worth
         // reporting.
-        if (steeredRowRef.current != null) {
-          if (steeredRowRef.current === row) {
-            steeredRowRef.current = null;
+        const steered = steer.current();
+        if (steered != null) {
+          if (steered === row) {
+            steer.end();
           }
           return;
         }
         onVisibleMonthChangeRef.current(minMonthIndex + row);
       });
     };
-    scroller.addEventListener('scroll', onScroll, {passive: true});
-    scroller.addEventListener('touchstart', onTouchStart, {passive: true});
+    scroller.addEventListener('scroll', onScroll, PASSIVE);
+    scroller.addEventListener('touchstart', onTouchStart, PASSIVE);
     return () => {
-      scroller.removeEventListener('scroll', onScroll);
-      scroller.removeEventListener('touchstart', onTouchStart);
+      scroller.removeEventListener('scroll', onScroll, PASSIVE);
+      scroller.removeEventListener('touchstart', onTouchStart, PASSIVE);
       if (frameRef.current != null) {
         cancelAnimationFrame(frameRef.current);
         frameRef.current = undefined;
       }
     };
-  }, [paneSize, rowCount, minMonthIndex, isRTL]);
+  }, [paneSize, rowCount, minMonthIndex, isRTL, recenter, steer]);
 
-  // Move the keyboard focus by whole days and let the scroller follow. Paging
-  // by month is PageUp/PageDown; everything else is the APG grid vocabulary.
-  const moveFocus = useCallback(
-    (from: PlainDate, deltaDays: number) => {
-      const next = plainDateAddDays(from, deltaDays);
-      const nextIndex = monthIndexOf(next);
-      if (nextIndex < minMonthIndex || nextIndex > maxMonthIndex) {
-        return;
-      }
-      shouldRestoreFocusRef.current = true;
-      setFocusedDate(next);
-      if (nextIndex !== monthIndexOf(from)) {
-        scrollToMonth(nextIndex, 'smooth');
-      }
+  const {focusedDate, handleKeyDown, handleDayFocus} = useMonthGridFocus(
+    scrollerRef,
+    {
+      monthModel,
+      minMonthIndex,
+      maxMonthIndex,
+      weekStartsOn,
+      scrollToMonth,
+      onVisibleMonthChangeRef,
     },
-    [minMonthIndex, maxMonthIndex, scrollToMonth],
   );
-
-  const handleKeyDown = useCallback(
-    (event: React.KeyboardEvent, date: PlainDate) => {
-      // Column within the displayed week, which is what Home/End move to —
-      // not the day of the month.
-      const column = (plainDateDayOfWeek(date) - weekStartsOn + 7) % 7;
-      // The horizontal arrows follow the reading direction (APG grid): under
-      // RTL the next day sits to the left.
-      const forward = isRTL ? 'ArrowLeft' : 'ArrowRight';
-      const backward = isRTL ? 'ArrowRight' : 'ArrowLeft';
-      switch (event.key) {
-        case backward:
-          event.preventDefault();
-          moveFocus(date, -1);
-          break;
-        case forward:
-          event.preventDefault();
-          moveFocus(date, 1);
-          break;
-        case 'ArrowUp':
-          event.preventDefault();
-          moveFocus(date, -7);
-          break;
-        case 'ArrowDown':
-          event.preventDefault();
-          moveFocus(date, 7);
-          break;
-        case 'Home':
-          event.preventDefault();
-          moveFocus(date, -column);
-          break;
-        case 'End':
-          event.preventDefault();
-          moveFocus(date, 6 - column);
-          break;
-        default:
-          break;
-      }
-    },
-    [isRTL, moveFocus, weekStartsOn],
-  );
-
-  // The focused day may have been in an unmounted pane a frame ago; focus it
-  // once it exists, and only in response to a key press so a scroll never
-  // steals focus.
-  const focusedISO = focusedDate == null ? null : plainDateToISO(focusedDate);
-  useEffect(() => {
-    if (!shouldRestoreFocusRef.current || focusedISO == null) {
-      return;
-    }
-    // A date can be mounted twice: as a real day in its own pane and as a
-    // dimmed, disabled spill copy at the edge of a neighbouring pane. Only
-    // the real day may take focus, or Enter and Space would select nothing.
-    const target = scrollerRef.current?.querySelector<HTMLElement>(
-      `[data-date="${focusedISO}"]:not([data-outside])`,
-    );
-    if (target != null) {
-      shouldRestoreFocusRef.current = false;
-      // preventScroll: the scroller is already snapping to this month; a
-      // browser scroll-into-view here would fight the snap and land between
-      // two panes.
-      target.focus({preventScroll: true});
-    }
-  }, [focusedISO]);
 
   const visibleRows = paneWindow(centerRow, rowCount, OVERSCAN);
 
-  // A focus event fires for the programmatic focus above too; only take the
-  // date when it is actually a different day.
-  const handleDayFocus = useCallback((date: PlainDate) => {
-    setFocusedDate(previous =>
-      previous != null && plainDateIsEqual(previous, date) ? previous : date,
-    );
-  }, []);
-
   return (
     <div
-      ref={scrollerRef}
+      ref={scrollerRefWithDip}
       data-scroller="months"
       {...stylex.props(styles.scroller)}>
       <div
@@ -717,6 +773,7 @@ export function MonthScroller({
           rowsIn(visibleRows).map(row => (
             <MonthPane
               key={row}
+              monthModel={monthModel}
               monthIndex={minMonthIndex + row}
               insetInlineStart={row * paneSize}
               inlineSize={paneSize}
@@ -728,6 +785,8 @@ export function MonthScroller({
               onSelect={onSelect}
               onDayKeyDown={handleKeyDown}
               onDayFocus={handleDayFocus}
+              hasTabStop
+              paneStyle={styles.paneSnap}
             />
           ))}
       </div>
@@ -737,28 +796,42 @@ export function MonthScroller({
 
 MonthScroller.displayName = 'MonthScroller';
 
-interface MonthPaneProps {
+export interface MonthPaneProps {
+  /** The calendar's months, by index. */
+  monthModel: MonthModel;
   monthIndex: number;
   insetInlineStart: number;
   inlineSize: number;
   selectedDate: PlainDate | null;
   focusedDate: PlainDate | null;
-  today: PlainDate;
+  /** Today, or `null` while it is not known yet (server render, hydration). */
+  today: PlainDate | null;
   isDateDisabled: (date: PlainDate) => boolean;
   weekStartsOn: DayOfWeek;
   onSelect: (value: ISODateString) => void;
   onDayKeyDown: (event: React.KeyboardEvent, date: PlainDate) => void;
   onDayFocus: (date: PlainDate) => void;
+  /**
+   * Whether one of this pane's days takes a tab stop. The pager gives it only
+   * to the month it shows. A neighbour is mounted off-screen, and Tab into it
+   * would scroll the clipped viewport under the track.
+   */
+  hasTabStop: boolean;
+  /** The surface's own pane style: the scroller's snap or the pager's layer. */
+  paneStyle?: stylex.StyleXStyles;
+  /** Called as the pane mounts (`true`) and unmounts (`false`), before paint. */
+  onMountChange?: (monthIndex: number, isMounted: boolean) => void;
 }
 
 /**
  * One month, as a six-row grid.
  *
- * There is no `role="columnheader"` row in here: the weekday names are a
- * single sticky row outside the scroller (they would otherwise scroll away),
- * so each day instead carries its weekday in its accessible name.
+ * It has no `role="columnheader"` row: the weekday names are one sticky row
+ * outside the scroller or the pager, so they never scroll away. Each day
+ * carries its weekday in its accessible name instead.
  */
-function MonthPane({
+export const MonthPane = memo(function MonthPane({
+  monthModel,
   monthIndex,
   insetInlineStart,
   inlineSize,
@@ -770,68 +843,76 @@ function MonthPane({
   onSelect,
   onDayKeyDown,
   onDayFocus,
+  hasTabStop,
+  paneStyle,
+  onMountChange,
 }: MonthPaneProps) {
   const locale = useLocale();
-  const {year, month} = fromMonthIndex(monthIndex);
+  const reportMount = useCallback(
+    (pane: HTMLDivElement | null) => {
+      if (pane == null || onMountChange == null) {
+        return;
+      }
+      onMountChange(monthIndex, true);
+      return () => onMountChange(monthIndex, false);
+    },
+    [onMountChange, monthIndex],
+  );
+  const {calendar} = monthModel;
+  const month = useMemo(
+    () => monthModel.monthAt(monthIndex),
+    [monthModel, monthIndex],
+  );
   const {weeks} = useCalendarDays({
-    year,
-    month,
+    ...calendarYearMonthOf(calendar, month),
+    calendar,
     weekStartsOn,
     // Always six rows: a variable grid would make pane heights differ, and
     // with them every snap offset below this month.
     hasVariableRowCount: false,
   });
 
-  const monthLabel = plainDateFormat(
-    {year, month, day: 1},
-    DATE_FORMAT_MONTH_YEAR,
-    locale,
-  );
+  const monthLabel = formatCalendarMonthLabel(calendar, month, locale);
 
-  // Exactly one day per pane is tab-reachable, so Tab moves through the
-  // picker rather than through 42 buttons: the focused day if the keyboard
-  // owns one, else the selection, else the first of the month.
+  // One day per pane is tab-reachable, so Tab moves through the picker, not
+  // through 42 buttons. It is the focused day, else the selection, else the
+  // first of the month.
   const tabbableISO = (() => {
-    if (
-      focusedDate != null &&
-      focusedDate.year === year &&
-      focusedDate.month === month
-    ) {
+    if (focusedDate != null && isInCalendarMonth(focusedDate, month)) {
       return plainDateToISO(focusedDate);
     }
-    if (
-      selectedDate != null &&
-      selectedDate.year === year &&
-      selectedDate.month === month
-    ) {
+    if (selectedDate != null && isInCalendarMonth(selectedDate, month)) {
       return plainDateToISO(selectedDate);
     }
-    return plainDateToISO({year, month, day: 1});
+    return plainDateToISO(month.start);
   })();
 
   return (
     <div
+      ref={reportMount}
       role="grid"
       aria-label={monthLabel}
       data-month={monthLabel}
       {...stylex.props(
         styles.pane,
+        paneStyle,
         dynamic.pane(insetInlineStart, inlineSize),
       )}>
       {weeks.map(week => (
         <div key={week[0].iso} role="row" {...stylex.props(styles.row)}>
           {week.map(day => {
-            // A spilled day is context, not a choice. Calendar computes the
-            // same thing as `effectivelyDisabled: isDisabled || isOutside`,
-            // and guards today/selected on `!isOutside` beside it, so a date
-            // borrowed from a neighbouring month never carries a ring or a
-            // puck in the pane that is only showing it.
+            // A spilled day is context, not a choice, as in Calendar's
+            // `effectivelyDisabled`. So a date borrowed from a neighbouring
+            // month carries no ring or puck in the pane that only shows it.
             const isDisabled = day.isOutside || isDateDisabled(day.date);
             const isSelected =
               !day.isOutside &&
               selectedDate != null &&
               plainDateIsEqual(day.date, selectedDate);
-            const isToday = !day.isOutside && plainDateIsEqual(day.date, today);
+            const isToday =
+              !day.isOutside &&
+              today != null &&
+              plainDateIsEqual(day.date, today);
 
             return (
               <div
@@ -843,8 +924,9 @@ function MonthPane({
                   type="button"
                   data-date={day.iso}
                   data-outside={day.isOutside ? '' : undefined}
-                  tabIndex={day.iso === tabbableISO ? 0 : -1}
-                  aria-label={plainDateFormat(
+                  tabIndex={hasTabStop && day.iso === tabbableISO ? 0 : -1}
+                  aria-label={formatCalendarDate(
+                    calendar,
                     day.date,
                     DATE_FORMAT_WITH_WEEKDAY,
                     locale,
@@ -861,10 +943,9 @@ function MonthPane({
                   {...stylex.props(
                     styles.day,
                     focusOutlineStyles.focusVisible,
-                    // Outside FIRST, so disabled wins where both apply: a
-                    // spilled day past the range is unselectable, and must
-                    // not be painted more available than the in-month days
-                    // beside it.
+                    // Outside first, so disabled wins where both apply. A
+                    // spilled day past the range must not look more available
+                    // than the in-month days beside it.
                     day.isOutside && styles.dayOutside,
                     isDisabled && styles.dayDisabled,
                   )}>
@@ -875,7 +956,7 @@ function MonthPane({
                       isToday && styles.puckToday,
                       isSelected && styles.puckSelected,
                     )}>
-                    {day.dayNumber}
+                    {plainDateFormatDayNumber(day.dayNumber, locale)}
                   </span>
                 </button>
               </div>
@@ -885,6 +966,164 @@ function MonthPane({
       ))}
     </div>
   );
-}
+});
 
 MonthPane.displayName = 'MonthPane';
+
+/**
+ * The day a grid key moves the focus to from `date`, or null for any other
+ * key. The vocabulary is the APG grid's: the arrows follow the reading
+ * direction, and Home and End reach the ends of the shown week. PageUp and
+ * PageDown move a month of the calendar, and with Shift a year, as Calendar
+ * does.
+ */
+export function monthGridKeyTarget(
+  event: React.KeyboardEvent,
+  date: PlainDate,
+  {
+    calendar,
+    isRTL,
+    weekStartsOn,
+  }: {calendar: CalendarSystem; isRTL: boolean; weekStartsOn: DayOfWeek},
+): PlainDate | null {
+  const column = (plainDateDayOfWeek(date) - weekStartsOn + 7) % 7;
+  const forward = isRTL ? 'ArrowLeft' : 'ArrowRight';
+  const backward = isRTL ? 'ArrowRight' : 'ArrowLeft';
+  switch (event.key) {
+    case backward:
+      return plainDateAddDays(date, -1);
+    case forward:
+      return plainDateAddDays(date, 1);
+    case 'ArrowUp':
+      return plainDateAddDays(date, -7);
+    case 'ArrowDown':
+      return plainDateAddDays(date, 7);
+    case 'Home':
+      return plainDateAddDays(date, -column);
+    case 'End':
+      return plainDateAddDays(date, 6 - column);
+    case 'PageUp':
+      return event.shiftKey
+        ? calendarShiftYears(calendar, date, -1)
+        : calendarShiftMonths(calendar, date, -1);
+    case 'PageDown':
+      return event.shiftKey
+        ? calendarShiftYears(calendar, date, 1)
+        : calendarShiftMonths(calendar, date, 1);
+    default:
+      return null;
+  }
+}
+
+export interface MonthGridFocusOptions {
+  /** The calendar's months, by index. */
+  monthModel: MonthModel;
+  minMonthIndex: number;
+  maxMonthIndex: number;
+  weekStartsOn: DayOfWeek;
+  /** Moves the grid to a month, as its arrows do. */
+  scrollToMonth: (monthIndex: number, behavior?: ScrollBehavior) => void;
+  /** The grid's month report, read through a ref. */
+  onVisibleMonthChangeRef: RefObject<(monthIndex: number) => void>;
+}
+
+export interface MonthGridFocus {
+  /** The day that has the keyboard focus, or null before the first key. */
+  focusedDate: PlainDate | null;
+  /** The days' key handler. */
+  handleKeyDown: (event: KeyboardEvent, date: PlainDate) => void;
+  /** The days' focus handler. */
+  handleDayFocus: (date: PlainDate) => void;
+}
+
+/**
+ * The month grid's keyboard focus. It moves by date, not by cell index, so it
+ * crosses months as a calendar does, and the grid follows it to the new month.
+ * Only a key press moves DOM focus, so a drag never takes it.
+ */
+export function useMonthGridFocus(
+  gridRef: RefObject<HTMLElement | null>,
+  {
+    monthModel,
+    minMonthIndex,
+    maxMonthIndex,
+    weekStartsOn,
+    scrollToMonth,
+    onVisibleMonthChangeRef,
+  }: MonthGridFocusOptions,
+): MonthGridFocus {
+  const [focusedDate, setFocusedDate] = useState<PlainDate | null>(null);
+  const shouldRestoreFocusRef = useRef(false);
+
+  const moveFocusTo = useCallback(
+    (from: PlainDate, next: PlainDate) => {
+      const nextIndex = monthModel.indexOf(next);
+      if (nextIndex < minMonthIndex || nextIndex > maxMonthIndex) {
+        return;
+      }
+      shouldRestoreFocusRef.current = true;
+      setFocusedDate(next);
+      if (nextIndex !== monthModel.indexOf(from)) {
+        scrollToMonth(nextIndex, 'smooth');
+        // Neither grid reports a move it was told to make, so the month is
+        // reported here.
+        onVisibleMonthChangeRef.current(nextIndex);
+      }
+    },
+    [
+      monthModel,
+      minMonthIndex,
+      maxMonthIndex,
+      scrollToMonth,
+      onVisibleMonthChangeRef,
+    ],
+  );
+
+  const isRTL = useDirection() === 'rtl';
+  const handleKeyDown = useCallback(
+    (event: KeyboardEvent, date: PlainDate) => {
+      const next = monthGridKeyTarget(event, date, {
+        calendar: monthModel.calendar,
+        isRTL,
+        weekStartsOn,
+      });
+      if (next != null) {
+        event.preventDefault();
+        moveFocusTo(date, next);
+      }
+    },
+    [isRTL, monthModel, moveFocusTo, weekStartsOn],
+  );
+
+  const focusedISO = focusedDate == null ? null : plainDateToISO(focusedDate);
+  // Syncs DOM focus with the focused day. The day may sit in a pane mounted
+  // only this frame: it takes focus once it exists.
+  useEffect(() => {
+    if (!shouldRestoreFocusRef.current || focusedISO == null) {
+      return;
+    }
+    // A date can be mounted twice: as a real day in its pane and as a
+    // disabled spill copy in a neighbour. Only the real day may take focus,
+    // or Enter and Space would select nothing.
+    const target = gridRef.current?.querySelector<HTMLElement>(
+      `[data-date="${focusedISO}"]:not([data-outside])`,
+    );
+    if (target != null) {
+      shouldRestoreFocusRef.current = false;
+      // preventScroll: the grid already moves to this month. A browser
+      // scroll-into-view would fight the scroller's snap, or shift the
+      // pager's viewport under its track.
+      target.focus({preventScroll: true});
+    }
+  }, [focusedISO, gridRef]);
+
+  // A focus event fires for the programmatic focus above too; only take the
+  // date when it is actually a different day.
+  const handleDayFocus = useCallback((date: PlainDate) => {
+    setFocusedDate(previous =>
+      previous != null && plainDateIsEqual(previous, date) ? previous : date,
+    );
+  }, []);
+
+  return {focusedDate, handleKeyDown, handleDayFocus};
+}

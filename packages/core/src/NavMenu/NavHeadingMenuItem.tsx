@@ -12,22 +12,29 @@
  * - /packages/core/src/NavMenu/index.ts
  */
 
-import React, {useCallback, useRef, type ReactNode} from 'react';
+import React, {useCallback, type ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
-import {renderIconSlot, type IconType} from '../Icon';
-import {Text} from '../Text';
+import {renderIconSlot, type IconType} from '../Icon/Icon';
+import {Text} from '../Text/Text';
 import {
   colorVars,
-  spacingVars,
-  typographyVars,
-  typeScaleVars,
+  focusVars,
   radiusVars,
+  spacingVars,
+  typeScaleVars,
+  typographyVars,
 } from '../theme/tokens.stylex';
-import {mergeProps, mergeRefs} from '../utils';
+import {withholdCallerHandlers} from '../utils/disabledInteraction';
+import {mergeProps} from '../utils/mergeProps';
+import {useFocusAcrossSwap} from '../utils/useFocusAcrossSwap';
 import type {BaseProps} from '../BaseProps';
 import {useNavHeadingMenuContext} from './NavMenuContext';
 import {useLinkComponent} from '../Link/useLinkComponent';
+import {InteractiveHostContext} from '../internal/interactiveHost';
 import {themeProps} from '../utils/themeProps';
+import {isRenderable} from '../utils/isRenderable';
+import {keepDisabledRowUnfocused} from '../DropdownMenu/menuItemRoles';
+import {focusOutlineStyles} from '../utils/focusOutline.stylex';
 
 const styles = stylex.create({
   root: {
@@ -42,6 +49,7 @@ const styles = stylex.create({
     borderRadius: radiusVars['--radius-element'],
     fontFamily: typographyVars['--font-family-body'],
     fontSize: typeScaleVars['--text-label-size'],
+    lineHeight: typeScaleVars['--text-label-leading'],
     color: colorVars['--color-text-primary'],
     backgroundColor: {
       default: 'transparent',
@@ -57,7 +65,10 @@ const styles = stylex.create({
       ':is(:disabled,[aria-disabled="true"])': 'default',
     },
     textAlign: 'start',
-    outline: 'none',
+    // The fill alone does not reach 3:1 against the menu. The standard focus
+    // ring (focusOutlineStyles), drawn inside the row by its own width, marks
+    // the focused row after keyboard input.
+    outlineOffset: `calc(-1 * ${focusVars['--focus-outline-width']})`,
     textDecoration: 'none',
   },
   content: {
@@ -86,6 +97,10 @@ const sizeStyles = stylex.create({
     paddingInline: spacingVars['--spacing-3'],
   },
 });
+
+function getMenuItemFromContent(node: HTMLSpanElement) {
+  return node.closest<HTMLElement>('[role="menuitem"]');
+}
 
 export interface NavHeadingMenuItemProps extends Omit<
   BaseProps<HTMLElement>,
@@ -156,53 +171,21 @@ export function NavHeadingMenuItem({
   const Element = href ? (isDisabled ? 'a' : LinkComponent) : 'div';
 
   // The element type above changes when `isDisabled` flips, so React replaces
-  // the row. Carry focus over to the replacement when the outgoing node held it
-  // (spec:AST-085 FR4). The ref cleanup runs before the old node is removed, so
-  // `activeElement` is still readable there. Only a different node replacing a
-  // removed one takes focus, and only if focus has fallen to the page: React
-  // also detaches and re-attaches the same node (for example when an <Activity>
-  // boundary hides and reveals the row), and neither case may pull focus back
-  // after the person has moved elsewhere.
-  const focusedNodeRef = useRef<HTMLElement | null>(null);
-  const itemRef = useCallback(
-    (node: HTMLElement | null) => {
-      if (node === null) {
-        return;
-      }
-      const outgoing = focusedNodeRef.current;
-      focusedNodeRef.current = null;
-      // Focus only follows the swap when it has fallen to the page. If the
-      // person moved focus elsewhere in the meantime (for example while an
-      // <Activity> boundary kept the row hidden), leave it alone.
-      const focusFell =
-        document.activeElement === null ||
-        document.activeElement === document.body;
-      if (
-        outgoing !== null &&
-        outgoing !== node &&
-        !outgoing.isConnected &&
-        focusFell
-      ) {
-        node.focus();
-      }
-      const release = mergeRefs<HTMLElement>(ref)(node);
-      return () => {
-        focusedNodeRef.current = document.activeElement === node ? node : null;
-        release?.();
-      };
-    },
-    [ref],
-  );
+  // the row; focus follows to the replacement (spec:AST-085 FR4).
+  const contentRef = useFocusAcrossSwap<HTMLSpanElement>(undefined, {
+    getFocusTarget: getMenuItemFromContent,
+  });
 
   return (
     <Element
-      {...restProps}
-      ref={itemRef}
+      {...withholdCallerHandlers(restProps, isDisabled)}
+      onMouseDown={
+        isDisabled ? keepDisabledRowUnfocused : restProps.onMouseDown
+      }
+      ref={ref}
       role="menuitem"
-      // A disabled link row has no href, so without tabIndex it could not take
-      // focus at all. -1 keeps it focusable but out of the Tab order, as an
-      // enabled row is (spec:AST-085 FR1).
-      tabIndex={isDisabled && !href ? undefined : -1}
+      // Every row, disabled included, takes focus but is not a Tab stop.
+      tabIndex={-1}
       aria-disabled={isDisabled || undefined}
       href={isDisabled ? undefined : href}
       // A menu row is never a draggable link: a mouse press that slides to
@@ -213,6 +196,7 @@ export function NavHeadingMenuItem({
       {...mergeProps(
         themeProps('nav-heading-menu-item', {size}),
         stylex.props(
+          focusOutlineStyles.focusVisible,
           styles.root,
           sizeStyles[size],
           isDisabled && styles.disabled,
@@ -221,21 +205,23 @@ export function NavHeadingMenuItem({
         className,
         style,
       )}>
-      {icon && renderIconSlot(icon, {size: 'sm', color: 'secondary'})}
-      <span {...stylex.props(styles.content)}>
-        {typeof label === 'string' ? (
-          <Text type="body" maxLines={1}>
-            {label}
-          </Text>
-        ) : (
-          label
-        )}
-        {description && (
-          <Text type="supporting" maxLines={1}>
-            {description}
-          </Text>
-        )}
-      </span>
+      <InteractiveHostContext value={true}>
+        {icon && renderIconSlot(icon, {size: 'sm', color: 'secondary'})}
+        <span ref={contentRef} {...stylex.props(styles.content)}>
+          {typeof label === 'string' ? (
+            <Text type="body" maxLines={1}>
+              {label}
+            </Text>
+          ) : (
+            label
+          )}
+          {isRenderable(description) && (
+            <Text type="supporting" maxLines={1}>
+              {description}
+            </Text>
+          )}
+        </span>
+      </InteractiveHostContext>
     </Element>
   );
 }

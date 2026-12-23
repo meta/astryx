@@ -39,7 +39,7 @@ How we verify:
 - `[BUG]` Band axis with many categories overlaps into a smear (candlestick, 30 days).
   Needs width-aware auto-skip without requiring `maxTicks`.
 - `[?]` `tickCount` respected for linear axes (d3 picks "nice" counts near it).
-- `[?]` `maxTicks` evenly skips labels when exceeded (verify the every-Nth logic).
+- `[?]` `maxTicks` thins labels when exceeded: every Nth label from the first, plus the last.
 - `[?]` Long category labels — truncation (`truncate`) appends "…"; consider rotation.
 - `[new]` Rotated labels option for dense/long band labels (currently none).
 - `[?]` First/last linear tick not clipped at plot edges (edge visibility guard exists —
@@ -162,8 +162,10 @@ How we verify:
 - `[?]` Card flips/clamps near viewport edges (placement auto/left/right/top).
 - `[?]` Re-render only on data-index change (perf) — verify no per-move React renders.
 - `[?]` Tooltip in dark mode (popover bg, text, swatch).
-- `[?]` `dotGLInteractive` GPU-picking hover fires its own `renderTooltip`; ensure it
-  doesn't double up with the chrome tooltip.
+- `[?]` `dotGLInteractive` draws no hover of its own. On a chart drawn only
+  with dot marks and with an active tooltip, a mouse or a hovering pen shows
+  the nearest eligible dot within reach in `ChartTooltip`; charts with any
+  non-dot primary series keep the grouped card.
 - `[new]` Empty/pointer-leave clears the card and indicator.
 - `[?]` Touch/pointer on mobile (touch-action) — no scroll interference.
 
@@ -182,7 +184,7 @@ How we verify:
 
 - `[ok]` `bar` — simple/stacked/grouped/grouped-stacked/negative; rounded top corners;
   corner radius only on stack top.
-- `[ok]` `line` — curves (monotone default); optional dots (hardcoded r=3 — expose?).
+- `[ok]` `line` — curves (linear default); optional dots (hardcoded r=3 — expose?).
 - `[ok]` `area` — fill + gradient + stacked; top stroke.
 - `[?]` `dot` (SVG scatter) — no dedicated story yet. `[new]`
 - `[BUG]` `dot.dodge` — declared, does nothing.
@@ -192,7 +194,8 @@ How we verify:
 - `[ok]` `referenceLine` — single y, y+y2 band, x line (need solo stories). `[new]`
 - `[BUG]` `referenceLine` label badge clips at right edge (Acceptable/Target).
 - `[ok]` `dotGL` — WebGL scatter (200 pts).
-- `[new]` `dotGLInteractive` — hover/picking not exercised by a story.
+- `[new]` `dotGLInteractive` — the story's play function drives point-mode
+  hover through `ChartTooltip`.
 - `[BUG]` `heatmapGL` — builds its own y scale; top row clips; should share chart scale.
 - `[BUG]` `streamGL` — blank (empty-data scale); hardcoded key collides for two streams.
 - `[?]` Marks with x-scale requirements fail gracefully on the wrong scale

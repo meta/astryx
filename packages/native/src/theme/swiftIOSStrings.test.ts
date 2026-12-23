@@ -1,10 +1,12 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import {describe, expect, it} from 'vitest';
 import {
   SWIFT_IOS_STRINGS_DIR,
+  readCoreCatalog,
   renderSwiftIOSStrings,
 } from '../../scripts/swift-ios-strings.mjs';
 
@@ -28,6 +30,46 @@ describe('swift-ios localized strings', () => {
     expect(Object.keys(files).some(name => name.startsWith('pseudo'))).toBe(
       false,
     );
+  });
+
+  it('carries the field messages TextInput speaks', () => {
+    const files = renderSwiftIOSStrings();
+    const english = files['en.lproj/Localizable.strings'] ?? '';
+    for (const line of [
+      '"@astryx.field.optional" = "Optional";',
+      '"@astryx.field.required" = "Required";',
+      '"@astryx.textInput.clearLabel" = "Clear {label}";',
+      '"@astryx.spinner.loading" = "Loading";',
+      '"@astryx.input.statusButton.error" = "Error details";',
+    ]) {
+      expect(english).toContain(line);
+    }
+  });
+
+  it('leaves a message out of a locale whose catalog lacks it', () => {
+    const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'swift-ios-'));
+    try {
+      const german = readCoreCatalog('de-DE');
+      delete german['@astryx.inputClearButton.tooltip'];
+      fs.writeFileSync(
+        path.join(fixture, 'en.json'),
+        JSON.stringify(readCoreCatalog('en')),
+      );
+      fs.writeFileSync(
+        path.join(fixture, 'de-DE.json'),
+        JSON.stringify(german),
+      );
+      const files = renderSwiftIOSStrings(fixture);
+      // The app reads the English value in code for a missing message.
+      expect(files['de.lproj/Localizable.strings']).not.toContain(
+        '@astryx.inputClearButton.tooltip',
+      );
+      expect(files['en.lproj/Localizable.strings']).toContain(
+        '@astryx.inputClearButton.tooltip',
+      );
+    } finally {
+      fs.rmSync(fixture, {recursive: true, force: true});
+    }
   });
 
   it("keeps the committed files in sync with core's catalogs", () => {

@@ -16,6 +16,7 @@ import {
   DropdownMenuRadioItem,
 } from '../../DropdownMenu';
 import {SegmentedControl, SegmentedControlItem} from '../../SegmentedControl';
+import {Pagination} from '../../Pagination/Pagination';
 import {RadioList, RadioListItem} from '../index';
 import type {RadioGroupStateId} from './RadioGroup.a11y.states';
 
@@ -29,8 +30,10 @@ function RadioListFixture({
   isDisabled = false,
   disabledMessage,
   disabledOption,
+  isClearable = false,
 }: {
-  initial?: string;
+  initial?: string | null;
+  isClearable?: boolean;
   orientation?: 'horizontal' | 'vertical';
   direction?: 'ltr' | 'rtl';
   description?: string;
@@ -40,14 +43,15 @@ function RadioListFixture({
   disabledMessage?: string;
   disabledOption?: 'express';
 }) {
-  const [value, setValue] = useState(initial);
+  const [value, setValue] = useState<string | null>(initial);
   return (
     <div dir={direction}>
       <RadioList
         label="Delivery speed"
         description={description}
-        value={value}
-        onChange={setValue}
+        {...(isClearable
+          ? {isClearable: true as const, value, onChange: setValue}
+          : {value: value ?? '', onChange: setValue})}
         orientation={orientation}
         isRequired={isRequired}
         isDisabled={isDisabled}
@@ -148,6 +152,13 @@ function MenuRadioFixture({
   );
 }
 
+function PaginationDotsFixture() {
+  const [page, setPage] = useState(1);
+  return (
+    <Pagination page={page} onChange={setPage} totalPages={3} variant="dots" />
+  );
+}
+
 export type RadioGroupStateRender = () => ReactElement;
 
 export const RADIO_GROUP_STATE_RENDERS: Record<
@@ -161,6 +172,9 @@ export const RADIO_GROUP_STATE_RENDERS: Record<
   ),
   'radio-list-group-none-selected': () => (
     <RadioListFixture initial="" orientation="vertical" />
+  ),
+  'radio-list-group-clearable-none': () => (
+    <RadioListFixture initial={null} isClearable orientation="vertical" />
   ),
   'radio-list-group-required-invalid-described': () => (
     <RadioListFixture
@@ -212,6 +226,9 @@ export const RADIO_GROUP_STATE_RENDERS: Record<
     />
   ),
   'segmented-option-unselected': () => <SegmentedFixture />,
+  'pagination-dots-group': () => <PaginationDotsFixture />,
+  'pagination-dot-unselected': () => <PaginationDotsFixture />,
+  'pagination-dot-selected': () => <PaginationDotsFixture />,
   'segmented-option-selected-hidden-label': () => (
     <SegmentedFixture hideSelectedLabel />
   ),

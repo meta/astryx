@@ -33,7 +33,7 @@ export const docs = {
       name: 'options.cellSelector',
       type: 'string',
       description:
-        'Selector for cells within the grid. Should match ALL cell positions in DOM order (including disabled/empty) so grid geometry is preserved.',
+        'Selector for cells within the grid. Should match ALL cell positions in DOM order (including disabled/empty) so grid geometry is preserved. The default skips disabled buttons and tabindex="-1" cells, so when the grid has disabled or empty cells, or uses hasRovingTabIndex, pass a selector that matches every cell (for example \'[role="gridcell"]\') together with isCellFocusable.',
       default: '\'button:not([disabled]), [tabindex]:not([tabindex="-1"])\'',
       required: false,
     },
@@ -67,16 +67,16 @@ export const docs = {
     },
     {
       name: 'options.onPageUp',
-      type: '() => void',
+      type: '(event: React.KeyboardEvent) => void',
       description:
-        'Callback for Page Up key (e.g., navigate to previous month in calendars).',
+        'Callback for Page Up key (e.g., navigate to previous month in calendars). Receives the key event, so `event.shiftKey` can select a larger step, such as a year.',
       required: false,
     },
     {
       name: 'options.onPageDown',
-      type: '() => void',
+      type: '(event: React.KeyboardEvent) => void',
       description:
-        'Callback for Page Down key (e.g., navigate to next month in calendars).',
+        'Callback for Page Down key (e.g., navigate to next month in calendars). Receives the key event, so `event.shiftKey` can select a larger step, such as a year.',
       required: false,
     },
     {
@@ -162,7 +162,7 @@ export const docsDense = {
     'options.columns':
       '# columns in grid. Used for up/down navigation (moves by this many cells).',
     'options.cellSelector':
-      'selector for grid cells in DOM order (incl. disabled/empty) so geometry is preserved.',
+      'selector for grid cells in DOM order (incl. disabled/empty) so geometry is preserved. Default skips disabled buttons + tabindex=-1 cells; w/ disabled/empty cells or hasRovingTabIndex pass one matching every cell (e.g. [role="gridcell"]) + isCellFocusable.',
     'options.isCellFocusable':
       'predicate for whether a matched cell can take focus. Omit = all focusable.',
     'options.getFocusTarget':
@@ -172,9 +172,9 @@ export const docsDense = {
     'options.onNavigateAfter':
       'callback when navigation would go after last cell. Receives column index + offset.',
     'options.onPageUp':
-      'callback for Page Up key (e.g. navigate to previous month in calendars).',
+      'callback for Page Up key (e.g. previous month in calendars); receives the key event (shiftKey → e.g. a year).',
     'options.onPageDown':
-      'callback for Page Down key (e.g. navigate to next month in calendars).',
+      'callback for Page Down key (e.g. next month in calendars); receives the key event (shiftKey → e.g. a year).',
     'options.hasRovingTabIndex':
       'own a single roving tab stop across the grid (one focus target tabindex=0, rest -1); repaired on render + moved with arrows. Attach handleFocus to onFocus. default false.',
   },
