@@ -53,6 +53,7 @@ verified_by:
     packages/core/src/AppShell/__tests__/AppShellLayoutRoot.interaction.browser.spec.ts,
     packages/core/src/Layout/__tests__/ContainerCorners.a11y.chromium.spec.ts,
     packages/core/src/Layout/__tests__/ContainerBlockBleed.a11y.chromium.spec.ts,
+    packages/core/src/Stack/__tests__/StackInheritedPadding.interaction.browser.spec.ts,
     packages/core/src/theme/generateThemeRules.test.ts,
     packages/core/src/theme/derivedVarRegistry.test.ts,
   ]
@@ -327,7 +328,7 @@ publishers are outside this geometry.
 ### Block-edge bleed
 
 The `--container-padding-block-*` variables inherit through every element that
-does not set them, Stacks and plain wrappers included. A Table reads the block
+does not set them, plain wrappers and the unpadded edges of a Stack or Center included. A Table reads the block
 padding it cancels from two other variables, `--_container-bleed-block-start`
 and `--_container-bleed-block-end`, which follow the corner rule. Each padding
 publisher sets them on the element that publishes its block padding:
@@ -387,6 +388,9 @@ without dropping the active theme's Section default.
 - **INV8 — Participation is explicit.** Padding alone does not enroll a
   component. Stack and Center currently apply local padding without publishing
   this protocol, so descendants cannot assume full-bleed compensation there.
+  On each edge they pad, they end the container padding their descendants
+  inherit, so a descendant that bleeds stops at their content edge and never
+  pulls by an outer host's padding.
 - **INV9 — Edge compensation has two geometry owners, not shared tokens.** A
   participating host publishes only the padding currently available at each
   logical edge. A participating component owns the inset retained around its
@@ -544,6 +548,9 @@ unit rather than as individually compensated buttons; it uses
 - `packages/core/src/Layout/containerBlockBleed.stylex.ts` — holds the one
   block-edge bleed publication padding publishers share; the package does not
   export it.
+- `packages/core/src/Layout/paddedEdgeReset.stylex.ts` — the reset Stack and
+  Center apply on each padded edge, which ends the container padding their
+  descendants inherit (INV8); the package does not export it.
 - `packages/core/src/Layout/padding.stylex.ts` — owns public spacing-step maps,
   logical-edge setters, Section propagation, and the overlay reset.
 - `packages/core/src/Layout/edgeCompensation.internal.stylex.ts` — every
@@ -700,6 +707,7 @@ real fix may need another technique with the same result.
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | INV2, INV5                 | `Section.test.tsx` per-edge and nested-propagation tests                                                                                                                                                                              | A per-edge prop leaves a stale geometry variable, or nested Sections lose the shipped propagation order                                                                                                                                                                                  |
 | INV2, INV3, INV8           | `ScrollableArea.test.tsx` padding and full-bleed tests                                                                                                                                                                                | The content box publishes inset different from its applied padding, or the viewport escapes inherited padding without explicit full bleed                                                                                                                                                |
+| INV8                       | `StackInheritedPadding.interaction.browser.spec.ts`: a full-bleed Divider in a padded Stack, and in a padded Center, in a Card spans that Stack's or Center's content box                                                             | A full-bleed Divider in a padded Stack or Center reaches past its content box by an outer Card's padding                                                                                                                                                                                 |
 | INV4                       | Layout source review plus `Layout.test.tsx` and `LayoutSlots.test.tsx`; `nestedPadding.test.tsx` and the region audit specs (`LayoutPanelAudit`, `LayoutContentAudit`, `LayoutHeaderAudit`, `LayoutFooterAudit`) for published values | Slot presence stops selecting the shipped applied outer/inner edge styles, or a region republishes an edge that differs from the padding it applies                                                                                                                                      |
 | INV2                       | `BottomSheetPanel.test.tsx` padding tests                                                                                                                                                                                             | The Content area publishes an inset that differs from its applied padding on any edge but the block start, its block start publishes more than the padding past the grab bar's band, or the `padding` prop or theme `padding` does not reach it                                          |
 | INV6                       | `overlayPaddingReset.test.tsx`                                                                                                                                                                                                        | An overlay inherits page inset, loses its theme's Section padding, or lets ancestor Section propagation cross the boundary                                                                                                                                                               |
