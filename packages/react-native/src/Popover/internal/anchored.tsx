@@ -11,7 +11,7 @@
  *   Not re-measured when an ancestor scrolls by itself.
  * - Above/below in a layer: the vertical fit is `fitPanel` (./fit): the preferred side when the surface's natural height
  *   fits, else the other side, else (`capsContent`: content that scrolls inside, a picker's list) the roomier side with
- *   the height capped to the room there (`keepsSide`, Popover: slid over part of the anchor, whole, while the bounds hold
+ *   the height capped to the room there (`keepsSide`, Popover: slid over the anchor, whole, while the bounds hold
  *   it); a surface without `capsContent` is clamped inside the bounds instead. The layer's bounds end
  *   at the docked software keyboard (LayerProvider), so the surface is never behind it; the cap reaches the content
  *   through `useFloatingMaxHeight` (a picker's list scrolls inside it) and the surface clips anything else.
@@ -150,7 +150,7 @@ export interface FloatingSurfaceProps {
   /**
    * With `capsContent`: each fit while the surface stays open prefers the side it took last. It stays there while its
    * whole content fits, moves to the other side when only that side fits it, and when neither does it takes the
-   * roomier side and slides over part of the anchor by the shortfall, whole, as long as the bounds hold it (capped and
+   * roomier side and slides over the anchor by the shortfall, whole, as long as the bounds hold it (capped and
    * scrolling only when they do not). Content that shrinks does not move it back. Popover uses it; the pickers fit
    * their lists again each time.
    */

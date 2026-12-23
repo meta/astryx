@@ -4,7 +4,7 @@
  * Vertical fit of an anchored panel inside bounds (pure; Popover/internal/anchored uses it for `above`/`below`
  * placements in a layer). The panel takes the preferred side when its natural height fits there, else the other side
  * when it fits there, else the side with more room (the preferred one on a tie). There a panel that `slides` and fits
- * the bounds' height moves toward the anchor by its shortfall, over part of the anchor, so it shows whole; otherwise its
+ * the bounds' height moves toward the anchor by its shortfall and shows whole, over part or all of the anchor; otherwise its
  * height is capped to the room on that side, so its content scrolls inside it. It never leaves the bounds (less
  * `margin`): with the software keyboard up the layer's bounds end at the keyboard's top, so a panel is never hidden
  * behind it. Only a sliding panel overlaps the anchor.
@@ -24,7 +24,7 @@ export interface FitInput {
   readonly gap: number;
   /** Space kept from the bounds' edges. */
   readonly margin: number;
-  /** Fits neither side whole but fits the bounds: slide over part of the anchor instead of capping. */
+  /** Fits neither side whole but fits the bounds: slide over the anchor instead of capping. */
   readonly slides?: boolean;
 }
 
@@ -33,7 +33,7 @@ export interface Fit {
   readonly top: number;
   /** The height the panel may take; undefined when its natural height fits. */
   readonly maxHeight: number | undefined;
-  /** Moved over part of the anchor (`slides`): placed by its top, at the bounds' edge on its side. */
+  /** Moved over the anchor (`slides`): placed by its top, at the bounds' edge on its side. */
   readonly slid?: boolean;
 }
 

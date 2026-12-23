@@ -180,6 +180,15 @@ describe('the collapsed large title’s room', () => {
     expect(clearAbove(placed)).toBe(true);
   });
 
+  it('Android: a header that mounts while the screen is already scrolled past the collapse frees the room at once', () => {
+    onOS('android');
+    const {fieldTop, panel, travel} = lowField();
+    const source = createChromeScroll();
+    source.scrollY.setValue(travel + 40);
+    const tree = mount(source);
+    expect(clearAbove(open(tree, fieldTop, panel))).toBe(true);
+  });
+
   it('Android: a partial collapse frees nothing; an open popover re-fits as the collapse becomes whole and as the rows come back', () => {
     onOS('android');
     const {fieldTop, panel, travel} = lowField();
