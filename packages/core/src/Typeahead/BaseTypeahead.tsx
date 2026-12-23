@@ -2088,6 +2088,11 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
           break;
         case 'Enter':
           e.preventDefault();
+          if (e.repeat) {
+            // A list kept open after a pick moves its highlight. Each repeat of
+            // a held Enter would then pick the next row.
+            break;
+          }
           if (highlightedIndex >= 0 && highlightedIndex < results.length) {
             handleSelect(displayedResults[highlightedIndex]);
           }
