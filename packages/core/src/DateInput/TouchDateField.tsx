@@ -60,6 +60,10 @@ import {
 } from 'react';
 import {flushSync} from 'react-dom';
 import {moveFocusLeftBehind, noteFocusWithin} from '../utils/focusReturn';
+import {
+  fieldBoxProps,
+  fieldEditorProps,
+} from '../privateAttributes/focusOwner.stylex';
 import * as stylex from '@stylexjs/stylex';
 import {inputRowSizeStyles} from '../Field/inputStyles.stylex';
 import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
@@ -86,7 +90,7 @@ import {getLocaleDirection} from '../i18n/getLocaleDirection';
 import {localeTextStyles} from '../utils/textDirection';
 import {useInputGroup} from '../InputGroup';
 import {useFieldInputStyling} from '../Field/fieldParts';
-import {joinAriaIDs} from '../utils/inputAria';
+import {joinAriaIDs, getInputARIA} from '../utils/inputAria';
 import {groupStyles, inputGroupItemProps} from '../InputGroup/groupStyles';
 import {useSize} from '../SizeContext';
 import {Spinner} from '../Spinner';
@@ -104,19 +108,17 @@ import {
 } from '../theme/tokens.stylex';
 import {useTooltip} from '../Tooltip';
 import {VisuallyHidden} from '../VisuallyHidden';
+import {focusOutlineStyles} from '../utils/focusOutline.stylex';
+import {isImeKeyEvent} from '../utils/ime';
+import {mergeProps} from '../utils/mergeProps';
+import {rtlStyles} from '../utils/rtlStyles';
+import {themeProps} from '../utils/themeProps';
 import {
-  focusOutlineStyles,
-  getInputARIA,
-  isImeKeyEvent,
-  mergeProps,
-  rtlStyles,
-  themeProps,
   plainDateFromISO,
   plainDateIsEqual,
   plainDateToISO,
   plainDateToday,
-  type ISODateString,
-} from '../utils';
+} from '../utils/plainDate';
 import {useCalendarSystem} from '../i18n/useCalendarSystem';
 import {
   calendarDayOfMonth,
@@ -127,7 +129,7 @@ import {chainEventHandlers} from '../utils/chainEventHandlers';
 import {withholdCallerHandlers} from '../utils/disabledInteraction';
 import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
 import {usePressFeedback} from '../hooks/usePressFeedback';
-import {normalizeDayOfWeek} from '../utils/dateTypes';
+import {normalizeDayOfWeek, type ISODateString} from '../utils/dateTypes';
 import {getWeekdayHeaders} from '../Calendar/getWeekdayHeaderNames';
 import {MonthPager} from './datePickerTouch';
 import {MonthScroller, type MonthScrollerHandle} from './MonthScroller';
@@ -191,7 +193,6 @@ const sizeStyles = stylex.create({
 });
 
 const styles = stylex.create({
-  // ---- the closed field ----
   wrapper: {
     gap: spacingVars['--spacing-2'],
   },
@@ -250,7 +251,6 @@ const styles = stylex.create({
     cursor: 'default',
   },
 
-  // ---- the picker surface ----
   surface: {
     display: 'flex',
     flexDirection: 'column',
@@ -651,7 +651,7 @@ export function TouchDateField({
   const isEffectivelyDisabled = isDisabled || isBusy;
 
   // Same contract as DateInput: a disabled or busy field never renders native
-  // `disabled` (spec:AST-085 FR1); the input stays focusable via
+  // `disabled`; the input stays focusable via
   // aria-disabled. The disabled-reason tooltip's listeners attach to the
   // wrapper. Only the persistent disabled state surfaces a reason, never the
   // transient busy one.
@@ -685,8 +685,8 @@ export function TouchDateField({
 
   const [isSheetOpen, setIsSheetOpen] = useState(false);
   const sheetBodyRef = useRef<HTMLDivElement | null>(null);
-  // The busy Spinner is decorative; this control announces its busy start
-  // (spec:AST-086 FR8). A date picked under a pending changeAction starts it
+  // The busy Spinner is decorative; this control announces its busy start.
+  // A date picked under a pending changeAction starts it
   // while the modal sheet is open, so it is announced from inside the sheet.
   useBusyAnnouncement(
     isBusy,
@@ -761,6 +761,8 @@ export function TouchDateField({
       ? null
       : clampIndex(anchoredMonthIndex, minMonthIndex, maxMonthIndex),
   );
+  // Each open remounts the month grid on its anchor month.
+  const [openCount, setOpenCount] = useState(0);
   const monthIndex =
     chosenMonthIndex ??
     clampIndex(anchorMonthIndex, minMonthIndex, maxMonthIndex);
@@ -819,6 +821,17 @@ export function TouchDateField({
 
   const openSheet = useCallback(() => {
     if (!isEffectivelyDisabled) {
+      // Each open starts on the value's month, else today's, clamped to min
+      // and max. A value change does not move the open sheet.
+      const opening =
+        value != null && /^\d{4}-\d{2}-\d{2}$/.test(value)
+          ? plainDateFromISO(value)
+          : today;
+      if (opening != null) {
+        setAnchoredMonthIndex(monthModel.indexOf(opening));
+      }
+      setMonthIndex(null);
+      setOpenCount(count => count + 1);
       // Always onto the calendar, whatever was showing last time. The wheels
       // are a detour taken to reach a far month, not a mode to be left in:
       // reopening into them would answer a question the user has not asked
@@ -826,7 +839,20 @@ export function TouchDateField({
       setIsWheelOpen(false);
       setIsSheetOpen(true);
     }
-  }, [isEffectivelyDisabled]);
+  }, [isEffectivelyDisabled, value, today, monthModel]);
+
+  // An open the sheet reports goes through openSheet, so it starts on the
+  // same month as any other open.
+  const handleSheetOpenChange = useCallback(
+    (nextOpen: boolean) => {
+      if (nextOpen) {
+        openSheet();
+      } else {
+        setIsSheetOpen(false);
+      }
+    },
+    [openSheet],
+  );
 
   const handleClear = useCallback(() => {
     fireChange(undefined);
@@ -1236,7 +1262,7 @@ export function TouchDateField({
             isWheelOpen && styles.panelBeneathHidden,
           )}>
           <MonthGrid
-            key={`${minMonthIndex}:${maxMonthIndex}`}
+            key={`${minMonthIndex}:${maxMonthIndex}:${anchorMonthIndex}:${openCount}`}
             handleRef={scrollerHandleRef}
             monthModel={monthModel}
             minMonthIndex={minMonthIndex}
@@ -1336,6 +1362,7 @@ export function TouchDateField({
 
   const inputWrapper = (
     <div
+      {...fieldBoxProps}
       ref={el => {
         // Anchor + hover/focus listeners for the disabled-message tooltip.
         // Gated internally by isEnabled, so attaching unconditionally is safe.
@@ -1355,8 +1382,7 @@ export function TouchDateField({
           inputRowSizeStyles[size],
           styles.wrapper,
           // Disabled paint belongs to the disabled state only; a busy field
-          // keeps its ordinary paint and shows the Spinner (spec:AST-085
-          // FR6, family:buttons FR4).
+          // keeps its ordinary paint and shows the Spinner.
           isDisabled && inputWrapperStyles.disabled,
           isEffectivelyDisabled && inputDisabledFocusStyles.inputFocusRing,
           status && inputStatusBorderStyles[status.type],
@@ -1392,6 +1418,7 @@ export function TouchDateField({
         />
       </button>
       <input
+        {...fieldEditorProps}
         {...controlProps}
         ref={mergedInputRef}
         id={id}
@@ -1443,7 +1470,7 @@ export function TouchDateField({
       {statusIcon}
       <BottomSheet
         isOpen={isSheetOpen}
-        onOpenChange={setIsSheetOpen}
+        onOpenChange={handleSheetOpenChange}
         label={t('@astryx.dateInput.dialogLabel')}
         // The picker is a fixed height by construction, so the sheet should be
         // exactly as tall as it is rather than claiming a viewport budget.

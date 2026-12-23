@@ -300,8 +300,7 @@ export function MonthEventPill({
   isPast?: boolean;
 }) {
   const {locale} = useScheduleContext();
-  // A month chip shows its start time after the title (component:Schedule
-  // FR18).
+  // A month chip shows its start time after the title.
   return (
     <TitleFirstPill
       event={event}
@@ -680,9 +679,8 @@ export function formatEventTimeRange(
 }
 
 /**
- * An event's start and end with their dates, such as "May 11 at 9:00 AM – May
- * 13 at 9:00 AM" in en-US, for a timed span of a day or more
- * (component:Schedule AR2).
+ * An event's start and end with their dates, for a timed span of a day or
+ * more. In en-US: "May 11 at 9:00 AM – May 13 at 9:00 AM".
  */
 export function formatEventDateTimeRange(
   event: CalendarInstantEvent,
@@ -926,12 +924,11 @@ export const styles = stylex.create({
     gap: spacingVars['--spacing-0-5'],
     minWidth: 0,
   },
-  // A chip lives in the cell of its first day in the week and paints across
-  // its days from there, on its level: it starts a chip inset into that cell
-  // and ends a chip inset plus one border short of its last day's edge, so
-  // it clears each day's end border the way the cells do. It rises above the
-  // cells it crosses inside the isolated surface (component:Schedule FR15,
-  // FR19).
+  // A chip lives in the cell of its first day in the week. It paints across
+  // its days from there, on its level. It starts a chip inset into that cell.
+  // It ends a chip inset plus one border short of its last day's edge. So it
+  // clears each day's end border, as the cells do. It rises above the
+  // cells it crosses inside the isolated surface.
   monthChip: (span: number, level: number) => ({
     position: 'absolute',
     insetInlineStart: spacingVars['--spacing-0-5'],
@@ -1053,9 +1050,9 @@ export const styles = stylex.create({
     opacity: 0.8,
   },
   // A chip that leads with its title is one line tall. Its title and time
-  // wrap as a flex row, so the time drops to a second, clipped line whenever
-  // the whole title and the time do not fit side by side: layout, not
-  // script, decides whether the time shows (component:Schedule FR18, PR5).
+  // wrap as a flex row. When the whole title and the time do not fit side by
+  // side, the time drops to a second, clipped line. Layout, not script,
+  // decides whether the time shows.
   titleFirstLine: {
     display: 'flex',
     flexWrap: 'wrap',
