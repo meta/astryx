@@ -51,6 +51,8 @@ import {
   type BarsRegistry,
   type BarsReport,
 } from '../platform/barsRegistry';
+import {BottomBarAwayContext} from '../internal/bottomBarAway';
+import {TopChromeAwayContext} from '../internal/headerCollapse';
 import {useKeyboardFrame} from '../platform/keyboard';
 import type {Rect} from '../Tooltip/internal/place';
 import {TooltipSurface} from '../Tooltip/internal/TooltipSurface';
@@ -118,7 +120,22 @@ export function LayerProvider({
   const outer = useLayerContext();
   const isPresentedLayer = React.useContext(PresentedLayerContext);
   const insets = useInsets();
-  const providedChrome = useChromeInsets();
+  // Hide-on-scroll can slide the screen's bottom bar away, and a large title can collapse its header. The chrome keeps
+  // their room, so content does not jump. Layers take the part of that room that nothing covers now.
+  const screenChrome = useChromeInsets();
+  const barAway = React.useContext(BottomBarAwayContext);
+  const topAway = React.useContext(TopChromeAwayContext);
+  const providedChrome = React.useMemo<Insets4>(() => {
+    if (topAway <= 0 && barAway <= 0) {
+      return screenChrome;
+    }
+    const less = {
+      ...screenChrome,
+      top: Math.max(0, screenChrome.top - topAway),
+      bottom: Math.max(0, screenChrome.bottom - barAway),
+    };
+    return isZeroInsets(less) ? ZERO_INSETS : less;
+  }, [screenChrome, topAway, barAway]);
   // Bars the focused screens report (platform/barsRegistry; iOS): the navigator's native bars and drawn chrome, which
   // the provider's own InsetsProvider `chrome` cannot see from above the navigator. Reports land in a ref; the provider
   // re-renders for one only while something is presented (the frame is read only by presented layers), so focus and

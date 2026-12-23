@@ -173,7 +173,7 @@ env:
     find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
 jobs:
-  # Admit the whole run under CI's ceiling of about 120 concurrent jobs
+  # Admit the whole run under the CI ceiling DEC-16 sets (about 140 concurrent jobs)
   # (spec:AST-030 FR16, DEC-16), in two jobs: `room` waits until the
   # Storybook build has room and starts it, and `admission` waits for the rest
   # of the run unless it already fit. Every job here but build-storybook,
@@ -6422,8 +6422,9 @@ jobs:
       # A changed shot fails as the pull request's own change unless the pull
       # request updates its baseline. One whose baseline it leaves alone is
       # main's, reported only, when main's latest green release report lists it
-      # with the same new image or main re-baselined it to that image after the
-      # branch point (spec:AST-030 FR12).
+      # with the same new image or main accepted that image for it after the
+      # branch point, as its current baseline or one a later update replaced
+      # (spec:AST-030 FR12).
       # `test` fails on it only while the base's visual-gate.config.json sets
       # prBlocksOwnChanges; the pull request cannot flip that switch.
       - name: Decide which visual changes block
@@ -6478,8 +6479,27 @@ jobs:
           fi
           # The baseline the branch started from: a refresh on main after the branch point is not this pull request's.
           # Without the merge base the base baseline is unknown, and no baseline update is credited.
-          MERGE_BASE=$(api "compare/$BASE_SHA...$HEAD_SHA" | jq -r '.merge_base_commit.sha // empty' 2>/dev/null)
+          COMPARE=$(api "compare/$BASE_SHA...$HEAD_SHA" 2>/dev/null) || COMPARE=
+          MERGE_BASE=$(jq -r '.merge_base_commit.sha // empty' <<<"$COMPARE" 2>/dev/null)
           rm -f .base-visual-baseline.json
+          # Every baseline main held after the branch point, so a shot captured as an image main accepted and
+          # later replaced is still main's. main merges by squash, so the date bounds the commits after the merge base.
+          # A list or manifest that cannot be read leaves an .unreadable mark: the gate then reports only.
+          rm -rf .main-visual-history && mkdir -p .main-visual-history
+          SINCE=$(jq -r '.merge_base_commit.commit.committer.date // empty' <<<"$COMPARE" 2>/dev/null)
+          if [ -n "$MERGE_BASE" ] && [ -n "$SINCE" ]; then
+            page=1
+            while :; do
+              if ! list=$(api "commits?sha=$BASE_REF&path=.github/visual-baseline/manifest.json&since=$SINCE&per_page=100&page=$page") || ! shas=$(jq -r --arg base "$MERGE_BASE" '.[].sha | select(. != $base)' <<<"$list" 2>/dev/null); then
+                touch .main-visual-history/.unreadable; break
+              fi
+              for sha in $shas; do
+                api "contents/.github/visual-baseline/manifest.json?ref=$sha" 'Accept: application/vnd.github.raw' > ".main-visual-history/$sha.json" 2>/dev/null || { rm -f ".main-visual-history/$sha.json"; touch .main-visual-history/.unreadable; }
+              done
+              [ "$(jq 'length' <<<"$list")" -lt 100 ] && break
+              page=$((page + 1))
+            done
+          fi
           [ -z "$MERGE_BASE" ] || api "contents/.github/visual-baseline/manifest.json?ref=$MERGE_BASE" 'Accept: application/vnd.github.raw' > .base-visual-baseline.json 2>/dev/null || rm -f .base-visual-baseline.json
           # The base branch's current baseline (its tip, not the event's base sha, which can predate a refresh): a shot
           # this pull request leaves alone and captures as the image main re-baselined it to is main's.
@@ -6510,6 +6530,7 @@ jobs:
             --base-baseline .base-visual-baseline.json \
             --head-baseline .head-visual-baseline/.github/visual-baseline/manifest.json \
             --main-baseline .main-visual-baseline.json \
+            --main-history .main-visual-history \
             --main-report .main-visual-report \
             --base-config .base-visual-config.json \
             --capture-outcome "$capture" \

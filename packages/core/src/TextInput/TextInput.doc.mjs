@@ -245,6 +245,7 @@ export const docs = {
     description:
       'TextInput collects short-form text like names, emails, or search queries. Use it for single-line values where the expected input is brief. Pair it with validation status to guide users through required or formatted fields.',
     bestPractices: [
+      {guidance: true, description: "Inside a SelectableCard's `labelField`, the field takes the card's `label` as its name and placeholder and shows no status of its own; show the choice's status beside the group."},
       {guidance: true, description: 'Always provide a visible label so users know what the field is for. Only hide the label when surrounding context makes it obvious, like a search bar with a magnifying-glass icon.'},
       {guidance: true, description: 'Use validation status with a message to explain what went wrong: "Email must include @" is better than just turning the border red.'},
       {guidance: true, description: 'Set width to match the expected content length so users can gauge how much to type: narrow for zip codes, medium for names, wide for URLs. size changes the height, not the width.'},
@@ -491,6 +492,7 @@ export const docsZh = {
     description:
       'TextInput collects short-form text like names, emails, or search queries. Use it for single-line values where the expected input is brief. Pair it with validation status to guide users through required or formatted fields.',
     bestPractices: [
+      {guidance: true, description: '在 SelectableCard 的 `labelField` 中，字段以卡片的 `label` 作为名称和占位文本，并且不显示自己的状态；请在卡片组旁显示该选择的状态。'},
       {guidance: true, description: 'Always provide a visible label so users know what the field is for. Only hide the label when surrounding context makes it obvious, like a search bar with a magnifying-glass icon.'},
       {guidance: true, description: 'Use validation status with a message to explain what went wrong: "Email must include @" is better than just turning the border red.'},
       {guidance: true, description: '设置与预期内容长度匹配的 width，让用户能判断需要输入多少：邮政编码用窄字段，姓名用中等宽度，URL 用宽字段。size 只改变高度，不改变宽度。'},
