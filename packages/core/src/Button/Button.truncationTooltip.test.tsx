@@ -24,20 +24,6 @@ import '../Text/cutText';
 const LABEL = 'Save and continue to the next step';
 
 /** Makes every element report content wider than its box, as a cut label is. */
-/** A Tooltip the app controls: it opens when the Tooltip asks to open. */
-function ControlledTooltip({content}: {content: string}) {
-  const [isOpen, setIsOpen] = useState(false);
-  return (
-    <Tooltip
-      content={content}
-      delay={0}
-      isOpen={isOpen}
-      onOpenChange={setIsOpen}>
-      <Button label={LABEL} />
-    </Tooltip>
-  );
-}
-
 function withOverflow(
   isOverflowing: boolean | ((element: HTMLElement) => boolean),
 ) {
@@ -68,6 +54,20 @@ function withOverflow(
       Object.defineProperty(proto, 'offsetWidth', original.offsetWidth);
     }
   };
+}
+
+/** A Tooltip the app controls: it opens when the Tooltip asks to open. */
+function ControlledTooltip({content}: {content: string}) {
+  const [isOpen, setIsOpen] = useState(false);
+  return (
+    <Tooltip
+      content={content}
+      delay={0}
+      isOpen={isOpen}
+      onOpenChange={setIsOpen}>
+      <Button label={LABEL} />
+    </Tooltip>
+  );
 }
 
 let restore: (() => void) | null = null;

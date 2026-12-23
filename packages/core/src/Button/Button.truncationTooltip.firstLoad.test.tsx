@@ -29,14 +29,19 @@ let Tooltip: ComponentType<{
 let isTooltipLayerLoaded: () => boolean;
 let restoreWidths: (() => void) | null = null;
 
-/** Makes every element report content wider than its box, as a cut label is. */
-function cutEveryLabel(): () => void {
+/**
+ * Makes an element whose text is the long label report content wider than its
+ * box, as a cut label is. Other labels fit.
+ */
+function cutTheLongLabel(): () => void {
   const proto = window.HTMLElement.prototype;
   const scrollWidth = Object.getOwnPropertyDescriptor(proto, 'scrollWidth');
   const offsetWidth = Object.getOwnPropertyDescriptor(proto, 'offsetWidth');
   Object.defineProperty(proto, 'scrollWidth', {
     configurable: true,
-    get: () => 400,
+    get(this: HTMLElement) {
+      return this.textContent?.includes(LABEL) === true ? 400 : 100;
+    },
   });
   Object.defineProperty(proto, 'offsetWidth', {
     configurable: true,
@@ -58,7 +63,7 @@ beforeEach(async () => {
   ({Button} = await import('./Button'));
   ({Tooltip} = await import('../Tooltip/Tooltip'));
   ({isTooltipLayerLoaded} = await import('../Tooltip/tooltipTrigger'));
-  restoreWidths = cutEveryLabel();
+  restoreWidths = cutTheLongLabel();
   // Focus counts as keyboard focus only after a key press.
   rtl.fireEvent.keyDown(document.body, {key: 'Tab'});
   const realMatches = Element.prototype.matches;
@@ -79,8 +84,29 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** Focuses the Button from the keyboard and lets every tooltip appear. */
-async function focusButton(): Promise<HTMLElement[]> {
+/**
+ * Renders a Button whose label fits beside the case, and keyboard-focuses it
+ * first. That focus loads the cut-text code but no tooltip layer code, so the
+ * cut Button's focus decides at once, before any layer code can load.
+ */
+async function renderAfterAFittingButton(ui: ReactNode): Promise<void> {
+  rtl.render(
+    <>
+      <Button label="OK" />
+      {ui}
+    </>,
+  );
+  rtl.act(() => {
+    rtl.screen.getByRole('button', {name: 'OK'}).focus();
+  });
+  await rtl.act(async () => {
+    await vi.dynamicImportSettled();
+  });
+  expect(isTooltipLayerLoaded()).toBe(false);
+}
+
+/** Focuses the cut Button from the keyboard and lets every tooltip appear. */
+async function focusCutButton(): Promise<HTMLElement[]> {
   rtl.act(() => {
     rtl.screen.getByRole('button', {name: LABEL}).focus();
   });
@@ -93,38 +119,35 @@ async function focusButton(): Promise<HTMLElement[]> {
 
 describe('a cut Button label and the first tooltip on the page', () => {
   it("yields to the app's Tooltip that repeats the label, before the layer code loads", async () => {
-    rtl.render(
+    await renderAfterAFittingButton(
       <Tooltip content={LABEL} delay={0}>
         <Button label={LABEL} />
       </Tooltip>,
     );
-    expect(isTooltipLayerLoaded()).toBe(false);
-    const tooltips = await focusButton();
+    const tooltips = await focusCutButton();
     // The app's tooltip shows; the cut label adds no second one.
     expect(tooltips).toHaveLength(1);
     expect(tooltips[0]).toHaveTextContent(LABEL);
   });
 
   it("yields to the app's Tooltip with other text, before the layer code loads", async () => {
-    rtl.render(
+    await renderAfterAFittingButton(
       <Tooltip content={OTHER} delay={0}>
         <Button label={LABEL} />
       </Tooltip>,
     );
-    expect(isTooltipLayerLoaded()).toBe(false);
-    const tooltips = await focusButton();
+    const tooltips = await focusCutButton();
     expect(tooltips).toHaveLength(1);
     expect(tooltips[0]).toHaveTextContent(OTHER);
   });
 
   it("shows the cut label when the app's Tooltip is turned off, before the layer code loads", async () => {
-    rtl.render(
-      <Tooltip content={LABEL} isEnabled={false}>
+    await renderAfterAFittingButton(
+      <Tooltip content={OTHER} isEnabled={false}>
         <Button label={LABEL} />
       </Tooltip>,
     );
-    expect(isTooltipLayerLoaded()).toBe(false);
-    const tooltips = await focusButton();
+    const tooltips = await focusCutButton();
     expect(tooltips).toHaveLength(1);
     expect(tooltips[0]).toHaveTextContent(LABEL);
   });

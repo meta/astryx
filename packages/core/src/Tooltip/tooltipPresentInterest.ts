@@ -8,7 +8,7 @@
  * @output The shared contexts a Core tooltip reads (the interaction that
  *   mounted it, whether it describes its anchor, its description id),
  *   `tooltipIdOf`, and the trigger record (`registerTooltipTrigger`,
- *   `hasTooltipTrigger`)
+ *   `hasTooltipTrigger`, `recordedTooltipDescriptionIds`)
  * @position Internal to Core, not exported from the Tooltip entry. A
  *   truncated Text or Heading mounts its tooltip on first interaction; a cut
  *   Button label yields to a caller tooltip recorded here.
