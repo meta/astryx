@@ -43,9 +43,9 @@ export const docs = {
     },
     {
       name: 'plugins',
-      type: 'ReactNode',
+      type: 'ReactNode | RichTextViewPlugins',
       description:
-        'Read-only Lexical plugins to render inside the view, such as hover cards or decorators.',
+        "Read-only Lexical plugins to render inside the view, such as hover cards or decorators. Pass an object of named plugins to replace the built-in table plugin with a table entry, for example RichTextEditorTablePlugin with hasCellMerge={false}. Every other entry renders after the built-in plugins, in the object's key order.",
     },
     {
       name: 'namespace',

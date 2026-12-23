@@ -554,4 +554,27 @@ describe('themeAdd', () => {
         'src/astryx-themes.ts is a folder, where the generated theme module goes. Move or delete that folder, then run the same command again.',
     });
   });
+
+  it('keeps --package in the add hint when a local fork shadows an uninstalled package theme', async () => {
+    await themeEject('neutral', {cwd: tmpDir});
+
+    await expect(
+      themeAdd('neutral', {
+        cwd: tmpDir,
+        package: '@astryxdesign/theme-neutral',
+      }),
+    ).rejects.toMatchObject({
+      message: expect.stringContaining(
+        'theme add neutral --package @astryxdesign/theme-neutral',
+      ),
+      suggestions: [
+        expect.any(Object),
+        {
+          name: expect.stringMatching(
+            / theme add neutral --package @astryxdesign\/theme-neutral$/,
+          ),
+        },
+      ],
+    });
+  });
 });

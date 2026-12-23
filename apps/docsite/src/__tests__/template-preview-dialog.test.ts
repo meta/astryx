@@ -20,7 +20,10 @@ import {
 } from 'react';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {act, cleanup, fireEvent, render, screen} from '@testing-library/react';
-import {TemplatePreviewDialog} from '../components/TemplatePreviewDialog';
+import {
+  TemplatePreviewDialog,
+  templateCommand,
+} from '../components/TemplatePreviewDialog';
 
 vi.mock('@stylexjs/stylex', () => ({
   create: (styles: unknown) => styles,
@@ -303,5 +306,22 @@ describe('template preview selection', () => {
       await navigation;
     });
     expectOnlyVisible('template-c');
+  });
+});
+
+describe('template preview command', () => {
+  it('copies the command it shows', async () => {
+    const writeText = vi.fn(async () => {});
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {writeText},
+    });
+    render(preview(1));
+    const command = templateCommand('template-b');
+    expect(screen.getAllByText(command).length).toBeGreaterThan(0);
+    await act(async () => {
+      fireEvent.click(screen.getAllByText('Copy Astryx command')[0]);
+    });
+    expect(writeText).toHaveBeenCalledWith(command);
   });
 });
