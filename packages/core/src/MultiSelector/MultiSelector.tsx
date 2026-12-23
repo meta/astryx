@@ -32,6 +32,11 @@ import React, {
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {isolatedText, withTextDirection} from '../utils/textDirection';
+import {
+  fieldBoxProps,
+  fieldEditorProps,
+} from '../privateAttributes/focusOwner.stylex';
+import {InteractiveHostContext} from '../internal/interactiveHost';
 import {isElement} from '../utils/nodeType';
 import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
 import {useTooltip} from '../Tooltip';
@@ -41,6 +46,7 @@ import {
   Field,
   inputStatusBorderStyles,
   inputStatusHoverShadowStyles,
+  inputStatusFocusWithinStyles,
   inputWrapperStyles,
 } from '../Field';
 import {
@@ -149,12 +155,6 @@ const CREATE_VALUE_PREFIX = '__astryx_multi_selector_create__';
 function isCreateValue(value: string): boolean {
   return value.startsWith(CREATE_VALUE_PREFIX);
 }
-
-/**
- * The trigger's own list is open. A press does not scale the box then, so the
- * list anchors to the box at rest.
- */
-const LAYER_OPEN: string = ':has([aria-expanded="true"])';
 
 const styles = stylex.create({
   // Trigger container — the enhanced click target wrapping the combobox button and clear button as siblings
@@ -280,37 +280,7 @@ const styles = stylex.create({
       ':focus-within': 'none',
     },
     fontWeight: fontWeightVars['--font-weight-medium'],
-    transitionProperty: {
-      default: 'background-image, background-color, color, opacity, transform',
-      // The press scale goes at once as the list opens.
-      [LAYER_OPEN]: 'background-image, background-color, color, opacity',
-    },
-    // An open layer that names this trigger as an anchor apart from its
-    // own trigger sets the factor to 1 on the box (Popover/usePopover.tsx).
-    // `initial` here keeps the factor of a control around the box out.
-    '--_astryx-press-scale': 'initial',
-    transform: {
-      default: 'scale(1)',
-      // A mouse press; under a coarse pointer the touch press model writes
-      // `data-astryx-press` instead (see interactionOverlay.stylex.ts).
-      [`:active:not(${LAYER_OPEN})`]: {
-        default: reducedMotionTransform.pressScale,
-        '@media (pointer: coarse)': 'scale(1)',
-        // Under reduced motion a press never scales the trigger, as with
-        // Button. The overlay alone shows the press.
-        '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
-          'scale(1)',
-        '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-          'scale(1)',
-      },
-      [`[data-astryx-press="on"]:not(${LAYER_OPEN})`]: {
-        default: reducedMotionTransform.pressScale,
-        '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
-          'scale(1)',
-        '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-          'scale(1)',
-      },
-    },
+    transitionProperty: 'background-image, background-color, color, opacity',
   },
   // Keep the input-family width contract while reusing ghost's borderless paint
   // and the neutral resting fill used by secondary buttons.
@@ -326,51 +296,16 @@ const styles = stylex.create({
       ':focus-within': 'none',
     },
     fontWeight: fontWeightVars['--font-weight-medium'],
-    transitionProperty: {
-      default: 'background-image, background-color, color, opacity, transform',
-      // The press scale goes at once as the list opens.
-      [LAYER_OPEN]: 'background-image, background-color, color, opacity',
-    },
-    '--_astryx-press-scale': 'initial',
-    transform: {
-      default: 'scale(1)',
-      [`:active:not(${LAYER_OPEN})`]: {
-        default: reducedMotionTransform.pressScale,
-        '@media (pointer: coarse)': 'scale(1)',
-        // Under reduced motion a press never scales the trigger, as with
-        // Button. The overlay alone shows the press.
-        '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
-          'scale(1)',
-        '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-          'scale(1)',
-      },
-      [`[data-astryx-press="on"]:not(${LAYER_OPEN})`]: {
-        default: reducedMotionTransform.pressScale,
-        '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
-          'scale(1)',
-        '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-          'scale(1)',
-      },
-    },
+    transitionProperty: 'background-image, background-color, color, opacity',
   },
   triggerGhostDisabled: {
     backgroundImage: 'none',
-    transform: {
-      default: 'none',
-      ':active': 'none',
-      '[data-astryx-press="on"]': 'none',
-    },
   },
   triggerReadOnly: {
     cursor: 'default',
   },
   triggerGhostReadOnly: {
     backgroundImage: 'none',
-    transform: {
-      default: 'none',
-      ':active': 'none',
-      '[data-astryx-press="on"]': 'none',
-    },
   },
 
   // Clear button
@@ -1629,9 +1564,12 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
     // eslint-disable-next-line @eslint-react/exhaustive-deps -- mount-only: isDefaultOpen is not reactive
   }, []);
 
-  // Read-only is controlled by caller policy, so an already-open surface must
-  // close when that policy changes. The presentation controller keeps a sheet
-  // mounted through its exit and lets BottomSheet return final focus.
+  // Syncs the layer runtime's logical open state and the browser top layer
+  // with the caller's read-only policy. A read-only render already removes the
+  // popover. This close also ends the open state, so a later editable render
+  // does not show the list again. The hide does nothing once the surface is
+  // closed. The presentation controller keeps a sheet mounted through its
+  // exit, and BottomSheet returns final focus.
   useEffect(() => {
     if (isEffectivelyReadOnly && isSurfaceOpen) {
       hideSurface();
@@ -2281,8 +2219,9 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
         </div>
       );
 
+      // An option is the control, so a dot in it takes no focus stop.
       const content = (
-        <>
+        <InteractiveHostContext value={true}>
           {indicatorPosition === 'start' && checkbox}
           {renderOption && !isSelectAll && !isCreate ? (
             renderOption(item)
@@ -2292,7 +2231,7 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
             </span>
           )}
           {indicatorPosition === 'end' && checkbox}
-        </>
+        </InteractiveHostContext>
       );
       const toggle = () => {
         if (!item.disabled) {
@@ -2840,6 +2779,7 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
   const multiSelectorContent = (
     <>
       <div
+        {...fieldBoxProps}
         ref={el => {
           popover.triggerRef(el);
           // Anchor + hover/focus listeners for the disabled-message tooltip.
@@ -2895,6 +2835,9 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
               status &&
               !isDisabled &&
               inputStatusHoverShadowStyles[status.type],
+            variant === 'input' &&
+              status &&
+              inputStatusFocusWithinStyles[status.type],
             // Grouped secondary triggers keep their neutral fill but take the
             // group's row height, connected edge radii, and focus stacking.
             variant !== 'ghost' && inputGroup && groupStyles.inGroup,
@@ -2923,6 +2866,7 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
         <button
           {...triggerSharedProps}
           ref={triggerButtonRef}
+          {...fieldEditorProps}
           type="button"
           // The read-only trigger stays a combobox even when hasSearch is set:
           // no search input is rendered in that state, and preserving the role
@@ -2951,7 +2895,9 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
           // every way of opening it.
           aria-disabled={isDisabled ? 'true' : undefined}>
           <span {...stylex.props(styles.triggerContent)}>
-            {renderTriggerContent()}
+            <InteractiveHostContext value={true}>
+              {renderTriggerContent()}
+            </InteractiveHostContext>
           </span>
         </button>
         {/* A disabled selector submits no value. */}

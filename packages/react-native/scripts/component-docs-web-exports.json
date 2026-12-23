@@ -179,6 +179,7 @@
     "SegmentedControlItem",
     "SelectableCard",
     "SelectableCardGroup",
+    "SelectableCardIndicatorState",
     "Selector",
     "SelectorOption",
     "SideNav",

@@ -33,14 +33,7 @@ import {
   type RefObject,
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
-import {
-  colorVars,
-  spacingVars,
-  radiusVars,
-  typographyVars,
-  typeScaleVars,
-  fontWeightVars,
-} from '../theme/tokens.stylex';
+import {spacingVars, radiusVars} from '../theme/tokens.stylex';
 import type {BaseProps} from '../BaseProps';
 import type {SizeValue} from '../utils/types';
 import {FieldLabel} from '../Field/FieldLabel';
@@ -48,7 +41,7 @@ import {FieldStatus} from '../FieldStatus/FieldStatus';
 import type {IconType} from '../Icon';
 import type {InputStatus} from '../Field/types';
 import {Spinner} from '../Spinner/Spinner';
-import {useTooltip} from '../Tooltip/useTooltip';
+import {useTooltip} from '../Tooltip/tooltipTrigger';
 import {TooltipDescriptionIdContext} from '../Tooltip/tooltipPresentInterest';
 import {mergeProps} from '../utils/mergeProps';
 import {rtlStyles} from '../utils/rtlStyles';
@@ -182,13 +175,6 @@ const styles = stylex.create({
   labelWrapper: {
     display: 'flex',
     flexDirection: 'column',
-  },
-  description: {
-    fontFamily: typographyVars['--font-family-body'],
-    fontSize: typeScaleVars['--text-supporting-size'],
-    lineHeight: typeScaleVars['--text-supporting-leading'],
-    fontWeight: fontWeightVars['--font-weight-normal'],
-    color: colorVars['--color-text-secondary'],
   },
 });
 
@@ -419,14 +405,12 @@ export function CheckboxInput({
   // checkbox is a marker in another component's row, which keeps its target.
   const hasHitArea = !isLabelHidden && !isDisabled && !isReadOnly;
   const inputRef = useRef<HTMLInputElement>(null);
-  // The band's insets stay live while the row takes taps, and clear when it
-  // stops.
-  const watchRowHitArea = useTouchHitArea(hasHitArea);
+  const rowHitAreaRef = useTouchHitArea(hasHitArea);
   // The disabled-message tooltip listens for hover and focus on the whole
   // row, a larger trigger, and anchors on the checkbox itself, so it shows
   // next to the control.
   const rowElementRef = useRef<HTMLDivElement>(null);
-  const rowRef = useMergedRefs(rowElementRef, watchRowHitArea);
+  const rowRef = useMergedRefs(rowElementRef, rowHitAreaRef);
   // Where a press on the row itself began. A browser can move a tap's click
   // onto the row's edge, so the band is judged from the press.
   const pressPointRef = useRef<{x: number; y: number} | null>(null);

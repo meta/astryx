@@ -27,6 +27,13 @@ describe('ChatLayoutScrollButton', () => {
     expect(button.textContent).toBe('');
   });
 
+  it('keeps the default accessible name and renders icon-only when the label is empty', () => {
+    render(<ChatLayoutScrollButton isVisible onClick={() => {}} label="" />);
+    const button = screen.getByRole('button', {name: 'Scroll to bottom'});
+    expect(button).toHaveAttribute('aria-label', 'Scroll to bottom');
+    expect(button.textContent).toBe('');
+  });
+
   it('renders the label as visible text when provided', () => {
     render(
       <ChatLayoutScrollButton

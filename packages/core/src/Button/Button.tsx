@@ -31,7 +31,7 @@ import type {BaseProps} from '../BaseProps';
 import type {Elevation, SizeValue} from '../utils/types';
 import * as stylex from '@stylexjs/stylex';
 import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
-import {useTooltip} from '../Tooltip/useTooltip';
+import {useTooltip} from '../Tooltip/tooltipTrigger';
 import {TooltipDescribesContext} from '../Tooltip/tooltipPresentInterest';
 import {useCutTextOnKeyboardFocus} from '../Text/cutTextOnKeyboardFocus';
 import {composeEventHandlers} from '../utils/composeEventHandlers';
@@ -59,7 +59,7 @@ import {useSize} from '../SizeContext/SizeContext';
 import {useButtonGroup} from '../ButtonGroup/ButtonGroupContext';
 import {useIsHydrating} from '../hooks/useIsHydrating';
 import {
-  PressGroupBandContext,
+  HitAreaGroupContext,
   PressGroupContext,
   pressGroupItemProps,
 } from '../hooks/pressGroupContext';
@@ -71,11 +71,11 @@ import {
 } from '../InputGroup/groupStyles';
 import {mergeProps} from '../utils/mergeProps';
 import {useMergedRefs} from '../hooks/useMergedRefs';
-import {useTouchHitArea} from '../utils/touchHitArea';
-import {ButtonHitAreaContext} from './buttonHitArea';
+import {BAND_ON_DESCENDANT, useTouchHitArea} from '../utils/touchHitArea';
 import {createSharedContext} from '../utils/sharedContext';
 import {touchHitAreaStyles} from '../internal/touchHitArea.stylex';
 import {useLinkComponent} from '../Link/useLinkComponent';
+import {InteractiveHostContext} from '../internal/interactiveHost';
 import type {LinkComponentType} from '../Link/types';
 import {withholdCallerHandlers} from '../utils/disabledInteraction';
 import {
@@ -189,17 +189,11 @@ const styles = stylex.create({
         '@media (pointer: coarse)': 'scale(1)',
         // Under reduced motion a press never scales the button. The overlay
         // alone shows the press.
-        '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
-          'scale(1)',
-        '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-          'scale(1)',
+        '@media (prefers-reduced-motion: reduce)': 'scale(1)',
       },
       [`${PRESSED_ON}:not(${POPUP_OPEN})`]: {
         default: reducedMotionTransform.pressScale,
-        '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
-          'scale(1)',
-        '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-          'scale(1)',
+        '@media (prefers-reduced-motion: reduce)': 'scale(1)',
       },
     },
   },
@@ -215,10 +209,7 @@ const styles = stylex.create({
       default: 'scale(1)',
       [`${PRESSED_ON}:not(${POPUP_OPEN})`]: {
         default: reducedMotionTransform.pressScale,
-        '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
-          'scale(1)',
-        '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-          'scale(1)',
+        '@media (prefers-reduced-motion: reduce)': 'scale(1)',
       },
     },
   },
@@ -851,11 +842,12 @@ export function Button({
     buttonDisabled && isHydrating && (type === 'submit' || type === 'reset')
       ? 'button'
       : type;
-  // The group draws one band for all its members: a ButtonGroup, or a
-  // tracking group that says so. A disabled or busy-only button takes no tap.
-  const groupDrawsBand = use(PressGroupBandContext);
-  const hasHitArea = buttonGroup == null && !groupDrawsBand && !buttonDisabled;
-  const hitAreaRef = useTouchHitArea(hasHitArea, use(ButtonHitAreaContext));
+  // A disabled or busy-only button takes no tap, so it draws no touch band.
+  // In a group, the group sets the band's room between its members.
+  const isInHitAreaGroup = use(HitAreaGroupContext);
+  const isHitAreaGroupMember = buttonGroup != null || isInHitAreaGroup;
+  const hasHitArea = !buttonDisabled;
+  const hitAreaRef = useTouchHitArea(hasHitArea, BAND_ON_DESCENDANT);
   // isIconOnly prop is the source of truth for icon-only rendering.
   // When false (default), label is always rendered as visible text.
 
@@ -979,6 +971,8 @@ export function Button({
     // by the ButtonGroup so the shared surface lifts as one unit.
     !buttonGroup && elevationStyles[elevation],
     width != null && dynamicStyles.width(width),
+    hasHitArea && touchHitAreaStyles.room,
+    hasHitArea && isHitAreaGroupMember && touchHitAreaStyles.member,
     isSolidVariant &&
       (buttonGroup == null
         ? forcedColorsEdge.standalone
@@ -1015,6 +1009,7 @@ export function Button({
     xstyle,
   );
 
+  const ariaPressed = props['aria-pressed'];
   const sharedMergedProps = mergeProps(
     // Inside a group the group owns the surface's elevation, so the button
     // reflects the tier it actually paints rather than the prop it was handed.
@@ -1022,6 +1017,8 @@ export function Button({
       variant,
       size,
       elevation: buttonGroup ? 'none' : elevation,
+      // A caller's aria-pressed lets a theme style a toggle's on state.
+      isPressed: ariaPressed == null ? null : String(ariaPressed),
     }),
     sharedStylexProps,
     className,
@@ -1049,7 +1046,7 @@ export function Button({
           // The content wrapper's `::after` carries the touch band, so the
           // button's own `::before` (the touch press) and `::after` (a
           // caller's decoration) stay as they are.
-          hasHitArea && touchHitAreaStyles.layer,
+          hasHitArea && touchHitAreaStyles.band,
           isLoadingState &&
             (delaySpinner
               ? loadingStyles.hiddenContentDelayed
@@ -1168,7 +1165,9 @@ export function Button({
         onBlur={composeEventHandlers(props.onBlur, cutLabel.onBlur)}
         onClick={handleClick}
         onKeyDown={handleKeyDown}>
-        {buttonContent}
+        <InteractiveHostContext value={true}>
+          {buttonContent}
+        </InteractiveHostContext>
       </LinkComponent>
     );
   } else {
@@ -1200,7 +1199,9 @@ export function Button({
         onBlur={composeEventHandlers(props.onBlur, cutLabel.onBlur)}
         onClick={handleClick}
         onKeyDown={handleKeyDown}>
-        {buttonContent}
+        <InteractiveHostContext value={true}>
+          {buttonContent}
+        </InteractiveHostContext>
       </button>
     );
   }

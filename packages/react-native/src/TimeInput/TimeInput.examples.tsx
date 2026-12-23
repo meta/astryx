@@ -36,7 +36,7 @@ export const examples = defineExamples<TimeInputProps>({
     },
     {
       kind: 'platform',
-      text: 'iOS native: the compact time pill (or wheels / a time list in the native sheet through `pickerStyle`); an empty field shows a placeholder pill that opens the wheels. Android: MaterialTimePicker takes no bounds, so a TimeInput with min/max keeps the typed field (as for an increment).',
+      text: 'iOS native: the Astryx field opens a real UIDatePicker in a native sheet with Cancel and Done: the wheels by default, a time list with `pickerStyle="inline"`; the field never shows the system’s compact time pill. Android: MaterialTimePicker takes no bounds, so a TimeInput with min/max keeps the typed field (as for an increment).',
     },
     {
       kind: 'missing',
@@ -81,7 +81,7 @@ export const examples = defineExamples<TimeInputProps>({
       id: 'presentation',
       title: 'Presentation',
       description:
-        'Astryx draws by default; adaptive-native asks for the OS picker, pickerStyle for what its iOS pill opens.',
+        'Astryx draws by default; adaptive-native asks for the OS picker, pickerStyle for what its iOS sheet shows.',
       props: {},
       source: [
         '<VStack',
@@ -217,8 +217,7 @@ export const examples = defineExamples<TimeInputProps>({
     {
       id: 'sizes',
       title: 'Sizes',
-      description:
-        'The typed field (presentation="text-input"): the native pill keeps the system’s own size.',
+      description: 'The typed field (presentation="text-input") at each size.',
       props: {presentation: 'text-input'},
       source: [
         '<VStack',

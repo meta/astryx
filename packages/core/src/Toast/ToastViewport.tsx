@@ -31,6 +31,7 @@ import {useCommittedRefInto} from '../hooks/useCommittedRef';
 import type {ReactNode} from 'react';
 import {createPortal} from 'react-dom';
 import * as stylex from '@stylexjs/stylex';
+import {unfoldedDuoInset} from '../Layer/unfoldedDuoInset.stylex';
 import {spacingVars, durationVars, easeVars} from '../theme/tokens.stylex';
 import {mergeProps} from '../utils/mergeProps';
 import {getNodeText} from '../utils/getNodeText';
@@ -75,7 +76,7 @@ registerEnglishFallback(english);
 
 const SAFE_AREA_INLINE_START = `max(${spacingVars['--spacing-4']}, env(safe-area-inset-left, 0px))`;
 const SAFE_AREA_INLINE_END = `max(${spacingVars['--spacing-4']}, env(safe-area-inset-right, 0px))`;
-const SAFE_AREA_BLOCK_START = `max(${spacingVars['--spacing-4']}, env(safe-area-inset-top, 0px))`;
+const SAFE_AREA_BLOCK_START = `max(${spacingVars['--spacing-4']}, ${unfoldedDuoInset.topInset})`;
 // On an iPhone, a downward swipe that starts in the bottom inset can pull the
 // whole screen down. Keep the toast clear of that inset.
 const SAFE_AREA_BLOCK_END = `calc(${spacingVars['--spacing-4']} + env(safe-area-inset-bottom, 0px))`;
@@ -96,6 +97,10 @@ const styles = stylex.create({
     display: 'flex',
     boxSizing: 'border-box',
     flexDirection: 'column',
+    '--_is-unfolded-duo': {
+      default: null,
+      [unfoldedDuoInset.query]: '1',
+    },
     paddingBlockStart: SAFE_AREA_BLOCK_START,
     paddingBlockEnd: {
       default: SAFE_AREA_BLOCK_END,
@@ -206,6 +211,12 @@ const styles = stylex.create({
   toastWrapperExiting: {
     gridTemplateRows: '0fr',
     paddingBlockEnd: 0,
+    // Under reduced motion the row collapses at once, after the card's
+    // 200 ms fade, so the fade shows before the card unmounts.
+    transitionDelay: {
+      default: null,
+      '@media (prefers-reduced-motion: reduce)': '200ms',
+    },
   },
   toastWrapperInner: {
     width: '100%',
@@ -956,6 +967,21 @@ export function ToastViewport({
         if (hadFocus) {
           active.focus({preventScroll: true});
         }
+        // The move cancels a collapsing row's transition, so its
+        // transitionend never comes. Each such exit finishes here.
+        for (const id of exitingIdsRef.current) {
+          const row = host.querySelector(`[data-toast-id="${CSS.escape(id)}"]`);
+          const collapses = row
+            ?.getAnimations?.()
+            .some(
+              animation =>
+                'transitionProperty' in animation &&
+                animation.transitionProperty === 'grid-template-rows',
+            );
+          if (row != null && collapses === false) {
+            handleExited(id);
+          }
+        }
       }
       // Leaving the document hid the popover. Showing it again puts it above
       // the modal that just opened, or above everything once the last modal
@@ -1004,7 +1030,7 @@ export function ToastViewport({
     };
     place();
     return subscribeModalOutlets(place);
-  }, [isTopLayer, host]);
+  }, [isTopLayer, host, handleExited]);
 
   // F6 jumps focus into the toast viewport — the standard "go to
   // notifications" affordance. Focus the first control in the newest toast,

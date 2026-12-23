@@ -14,7 +14,7 @@
  *   (`animatesLayout`), a real morph inside the group. The bottom accessory sits above the bar otherwise. Android:
  *   Material 3's navigation bar (equal tabs, the selected glyph in a neutral active indicator) with the accessory as a
  *   floating action button; `minimize` slides the bar away as the content scrolls down and back on the way up (native
- *   driver). Out of sight, a part is inert (InertView: no keyboard focus, touch or accessibility tree): the tabs and the
+ *   driver), settling shown or away when the scroll rests part-way. Out of sight, a part is inert (InertView: no keyboard focus, touch or accessibility tree): the tabs and the
  *   bottom accessory while hidden or wholly scrolled away, the floating action button while hidden or faded away
  *   (Reduce Motion); the slide leaves the button's lane on screen. A tab list named by `label`: tabs with the selected
  *   state, a badge read as the tab's value; on iOS each tab and the accessory show the large content viewer (the label
@@ -63,12 +63,14 @@ import {
   useGlassPaint,
 } from '../platform/capabilities/GlassSurface';
 import {
-  hideOnScroll,
   useChromeScroll,
   useChromeScrollState,
   useWarnUnfedChromeScroll,
 } from '../platform/chromeScroll';
-import {FootBarReportContext} from './internal/footBarReport';
+import {
+  FootBarAwayContext,
+  FootBarReportContext,
+} from './internal/footBarReport';
 import {useClaimBottomAccessory} from './internal/bottomAccessoryClaim';
 import {isIOS} from '../platform/constants';
 import {useInsets} from '../platform/insets';
@@ -99,7 +101,7 @@ import {
 } from './TabBar.styles';
 import {floatingTabBarFoot} from './internal/foot';
 import {InertView} from '../../platform/src/focus/InertView';
-import {useHiddenOnScroll} from './internal/hiddenOnScroll';
+import {useHideOnScroll} from './internal/hiddenOnScroll';
 import {pressHandler} from '../internal/pressProps';
 import type {TabBarInternalProps} from './internal/dataProps';
 
@@ -232,15 +234,12 @@ function TabBarView({
       isInteraction: false,
     }).start();
   }, [hidden, isVisible, motion.duration, motion.easing]);
-  // Android: hide on scroll (Material 3), the offset's diffClamp on the native driver.
-  const scrolledAway = React.useMemo(
-    () => (!ios && follows ? hideOnScroll(source.scrollY, height) : null),
-    [ios, follows, source.scrollY, height],
-  );
-  // The same slide, read in JavaScript: whether the bar is wholly away (it then leaves keyboard focus).
-  const isScrolledAway = useHiddenOnScroll(
+  // Android: hide on scroll (Material 3), the offset's diffClamp on the native driver. A scroll that rests part-way
+  // settles the bar shown or away. JavaScript reads whether the bar is wholly away: it then leaves keyboard focus.
+  const {value: scrolledAway, isAway: isScrolledAway} = useHideOnScroll(
     !ios && follows ? source : null,
     height,
+    motion,
   );
   const tabsInert = !isVisible || isScrolledAway;
   const latest = React.useRef(onHeightChange);
@@ -269,6 +268,21 @@ function TabBarView({
     }
     return () => reportFoot(null);
   }, [isScreen, reportFoot]);
+  // Wholly scrolled away (Android), the bar covers nothing: the view passes that to the screens' useTabBarHeight().
+  const reportAway = React.useContext(FootBarAwayContext);
+  React.useEffect(() => {
+    if (!isScreen || reportAway === null) {
+      return undefined;
+    }
+    reportAway(isScrolledAway);
+    return undefined;
+  }, [isScreen, reportAway, isScrolledAway]);
+  React.useEffect(() => {
+    if (!isScreen || reportAway === null) {
+      return undefined;
+    }
+    return () => reportAway(false);
+  }, [isScreen, reportAway]);
   // Android's floating action button sits in a lane on top of the bar's own frame (styles `m3FabLane`); the bar's height
   // (reported, the hide travel) leaves it out.
   const fabLane =

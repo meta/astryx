@@ -57,12 +57,12 @@ import React, {
 } from 'react';
 import {createPortal} from 'react-dom';
 import * as stylex from '@stylexjs/stylex';
-import {Icon, renderIconSlot, type IconType} from '../Icon';
-import {Spinner} from '../Spinner';
+import {Icon, renderIconSlot, type IconType} from '../Icon/Icon';
+import {Spinner} from '../Spinner/Spinner';
 import {moveRegionsTab} from './menuRegionStops';
 import {menuRowCornerStyles} from './menuRowCorners.stylex';
 import {menuRowSizeStyles} from './menuRowSize.stylex';
-import {Item} from '../Item';
+import {Item} from '../Item/Item';
 import {useLayer} from '../Layer/useLayer';
 import {layerAnimations} from '../Layer/layerAnimations.stylex';
 import {surfaceEdgeStyles} from '../Popover/surfaceEdge.stylex';
@@ -114,6 +114,7 @@ import {
   MENU_BOUNDARY_SELECTOR,
   activateMenuItem,
   keepDisabledRowUnfocused,
+  takeMenuActivationKey,
 } from './menuItemRoles';
 import {
   DropdownMenuContext,
@@ -1039,9 +1040,7 @@ export function DropdownMenuSubMenu(
         return;
       }
       if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        // A held key's auto-repeat never activates.
-        if (e.repeat) {
+        if (!takeMenuActivationKey(e)) {
           return;
         }
         const focused = document.activeElement as HTMLElement | null;

@@ -22,6 +22,7 @@ import {useMenuPress} from '../hooks/useMenuPress';
 import {pressOnItemsOnly} from '../hooks/menuPressOnItems';
 import {menuTouchActionStyles} from '../DropdownMenu/menuTouchAction.stylex';
 import {useMenuOverflow} from '../DropdownMenu/useMenuOverflow';
+import {takeMenuActivationKey} from '../DropdownMenu/menuItemRoles';
 import {composeEventHandlers} from '../utils/composeEventHandlers';
 import {useTypeahead} from '../hooks/useTypeahead';
 import {themeProps} from '../utils/themeProps';
@@ -168,8 +169,9 @@ export function NavHeadingMenu({
       if (e.key === 'Enter' || e.key === ' ') {
         const focused = document.activeElement as HTMLElement | null;
         if (focused?.getAttribute('role') === 'menuitem') {
-          e.preventDefault();
-          focused.click();
+          if (takeMenuActivationKey(e)) {
+            focused.click();
+          }
           return;
         }
       }

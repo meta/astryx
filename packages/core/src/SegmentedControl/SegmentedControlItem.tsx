@@ -22,6 +22,7 @@ import {joinAriaIDs} from '../utils/inputAria';
 import {segmentDisabledProps} from '../privateAttributes/segmentDisabled.stylex';
 import {segmentTitleProps} from '../privateAttributes/segmentTitle.stylex';
 import * as stylex from '@stylexjs/stylex';
+import {InteractiveHostContext} from '../internal/interactiveHost';
 import {
   colorVars,
   spacingVars,
@@ -286,21 +287,24 @@ export function SegmentedControlItem({
             interactionOverlayStyles.backgroundColor,
           isItemDisabled && styles.disabled,
           hasHitArea && touchHitAreaStyles.layer,
+          hasHitArea && touchHitAreaStyles.member,
           ctx.isTouchPresentation === true && styles.touchPresentation,
           xstyle,
         ),
         className,
         style,
       )}>
-      {iconElement}
-      {!isLabelHidden && (
-        <span
-          {...segmentTitleProps}
-          {...cutTextDirection(label)}
-          {...stylex.props(styles.labelText, truncatedTextStyles.pageAlign)}>
-          {label}
-        </span>
-      )}
+      <InteractiveHostContext value={true}>
+        {iconElement}
+        {!isLabelHidden && (
+          <span
+            {...segmentTitleProps}
+            {...cutTextDirection(label)}
+            {...stylex.props(styles.labelText, truncatedTextStyles.pageAlign)}>
+            {label}
+          </span>
+        )}
+      </InteractiveHostContext>
     </button>
   );
 }

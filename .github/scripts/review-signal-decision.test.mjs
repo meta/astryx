@@ -23,6 +23,7 @@ const {
   trainerPassed,
   OWNER_CLEARED_TEXT,
   reviewAppRequestsToDismiss,
+  rejectedDescription,
 } = require('./review-signal-decision.cjs');
 
 const head1 = '1111111111111111111111111111111111111111';
@@ -112,6 +113,7 @@ describe('reviews GitHub re-binds to a new head', () => {
         codeApproved: false,
         codeApprovedBy: null,
         codeWithdrawn: false,
+        codeRejectedBy: null,
         designApproved: false,
       });
     }
@@ -209,6 +211,7 @@ describe('review-signal exact-head approvals', () => {
       codeApproved: false,
       codeApprovedBy: null,
       codeWithdrawn: false,
+      codeRejectedBy: null,
       designApproved: false,
     });
   });
@@ -226,6 +229,7 @@ describe('review-signal exact-head approvals', () => {
       codeApproved: false,
       codeApprovedBy: null,
       codeWithdrawn: false,
+      codeRejectedBy: null,
       designApproved: false,
     });
   });
@@ -247,6 +251,7 @@ describe('review-signal exact-head approvals', () => {
       codeApproved: true,
       codeApprovedBy: 'owner',
       codeWithdrawn: false,
+      codeRejectedBy: null,
       designApproved: true,
     });
 
@@ -267,6 +272,7 @@ describe('review-signal exact-head approvals', () => {
       codeApproved: false,
       codeApprovedBy: null,
       codeWithdrawn: true,
+      codeRejectedBy: '@engineer',
       designApproved: false,
     });
   });
@@ -288,6 +294,7 @@ describe('review-signal exact-head approvals', () => {
       codeApproved: true,
       codeApprovedBy: 'owner',
       codeWithdrawn: false,
+      codeRejectedBy: null,
       designApproved: false,
     });
   });
@@ -361,6 +368,7 @@ describe('review-app approval for write-access authors', () => {
       codeApproved: true,
       codeApprovedBy: 'review-app',
       codeWithdrawn: false,
+      codeRejectedBy: null,
       designApproved: false,
     });
   });
@@ -373,6 +381,7 @@ describe('review-app approval for write-access authors', () => {
         codeApproved: false,
         codeApprovedBy: null,
         codeWithdrawn: true,
+        codeRejectedBy: state === 'CHANGES_REQUESTED' ? 'the review app' : null,
         designApproved: false,
       });
     }
@@ -398,6 +407,7 @@ describe('review-app approval for write-access authors', () => {
         codeApproved: false,
         codeApprovedBy: null,
         codeWithdrawn: false,
+        codeRejectedBy: null,
         designApproved: false,
       },
     );
@@ -413,6 +423,7 @@ describe('review-app approval for write-access authors', () => {
       codeApproved: false,
       codeApprovedBy: null,
       codeWithdrawn: false,
+      codeRejectedBy: null,
       designApproved: false,
     });
   });
@@ -427,6 +438,7 @@ describe('review-app approval for write-access authors', () => {
       codeApproved: false,
       codeApprovedBy: null,
       codeWithdrawn: true,
+      codeRejectedBy: '@engineer',
       designApproved: false,
     });
   });
@@ -440,6 +452,7 @@ describe('review-app approval for write-access authors', () => {
         codeApproved: true,
         codeApprovedBy: 'owner',
         codeWithdrawn: false,
+        codeRejectedBy: null,
         designApproved: false,
       });
     }
@@ -532,6 +545,7 @@ describe('React Native lab: only an engineering owner clears a change', () => {
       codeApproved: false,
       codeApprovedBy: null,
       codeWithdrawn: false,
+      codeRejectedBy: null,
       designApproved: false,
     });
   });
@@ -934,5 +948,82 @@ describe('ownerRemovedLabelAtHead', () => {
         [arrived(20)],
       ),
     ).toEqual({removedAtHead: false, by: null});
+  });
+});
+
+// A review gate stays pending until a review decides it: an approval passes
+// it, a request for changes fails it, and a new push waits again
+// (spec:AST-030 FR15).
+describe('a request for changes fails the review gate', () => {
+  it('names the engineering owner whose exact-head request for changes rejects the head', () => {
+    expect(
+      resolveReviewApprovals({
+        reviews: [approval('engineer', head2, 'CHANGES_REQUESTED')],
+        headSha: head2,
+        headPushedAt: PUSHED,
+        engOwners: ['engineer'],
+        designOwners: [],
+      }).codeRejectedBy,
+    ).toBe('@engineer');
+  });
+
+  it('names nothing for a request for changes at an earlier head, so a new push waits', () => {
+    expect(
+      resolveReviewApprovals({
+        reviews: [approval('engineer', head1, 'CHANGES_REQUESTED')],
+        headSha: head2,
+        headPushedAt: PUSHED,
+        engOwners: ['engineer'],
+        designOwners: [],
+      }).codeRejectedBy,
+    ).toBeNull();
+  });
+
+  it('names nothing for a dismissal, which only withdraws an approval', () => {
+    const result = resolveReviewApprovals({
+      reviews: [
+        approval('engineer', head2, 'CHANGES_REQUESTED'),
+        approval('engineer', head2, 'DISMISSED'),
+      ],
+      headSha: head2,
+      headPushedAt: PUSHED,
+      engOwners: ['engineer'],
+      designOwners: [],
+    });
+    expect(result.codeWithdrawn).toBe(true);
+    expect(result.codeRejectedBy).toBeNull();
+  });
+
+  it('fails the gate while rejected, and waits otherwise', () => {
+    const description = rejectedDescription('@engineer');
+    expect(
+      composeReviewGate({
+        codeGated: true,
+        codeDescription: description,
+        codeRejected: true,
+        spec: {satisfied: false, known: true},
+      }),
+    ).toEqual({state: 'failure', description});
+    expect(
+      composeReviewGate({
+        codeGated: true,
+        codeDescription: 'Waiting on code review: core runtime change',
+        spec: null,
+      }).state,
+    ).toBe('pending');
+  });
+
+  it('reads a failed gate back as gated and rejected', () => {
+    const description = rejectedDescription('the review app');
+    expect(
+      readCodeGate([
+        {
+          context: 'review-required',
+          creator: {login: 'github-actions[bot]'},
+          state: 'failure',
+          description,
+        },
+      ]),
+    ).toEqual({gated: true, rejected: true, description});
   });
 });

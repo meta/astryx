@@ -5,19 +5,20 @@
  * @input A date-family field's resolved state (value, bounds, words, size, status, disabled/loading, clear, names) and
  *   which native control draws it
  * @output The platform's native picker (platform/presentation/pickers.ts host props), handed the theme's accent and
- *   mode, the locale, the Astryx field (PickerTrigger) for pickers that open a dialog from it, and the library's words
+ *   mode, the locale, the Astryx field (PickerTrigger) the picker opens from (the iOS sheet, Android's Material dialogs),
+ *   and the library's words. Focus returns to the field when the picker closes.
  * @position DateInput, TimeInput and DateTimeInput (NativeDatePickerField) and DateRangeInput (NativeDateRangePickerField)
  *   render it when useDatePresentation resolves to `native`; the field shell (label, description, status) stays theirs.
  * Haptics: the `select` moment when a pick commits from a surface that played no OS feedback (`feedback: 'none'`: the
- *   compact pill's calendar, the inline calendar, the Material dialogs), never on UIDatePicker's wheels, which tick.
+ *   inline calendar and time list, the Material dialogs), never on UIDatePicker's wheels, which tick.
  */
 import React from 'react';
-import type {StyleProp, ViewStyle} from 'react-native';
+import type {HostInstance, StyleProp, ViewStyle} from 'react-native';
 import type {FieldSize} from '../../Field/Field.styles';
 import type {FieldStatusValue} from '../../Field/internal/fieldA11y';
 import type {IconName} from '../../icons/registry';
 import {useStrings} from '../../i18n/strings';
-import {composeLabel} from '../../internal/a11y';
+import {composeLabel, useAccessibilityFocusReturn} from '../../internal/a11y';
 import {useFormInteraction} from '../../internal/interaction';
 import {isIOS} from '../../platform/constants';
 import {useHaptics} from '../../platform/haptics';
@@ -56,12 +57,11 @@ interface SharedFieldProps {
 }
 
 /**
- * How far an attached status may slide under the native picker (FieldShell `overlapSize`). Android draws the Astryx
- * field box (PickerTrigger, through `renderField`); iOS draws UIDatePicker's content-sized pill, which is shorter than
- * the field box, so a status reaching half a field height up would cover the pill. There it sits right below.
+ * How far an attached status may slide under the native picker's field (FieldShell `overlapSize`): both platforms draw
+ * the Astryx field box (PickerTrigger, through `renderField`), so as far as under the drawn field.
  */
 export function nativePickerOverlap(size: FieldSize): FieldSize | null {
-  return isIOS() ? null : size;
+  return size;
 }
 
 /** The host props every picker shares, and the commit wrapper (interaction mark + haptic rule). */
@@ -84,6 +84,11 @@ function useShared(
   const haptics = useHaptics();
   const form = useFormInteraction();
   const [isOpen, setOpen] = React.useState(false);
+  const field = React.useRef<HostInstance>(null);
+  const reportField = React.useCallback((node: HostInstance | null) => {
+    field.current = node;
+  }, []);
+  useAccessibilityFocusReturn(field, isOpen);
   const editable = !props.isDisabled && !props.isLoading;
   const clearLabel = composeLabel(strings, [strings.clear, props.label]);
   const clear = () => {
@@ -117,6 +122,7 @@ function useShared(
       accessibilityHint={props.accessibilityHint}
       testID={props.testID}
       nativeID={props.nativeID}
+      reportRef={reportField}
     />
   );
   const host = {

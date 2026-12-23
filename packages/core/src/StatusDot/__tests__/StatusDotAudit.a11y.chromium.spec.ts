@@ -14,8 +14,8 @@ import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import AxeBuilder from '@axe-core/playwright';
 import {expect, test, type Page} from '@astryxdesign/a11y-spec/playwright';
+import {checkAxe} from '@astryxdesign/a11y-spec/axe';
 import {holdMotionStill} from '@astryxdesign/a11y-spec/chromium';
 import {
   DEFAULT_STORYBOOK_DIR,
@@ -32,6 +32,7 @@ const STORIES = {
   still: 'core-statusdot--pulsing',
   icon: 'core-statusdot--with-icon',
   tooltip: 'core-statusdot--with-tooltip',
+  host: 'core-statusdot--inside-a-control',
 } as const;
 
 type Mode = 'light' | 'dark';
@@ -105,23 +106,6 @@ async function pageSensors(page: Page) {
       storybookError: document.body.classList.contains('sb-show-errordisplay'),
     };
   });
-}
-
-async function checkAxe(page: Page, check: Check) {
-  const results = await new AxeBuilder({page})
-    .include('body')
-    .exclude('#storybook-docs')
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-    .analyze();
-  const violations = results.violations.flatMap(violation =>
-    violation.nodes.map(
-      node =>
-        `${violation.id} ${node.target.join(' ')}: ${node.failureSummary}`,
-    ),
-  );
-  check(violations.length === 0, `axe: ${violations.join(' | ')}`);
-  check(results.passes.length > 0, 'axe checked nothing');
-  return {violations, passes: results.passes.length};
 }
 
 /** Every dot in the story root: attributes, box, paint, the tokens it should resolve to, and its backdrop. */
@@ -487,8 +471,8 @@ add('icon', async (page, check, frame) => {
   await frame('rest', {dots, tree, axe});
 });
 
-// A dot with a tooltip keeps its image role and name; hovering it shows the
-// tooltip text.
+// A standalone dot with a tooltip keeps its image role and name, is one tab
+// stop, and shows the tooltip on hover and on keyboard focus.
 add('tooltip', async (page, check, frame) => {
   const dots = await readDots(page);
   check(dots.length === 4, `${dots.length} dots`);
@@ -515,6 +499,58 @@ add('tooltip', async (page, check, frame) => {
   check(shown && text === 'Online', `hover: tooltip ${text}`);
   await frame('hover', {dots, tree, tooltip: text});
   await page.mouse.move(0, 0);
+  dots.forEach(dot => {
+    check(
+      dot.tabindexAttribute === '0' && dot.role === 'img',
+      `${dot.variant}: tabindex ${dot.tabindexAttribute}, role ${dot.role}`,
+    );
+  });
+  check(
+    !tree.some(node => node.role === 'button'),
+    'accessibility tree: a dot is exposed as a button',
+  );
+  await page.locator('body').click({position: {x: 1, y: 1}});
+  await page.keyboard.press('Tab');
+  // The browser's computed role and name for the focused element, as a
+  // screen reader gets them on focus.
+  const focused = (await page.locator(':focus').ariaSnapshot()).trim();
+  check(focused === '- img "Online"', `Tab: focus on ${focused}`);
+  await tooltip.waitFor({state: 'visible', timeout: 5_000}).catch(() => {});
+  const onFocus = (await tooltip.isVisible().catch(() => false))
+    ? (await tooltip.innerText()).trim()
+    : null;
+  check(onFocus === 'Online', `focus: tooltip ${onFocus}`);
+  await frame('focus', {focused, tooltip: onFocus});
+});
+
+// Inside a button, link, or menu item, a dot adds no tab stop and its tooltip
+// text joins the control's accessible name in the browser's tree.
+add('host', async (page, check, frame) => {
+  const dots = await readDots(page);
+  check(dots.length === 3, `${dots.length} dots`);
+  dots.forEach(dot => {
+    check(
+      dot.tabindexAttribute == null && dot.role === 'img',
+      `${dot.label}: tabindex ${dot.tabindexAttribute}, role ${dot.role}`,
+    );
+  });
+  const tree = await readAxTree(page);
+  const named = (role: string, name: string) =>
+    tree.some(node => node.role === role && node.name === name);
+  check(
+    named('button', 'Ana Busy In a meeting'),
+    'accessibility tree: no button named "Ana Busy In a meeting"',
+  );
+  check(
+    named('menuitem', 'Ben Online'),
+    'accessibility tree: no menu item named "Ben Online"',
+  );
+  check(
+    named('link', 'Cleo Offline Back Monday'),
+    'accessibility tree: no link named "Cleo Offline Back Monday"',
+  );
+  const axe = await checkAxe(page, check);
+  await frame('rest', {dots, tree, axe});
 });
 
 test.beforeAll(async () => {

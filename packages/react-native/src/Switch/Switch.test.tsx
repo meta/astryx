@@ -6,6 +6,7 @@
  * Android view is loaded with Platform mocked (section 8.1 item 6).
  */
 import React from 'react';
+import {processColor} from 'react-native';
 import renderer, {act} from 'react-test-renderer';
 import type {ReactTestInstance} from 'react-test-renderer';
 import {expectAccessible, expectSingleFocusable} from '../../test/a11y';
@@ -53,6 +54,14 @@ import {switchThumbRest, switchThumbTravel} from './Switch.styles';
 
 // The test renderer has no native animation driver: a natively driven value never re-renders the view it moves.
 jest.mock('../internal/nativeDriver', () => ({USE_NATIVE_DRIVER: false}));
+
+/** A colour in any notation (the track's motion value reads as rgba()) as #rrggbbaa. */
+function hexOf(color: unknown): string {
+  const argb = (processColor(color as string) as number) >>> 0;
+  const part = (shift: number) =>
+    ((argb >>> shift) & 0xff).toString(16).padStart(2, '0');
+  return `#${part(16)}${part(8)}${part(0)}${part(24)}`;
+}
 
 /** The drawn thumb's transform (translateX, scale) as the test renderer resolves it. */
 function thumbTransform(thumb: ReactTestInstance): {
@@ -514,8 +523,11 @@ describe('Switch under a theme whose full radius is no pill (round T1: Y2K)', ()
       padding: SWITCH_TRACK_DP.md.inset,
       borderRadius: 0,
       justifyContent: 'flex-start',
-      backgroundColor: themeFixtures.y2k.light.color.accent,
     });
+    // The track's colour is a motion value (it fades on a value change): the same colour, in the node's own notation.
+    expect(processColor(flattenedStyle(track).backgroundColor as string)).toBe(
+      processColor(themeFixtures.y2k.light.color.accent),
+    );
     expect([
       SWITCH_TRACK_DP.md.width,
       SWITCH_TRACK_DP.md.height,
@@ -666,8 +678,10 @@ describe('Switch: drawn by default (Astryx draws; native only where a theme or t
       padding: 4,
       borderRadius: t.radius.full,
       justifyContent: 'flex-start',
-      backgroundColor: t.color.accent,
     });
+    expect(processColor(flattenedStyle(track).backgroundColor as string)).toBe(
+      processColor(t.color.accent),
+    );
     expect(t.radius.full * 2).toBeGreaterThanOrEqual(24);
     expect(flattenedStyle(thumbOf(track))).toMatchObject({
       width: 20,
@@ -690,7 +704,7 @@ describe('Switch: drawn by default (Astryx draws; native only where a theme or t
     });
     expect(
       contrastOf(
-        flattenedStyle(offTrack).backgroundColor as string,
+        hexOf(flattenedStyle(offTrack).backgroundColor),
         themeFixtures.matcha.dark.color.backgroundSurface,
       )!,
     ).toBeGreaterThanOrEqual(3);
@@ -1115,6 +1129,41 @@ describe('Switch: dragging the drawn thumb (UISwitch and the Material switch all
     expect(
       finger(findByText(tree.root, 'Wi-Fi'), 10, 20).responder()?.props.testID,
     ).toBe('s');
+  });
+
+  it('a keyboard’s Space or Enter on the focused track toggles once per key (Android clicks the focusable view); a pointer’s click and a screen reader’s activate do not add a second toggle', () => {
+    const {onChange, track} = mountSwitch();
+    expect(track().props.focusable).toBe(true);
+    const stopPropagation = jest.fn();
+    act(() => track().props.onClick({nativeEvent: {}, stopPropagation}));
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenLastCalledWith(true);
+    expect(stopPropagation).toHaveBeenCalledTimes(1);
+    // A click from pointer events belongs to the touch the track already handled.
+    act(() =>
+      track().props.onClick({
+        nativeEvent: {pointerType: 'touch'},
+        stopPropagation,
+      }),
+    );
+    expect(onChange).toHaveBeenCalledTimes(1);
+    act(() =>
+      track().props.onAccessibilityAction({
+        nativeEvent: {actionName: 'activate'},
+      }),
+    );
+    expect(onChange).toHaveBeenCalledTimes(2);
+  });
+
+  it('a key on a disabled switch changes nothing', () => {
+    const {onChange, track} = mountSwitch({isDisabled: true});
+    act(() =>
+      track().props.onClick?.({
+        nativeEvent: {},
+        stopPropagation: () => undefined,
+      }),
+    );
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it('a vertical touch is the list’s: the responder is given up when asked and the travel is no tap; a drag holds the touch, and the system taking it anyway settles the thumb back silently', () => {

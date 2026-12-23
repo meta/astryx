@@ -178,6 +178,11 @@ Consumer migration instructions belong in consumer docs and release notes.
   confirmed Clear all, the draft with Save and the guard that asks before a
   changed draft is discarded (FR26, FR27, DEC-4), and which Tokenizer props
   the sheet honors.
+- Marking its frame, its sheet field and its unfocused-layer field for the touch press check. Tokenizer writes the private
+  attribute `data-astryx-field-frame` only through its owner module,
+  `packages/core/src/privateAttributes/fieldFrame.stylex.ts`
+  (`architecture:public-component-api` INV23). The press check reads the mark
+  and measures the frame as the entry's visible box (`spec:AST-094` FR42).
 
 **Does not own / non-goals**
 
@@ -219,7 +224,7 @@ usage remain in `Tokenizer.doc.mjs`. The existing
 `hasEntriesOnFocus` mode includes the component-owned post-selection behavior
 in FR13–FR15.
 
-In the sheet presentation the field's control box holds the trigger button, the tokens, and `endContent`, and carries the `tokenizer` theming target, its `data-*` state attributes, and the focus ring (`:focus-within`), as the inline field's box does. The trigger is the control: `ref`, `id`, the caller's `data-*` and `aria-*`, and the other base props reach it (`family:input-fields/FR10`,
+In the sheet presentation the field's control box holds the trigger button, the tokens, and `endContent`, and carries the `tokenizer` theming target, its `data-*` state attributes, and the focus ring (`:focus-within`), as the inline field's box does. With a status, the box's status focus paint follows only the trigger, the field's editor (`family:input-fields/FR8a`). The trigger is the control: `ref`, `id`, the caller's `data-*` and `aria-*`, and the other base props reach it (`family:input-fields/FR10`,
 `architecture:public-component-api/INV8`), `handleRef.focus()` and `blur()`
 act on it, and `onKeyDown` reports its events. `onFocus` and `onBlur` report focus entering and leaving the field's box, which also holds `endContent` and a custom token's controls, as the inline field reports its wrapper. The
 exported `TokenizerProps` remains an interface and keeps `ref?:

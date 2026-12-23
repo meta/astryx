@@ -34,6 +34,10 @@ import {
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {inputRowSizeStyles} from '../Field/inputStyles.stylex';
+import {
+  fieldBoxProps,
+  fieldEditorProps,
+} from '../privateAttributes/focusOwner.stylex';
 import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
 import {useEntryErrorBehavior} from '../Field/useEntryErrorBehavior';
 import type {EntryErrorBehavior} from '../FormLayout/FormLayoutContext';
@@ -166,6 +170,7 @@ export type {
   InputStatus as DateTimeInputStatus,
   InputStatusType as DateTimeInputStatusType,
 } from '../Field';
+import {fieldFrameProps} from '../privateAttributes/fieldFrame.stylex';
 
 // Two 196px segments plus the 8px gap fit at exactly 400px. Below that,
 // flex wrapping moves each growing segment onto its own full-width row.
@@ -1784,6 +1789,8 @@ function PointerDateTimeField({
         )}>
         {/* Date input */}
         <div
+          {...fieldBoxProps}
+          {...fieldFrameProps}
           ref={usesNativePicker ? undefined : popover.triggerRef}
           {...mergeProps(
             themeProps('date-time-input-date-segment', {
@@ -1868,6 +1875,7 @@ function PointerDateTimeField({
                 />
               </button>
               <input
+                {...fieldEditorProps}
                 {...controlProps}
                 name={hiddenFormValue === null ? formControl.name : undefined}
                 ref={mergedDateInputRef}
@@ -1943,6 +1951,8 @@ function PointerDateTimeField({
 
         {/* Time input */}
         <div
+          {...fieldBoxProps}
+          {...fieldFrameProps}
           ref={timeContainerRef}
           onClick={usesNativeTimePicker ? undefined : handleTimeWrapperClick}
           onMouseUp={
@@ -2012,6 +2022,7 @@ function PointerDateTimeField({
                 />
               </div>
               <input
+                {...fieldEditorProps}
                 ref={timeInputRef}
                 id={timeInputId}
                 type="text"

@@ -18,6 +18,7 @@
 
 import React, {useCallback, useId, type ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
+import {InteractiveHostContext} from '../internal/interactiveHost';
 import {Icon} from '../Icon';
 import {renderIconSlot, type IconType} from '../Icon';
 import {
@@ -33,7 +34,10 @@ import {
 import {focusOutlineProps} from '../utils/focusOutline.stylex';
 import {usePopoverInternal} from '../Popover/usePopover';
 import {holdMenuTouchOutside} from '../Layer/inputHold';
-import {MENU_ITEM_SELECTOR} from '../DropdownMenu/menuItemRoles';
+import {
+  MENU_ITEM_SELECTOR,
+  takeMenuActivationKey,
+} from '../DropdownMenu/menuItemRoles';
 import {useListFocus} from '../hooks/useListFocus';
 import {useMenuPress} from '../hooks/useMenuPress';
 import {menuTouchActionStyles} from '../DropdownMenu/menuTouchAction.stylex';
@@ -505,8 +509,10 @@ export function TabMenu({
                 aria-checked={isSelected}
                 onClick={() => handleSelect(option.value)}
                 onKeyDown={e => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
+                  if (
+                    (e.key === 'Enter' || e.key === ' ') &&
+                    takeMenuActivationKey(e)
+                  ) {
                     handleSelect(option.value);
                   }
                 }}
@@ -518,12 +524,14 @@ export function TabMenu({
                   ),
                 )}>
                 <span {...stylex.props(styles.menuItemContent)}>
-                  {option.icon &&
-                    renderIconSlot(option.icon, {
-                      size: 'sm',
-                      color: 'secondary',
-                    })}
-                  {option.label}
+                  <InteractiveHostContext value={true}>
+                    {option.icon &&
+                      renderIconSlot(option.icon, {
+                        size: 'sm',
+                        color: 'secondary',
+                      })}
+                    {option.label}
+                  </InteractiveHostContext>
                 </span>
                 {isSelected && <Icon icon="check" size="sm" color="accent" />}
               </div>

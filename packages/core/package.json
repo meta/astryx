@@ -1,6 +1,6 @@
 {
   "name": "@astryxdesign/core",
-  "version": "0.7.32",
+  "version": "0.7.34",
   "displayName": "Astryx Core",
   "description": "The Astryx component library: accessible, themeable React components with built-in spacing, dark mode, and StyleX styling.",
   "author": "Meta Open Source",
@@ -944,6 +944,11 @@
       "types": "./dist/internal/text-direction.d.ts",
       "default": "./dist/internal/text-direction.js"
     },
+    "./internal/characters": {
+      "source": "./src/internal/characters.ts",
+      "types": "./dist/internal/characters.d.ts",
+      "default": "./dist/internal/characters.js"
+    },
     "./internal/clipboard-copy": {
       "source": "./src/internal/clipboard-copy.ts",
       "types": "./dist/internal/clipboard-copy.d.ts",
@@ -963,8 +968,6 @@
   "files": [
     "dist",
     "src",
-    "scripts/postinstall.mjs",
-    "scripts/agent-doc-state.mjs",
     "locales",
     "docs.mjs",
     "groups.doc.mjs",
@@ -986,7 +989,6 @@
   ],
   "scripts": {
     "prepack": "pnpm build",
-    "postinstall": "node scripts/postinstall.mjs",
     "build": "node ../../scripts/clean-dist.mjs && pnpm build:i18n && pnpm build:esm && tsc --project tsconfig.build.json && node ../../scripts/add-declaration-extensions.mjs && pnpm build:css && node ../../scripts/check-no-dev-jsx.mjs && node ../../scripts/check-fully-specified.mjs",
     "build:i18n": "node ../../scripts/generate-i18n-runtime.mjs && node scripts/build-pseudo-locale.mjs",
     "build:esm": "babel src --out-dir dist --extensions .ts,.tsx --out-file-extension .js --ignore \"**/*.test.ts,**/*.test.tsx,**/__tests__/**,**/*.perf.test.*,**/*.doc.mjs,**/*.d.ts,**/*.css,**/*.css.d.ts\" --config-file ./babel.config.json",
@@ -1018,11 +1020,9 @@
     "@testing-library/jest-dom": "catalog:",
     "@testing-library/react": "catalog:",
     "@types/babel__core": "^7.20.5",
+    "intl-messageformat": "^11.2.9",
     "next": "16.5.1",
     "tailwindcss": "^4.3.2",
     "temporal-polyfill": "^1.0.6"
-  },
-  "dependencies": {
-    "intl-messageformat": "^11.2.9"
   }
 }

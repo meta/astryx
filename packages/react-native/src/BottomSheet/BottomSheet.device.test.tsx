@@ -60,9 +60,11 @@ it('without the native view on a device: no responder drag on the panel or the h
   const scroll = tree.root.findAll(
     node =>
       typeof node.props.scrollEnabled === 'boolean' &&
-      typeof node.props.onScroll === 'function',
+      typeof node.props.onContentSizeChange === 'function',
   )[0]!;
   expect(scroll.props.scrollEnabled).toBe(true);
+  // No JavaScript scroll handler: only the drawn drag (Jest) reads the content's offset.
+  expect(scroll.props.onScroll).toBeUndefined();
   expect(
     errors.mock.calls.filter(call =>
       /BottomSheet found no native drag-and-snap view/.test(String(call[0])),
