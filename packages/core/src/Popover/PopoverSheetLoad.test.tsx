@@ -5,9 +5,9 @@
  * @input vitest (jsdom), Testing Library, Popover, a module mock that counts
  *   each request for the lazily loaded BottomSheet
  * @output Checks that a Popover requests its sheet at the trigger's first
- *   intent or after page load and idle on a compact touch screen. Each case
- *   loads a new copy of Popover and lets its imports finish before the next
- *   case resets the mocks.
+ *   intent or after page load and idle on a compact touch screen, and never at
+ *   rest or after idle on a desktop. Each case loads a new copy of Popover and
+ *   lets its imports finish before the next case resets the mocks.
  * @position Testing for Popover.tsx and lazyPopoverBottomSheet.ts
  */
 
@@ -27,7 +27,7 @@ beforeEach(async () => {
   requests.sheet = 0;
   pendingSheetImports.length = 0;
   vi.resetModules();
-  vi.doMock('../BottomSheet/BottomSheet', importOriginal => {
+  vi.doMock('../BottomSheet/BottomSheet', async importOriginal => {
     requests.sheet += 1;
     const load = importOriginal();
     pendingSheetImports.push(load);
