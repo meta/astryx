@@ -20,15 +20,24 @@ verified_by:
   ]
 modules: []
 families: [family:input-fields]
-design_specs: [design:reduced-motion]
+design_specs: [design:reduced-motion, design:non-text-contrast]
 architecture:
   [
     architecture:component-size-cascade,
     architecture:component-theming-surface,
     architecture:public-component-api,
+    architecture:react-component-runtime/INV16,
   ]
 contributing: []
-system_specs: [spec:AST-082, spec:AST-085, spec:AST-086, spec:AST-102]
+system_specs:
+  [
+    spec:AST-082,
+    spec:AST-085,
+    spec:AST-086,
+    spec:AST-102,
+    spec:AST-086/FR8,
+    spec:AST-085/FR2,
+  ]
 ---
 
 # TextInput component contract
@@ -194,6 +203,18 @@ Consumer migration instructions belong in consumer docs and release notes.
 - **AR5 — Focus-zoom floor.** FR11.
 - **AR6 — Search field.** With `type="search"` the native input has the
   searchbox role, so a screen reader announces a search field.
+- **AR7 — What to enter and where to type.** TextInput draws its resting
+  border in `--color-border-control`. A theme sets that color, so the border
+  alone does not meet 3:1 in every theme. TextInput does not check whether a
+  label, instruction, placeholder, icon, prefix, or suffix marks where to
+  type. A clear button marks only its own action. `design:non-text-contrast`
+  governs these cues and the focus state.
+
+  A visible label stays after entry; a placeholder does not. `spec:AST-020`
+  FR10 covers persistent labels and instructions. A visually hidden label
+  still names the input under AR1. In a table, `aria-labelledby` can link a
+  header to that name, but TextInput does not link it or add a visible edit
+  cue automatically. TextInput does not enforce visible cues.
 
 ## Design relationships
 
@@ -207,10 +228,9 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Spinner          | Trailing decorative Spinner while busy.                             | Current source           | Supporting     | FR4                |
 | Status icon      | Trailing status icon (attached, tooltip); a button under `tooltip`. | Current source and tests | Supporting     | FR9                |
 
-`design:reduced-motion` governs the clear button's press scale (FR5); no other
-design record governs TextInput. The control box carries `text-input`; the
-consumer anatomy names no control-box part, so this record carries no
-anatomy-theming map.
+`design:reduced-motion` governs the clear button's press scale (FR5).
+The control box carries `text-input`; the consumer anatomy names no
+control-box part, so this record carries no anatomy-theming map.
 
 ## Family and system relationships
 
@@ -218,6 +238,8 @@ anatomy-theming map.
   admission, disabled reasons, input busy, Transition Actions, status
   placement, the focus-zoom floor, prop targets, and the clear tooltip;
   TextInput adopts them, with the FR5 gap.
+- The [input-fields spec](../../../families/input-fields.md#cross-component-invariants)
+  defines which control draws a status field's focus paint (FR8a).
 - `spec:AST-085` owns disabled focusability; TextInput meets it.
 - `spec:AST-086` FR8 owns the busy announcement.
 - `architecture:component-size-cascade` owns size inheritance.

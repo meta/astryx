@@ -7,12 +7,17 @@
  * @position Test file; validates state integration and Toolbar delegation
  */
 
+import * as stylex from '@stylexjs/stylex';
 import {describe, expect, it, vi} from 'vitest';
 import {render, screen} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {Button} from '../Button';
 import {TableSelectionToolbar} from './TableSelectionToolbar';
 import type {TableSelectionState} from './plugins/selection/useTableSelectionState';
+
+const callerStyles = stylex.create({
+  toolbar: {marginBlockEnd: 0},
+});
 
 function createSelectionState(
   selectedKeys: ReadonlySet<string>,
@@ -86,6 +91,40 @@ describe('TableSelectionToolbar', () => {
 
     await user.click(screen.getByRole('button', {name: 'Unselect All'}));
     expect(clearSelection).toHaveBeenCalledOnce();
+  });
+
+  it('passes size, variant and the other Toolbar props to the Toolbar', () => {
+    const ref = vi.fn();
+    render(
+      <TableSelectionToolbar
+        selection={createSelectionState(new Set(['1']))}
+        ref={ref}
+        size="lg"
+        variant="section"
+        centerContent={<span>Page 2</span>}
+        data-layout="floating"
+        className="caller-toolbar"
+        xstyle={callerStyles.toolbar}
+      />,
+    );
+
+    const toolbar = screen.getByRole('toolbar', {name: 'Bulk actions'});
+    expect(toolbar).toHaveAttribute('data-size', 'lg');
+    expect(toolbar.closest('.astryx-section')).toHaveAttribute(
+      'data-variant',
+      'section',
+    );
+    expect(toolbar).toHaveTextContent('Page 2');
+    expect(toolbar).toHaveAttribute('data-layout', 'floating');
+    const root = toolbar.closest('.caller-toolbar');
+    expect(root).not.toBeNull();
+    expect(ref).toHaveBeenCalledWith(root);
+    const xstyleClasses =
+      stylex.props(callerStyles.toolbar).className?.split(' ') ?? [];
+    expect(xstyleClasses.length).toBeGreaterThan(0);
+    for (const name of xstyleClasses) {
+      expect(root).toHaveClass(name);
+    }
   });
 
   it('supports product-specific toolbar, count, and clear labels', () => {

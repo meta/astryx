@@ -4,9 +4,10 @@
  * @file Analyze what a scaffolded template needs that the target project lacks.
  *
  * Derives needs from the template's own source — its bare import specifiers —
- * rather than from a hand-maintained list. Every import that is not an Astryx
- * package, react/react-dom, or @stylexjs/stylex is external; the source is the
- * only authority on what a template uses.
+ * rather than from a hand-maintained list. Every import that is not
+ * @astryxdesign/core, the icon placeholder module, react/react-dom, or
+ * @stylexjs/stylex is external; the source is the only authority on what a
+ * template uses.
  *
  * Shared between `api/template/copy` (the scaffold receipt) and
  * `api/build/kit` (the start recommendation).
@@ -39,6 +40,7 @@ import {
 import {writtenString} from '../text/written-string.mjs';
 import {hasStylexCompiler} from '../agent-docs/agent-docs.mjs';
 import {hostedPagePackages} from '../runtime/package-root.mjs';
+import {PLACEHOLDER_MODULE} from './template-placeholders.mjs';
 import {runChoice} from '../release/run-context.mjs';
 import {installGuidanceFor} from '../env/cli-command.mjs';
 import {
@@ -53,10 +55,13 @@ import {
 } from '../env/package-manager.mjs';
 
 // ── Known packages that a template may import without the user installing them.
-// react and react-dom are the framework; @astryxdesign/* is the design system
-// the CLI already told the user to install; @stylexjs/stylex is a peer of Core.
+// react and react-dom are the framework; @astryxdesign/core is the design
+// system the CLI already told the user to install; @stylexjs/stylex is a peer
+// of Core. A copy rewrites the placeholder icon module to a real icon library.
+// Any other @astryxdesign/* package, such as a theme, is a real dependency.
 const FRAMEWORK_PREFIXES = ['react', 'react-dom'];
 const DESIGN_SYSTEM_SCOPE = '@astryxdesign/';
+const DESIGN_SYSTEM_CORE = '@astryxdesign/core';
 const STYLEX_RUNTIME = '@stylexjs/stylex';
 
 // Node builtins: anything with a `node:` prefix or in builtinModules.
@@ -306,14 +311,18 @@ function cliPackageRanges() {
  * `doctor` name a theme ({@link coreMatchedAdd}). Any other package takes the
  * CLI workspace's range; a `*` range pins nothing, so the bare name says the
  * same in fewer bytes. `exact`: every package moves with Core, and the
- * project saves it exactly.
+ * project saves it exactly. With `coreMatched: false`, every package takes
+ * the CLI workspace's range, as a template's install command names it.
  * @param {string[]} packages
  * @param {string} cwd
+ * @param {{coreMatched?: boolean}} [options]
  * @returns {{specs: string[], guided: string[], exact: boolean}}
  */
-function installSpecs(packages, cwd) {
+function installSpecs(packages, cwd, {coreMatched = true} = {}) {
   const ranges = cliPackageRanges();
-  const matched = packages.map(p => coreMatchedAdd(cwd, p));
+  const matched = packages.map(p =>
+    coreMatched ? coreMatchedAdd(cwd, p) : null,
+  );
   return {
     specs: packages.map((p, i) => {
       const release = matched[i]?.release;
@@ -335,9 +344,13 @@ function installSpecs(packages, cwd) {
  * ({@link resolveInstallVerb}) and the versions {@link installSpecs} names.
  * @param {string[]} packages
  * @param {string} cwd
+ * @param {{coreMatched?: boolean}} [options]
  */
-function installPlan(packages, cwd) {
-  return {resolved: resolveInstallVerb(cwd), ...installSpecs(packages, cwd)};
+function installPlan(packages, cwd, options) {
+  return {
+    resolved: resolveInstallVerb(cwd),
+    ...installSpecs(packages, cwd, options),
+  };
 }
 
 const POWERSHELL_PATH_CHARACTERS = /["“”„‟$`]/u;
@@ -549,6 +562,8 @@ export function installStepFor(packages, cwd) {
  * @param {string} source Template source code
  * @param {string} cwd Working directory of the command
  * @param {string} [targetDir] Directory that receives the source, if different
+ * @param {{astryxPackages?: boolean}} [options] `astryxPackages: false` leaves
+ *   every @astryxdesign/* package out, for a caller that installs those itself
  * @returns {{
  *   notes: string[],
  *   missingPackages: string[],
@@ -556,16 +571,23 @@ export function installStepFor(packages, cwd) {
  *   installGuidance: string | null,
  * }}
  */
-export function analyzeTemplateNeeds(source, cwd, targetDir = cwd) {
+export function analyzeTemplateNeeds(
+  source,
+  cwd,
+  targetDir = cwd,
+  {astryxPackages = true} = {},
+) {
   const runDir = realDir(cwd);
   const destination = targetDir === cwd ? runDir : realDir(targetDir);
   const imported = extractImportedPackages(source);
 
-  // ── External packages (not framework / design system / stylex runtime) ──
+  // ── External packages (not framework / Core / stylex runtime) ──────────
   const external = [...imported].filter(
     name =>
       !FRAMEWORK_PREFIXES.includes(name) &&
-      !name.startsWith(DESIGN_SYSTEM_SCOPE) &&
+      name !== DESIGN_SYSTEM_CORE &&
+      name !== PLACEHOLDER_MODULE &&
+      (astryxPackages || !name.startsWith(DESIGN_SYSTEM_SCOPE)) &&
       name !== STYLEX_RUNTIME,
   );
 
@@ -586,7 +608,9 @@ export function analyzeTemplateNeeds(source, cwd, targetDir = cwd) {
     targetPackage == null || missing.length === 0
       ? {installCommand: null, noCommandReason: null, installGuidance: null}
       : planCommand(
-          installPlan(missing, destination),
+          // Each package carries the range the CLI that ships the template
+          // declares for it, not the project's Core release.
+          installPlan(missing, destination, {coreMatched: false}),
           cwd,
           shownFrom,
           targetPackage === findPackageRoot(runDir) &&

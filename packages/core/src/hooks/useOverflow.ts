@@ -775,7 +775,6 @@ export function useOverflowInternal(
     (el: HTMLElement | null) => {
       containerElRef.current = el;
 
-      // Clean up previous observation
       unobserveContainerRef.current?.();
       unobserveContainerRef.current = null;
       observedElRef.current = null;
