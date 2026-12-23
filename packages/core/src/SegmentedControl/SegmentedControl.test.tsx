@@ -13,6 +13,7 @@
  */
 
 import {StrictMode, useState} from 'react';
+import * as stylex from '@stylexjs/stylex';
 import {describe, it, expect, vi, beforeEach, afterEach} from 'vitest';
 import {
   act,
@@ -28,6 +29,24 @@ import {__resetInteractionModalityForTest} from '../utils/interactionModality';
 import {SegmentedControl} from './SegmentedControl';
 import {SegmentedControlItem} from './SegmentedControlItem';
 import {SizeProvider} from '../SizeContext/SizeContext';
+import {colorVars, fontWeightVars} from '../theme/tokens.stylex';
+import {stubMatchMedia} from '../__tests__/stubMatchMedia';
+
+// Each property is also set by one of the segment's own styles: the base,
+// the size, the fill layout, the icon-only segment, the selected state, the
+// hover overlay, the disabled state and the touch presentation.
+const callerStyles = stylex.create({
+  segment: {
+    justifyContent: 'flex-start',
+    whiteSpace: 'normal',
+    height: '40px',
+    fontWeight: fontWeightVars['--font-weight-normal'],
+    backgroundColor: colorVars['--color-background-muted'],
+    color: colorVars['--color-text-accent'],
+    transitionProperty: 'opacity',
+    flexShrink: 1,
+  },
+});
 import {
   getAllInjectedCss,
   getForcedColorsRules,
@@ -272,10 +291,9 @@ describe('SegmentedControl', () => {
       'A very long segment label that should truncate',
     );
 
-    // The button (flex child) shrinks below its content size, down to the
-    // 24 CSS px minimum target.
+    // The button (flex child) must allow shrinking below content size
     const buttonStyle = getComputedStyle(button);
-    expect(buttonStyle.minWidth).toBe('24px');
+    expect(buttonStyle.minWidth).toBe('0');
 
     // The label span must set up text truncation
     const labelStyle = getComputedStyle(label);
@@ -306,45 +324,13 @@ describe('SegmentedControl', () => {
     expect(group.minWidth).toBe('0');
 
     const segment = screen.getByRole('radio', {name: /very long/});
-    expect(getComputedStyle(segment).minWidth).toBe('24px');
+    expect(getComputedStyle(segment).minWidth).toBe('0');
     expect(getComputedStyle(segment).flexShrink).not.toBe('0');
 
     // Icon-only segments have nothing to truncate and keep their size.
     const iconOnly = screen.getByRole('radio', {name: 'Icon'});
     expect(getComputedStyle(iconOnly).flexShrink).toBe('0');
   });
-
-  {
-    const size = 'sm';
-    for (const layout of ['hug', 'fill'] as const) {
-      it(`keeps a labelled ${size} segment at least 24 CSS px wide in the ${layout} layout (AR2)`, () => {
-        render(
-          <SegmentedControl
-            value="grid"
-            onChange={() => {}}
-            label="View mode"
-            size={size}
-            layout={layout}>
-            <SegmentedControlItem
-              value="grid"
-              label="A very long segment label that should truncate"
-            />
-            <SegmentedControlItem
-              value="icon"
-              label="Icon"
-              icon={<span>*</span>}
-              isLabelHidden
-            />
-          </SegmentedControl>,
-        );
-        const labelled = screen.getByRole('radio', {name: /very long/});
-        expect(getComputedStyle(labelled).minWidth).toBe('24px');
-        // An icon-only segment keeps its own size.
-        const iconOnly = screen.getByRole('radio', {name: 'Icon'});
-        expect(getComputedStyle(iconOnly).minWidth).toBe('0');
-      });
-    }
-  }
 
   it('keeps the content-sized hug layout from #6643 while adding the cap', () => {
     // #6643 stops a stretching column from widening hug; the cap must not
@@ -393,7 +379,7 @@ describe('SegmentedControl', () => {
       </SegmentedControl>,
     );
     const segment = screen.getByRole('radio', {name: /Grid with/});
-    expect(getComputedStyle(segment).minWidth).toBe('24px');
+    expect(getComputedStyle(segment).minWidth).toBe('0');
     // Icon + label is not icon-only: the segment itself still shrinks.
     expect(getComputedStyle(segment).flexShrink).not.toBe('0');
     const iconWrapper = screen.getByTestId('grid-icon').parentElement!;
@@ -402,8 +388,9 @@ describe('SegmentedControl', () => {
     expect(getComputedStyle(label).textOverflow).toBe('ellipsis');
   });
 
-  it('caps a control whose segments are all icon-only, and keeps their size', () => {
-    // Nothing in it can shrink: in a too-narrow container its track scrolls.
+  it('does not cap a control whose segments are all icon-only', () => {
+    // Nothing in it can shrink, so a cap would only leave the last segments
+    // hanging outside the control's track in a too-narrow container.
     render(
       <SegmentedControl value="list" onChange={() => {}} label="View mode">
         <SegmentedControlItem
@@ -422,8 +409,9 @@ describe('SegmentedControl', () => {
     );
     const group = getComputedStyle(screen.getByRole('radiogroup'));
     expect(group.width).toBe('fit-content');
-    expect(group.maxWidth).toBe('100%');
-    expect(group.minWidth).toBe('0');
+    expect(group.maxWidth).toBe('none');
+    // No min-size reset either, so a flex row cannot squeeze it.
+    expect(group.minWidth).toBe('auto');
     for (const radio of screen.getAllByRole('radio')) {
       expect(getComputedStyle(radio).flexShrink).toBe('0');
     }
@@ -872,6 +860,91 @@ describe('SegmentedControl disabled state', () => {
     const grid = screen.getByRole('radio', {name: 'Grid'});
     expect(grid).toHaveClass('caller-segment');
     expect(grid.style.marginInlineStart).toBe('3px');
+  });
+
+  it('applies a caller xstyle on a segment after all its own styles', () => {
+    const properties = [
+      'justifyContent',
+      'whiteSpace',
+      'height',
+      'fontWeight',
+      'backgroundColor',
+      'color',
+      'transitionProperty',
+      'flexShrink',
+    ] as const;
+    const renderSegments = () =>
+      render(
+        <>
+          <div data-testid="caller" {...stylex.props(callerStyles.segment)} />
+          <SegmentedControl
+            value="grid"
+            onChange={() => {}}
+            label="View mode"
+            layout="fill">
+            <SegmentedControlItem
+              value="grid"
+              label="Grid"
+              xstyle={callerStyles.segment}
+            />
+            <SegmentedControlItem
+              value="list"
+              label="List"
+              xstyle={callerStyles.segment}
+            />
+            <SegmentedControlItem
+              value="tiles"
+              label="Tiles"
+              isDisabled
+              xstyle={callerStyles.segment}
+            />
+            <SegmentedControlItem
+              value="star"
+              label="Star"
+              icon={<span>*</span>}
+              isLabelHidden
+              xstyle={callerStyles.segment}
+            />
+            <SegmentedControlItem value="cards" label="Cards" />
+          </SegmentedControl>
+        </>,
+      );
+    const expectCallerStyles = (isTouch: boolean) => {
+      const caller = getComputedStyle(screen.getByTestId('caller'));
+      // Grid is selected, List takes the hover overlay, Tiles is disabled and
+      // Star is icon-only. Every segment takes the fill layout.
+      for (const name of ['Grid', 'List', 'Tiles', 'Star']) {
+        const style = getComputedStyle(screen.getByRole('radio', {name}));
+        for (const property of properties) {
+          expect(style[property], `${name} ${property}`).toBe(caller[property]);
+        }
+      }
+      const plain = getComputedStyle(
+        screen.getByRole('radio', {name: 'Cards'}),
+      );
+      expect(plain.justifyContent).not.toBe(caller.justifyContent);
+      expect(plain.height).not.toBe(caller.height);
+      // The touch presentation turns the plain segment's transitions off,
+      // which shows that it applied.
+      if (isTouch) {
+        expect(plain.transitionProperty).toBe('none');
+      } else {
+        expect(plain.transitionProperty).not.toBe('none');
+      }
+    };
+
+    const {unmount} = renderSegments();
+    expectCallerStyles(false);
+    unmount();
+
+    // The touch presentation adds its own style to every segment.
+    stubMatchMedia({pointer: 'coarse'});
+    try {
+      renderSegments();
+      expectCallerStyles(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('runs every caller handler on the radiogroup while enabled', () => {
@@ -1830,7 +1903,7 @@ describe('SegmentedControl target, size and ref (FR1, FR6, FR8)', () => {
   it('puts the segmented-control target and data-size on the radiogroup', () => {
     render(<Control />);
     const group = screen.getByRole('radiogroup', {name: 'View mode'});
-    expect(group.className).toContain('astryx-segmented-control');
+    expect(group).toHaveClass('astryx-segmented-control');
     expect(group).toHaveAttribute('data-size', 'md');
   });
 

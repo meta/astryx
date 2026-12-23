@@ -56,7 +56,7 @@ import {
 import {Text} from '@astryxdesign/core/Text';
 import {VStack} from '@astryxdesign/core/VStack';
 
-const SUMMARY = {
+const SUMMARY: Record<string, string> = {
   overview: '4 projects, 2 due this week.',
   activity: '18 updates since Monday.',
   members: '12 members, 3 pending invites.',
@@ -125,7 +125,7 @@ function WorkspaceCard() {
     {
       name: 'size',
       type: "'sm' | 'md' | 'lg'",
-      description: 'Size variant for the control.',
+      description: 'Size variant for the control. Without it, takes the surrounding size (from a SizeProvider, ButtonGroup, Toolbar, or InputGroup), else md.',
       default: "'md'",
     },
     {
@@ -133,6 +133,12 @@ function WorkspaceCard() {
       type: "'hug' | 'fill'",
       description: 'Layout mode. hug (default) sizes segments to content, capped at the container width (segment labels truncate when it is too narrow); fill stretches them equally to fill the container.',
       default: "'hug'",
+    },
+    {
+      name: 'overflow',
+      type: "'truncate' | 'scroll'",
+      description: 'What the segments do when they are wider than the container. truncate (default) shrinks them and truncates their labels; scroll keeps every label whole and scrolls the segments sideways, with an edge fade where segments are hidden. With layout="fill", scroll fills the width while the segments fit.',
+      default: "'truncate'",
     },
     {
       name: 'isDisabled',
@@ -274,10 +280,11 @@ export const docsDense = {
     value: 'currently selected value (controlled)',
     onChange: 'callback on segment selection',
     label: 'aria-label for radio group (never rendered)',
-    size: 'size variant',
+    size: 'size variant; else surrounding size (SizeProvider/ButtonGroup/Toolbar/InputGroup), else md',
     layout: 'hug (default) sizes to content, capped at container; fill stretches equally',
     isDisabled: 'disables entire control',
     children: 'SegmentedControlItem children',
     xstyle: 'additional StyleX styles for container',
+    disabledMessage: 'why disabled (whole group, isDisabled); tooltip on hover/focus and describes each segment; use instead of Tooltip wrapper',
   },
 };

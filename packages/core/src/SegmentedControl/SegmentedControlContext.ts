@@ -16,17 +16,19 @@ import {createLayerScopedContext} from '../Layer/layerScopedContext';
 
 export type SegmentedControlSize = 'sm' | 'md' | 'lg';
 export type SegmentedControlLayout = 'hug' | 'fill';
+export type SegmentedControlOverflow = 'truncate' | 'scroll';
 
 export interface SegmentedControlContextValue {
   value: string;
   onChange: (value: string) => void;
   size: SegmentedControlSize;
   layout: SegmentedControlLayout;
+  overflow?: SegmentedControlOverflow;
   isDisabled: boolean;
   /**
    * The id of the group's disabled-reason tooltip while the group is disabled
    * with a `disabledMessage`. It also describes each segment, so the segment that has focus is
-   * described by the reason (spec:AST-085 FR5).
+   * described by the reason.
    */
   disabledReasonID?: string;
   /**
@@ -35,11 +37,6 @@ export interface SegmentedControlContextValue {
    * segments drop their CSS transitions.
    */
   isTouchPresentation?: boolean;
-  /**
-   * True while the segments, each at its minimum target, are wider than the
-   * control's box: the track scrolls and each segment takes its full width.
-   */
-  isScrolling?: boolean;
 }
 
 export const SegmentedControlContext =

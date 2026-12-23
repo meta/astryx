@@ -9,8 +9,7 @@
  * @output useSegmentedTouchTracking (a press of any pointer, landing to
  *   lift, and its ClickWait), and segmentTargetAt, measureSegments,
  *   measureLiftArea, liftTargetAt and createSegmentLiftTarget, the segment a
- *   pointer counts for, and cancelRevealsFocus and revealFocusedIn, the
- *   reveal after a press that commits nothing
+ *   pointer counts for
  * @position Internal to SegmentedControl; drives useSegmentedSelectionMotion.ts
  *
  * SYNC: When modified, update:
@@ -29,17 +28,19 @@ import {
 } from '../hooks/actionGroupTracker';
 import {lockSelection} from '../gestures/selectionLock';
 import {useIsomorphicLayoutEffect} from '../hooks/useIsomorphicLayoutEffect';
-import {useCommittedRef} from '../hooks/useCommittedRef';
-import {revealInScrollport} from '../utils/revealInScrollport';
 import {awaitBrowserClick, clickForLift} from '../utils/browserClickWait';
-import {HIT_INSET_PROPERTIES, type HitInsets} from '../utils/hitArea';
+import {isCoarsePointer} from '../utils/coarsePointer';
+import {
+  resolveHitTarget,
+  touchTargetRect,
+  type HitRect,
+} from '../utils/hitArea';
 import {armClickGuard} from '../utils/clickGuard';
 import {cancelPress} from '../utils/pressFeedback';
 import {
   SEGMENT_SELECTOR,
   type SegmentedSelectionMotion,
 } from './useSegmentedSelectionMotion';
-import {isHTMLElement} from '../utils/nodeType';
 
 /**
  * A tap's click still to come. Until it runs, a focus move the tap causes
@@ -73,8 +74,12 @@ export interface SegmentSpan {
   readonly band?: ControlBounds;
 }
 
-/** Every segment of `track`, disabled ones included, measured once. */
+/**
+ * Every segment of `track`, disabled ones included, measured once. Under a
+ * coarse pointer each also has its touch band: its box grown toward 44 px.
+ */
 export function measureSegments(track: HTMLElement): SegmentSpan[] {
+  const hasBands = isCoarsePointer(track.ownerDocument.defaultView);
   return Array.from(
     track.querySelectorAll<HTMLElement>(SEGMENT_SELECTOR),
     element => {
@@ -85,12 +90,7 @@ export function measureSegments(track: HTMLElement): SegmentSpan[] {
         right: rect.right,
         top: rect.top,
         bottom: rect.bottom,
-        band: {
-          left: rect.left - hitInset(element, 'left'),
-          top: rect.top - hitInset(element, 'top'),
-          right: rect.right + hitInset(element, 'right'),
-          bottom: rect.bottom + hitInset(element, 'bottom'),
-        },
+        band: hasBands ? touchTargetRect(rect) : undefined,
       };
     },
   );
@@ -134,10 +134,32 @@ export function segmentTargetAt(
 }
 
 /**
+ * The segment whose box is nearest `finger`, when its touch band holds the
+ * finger (`resolveHitTarget`, the rule ButtonGroup and AlertDialog also use).
+ */
+function nearestBandHolding(
+  finger: {x: number; y: number},
+  segments: ReadonlyArray<SegmentSpan>,
+): SegmentSpan | undefined {
+  const boxes: HitRect[] = [];
+  const banded: SegmentSpan[] = [];
+  for (const segment of segments) {
+    const {band, left, right, top, bottom} = segment;
+    if (band == null || top == null || bottom == null) {
+      continue;
+    }
+    boxes.push({left, top, right, bottom});
+    banded.push(segment);
+  }
+  const index = resolveHitTarget(finger.x, finger.y, boxes);
+  return index === -1 ? undefined : banded[index];
+}
+
+/**
  * The segment a lift at viewport (`x`, `y`) commits: inside any box of the
- * control's lift `area`, the segment whose own box, else whose touch band,
- * holds the `finger`, else the one `segmentTargetAt` counts (`x`, `y`) for;
- * outside them, none. The
+ * control's lift `area`, the segment whose own box holds the `finger`, else
+ * the one whose box is nearest it when its touch band holds it, else the one
+ * `segmentTargetAt` counts (`x`, `y`) for; outside them, none. The
  * tracker passes (`x`, `y`) on the control's center line, so a press never
  * lands outside and a drift off the control keeps its horizontal position.
  * `finger` is where the pointer really is (it defaults to (`x`, `y`)): the
@@ -162,70 +184,17 @@ export function liftTargetAt(
     finger.x <= box.right &&
     finger.y >= box.top &&
     finger.y <= box.bottom;
-  // A segment's own box first, then its touch band, so a band never takes a
-  // press that lands on a neighbor.
+  // A segment's own box comes first. Then, when a touch band holds the
+  // finger, the nearest box. So a band never takes a press on a neighbor.
   const under =
     segments.find(
       ({left, right, top, bottom}) =>
         top != null && bottom != null && holds({left, right, top, bottom}),
-    ) ?? segments.find(({band}) => band != null && holds(band));
+    ) ?? nearestBandHolding(finger, segments);
   if (under != null) {
     return isDisabled(under.element) ? null : under.element;
   }
   return segmentTargetAt(x, segments);
-}
-
-/**
- * Whether a cancelled press reveals the segment it focused. The browser can
- * take a finger or a pen to scroll, and a scroll reveals nothing. A press a
- * window blur ends, from any pointer, reveals it. So does a mouse press.
- */
-export function cancelRevealsFocus(
-  pointerType: string,
-  document: Document,
-): boolean {
-  return pointerType === 'mouse' || !document.hasFocus();
-}
-
-/**
- * After a press that commits nothing, the segment the press focused comes
- * into view on a scrolling track: the press itself scrolls nothing.
- */
-export function revealFocusedIn(
-  track: HTMLElement,
-  isDraggable: boolean,
-): void {
-  if (isDraggable) {
-    return;
-  }
-  const focused = track.ownerDocument.activeElement;
-  if (isHTMLElement(focused) && track.contains(focused)) {
-    const radio = focused.closest('[role="radio"]');
-    if (radio != null) {
-      revealInScrollport(track, radio);
-    }
-  }
-}
-
-/** The track's visible span and `segment`'s span, in viewport x. */
-function shownSpanOf(
-  track: HTMLElement,
-  segment: HTMLElement | null,
-): {left: number; right: number; beganLeft: number; beganRight: number} {
-  const view = track.getBoundingClientRect();
-  const box = segment?.getBoundingClientRect() ?? view;
-  return {
-    left: view.left,
-    right: view.right,
-    beganLeft: box.left,
-    beganRight: box.right,
-  };
-}
-
-/** `x` moved inside `track`'s visible box, so it lands on a shown segment. */
-function clampToShown(track: HTMLElement, x: number): number {
-  const view = track.getBoundingClientRect();
-  return Math.min(Math.max(x, view.left + 1), view.right - 1);
 }
 
 const NO_AREA: ReadonlyArray<ControlBounds> = [];
@@ -250,37 +219,26 @@ export function createSegmentLiftTarget(
   };
 }
 
-/** A measured hit inset on `element`, px (0 when none is written). */
-function hitInset(element: HTMLElement, side: keyof HitInsets): number {
-  const value = Number.parseFloat(
-    element.style.getPropertyValue(HIT_INSET_PROPERTIES[side]),
-  );
-  return Number.isFinite(value) ? value : 0;
-}
-
 /**
- * The boxes a lift may commit in: the control's own box, and each segment's
- * box grown by its own touch hit band (utils/hitArea), so a tap on a band
- * selects its segment. Each band is kept apart: a band a neighbor clamped
- * stays clamped, though another segment's band reaches further. Under a fine
- * pointer no band is written, and the segments sit inside the control's box.
+ * The boxes a lift may commit in: the control's own box, and under a coarse
+ * pointer each segment's box grown toward 44 px, as its touch band grows, so
+ * a tap on a band selects its segment. Between segments the grown boxes
+ * overlap inside the control's box, where `segmentTargetAt` splits the gap.
+ * Under a fine pointer the segments sit inside the control's box.
  */
 export function measureLiftArea(
   track: HTMLElement,
   segments: ReadonlyArray<SegmentSpan>,
 ): ReadonlyArray<ControlBounds> {
   const {left, top, right, bottom} = track.getBoundingClientRect();
+  if (!isCoarsePointer(track.ownerDocument.defaultView)) {
+    return [{left, top, right, bottom}];
+  }
   return [
     {left, top, right, bottom},
-    ...segments.map(({element}) => {
-      const box = element.getBoundingClientRect();
-      return {
-        left: box.left - hitInset(element, 'left'),
-        top: box.top - hitInset(element, 'top'),
-        right: box.right + hitInset(element, 'right'),
-        bottom: box.bottom + hitInset(element, 'bottom'),
-      };
-    }),
+    ...segments.map(({element}) =>
+      touchTargetRect(element.getBoundingClientRect()),
+    ),
   ];
 }
 
@@ -306,28 +264,15 @@ export function useSegmentedTouchTracking(
   trackRef: RefObject<HTMLElement | null>,
   motion: SegmentedSelectionMotion,
   isEnabled: boolean,
-  isDraggable: boolean = true,
 ): ClickWait {
   /** The horizontal pan began for this touch: it is a drag, not a tap. */
   const isDraggingRef = useRef(false);
-  /** A scrolling track counts a lift only on its visible part. */
-  const isDraggableRef = useCommittedRef(isDraggable);
   /** The press began on the selected segment, so the lens shows it. */
   const isLensPressRef = useRef(false);
   /** Escape cancelled this press: the rest of it changes nothing. */
   const isCancelledRef = useRef(false);
   /** The segments as the finger found them (disabled ones too). */
   const segmentsRef = useRef<SegmentSpan[]>([]);
-  /**
-   * A scrolling track's visible span and the pressed segment's span, read at
-   * the press: no drag scrolls the track, so they hold until the lift.
-   */
-  const shownSpanRef = useRef<{
-    left: number;
-    right: number;
-    beganLeft: number;
-    beganRight: number;
-  } | null>(null);
   /** The lift area as the finger found it. */
   const areaRef = useRef<ReadonlyArray<ControlBounds>>(NO_AREA);
   const trackerRef = useRef<ActionGroupTracker | null>(null);
@@ -344,11 +289,10 @@ export function useSegmentedTouchTracking(
     tracksAlong: 'x',
     // The press controller paints the touched segment, as everywhere under a
     // finger. Once a press from another segment drags, the tracker paints the
-    // segment it would commit. A held lens shows the selected face instead,
-    // except on a scrolling track, where the lens does not move.
+    // segment it would commit. A held lens shows the selected face instead.
     paintsHighlight: item =>
       isDraggingRef.current &&
-      (!isLensPressRef.current || !isDraggableRef.current) &&
+      !isLensPressRef.current &&
       item.getAttribute('aria-checked') !== 'true',
     onCancel: () => {
       isCancelledRef.current = true;
@@ -399,8 +343,7 @@ export function useSegmentedTouchTracking(
   usePressTracker(attachRef, {
     isEnabled: () => isEnabled,
     onHighlightChange: isHighlighted => {
-      // A scrolling track clips a lifted lens, so nothing lifts there.
-      if (isHighlighted && isDraggableRef.current) {
+      if (isHighlighted) {
         motion.highlighted();
       }
     },
@@ -420,9 +363,6 @@ export function useSegmentedTouchTracking(
           isLensPressRef.current =
             tracker.beganOn?.getAttribute('aria-checked') === 'true';
           motion.begin(track, tracker.beganOn, touch.pointerType === 'touch');
-          shownSpanRef.current = isDraggableRef.current
-            ? null
-            : shownSpanOf(track, tracker.beganOn);
           break;
         }
         case 'touchUpInside':
@@ -431,7 +371,6 @@ export function useSegmentedTouchTracking(
             // The browser's own click for this lift still comes when it ends
             // on the segment the press began on. The guard takes it.
             armClickGuard(track.ownerDocument);
-            revealFocusedIn(track, isDraggableRef.current);
             break;
           }
           if (hasNoLayout(segmentsRef.current)) {
@@ -441,34 +380,14 @@ export function useSegmentedTouchTracking(
             motion.cancel();
             break;
           }
-          // The lift decides, wherever the press began. A scrolling track
-          // counts it only on its visible part, so a hidden segment is never
-          // chosen; the chosen one comes into view.
-          const isScrolling = !isDraggableRef.current;
-          tracker.move(
-            isScrolling ? clampToShown(track, touch.x) : touch.x,
-            touch.y,
-          );
+          // The lift decides, wherever the press began.
+          tracker.move(touch.x, touch.y);
           const lifted = tracker.highlighted;
-          if (isScrolling && lifted != null) {
-            revealInScrollport(track, lifted);
-          }
           const isTap =
             event === 'touchUpInside' &&
             !isDraggingRef.current &&
             lifted != null &&
             lifted === tracker.beganOn;
-          // A drag that commits another segment of a scrolling track takes
-          // focus with it, so focus never stays on a segment out of view.
-          // The press still holds here, so this focus selects nothing.
-          if (
-            isScrolling &&
-            !isTap &&
-            lifted != null &&
-            lifted.getAttribute('aria-disabled') !== 'true'
-          ) {
-            lifted.focus({preventScroll: true});
-          }
           const value = motion.release(lifted);
           if (value != null && isTap && lifted != null) {
             // A tap: the browser's own click commits it.
@@ -493,11 +412,6 @@ export function useSegmentedTouchTracking(
             tracker.end();
           } else {
             tracker.cancel();
-            // A lift on a disabled segment commits nothing: the segment the
-            // press focused comes into view, as after Escape.
-            if (isScrolling) {
-              revealFocusedIn(track, isDraggableRef.current);
-            }
           }
           break;
         }
@@ -505,28 +419,13 @@ export function useSegmentedTouchTracking(
           clickWait.end();
           tracker.cancel();
           motion.cancel();
-          if (cancelRevealsFocus(touch.pointerType, track.ownerDocument)) {
-            revealFocusedIn(track, isDraggableRef.current);
-          }
           break;
         case 'touchDragInside':
         case 'touchDragOutside':
         case 'touchDragEnter':
-        case 'touchDragExit': {
-          // The horizontal pan carries the lens. A scrolling track pans
-          // nothing, so the drag moves the highlight, the pointer counted on
-          // the track's visible part.
-          const span = shownSpanRef.current;
-          if (span == null || isCancelledRef.current) {
-            break;
-          }
-          const x = Math.min(Math.max(touch.x, span.left + 1), span.right - 1);
-          if (x < span.beganLeft || x > span.beganRight) {
-            isDraggingRef.current = true;
-          }
-          tracker.move(x, touch.y);
+        case 'touchDragExit':
+          // The horizontal pan carries the lens.
           break;
-        }
       }
     },
   });
@@ -557,8 +456,7 @@ export function useSegmentedTouchTracking(
         tracker.move(x, y);
       }
     },
-    // While the track scrolls, a swipe scrolls it, so nothing drags.
-    {isEnabled: isEnabled && isDraggable},
+    {isEnabled},
   );
   return clickWait;
 }

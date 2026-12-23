@@ -223,7 +223,8 @@ export const docs = {
     {
       name: 'density',
       type: "'compact' | 'balanced' | 'spacious'",
-      description: 'Row density controlling cell padding. The font size is the same at every density.',
+      description:
+        'Row density controlling cell padding. The font size is the same at every density.',
       default: "'balanced'",
     },
     {
@@ -273,6 +274,12 @@ export const docs = {
         "Named plugins: the objects that the useTable* hooks return, or your own TablePlugin<T> (import the type from @astryxdesign/core/Table), an object of optional transform functions. When the table renders, Table calls transformColumns, transformTable, transformHeaderCell for each header cell, transformHeaderRow, transformScrollWrapper, and then transformTableContext in reverse plugin order, so the first plugin wraps outermost. With column virtualization, transformHeaderCell and transformHeaderRow run after transformScrollWrapper and transformTableContext, because the header renders inside the column window. Then, as each body row renders, Table calls transformBodyRow for that row and then transformBodyCell for each of its cells. Their arguments and results: transformColumns(columns) adds, removes, or reorders columns; transformTable(props) changes the <table> props; transformHeaderCell(props, column, columnIndex, columns) changes a <th>, with slots before, content, after, overlay, and below; transformHeaderRow(props) changes the header <tr>; transformBodyCell(props, column, item, columnIndex, columns, context) changes a <td>; transformBodyRow(props, item, index, context) changes a body <tr>, and can add afterRow content below the row; transformScrollWrapper(props, context) changes the scroll region and can add beforeTable or afterTable content; transformTableContext(children) wraps the table in providers. The element transforms (table, header row, header cell, body row, body cell, scroll wrapper) receive {htmlProps, xstyle, ...} and must return the same shape, with the earlier values kept. Header and body cell transforms can also append contextMenuActions for a right-click menu. A plugin that has transformBodyRow or transformBodyCell and keeps one row per data item must set rowModel: 'flat'; without it, row virtualization uses full rendering and Table ignores plugin loading state (renderState). Keep each plugin object stable (create it in useMemo): a new object on each render renders all rows again. Plugins with the first-party names columnSettings, sort, tree, selection, and pagination run in that order; other names run after them, in record order.",
     },
     {
+      name: 'accessibility',
+      type: 'TableAccessibilityModule | null',
+      description:
+        "The table's accessibility mode: a module, a plain {mode, plugin} object whose mode is grid or treeGrid. null keeps the native table and ignores a plugin's default module; without the prop, a plugin's default module applies, else the native table. A grid module applies only to a data table with a flat row model, no row windowing, no role of your own and an idKey that gives every row a unique key; otherwise the table stays native. Changing the module's mode or runtime remounts the table.",
+    },
+    {
       name: 'rowIndexStart',
       type: 'number',
       description:
@@ -296,7 +303,7 @@ export const docs = {
       name: 'scrollWrapper',
       type: 'ComponentType<{children: ReactNode, htmlProps?: HTMLAttributes<HTMLDivElement> & {ref?: Ref<HTMLDivElement>}, xstyle?: StyleXStyles[], beforeTable?: ReactNode, afterTable?: ReactNode}>',
       description:
-        "Replaces the horizontal scroll container that Table renders around the <table>, inside the plugin layer, so plugin chrome (pagination, toolbars) stays outside the scrolled area. It must spread htmlProps (with its ref) and apply xstyle on its scroll element, so plugins can attach refs and scroll listeners. It also receives the plugins' beforeTable and afterTable chrome.",
+        "Replaces the horizontal scroll container that Table renders around the <table>, inside the plugin layer, so plugin chrome (pagination, toolbars) stays outside the scrolled area. It must spread htmlProps (with its ref) and apply xstyle on its scroll element, so plugins can attach refs and scroll listeners. It also receives the plugins' beforeTable and afterTable chrome. A wrapper of your own turns off windowing of rows and columns (virtualization) and loading more rows (useTableInfiniteScroll), which need Table's own scroll container.",
     },
     {
       name: 'children',
@@ -414,12 +421,14 @@ export const docs = {
   examples: [
     {
       label: 'Open a row from a link in its main cell',
-      code: `const columns = [
+      code: `type User = {id: string; name: string; role: string};
+
+const columns = [
   {
     key: 'name',
     header: 'Name',
     // A real link: keyboard, screen reader, and open-in-new-tab all work.
-    renderCell: user => <Link href={\`/users/\${user.id}\`}>{user.name}</Link>,
+    renderCell: (user: User) => <Link href={\`/users/\${user.id}\`}>{user.name}</Link>,
   },
   {key: 'role', header: 'Role'},
 ];
@@ -428,13 +437,15 @@ export const docs = {
     },
     {
       label: 'Open a row in a side panel',
-      code: `const [openId, setOpenId] = useState(null);
+      code: `type User = {id: string; name: string; role: string};
+
+const [openId, setOpenId] = useState<string | null>(null);
 
 const columns = [
   {
     key: 'name',
     header: 'Name',
-    renderCell: user => (
+    renderCell: (user: User) => (
       <Button label={user.name} variant="ghost" onClick={() => setOpenId(user.id)} />
     ),
   },

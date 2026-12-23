@@ -32,13 +32,25 @@ verified_by:
     scripts/check-knowledge.mjs,
   ]
 modules: []
-families: [family:input-fields, family:overlay-dismissal]
+families:
+  [
+    family:input-fields,
+    family:input-fields/FR7,
+    family:input-fields/FR10,
+    family:overlay-dismissal,
+  ]
 design_specs: []
 architecture:
   [
+    architecture:component-style-authoring/INV7,
     architecture:interaction-modality,
     architecture:layer-runtime,
     architecture:public-component-api,
+    architecture:public-component-api/INV3,
+    architecture:react-component-runtime/INV2,
+    architecture:react-component-runtime/INV3,
+    architecture:react-component-runtime/INV6,
+    architecture:react-component-runtime/INV10,
   ]
 contributing: [contributing:api-conventions]
 system_specs:
@@ -52,12 +64,18 @@ system_specs:
     spec:AST-017/FR23,
     spec:AST-017/FR60,
     spec:AST-020/FR1,
+    spec:AST-020/FR9,
+    spec:AST-056/FR1,
     spec:AST-056/FR3,
     spec:AST-058/FR9,
     spec:AST-085/FR1,
     spec:AST-085/FR4,
     spec:AST-085/FR5,
+    spec:AST-086/FR2,
+    spec:AST-086/FR8,
+    spec:AST-086/FR11,
     spec:AST-086/FR14,
+    spec:AST-092/FR1,
     spec:AST-094/FR13,
   ]
 ---
@@ -160,6 +178,11 @@ Consumer migration instructions belong in consumer docs and release notes.
   confirmed Clear all, the draft with Save and the guard that asks before a
   changed draft is discarded (FR26, FR27, DEC-4), and which Tokenizer props
   the sheet honors.
+- Marking its frame, its sheet field and its unfocused-layer field for the touch press check. Tokenizer writes the private
+  attribute `data-astryx-field-frame` only through its owner module,
+  `packages/core/src/privateAttributes/fieldFrame.stylex.ts`
+  (`architecture:public-component-api` INV23). The press check reads the mark
+  and measures the frame as the entry's visible box (`spec:AST-094` FR42).
 
 **Does not own / non-goals**
 
@@ -201,7 +224,7 @@ usage remain in `Tokenizer.doc.mjs`. The existing
 `hasEntriesOnFocus` mode includes the component-owned post-selection behavior
 in FR13–FR15.
 
-In the sheet presentation the field's control box holds the trigger button, the tokens, and `endContent`, and carries the `tokenizer` theming target, its `data-*` state attributes, and the focus ring (`:focus-within`), as the inline field's box does. The trigger is the control: `ref`, `id`, the caller's `data-*` and `aria-*`, and the other base props reach it (`family:input-fields/FR10`,
+In the sheet presentation the field's control box holds the trigger button, the tokens, and `endContent`, and carries the `tokenizer` theming target, its `data-*` state attributes, and the focus ring (`:focus-within`), as the inline field's box does. With a status, the box's status focus paint follows only the trigger, the field's editor (`family:input-fields/FR8a`). The trigger is the control: `ref`, `id`, the caller's `data-*` and `aria-*`, and the other base props reach it (`family:input-fields/FR10`,
 `architecture:public-component-api/INV8`), `handleRef.focus()` and `blur()`
 act on it, and `onKeyDown` reports its events. `onFocus` and `onBlur` report focus entering and leaving the field's box, which also holds `endContent` and a custom token's controls, as the inline field reports its wrapper. The
 exported `TokenizerProps` remains an interface and keeps `ref?:
@@ -597,8 +620,7 @@ screens, and `presentation="popover"` keeps the previous behavior everywhere.
 That release tier is the engineering owner's product decision, made with the
 agreement of `cixzhang`, an owner of `spec:AST-017`. Rejected:
 keeping `popover` as the default, because a phone then gets the inline
-combobox under the software keyboard unless the caller opts in
-(`component:Selector` DEC-1 rejects the same default for the same reason).
+combobox under the software keyboard unless the caller opts in.
 Rejected: the date and time fields' `PickerPresentation` value set with
 `adaptive-bottom-sheet` (its native-picker axis has no counterpart here). The
 sheet's parts expose no Tokenizer theming targets; they are themed through the

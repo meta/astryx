@@ -81,165 +81,6 @@ export const TruncatedLabels: Story = {
   },
 };
 
-function RangeControl(props: {
-  size: 'sm' | 'md' | 'lg';
-  layout?: 'hug' | 'fill';
-  isDisabled?: boolean;
-  isWeekDisabled?: boolean;
-  hasAppPick?: boolean;
-}) {
-  const [value, setValue] = useState('day');
-  const control = (
-    <SegmentedControl
-      value={value}
-      onChange={setValue}
-      label={`Range, ${props.size}`}
-      size={props.size}
-      layout={props.layout}
-      isDisabled={props.isDisabled}>
-      <SegmentedControlItem value="day" label="Daily summary" />
-      <SegmentedControlItem
-        value="week"
-        label="Weekly summary"
-        isDisabled={props.isWeekDisabled}
-      />
-      <SegmentedControlItem value="month" label="Monthly summary" />
-    </SegmentedControl>
-  );
-  if (!props.hasAppPick) {
-    return control;
-  }
-  return (
-    <>
-      {control}
-      <button type="button" onClick={() => setValue('month')}>
-        Show monthly
-      </button>
-    </>
-  );
-}
-
-export const MinimumTarget: Story = {
-  name: 'Minimum target in a narrow container (scrolls)',
-  render: () => (
-    <div style={{display: 'flex', flexDirection: 'column', gap: 24}}>
-      {(['sm', 'md', 'lg'] as const).map(size =>
-        [160, 64].map(width => (
-          <div key={`${size}-${width}`}>
-            <p
-              style={{
-                fontSize: 12,
-                color: 'var(--color-text-secondary)',
-                marginBottom: 8,
-              }}>
-              {size}, {width}px container
-            </p>
-            <div
-              data-testid={`min-target-${size}-${width}`}
-              style={{width, outline: '1px dashed var(--color-border)'}}>
-              <RangeControl size={size} />
-            </div>
-          </div>
-        )),
-      )}
-      <div>
-        <p
-          style={{
-            fontSize: 12,
-            color: 'var(--color-text-secondary)',
-            marginBottom: 8,
-          }}>
-          md fill, 64px container
-        </p>
-        <div
-          data-testid="min-target-fill-64"
-          style={{width: 64, outline: '1px dashed var(--color-border)'}}>
-          <RangeControl size="md" layout="fill" />
-        </div>
-      </div>
-      <div>
-        <p
-          style={{
-            fontSize: 12,
-            color: 'var(--color-text-secondary)',
-            marginBottom: 8,
-          }}>
-          md, Weekly disabled, 64px container
-        </p>
-        <div
-          data-testid="min-target-week-disabled-64"
-          style={{width: 64, outline: '1px dashed var(--color-border)'}}>
-          <RangeControl size="md" isWeekDisabled />
-        </div>
-      </div>
-      <div>
-        <p
-          style={{
-            fontSize: 12,
-            color: 'var(--color-text-secondary)',
-            marginBottom: 8,
-          }}>
-          md, disabled, 64px container
-        </p>
-        <div
-          data-testid="min-target-disabled-64"
-          style={{width: 64, outline: '1px dashed var(--color-border)'}}>
-          <RangeControl size="md" isDisabled />
-        </div>
-      </div>
-      <div>
-        <p
-          style={{
-            fontSize: 12,
-            color: 'var(--color-text-secondary)',
-            marginBottom: 8,
-          }}>
-          icon-only, 48px container
-        </p>
-        <div
-          data-testid="min-target-icons-48"
-          style={{width: 48, outline: '1px dashed var(--color-border)'}}>
-          <SegmentedControl value="grid" onChange={() => {}} label="View">
-            <SegmentedControlItem
-              value="grid"
-              label="Grid"
-              icon={<span>▦</span>}
-              isLabelHidden
-            />
-            <SegmentedControlItem
-              value="list"
-              label="List"
-              icon={<span>≡</span>}
-              isLabelHidden
-            />
-            <SegmentedControlItem
-              value="cards"
-              label="Cards"
-              icon={<span>▤</span>}
-              isLabelHidden
-            />
-          </SegmentedControl>
-        </div>
-      </div>
-      <div>
-        <p
-          style={{
-            fontSize: 12,
-            color: 'var(--color-text-secondary)',
-            marginBottom: 8,
-          }}>
-          md, set by the app, 64px container
-        </p>
-        <div
-          data-testid="min-target-app-64"
-          style={{width: 64, outline: '1px dashed var(--color-border)'}}>
-          <RangeControl size="md" hasAppPick />
-        </div>
-      </div>
-    </div>
-  ),
-};
-
 export const InVerticalStack: Story = {
   name: 'Inside a vertical stack',
   render: () => {
@@ -472,7 +313,7 @@ export const BelowAButton: Story = {
     docs: {
       description: {
         story:
-          'A large segmented control 8 px below a button. Under a coarse pointer each segment’s invisible hit area grows toward 44 px tall, but stops halfway to the button, so a tap on the button stays the button’s and nothing changes size.',
+          'A large segmented control 8 px below a button. Under a coarse pointer each segment’s invisible hit area grows toward 44 px tall. A tap on the button’s own box stays the button’s, a tap in the gap goes to the nearer control, and nothing changes size.',
       },
     },
   },
@@ -622,4 +463,58 @@ export const SelectionMotion: Story = {
       </VStack>
     );
   },
+};
+
+const SECTIONS = ['Overview', 'Activity', 'Members', 'Settings', 'Billing'];
+
+function ScrollRow({
+  testID,
+  size,
+  layout,
+  initial,
+}: {
+  testID: string;
+  size: 'sm' | 'md' | 'lg';
+  layout?: 'hug' | 'fill';
+  initial: string;
+}) {
+  const [value, setValue] = useState(initial);
+  return (
+    <div data-testid={testID}>
+      <SegmentedControl
+        value={value}
+        onChange={setValue}
+        label="Section"
+        size={size}
+        layout={layout}
+        overflow="scroll">
+        {SECTIONS.map(section => (
+          <SegmentedControlItem key={section} value={section} label={section} />
+        ))}
+      </SegmentedControl>
+    </div>
+  );
+}
+
+/**
+ * With `overflow="scroll"`, labels stay whole and the track scrolls sideways
+ * when the segments are wider than the box. The scrolling edge fades.
+ */
+export const OverflowScroll: Story = {
+  name: 'Overflow: scroll',
+  render: () => (
+    <div style={{width: 300}}>
+      <VStack gap={4}>
+        <ScrollRow testID="scroll-first" size="lg" initial="Overview" />
+        <ScrollRow testID="scroll-last" size="lg" initial="Billing" />
+        <ScrollRow testID="scroll-middle" size="md" initial="Members" />
+        <ScrollRow
+          testID="scroll-fill"
+          size="md"
+          layout="fill"
+          initial="Billing"
+        />
+      </VStack>
+    </div>
+  ),
 };

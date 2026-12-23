@@ -10,6 +10,12 @@ export default {
   relatedHooks: ['useTablePagination'],
   params: [
     {
+      name: 'config',
+      type: 'UseTableServerPaginationConfig<T>',
+      description: 'How pages load: the `config.*` fields below.',
+      required: true,
+    },
+    {
       name: 'config.loadPage',
       type: '(request: {page: number; pageSize: number; signal: AbortSignal}) => Promise<{rows: T[]; totalItems: number}>',
       description:

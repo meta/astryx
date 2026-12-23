@@ -22,6 +22,7 @@ import {joinAriaIDs} from '../utils/inputAria';
 import {segmentDisabledProps} from '../privateAttributes/segmentDisabled.stylex';
 import {segmentTitleProps} from '../privateAttributes/segmentTitle.stylex';
 import * as stylex from '@stylexjs/stylex';
+import {InteractiveHostContext} from '../internal/interactiveHost';
 import {
   colorVars,
   spacingVars,
@@ -31,7 +32,6 @@ import {
   fontWeightVars,
   shadowVars,
   typeScaleVars,
-  focusVars,
 } from '../theme/tokens.stylex';
 import {useSegmentedControlContext} from './SegmentedControlContext';
 import type {SegmentedControlSize} from './SegmentedControlContext';
@@ -94,7 +94,7 @@ const styles = stylex.create({
     fontFamily: 'inherit',
     fontSize: typeScaleVars['--text-label-size'],
     lineHeight: typeScaleVars['--text-label-leading'],
-    fontWeight: fontWeightVars['--font-weight-medium'],
+    fontWeight: fontWeightVars['--font-weight-normal'],
     color: colorVars['--color-text-secondary'],
     cursor: {
       default: 'pointer',
@@ -141,30 +141,19 @@ const styles = stylex.create({
     minWidth: 0,
     justifyContent: 'center',
   },
-  // A labelled segment shrinks to truncate its label, but not below the
-  // 24 CSS px minimum target (WCAG 2.5.8). Where the segments cannot fit at
-  // that width, the track scrolls them.
-  minimumTarget: {
-    minWidth: 24,
-  },
-  // In a scrolling track, a labelled segment takes its full width.
-  scrollTarget: {
-    flexGrow: 0,
-    flexShrink: 0,
-    flexBasis: 'auto',
-  },
-  // In a scrolling track, every segment's focus ring sits inside it, where
-  // the track does not clip it.
-  scrollRing: {
-    outlineOffset: {
-      default: null,
-      ':focus-visible': `calc(-1 * ${focusVars['--focus-outline-width']})`,
-    },
-  },
   // An icon-only segment has no label to truncate, so it keeps its size.
   iconOnly: {
     flexShrink: 0,
   },
+  // A scrolling track keeps every label whole.
+  scroll: {
+    flexShrink: 0,
+  },
+  // Filling while the segments fit, each at least as wide as its label.
+  fillScroll: {
+    minWidth: 'max-content',
+  },
+
   icon: {
     display: 'inline-flex',
     alignItems: 'center',
@@ -246,10 +235,10 @@ export function SegmentedControlItem({
   const isFill = ctx.layout === 'fill';
 
   // Consumer-first: a consumer onClick can call preventDefault() to opt out of
-  // selection; otherwise selection proceeds when enabled and not selected.
-  // A disabled segment invokes no caller callback (spec:AST-085 FR2), so the
-  // consumer onClick is left out while it is disabled, including the selected
-  // segment of a group disabled with a reason, which stays focusable.
+  // selection; otherwise selection proceeds when enabled and not selected. A
+  // disabled segment invokes no caller callback, so the consumer onClick is
+  // left out while it is disabled, including the selected segment of a group
+  // disabled with a reason, which stays focusable.
   const handleClick = composeEventHandlers(
     isItemDisabled ? undefined : onClickProp,
     () => {
@@ -283,9 +272,9 @@ export function SegmentedControlItem({
       // The group's fallback Tab stop skips segments disabled on their own.
       {...segmentDisabledProps(isDisabled)}
       {...(!isSelected && !isItemDisabled ? pressable : undefined)}
-      // The selected segment holds the Tab stop, disabled or not (spec:AST-085
-      // FR1); activation stays blocked by the isItemDisabled guard. With no
-      // selected segment, the group places the stop (SegmentedControl FR2).
+      // The selected segment holds the Tab stop, disabled or not; activation
+      // stays blocked by the isItemDisabled guard. With no selected segment,
+      // the group places the stop.
       tabIndex={isSelected ? 0 : -1}
       onClick={handleClick}
       {...mergeProps(
@@ -298,9 +287,9 @@ export function SegmentedControlItem({
           styles.base,
           sizeStyles[size],
           isFill && styles.fill,
-          isLabelHidden ? styles.iconOnly : styles.minimumTarget,
-          ctx.isScrolling === true && !isLabelHidden && styles.scrollTarget,
-          ctx.isScrolling === true && styles.scrollRing,
+          isLabelHidden && styles.iconOnly,
+          ctx.overflow === 'scroll' &&
+            (isFill ? styles.fillScroll : styles.scroll),
           isSelected && styles.selected,
           // The shared hover and pressed overlay, on the segments a press can
           // change: the selected segment keeps its raised surface as it is.
@@ -309,21 +298,24 @@ export function SegmentedControlItem({
             interactionOverlayStyles.backgroundColor,
           isItemDisabled && styles.disabled,
           hasHitArea && touchHitAreaStyles.layer,
+          hasHitArea && touchHitAreaStyles.member,
           ctx.isTouchPresentation === true && styles.touchPresentation,
           xstyle,
         ),
         className,
         style,
       )}>
-      {iconElement}
-      {!isLabelHidden && (
-        <span
-          {...segmentTitleProps}
-          {...cutTextDirection(label)}
-          {...stylex.props(styles.labelText, truncatedTextStyles.pageAlign)}>
-          {label}
-        </span>
-      )}
+      <InteractiveHostContext value={true}>
+        {iconElement}
+        {!isLabelHidden && (
+          <span
+            {...segmentTitleProps}
+            {...cutTextDirection(label)}
+            {...stylex.props(styles.labelText, truncatedTextStyles.pageAlign)}>
+            {label}
+          </span>
+        )}
+      </InteractiveHostContext>
     </button>
   );
 }
