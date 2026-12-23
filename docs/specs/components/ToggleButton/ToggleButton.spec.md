@@ -17,13 +17,15 @@ verified_by:
     packages/core/src/ToggleButton/__tests__/ToggleButton.a11y.chromium.spec.ts,
   ]
 modules: []
-families: [family:buttons]
+families:
+  [family:buttons, family:buttons/FR11, family:buttons/FR3, family:buttons/FR5]
 design_specs: [design:reduced-motion]
 architecture:
   [
     architecture:component-style-authoring,
     architecture:component-theming-surface,
     architecture:public-component-api,
+    architecture:public-component-api/INV5,
   ]
 contributing: []
 system_specs: [spec:AST-085]

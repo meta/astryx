@@ -7,27 +7,31 @@
  * @output Proof that a swatch tag draws a decorative swatch of the tag's
  *   mode, then its value as text, whatever mode the reader views the page in;
  *   that the value text, which carries the color, meets 4.5:1; and that the
- *   swatch is the /docs/color token table's rounded square, and the value
- *   text the table's value text, in its font, size, color, and gap
+ *   swatch is the /docs/color token table's rounded square on the table's
+ *   backdrop for its mode, and the value text the table's value text, in its
+ *   font, size, color, and gap
  * @position Docsite browser tests; the Vitest suite runs without StyleX and
  *   checks the tag's parse and the generated colors
  */
 
 import {expect, test, type Locator, type Page} from '@playwright/test';
 
-/** The neutral theme's values for each tag, written by hand. */
+/**
+ * Each tag's values, written by hand: the neutral theme's fill and outline,
+ * and the backdrop the color token tables draw their swatches on.
+ */
 const EXPECTED = {
   light: {
     value: '#000000',
     fill: 'rgb(0, 0, 0)',
-    backdrop: 'rgb(241, 241, 241)',
+    backdrop: 'rgb(255, 255, 255)',
     outline: 'rgb(212, 212, 212)',
     outlineWidth: '1px',
   },
   dark: {
     value: '#FFFFFF',
     fill: 'rgb(255, 255, 255)',
-    backdrop: 'rgb(27, 27, 27)',
+    backdrop: 'rgb(28, 28, 30)',
     outline: 'rgb(38, 38, 38)',
     outlineWidth: '1px',
   },
@@ -143,6 +147,36 @@ test('a swatch tag is the color token table’s rounded square', async ({
   expect(parseFloat(tag.radius)).toBeGreaterThan(0);
   expect(parseFloat(tag.radius)).toBeLessThan(tag.width / 2);
 });
+
+for (const mode of ['light', 'dark'] as const) {
+  test(`a ${mode} swatch tag sits on the color token table's ${mode} backdrop`, async ({
+    page,
+  }) => {
+    await page.goto('/docs/color', {waitUntil: 'domcontentloaded'});
+    // The token table's mode swatches set their color scheme inline.
+    const tableSwatches = page.locator(
+      '#astryx-app-shell-main span[style*="color-scheme"]',
+    );
+    await expect(tableSwatches.first()).toBeVisible();
+    const backdrops = await tableSwatches.evaluateAll(
+      (elements, wanted) =>
+        elements
+          .filter(element => getComputedStyle(element).colorScheme === wanted)
+          .map(element => getComputedStyle(element).backgroundColor),
+      mode,
+    );
+    expect(backdrops.length, `${mode} table swatches`).toBeGreaterThan(0);
+    // Every table swatch of this mode draws one backdrop.
+    expect(new Set(backdrops).size).toBe(1);
+    const table = backdrops[0];
+    await page.goto('/docs/authoring', {waitUntil: 'domcontentloaded'});
+    const tag = await swatchFor(page, EXPECTED[mode].value);
+    // A translucent fill shows over this backdrop, so the tag and the table
+    // show a translucent token the same way only when the two match.
+    expect(tag.colors.backdrop).toBe(table);
+    expect(table).toBe(EXPECTED[mode].backdrop);
+  });
+}
 
 /**
  * A value text's style, and the gap between it and the swatch before it.

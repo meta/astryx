@@ -73,8 +73,9 @@ interface Sides {
   right: boolean;
 }
 
-// Which physical edges the strip's mask fades out. Each fade is a linear
-// gradient across the strip; its transparent end is the faded edge.
+// Which physical edges the strip's mask fades out. The fade is the mask's
+// first layer, a linear gradient across the strip; its transparent end is the
+// faded edge. The layers after it keep a classic scrollbar opaque.
 async function fadedSides(strip: Locator): Promise<Sides> {
   return strip.evaluate((element): Sides => {
     const style = getComputedStyle(element);
@@ -84,23 +85,28 @@ async function fadedSides(strip: Locator): Promise<Sides> {
     if (mask === '' || mask === 'none') {
       return {left: false, right: false};
     }
-    const body = /^linear-gradient\((.*)\)$/.exec(mask.trim())?.[1];
+    // Splits at the commas outside any parentheses.
+    const split = (text: string) => {
+      const parts: string[] = [];
+      let depth = 0;
+      let current = '';
+      for (const char of text) {
+        depth += char === '(' ? 1 : char === ')' ? -1 : 0;
+        if (char === ',' && depth === 0) {
+          parts.push(current.trim());
+          current = '';
+        } else {
+          current += char;
+        }
+      }
+      parts.push(current.trim());
+      return parts;
+    };
+    const body = /^linear-gradient\((.*)\)$/.exec(split(mask)[0])?.[1];
     if (body == null) {
       throw new Error(`Unexpected strip mask: ${mask}`);
     }
-    const parts: string[] = [];
-    let depth = 0;
-    let current = '';
-    for (const char of body) {
-      depth += char === '(' ? 1 : char === ')' ? -1 : 0;
-      if (char === ',' && depth === 0) {
-        parts.push(current.trim());
-        current = '';
-      } else {
-        current += char;
-      }
-    }
-    parts.push(current.trim());
+    const parts = split(body);
     const [direction, ...stops] = parts;
     const leftward = ['to left', '270deg', '-90deg'].includes(direction);
     if (!leftward && !['to right', '90deg'].includes(direction)) {

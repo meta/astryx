@@ -4,8 +4,9 @@
  * @file Routing contract for the native Swift packages.
  *
  * `test` requires test-native-swift. A runner must be picked before its job
- * starts, so native-swift-runner, a seconds-long job on a free slim runner,
- * runs the same scope step as every test job; test-native-swift takes macOS
+ * starts, so native-swift-runner, a seconds-long job on ubuntu-latest
+ * (4-core-ubuntu on a release merge-back), runs the same scope step as every
+ * test job; test-native-swift takes macOS
  * only when native Swift changed, and otherwise passes on Linux without work.
  * It is the one job that exists only to decide scope, because only it picks a
  * runner.
@@ -58,7 +59,9 @@ describe('native Swift routing', () => {
   });
 
   it('decides on Linux and asks for macOS only when Swift changed', () => {
-    expect(runner['runs-on']).toBe('ubuntu-slim');
+    expect(runner['runs-on']).toBe(
+      "${{ (github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'chore/merge-v') && endsWith(github.head_ref, '-to-main')) && '4-core-ubuntu' || 'ubuntu-latest' }}",
+    );
     expect(runner.outputs.applies).toBe('${{ steps.scope.outputs.applies }}');
     expect(runner.steps.find(s => s.id === 'scope').uses).toBe(
       './.test-scope/.github/actions/test-scope',
@@ -69,12 +72,12 @@ describe('native Swift routing', () => {
       'native-swift-runner',
     ]);
     expect(swift['runs-on']).toBe(
-      `\${{ ${applies} && 'macos-15' || 'ubuntu-slim' }}`,
+      `\${{ ${applies} && 'macos-15' || 'ubuntu-latest' }}`,
     );
     // Behind the pull-request gate (spec:AST-030 FR17).
     expect(swift.if).toMatch(/^\$\{\{ \(github\.event_name != 'pull_request'/);
     expect(ungated(swift.if)).toBe(
-      "github.event_name != 'workflow_dispatch' && always() && !cancelled()",
+      "!cancelled() && (github.event_name != 'workflow_dispatch' && always() && !cancelled())",
     );
   });
 

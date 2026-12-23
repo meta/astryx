@@ -53,7 +53,7 @@ const ATTACHED_OVERLAP = `var(--_field-status-overlap, ${spacingVars['--spacing-
 const styles = stylex.create({
   base: {
     // Forced colors replace status fills with Canvas; this boundary keeps the
-    // fill's shape visible (architecture:theme-tokens INV11).
+    // fill's shape visible.
     outlineWidth: {default: null, '@media (forced-colors: active)': '1px'},
     outlineStyle: {default: null, '@media (forced-colors: active)': 'solid'},
     outlineColor: {
@@ -178,8 +178,7 @@ export function FieldStatus(props: FieldStatusProps): React.JSX.Element;
  * variant keeps its status affordance on the bordered input, so it renders no
  * icon here to avoid a duplicate. FieldStatus has no `tooltip` presentation:
  * a field control given `statusVariant="tooltip"` surfaces the status through
- * a tooltip on its on-field icon and renders no FieldStatus for it
- * (`component:FieldStatus` FR7).
+ * a tooltip on its on-field icon and renders no FieldStatus for it.
  *
  * Screen-reader announcements go through the persistent `useAnnounce` live
  * regions (assertive for errors, polite otherwise) rather than `role`/

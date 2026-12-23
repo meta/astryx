@@ -32,7 +32,7 @@
  * Every output a build writes, explicit or beside the theme file, stays inside
  * `cwd` (`ERR_PATH_TRAVERSAL` otherwise). Check mode writes nothing, so it
  * compares outputs outside `cwd` read-only; only a relative `out` path that
- * escapes `cwd` is refused there too.
+ * escapes `cwd`, or whose location cannot be checked, is refused there too.
  *
  * The installed `@astryxdesign/core` is an independently versioned optional
  * peer, so it can be older than the CLI. A theme that uses only baseline
@@ -1054,8 +1054,10 @@ function confineOutput(dest, root, remedy, shown = dest) {
     });
   } catch (err) {
     if (!(err instanceof PathSafetyError)) throw err;
+    // A path the guard could not read (a symlink loop, a folder it cannot
+    // enter, a name too long) is not outside; its own message says why.
     throw new AstryxError(
-      err.code === ERROR_CODES.ERR_PATH_TRAVERSAL
+      err.code === ERROR_CODES.ERR_PATH_TRAVERSAL && !err.unresolvableSymlink
         ? `Output path "${shown}" is outside the working directory (${root}). ${remedy}`
         : err.message,
       undefined,
@@ -1069,18 +1071,16 @@ function confineOutputs(writes, root, remedy) {
   for (const write of writes) confineOutput(write.dest, root, remedy);
 }
 
-/** @param {string} dest absolute output path @param {string} root @returns {boolean} whether a build at `root` refuses to write `dest` */
+/** @param {string} dest absolute output path @param {string} root @returns {boolean} whether a build at `root` refuses to write `dest` as outside root */
 export function refusedOutput(dest, root) {
   try {
-    confineOutput(dest, root, '');
+    assertWithin(dest, root, {allowAbsolute: true, label: 'output path'});
     return false;
   } catch (err) {
-    if (
-      err instanceof AstryxError &&
-      err.code === ERROR_CODES.ERR_PATH_TRAVERSAL
-    )
-      return true;
-    throw err;
+    if (!(err instanceof PathSafetyError)) throw err;
+    // Unresolvable paths inside root should not trigger "outside" check remedies.
+    if (err.unresolvableSymlink) return false;
+    return true;
   }
 }
 
@@ -5955,7 +5955,7 @@ async function themeBuildInternal(
     }
     // A build keeps the explicit output inside the write root, relative or
     // absolute. Check mode writes nothing, so it refuses only a relative path
-    // that escapes cwd.
+    // that escapes cwd or whose location cannot be checked.
     if (!options.check || !path.isAbsolute(options.out)) {
       confineOutput(outPath, writeRoot, OUT_REMEDY, options.out);
     }

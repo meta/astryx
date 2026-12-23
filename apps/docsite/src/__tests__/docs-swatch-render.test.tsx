@@ -7,7 +7,8 @@
  * page's guidance keeps a tag as written.
  *
  * An image block's caption and the text of an item with a picture draw
- * tags too.
+ * tags too, and so do the cells of a table's light and dark columns, which
+ * the page sizes as mode columns.
  *
  * Renders the way the static build does (server markup). A drawn tag is the
  * decorative swatch, then the value as text; the values are the neutral
@@ -66,6 +67,29 @@ function visibleText(html: string): string {
 function guidance(items: {guidance: boolean; description: string}[]) {
   return renderToStaticMarkup(<BestPracticesBlock items={items} swatches />);
 }
+
+/** The backdrop and color scheme of each drawn tag's swatch frame. */
+function drawnBackdrops(html: string): string[] {
+  return [
+    ...html.matchAll(
+      /<span[^>]*aria-hidden="true"[^>]*style="([^"]*)"[^>]*>|<span[^>]*style="([^"]*)"[^>]*aria-hidden="true"[^>]*>/g,
+    ),
+  ].map(match => {
+    const style = match[1] ?? match[2] ?? '';
+    const backdrop = /background-color:\s*([^;]+)/.exec(style)?.[1] ?? '';
+    const scheme = /color-scheme:\s*([^;]+)/.exec(style)?.[1] ?? '';
+    return `${scheme} ${backdrop.trim()}`;
+  });
+}
+
+describe("a tag's swatch backdrop", () => {
+  it("is the color token tables' backdrop for the tag's mode", () => {
+    const html = renderToStaticMarkup(
+      <>{renderInlineMarkdown(`${LIGHT} and ${DARK}`)}</>,
+    );
+    expect(drawnBackdrops(html)).toEqual(['light #FFFFFF', 'dark #1C1C1E']);
+  });
+});
 
 describe('a link label', () => {
   it('draws each swatch tag inside the link', () => {
@@ -245,5 +269,42 @@ describe('a picture on a doc page', () => {
       '#FFFFFF',
     ]);
     expect(visibleText(html)).not.toContain('{@swatch');
+  });
+});
+
+describe('a table with a light and a dark column', () => {
+  function table(rows: string[][]) {
+    return renderToStaticMarkup(
+      <ContentBlockRenderer
+        block={{
+          type: 'table',
+          headers: ['Element', 'Neutral theme (light)', 'Neutral theme (dark)'],
+          rows,
+        }}
+      />,
+    );
+  }
+
+  it('draws a tag alone in a cell as its swatch, then its value', () => {
+    const html = table([['Crosshair', LIGHT, DARK]]);
+    expect(drawnValues(html)).toEqual(['#000000', '#FFFFFF']);
+    expect(visibleText(html)).not.toContain('{@swatch');
+  });
+
+  it('draws two tags and text in one cell, keeping the text', () => {
+    const html = table([
+      [
+        'Tooltip text',
+        `${LIGHT} ${LIGHT} Matches series`,
+        `${DARK} ${DARK} Matches series`,
+      ],
+    ]);
+    expect(drawnValues(html)).toEqual([
+      '#000000',
+      '#000000',
+      '#FFFFFF',
+      '#FFFFFF',
+    ]);
+    expect(visibleText(html).match(/Matches series/g)).toHaveLength(2);
   });
 });

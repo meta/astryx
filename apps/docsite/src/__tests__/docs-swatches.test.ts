@@ -3,7 +3,7 @@
 /**
  * @file The build step for swatch tags on doc pages: a problem tag fails the
  * build with its page and section, and the generated colors hold each token
- * a page names plus the frame tokens. The expected colors are the neutral
+ * a page names plus the frame token. The expected colors are the neutral
  * theme's values as the Astryx design guidance lists them, written by hand.
  *
  * Run: pnpm -F @astryxdesign/docsite test
@@ -95,7 +95,7 @@ describe('swatchProblemsInPages', () => {
 });
 
 describe('swatchColorsSource', () => {
-  it('holds each named token and the frame tokens, in both modes', () => {
+  it('holds each named token and the frame token, in both modes', () => {
     const source = swatchColorsSource([
       page([
         {
@@ -115,7 +115,6 @@ describe('swatchColorsSource', () => {
       source.lastIndexOf(';'),
     );
     expect(JSON.parse(body)).toEqual({
-      '--color-background-body': ['#F1F1F1', '#1B1B1B'],
       '--color-border': ['#00000014', '#FFFFFF1A'],
       '--color-border-gray': ['#D4D4D4', '#262626'],
       '--color-text-primary': ['#000000', '#FFFFFF'],
@@ -140,7 +139,6 @@ describe('swatchColorsSource for images', () => {
       source.lastIndexOf(';'),
     );
     expect(Object.keys(JSON.parse(body))).toEqual([
-      '--color-background-body',
       '--color-border',
       '--color-border-gray',
       '--color-text-primary',
@@ -165,10 +163,6 @@ describe('the generated pages', () => {
     expect(swatchColors['--color-text-primary']).toEqual([
       '#000000',
       '#FFFFFF',
-    ]);
-    expect(swatchColors['--color-background-body']).toEqual([
-      '#F1F1F1',
-      '#1B1B1B',
     ]);
     expect(swatchColors['--color-border-gray']).toEqual(['#D4D4D4', '#262626']);
   });

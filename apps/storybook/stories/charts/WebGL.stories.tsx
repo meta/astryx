@@ -64,6 +64,9 @@ export const Scatter: StoryObj = {
   ),
 };
 
+const interactiveXDomain: [number, number] = [0, 100];
+const interactiveYDomain: [number, number] = [-10, 110];
+
 /**
  * WebGL scatter (`dotGLInteractive`) with Chart's `tooltip`. Point at a dot
  * with a mouse or a hovering pen: the chart tooltip describes the dot nearest
@@ -89,6 +92,8 @@ export const InteractiveScatter: StoryObj = {
         data={scatterData}
         xKey="x"
         title="WebGL scatter — interactive hover (dotGLInteractive)"
+        xDomain={interactiveXDomain}
+        yDomain={interactiveYDomain}
         series={[dotGLInteractive('y', {color, size: 6})]}
         tooltip={{
           render: (x, rows) => (
@@ -118,30 +123,18 @@ export const InteractiveScatter: StoryObj = {
       canvasElement.querySelector<HTMLElement>('[role="tooltip"]');
     const isTooltipOpen = () =>
       getTooltip()?.parentElement?.matches(':popover-open') ?? false;
-    const axisTicks = (side: 'bottom' | 'left') =>
-      Array.from(
-        canvasElement.querySelectorAll<SVGTextElement>(
-          `g[aria-label="${side} axis"] text`,
-        ),
-      )
-        .filter(tick => tick.textContent?.trim())
-        .map(tick => {
-          const rect = tick.getBoundingClientRect();
-          return {
-            value: Number(tick.textContent),
-            x: rect.left + rect.width / 2,
-            y: rect.top + rect.height / 2,
-          };
-        })
-        .filter(tick => Number.isFinite(tick.value));
-
-    await waitFor(() => {
+    const plotBounds = () =>
+      getEventSurface()?.getBoundingClientRect().toJSON();
+    await waitFor(async () => {
       expect(getSvg()?.querySelector('canvas')).not.toBeNull();
-      expect(getEventSurface()?.getBoundingClientRect().width).toBeGreaterThan(
-        0,
+      await doc.fonts.ready;
+      const before = plotBounds();
+      expect(before?.width).toBeGreaterThan(0);
+      // The title's automatic inset can move the plot after it mounts.
+      await new Promise(resolve =>
+        view.requestAnimationFrame(() => view.requestAnimationFrame(resolve)),
       );
-      expect(axisTicks('bottom').length).toBeGreaterThanOrEqual(2);
-      expect(axisTicks('left').length).toBeGreaterThanOrEqual(2);
+      expect(plotBounds()).toEqual(before);
     });
     const svg = getSvg();
     const eventSurface = getEventSurface();
@@ -149,28 +142,19 @@ export const InteractiveScatter: StoryObj = {
       throw new Error('Chart or its pointer layer did not render');
     }
 
-    // The oracle places each datum through the rendered axis ticks, not
-    // through the chart's scales, and picks the nearest dot within reach.
+    // Project the known domains into the rendered plot without using Chart's
+    // scales or the tick labels, which can still be moving after a resize.
     const project = (
-      ticks: ReturnType<typeof axisTicks>,
-      axis: 'x' | 'y',
       value: number,
-    ) => {
-      const first = ticks[0];
-      const last = ticks[ticks.length - 1];
-      return (
-        first[axis] +
-        ((value - first.value) * (last[axis] - first[axis])) /
-          (last.value - first.value)
-      );
-    };
-    const xTicks = axisTicks('bottom');
-    const yTicks = axisTicks('left');
+      [min, max]: [number, number],
+      start: number,
+      end: number,
+    ) => start + ((value - min) * (end - start)) / (max - min);
     const plot = eventSurface.getBoundingClientRect();
     const points = scatterData.map((d, index) => ({
       index,
-      x: project(xTicks, 'x', d.x),
-      y: project(yTicks, 'y', d.y),
+      x: project(d.x, interactiveXDomain, plot.left, plot.right),
+      y: project(d.y, interactiveYDomain, plot.bottom, plot.top),
       text: `x: ${d.x.toFixed(2)}, y: ${d.y.toFixed(2)}`,
     }));
     // Each dot's card text is distinct, so a card names exactly one datum.
@@ -193,8 +177,8 @@ export const InteractiveScatter: StoryObj = {
       }
       return best;
     };
-    // A clean target has no other dot within 2 px of its centre or of the
-    // offset probe, so rounding in the tick projection cannot flip the pick.
+    // A clean target has no other dot close enough to make rounding of a
+    // synthetic pointer coordinate change the pick.
     const offset = {x: 4, y: 3};
     const unambiguous = (x: number, y: number) => {
       const distances = points

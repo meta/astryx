@@ -10,7 +10,8 @@
  * @output Exports an accessibly labelled RichTextEditor component with a flush
  *   top toolbar slot, configurable editable-surface minimum height, and distinct
  *   read-only and disabled states that follow prop changes, RichTextEditorProps,
- *   RichTextEditorStatus, RichTextEditorStatusType, RichTextEditorSize
+ *   RichTextEditorPlugins, RichTextEditorStatus, RichTextEditorStatusType,
+ *   RichTextEditorSize
  * @position @astryxdesign/richtext implementation; consumed by the package index.ts and
  *   re-exported from @astryxdesign/richtext. Tested by RichTextEditor.test.tsx.
  *
@@ -73,10 +74,12 @@ import {LinkPlugin} from '@lexical/react/LexicalLinkPlugin';
 import {TabIndentationPlugin} from '@lexical/react/LexicalTabIndentationPlugin';
 import {MarkdownShortcutPlugin} from '@lexical/react/LexicalMarkdownShortcutPlugin';
 import {OnChangePlugin} from '@lexical/react/LexicalOnChangePlugin';
-import {TablePlugin} from '@lexical/react/LexicalTablePlugin';
+// Where Lexical's TablePlugin was imported, so the bundle keeps its order.
+import {RichTextEditorTablePlugin} from './RichTextEditorTablePlugin';
 import {HorizontalRuleExtension} from '@lexical/extension';
 import {TextSemanticsExtension} from './textSemantics';
 import {TableColumnFloorPlugin} from './internal/TableColumnFloorPlugin';
+import {pickBuiltInPlugin, renderAddedPlugins} from './internal/namedPlugins';
 import {TablePastePlugin} from './internal/TablePastePlugin';
 import {CodeBackspacePlugin} from './internal/CodeBackspacePlugin';
 import {CodeBlockHeaderPlugin} from './internal/CodeBlockHeaderPlugin';
@@ -99,6 +102,8 @@ import {$exportMarkdownKeepingSource} from './markdownSource';
 import {DEFAULT_TRANSFORMERS} from './markdownTable';
 import {
   BLUR_COMMAND,
+  CAN_REDO_COMMAND,
+  CAN_UNDO_COMMAND,
   COMMAND_PRIORITY_LOW,
   defineExtension,
   KEY_DOWN_COMMAND,
@@ -228,13 +233,31 @@ const styles = stylex.create({
     alignItems: 'center',
   },
   disabled: {
-    // Per #5335: `default`, not `not-allowed`. A disabled control already
-    // carries its own visual treatment, and `not-allowed` is unpaintable on
-    // the part of the library sealed behind `pointer-events: none`, so the
-    // library cannot promise it consistently.
+    // `default`, not `not-allowed`. A disabled control already has its own
+    // visual treatment. The library cannot paint `not-allowed` on the part
+    // sealed behind `pointer-events: none`, so it cannot promise it.
     cursor: {
       default: 'default',
       ':is(:disabled,[aria-disabled="true"])': 'default',
+    },
+  },
+  // The shared disabled style drops the field's focus ring, but a disabled
+  // editor stays a tab stop. Restore the ring while its editing surface,
+  // nested below the toolbar and body, has keyboard focus. A focused toolbar
+  // button keeps only its own outline.
+  disabledFocusRing: {
+    borderColor: {
+      default: colorVars['--color-border-control'],
+      ':has([contenteditable][aria-disabled="true"]:focus-visible)': {
+        default: colorVars['--color-accent'],
+        // Forced colors repaint author borders in one system color and drop
+        // the inset shadow. Highlight keeps the focused editor visible.
+        '@media (forced-colors: active)': 'Highlight',
+      },
+    },
+    boxShadow: {
+      default: 'none',
+      ':has([contenteditable][aria-disabled="true"]:focus-visible)': `inset 0px 0px 0px 2px ${colorVars['--color-accent-muted']}`,
     },
   },
   counter: {
@@ -318,6 +341,26 @@ export interface RichTextEditorRef {
   getEditor: () => LexicalEditor;
 }
 
+/**
+ * Named plugins for `RichTextEditor`. An entry whose key names a built-in
+ * plugin takes that plugin's place: `history` (undo history), `list`, `link`,
+ * `markdownShortcuts` (the Markdown shortcut plugins, including the list-item
+ * shortcuts, so a replacement brings its own), `table` (see
+ * `RichTextEditorTablePlugin`) and `tabIndentation`. Only a React element is
+ * an entry: absent, `null`, `false` and other values keep the built-in plugin,
+ * and an empty fragment (`<></>`) entry leaves it out. Every other entry is an
+ * extra plugin, rendered after the built-in plugins in the object's key
+ * order.
+ */
+export type RichTextEditorPlugins = Readonly<Record<string, ReactNode>> & {
+  readonly history?: ReactNode;
+  readonly list?: ReactNode;
+  readonly link?: ReactNode;
+  readonly markdownShortcuts?: ReactNode;
+  readonly table?: ReactNode;
+  readonly tabIndentation?: ReactNode;
+};
+
 export interface RichTextEditorProps extends Omit<
   BaseProps,
   'onChange' | 'defaultValue'
@@ -369,9 +412,10 @@ export interface RichTextEditorProps extends Omit<
    */
   isReadOnly?: boolean;
   /**
-   * Whether the editor is disabled: non-editable, dimmed, out of the tab
-   * order, and announced as disabled. Its links do not navigate and are not
-   * tab stops. Wins when `isReadOnly` is also set.
+   * Whether the editor is disabled: non-editable, dimmed, and announced as
+   * disabled. It stays in the tab order, so people can find it and hear why
+   * it takes no input. Its links do not navigate and are not tab stops.
+   * Wins when `isReadOnly` is also set.
    * Takes effect when changed after mount.
    * @default false
    */
@@ -426,8 +470,10 @@ export interface RichTextEditorProps extends Omit<
    * Additional Lexical plugins to render inside the composer. Use this to
    * compose extra behaviour (mentions, autolink, etc.) on top of the base
    * editor. Plugins receive the editor via `useLexicalComposerContext()`.
+   * Pass an object of named plugins instead to replace a built-in plugin by
+   * its key (see `RichTextEditorPlugins`).
    */
-  plugins?: ReactNode;
+  plugins?: ReactNode | RichTextEditorPlugins;
   /**
    * Whether to enable Markdown shortcut typing (e.g. `# ` for a heading,
    * `- ` for a list). Uses the `transformers` prop (by default the Astryx
@@ -436,6 +482,11 @@ export interface RichTextEditorProps extends Omit<
    * and tasks, and `# ` or `> ` takes a top-level item out of its list as a
    * heading or a quote.
    * @default true
+   * @deprecated Shortcuts are on by default. To replace them, pass a
+   * `markdownShortcuts` entry in named `plugins`; to turn them off, pass an
+   * empty fragment entry: `plugins={{markdownShortcuts: <></>}}`.
+   * Still works as released; a `markdownShortcuts` entry wins when both are
+   * set.
    */
   hasMarkdownShortcuts?: boolean;
   /**
@@ -450,13 +501,13 @@ export interface RichTextEditorProps extends Omit<
    * to `markdownToEditorStateJSON` and `editorStateJSONToMarkdown` so a
    * document converts the same way everywhere. Pass a custom array to support
    * additional node types (e.g. custom transformers layered in via the `nodes`
-   * extension point). Shortcut typing is only applied when
-   * `hasMarkdownShortcuts` is true.
+   * extension point). Shortcut typing uses it while the built-in Markdown
+   * shortcuts are on.
    */
   transformers?: ReadonlyArray<Transformer>;
   /**
    * Markdown plugins whose nodes this surface draws, each adopted with
-   * `createRichTextExtension` (spec:AST-064). A plugin node renders exactly as
+   * `createRichTextExtension`. A plugin node renders exactly as
    * core `Markdown` renders it, and one whose plugin is not given here shows
    * its source. Pass the extensions the content was converted with. Create
    * them in a client module: they hold the plugins' functions, so they are not
@@ -468,7 +519,7 @@ export interface RichTextEditorProps extends Omit<
    * such as `graphql` from `@astryxdesign/core/CodeBlock/languages/graphql`,
    * or made with `createCodeLanguage`. Pass the same list as `Markdown`'s
    * `codeLanguages`, so reading and editing paint and label the same
-   * languages (spec:AST-061).
+   * languages.
    */
   codeLanguages?: ReadonlyArray<CodeLanguage>;
   /** Whether to automatically focus the editor on mount. @default false */
@@ -496,6 +547,17 @@ export interface RichTextEditorProps extends Omit<
    */
   namespace?: string;
 }
+
+// Named entries with these keys replace a built-in plugin instead of adding a
+// plugin. Each key also appears in RichTextEditorPlugins.
+const BUILT_IN_PLUGIN_KEYS: ReadonlySet<string> = new Set([
+  'history',
+  'list',
+  'link',
+  'markdownShortcuts',
+  'table',
+  'tabIndentation',
+]);
 
 /**
  * A WYSIWYG rich-text editor built on Lexical, styled with Astryx design
@@ -557,6 +619,7 @@ export const RichTextEditor = function RichTextEditor({
 }: RichTextEditorProps) {
   const size = useSize(sizeProp, 'md');
   const t = useTranslator();
+  const historyEntry = pickBuiltInPlugin(plugins, 'history', null);
   const tabEscapeHint =
     tabEscapeHintFromProps ?? t('@astryx.richTextEditor.tabEscapeHint');
   const inputID = useId();
@@ -678,6 +741,7 @@ export const RichTextEditor = function RichTextEditor({
             // keeps full-opacity text and stays keyboard-reachable.
             isDisabled && inputWrapperStyles.disabled,
             isDisabled && styles.disabled,
+            isDisabled && styles.disabledFocusRing,
             status && inputStatusBorderStyles[status.type],
             status &&
               !isDisabled &&
@@ -721,21 +785,27 @@ export const RichTextEditor = function RichTextEditor({
                 placeholder={null}
                 ErrorBoundary={LexicalErrorBoundary}
               />
-              <HistoryPlugin />
-              <ListPlugin />
-              <TaskCheckboxPlugin isReadOnly={isReadOnly || isDisabled} />
-              <LinkPlugin />
-              <DisabledLinkGuardPlugin isDisabled={isDisabled} />
-              {/* Tab keeps its editor meaning inside a table (indent, and
-                  Escape then Tab to leave the editor); arrow keys move
-                  between cells. GFM tables have no merged cells or cell
-                  colors, and a wide table scrolls inside its own wrapper. */}
-              <TablePlugin
-                hasCellMerge={false}
-                hasCellBackgroundColor={false}
-                hasTabHandler={false}
-                hasHorizontalScroll
+              {/* Before the plugins, so its Effect runs ahead of their mount
+                  Effects in the same commit. */}
+              <EditorRefBridge
+                editorRef={ref}
+                editable={editable}
+                historyType={historyEntry?.type ?? null}
+                historyKey={historyEntry?.key ?? null}
+                transformers={markdownTransformers}
               />
+              {/* The built-in's own key keeps an entry from taking over its
+                  instance and its undo steps. */}
+              {historyEntry ?? <HistoryPlugin key="built-in-history" />}
+              {pickBuiltInPlugin(plugins, 'list', <ListPlugin />)}
+              <TaskCheckboxPlugin isReadOnly={isReadOnly || isDisabled} />
+              {pickBuiltInPlugin(plugins, 'link', <LinkPlugin />)}
+              <DisabledLinkGuardPlugin isDisabled={isDisabled} />
+              {pickBuiltInPlugin(
+                plugins,
+                'table',
+                <RichTextEditorTablePlugin />,
+              )}
               <TableColumnFloorPlugin />
               <TablePastePlugin />
               <CodeBlockHeaderPlugin codeLanguages={codeLanguages} />
@@ -754,15 +824,27 @@ export const RichTextEditor = function RichTextEditor({
               {/* In a code block, Tab indents the lines the selection
                   touches instead of inserting a tab character. */}
               <CodeTabPlugin />
-              <TabIndentationPlugin />
+              {pickBuiltInPlugin(
+                plugins,
+                'tabIndentation',
+                <TabIndentationPlugin />,
+              )}
               <TabFocusEscapePlugin />
               <SelectAllScopePlugin />
               <ImageSourceCaretPlugin />
-              {hasMarkdownShortcuts && (
-                <MarkdownShortcutPlugin transformers={markdownTransformers} />
-              )}
-              {hasMarkdownShortcuts && (
-                <ListItemShortcutsPlugin transformers={markdownTransformers} />
+              {pickBuiltInPlugin(
+                plugins,
+                'markdownShortcuts',
+                hasMarkdownShortcuts ? (
+                  <>
+                    <MarkdownShortcutPlugin
+                      transformers={markdownTransformers}
+                    />
+                    <ListItemShortcutsPlugin
+                      transformers={markdownTransformers}
+                    />
+                  </>
+                ) : null,
               )}
               {hasAutoFocus && <AutoFocusOnMount />}
               {onChange && (
@@ -772,15 +854,10 @@ export const RichTextEditor = function RichTextEditor({
                   ignoreSelectionChange
                 />
               )}
-              {plugins}
-              <EditorRefBridge
-                editorRef={ref}
-                editable={editable}
-                transformers={markdownTransformers}
-              />
               {maxLength != null && (
                 <CharCountPlugin onCountChange={setCharCount} />
               )}
+              {renderAddedPlugins(plugins, BUILT_IN_PLUGIN_KEYS)}
             </div>
             {statusIcon && (
               <div {...stylex.props(styles.statusIcon)}>{statusIcon}</div>
@@ -934,31 +1011,50 @@ function AutoFocusOnMount(): null {
 function EditorRefBridge({
   editorRef,
   editable,
+  historyType,
+  historyKey,
   transformers,
 }: {
   // Optional, matching the public `ref` prop: with `forwardRef` gone, React
   // no longer supplies `null` when the caller passes nothing.
   editorRef: Ref<RichTextEditorRef> | undefined;
   editable: boolean;
+  // The entry in the history slot: its component and key. Both are null for
+  // the built-in history, so an entry of the same component still differs.
+  historyType: unknown;
+  historyKey: string | null;
   transformers: Array<Transformer>;
 }): null {
   const [editor] = useLexicalComposerContext();
 
-  // The extension applies `editable` once, when the composer builds the
-  // editor, so a later isReadOnly/isDisabled change would leave
-  // contenteditable at its mount value while the wrapper styling and ARIA
-  // follow the props. Sync the editor on a prop change only: the mount value
-  // is already applied, and this bridge renders after `plugins`, so
-  // re-asserting it on mount would undo a plugin that set editability during
-  // its own mount.
+  // Syncs the editor with two props, on a change only (the mount values are
+  // already in place):
+  // - `editable`: the extension applies it once, when the composer builds the
+  //   editor, so a later isReadOnly/isDisabled change would leave
+  //   contenteditable at its mount value while the wrapper styling and ARIA
+  //   follow the props. Mount is skipped so a plugin that sets editability
+  //   during its own mount keeps it.
+  // - The history slot's component and key: Lexical's `HistoryPlugin`
+  //   announces Undo and Redo when it records, replays or clears steps. It
+  //   says nothing as it unmounts. RichText cannot read a history's steps, so
+  //   when the slot's component or key changes, Undo and Redo turn off. This
+  //   bridge renders before the plugins. So the reset runs after the old
+  //   history unmounts, and before the new history's mount Effect can announce
+  //   its own steps.
   const syncedEditableRef = useRef(editable);
+  const syncedHistoryRef = useRef({type: historyType, key: historyKey});
   useEffect(() => {
-    if (syncedEditableRef.current === editable) {
-      return;
+    if (syncedEditableRef.current !== editable) {
+      syncedEditableRef.current = editable;
+      editor.setEditable(editable);
     }
-    syncedEditableRef.current = editable;
-    editor.setEditable(editable);
-  }, [editor, editable]);
+    const synced = syncedHistoryRef.current;
+    if (synced.type !== historyType || synced.key !== historyKey) {
+      syncedHistoryRef.current = {type: historyType, key: historyKey};
+      editor.dispatchCommand(CAN_UNDO_COMMAND, false);
+      editor.dispatchCommand(CAN_REDO_COMMAND, false);
+    }
+  }, [editor, editable, historyType, historyKey]);
 
   useImperativeHandle(
     editorRef,
@@ -982,7 +1078,7 @@ function EditorRefBridge({
       getEditorState: () => editor.getEditorState(),
       getMarkdown: () =>
         // Untouched blocks export exactly as imported and changed blocks in
-        // canonical form (spec:AST-062). Honors the same transformers the
+        // canonical form. Honors the same transformers the
         // editor uses for shortcuts, so custom transformers round-trip. Reads
         // the state without changing it.
         editor
@@ -1073,14 +1169,19 @@ function EditorContentEditable({
     'aria-required': ariaRequired ? ('true' as const) : undefined,
     'aria-invalid': ariaInvalid ? ('true' as const) : undefined,
     // Lexical announces every non-editable surface as aria-readonly and
-    // leaves it out of the tab order. Split the two states: read-only stays
-    // reachable and is announced read-only; disabled is announced disabled
-    // instead. These keys land after Lexical's computed attributes, so the
-    // disabled branch's explicit `undefined` removes the wrong read-only
-    // announcement. With neither prop set no keys are passed, so a plugin
-    // that drives editor.setEditable keeps Lexical's own aria-readonly.
+    // leaves it out of the tab order. Both states stay tab stops here. A
+    // read-only editor is announced read-only. A disabled editor is announced
+    // disabled, so a person can find it and hear why it takes no input. These
+    // keys land after Lexical's computed attributes, so the disabled branch's
+    // explicit `undefined` removes the wrong read-only announcement. With
+    // neither prop set, no keys are passed, so a plugin that drives
+    // editor.setEditable keeps Lexical's own aria-readonly.
     ...(isDisabled
-      ? {'aria-disabled': 'true' as const, 'aria-readonly': undefined}
+      ? {
+          tabIndex: 0,
+          'aria-disabled': 'true' as const,
+          'aria-readonly': undefined,
+        }
       : isReadOnly
         ? {tabIndex: 0, 'aria-readonly': 'true' as const}
         : null),

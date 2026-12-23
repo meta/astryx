@@ -14,17 +14,17 @@
  * (ColorSwatch.tsx). The tables sit inside the neutral theme, so the tag
  * reads the radius, the gap, and the tokens the value text reads from the
  * neutral theme too. The value stays in capitals, as the CLI writes it. Its
- * colors
- * come from the CLI's swatch table (generated into swatchColors.ts), so it
- * shows the tag's mode whatever mode the reader views the page in: it sits
- * over that mode's page background, so a translucent color looks as it does
- * in that mode, inside that mode's border. In forced colors the swatch may
- * not show; the text carries the color.
+ * colors come from the CLI's swatch table (generated into swatchColors.ts),
+ * so it shows the tag's mode whatever mode the reader views the page in. It
+ * sits on the tables' own backdrop for that mode, inside that mode's border,
+ * so a translucent color looks as it does in the tables. In forced colors the
+ * swatch may not show; the text carries the color.
  */
 
 import * as stylex from '@stylexjs/stylex';
 import {spacingVars} from '@astryxdesign/core/theme/tokens.stylex';
 import {neutralTheme} from '@astryxdesign/theme-neutral/built';
+import type {StyleXStyles} from '@stylexjs/stylex';
 import type {CSSProperties} from 'react';
 import {ColorValueText, ContextSwatch} from '../tokens/ColorSwatch';
 import {themeTokenCss, themeTokenForMode} from '../tokens/helpers';
@@ -71,9 +71,12 @@ const styles = stylex.create({
 export function InlineSwatch({
   token,
   mode,
+  xstyle,
 }: {
   token: string;
   mode: 'light' | 'dark';
+  /** Styles a caller adds to the tag, such as letting its value wrap. */
+  xstyle?: StyleXStyles;
 }) {
   const side = mode === 'dark' ? 1 : 0;
   const color = swatchColors[token]?.[side];
@@ -83,13 +86,10 @@ export function InlineSwatch({
     return <>{`{@swatch ${token} ${mode}}`}</>;
   }
   return (
-    <span style={TABLE_TOKENS} {...stylex.props(styles.tag)}>
+    <span style={TABLE_TOKENS} {...stylex.props(styles.tag, xstyle)}>
       <ContextSwatch
         value={color}
         surface={mode}
-        backdrop={
-          swatchColors['--color-background-body'][side] ?? 'transparent'
-        }
         outline={swatchColors['--color-border-gray'][side] ?? 'transparent'}
         radius={TABLE_SWATCH_RADIUS || undefined}
         decorative

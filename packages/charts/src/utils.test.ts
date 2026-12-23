@@ -9,7 +9,7 @@
 
 import {describe, it, expect} from 'vitest';
 import {scaleBand, scaleLinear} from 'd3-scale';
-import {continuousXValue, isMissingX, xPixel} from './utils';
+import {continuousXValue, isMissingValue, xPixel} from './utils';
 
 const MISSING: ReadonlyArray<[string, unknown]> = [
   ['null', null],
@@ -22,16 +22,16 @@ const MISSING: ReadonlyArray<[string, unknown]> = [
   ['a non-breaking space', '\u00a0'],
 ];
 
-describe('isMissingX', () => {
+describe('isMissingValue', () => {
   it.each(MISSING)('treats %s as missing', (_, raw) => {
-    expect(isMissingX(raw)).toBe(true);
+    expect(isMissingValue(raw)).toBe(true);
   });
 
   it.each([
     ['NaN', Number.NaN],
     ['a category string', 'Mon'],
   ] as const)('does not treat %s as missing', (_, raw) => {
-    expect(isMissingX(raw)).toBe(false);
+    expect(isMissingValue(raw)).toBe(false);
   });
 });
 
