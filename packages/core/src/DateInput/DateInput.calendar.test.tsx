@@ -353,15 +353,20 @@ describe('DateInput onChange while typing a Gregorian date', () => {
   );
 
   it.each([
-    '2026-11-09T10:00',
-    '2026-11-09T00:30:00Z',
-    '2026-11-09T23:30:00.000-11:00',
-  ])('commits the written date of a pasted ISO timestamp (%s)', text => {
-    const {input, onChange} = renderField('en-GB');
-    fireEvent.change(input, {target: {value: text}});
-    fireEvent.blur(input);
-    expect(onChange).toHaveBeenCalledExactlyOnceWith('2026-11-09');
-  });
+    ['en-GB', '2026-11-09T10:00'],
+    ['en-GB', '2026-11-09T00:30:00Z'],
+    ['en-GB', '2026-11-09T23:30:00.000-11:00'],
+    // Kyrgyz writes the day before the month after a leading year.
+    ['ky-KG', '2026-11-09T10:00'],
+  ])(
+    'commits the written date of a pasted ISO timestamp (%s %s)',
+    (locale, text) => {
+      const {input, onChange} = renderField(locale);
+      fireEvent.change(input, {target: {value: text}});
+      fireEvent.blur(input);
+      expect(onChange).toHaveBeenCalledExactlyOnceWith('2026-11-09');
+    },
+  );
 
   it('commits a day-first date that parseDateInput reads, on Enter only', () => {
     const {input, onChange} = renderField('en-US');

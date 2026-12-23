@@ -225,7 +225,10 @@ export function useTypedDate({
       const result = parseCalendarDate(
         text,
         getCalendarDateLexicon(locale, calendar),
-        {isoIsGregorian: format === 'system_date', isDateDisabled},
+        {
+          isoIsGregorian: format === 'system_date' || text !== typed,
+          isDateDisabled,
+        },
       );
       if (
         !isGregorian ||
