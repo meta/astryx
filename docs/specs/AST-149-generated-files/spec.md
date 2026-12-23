@@ -165,8 +165,7 @@ ships the same files and behaves the same.
 
 - Current records that this record contradicts and that change when it
   becomes current (OQ1): `spec:AST-112` DEC-19, FR4's contracts drift check, OQ2 and FR15,
-  `spec:AST-066` FR1, `spec:AST-140` FR11, `spec:AST-093` FR5, `spec:AST-008`
-  DEC-11 and FR20, `architecture:theme-tokens` Verification INV9,
+  `spec:AST-066` FR1, `spec:AST-140` FR11, `spec:AST-093` FR5, `architecture:theme-tokens` Verification INV9,
   `component:FileInput` Verification FR3–FR5, and `spec:AST-030` FR33 commit
   generated files, require a drift check on them, or place the contract types
   in a shared package.
@@ -174,7 +173,7 @@ ships the same files and behaves the same.
 
   | Surface                                                  | Readers                         |
   | -------------------------------------------------------- | ------------------------------- |
-  | CLI theme templates, swatch colors, palette engine       | `astryx theme eject`, CLI docs  |
+  | CLI theme templates                                      | `astryx theme eject`, CLI docs  |
   | CLI README generated tables                              | npm package page                |
   | React Native generated themes, icons, contracts, seams   | React Native package, docs site |
   | Swift generated props, themes, tokens, localized strings | Swift package                   |
@@ -183,7 +182,8 @@ ships the same files and behaves the same.
   | Sandbox exported routes and motion-lab data              | sandbox build                   |
 
 - Already uncommitted outputs (the docs site's generated data, the CLI's
-  pack-time catalogs) move into `__generated__` directories.
+  pack-time catalogs, swatch colors and palette engine) move into
+  `__generated__` directories.
 
 ## Verification
 
@@ -261,16 +261,13 @@ the types then import them across packages.
 
 - **OQ1 — Records to amend when this record becomes current.** These current
   requirements commit a generated file or require a drift check on one, against
-  FR2 and FR10: `spec:AST-112` DEC-19 and FR4's contracts drift check (the Swift and Kotlin generated
-  from the contracts are committed and drift-checked, and the shared contracts
+  FR2 and FR10: `spec:AST-112` DEC-19 and FR4's contracts drift check (the Swift generated
+  from the contracts is committed and drift-checked, and the Kotlin will be once an Android package exists, and the shared contracts
   are a private workspace package, `packages/contracts`, that Core's and React
   Native's types build in, which DEC-4 replaces with types generated into each
   target package) and OQ2 (the contracts' source form, which the spec blocks would settle as a third option beside its schema and TypeScript), and FR15 (the documentation drift check); `spec:AST-066` FR1 (the data-token drift check);
   `spec:AST-140` FR11 (the native seam check); `spec:AST-093` FR5 (native
-  component changes pass the contract drift tests); `spec:AST-008` DEC-11 (the
-  CLI's palette engine is a committed copy checked byte for byte against
-  Core's source) and FR20 (the test that fails when that copy differs from
-  what its source generates by one byte); `architecture:theme-tokens`
+  component changes pass the contract drift tests); `architecture:theme-tokens`
   Verification INV9 (`check-cli-theme-bundle.test.mjs` checks the CLI's
   bundled theme copies byte for byte against the packages);
   `component:FileInput` Verification FR3–FR5 (the probe-theme check); `spec:AST-030` FR33 (the React Native lane runs the
