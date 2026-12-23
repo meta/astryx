@@ -1296,10 +1296,11 @@ Rejected: larger runners for these lanes (measured no faster than the standard
 four-core runners); keeping four unit legs, whose slowest leg took about eight
 minutes.
 
-### DEC-16 — CI keeps itself to about 160 jobs at once, and main fits first
+### DEC-16 — CI keeps itself to about 140 jobs at once, rising to 160, and main fits first
 
 **Reference:** `spec:AST-030/DEC-16`
 **Decider:** `cixzhang`, `2026-10-31`
+**Amended:** `2026-12-22`. The owner agreed to raise the ceiling to a reasonable number; the two steps, the 60-second p90 threshold and the return to 120 are a Specs ruling from the week's runner-wait data.
 
 The ceiling rises in two steps. It is 140 jobs first. It becomes 160 after one full weekday in which a job's p90 wait for a runner (from its creation to its start, not counting legs that `max-parallel` holds back) stays under 60 seconds. At either step, when that p90 wait stays above 60 seconds for an hour, the ceiling returns to 120. Over a week of runs, the p90 wait was 11 seconds with up to 123 jobs running at once.
 
