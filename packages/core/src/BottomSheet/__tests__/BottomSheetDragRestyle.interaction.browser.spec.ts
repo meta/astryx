@@ -4,9 +4,9 @@
  * @file BottomSheetDragRestyle.interaction.browser.spec.ts
  * @input The built "Tall sheet" BottomSheet story, real touch input (Chromium
  *   CDP) and the interaction harness's rendering trace
- * @output A proof of the style work a touch drag does. A move writes only the
- *   dialog's scrim opacity and the panel's transform, and the sheet's content
- *   never inherits the scrim. A failure names each write, and each oversized
+ * @output A proof of the style work a touch drag does. A move in the drag's
+ *   steady part writes only the dialog's scrim opacity and the panel's
+ *   transform, and the sheet's content never inherits the scrim. A failure names each write, and each oversized
  *   restyle's element count and the invalidations before it.
  * @position An interaction proof beside
  *   BottomSheetDetent.interaction.browser.spec.ts, on the same harness.
@@ -32,10 +32,8 @@ import {
 
 const storybook = withStorybook(test);
 
-// The proof fails on CI runners only, with each move restyling the sheet's
-// content. On a failure CI keeps the Playwright trace, a screenshot and the
-// drag's restyles with their invalidations, so the next failure shows the
-// cause.
+// On a failure CI keeps the Playwright trace and a screenshot, so the next
+// failure shows the cause.
 test.use({trace: 'retain-on-failure', screenshot: 'only-on-failure'});
 
 // The most elements one style recalculation is expected to restyle between two
@@ -50,6 +48,10 @@ const RESTYLED_PER_MOVE = 6;
 // The one property a move writes on the dialog. The sheet resets it, so the
 // content never inherits it.
 const DIALOG_MOVE_WRITES = new Set(['--_sheet-scrim-opacity']);
+
+// The one property a move writes on the panel. It is not inherited, so it
+// restyles the panel alone.
+const SHEET_MOVE_WRITES = new Set(['transform']);
 
 interface StyleWrite {
   readonly t: number;
@@ -200,7 +202,7 @@ async function openSheet(page: Page): Promise<OpenSheet> {
   };
 }
 
-test("a move of a drag restyles the dialog and the panel, not the sheet's content", async ({
+test("a move of a drag writes the dialog's scrim and the panel's transform, and the sheet's content inherits no scrim", async ({
   page,
   browserName,
 }) => {
@@ -302,15 +304,16 @@ test("a move of a drag restyles the dialog and the panel, not the sheet's conten
       () => (window as unknown as {sheetWrites: StyleWrite[]}).sheetWrites,
     )
   ).filter(write => write.t >= steady.from && write.t <= steady.to);
-  // A move may write the dialog's scrim opacity and the panel's own,
-  // non-inherited box: never a custom property or a class on the panel or its
-  // content, which every element below would inherit or match.
+  // A move writes the dialog's scrim opacity and the panel's transform, and
+  // nothing else on the dialog, the panel or its content: an inherited
+  // property or a class there would restyle every element below.
+  const allowed = {
+    dialog: DIALOG_MOVE_WRITES,
+    sheet: SHEET_MOVE_WRITES,
+    content: new Set<string>(),
+  };
   const strayWrites = writes.filter(write =>
-    write.target === 'dialog'
-      ? write.properties.some(name => !DIALOG_MOVE_WRITES.has(name))
-      : write.properties.some(
-          name => name.startsWith('--') || name.startsWith('['),
-        ),
+    write.properties.some(name => !allowed[write.target].has(name)),
   );
   const restyled = sources.map(source => source.elements);
   const oversized = sources.filter(
@@ -357,12 +360,12 @@ test("a move of a drag restyles the dialog and the panel, not the sheet's conten
   if (oversized.length > 0) {
     test.info().annotations.push({
       type: 'over-invalidation',
-      description: `${oversized.length} of ${sources.length} restyles counted more than ${RESTYLED_PER_MOVE} elements (at most ${Math.max(...restyled)}) with only the dialog's scrim and the panel's transform written; see restyle-sources.json`,
+      description: `${oversized.length} of ${sources.length} restyles counted more than ${RESTYLED_PER_MOVE} elements (at most ${Math.max(...restyled)}); see restyle-sources.json`,
     });
   }
   // The drag wrote the scrim: a move's recalculation restyles the dialog too.
   expect(Math.max(...restyled), explained).toBeGreaterThan(1);
-  // Each move writes the scrim on the dialog and moves the panel.
+  // The drag's steady part writes the scrim on the dialog and moves the panel.
   expect(
     writes.some(write => write.target === 'dialog'),
     explained,
