@@ -32,7 +32,7 @@ import type {BaseProps} from '../BaseProps';
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import {Icon, type IconSize} from '../Icon/Icon';
 import {stopInReactTree} from '../Layer/layerClickBoundary';
-import {useTooltip} from '../Tooltip/useTooltip';
+import {useTooltip} from '../Tooltip/tooltipTrigger';
 import {tooltipIdOf} from '../Tooltip/tooltipPresentInterest';
 import {
   registerEnglishFallback,
@@ -210,6 +210,7 @@ export function InfoTip({
             focusOutlineStyles.focusVisible,
             styles.trigger,
             touchHitAreaStyles.layer,
+            touchHitAreaStyles.inline,
             xstyle,
           ),
           className,

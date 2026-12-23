@@ -8,7 +8,7 @@
  * @output Keyboard and pointer control across the full range
  * @position Scrollbar for a clipped Lab viewport
  */
-import {useEffect, useRef, type RefObject} from 'react';
+import {useMemo, useRef, type RefObject} from 'react';
 import {useCommittedRef} from '@astryxdesign/core/internal/committed-ref';
 import * as stylex from '@stylexjs/stylex';
 import {
@@ -16,7 +16,7 @@ import {
   radiusVars,
   spacingVars,
 } from '@astryxdesign/core/theme/tokens.stylex';
-import {focusOutlineStyles} from '@astryxdesign/core/utils';
+import {focusOutlineStyles, mergeRefs} from '@astryxdesign/core/utils';
 import {
   endPosition,
   INITIAL_POSITION,
@@ -106,15 +106,22 @@ export function InfinityScrollbar({
     sign: number;
   } | null>(null);
   const endDrag = useCommittedRef(onDragEnd);
-  // Effect: ends a drag that is still held when the scrollbar unmounts.
-  useEffect(
-    () => () => {
-      if (drag.current !== null) {
-        drag.current = null;
-        endDrag.current();
-      }
-    },
-    [endDrag],
+  // A drag still held when the thumb unmounts ends with it. The merged ref
+  // keeps one identity across renders, so React detaches it only at unmount.
+  const attachThumb = useMemo(
+    () =>
+      mergeRefs<HTMLDivElement>(thumbRef, thumb => {
+        if (thumb == null) {
+          return;
+        }
+        return () => {
+          if (drag.current !== null) {
+            drag.current = null;
+            endDrag.current();
+          }
+        };
+      }),
+    [thumbRef, endDrag],
   );
   const extent = geometry.viewportHeight;
   const vertical = orientation === 'vertical';
@@ -146,7 +153,7 @@ export function InfinityScrollbar({
             : styles.horizontal(thumbHeight),
           focusOutlineStyles.focusVisible,
         )}
-        ref={thumbRef}
+        ref={attachThumb}
         role="scrollbar"
         tabIndex={0}
         aria-orientation={orientation}

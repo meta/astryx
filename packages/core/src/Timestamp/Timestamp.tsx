@@ -4,10 +4,11 @@
 
 /**
  * @file Timestamp.tsx
- * @input Uses React, Text, lazy TimestampHoverCard, provider locale and
- *   calendar, and Timestamp formatters
+ * @input Uses React, Text, lazy TimestampHoverCard, provider locale, its
+ *   direction and calendar, Timestamp formatters, and the shared link component
  * @output Exports Timestamp component and related types
- * @position Core implementation; a stable time node anchors lazily attached details
+ * @position Core implementation; a stable time node, or the link around it,
+ *   anchors lazily attached details
  *
  * SYNC: When modified, update these files to stay in sync:
  * - /packages/core/src/Timestamp/formatRelativeTime.ts
@@ -18,14 +19,8 @@
  * - /packages/cli/assets/templates/blocks/components/Timestamp/ (showcase blocks)
  */
 
-import {
-  lazy,
-  Suspense,
-  useEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from 'react';
+import {useEffect, useRef, useState, useSyncExternalStore} from 'react';
+import type {PointerEvent as ReactPointerEvent} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {Text} from '../Text';
 import type {TextType, TextSize, TextColor, TextWeight} from '../theme/types';
@@ -35,11 +30,14 @@ import {useLocale} from '../i18n/useLocale';
 import {useCalendarSystem} from '../i18n/useCalendarSystem';
 import type {BaseProps} from '../BaseProps';
 import {themeProps} from '../utils/themeProps';
+import {lazySurface, LazySurfaceBoundary} from '../utils/lazySurface';
+import {composeEventHandlers} from '../utils/composeEventHandlers';
 import {
+  LINK_TRIGGER,
   ROLELESS_TRIGGER,
   labelledTriggerAttributes,
 } from '../HoverCard/popupTrigger';
-import {formatInstant, formatZoneName} from './formatInstant';
+import {formatInstant, formatZoneName, textDirection} from './formatInstant';
 import {formatRelativeTime} from './formatRelativeTime';
 import {formatTooltipLines, resolveTimezoneID} from './tooltipEntries';
 import type {
@@ -48,6 +46,12 @@ import type {
 } from './tooltipEntries';
 
 import {useMergedRefs} from '../hooks/useMergedRefs';
+import {useLinkComponent} from '../Link/useLinkComponent';
+import {useTapRecognizer} from '../Layer/gestureCounter';
+import {computeTargetAndRel} from '../Link/computeTargetAndRel';
+import type {LinkComponentType} from '../Link/types';
+import {isSafeDestination} from '../utils/safeUrl';
+import {focusOutlineProps} from '../utils/focusOutline.stylex';
 import {
   registerEnglishFallback,
   useComponentTranslator,
@@ -58,7 +62,9 @@ registerEnglishFallback(english);
 // Load the overlay lazily so a card-less Timestamp — the default — never
 // bundles HoverCard or the copy affordance's Icon/IconButton. Mirrors the code
 // split the read-only Tooltip path used before it.
-const LazyTimestampHoverCard = lazy(async () => import('./TimestampHoverCard'));
+const LazyTimestampHoverCard = lazySurface(
+  async () => import('./TimestampHoverCard'),
+);
 
 // =============================================================================
 // Types
@@ -193,6 +199,31 @@ export interface TimestampProps extends BaseProps<HTMLTimeElement> {
    * Font weight override.
    */
   weight?: TextWeight;
+  /**
+   * Destination that makes the timestamp a link, such as the comment or the
+   * revision the time belongs to. The link renders through the shared link
+   * component: `as`, else the `LinkProvider` component, else a native anchor.
+   * The link, not the `time`, takes the tab stop and is the hover card's
+   * trigger, so the card still opens on hover and on keyboard focus. Event props, `onClick` included,
+   * stay on the `time` element, so put navigation work in the link component.
+   * A destination that the shared navigation rule rejects renders no link.
+   */
+  href?: string;
+  /**
+   * Custom link component for `href`, such as a framework router's link.
+   * Overrides the `LinkProvider` component. Applies only with `href`. The
+   * component must render an anchor and pass `ref`, `className`, and `style`
+   * to it: the hover card attaches there, and the link's look comes through
+   * them.
+   */
+  as?: LinkComponentType;
+  /**
+   * HTML `target` attribute for the link. Applies only with `href`. A
+   * `'_blank'` target adds `noopener noreferrer` to `rel`, as Link does.
+   */
+  target?: string;
+  /** HTML `rel` attribute for the link. Applies only with `href`. */
+  rel?: string;
   /** Test ID for testing frameworks. */
   'data-testid'?: string;
 }
@@ -211,6 +242,15 @@ const styles = stylex.create({
     lineHeight: 'inherit',
     color: 'inherit',
     fontWeight: 'inherit',
+  },
+  link: {
+    color: 'inherit',
+    textDecoration: {
+      default: 'none',
+      ':hover:where(:not(:disabled,[aria-disabled="true"]))': {
+        '@media (hover: hover)': 'underline',
+      },
+    },
   },
 });
 
@@ -331,6 +371,10 @@ export function Timestamp({
   size,
   color = 'secondary',
   weight,
+  href,
+  as,
+  target,
+  rel,
   xstyle,
   className,
   style,
@@ -343,6 +387,17 @@ export function Timestamp({
   const calendar = useCalendarSystem(undefined, 'Timestamp');
   const timeRef = useRef<HTMLTimeElement>(null);
   const mergedTimeRef = useMergedRefs(ref, timeRef);
+  const LinkComponent = useLinkComponent(as);
+  const linkRef = useRef<HTMLElement>(null);
+  // A tap on the link can focus it before the card loads. The card then
+  // attaches to a focused link, but a tap on a link opens no card. The
+  // decision is made at focus: a focus while a touch or pen press waits for
+  // its tap is that tap's focus.
+  const linkTap = useTapRecognizer();
+  const isLinkTapRef = useRef(false);
+  // A rejected destination renders no link. The time then keeps its own tab
+  // stop, so the card stays reachable from the keyboard.
+  const isLinked = href != null && isSafeDestination(href);
   // Only relative and auto formats depend on the current time. Absolute
   // formats never read the clock, so they render identically on the server,
   // in a static prerender, and on the client. A clock-dependent format reads
@@ -357,6 +412,18 @@ export function Timestamp({
   );
   // The open card's id, which the card reports as it shows and hides.
   const [openCardId, setOpenCardId] = useState<string | null>(null);
+  // The card did not download. The next hover or focus asks for it again.
+  const [isCardUnavailable, setIsCardUnavailable] = useState(false);
+  const retryCard = () => setIsCardUnavailable(false);
+  // A new trigger needs a new card. The old card unmounts without reporting
+  // its hide, so forget its id. Without a link, the link component does not
+  // matter.
+  const triggerLink = isLinked ? LinkComponent : null;
+  const [trigger, setTrigger] = useState({link: triggerLink, count: 0});
+  if (trigger.link !== triggerLink) {
+    setTrigger({link: triggerLink, count: trigger.count + 1});
+    setOpenCardId(null);
+  }
   const [now, setNow] = useState<Date | null>(() =>
     needsClock && canReadClock ? new Date() : null,
   );
@@ -506,7 +573,7 @@ export function Timestamp({
     (isRelativeFormat(effectiveFormat) || entries !== undefined);
 
   // A card that unmounts while open never reports its hide. Without a card,
-  // forget its id, so the time names no element that is gone.
+  // forget its id, so the trigger names no element that is gone.
   if (!showTooltip && openCardId !== null) {
     setOpenCardId(null);
   }
@@ -536,6 +603,7 @@ export function Timestamp({
               timeZone: undefined,
               calendar,
             }),
+            dir: textDirection('full', locale),
             zoneName: formatZoneName(date, locale),
             isCopyable: true,
           },
@@ -552,6 +620,9 @@ export function Timestamp({
       ref={mergedTimeRef}
       dateTime={isoString}
       data-testid={testId}
+      // The text keeps its character order on a page of either direction.
+      // A caller's dir wins.
+      dir={textDirection(effectiveFormat, locale)}
       {...stylex.props(styles.time)}
       {...rest}
       // `ariaLabelText` is '' only for an invalid date, which bails out
@@ -565,19 +636,63 @@ export function Timestamp({
         ? {'aria-label': ariaLabelText}
         : {})}
       // A bare <time> cannot take focus. Add the tab stop only while a card
-      // is attached, so keyboard users can open it. A caller's tabIndex wins.
-      {...(showTooltip && rest.tabIndex == null ? {tabIndex: 0} : {})}
+      // is attached and no link holds it, so keyboard users can open it. A
+      // caller's tabIndex wins.
+      {...(showTooltip && !isLinked && rest.tabIndex == null
+        ? {tabIndex: 0}
+        : {})}
       // The time names the open card after a caller's own ids. The time role
       // supports neither aria-haspopup nor aria-expanded.
-      {...(showTooltip
+      {...(showTooltip && !isLinked
         ? labelledTriggerAttributes(
             ROLELESS_TRIGGER,
             {controls: rest['aria-controls']},
             {id: openCardId, isOpen: openCardId != null},
           )
+        : null)}
+      {...(isCardUnavailable
+        ? {
+            onPointerEnter: composeEventHandlers(
+              rest.onPointerEnter,
+              retryCard,
+            ),
+            onFocus: composeEventHandlers(rest.onFocus, retryCard),
+          }
         : null)}>
       {displayText}
     </time>
+  );
+
+  // The link is the tab stop and the card's trigger.
+  const content = isLinked ? (
+    <LinkComponent
+      ref={linkRef}
+      href={href}
+      {...computeTargetAndRel(target, rel)}
+      {...focusOutlineProps.focusVisible(styles.link)}
+      onPointerDown={(event: ReactPointerEvent<HTMLElement>) => {
+        linkTap.press(event.nativeEvent, event.currentTarget, () => {});
+      }}
+      onFocus={() => {
+        isLinkTapRef.current = linkTap.isTouchPressCurrent();
+        if (isCardUnavailable) {
+          retryCard();
+        }
+      }}
+      onBlur={() => {
+        isLinkTapRef.current = false;
+      }}
+      {...(showTooltip
+        ? labelledTriggerAttributes(
+            LINK_TRIGGER,
+            {},
+            {id: openCardId, isOpen: openCardId != null},
+          )
+        : null)}>
+      {timeElement}
+    </LinkComponent>
+  ) : (
+    timeElement
   );
 
   // Keep the focusable node outside Suspense. Attaching the lazy overlay must
@@ -591,17 +706,21 @@ export function Timestamp({
         weight={weight}
         xstyle={xstyle}
         {...timestampProps}>
-        {timeElement}
+        {content}
       </Text>
       {showTooltip && (
-        <Suspense fallback={null}>
+        <LazySurfaceBoundary
+          resetKey={!isCardUnavailable}
+          onLoadFailure={() => setIsCardUnavailable(true)}>
           <LazyTimestampHoverCard
+            key={trigger.count}
             getLines={getLines}
             label={t('@astryx.timestamp.detailsLabel')}
-            triggerRef={timeRef}
+            triggerRef={isLinked ? linkRef : timeRef}
             onCardOpenChange={setOpenCardId}
+            isLinkTapRef={isLinkTapRef}
           />
-        </Suspense>
+        </LazySurfaceBoundary>
       )}
     </>
   );

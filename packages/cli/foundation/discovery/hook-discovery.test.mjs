@@ -18,6 +18,7 @@ import {
   discoverHooks,
   findHookDoc,
   getAllHookNames,
+  getOpenableHookNames,
 } from './hook-discovery.mjs';
 import {compareText} from '../text/compare-text.mjs';
 
@@ -129,6 +130,29 @@ describe('discoverHooks (real core)', () => {
     });
     expect(findHookDoc(core, 'createThing')).toBe(
       path.join(dir, 'createThing.doc.mjs'),
+    );
+  });
+
+  it('names a factory listed beside its own hook among the names `hook` opens', () => {
+    const core = mkTmp('as-hd-openable-');
+    const dir = path.join(core, 'src', 'thing');
+    fs.mkdirSync(dir, {recursive: true});
+    fs.writeFileSync(
+      path.join(dir, 'useThing.doc.mjs'),
+      "export default {\n  category: 'interaction',\n};\n",
+    );
+    fs.writeFileSync(
+      path.join(dir, 'createThing.doc.mjs'),
+      "export default {\n  relatedHooks: ['useThing'],\n  category: 'interaction',\n};\n",
+    );
+    expect(getAllHookNames(core)).toEqual(['useThing']);
+    // The listed hooks keep their order; the factory follows them.
+    expect(getOpenableHookNames(core)).toEqual(['useThing', 'createThing']);
+    expect(getOpenableHookNames(core, name => name !== 'useThing')).toEqual([
+      'createThing',
+    ]);
+    expect(getOpenableHookNames(core, undefined, new Set(['other']))).toEqual(
+      [],
     );
   });
 

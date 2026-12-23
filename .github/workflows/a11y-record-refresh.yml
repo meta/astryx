@@ -1,0 +1,52 @@
+# Copyright (c) Meta Platforms, Inc. and affiliates.
+
+# Weekly, re-records .github/a11y-contract-durations.json from main's latest passing release check and opens or
+# refreshes one pull request that changes only that record (spec:AST-030 FR23). It never pushes to main or merges.
+name: Accessibility contract record refresh
+
+on:
+  schedule:
+    - cron: '47 12 * * 1'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: a11y-record-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - name: Re-record and open or refresh the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ci/a11y-durations-refresh
+          LEGS: '^Accessibility spec-test contracts \([0-9]+/[0-9]+\)$'
+        run: |
+          set -euo pipefail
+          runs=$(gh run list --workflow ci.yml --branch main --event workflow_dispatch --status success --limit 100 --json databaseId --jq '.[].databaseId')
+          for run in $runs; do
+            gh run view "$run" --json jobs --jq '.jobs[] | select(.name | test(env.LEGS)) | .databaseId' > "$RUNNER_TEMP/legs.txt"
+            [ -s "$RUNNER_TEMP/legs.txt" ] && break
+          done
+          [ -s "$RUNNER_TEMP/legs.txt" ] || { echo "::warning::No passing release check in main's latest 100 dispatches; the record stays as it is."; exit 0; }
+          while read -r job; do gh api --allow-escape-sequences "repos/$GITHUB_REPOSITORY/actions/jobs/$job/logs" > "$RUNNER_TEMP/leg-$job.log"; done < "$RUNNER_TEMP/legs.txt"
+          node .github/scripts/a11y-contract-shard.mjs record "$RUNNER_TEMP"/leg-*.log
+          changed=$(git status --porcelain | cut -c4-)
+          [ -n "$changed" ] || { echo "The record already matches that release check."; exit 0; }
+          [ "$changed" = .github/a11y-contract-durations.json ] || { echo "::error::The refresh changed more than the record: $changed"; exit 1; }
+          if git fetch --quiet origin "refs/heads/$BRANCH" && git diff --quiet FETCH_HEAD -- "$changed"; then echo "The refresh branch already carries this record."
+          else git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit --quiet -m 'ci: refresh the recorded accessibility contract times' -- "$changed"; git push --force origin "HEAD:refs/heads/$BRANCH"; fi
+          RUN_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run" node --input-type=module -e 'import {execFileSync} from "node:child_process"; import {openOrRefresh} from "./.github/scripts/node-record-refresh.mjs";
+            const body = `Re-recorded from the release check ${process.env.RUN_URL} with \`a11y-contract-shard.mjs record\`; changes only the record. The workflow token starts no CI: someone with write access reopens this pull request to run it.`;
+            console.log(openOrRefresh(args => execFileSync("gh", args, {encoding: "utf8"}), {branch: process.env.BRANCH, title: "ci: refresh the recorded accessibility contract times", body}).url);'

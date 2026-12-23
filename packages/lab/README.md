@@ -48,7 +48,7 @@ import '@astryxdesign/core/astryx.css';
 import '@astryxdesign/lab/lab.css';
 ```
 
-> Canary builds follow `main`'s tip, published at most once an hour and on demand (`0.x.y-canary.<sha>`). They can break between any two versions — pin an exact version if you need stability.
+> Canary builds follow `main`'s tip, published at most once an hour and on demand (`<core version>-canary.g<short-sha>`, such as `0.7.22-canary.gabc1234`). They can break between any two versions — pin an exact version if you need stability.
 
 ## Documenting a Lab component (canary docsite)
 

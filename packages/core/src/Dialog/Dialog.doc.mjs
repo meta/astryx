@@ -69,7 +69,7 @@ export const docs = {
     ],
   },
   description:
-    'Modal dialog using the native <dialog> element. Modal and inline content starts with theme body text defaults. Ancestor surface/group membership ends as a whole, including group-owned state. Explicit props and unrelated contexts remain unchanged. Place intentional groups and complete required providers inside the dialog. With reduced motion the dialog never slides or scales in: on a touch screen it fades in, in 200 ms or less, and with a mouse it appears at once. On a phone or tablet (a coarse primary pointer), a tap or a drag that lands while the dialog is still entering reaches nothing, and the dialog finishes entering; keys and assistive technology stay live, and a mouse or a trackpad still clicks: at once when it was the last pointer used, otherwise once it moves.',
+    'Modal dialog using the native <dialog> element. Modal and inline content starts with theme body text defaults. Ancestor surface/group membership ends as a whole, including group-owned state. Explicit props and unrelated contexts remain unchanged. Place intentional groups and complete required providers inside the dialog. With reduced motion the dialog never slides or scales in: it fades in, in 200 ms or less, on every pointer. On a phone or tablet (a coarse primary pointer), a tap or a drag that lands while the dialog is still entering reaches nothing, and the dialog finishes entering; keys and assistive technology stay live, and a mouse or a trackpad still clicks: at once when it was the last pointer used, otherwise once it moves.',
   props: [
     {
       name: 'isOpen',
@@ -121,7 +121,7 @@ export const docs = {
       name: 'purpose',
       type: "'required' | 'form' | 'info'",
       description:
-        'Controls dismissal behavior: required disables Escape and backdrop click; form disables backdrop click after interaction; info allows both.',
+        'Controls dismissal behavior: required disables Escape and backdrop click; form disables backdrop click from the start and keeps Escape; info allows both.',
       default: "'info'",
     },
     {
@@ -217,7 +217,7 @@ export const docs = {
 export const docsZh = {
   usage: {
     description:
-      'Dialog displays a modal overlay that blocks interaction with the page until the user responds. Use it for delete confirmations, edit forms, terms acceptance, or any decision that should not be skipped.',
+      'Dialog 显示一个模态浮层，在用户响应之前阻止与页面的交互。用于删除确认、编辑表单、条款接受，或任何不应跳过的决定。\n\n如果想在不管理打开状态的情况下显示对话框，请使用 `useImperativeDialog` Hook：调用 `dialog.show(content)`，并在组件树中渲染 `dialog.element`。',
     bestPractices: [
       {
         guidance: false,
