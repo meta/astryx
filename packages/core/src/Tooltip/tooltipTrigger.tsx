@@ -25,6 +25,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
+import * as stylex from '@stylexjs/stylex';
 import type {ContextRenderProps} from '../Layer/useLayer';
 import {useTapRecognizer, TOUCH_POINTER_TYPES} from '../Layer/gestureCounter';
 import {useCommittedRef} from '../hooks/useCommittedRef';
@@ -68,6 +69,25 @@ const tooltipLayer = createModuleLoader<typeof TooltipLayerModule>(
       ),
   },
 );
+// The same box as the layer's position marker, which the layer renders after
+// its trigger from its first render. The trigger part renders it until the
+// layer does, so the trigger's siblings do not change when the layer loads.
+// Styles that read sibling order, such as `:last-child`, then match as they
+// do once the layer has loaded.
+const styles = stylex.create({
+  marker: {
+    display: 'none',
+    position: 'fixed',
+    insetInlineStart: 0,
+    insetBlockStart: 0,
+    width: 0,
+    height: 0,
+    overflow: 'hidden',
+    visibility: 'hidden',
+    pointerEvents: 'none',
+  },
+});
+
 const readNoLayer = (): typeof TooltipLayerModule | null => null;
 
 /**
@@ -563,9 +583,14 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
     }
     // Before the layer module loads, a hidden copy of the text describes the
     // trigger, as it does until the layer first mounts.
-    return describes ? (
-      <TooltipDescription id={descriptionId}>{children}</TooltipDescription>
-    ) : null;
+    return (
+      <>
+        {describes ? (
+          <TooltipDescription id={descriptionId}>{children}</TooltipDescription>
+        ) : null}
+        <template {...stylex.props(styles.marker)} />
+      </>
+    );
   };
 
   return {

@@ -21,6 +21,7 @@ type Rtl = typeof RtlModule;
 let rtl: Rtl;
 let useTooltip: (options?: TooltipOptions) => TooltipReturn;
 let isTooltipLayerLoaded: () => boolean;
+let loadTooltipLayer: () => Promise<boolean>;
 
 // jsdom implements neither the Popover API nor `:popover-open`.
 const originalMatches = HTMLElement.prototype.matches;
@@ -44,7 +45,8 @@ beforeEach(async () => {
   document.elementFromPoint = vi.fn(() => null);
   vi.resetModules();
   rtl = await import('@testing-library/react');
-  ({useTooltip, isTooltipLayerLoaded} = await import('./tooltipTrigger'));
+  ({useTooltip, isTooltipLayerLoaded, loadTooltipLayer} =
+    await import('./tooltipTrigger'));
   vi.useFakeTimers();
 });
 
@@ -376,6 +378,25 @@ describe('useTooltip — first load', () => {
     rtl.fireEvent.scroll(document);
     await settleLoad();
     expect(openTooltip()).toHaveTextContent('Helpful text');
+  });
+
+  it("keeps the trigger's siblings the same when the layer loads", async () => {
+    // Styles that read sibling order, such as an end area's `:last-child`
+    // edge rule, must match the trigger the same before and after the load.
+    rtl.render(<Harness />);
+    const siblings = () =>
+      [...(trigger().parentElement as HTMLElement).children].map(el =>
+        el.hasAttribute('data-astryx-tooltip-description')
+          ? 'description'
+          : el.tagName.toLowerCase(),
+      );
+    const beforeLoad = siblings();
+    expect(beforeLoad).toEqual(['button', 'description', 'template']);
+    await rtl.act(async () => {
+      await loadTooltipLayer();
+    });
+    expect(isTooltipLayerLoaded()).toBe(true);
+    expect(siblings()).toEqual(beforeLoad);
   });
 
   it('hands the group from the first tooltip to the next at once once the layer has loaded', async () => {

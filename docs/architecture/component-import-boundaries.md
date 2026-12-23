@@ -355,7 +355,7 @@ one pending load per module, caches a success, and resets after a failure.
 | ----------------------------------------------------- | ---------------------------------------------- | --------------------------- | ---------- | ----------------------------------------------------------------------------------------------------------------------- |
 | `Text/TruncationTooltip` → `Layer/gestureCounter`     | Text, Heading, Button, IconButton, Link, Table | 1.4 KB (Text, Heading)      | INV1, INV8 | Text's truncation tooltip path loads statically, so its touch code serves no deferred surface                           |
 | `Tooltip/tooltipTrigger` → `Layer/gestureCounter`     | Button, IconButton                             | 0.0 KB (Button, IconButton) | INV1, INV8 | a tooltip's trigger part no longer recognizes the tap that loads its layer (INV1, INV8)                                 |
-| `Link/Link` → `Tooltip`                               | Link                                           | 3.7 KB                      | INV1       | Text's truncation tooltip path stops loading the Tooltip component on demand (INV11 gap), so the component is base code |
+| `Link/Link` → `Tooltip`                               | Link                                           | 3.8 KB                      | INV1       | Text's truncation tooltip path stops loading the Tooltip component on demand (INV11 gap), so the component is base code |
 | `Table/tableContextMenu` → `ContextMenu`              | Table                                          | 75.5 KB                     | INV10      | cells without actions reach no menu module                                                                              |
 
 Costs are the check's own printout in CI: each crossing's removal from the
@@ -393,10 +393,10 @@ an allowlist row does.
   a page that renders only Text. Button, IconButton, Link, and Table reach it the same way
   through Text.
 - INV10 gap: Button's and IconButton's imports reach the tooltip trigger
-  part (`Tooltip/tooltipTrigger`), 2.3 KB gzip, with or without a `tooltip`
+  part (`Tooltip/tooltipTrigger`), 2.4 KB gzip, with or without a `tooltip`
   prop. The tooltip's layer loads on demand (INV1).
 - INV10 gap: Link's import reaches the Tooltip component and its trigger
-  part, 3.7 KB gzip, with or without a `tooltip` prop. The tooltip's layer
+  part, 3.8 KB gzip, with or without a `tooltip` prop. The tooltip's layer
   loads on demand (INV1).
 - INV10 gap: Table's import reaches the cell context menu, 75.5 KB gzip, for
   cells with no actions, while `component:TableCell` PR1 says a cell without
