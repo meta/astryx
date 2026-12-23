@@ -24,11 +24,7 @@ import {
   type FocusEvent,
   type PointerEvent,
 } from 'react';
-import {useTapRecognizer} from '../Layer/gestureCounter';
-import type {
-  TooltipPresentInterest,
-  TooltipPresentInterestState,
-} from '../Tooltip/tooltipPresentInterest';
+import type {TooltipPresentInterestState} from '../Tooltip/tooltipPresentInterest';
 import {warnOnce} from '../utils/devWarning';
 import {createModuleLoader} from '../utils/moduleLoader';
 import {isElement} from '../utils/nodeType';
@@ -84,14 +80,18 @@ export function ProgressBarMarkTick({
     readMarkTooltip,
     readNoMarkTooltip,
   );
-  // The latest hover, tap or focus made before the Tooltip loads. The
-  // Tooltip answers it once when it mounts.
+  // The latest hover or focus made before the Tooltip loads. The Tooltip
+  // answers it once when it mounts. A press only asks: the loaded Tooltip
+  // tells a tap from a scroll.
   const interestRef = useRef<TooltipPresentInterestState>({
     interest: null,
     tapEvent: null,
     isRead: false,
   });
-  const tapRecognizer = useTapRecognizer();
+  // Set by the first mouse or pen move over the mark, until the pointer
+  // leaves. An arrival without a move (the mark slides under a resting
+  // pointer) is no hover, as on a loaded Tooltip.
+  const isHoverStartedRef = useRef(false);
   const setAnchor = useCallback((node: HTMLSpanElement | null) => {
     anchorRef.current = node;
     if (node != null && !isMarkTooltipAsked) {
@@ -100,16 +100,23 @@ export function ProgressBarMarkTick({
     }
   }, []);
   // A mounted Tooltip has its own listeners, so only a mark without one
-  // holds an interest.
-  const want = (
-    interest: Exclude<TooltipPresentInterest, null>,
-    tapEvent: Event | null = null,
-  ) => {
+  // holds an interest. An interest whose own ask fails is dropped, so a later
+  // load for another mark does not answer it.
+  const want = (interest: 'hover' | 'focus') => {
     if (markTooltip.loaded() != null) {
       return;
     }
-    interestRef.current = {interest, tapEvent, isRead: false};
-    askForMarkTooltip();
+    const state: TooltipPresentInterestState = {
+      interest,
+      tapEvent: null,
+      isRead: false,
+    };
+    interestRef.current = state;
+    void markTooltip.tryLoad().then(isLoaded => {
+      if (!isLoaded && interestRef.current === state) {
+        state.interest = null;
+      }
+    });
   };
   const forget = (interest: 'hover' | 'focus') => {
     const state = interestRef.current;
@@ -117,30 +124,27 @@ export function ProgressBarMarkTick({
       state.interest = null;
     }
   };
-  const onPointerEnter = (event: PointerEvent<HTMLSpanElement>) => {
-    if (event.pointerType !== 'touch') {
-      want('hover');
+  const onPointerMove = (event: PointerEvent<HTMLSpanElement>) => {
+    if (event.pointerType === 'touch' || isHoverStartedRef.current) {
+      return;
     }
+    isHoverStartedRef.current = true;
+    want('hover');
+  };
+  const onPointerLeave = () => {
+    isHoverStartedRef.current = false;
+    forget('hover');
   };
   const onPointerDown = (event: PointerEvent<HTMLSpanElement>) => {
-    const isTouch = tapRecognizer.press(
-      event.nativeEvent,
-      event.currentTarget,
-      tapEvent => want('tap', tapEvent),
-    );
     // A mouse press ends a hover, as it does on a mounted Tooltip.
-    if (!isTouch) {
+    if (event.pointerType === 'mouse') {
       forget('hover');
-      askForMarkTooltip();
     }
+    askForMarkTooltip();
   };
   const onFocus = (event: FocusEvent<HTMLSpanElement>) => {
     const target = event.target;
-    if (
-      isElement(target) &&
-      target.matches(':focus-visible') &&
-      !tapRecognizer.isTouchPressCurrent()
-    ) {
+    if (isElement(target) && target.matches(':focus-visible')) {
       want('focus');
     } else {
       askForMarkTooltip();
@@ -154,8 +158,8 @@ export function ProgressBarMarkTick({
         aria-label={label}
         tabIndex={0}
         {...markProps}
-        onPointerEnter={onPointerEnter}
-        onPointerLeave={() => forget('hover')}
+        onPointerMove={onPointerMove}
+        onPointerLeave={onPointerLeave}
         onPointerDown={onPointerDown}
         onFocus={onFocus}
         onBlur={() => forget('focus')}
