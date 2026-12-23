@@ -396,6 +396,42 @@ describe('HoverCard renderTrigger focus return', () => {
     host.remove();
   });
 
+  it('closes on Escape inside a shadow root and returns focus to the control', () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    const shadow = host.attachShadow({mode: 'open'});
+    const container = document.createElement('div');
+    shadow.append(container);
+    render(
+      <HoverCard
+        label="Ruby Cheung"
+        delay={0}
+        hideDelay={0}
+        content={<button type="button">Follow</button>}
+        renderTrigger={props => (
+          <a href="/ruby" {...props}>
+            Ruby
+          </a>
+        )}
+      />,
+      {container},
+    );
+    const control = shadow.querySelector('a') as HTMLElement;
+    fireEvent.mouseEnter(control);
+    advance(0);
+    const follow = shadow.querySelector(
+      '[role="dialog"] button',
+    ) as HTMLElement;
+    act(() => {
+      follow.focus();
+    });
+    fireEvent.keyDown(follow, {key: 'Escape'});
+    advance(0);
+    expect(shadow.activeElement).toBe(control);
+    expect(control).toHaveAttribute('aria-expanded', 'false');
+    host.remove();
+  });
+
   it('returns focus to a control in a shadow root on a controlled close', () => {
     const host = document.createElement('div');
     document.body.append(host);
