@@ -51,15 +51,15 @@ deciding_specs:
 
 ## Contract at a glance
 
-| Area                    | Contract                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Governing contract      | None. No prop, type, or behavior a person sees changes; each surface's own record keeps what it shows and when.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| System behavior         | A public import carries what renders without interaction. Core loads its modules statically and cuts a module's cost before it defers its load. Only the surfaces INV1 lists load on demand: tooltips and layers that are not immediately visible, on first intent or at a moment their own record names (INV1–INV6). Core adds no other deferred load: none that waits for the first paint or for idle time, and none on intent, except `Item`'s deprecated swipe `import()` until CLN-0025 (INV1, INV11, DEC-6). Lab's emoji data `import()` is outside this scope: INV11 governs Core modules. A load through the shared module loader that fails is caught, and the `fallback` its loader call passes renders (INV6, DEC-8). Opt-in capabilities are reachable only through their own import (INV7). A failing check holds both per entry (INV9, DEC-3).                                                                                                                                             |
-| End-user impact         | A page carries a listed layer's code only after intent or at a moment its own record names, and no capability it does not import. A page that does not import a feature's module carries none of its code: a Table that never windows carries no windowing code. The first open of a listed layer surface can wait for its module; the trigger, its name, and focus are there before it loads. When the module fails to load, the page keeps working: the trigger works without its surface, or a static fallback shows content a person must see (INV6).                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| Builder impact          | A component author imports Core modules statically. A large feature goes in its own module (INV7); an optional feature inside a component stays within 0.3 KB gzip where it is unused (INV10). Only the surfaces INV1 lists use the shared module loader. An app that wants to split its code wraps Core components in `React.lazy` and `Suspense` itself. A load-timing problem is solved by cutting cost first; only a tooltip or a layer that is not immediately visible may instead load on demand, by joining INV1's list (INV1, INV11, DEC-6). The check names the import chain that breaks a boundary.                                                                                                                                                                                                                                                                                                                                                                                            |
-| Compatibility/readiness | Additive and internal: no public API changes. Current-state impact lists today's crossings; the allowlist records each one until it is fixed.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| Review checks           | Reject a static import of a listed surface's module (INV1) or a capability module from a public import outside the allowlist; any Core component's static import of the Tooltip or HoverCard path for its own tooltip or card passes (system model); a static import of another surface's module that exceeds INV10's budget with no allowlist row; an `import()`, `React.lazy`, or module-loader call in Core outside INV1's list, apart from `Item`'s deprecated swipe `import()`, kept until CLN-0025 removes it in 0.8.0; see INV11; a load through the shared module loader whose failure reaches an error boundary, an unhandled rejection or the page, or whose loader call passes no `fallback` (INV6); a load that waits for the first paint or for idle time, unless it is a listed surface's load at a moment its own record names; an `import()` of a touch module; a listed surface whose trigger loses its ARIA wiring, focus, or an early intent across the load; a layout shift on load. |
-| Governing rules         | DEC-1 (narrowed by DEC-6), DEC-2, DEC-3, DEC-6, DEC-7, DEC-8; `module:LayerProvider/moduleLoader`; `architecture:react-component-runtime` INV13; `architecture:component-style-authoring` INV6; `spec:AST-080` DEC-5; `spec:AST-013` FR9.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Area                    | Contract                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Governing contract      | None. No prop, type, or behavior a person sees changes; each surface's own record keeps what it shows and when.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| System behavior         | A public import carries what renders without interaction. Core loads its modules statically and cuts a module's cost before it defers its load. Only the surfaces INV1 lists load on demand: tooltips and layers that are not immediately visible, on first intent or at a moment their own record names (INV1–INV6). Core adds no other deferred load: none that waits for the first paint or for idle time, and none on intent, except `Item`'s deprecated swipe `import()` until CLN-0025 (INV1, INV11, DEC-6). Lab's emoji data `import()` is outside this scope: INV11 governs Core modules. Every deferred load, in Core and Lab, goes through the shared module loader, which catches a failed load and renders the `fallback` its loader call passes (INV6, INV12, DEC-8). Opt-in capabilities are reachable only through their own import (INV7). A failing check holds both per entry (INV9, DEC-3).                                                                                                                                                                                        |
+| End-user impact         | A page carries a listed layer's code only after intent or at a moment its own record names, and no capability it does not import. A page that does not import a feature's module carries none of its code: a Table that never windows carries no windowing code. The first open of a listed layer surface can wait for its module; the trigger, its name, and focus are there before it loads. When the module fails to load, the page keeps working: the trigger works without its surface, or a static fallback shows content a person must see (INV6).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Builder impact          | A component author imports Core modules statically. A large feature goes in its own module (INV7); an optional feature inside a component stays within 0.3 KB gzip where it is unused (INV10). Every deferred load, a surface INV1 lists or a Lab module's own data load, goes through the shared module loader and nothing else: no `React.lazy` and no bare `import()` (INV12). An app that wants to split its code wraps Core components in `React.lazy` and `Suspense` itself. A load-timing problem is solved by cutting cost first; only a tooltip or a layer that is not immediately visible may instead load on demand, by joining INV1's list (INV1, INV11, DEC-6). The check names the import chain that breaks a boundary.                                                                                                                                                                                                                                                                                                                                                                 |
+| Compatibility/readiness | Additive and internal: no public API changes. Current-state impact lists today's crossings; the allowlist records each one until it is fixed.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Review checks           | Reject a static import of a listed surface's module (INV1) or a capability module from a public import outside the allowlist; any Core component's static import of the Tooltip or HoverCard path for its own tooltip or card passes (system model); a static import of another surface's module that exceeds INV10's budget with no allowlist row; an `import()`, `React.lazy`, or module-loader call in Core outside INV1's list, apart from `Item`'s deprecated swipe `import()`, kept until CLN-0025 removes it in 0.8.0; see INV11; a `React.lazy` call, or an `import()` outside a `createModuleLoader` import function, in Core or Lab source (INV12); a deferred load whose failure reaches an error boundary, an unhandled rejection or the page, or whose loader call passes no `fallback` (INV6); a load that waits for the first paint or for idle time, unless it is a listed surface's load at a moment its own record names; an `import()` of a touch module; a listed surface whose trigger loses its ARIA wiring, focus, or an early intent across the load; a layout shift on load. |
+| Governing rules         | DEC-1 (narrowed by DEC-6), DEC-2, DEC-3, DEC-6, DEC-7, DEC-8; `module:LayerProvider/moduleLoader`; `architecture:react-component-runtime` INV13; `architecture:component-style-authoring` INV6; `spec:AST-080` DEC-5; `spec:AST-013` FR9.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 
 This table is a review projection; the body below is authoritative.
 
@@ -132,8 +132,9 @@ hook's own import reaches the engine.
 
 The shared module loader (`utils/moduleLoader.ts`, `createModuleLoader`) holds
 one pending load per module, caches a success, and resets after a failure. It
-catches a failed load and renders the load's `fallback` (INV6).
-`module:LayerProvider/moduleLoader` owns its contract.
+is the only route to a deferred module (INV12), it catches a failed load, and
+it renders the load's `fallback` (INV6). `module:LayerProvider/moduleLoader`
+owns its contract.
 
 ## Boundaries and invariants
 
@@ -157,7 +158,7 @@ catches a failed load and renders the load's `fallback` (INV6).
   INV11 governs Core modules; a Lab module's own data load, such as the
   emoji picker's data, is outside it. For a surface on this list, a public import reaches the
   deferred surface module only through `import()` behind the shared module
-  loader or `React.lazy`; any Core component may import the same
+  loader (INV12); any Core component may import the same
   Tooltip or HoverCard module statically for its own tooltip or card (system
   model, INV10). The eager part of such an entry holds only
   the trigger contract: the ARIA attributes and ids INV3 requires, the intent
@@ -206,22 +207,25 @@ catches a failed load and renders the load's `fallback` (INV6).
   or in a slot whose size is reserved before load. Nothing shows a false
   state (`spec:AST-013` FR9).
 - **INV6 — A failed load leaves the page working.** When a deferred module
-  loaded through the shared module loader fails to load, the loader catches
-  the failure: it reaches no error boundary and raises no unhandled rejection
-  or uncaught page error. The `fallback` the loader call passes then renders
-  in the surface's place (`module:LayerProvider/moduleLoader` FR3). A `null`
+  fails to load, the shared module loader catches the failure (INV12): it
+  reaches no error boundary and raises no unhandled rejection or uncaught
+  page error. The `fallback` the loader call passes then renders in the
+  surface's place (`module:LayerProvider/moduleLoader` FR3). A `null`
   fallback renders nothing: the trigger and the page stay mounted and
   operable, the held intent is dropped, and any native behavior the trigger
-  suppressed returns (the browser's own context menu). Development builds
-  warn once per loader. A later intent asks the loader again, and the
-  fallback renders until a load succeeds; the loader asks at no other time
-  (DEC-8). Whether an ask fetches the chunk again is the browser's, so a
-  later intent recovers only where the engine fetches a failed URL again: in
-  a build that loads chunks as native ES modules, Chromium 159 and WebKit
-  27.2 fetch it again and the surface recovers, while Chromium 149, Firefox
-  151 and WebKit 26.5 keep the failed module for that URL, so the fallback
-  renders until the page reloads. A surface that loads through DEC-7's
-  lazy-surface boundary gets the behavior that boundary gives (DEC-7).
+  suppressed returns (the browser's own context menu). A non-null fallback
+  is a static stand-in for content a person must see or for an action that
+  is the only path to a task (`architecture:interaction-modality` INV7).
+  Development builds warn once per loader. A later intent asks the loader
+  again, and the fallback renders until a load succeeds; the loader asks at
+  no other time (DEC-8). Whether an ask fetches the chunk again is the
+  browser's, so a later intent recovers only where the engine fetches a
+  failed URL again: in a build that loads chunks as native ES modules,
+  Chromium 159 and WebKit 27.2 fetch it again and the surface recovers,
+  while Chromium 149, Firefox 151 and WebKit 26.5 keep the failed module for
+  that URL, so the fallback renders until the page reloads. A surface on
+  DEC-7's lazy-surface boundary gets the same behavior from that boundary
+  until it moves to the loader (INV12 gap).
 - **INV7 — Opt-in capabilities are reachable only through their own
   import.** A capability's code lives in modules that only its own public
   import (its hook, constructor, or plugin factory) reaches. The component it
@@ -349,7 +353,8 @@ catches a failed load and renders the load's `fallback` (INV6).
 
 - **INV11 — Core defers no load outside INV1's list.** Outside INV1's list, a Core
   module reaches every module it uses through a static import. Core has no
-  `import()`, `React.lazy`, or shared module-loader call outside that list.
+  shared module-loader call outside that list, and no `import()` or
+  `React.lazy` call anywhere outside the loader (INV12).
   No Core module load waits for the page's first paint or for idle time,
   except a listed surface's load at a moment its own record names (INV2), and
   no module outside the list loads on intent. A feature keeps its cost down by
@@ -365,6 +370,21 @@ catches a failed load and renders the load's `fallback` (INV6).
   shared modules. Deferring a load is not the first tool: only a tooltip or
   a layer that is not immediately visible may load on demand, and only by
   joining INV1's list (DEC-6, fourth amendment).
+
+- **INV12 — A deferred load goes only through the shared module loader.**
+  A Core or Lab source module reaches a module on demand only through
+  `createModuleLoader` (`utils/moduleLoader.ts`; Lab imports it from
+  `@astryxdesign/core/internal/module-loader`). It has no `React.lazy` call,
+  and no `import()` call outside the import function it passes to
+  `createModuleLoader`. The loader catches each failed load and applies the
+  load's `fallback` (INV6, `module:LayerProvider/moduleLoader`). INV1
+  and INV11 say which deferred loads Core has; this rule says how every
+  deferred load is made, in Core and in Lab. A type position
+  (`typeof import('…')`), tests, stories, and docs are outside it. The lint
+  rule `@astryx/no-direct-deferred-load` holds it, and review holds it where
+  the rule does not reach (Verification). DEC-7's lazy-surface boundary is
+  the interim route for the surfaces its gap lists until they move to the
+  loader.
 
 ### Allowlist
 
@@ -432,6 +452,15 @@ an allowlist row does.
 - INV6 gap: Text's truncation tooltip, the cut-text module, PowerSearch's
   value-only matches, and Lab's EmojiPicker data drop a failed load with no
   development warning.
+- INV12 gap: the Popover sheet, the menu sheet DropdownMenu and ContextMenu
+  share, the Tokenizer and PowerSearch sheets, Timestamp's details card and
+  `Item`'s deprecated swipe layer load through `React.lazy` inside DEC-7's
+  lazy-surface boundary, which catches a failed load with an error boundary.
+  ProgressBar's mark tooltips load through `React.lazy` with no boundary.
+  Lab's EmojiPicker loads its emoji data through a bare `import()` with its
+  own retry.
+- INV12 gap: no lint rule fails on a `React.lazy` call or on an `import()`
+  outside a `createModuleLoader` import function.
 - INV9 gap: the check does not measure INV7's wiring allowance. An entry's
   wiring for a capability it does not import can exceed 0.3 KB gzip, and the
   check does not fail.
@@ -471,7 +500,7 @@ Review against this record when a change:
   module or a capability module;
 - adds an `import()`, a `React.lazy` call, a module loader, or an intent
   listener that starts one (INV11 allows none in Core outside INV1's list,
-  apart from `Item`'s deprecated swipe `import()`, kept until CLN-0025 removes it in 0.8.0; see INV11);
+  apart from `Item`'s deprecated swipe `import()`, kept until CLN-0025 removes it in 0.8.0; see INV11; INV12 allows an `import()` only inside a `createModuleLoader` import function, in Core and Lab);
 - adds or changes a deferred load's `fallback`, or the shared module
   loader's handling of a failed load (INV6);
 - adds a surface revealed by interaction, or an opt-in capability; or
@@ -753,7 +782,7 @@ It is one helper for any listed surface whose record names idle time, and it
 is not specific to sheets (INV2). Rejected: a copy of the wait in each
 surface.
 
-### DEC-8 — The shared loader catches a failed load, and each call declares its fallback
+### DEC-8 — Every deferred load goes through one shared loader that catches its failure
 
 **Reference:** `architecture:component-import-boundaries/DEC-8`
 **Decider:** `cixzhang`, `2026-12-09 15:53 PT`; answer `2026-12-09 18:52 PT`
@@ -768,17 +797,21 @@ site setting up its own deferred load against the system doing it.
 Owner decision, 2026-12-09 18:52 PT: no new vocabulary; each component
 states its own failure behavior through the shared loader.
 
-The shared module loader catches each failed load, so a failed load through
-it never reaches React rendering or the page (INV6). Each component declares
-what renders when its load fails, in existing vocabulary: its loader call
-passes a `fallback`, a React node, and `null` renders nothing
-(`module:LayerProvider/moduleLoader` FR3, DEC-1). The loader adds no behavior
-names, module kinds or retry modes: a later intent asks again, and the
-fallback renders until a load succeeds (FR4). In an engine that keeps a
-failed module, it renders until the page reloads (INV6).
+Every deferred load in Core and Lab goes through the shared module loader,
+and the loader catches its failure, so a failed load never reaches React
+rendering or the page (INV6, INV12). Each component declares what renders
+when its load fails, in existing vocabulary: its loader call passes a
+`fallback`, a React node, and `null` renders nothing
+(`module:LayerProvider/moduleLoader` FR3, DEC-1). The loader adds no
+behavior names, module kinds or retry modes: a later intent asks again, and
+the fallback renders until a load succeeds (FR4). In an engine that keeps a
+failed module, it renders until the page reloads (INV6). The surfaces on
+DEC-7's interim lazy-surface boundary move to the loader.
 
-Rejected: the loader asking again by itself, at a reconnect or on a timer,
-which would add a retry mode.
+Rejected: `React.lazy` for a deferred module, because it keeps a failed
+load in every engine and throws the failure into rendering; and the loader
+asking again by itself, at a reconnect or on a timer, which would add a
+retry mode.
 
 ## Open questions
 
@@ -803,3 +836,4 @@ which would add a retry mode.
 | INV9       | The check's own tests: a stale allowlist row, an unlisted crossing, an allowed Tooltip-path or cell-menu crossing with no row, and the printed import chain                                                                                                                                                                                                                                                                                                                                                                      | A crossing outside the allowed set passes unlisted; an allowed crossing fails; a stale row passes; a failure without its import chain                                                                                                                                                                                                            |
 | INV10      | The per-page first-load report from `pnpm size:pages` on INV10's four reference pages (docs, form, menu, table, each defined by its component set), base against head, for a page that renders each changed component without its optional feature; the entry-boundary check (INV9) against the "Must not reach" table, with its own tests: a fixture entry that reaches a listed module, a row for an entry the check does not build, and a removed row reported against the base                                               | An unused optional feature with no named entry adds more than 0.3 KB gzip of first-load JavaScript, a named entry adds more than its stated bound, or a pull request that grows a shared module reports no per-page delta; an entry reaches a module its "Must not reach" row lists and the check passes; a removed row is not reported          |
 | INV11      | The entry-boundary check's closed list of `import()` calls in Core source (`DEFERRED_LOADS`), with its own tests: a call outside the list fails, a listed call that is gone fails, and a row the base revision's list lacks is reported. Evidence gap: no check fails on a new `import()` added with its own list row (the report goes to review), on a new call to an existing module-loader function, or on a load that waits for the first paint or for idle time outside a listed surface's named moment; review holds those | A deferred load outside INV1's list and INV11's Item exception merges; a new list row merges without being reported; a load waits for the first paint or for idle time outside a listed surface's named moment                                                                                                                                   |
+| INV12      | The lint rule `@astryx/no-direct-deferred-load` in `internal/eslint-plugin-astryx`, with its own tests: a `React.lazy` call fails, an `import()` outside a `createModuleLoader` import function fails, an `import()` inside one passes, and a `typeof import('…')` type passes. Evidence gap: no such rule is in `internal/eslint-plugin-astryx`; review holds INV12 against the Review checks, and the entry-boundary check's `DEFERRED_LOADS` list names each Core `import()` call                                             | A `React.lazy` call or an `import()` outside a `createModuleLoader` import function merges in Core or Lab source                                                                                                                                                                                                                                 |

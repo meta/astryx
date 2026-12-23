@@ -20,6 +20,7 @@ parent_component: component:LayerProvider
 references:
   [
     architecture:component-import-boundaries/DEC-8,
+    architecture:interaction-modality,
     architecture:knowledge-contracts,
   ]
 ---
@@ -43,19 +44,20 @@ references:
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Public contract         | None. `createModuleLoader` in `packages/core/src/utils/moduleLoader.ts` is internal: Core imports it by relative path, and Lab imports it from `@astryxdesign/core/internal/module-loader`, which is outside the public API.                                                                                                             |
 | Behavior                | One shared load per module. The loader catches every failed load, so none reaches React rendering or the page. Each loader call passes a `fallback`: what renders in the surface's place while its module is unavailable, `null` for nothing. It renders until a later intent loads the module. Development builds warn once per loader. |
-| End-user impact         | A person whose connection drops a deferred chunk keeps a working page: the trigger works without its surface, or the surface's fallback shows instead. In an engine that keeps a failed module, the surface stays unavailable until the page reloads.                                                                                    |
-| Builder impact          | None for apps. Each loader call passes its own `fallback` (DEC-1).                                                                                                                                                                                                                                                                       |
+| End-user impact         | A person whose connection drops a deferred chunk keeps a working page: the trigger works without its surface, or a static stand-in shows content they must see. In an engine that keeps a failed module, the surface stays unavailable until the page reloads.                                                                           |
+| Builder impact          | None for apps. A Core or Lab author defers a module only through this loader (`architecture:component-import-boundaries` INV12). Each loader call passes its own `fallback` (DEC-1).                                                                                                                                                     |
 | Compatibility/readiness | Internal; no public API or default changes. Draft. FR2 gap, FR3 gap and FR5 gap below.                                                                                                                                                                                                                                                   |
-| Review checks           | Reject a failure that reaches an error boundary, an unhandled rejection or an uncaught page error; a loader call with no `fallback`; a kept failure; a second development warning for one loader; a load the loader starts with no caller asking.                                                                                        |
-| Governing rules         | `architecture:component-import-boundaries` INV6, DEC-8; `architecture:knowledge-contracts` DEC-22 (an internal module other components import needs a record).                                                                                                                                                                           |
+| Review checks           | Reject a deferred load outside this loader; a failure that reaches an error boundary, an unhandled rejection or an uncaught page error; a loader call with no `fallback`; a kept failure; a second development warning for one loader; a load the loader starts with no caller asking.                                                   |
+| Governing rules         | `architecture:component-import-boundaries` INV6, INV12, DEC-8; `architecture:interaction-modality` INV7; `architecture:knowledge-contracts` DEC-22 (an internal module other components import needs a record).                                                                                                                          |
 
 This table is a review projection; the body below is authoritative.
 
 ## Intent
 
 A deferred load can fail: a dropped connection, a blocked request, or a
-chunk a deploy removed. The shared module loader catches that failure for each
-load it serves and renders what the page shows instead. A surface's own record says
+chunk a deploy removed. The shared module loader is the one place where Core
+and Lab load a module on demand, so it is the one place that catches that
+failure and renders what the page shows instead. A surface's own record says
 what its `fallback` shows; this record says how the loader renders it and
 asks again.
 
@@ -98,13 +100,13 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 ## Behavioral contract
 
-| ID  | Candidate invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Basis                                                                                 | Draft review state |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- | ------------------ |
-| FR1 | One loader holds one pending load of its module. A second ask while it runs shares it. A success is kept, and the module is readable at once from then on, with no suspended render. Each successful load tells the loader's subscribers.                                                                                                                                                                                                                                                                                                                                            | current behavior                                                                      | settled            |
-| FR2 | The loader catches every failed load. No failure leaves the loader as a thrown error or a rejected promise: none reaches a React render, an error boundary, an unhandled rejection, or an uncaught page error.                                                                                                                                                                                                                                                                                                                                                                       | `architecture:component-import-boundaries` DEC-8, INV6                                | human decision     |
-| FR3 | Each loader call passes a `fallback`, the React node that renders in the surface's place while its module is unavailable after a failed load. A host passes it where it renders the module, so hosts that share one load (DropdownMenu and ContextMenu share the menu sheet's) may each pass their own. A `null` fallback renders nothing: the trigger or host stays mounted and operable without the surface, a held intent is dropped, and any native behavior the trigger suppressed returns. The host keeps no surface open and shows no false state while the fallback renders. | DEC-1; `architecture:component-import-boundaries` DEC-8, INV6; current behavior       | settled            |
-| FR4 | A failed load is not kept. A caller's ask starts the first load, and after a failure the next intent calls the import function again; the `fallback` renders until a load succeeds. The loader asks at no other time, whatever the `fallback`.                                                                                                                                                                                                                                                                                                                                       | current behavior; `architecture:component-import-boundaries` INV2, INV6; DEC-8; DEC-1 | human decision     |
-| FR5 | A development build warns once per loader, at its first failed load, and names the surface. A production build prints nothing.                                                                                                                                                                                                                                                                                                                                                                                                                                                       | `architecture:component-import-boundaries` INV6                                       | verify             |
+| ID  | Candidate invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Basis                                                                                 | Draft review state |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | ------------------ |
+| FR1 | One loader holds one pending load of its module. A second ask while it runs shares it. A success is kept, and the module is readable at once from then on, with no suspended render. Each successful load tells the loader's subscribers.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | current behavior                                                                      | settled            |
+| FR2 | The loader catches every failed load. No failure leaves the loader as a thrown error or a rejected promise: none reaches a React render, an error boundary, an unhandled rejection, or an uncaught page error.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | `architecture:component-import-boundaries` DEC-8, INV6                                | human decision     |
+| FR3 | Each loader call passes a `fallback`, the React node that renders in the surface's place while its module is unavailable after a failed load. A host passes it where it renders the module, so hosts that share one load (DropdownMenu and ContextMenu share the menu sheet's) may each pass their own. A `null` fallback renders nothing: the trigger or host stays mounted and operable without the surface, a held intent is dropped, and any native behavior the trigger suppressed returns. A non-null fallback is static, built from modules the host already loads, and carries content a person must see or an action that is the only path to a task. The host keeps no surface open and shows no false state while the fallback renders. | DEC-1; `architecture:component-import-boundaries` DEC-8, INV6; current behavior       | settled            |
+| FR4 | A failed load is not kept. A caller's ask starts the first load, and after a failure the next intent calls the import function again; the `fallback` renders until a load succeeds. The loader asks at no other time, whatever the `fallback`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | current behavior; `architecture:component-import-boundaries` INV2, INV6; DEC-8; DEC-1 | human decision     |
+| FR5 | A development build warns once per loader, at its first failed load, and names the surface. A production build prints nothing.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | `architecture:component-import-boundaries` INV6                                       | verify             |
 
 FR4 limit: whether a new ask fetches the chunk again is the browser's, so a
 later intent recovers only in an engine that fetches a failed URL again. In a
@@ -137,7 +139,9 @@ matches warn nothing.
 
 - **AR1 — A failure keeps the trigger.** With a `null` fallback, the trigger
   keeps its role, accessible name, tab stop and focus
-  (`architecture:component-import-boundaries` INV3).
+  (`architecture:component-import-boundaries` INV3). A fallback for an
+  essential action keeps it reachable from the interaction point that
+  offered it (`architecture:interaction-modality` INV7).
 
 ## Design relationships
 
@@ -150,7 +154,8 @@ matches warn nothing.
 - `component:LayerProvider` lists this module as its record parent; it owns
   none of the loader's behavior.
 - `architecture:component-import-boundaries` owns which loads exist and
-  when they start (INV1, INV2, INV11).
+  when they start (INV1, INV2, INV11), and requires this loader for every
+  deferred load (INV12).
 
 ## Verification map
 
@@ -165,8 +170,9 @@ matches warn nothing.
 
 ## Decision log
 
-`architecture:component-import-boundaries` DEC-8 decides that the loader
-catches a failed load and that each call declares its fallback.
+`architecture:component-import-boundaries` DEC-8 decides that every
+deferred load goes through this loader and that the loader catches its
+failure.
 
 ### DEC-1 — Each loader call passes its own `fallback`
 
