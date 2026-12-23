@@ -29,6 +29,7 @@ import {
   getInteractionModality,
   type InteractionModality,
 } from './interactionModality';
+import {containsAlongFlatTree, deepActiveElement} from './flatTree';
 import {isFocusDetached} from './isFocusDetached';
 import {
   isElement,
@@ -556,6 +557,33 @@ function recordHolding(element: Element | null): LayerFocusRecord | null {
     }
   }
   return holder;
+}
+
+/** The focused descendant, including focus in an open layer anchored here. */
+export function focusedElementOwnedBy(
+  container: HTMLElement,
+): HTMLElement | null {
+  const active = deepActiveElement(container.ownerDocument);
+  if (!isHTMLElement(active) || !ownsFocus(active)) {
+    return null;
+  }
+  if (containsAlongFlatTree(container, active)) {
+    return active;
+  }
+  for (
+    let record = recordHolding(active);
+    record != null;
+    record = record.parent
+  ) {
+    if (
+      [record.getAnchor(), record.getTrigger(), record.opener].some(
+        node => node != null && containsAlongFlatTree(container, node),
+      )
+    ) {
+      return active;
+    }
+  }
+  return null;
 }
 
 /**

@@ -123,6 +123,7 @@ import {
 import english from '../i18n/generated-english/PowerSearch/PowerSearch.generated';
 import {devPropError} from '../utils/devWarning';
 import {
+  clearAllAnnouncement,
   commitEmptyFilter,
   commitFilterEdit,
   commitsWithoutEditor,
@@ -1430,14 +1431,7 @@ export function PowerSearch({
   const announce = useAnnounce();
   // PowerSearch words its Clear all as its record does; the field announces
   // these words instead of Tokenizer's (component:Tokenizer AR7).
-  const hasReadOnlyFilter = filters.some(filter => filter.isReadOnly);
-  const clearAllMessage = useMemo(
-    () =>
-      hasReadOnlyFilter
-        ? t('@astryx.powersearch.editableFiltersRemoved')
-        : t('@astryx.powersearch.allFiltersRemoved'),
-    [hasReadOnlyFilter, t],
-  );
+  const clearAllMessage = clearAllAnnouncement(filters, t);
   // Build combined endContent from resultCount + endContent props
   const combinedEndContent = useMemo((): React.ReactNode => {
     const resultCountNode =

@@ -24,7 +24,6 @@ import {colorVars, spacingVars, typeScaleVars} from '../theme/tokens.stylex';
 import {isRenderable} from '../utils/isRenderable';
 import {pickDataAttributes} from '../utils/themeProps';
 import {isFocusDetached} from '../utils/isFocusDetached';
-import {useMergedRefs} from '../hooks/useMergedRefs';
 import {
   commitEmptyFilter,
   commitFilterEdit,
@@ -86,7 +85,12 @@ export function WidthAdaptivePowerSearch({ref, ...props}: Props) {
   const [editor, setEditor] = useState<Editor>();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const inlineRef = useRef<PowerSearchHandle>(null);
-  const closeFrameRef = useRef<number | null>(null);
+  const allocationNodeRef = useRef<HTMLDivElement | null>(null);
+  const cancelCloseFrameRef = useRef<(() => void) | null>(null);
+  const cancelCloseFrame = useCallback(() => {
+    cancelCloseFrameRef.current?.();
+    cancelCloseFrameRef.current = null;
+  }, []);
   const releaseHoldRef = useRef(() => {});
   const t = useComponentTranslator();
   const panelLabel = t('@astryx.powersearch.sheet.filtersTitle');
@@ -100,19 +104,20 @@ export function WidthAdaptivePowerSearch({ref, ...props}: Props) {
     hasAutoFocus: true,
     surfaceTarget: 'popover',
     padding: 0,
-    onShow: () => {
-      if (closeFrameRef.current != null) {
-        cancelAnimationFrame(closeFrameRef.current);
-        closeFrameRef.current = null;
-      }
-    },
+    onShow: cancelCloseFrame,
     onHide: () => {
+      const view = allocationNodeRef.current?.ownerDocument.defaultView;
+      if (view == null) {
+        return;
+      }
       // The layer has hidden; keep the trigger through its focus-return commit.
-      closeFrameRef.current = requestAnimationFrame(() => {
-        closeFrameRef.current = null;
+      cancelCloseFrame();
+      const frame = view.requestAnimationFrame(() => {
+        cancelCloseFrameRef.current = null;
         setEditor(undefined);
         releaseHoldRef.current();
       });
+      cancelCloseFrameRef.current = () => view.cancelAnimationFrame(frame);
     },
   });
   const hold = usePresentationHold({
@@ -121,22 +126,30 @@ export function WidthAdaptivePowerSearch({ref, ...props}: Props) {
   });
   useCommittedRefInto(releaseHoldRef, hold.release);
   const isCompact = hold.isHeld || allocation === 'compact';
-  const registerAllocation = useCallback((node: HTMLDivElement | null) => {
-    if (node == null) {
-      return;
-    }
-    return observeResize(node, entry => {
-      const initial = () => {
-        const style = node.ownerDocument.defaultView?.getComputedStyle(node);
-        return Number.parseFloat(style?.inlineSize ?? '') || node.clientWidth;
-      };
-      const inlineSize = entry.contentBoxSize?.[0]?.inlineSize ?? initial();
-      if (inlineSize > 0) {
-        setAllocation(inlineSize < 768 ? 'compact' : 'inline');
+  const registerAllocation = useCallback(
+    (node: HTMLDivElement | null) => {
+      if (node == null) {
+        return;
       }
-    });
-  }, []);
-  const allocationRef = useMergedRefs(ref, registerAllocation);
+      allocationNodeRef.current = node;
+      const stopObserving = observeResize(node, entry => {
+        const initial = () => {
+          const style = node.ownerDocument.defaultView?.getComputedStyle(node);
+          return Number.parseFloat(style?.inlineSize ?? '') || node.clientWidth;
+        };
+        const inlineSize = entry.contentBoxSize?.[0]?.inlineSize ?? initial();
+        if (inlineSize > 0) {
+          setAllocation(inlineSize < 768 ? 'compact' : 'inline');
+        }
+      });
+      return () => {
+        allocationNodeRef.current = null;
+        cancelCloseFrame();
+        stopObserving();
+      };
+    },
+    [cancelCloseFrame],
+  );
   useImperativeHandle(props.handleRef, () => ({
     focusTypeahead: () =>
       isCompact
@@ -155,6 +168,7 @@ export function WidthAdaptivePowerSearch({ref, ...props}: Props) {
   }, []);
   const controlRef = useFocusAcrossSwap<HTMLDivElement>(undefined, {
     getFocusTarget: primaryTarget,
+    includesOwnedFocus: true,
   });
   const didAutoFocusRef = useRef(false);
   const attachControlsRef = useCallback(
@@ -265,9 +279,9 @@ export function WidthAdaptivePowerSearch({ref, ...props}: Props) {
     <div
       {...dataAttributes}
       data-testid={testId}
-      ref={allocationRef}
+      ref={ref}
       {...stylex.props(styles.allocation)}>
-      <div {...stylex.props(styles.controls)}>
+      <div ref={registerAllocation} {...stylex.props(styles.controls)}>
         {isCompact ? (
           <div key="compact" ref={attachControlsRef}>
             <PowerSearchCompact
@@ -312,11 +326,6 @@ export function WidthAdaptivePowerSearch({ref, ...props}: Props) {
                   />
                 )
               }
-              clearAllMessage={t(
-                filters.some(filter => filter.isReadOnly)
-                  ? '@astryx.powersearch.editableFiltersRemoved'
-                  : '@astryx.powersearch.allFiltersRemoved',
-              )}
             />
           </div>
         ) : (

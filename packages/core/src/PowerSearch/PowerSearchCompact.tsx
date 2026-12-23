@@ -32,6 +32,11 @@ import {
 } from '../utils/focusReturn';
 import {isRenderable} from '../utils/isRenderable';
 import {themeProps} from '../utils/themeProps';
+import {
+  clearAllAnnouncement,
+  clearEditableFilters,
+  commitFilterEdit,
+} from './powerSearchPresentation';
 import type {PowerSearchProps} from './PowerSearch';
 import type {PowerSearchFilter} from './types';
 import type {InternalConfig} from './useInternalConfig';
@@ -113,7 +118,6 @@ type Props = Pick<
   popover: UsePopoverReturn;
   panelLabel: string;
   editor: ReactNode;
-  clearAllMessage: string;
 };
 
 /** Trigger and panel used by the width-adaptive entry. */
@@ -144,7 +148,6 @@ export function PowerSearchCompact({
   onFocus,
   onBlur,
   editor,
-  clearAllMessage,
 }: Props) {
   const t = useComponentTranslator();
   const announce = useAnnounce();
@@ -241,26 +244,17 @@ export function PowerSearchCompact({
           count: filters.length,
         });
   const clear = () => {
-    const index = filters.findIndex(filter => !filter.isReadOnly);
-    if (index >= 0) {
-      onChange(
-        filters.filter(filter => filter.isReadOnly),
-        'remove',
-        index,
-      );
-      announce(clearAllMessage);
+    if (clearEditableFilters(filters, onChange)) {
+      announce(clearAllAnnouncement(filters, t));
     }
   };
   const remove = (index: number) => {
-    const filter = filters[index];
-    onChange(
-      filters.filter((_, position) => position !== index),
-      'remove',
-      index,
-    );
-    announce(
-      t('@astryx.tokenizer.tokenRemoved', {label: tokenText(filter).full}),
-    );
+    const removed = commitFilterEdit(filters, onChange, index, null);
+    if (removed != null) {
+      announce(
+        t('@astryx.tokenizer.tokenRemoved', {label: tokenText(removed).full}),
+      );
+    }
   };
   const accessibleDescription =
     [

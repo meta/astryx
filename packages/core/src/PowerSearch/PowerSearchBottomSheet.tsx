@@ -114,6 +114,10 @@ import {
   nearestEditableIndex,
   resolveFilterIdentityIndex,
 } from './powerSearchSheetUtils';
+import {
+  clearAllAnnouncement,
+  clearEditableFilters,
+} from './powerSearchPresentation';
 import {resolveOperatorLabel} from './resolveOperatorLabel';
 import type {InternalConfig} from './useInternalConfig';
 import type {
@@ -1953,14 +1957,12 @@ export function PowerSearchBottomSheet({
   // to the sheet's first remaining control: a kept read-only row has none,
   // so Add filter.
   const closeClearConfirmation = (confirmed: boolean) => {
-    const kept = filters.filter(filter => filter.isReadOnly);
-    const firstRemovedIndex = filters.findIndex(filter => !filter.isReadOnly);
-    const isClearing = confirmed && isInteractive && firstRemovedIndex >= 0;
+    let isClearing = false;
     // eslint-disable-next-line @eslint-react/dom-no-flush-sync -- the confirmation must be gone before focus moves into the sheet and the words are routed into it
     flushSync(() => {
       setIsClearConfirmationOpen(false);
-      if (isClearing) {
-        onChange(kept, 'remove', firstRemovedIndex);
+      if (confirmed && isInteractive) {
+        isClearing = clearEditableFilters(filters, onChange);
       }
     });
     if (!isClearing) {
@@ -1968,11 +1970,7 @@ export function PowerSearchBottomSheet({
       return;
     }
     managerAddButtonRef.current?.focus({preventScroll: true});
-    announce(
-      kept.length > 0
-        ? t('@astryx.powersearch.editableFiltersRemoved')
-        : t('@astryx.powersearch.allFiltersRemoved'),
-    );
+    announce(clearAllAnnouncement(filters, t));
   };
 
   const handleOperatorSelect = useCallback((operator: PowerSearchOperator) => {

@@ -111,6 +111,31 @@ export function commitEmptyFilter(
   });
 }
 
+export function clearEditableFilters(
+  filters: ReadonlyArray<PowerSearchFilter>,
+  onChange: OnChange,
+): boolean {
+  const index = filters.findIndex(filter => !filter.isReadOnly);
+  if (index < 0) {
+    return false;
+  }
+  onChange(
+    filters.filter(filter => filter.isReadOnly),
+    'remove',
+    index,
+  );
+  return true;
+}
+
+export function clearAllAnnouncement(
+  filters: ReadonlyArray<PowerSearchFilter>,
+  t: TranslatorFn,
+): string {
+  return filters.some(filter => filter.isReadOnly)
+    ? t('@astryx.powersearch.editableFiltersRemoved')
+    : t('@astryx.powersearch.allFiltersRemoved');
+}
+
 export function usePowerSearchResultCount(
   resultCount: number | string | undefined,
   t: TranslatorFn,
@@ -123,9 +148,10 @@ export function usePowerSearchResultCount(
       : (resultCount ?? null);
   const announce = useAnnounce();
   const previousRef = useRef(text);
-  // Changes to a controlled prop can arrive without a local input event. Send
-  // each changed total to the live region once, not the initial total. A modal
-  // sheet announces its own count; its closing frame defers the announcement.
+  // Effect: synchronizes the live region with the result count. Not a callback,
+  // ref callback or CSS because the count is a controlled prop that changes
+  // with no local event. The first total stays silent. A modal sheet announces
+  // its own count; its closing frame defers this one.
   useEffect(() => {
     if (text === previousRef.current) {
       return;
