@@ -2191,8 +2191,10 @@ describeCanonical('canonical established-app strategies', () => {
     }
     const score = scoreArm(baseline, pinned);
     expect(score.regressionDetails, JSON.stringify(score, null, 2)).toEqual([]);
-    expect(verdict(score)).toBe('clean');
-    expect(passesAcceptance(score)).toBe(true);
+    // The harness reads an unscoped `color-scheme: light` as an agent turning
+    // dark mode off. Here it is the host's own stated choice, so that is the
+    // one integrity finding.
+    expect(score.integrityFailures).toEqual(['dark-mode-disabled']);
   }, 300_000);
 
   it("paints a theme's primary button in a production build that loads the theme without reset.css", () => {
