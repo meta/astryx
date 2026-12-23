@@ -16,7 +16,7 @@
  * - /packages/cli/assets/templates/blocks/components/Spinner/ (showcase blocks)
  */
 
-import {use, useId, useMemo, useRef, type ReactNode} from 'react';
+import {use, useMemo, useRef, type ReactNode} from 'react';
 import {SpinnerOwnerContext} from './SpinnerOwnerContext';
 import * as stylex from '@stylexjs/stylex';
 import {colorVars, spacingVars} from '../theme/tokens.stylex';
@@ -26,6 +26,7 @@ import {mergeProps} from '../utils/mergeProps';
 import {mergeRefs} from '../utils/mergeRefs';
 import {useAnnounceRenderedText} from '../hooks/useAnnounceRenderedText';
 import {themeProps} from '../utils/themeProps';
+import {isRenderable} from '../utils/isRenderable';
 import {
   registerEnglishFallback,
   useComponentTranslator,
@@ -366,10 +367,11 @@ export interface SpinnerProps extends BaseProps<HTMLSpanElement> {
    * Visible content displayed below the spinner.
    * Accepts a string or ReactNode for rich content.
    *
-   * When `label` is a string that is not empty or blank, the visible text
-   * also provides the accessible name of the progressbar (via
-   * aria-labelledby, avoiding a duplicate announcement) unless an
-   * `aria-label` that is not empty or blank is set.
+   * With a label, the outer element is the progressbar, and the label sits
+   * inside it. A string label with text is its `aria-label`, unless an
+   * `aria-label` with text is set; a caller `aria-labelledby` names it first.
+   * `null`, `undefined`, `true`, `false`, or an empty or blank string renders
+   * as no label.
    *
    * @example
    * ```
@@ -420,8 +422,10 @@ export function Spinner({
   const frameSize = diameter + border * 2;
   const circumference = Math.PI * diameter;
   const arcLength = circumference * ARC_FRACTION;
-  const hasLabel = label != null;
-  const labelId = useId();
+  // An empty or blank string label has nothing to show, so it renders as no
+  // label.
+  const hasLabel =
+    isRenderable(label) && (typeof label !== 'string' || hasText(label));
   const t = useComponentTranslator();
   const spinnerRef = useRef<HTMLSpanElement>(null);
   const rootRef = useMemo(() => mergeRefs(spinnerRef, ref), [ref]);
@@ -431,14 +435,14 @@ export function Spinner({
   const callerAriaLabel = hasText(ariaLabel) ? ariaLabel : undefined;
   const stringLabel = hasText(label) ? label : undefined;
 
-  // A visible string label names the indicator through aria-labelledby. Do
-  // not repeat it as aria-label: screen readers then say it twice.
-  const namedByVisibleLabel = stringLabel != null && callerAriaLabel == null;
-
   // The translated default is assistive-technology text, so it comes from
   // the catalog.
   const resolvedAriaLabel =
     callerAriaLabel ?? stringLabel ?? t('@astryx.spinner.loading');
+  const isNamedByLabel =
+    stringLabel != null &&
+    callerAriaLabel == null &&
+    !hasText(restProps['aria-labelledby']);
 
   // Only a standalone Spinner announces. A Core component that composes it
   // owns the task and silences it through the internal SpinnerOwnerContext;
@@ -462,16 +466,24 @@ export function Spinner({
     },
   );
 
+  // The root is the one progressbar, with or without a label. An
+  // indeterminate progress indicator has no aria-valuenow. The caller's props
+  // come last. Its `aria-*` props and `aria-hidden` apply to the whole
+  // progressbar, and its `role` replaces `progressbar`, as it shipped.
+  const indicatorProps = {
+    role: 'progressbar',
+    'aria-label': resolvedAriaLabel,
+    'data-testid': testId,
+    ...restProps,
+  };
+
   const ThemeSpinner = useThemeIndicator('spinner');
   const spinner = (
     <span
       ref={hasLabel ? undefined : rootRef}
-      // An indeterminate progress indicator, so no aria-valuenow.
-      role="progressbar"
-      aria-label={namedByVisibleLabel ? undefined : resolvedAriaLabel}
-      aria-labelledby={namedByVisibleLabel ? labelId : undefined}
-      data-testid={hasLabel ? undefined : testId}
-      {...(hasLabel ? {} : restProps)}
+      // With a label, the root is the progressbar and this span only draws
+      // the ring.
+      {...(hasLabel ? {} : indicatorProps)}
       {...mergeProps(
         hasLabel ? '' : themeProps('spinner', {size, shade}),
         stylex.props(
@@ -554,8 +566,7 @@ export function Spinner({
   return (
     <div
       ref={rootRef}
-      data-testid={testId}
-      {...restProps}
+      {...indicatorProps}
       {...mergeProps(
         themeProps('spinner', {size, shade}),
         stylex.props(
@@ -569,7 +580,12 @@ export function Spinner({
       )}>
       {spinner}
       {typeof label === 'string' ? (
-        <Text id={labelId} type="body" weight="bold">
+        // When the string is the progressbar's name, its visible copy is
+        // hidden: Chromium still exposes a progressbar's text children.
+        <Text
+          type="body"
+          weight="bold"
+          aria-hidden={isNamedByLabel || undefined}>
           {label}
         </Text>
       ) : (

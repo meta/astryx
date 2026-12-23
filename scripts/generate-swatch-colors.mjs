@@ -13,7 +13,7 @@
  *   packages/core/src/theme/tokens.stylex.ts, and
  *   packages/themes/neutral/src/neutralTheme.ts
  * @output packages/cli/foundation/doc-compiler/swatch-colors.generated.mjs
- * @position Repository maintenance command and the drift guard for the table
+ * @position Install (prepare) and CLI pack step. The table is never committed.
  */
 
 import {build} from 'esbuild';
@@ -631,4 +631,10 @@ async function main() {
   console.log(`Wrote ${OUTPUT} (${count} color tokens).`);
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) await main();
+if (
+  process.argv[1] &&
+  fs.existsSync(process.argv[1]) &&
+  fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
+) {
+  await main();
+}

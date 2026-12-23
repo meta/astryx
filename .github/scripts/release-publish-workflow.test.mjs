@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {describe, expect, it} from 'vitest';
 import yaml from 'yaml';
+import {withoutReportGate} from './ci-pr-gate.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const workflow = yaml.parse(
@@ -43,6 +44,7 @@ function writeExecutable(root, name, contents) {
 function withPublisher(root) {
   for (const file of [
     'canary-pending.mjs',
+    'packed-executables.mjs',
     'publish-order.mjs',
     'publish-package.mjs',
     'published-manifests.mjs',
@@ -318,6 +320,7 @@ server.listen(0, '127.0.0.1', () => console.log(server.address().port));`,
     fs.mkdirSync(path.join(root, 'packages/themes'), {recursive: true});
     for (const file of [
       'canary-pending.mjs',
+      'packed-executables.mjs',
       'publish-package.mjs',
       'published-manifests.mjs',
       'registry.mjs',
@@ -896,14 +899,16 @@ describe('stable and canary publication authority', () => {
     expect(requiredLintText).not.toContain('validate-main-version');
     expect(JSON.stringify(mergeBack)).not.toContain('validate-main-version');
 
-    expect(step(lint.jobs.lint, 'Check Changeset coverage').if).toBe(
+    expect(
+      withoutReportGate(step(lint.jobs.lint, 'Check Changeset coverage').if),
+    ).toBe(
       "github.event_name == 'pull_request' && steps.release-merge-back-scope.outputs.required != 'true'",
     );
     const requiredLintValidation = step(
       lint.jobs.lint,
       'Validate release merge-back in required lint',
     );
-    expect(requiredLintValidation.if).toBe(
+    expect(withoutReportGate(requiredLintValidation.if)).toBe(
       "github.event_name == 'pull_request' && steps.release-merge-back-scope.outputs.required == 'true'",
     );
     for (const command of [

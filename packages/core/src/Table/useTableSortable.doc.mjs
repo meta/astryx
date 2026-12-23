@@ -7,7 +7,7 @@ export const docs = {
   subComponentOf: 'Table',
   displayName: 'useTableSortable',
   description:
-    'Headless sort plugin for Table: it adds the sort controls and indicators to the headers of sortable columns, but it does not reorder the rows; you sort data yourself, or use useTableSortableState, which returns sortedData. Call with a config object: `useTableSortable({ sort, onSortChange })`. Returns a TablePlugin to pass to `<Table plugins={{ sort: sortPlugin }} />`. A column gets a sort control only when it sets `sortable: true` (sort key = column key) or `sortable: {sortKey}`.',
+    'Headless sort plugin for Table: it adds the sort controls and indicators to the headers of sortable columns, but it does not reorder the rows; you sort data yourself, or use useTableSortableState, which returns sortedData. Call with a config object: `useTableSortable({ sort, onSortChange })`. Returns a TablePlugin to pass to `<Table plugins={{ sort: sortPlugin }} />`. A column gets a sort control only when it sets `sortable: true` (sort key = column key) or `sortable: {sortKey}`. `sortable: {buttonDataAttributes}` puts `data-*` attributes, such as a `data-testid`, on the Sort button of that column; the button keeps its own name, press handling and theme attributes.',
   usage: {
     description:
       'useTableSortable adds the header sort controls but does not reorder the rows: pass rows that are already sorted as data, sorted by you from the sort state or by useTableSortableState. T is the row type; TypeScript cannot infer it from the config, so it defaults to Record<string, unknown>, which a Table with typed rows rejects: pass it, as in `useTableSortable<Walk>(…)` for `<Table<Walk>>`. When the sort keys have a narrower type than string (a union, or keys that useTableSortableState infers from defaultSort), pass both: `useTableSortable<Walk, WalkSortKey>(…)`. Call it with a config object containing the sort state and callback, and pass the returned plugin to Table via the plugins prop.',
@@ -132,7 +132,7 @@ export const docsZh = {
   name: 'useTableSortable',
   displayName: 'useTableSortable',
   description:
-    '无头排序插件：它在可排序列的表头中添加排序控件和指示器，但不会重新排列行；请自行对 data 排序，或使用返回 sortedData 的 useTableSortableState。T 是行类型；TypeScript 无法从配置推断它，因此默认为 Record<string, unknown>，带类型行的 Table 不接受：请传入，例如 `useTableSortable<Walk>(…)` 对应 `<Table<Walk>>`。排序键的类型比 string 更窄时（联合类型，或 useTableSortableState 从 defaultSort 推断出的键），请传入两个类型参数：`useTableSortable<Walk, WalkSortKey>(…)`。用户拥有排序状态并提供回调。列需设置 `sortable: true`（排序键为列键）或 `sortable: {sortKey}` 才会显示排序控件。设置 isMultiSortEnabled（默认 false）后，Shift+点击添加二级排序列。',
+    '无头排序插件：它在可排序列的表头中添加排序控件和指示器，但不会重新排列行；请自行对 data 排序，或使用返回 sortedData 的 useTableSortableState。T 是行类型；TypeScript 无法从配置推断它，因此默认为 Record<string, unknown>，带类型行的 Table 不接受：请传入，例如 `useTableSortable<Walk>(…)` 对应 `<Table<Walk>>`。排序键的类型比 string 更窄时（联合类型，或 useTableSortableState 从 defaultSort 推断出的键），请传入两个类型参数：`useTableSortable<Walk, WalkSortKey>(…)`。用户拥有排序状态并提供回调。列需设置 `sortable: true`（排序键为列键）或 `sortable: {sortKey}` 才会显示排序控件。`sortable: {buttonDataAttributes}` 会把 `data-*` 属性（例如 `data-testid`）放到该列的排序按钮上；按钮保留自己的名称、按下处理和主题属性。设置 isMultiSortEnabled（默认 false）后，Shift+点击添加二级排序列。',
   props: [
     {
       name: 'sort',
@@ -168,7 +168,7 @@ export const docsDense = {
   name: 'useTableSortable',
   displayName: 'useTableSortable',
   description:
-    'Headless sort plugin: adds header sort controls/indicators, does NOT reorder rows; sort data yourself or use useTableSortableState (returns sortedData). T = row type, not inferred from config (defaults to Record<string, unknown>, rejected by typed Table): pass it, e.g. `useTableSortable<Walk>(…)`; narrower sort-key type (union, or inferred from defaultSort) => pass both: `useTableSortable<Walk, WalkSortKey>(…)`. Consumer owns sort state + callback. Column needs `sortable: true` or `sortable: {sortKey}`. Shift+click for secondary sort when isMultiSortEnabled (default false).',
+    'Headless sort plugin: adds header sort controls/indicators, does NOT reorder rows; sort data yourself or use useTableSortableState (returns sortedData). T = row type, not inferred from config (defaults to Record<string, unknown>, rejected by typed Table): pass it, e.g. `useTableSortable<Walk>(…)`; narrower sort-key type (union, or inferred from defaultSort) => pass both: `useTableSortable<Walk, WalkSortKey>(…)`. Consumer owns sort state + callback. Column needs `sortable: true` or `sortable: {sortKey}`. `sortable: {buttonDataAttributes: {"data-testid": …}}` puts data-* attrs on the Sort button of that column (its name, press handling, theme attrs stay). Shift+click for secondary sort when isMultiSortEnabled (default false).',
   propDescriptions: {
     sort: "Sort state the headers show; plugin does not reorder data, sort rows from it. Ordered array of {sortKey, direction: 'ascending'|'descending'} entries. Not 'asc'/'desc'.",
     onSortChange:

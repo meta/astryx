@@ -6,7 +6,7 @@
  * @input Checked-in status comparison stories of every field that shows a
  *   status on the shared input wrapper
  * @output Real-browser evidence that a field with an error, warning or
- *   success status still shows keyboard focus
+ *   success status still shows keyboard focus on its editor
  * @position Browser lane for WCAG 2.4.7 on the shared input wrapper styles: a
  *   status keeps its border color on focus, so the focus ring must stay
  */
@@ -99,6 +99,12 @@ for (const story of STORIES) {
         const el = document.activeElement as HTMLElement | null;
         const wrapper = el?.closest<HTMLElement>('[data-ring-probe]');
         if (el == null || wrapper == null) {
+          return null;
+        }
+        // A field that marks its editor draws its focus only for the editor;
+        // a button inside it shows its own indicator (family:input-fields FR8a).
+        const editor = '[data-astryx-focus-owner="field-editor"]';
+        if (wrapper.querySelector(editor) != null && !el.matches(editor)) {
           return null;
         }
         const style = getComputedStyle(wrapper);

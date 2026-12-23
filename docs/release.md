@@ -103,7 +103,13 @@ Feature PRs add normal Changesets with `pnpm changeset:new`. Pending Changesets 
 not choose the release version. While packages are `0.x`, `[breaking]` work is
 admissible only when main already declares the next minor; a patch declaration
 refuses it. A PR that lowers a minor plan to a patch is itself refused while a
-`[breaking]` Changeset is pending.
+`[breaking]` Changeset is pending. A PR whose generated API changes remove a public
+export, prop or type member that the latest release ships, make an optional member
+required or add a required component prop needs a `[breaking]` Changeset naming
+that package; CI fails it otherwise. API that
+main added after the latest release is not judged. Members marked
+experimental are exempt, since experimental changes ship in a patch; reachable
+members marked internal are public API and are not.
 
 A package in lab, from when its `package.json` marks it `private` and canary-only
 until it marks neither, needs no Changeset, codemod or migration note. Once it marks

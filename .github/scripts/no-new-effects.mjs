@@ -27,7 +27,7 @@ import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
 import {createRequire} from 'node:module';
 import path from 'node:path';
-import {pathToFileURL} from 'node:url';
+import {fileURLToPath} from 'node:url';
 
 /**
  * The rules, in one place, so a decision can change them without a rewrite.
@@ -667,5 +667,10 @@ export function main(argv = process.argv.slice(2), env = process.env) {
   return flagged.some(site => site.fails) ? 1 : 0;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
+if (
+  process.argv[1] &&
+  fs.existsSync(process.argv[1]) &&
+  fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
+) {
   process.exitCode = main();
+}

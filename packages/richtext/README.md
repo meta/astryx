@@ -26,6 +26,13 @@ the rules the toolbar applies, for your own link UI: only `http`, `https`, `mail
 Markdown imported into the editor exports back byte for byte when nothing was
 edited.
 
+Tables are GFM tables. Content made elsewhere can hold merged cells
+(`colSpan`, `rowSpan`), and the editor and the view keep them; pass
+`plugins={{table: <RichTextEditorTablePlugin hasCellMerge={false} />}}` to
+split them into single cells. Markdown has no merged cells, so the Markdown
+export writes a merged cell's content in its top-left cell and leaves the
+cells it covers empty; that Markdown reads back with the cells split.
+
 Server rendering outputs no document content: `RichTextView` and
 `RichTextEditor` fill their blocks on the client. For content that must be in
 the server HTML, render it with core `Markdown`, which renders the same
@@ -41,6 +48,40 @@ plugins, and `onChange(editorState, editor)` and the editor ref's
 directly. The value you store is serialized Lexical editor state;
 `markdownToEditorStateJSON` and `editorStateJSONToMarkdown` convert it to and
 from Markdown.
+
+Some plugins are built in. To use your own in place of one, pass `plugins` as
+an object and name the built-in by its key: `history` (undo history), `list`,
+`link`, `markdownShortcuts`, `table` or `tabIndentation` in `RichTextEditor`,
+and `table` in `RichTextView`. Only a React element is an entry: an absent,
+`null`, `false` or other value keeps the built-in, and an empty fragment entry,
+such as `plugins={{markdownShortcuts: <></>}}`, leaves it out. A
+`markdownShortcuts` entry replaces the list-item shortcuts too, so bring your
+own if you need them. `hasMarkdownShortcuts` is deprecated in favor of the
+`markdownShortcuts` key. `RichTextEditorTablePlugin` is the built-in table plugin, so
+pass it to change a table setting and keep RichText's table layout:
+
+```tsx
+<RichTextEditor
+  label="Notes"
+  plugins={{
+    history: <HistoryPlugin delay={300} externalHistoryState={historyState} />,
+    table: <RichTextEditorTablePlugin hasCellMerge={false} />,
+    autoLink: <RichTextEditorAutoLinkPlugin />,
+  }}
+/>
+```
+
+Other entries render after the built-in plugins, in the object's key order.
+
+When the plugin in the `history` slot changes to another component or key, the
+toolbar's Undo and Redo turn off until the new history announces steps, which
+Lexical's `HistoryPlugin` does when it records an edit. RichText cannot see a
+history's saved steps, so a history that brings saved steps (such as
+`HistoryPlugin` with an `externalHistoryState` that already has some), or whose
+`externalHistoryState` you switch, announces them itself:
+`editor.dispatchCommand(CAN_UNDO_COMMAND, state.undoStack.length > 0)`, and the
+same for `CAN_REDO_COMMAND`. Run it from an Effect in a plugin you render inside
+the editor, so it runs after RichText's reset in the same commit.
 
 RichText supports one Lexical minor at a time, named by its `lexical` and
 `@lexical/*` peer ranges. Those are **optional** peer dependencies, so your

@@ -564,9 +564,9 @@ export function CodeEditor({
         style,
       )}
       {...props}>
-      {/* Code, with its line numbers, keeps its own left-to-right direction
-          inside a right-to-left page (design:bidirectionality DR2): lines read
-          and indent correctly, and a long line scrolls from its start. */}
+      {/* Code and its line numbers stay left-to-right inside a right-to-left
+          page (design:bidirectionality DR2). Lines then read and indent
+          correctly, and a long line scrolls from its start. */}
       <div
         dir="ltr"
         {...stylex.props(styles.editorContainer)}

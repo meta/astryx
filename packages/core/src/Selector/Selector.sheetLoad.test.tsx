@@ -6,7 +6,8 @@
  *   frame held until the test releases it, counting each request for it
  * @output Tests that the bottom-sheet frame loads on the trigger's intent and
  *   not before, loads once, and that a tap made before it loads opens the
- *   sheet once, with focus moved in
+ *   sheet once, with focus moved in; the trigger and its chevron report the open
+ *   state only once the list is shown
  * @position Tests; Selector's touch presentation on first open, alongside
  *   Selector.sheetActiveDescendant.test.tsx
  */

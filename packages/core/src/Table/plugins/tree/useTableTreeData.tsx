@@ -43,7 +43,7 @@ import * as stylex from '@stylexjs/stylex';
 import {focusVars, spacingVars} from '../../../theme/tokens.stylex';
 import {Icon} from '../../../Icon';
 import {IconButton} from '../../../IconButton/IconButton';
-import {mergeRefs} from '../../../utils';
+import {mergeRefs} from '../../../utils/mergeRefs';
 import {
   hasInteractiveAncestor,
   hasTextSelection,

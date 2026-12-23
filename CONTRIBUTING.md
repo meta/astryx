@@ -773,6 +773,18 @@ release keep working. Name an id the way the failure prints it, such as
 `themes` or `DoctorCheck.fix`. Catalog values inside those responses, such as template
 slugs and docs routes, are data and may change.
 
+CI also reads the pull request's API changes after it builds the packages. When
+they remove a public export, prop or type member, make an optional member
+required, or add a required component prop,
+and the latest release ships what changes, the pull request needs a `[breaking]`
+Changeset naming that package. API that main added after the latest release is not
+judged: changing it again breaks no released caller. While `0.x`,
+that Changeset merges only once main declares the next minor. Members marked
+experimental are not judged, since experimental changes ship in a patch; members
+marked internal that an entry point reaches are public API and are judged. If
+callers can be rewritten mechanically,
+add a codemod; the check only reminds you.
+
 ### Release versions
 
 - **Main declares the next version.** The fixed group's version in main's
@@ -929,8 +941,9 @@ Storybook story for anything you added or altered.
   `ci:run`.** Only maintainers can apply labels, so you don't need to ask: a
   maintainer adds it after a first look. The label takes effect on your next
   push, or when the maintainer closes and reopens the pull request; CI then
-  runs on each push while the label stays. Until then the required checks fail
-  with "Waiting for a maintainer's ci:run label".
+  runs on each push while the label stays. Until then the required checks wait,
+  reported as `<name> (waiting for the ci:run label)`, and merging stays
+  blocked.
 - **`ci:run-visual`, `ci:run-a11y` and `ci:run-rtl` each opt a pull request
   into one heavy suite** (visual regression, accessibility, RTL), which
   otherwise runs on `main` after the pull request merges. Someone with write
@@ -963,24 +976,18 @@ Storybook story for anything you added or altered.
   fork either push their branches here or apply `ci:run` themselves.
 - **Heavy browser suites are shared per author.** They run for an author's
   fifteen oldest open pull requests, up to a hundred such runs a day. A pull
-  request past either limit shows a failing check that says why, and runs at a
-  review-pass run once it is within them, or in full at its pre-merge re-run.
-  Engineering owners listed in `.github/ENGOWNERS` are not limited.
-- **The heavy suites run once review passes, and before merge.** A pull
-  request's run into `main`, from any author, in its first attempt (a push, or
-  the pull request opened, reopened or marked ready) runs lint and, in the CI
-  workflow, only typecheck (path-filtered workflows run as usual); `test`,
-  `build` and `docsite-test` fail with "Heavy CI deferred". A spec-only or
-  Lab-only change is never deferred, nor a pull request labelled
-  `release-critical` when someone with write access applied the label last.
-  Once the review app (for an author with write access; in React Native lab,
-  only for an engineering owner or a fork a maintainer admitted with `ci:run`)
-  or an engineering owner approves that exact head and the spec gate passes,
-  the `CI review pass` workflow runs that head's run again in full. The
-  `review-required` check can show success earlier, at an engineering owner's
-  own push; that does not start the full run. merge-guard's pre-merge re-run
-  also runs everything. **Re-run all jobs** on the latest run runs everything at
-  that head at once.
+  request past either limit shows `test (held by the heavy-suite cap)` with the
+  reason, and runs at a push once it is within them, at an engineering or
+  design owner's approval of its head within six hours of the run (not for a
+  draft), or in full at its pre-merge re-run.
+  Engineering owners listed in `.github/ENGOWNERS` are not limited, and
+  neither is a head an engineering or design owner approved.
+- **CI runs on every push; review is its own gate.** A pull request into
+  `main` that may run CI (not a draft; a fork once it has `ci:run`) runs every
+  suite its change reaches on each push, and when it is opened, reopened or
+  marked ready, whatever its reviews say. `test`, `build` and `docsite-test` report under their own names. The
+  `review-required` check alone says whether the head has the reviews it
+  needs to merge.
 
 ## Code Style
 
