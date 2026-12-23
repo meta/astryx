@@ -86,12 +86,13 @@ export const docs = {
             'Generated: an `@generated` comment at the top of the file, or `linguist-generated` in `.gitattributes`.',
             'Vendored: `linguist-vendored` in `.gitattributes`.',
             'Ignored: a match in `.gitignore` or `.hgignore`.',
+            'Slow `.hgignore` rule: a rule takes longer than 100 ms to match the path. The refusal names the file, line and pattern.',
           ],
         },
         {
           type: 'code',
           lang: 'text',
-          code: '!     ! src/gen/Gen.tsx - protected by @generated in the leading comment block\nERR_CODEMOD_PROTECTED: 1 protected file still requires a codemod change:\n  src/gen/Gen.tsx — @generated in the leading comment block\nUpgrade incomplete: protected changes remain',
+          code: '!     ! src/gen/Gen.tsx - protected (@generated in the leading comment block)\nERR_CODEMOD_PROTECTED: 1 protected file still requires a codemod change:\n  src/gen/Gen.tsx — @generated in the leading comment block\nUpgrade incomplete: protected changes remain',
         },
         {
           type: 'prose',

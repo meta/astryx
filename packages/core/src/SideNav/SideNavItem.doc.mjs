@@ -58,7 +58,7 @@ export const docs = {
     {
       name: 'endContent',
       type: 'ReactNode',
-      description: 'Passive right-side content only (badges, counts). Interactive controls go in actions.',
+      description: 'Passive content only (badges, counts), after the label and before any chevron, expand toggle or actions: on the right of the label in a left-to-right layout, on the left in a right-to-left one. Interactive controls go in actions.',
       slotElements: [
         {
           __element: 'Icon',
@@ -103,8 +103,9 @@ export const docs = {
     {
       name: 'collapsible',
       type: 'boolean | { defaultIsCollapsed?: boolean, isCollapsed?: boolean, onCollapsedChange?: (isCollapsed: boolean) => void }',
-      description: 'Enables collapse behavior for items with children. Pass true for uncontrolled (starts expanded), or an object for controlled mode.',
-      default: 'false',
+      description:
+        'Collapse behavior for items with children. An item with children is collapsible by default (uncontrolled, starts expanded); pass false to keep its children always shown. Pass true for the same uncontrolled behavior, or an object to start collapsed (defaultIsCollapsed) or to control the state (isCollapsed with onCollapsedChange). In an expanded rail, with href or onClick, the label navigates or runs onClick, and a separate chevron button expands and collapses the children; without either, clicking the row toggles them.',
+      default: 'true for an item with children',
     },
     {
       name: 'size',
@@ -167,7 +168,7 @@ export const docsZh = {
     {
       name: 'endContent',
       type: 'ReactNode',
-      description: '仅用于被动右侧内容（徽章、计数）。交互控件请使用 actions。',
+      description: '仅用于被动内容（徽章、计数），位于标签之后、任何折叠箭头、展开切换按钮或 actions 之前：从左到右的布局中在标签右侧，从右到左的布局中在标签左侧。交互控件请使用 actions。',
     },
     {
       name: 'actions',
@@ -178,13 +179,14 @@ export const docsZh = {
     {
       name: 'children',
       type: 'ReactNode',
-      description: '用于嵌套的子项。',
+      description: '用于嵌套的子项。嵌套项与顶层项一样占满导航列表的宽度；其内容每嵌套一层缩进一级。',
     },
     {
       name: 'collapsible',
       type: 'boolean | { defaultIsCollapsed?: boolean, isCollapsed?: boolean, onCollapsedChange?: (isCollapsed: boolean) => void }',
-      description: '启用带子项的折叠行为。传 true 为非受控模式（默认展开），或传对象用于受控模式。',
-      default: 'false',
+      description:
+        '带子项条目的折叠行为。有子项的条目默认可折叠（非受控，初始展开）；传 false 可让子项始终显示。传 true 效果相同（非受控模式，默认展开），或传对象设置初始折叠（defaultIsCollapsed）或受控状态（isCollapsed 配合 onCollapsedChange）。导航栏展开时，若设置了 href 或 onClick，标签负责导航或调用 onClick，由单独的箭头按钮展开和折叠子项；两者都没有时，点击整行即可切换。',
+      default: '有子项时为 true',
     },
     {
       name: 'size',
@@ -210,11 +212,12 @@ export const docsDense = {
     href: 'Navigation URL.',
     onClick: 'Click handler.',
     endContent:
-      'Passive right-side content only (badges, counts). Interactive controls go in actions.',
+      'Passive content only (badges, counts), after label, before any chevron/expand toggle/actions (right of label in LTR, left in RTL). Interactive controls go in actions.',
     actions:
       'Row-level secondary controls (icon buttons, menus) rendered as siblings of the primary element, after the expand/collapse toggle and before nested children in DOM/focus order. Inherit the row control size via SizeContext (explicit size wins). Hidden when rail collapsed. Passive content goes in endContent; interactive content goes here.',
     children: 'Sub-items for nesting. Nested rows stay full width; content indents one step per level.',
-    collapsible: 'Enables collapse for items w/ children. true=uncontrolled, object=controlled mode.',
+    collapsible:
+      'Collapse for items w/ children; ON by default when children exist, false=children always shown. true=uncontrolled (starts expanded); object: defaultIsCollapsed, or isCollapsed+onCollapsedChange (controlled). Expanded rail w/ href/onClick: a separate chevron toggles; label navigates (href) or runs onClick.',
     size: "Row size variant: 'sm' | 'md' | 'lg'.",
   },
 };

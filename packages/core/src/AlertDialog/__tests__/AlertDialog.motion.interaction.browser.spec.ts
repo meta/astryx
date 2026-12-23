@@ -1338,7 +1338,103 @@ test.describe('under a finger', () => {
     );
     await expect(dialog).toBeHidden();
   });
+
+  test("with a spinner in the alert, a tap on Cancel once the entrance is drawn closes it while the page's timers run late (spec:AST-094 FR35)", async ({
+    page,
+  }) => {
+    // A spinner: an animation that never ends.
+    await expectCancelOnceDrawn(page, {
+      keyframes: [{transform: 'rotate(0deg)'}, {transform: 'rotate(360deg)'}],
+      options: {duration: 1000, iterations: Infinity},
+    });
+  });
+
+  test("with a longer animation in the alert's content, a tap on Cancel once the entrance is drawn closes it while the page's timers run late (spec:AST-094 FR35)", async ({
+    page,
+  }) => {
+    // Content that animates for 5 s: longer than the entrance, and no part
+    // of it.
+    await expectCancelOnceDrawn(page, {
+      keyframes: [{opacity: 1}, {opacity: 0.5}],
+      options: {duration: 5000},
+    });
+  });
+
+  test("with a scroll-driven animation on the alert, a tap on Cancel once the entrance is drawn closes it while the page's timers run late (spec:AST-094 FR35)", async ({
+    page,
+  }) => {
+    test.skip(
+      !(await page.evaluate(() => 'ScrollTimeline' in window)),
+      'this engine has no scroll-driven animations',
+    );
+    // It ends only where a scroll of the page ends.
+    await expectCancelOnceDrawn(page, {
+      keyframes: [{outlineColor: 'transparent'}, {outlineColor: 'transparent'}],
+      options: {duration: 1000},
+      isScrollDrivenOnAlert: true,
+    });
+  });
 });
+
+/**
+ * Under a finger, while the page's timers and frame callbacks wait as on a
+ * busy main thread: opens the alert, gives its content an animation (or the
+ * alert itself a scroll-driven one), and taps Cancel once the entrance is
+ * drawn. The tap reaches Cancel while the timers still wait, and the alert
+ * closes once they run.
+ */
+async function expectCancelOnceDrawn(
+  page: Page,
+  animation: {
+    keyframes: Keyframe[];
+    options: KeyframeAnimationOptions;
+    isScrollDrivenOnAlert?: boolean;
+  },
+) {
+  const {driver, trigger, dialog} = await openPage(page);
+  const entrance = await themeTiming(page, ENTRANCE);
+  await installTimerGate(page);
+  await driver.tap(await centerOf(trigger));
+  await waitForAnimation(dialog);
+  await freezeTimers(page);
+  await dialog.evaluate(
+    (element, {keyframes, options, isScrollDrivenOnAlert}) => {
+      if (isScrollDrivenOnAlert === true) {
+        const {ScrollTimeline} = window as unknown as {
+          ScrollTimeline: new (init: {source: Element}) => AnimationTimeline;
+        };
+        new Animation(
+          new KeyframeEffect(element, keyframes, options),
+          new ScrollTimeline({source: element.ownerDocument.documentElement}),
+        ).play();
+        return;
+      }
+      const animated = element.ownerDocument.createElement('span');
+      element.append(animated);
+      animated.animate(keyframes, options);
+    },
+    animation,
+  );
+  await page.waitForTimeout(entrance.ms + 200);
+  const cancel = dialog.getByRole('button', {name: 'Cancel'});
+  await cancel.evaluate(button => {
+    const counts = window as unknown as {cancelClicks: number};
+    counts.cancelClicks = 0;
+    button.addEventListener('click', () => {
+      counts.cancelClicks++;
+    });
+  });
+  await driver.tap(await centerOf(cancel));
+  await expect
+    .poll(async () =>
+      page.evaluate(
+        () => (window as unknown as {cancelClicks: number}).cancelClicks,
+      ),
+    )
+    .toBe(1);
+  await thawTimers(page);
+  await expect(dialog).toBeHidden();
+}
 
 /**
  * Whether the dialog is still open on the next frame. Takes the element

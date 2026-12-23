@@ -26,6 +26,35 @@ import {CLI_ROOT} from '../fs/paths.mjs';
 export const BUILTIN_DOCS_DIR = path.join(CLI_ROOT, 'assets', 'docs');
 
 /**
+ * Folders whose docs read as docs the CLI ships, besides its own. Only the
+ * repository's fixtures add one (the docsite's canary build), through
+ * {@link addCliDocRoot}; no command or option of the CLI does.
+ * @type {string[]}
+ */
+const fixtureCliDocRoots = [];
+
+/**
+ * Read the docs in `dir` as docs the CLI ships, so they may hold images.
+ * @param {string} dir an absolute folder
+ */
+export function addCliDocRoot(dir) {
+  const root = path.resolve(dir);
+  if (!fixtureCliDocRoots.includes(root)) fixtureCliDocRoots.push(root);
+}
+
+/**
+ * Whether a doc file is one the CLI ships: only those may hold images.
+ * @param {string} file an absolute doc path
+ * @returns {boolean}
+ */
+export function isCliDocFile(file) {
+  const resolved = path.resolve(file);
+  return [BUILTIN_DOCS_DIR, ...fixtureCliDocRoots].some(root =>
+    resolved.startsWith(root + path.sep),
+  );
+}
+
+/**
  * The section the project's icon set adds to the `icons` topic. The project
  * reads it only where it has an icon set (config/project.mjs docs).
  */

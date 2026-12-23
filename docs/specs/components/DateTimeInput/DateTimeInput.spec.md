@@ -12,7 +12,9 @@ owners: [cixzhang]
 review_triggers: [public-api, behavior, layout, theming, accessibility]
 verified_by:
   [
+    packages/core/src/DateRangeInput/DateRangeInput.invalidValue.test.tsx,
     packages/core/src/DateTimeInput/DateTimeInput.test.tsx,
+    packages/core/src/DateTimeInput/DateTimeInput.invalidValue.test.tsx,
     packages/core/src/DateInput/TouchDateToday.ssr.test.tsx,
     packages/core/src/DateTimeInput/DateTimeInputTouch.test.tsx,
     packages/core/src/DateTimeInput/NativePickerSegments.test.tsx,
@@ -28,7 +30,8 @@ verified_by:
     scripts/check-knowledge.mjs,
   ]
 modules: []
-families: [family:input-fields, family:overlay-dismissal]
+families:
+  [family:input-fields, family:overlay-dismissal, family:input-fields/FR10]
 design_specs: []
 architecture:
   [
@@ -48,6 +51,11 @@ system_specs:
     spec:AST-111,
     spec:AST-117,
     spec:AST-118,
+    spec:AST-085/FR1,
+    spec:AST-086/FR8,
+    spec:AST-043/FR1,
+    spec:AST-043/FR3,
+    spec:AST-043/FR2,
   ]
 ---
 
@@ -110,6 +118,11 @@ Consumer migration instructions belong in consumer docs and release notes.
 - Emitting `onChange` before an optional optimistic `changeAction`.
 - The disabled-reason Tooltip composition, which `family:input-fields` assigns
   to the member.
+- Marking its date and time frames on each surface (pointer, touch sheet and native) for the touch press check. DateTimeInput writes the private
+  attribute `data-astryx-field-frame` only through its owner module,
+  `packages/core/src/privateAttributes/fieldFrame.stylex.ts`
+  (`architecture:public-component-api` INV23). The press check reads the mark
+  and measures the frame as the entry's visible box (`spec:AST-094` FR42).
 
 **Does not own / non-goals**
 
@@ -135,7 +148,7 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Time precision          | minute-only or seconds                                                          | Controls value precision and whether native time can represent it.          | Every presentation; native fallback follows `spec:AST-043`.                                  | minute-only                                                           | `component:DateTimeInput` | Stable     | Type-rejected.                                                                                                                     |
 | Preset-time cadence     | omitted, `5`, `10`, `15`, `30`, or `60` minutes                                 | Adds a fine-pointer time listbox without restricting typed entry.           | Astryx pointer time field only.                                                              | omitted                                                               | `component:DateTimeInput` | Stable     | Type-rejected.                                                                                                                     |
 | entry error behavior    | `complete`, `blur-or-enter`                                                     | When both segments reveal their own rejections.                             | Typed segments and native controls on every presentation.                                    | the nearest FormLayout's default, else `complete`                     | `spec:AST-117`            | Stable     | Type-rejected.                                                                                                                     |
-| Calendar                | a `CalendarSystem` (`spec:AST-111` FR1)                                         | The calendar system the date segment shows dates in.                        | Every surface; a calendar other than `gregory` or `iso8601` replaces native controls (FR12). | the provider's resolved calendar, else `gregory` (`spec:AST-111` FR2) | `spec:AST-111`            | stable     | Resolves to `gregory` and warns once in development; a calendar that needs `Temporal` falls back to `gregory` where it is missing. |
+| Calendar                | a `CalendarSystem` (`spec:AST-111` FR1)                                         | The calendar system the date segment shows dates in.                        | Every surface; a calendar other than `gregory` or `iso8601` replaces native controls (FR12). | the provider's resolved calendar, else `gregory` (`spec:AST-111` FR2) | `spec:AST-111`            | stable     | Resolves to `gregory`; a calendar that needs `Temporal` falls back to `gregory` where it is missing.                               |
 
 ## Behavioral and layout contract
 
@@ -357,7 +370,15 @@ No component-local decision. Cross-component picker decisions live in
 
 ## Open questions
 
-None.
+- **OQ1 — A caller value that is not a date-time.** A `value` whose date does
+  not exist (`2026-02-30T14:30`, `2026-13-01T10:00`) shows as no value, the
+  same as `undefined`, in every presentation, and the field does not throw;
+  such a `min` or `max` string is no bound. A string whose date part is not
+  `YYYY-MM-DD`, such as a five-digit year, reads the same way. A `value` whose
+  date exists and whose time does not parse (`2026-01-01T25:00`) shows its
+  date and no time. Open:
+  whether Astryx also exports a validating constructor for
+  `ISODateTimeString`, or this reading is the whole answer.
 
 ## Content boundary
 

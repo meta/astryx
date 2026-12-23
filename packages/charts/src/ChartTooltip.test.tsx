@@ -3,14 +3,15 @@
 /**
  * @file ChartTooltip.test.tsx
  * @input Uses vitest, @testing-library/react, ChartTooltip, ChartProvider,
- *        d3-scale
+ *        ChartValueTextContext, d3-scale
  * @output Functional tests for the grouped tooltip — portal lifecycle, pointer
  *         subscription, card content/visibility, rows for series without a
  *         value key, hover dots, crosshair vs band highlight, and the custom
  *         render contract
  * @position Colocated test for ChartTooltip.tsx (issue #4295 viz coverage).
- *           Renders under a hand-built ChartProvider so the pointer stream can
- *           be driven directly (jsdom has no SVG geometry for the real one).
+ *           Renders under a hand-built ChartProvider and value-text context
+ *           so the pointer stream can be driven directly (jsdom has no SVG
+ *           geometry for the real one).
  */
 
 import {readFileSync} from 'node:fs';
@@ -24,9 +25,12 @@ import {
   MediaTheme,
   Theme,
   defineTheme,
+  useLocale,
+  useTranslator,
 } from '@astryxdesign/core';
 import {ChartTooltip} from './ChartTooltip';
-import {ChartProvider} from './ChartContext';
+import {useCalendarSystem} from '@astryxdesign/core/internal/calendar-system';
+import {ChartProvider, ChartValueTextContext} from './ChartContext';
 import {bar} from './marks/bar';
 import {heatmapGL} from './marks/heatmapGL';
 import {line} from './marks/line';
@@ -82,6 +86,30 @@ interface Harness {
   dispatch: (e: ChartPointerEvent) => void;
 }
 
+/**
+ * Provides what Chart provides to its tooltip: the chart context and the
+ * value-text context that Chart resolves from the nearest provider.
+ */
+function ChartHarness({
+  ctx,
+  children,
+}: {
+  ctx: ChartContext;
+  children: React.ReactNode;
+}) {
+  const t = useTranslator();
+  const locale = useLocale();
+  const calendar = useCalendarSystem(undefined, 'Chart');
+  return (
+    <ChartProvider value={ctx}>
+      <ChartValueTextContext.Provider
+        value={{noDataText: t('@astryx.chart.noData'), locale, calendar}}>
+        {children}
+      </ChartValueTextContext.Provider>
+    </ChartProvider>
+  );
+}
+
 function makeHarness(overrides: Partial<ChartContext> = {}): Harness {
   const handlers = new Set<(e: ChartPointerEvent) => void>();
   const ctx: ChartContext = {
@@ -120,13 +148,13 @@ function renderTooltip(
   props: React.ComponentProps<typeof ChartTooltip> = {},
 ) {
   return render(
-    <ChartProvider value={harness.ctx}>
+    <ChartHarness ctx={harness.ctx}>
       <svg ref={harness.ctx.svgRef}>
         <g>
           <ChartTooltip series={[makeSeries()]} {...props} />
         </g>
       </svg>
-    </ChartProvider>,
+    </ChartHarness>,
   );
 }
 
@@ -180,13 +208,13 @@ describe('ChartTooltip card', () => {
       <Theme theme={OUTER_THEME}>
         <Theme theme={INNER_THEME}>
           <MediaTheme mode="dark">
-            <ChartProvider value={harness.ctx}>
+            <ChartHarness ctx={harness.ctx}>
               <svg ref={harness.ctx.svgRef}>
                 <g>
                   <ChartTooltip series={[makeSeries()]} />
                 </g>
               </svg>
-            </ChartProvider>
+            </ChartHarness>
           </MediaTheme>
         </Theme>
       </Theme>,
@@ -404,6 +432,62 @@ describe('ChartTooltip card', () => {
     expect(layerHost().style.left).toBe('306px');
   });
 
+  describe('grouped auto placement at the right viewport edge', () => {
+    // hoverAt(1) puts the hovered x at svgLeft(0) + margin.left(48) +
+    // px(250) = 298, so a card on the right starts at 306.
+    function placeAt(
+      innerWidth: number,
+      cardWidth: number,
+      placement?: React.ComponentProps<typeof ChartTooltip>['placement'],
+    ) {
+      vi.stubGlobal('innerWidth', innerWidth);
+      const widthSpy = vi
+        .spyOn(HTMLElement.prototype, 'offsetWidth', 'get')
+        .mockImplementation(function (this: HTMLElement) {
+          return this.hasAttribute('popover') ? cardWidth : 0;
+        });
+      const heightSpy = vi
+        .spyOn(HTMLElement.prototype, 'offsetHeight', 'get')
+        .mockImplementation(function (this: HTMLElement) {
+          return this.hasAttribute('popover') ? 40 : 0;
+        });
+      try {
+        const harness = makeHarness();
+        renderTooltip(harness, placement ? {placement} : {});
+        harness.dispatch(hoverAt(1));
+        return layerHost().style.left;
+      } finally {
+        widthSpy.mockRestore();
+        heightSpy.mockRestore();
+        vi.unstubAllGlobals();
+      }
+    }
+
+    it('flips left when the card would end inside the 8 px viewport margin', () => {
+      // 306 + 120 ends 4 px from the edge; on the left: 298 - 120 - 8.
+      expect(placeAt(306 + 120 + 4, 120)).toBe('170px');
+    });
+
+    it('keeps the card on the right when it ends exactly at the margin', () => {
+      expect(placeAt(306 + 120 + 8, 120)).toBe('306px');
+    });
+
+    it('holds a flipped card at the margin when the left side lacks room too', () => {
+      // Neither side fits a 290 px card: the left would start at 0.
+      expect(298 - 290 - 8).toBeLessThan(8);
+      expect(placeAt(600, 290)).toBe('8px');
+    });
+
+    it('starts a card wider than the viewport less both margins at the margin', () => {
+      expect(placeAt(120 + 8 + 8 - 6, 120)).toBe('8px');
+    });
+
+    it('clamps an explicit right side at the margin, into its gap', () => {
+      // 430 - 120 - 8: the clamp moves it 4 px into its gap.
+      expect(placeAt(306 + 120 + 4, 120, 'right')).toBe('302px');
+    });
+  });
+
   it('does not open the card when the hovered index no longer exists in data', () => {
     const showSpy = vi.spyOn(HTMLElement.prototype, 'showPopover');
     const hideSpy = vi.spyOn(HTMLElement.prototype, 'hidePopover');
@@ -542,6 +626,7 @@ describe('ChartTooltip series without a value key', () => {
               color: '#ff0000',
               type: 'bar',
               value: 7,
+              formattedValue: '7',
             },
           ],
         ]);
@@ -745,13 +830,13 @@ describe('ChartTooltip server rendering', () => {
     });
     try {
       const markup = renderToString(
-        <ChartProvider value={harness.ctx}>
+        <ChartHarness ctx={harness.ctx}>
           <svg>
             <g>
               <ChartTooltip series={[makeSeries()]} />
             </g>
           </svg>
-        </ChartProvider>,
+        </ChartHarness>,
       );
       expect(markup).not.toContain('role="tooltip"');
     } finally {
@@ -866,13 +951,13 @@ describe('ChartTooltip empty values', () => {
         messages={{
           fr: {'@astryx.chart.noData': {defaultMessage: 'Aucune donnée'}},
         }}>
-        <ChartProvider value={harness.ctx}>
+        <ChartHarness ctx={harness.ctx}>
           <svg ref={harness.ctx.svgRef}>
             <g>
               <ChartTooltip series={[makeSeries()]} />
             </g>
           </svg>
-        </ChartProvider>
+        </ChartHarness>
       </InternationalizationProvider>,
     );
     harness.dispatch(hoverAt(1));

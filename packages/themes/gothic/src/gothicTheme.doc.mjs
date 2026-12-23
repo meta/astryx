@@ -6,6 +6,6 @@ export default {
   name: 'gothic',
   displayName: 'Gothic',
   description:
-    'Deep blue-grays and a signature display serif. Dramatic and editorial, for surfaces that want to be remembered.',
+    'Dark-only deep blue-grays with a blackletter display face. Dramatic and editorial, for surfaces that want to be remembered.',
   maintained: false,
 };

@@ -7,10 +7,9 @@
  *   Storybook, Chromium with Reduce Motion emulated, under a finger (phone
  *   profile, coarse pointer) and under a mouse (desktop profile)
  * @output Real-engine proof of the layer entrance under Reduce Motion: under
- *   a finger the tooltip and the hover card fade in with no travel and no
- *   scale, in 200 ms or less (design:reduced-motion DR2); under a mouse they
- *   still appear at once (DR3); without Reduce Motion the entrance is
- *   unchanged
+ *   a finger and under a mouse the tooltip and the hover card fade in with no
+ *   travel and no scale, in 200 ms or less (design:reduced-motion DR2, DR3);
+ *   without Reduce Motion the entrance is unchanged
  * @position Run with `pnpm test:a11y-contract`. Media queries only resolve
  *   in a real engine; the entrance itself is layerAnimations.stylex.ts.
  *   Reduce Motion is emulated per page (`page.emulateMedia`): the project's
@@ -185,7 +184,9 @@ for (const {name, story, trigger, layer} of cases) {
   });
 
   test.describe(`${name} under a mouse with Reduce Motion`, () => {
-    test('still appears at once', async ({page}) => {
+    test('fades in, opacity only, in 200 ms or less, as under a finger', async ({
+      page,
+    }) => {
       await page.emulateMedia({reducedMotion: 'reduce'});
       await page.goto(
         `${storybook.origin}/iframe.html?id=${story}&viewMode=story`,
@@ -196,7 +197,9 @@ for (const {name, story, trigger, layer} of cases) {
       ).toBe(false);
       await page.getByText(trigger, {exact: true}).hover();
       const entrance = await entranceOf(page, layer);
-      expect(entrance.name).toBe('none');
+      expect(entrance.properties).toEqual(['opacity']);
+      expect(entrance.duration).toBeGreaterThan(0);
+      expect(entrance.duration).toBeLessThanOrEqual(0.2);
     });
   });
 }

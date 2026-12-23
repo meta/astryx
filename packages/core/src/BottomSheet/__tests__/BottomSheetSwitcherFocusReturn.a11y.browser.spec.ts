@@ -5,13 +5,14 @@
 /**
  * @file BottomSheetSwitcherFocusReturn.a11y.browser.spec.ts
  * @input The `Core/BottomSheetSwitcher (deprecated)` stories "No scrim",
- *   "Removed while open" and "Removed while open, no scrim", in a built
- *   Storybook, with real keyboard input.
+ *   "Removed while open", "Removed while open, no scrim" and "Step with an
+ *   autoFocus field", in a built Storybook, with real keyboard input.
  * @output Browser evidence for `component:BottomSheet` FR11 and FR20 on the
  *   switcher: a flow without its scrim that closes with focus inside returns
  *   focus to its opener, and a switcher
  *   removed while its sheet is open returns focus to the flow's opener, with
- *   and without the scrim.
+ *   and without the scrim; a flow whose step mounts an autoFocus field as it
+ *   opens returns focus to its opener (FR12, FR9).
  * @position jsdom stubs the dialog methods and implements neither `inert` nor
  *   the browser's own focus return, so only a browser shows where focus ends.
  */
@@ -93,6 +94,22 @@ for (const story of ['removed-while-open', 'removed-while-open-no-scrim']) {
     await close.focus();
     await page.keyboard.press('Enter');
     await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(opener).toBeFocused();
+  });
+}
+
+for (const close of ['Escape', 'Done']) {
+  test(`a flow whose step mounts an autoFocus field returns focus to its opener (closed by ${close})`, async ({
+    page,
+  }) => {
+    const opener = await openFromKeyboard(page, 'auto-focus-step');
+    if (close === 'Escape') {
+      await page.keyboard.press('Escape');
+    } else {
+      await page.getByRole('button', {name: 'Done', exact: true}).focus();
+      await page.keyboard.press('Enter');
+    }
+    await expect(page.getByRole('dialog')).toBeHidden();
     await expect(opener).toBeFocused();
   });
 }

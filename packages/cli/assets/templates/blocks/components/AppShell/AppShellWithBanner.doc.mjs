@@ -7,7 +7,7 @@ export const doc = {
   name: 'AppShell — With Banner',
   displayName: 'AppShell — With Banner',
   description:
-    'Full layout with TopNav, SideNav, and a dismissable info banner between the nav and content.',
+    'Full layout with TopNav, SideNav, and a dismissable info banner above the top nav.',
   isReady: true,
   aspectRatio: 4 / 3,
   componentsUsed: [

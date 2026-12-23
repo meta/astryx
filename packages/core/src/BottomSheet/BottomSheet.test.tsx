@@ -989,6 +989,138 @@ describe('BottomSheet', () => {
       }
     });
 
+    function OpenOnlyContentHarness() {
+      const [isOpen, setIsOpen] = useState(true);
+      return (
+        <BottomSheet
+          isOpen={isOpen}
+          onOpenChange={setIsOpen}
+          hasScrim={false}
+          label="Filters">
+          {isOpen && (
+            <button type="button" onClick={() => setIsOpen(false)}>
+              Done
+            </button>
+          )}
+        </BottomSheet>
+      );
+    }
+
+    it('returns focus to its opener when the focused content closes with the sheet', () => {
+      const opener = document.createElement('button');
+      opener.textContent = 'Open';
+      document.body.appendChild(opener);
+      opener.focus();
+      try {
+        render(<OpenOnlyContentHarness />);
+        const done = screen.getByRole('button', {name: 'Done'});
+        done.focus();
+        // Done closes the sheet and leaves with it, in one commit.
+        fireEvent.click(done);
+        finishSheetExit();
+        expect(document.activeElement).toBe(opener);
+      } finally {
+        opener.remove();
+      }
+    });
+
+    it('leaves focus on the page when the person left the sheet before content closed with it', async () => {
+      const opener = document.createElement('button');
+      opener.textContent = 'Open';
+      document.body.appendChild(opener);
+      opener.focus();
+      // A press on the page keeps the page focused.
+      const hasFocus = vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+      try {
+        render(<OpenOnlyContentHarness />);
+        const done = screen.getByRole('button', {name: 'Done'});
+        done.focus();
+        // A press on the page body takes focus out of the sheet.
+        act(() => done.blur());
+        await act(async () => {
+          await Promise.resolve();
+        });
+        fireEvent.click(done);
+        finishSheetExit();
+        expect(document.activeElement).toBe(document.body);
+      } finally {
+        hasFocus.mockRestore();
+        opener.remove();
+      }
+    });
+
+    it('returns focus to its opener when a tab switch blurred the content before it closed', async () => {
+      const opener = document.createElement('button');
+      opener.textContent = 'Open';
+      document.body.appendChild(opener);
+      opener.focus();
+      const hasFocus = vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+      try {
+        render(<OpenOnlyContentHarness />);
+        const done = screen.getByRole('button', {name: 'Done'});
+        done.focus();
+        // The person switches tabs: the page loses focus, not the sheet.
+        act(() => done.blur());
+        await act(async () => {
+          await Promise.resolve();
+        });
+        hasFocus.mockReturnValue(true);
+        fireEvent.click(done);
+        finishSheetExit();
+        expect(document.activeElement).toBe(opener);
+      } finally {
+        hasFocus.mockRestore();
+        opener.remove();
+      }
+    });
+
+    it('leaves focus on the page when the person focused the page after the content left', () => {
+      const opener = document.createElement('button');
+      opener.textContent = 'Open';
+      const pageField = document.createElement('input');
+      document.body.append(opener, pageField);
+      opener.focus();
+      function Harness() {
+        const [isOpen, setIsOpen] = useState(true);
+        const [hasContent, setHasContent] = useState(true);
+        return (
+          <>
+            <button type="button" onClick={() => setIsOpen(false)}>
+              Close from page
+            </button>
+            <BottomSheet
+              isOpen={isOpen}
+              onOpenChange={setIsOpen}
+              hasScrim={false}
+              label="Filters">
+              {hasContent && (
+                <button type="button" onClick={() => setHasContent(false)}>
+                  Remove me
+                </button>
+              )}
+            </BottomSheet>
+          </>
+        );
+      }
+      try {
+        render(<Harness />);
+        const remove = screen.getByRole('button', {name: 'Remove me'});
+        remove.focus();
+        // The content leaves while the sheet stays open; focus falls to the
+        // page body without a blur.
+        fireEvent.click(remove);
+        // The person then focuses a page field, and leaves it for the page.
+        act(() => pageField.focus());
+        act(() => pageField.blur());
+        fireEvent.click(screen.getByRole('button', {name: 'Close from page'}));
+        finishSheetExit();
+        expect(document.activeElement).not.toBe(opener);
+      } finally {
+        opener.remove();
+        pageField.remove();
+      }
+    });
+
     it('always focuses finalFocusRef on close, even when focus had left the sheet', () => {
       const elsewhere = document.createElement('input');
       const target = document.createElement('button');
@@ -2223,8 +2355,12 @@ describe('BottomSheet', () => {
         });
       });
 
-      // The committed stop is still half the window: 336px of travel.
-      dragHandleTo(336);
+      // The committed stop is still half the window: 336px of travel. The
+      // drag's own update commits when React's work for it is done, as a
+      // browser runs it after the events.
+      await act(async () => {
+        dragHandleTo(336);
+      });
 
       expect(sheet.style.height).toBe('448px');
       expect(sheet.style.transform).toBe('');
@@ -4993,7 +5129,7 @@ describe('BottomSheet', () => {
       expect(dialog).not.toHaveAttribute('open');
     });
 
-    it('a touch swipe dismissal does not outlive the sheet: reopened and closed from a control, it leaves at once again', () => {
+    it('a touch swipe dismissal does not outlive the sheet: reopened and closed from a control, it fades out again', () => {
       stubReducedMotion(false);
       function Reopenable() {
         const [isOpen, setIsOpen] = useState(true);
@@ -5023,12 +5159,14 @@ describe('BottomSheet', () => {
       fireEvent.click(screen.getByRole('button', {name: 'Open'}));
       expect(dialog).toHaveAttribute('open');
       fireEvent.click(screen.getByRole('button', {name: 'Close'}));
-      // A control dismissal: its collapsed transform end closes the dialog.
+      // A control dismissal fades out too, on every pointer.
       fireEvent.transitionEnd(getSheet(), {propertyName: 'transform'});
+      expect(dialog).toHaveAttribute('open');
+      fireEvent.transitionEnd(getSheet(), {propertyName: 'opacity'});
       expect(dialog).not.toHaveAttribute('open');
     });
 
-    it('a refused touch swipe spends its request: a guarded onOpenChange keeps the sheet open, and the next close from a control leaves at once', () => {
+    it('a refused touch swipe spends its request: a guarded onOpenChange keeps the sheet open, and the next close from a control fades out', () => {
       stubReducedMotion(false);
       function Guarded() {
         const [isOpen, setIsOpen] = useState(true);
@@ -5061,27 +5199,32 @@ describe('BottomSheet', () => {
       expect(dialog).toHaveAttribute('open');
       fireEvent.click(screen.getByRole('button', {name: 'Unlock'}));
       fireEvent.click(screen.getByRole('button', {name: 'Close'}));
-      // A control close: its collapsed transform end closes the dialog; the
-      // spent swipe request does not turn it into a cross-fade.
+      // A control close fades out, as every close does under reduced motion.
       fireEvent.transitionEnd(getSheet(), {propertyName: 'transform'});
+      expect(dialog).toHaveAttribute('open');
+      fireEvent.transitionEnd(getSheet(), {propertyName: 'opacity'});
       expect(dialog).not.toHaveAttribute('open');
     });
 
-    it('a mouse drag dismissal under reduced motion on a fine pointer leaves at once (DR3): a mouse or pen drag is not a touch drag', () => {
+    it('a mouse drag dismissal under reduced motion on a fine pointer fades out (DR3)', () => {
       stubReducedMotion(false);
       render(<Controlled />);
       const dialog = screen.getByRole('dialog');
       drag(getHandle(), [{y: 0}, {y: 40}, {y: 120}], 'mouse');
       fireEvent.transitionEnd(getSheet(), {propertyName: 'transform'});
+      expect(dialog).toHaveAttribute('open');
+      fireEvent.transitionEnd(getSheet(), {propertyName: 'opacity'});
       expect(dialog).not.toHaveAttribute('open');
     });
 
-    it('a dismissal from a control under reduced motion on a fine pointer leaves at once (DR3): its (collapsed) transform end closes the dialog', () => {
+    it('a dismissal from a control under reduced motion on a fine pointer fades out (DR3)', () => {
       stubReducedMotion(false);
       render(<Controlled />);
       const dialog = screen.getByRole('dialog');
       fireEvent.click(screen.getByRole('button', {name: 'Close'}));
       fireEvent.transitionEnd(getSheet(), {propertyName: 'transform'});
+      expect(dialog).toHaveAttribute('open');
+      fireEvent.transitionEnd(getSheet(), {propertyName: 'opacity'});
       expect(dialog).not.toHaveAttribute('open');
     });
 
