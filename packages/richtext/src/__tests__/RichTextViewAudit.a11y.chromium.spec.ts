@@ -27,14 +27,13 @@ import {
 } from '@astryxdesign/a11y-spec/storybook';
 import {resetAuditEvidence} from '@astryxdesign/a11y-spec/evidence';
 
-const AXE_OPTIONS: CheckAxeOptions = {include: VIEW};
-
 const EVIDENCE = path.resolve('test-results/rich-text-view-audit-evidence');
 const STORY = 'richtext-richtexteditor--markdown-serializers';
 const DIGIT_TASKS_STORY = 'richtext-richtexteditor--view-digit-tasks';
 
 // The view's root: the element that holds the read-only content editable.
 const VIEW = 'div:has(> [data-lexical-editor][contenteditable="false"])';
+const AXE_OPTIONS: CheckAxeOptions = {include: VIEW};
 
 const DOCUMENT = [
   '# Release notes',
