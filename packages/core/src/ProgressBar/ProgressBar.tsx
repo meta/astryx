@@ -12,13 +12,13 @@
  * SYNC: When modified, update these files to stay in sync:
  * - /packages/core/src/ProgressBar/ProgressBar.doc.mjs (props table, features, implementation notes)
  * - /packages/core/src/ProgressBar/ProgressBar.test.tsx (tests for new/changed behavior)
- * - /packages/core/src/ProgressBar/ProgressBarMarkTooltip.tsx (the lazy Tooltip wrapper for labeled marks)
+ * - /packages/core/src/ProgressBar/ProgressBarMarkTick.tsx (a mark and its on-demand Tooltip)
  * - /packages/core/src/ProgressBar/index.ts (exports if types change)
  * - /apps/storybook/stories/ProgressBar.stories.tsx (storybook stories)
  * - /packages/cli/assets/templates/blocks/components/ProgressBar/ (showcase blocks)
  */
 
-import {lazy, Suspense, useId, type CSSProperties} from 'react';
+import {useId, type CSSProperties} from 'react';
 import * as stylex from '@stylexjs/stylex';
 
 import {
@@ -34,7 +34,7 @@ import {mergeProps} from '../utils';
 import {focusOutlineStyles} from '../utils/focusOutline.stylex';
 import type {BaseProps} from '../BaseProps';
 import {themeProps} from '../utils/themeProps';
-import {warnOnce} from '../utils/devWarning';
+import {ProgressBarMarkTick} from './ProgressBarMarkTick';
 import {VisuallyHidden} from '../VisuallyHidden';
 import type {ProgressBarVariantMap} from './index';
 import {formatMotionRoleValue} from '../motion/roles';
@@ -44,29 +44,6 @@ import {formatPercent} from '../NumberInput/numberParser';
 import {progressBar} from '../motion/uikit/progressBar';
 import {timing} from '../motion/uikit/timing';
 import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
-
-// Every mark is wrapped in a Tooltip (marks always carry a label), so load it
-// lazily: a ProgressBar with no marks never bundles the Tooltip chunk. While it
-// loads, the Suspense fallback shows the bare mark, so nothing disappears; the
-// tooltip simply attaches once the chunk is ready.
-// Bundlers replace `process.env.NODE_ENV` at build time. The declaration lets
-// a product without Node's types type-check this file.
-declare const process: {readonly env: {readonly NODE_ENV?: string}};
-// A failed import stays pending. The Suspense fallback, the bare mark with its
-// accessible name, then stays in place, and so does focus on it. The tooltip
-// does not load again until the page reloads.
-const LazyProgressBarMarkTooltip = lazy(async () =>
-  import('./ProgressBarMarkTooltip').catch(async (error: unknown) => {
-    if (process.env.NODE_ENV !== 'production') {
-      warnOnce(
-        'lazy-surface:ProgressBar',
-        'ProgressBar',
-        `The mark tooltips did not load, so they are not shown: ${String(error)}`,
-      );
-    }
-    return new Promise<never>(() => {});
-  }),
-);
 
 /**
  * Progress bar variant type — maps to semantic color tokens.
@@ -710,47 +687,32 @@ export function ProgressBar({
         </div>
         {/* Marks overlay the fill but live outside the semantic progressbar.
           Their Tooltip descriptions remain independently reachable on focus. */}
-        {resolvedMarks.map(mark => {
-          // The tick element. It is both the Tooltip's anchor and the Suspense
-          // fallback shown while the lazy Tooltip chunk loads, so the tick is
-          // always visible and the tooltip attaches once ready. The list `key`
-          // lives on the mapped <Suspense>, not here.
-          //
+        {resolvedMarks.map(mark => (
           // `placement` is reflected as `data-placement` (and a class) so a
           // theme can style the two cases separately on the
           // `progress-bar-mark` target; `variant` mirrors the fill's variant
           // for the same reason.
-          const markEl = (
-            <span
-              role="img"
-              aria-label={mark.label}
-              tabIndex={0}
-              {...mergeProps(
-                themeProps('progress-bar-mark', {
-                  variant: fillVariant,
-                  placement: mark.isOnFill ? 'fill' : 'track',
-                }),
-                stylex.props(
-                  focusOutlineStyles.focusVisible,
-                  styles.mark,
-                  mark.isOnFill
-                    ? markOnFillStyles[fillStyleKey]
-                    : isDisabled
-                      ? markOnTrackStyles.trackDisabled
-                      : markOnTrackStyles.track,
-                ),
-              )}
-              style={{insetInlineStart: `${mark.pct}%`}}
-            />
-          );
-          return (
-            <Suspense key={`${mark.value}:${mark.label}`} fallback={markEl}>
-              <LazyProgressBarMarkTooltip content={mark.label}>
-                {markEl}
-              </LazyProgressBarMarkTooltip>
-            </Suspense>
-          );
-        })}
+          <ProgressBarMarkTick
+            key={`${mark.value}:${mark.label}`}
+            label={mark.label}
+            {...mergeProps(
+              themeProps('progress-bar-mark', {
+                variant: fillVariant,
+                placement: mark.isOnFill ? 'fill' : 'track',
+              }),
+              stylex.props(
+                focusOutlineStyles.focusVisible,
+                styles.mark,
+                mark.isOnFill
+                  ? markOnFillStyles[fillStyleKey]
+                  : isDisabled
+                    ? markOnTrackStyles.trackDisabled
+                    : markOnTrackStyles.track,
+              ),
+            )}
+            style={{insetInlineStart: `${mark.pct}%`}}
+          />
+        ))}
       </div>
     </div>
   );

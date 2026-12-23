@@ -13,6 +13,7 @@ review_triggers: [public-api, behavior, theming, accessibility]
 verified_by:
   [
     packages/core/src/ProgressBar/ProgressBar.test.tsx,
+    packages/core/src/ProgressBar/ProgressBar.markTooltipLoadFailure.test.tsx,
     packages/core/src/ProgressBar/__tests__/ProgressBar.a11y.test.tsx,
     packages/core/src/ProgressBar/__tests__/ProgressBar.a11y.chromium.spec.ts,
     packages/core/src/ProgressBar/__tests__/ProgressBarMotion.a11y.chromium.spec.ts,
@@ -188,7 +189,9 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 - **PR1 — No external-content inspection.** ProgressBar adds no DOM
   observation, measurement, or relationship discovery to decide whether nearby
-  text makes a weaker bar acceptable. Mark tooltips load lazily.
+  text makes a weaker bar acceptable. Mark tooltips load on demand. After a
+  failed load, the bare mark keeps its name and focus, and a later hover,
+  press or focus on a mark asks again.
 
 ## Accessibility contract
 

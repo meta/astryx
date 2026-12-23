@@ -540,7 +540,7 @@ export const DEFERRED_LOADS = [
   ['Popover/lazyPopoverBottomSheet.ts', '../BottomSheet/BottomSheet'],
   ['PowerSearch/PowerSearch.tsx', './PowerSearchBottomSheet'],
   ['PowerSearch/valueOnlyMatchLoader.ts', './valueOnlyMatches'],
-  ['ProgressBar/ProgressBar.tsx', './ProgressBarMarkTooltip'],
+  ['ProgressBar/ProgressBarMarkTick.tsx', './ProgressBarMarkTooltip'],
   ['Selector/SelectorBottomSheet.tsx', './SelectorBottomSheetFrame'],
   ['Text/TruncationTooltip.tsx', '../Tooltip/Tooltip'],
   ['Text/cutTextOnKeyboardFocus.tsx', './cutText'],

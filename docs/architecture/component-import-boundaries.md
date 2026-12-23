@@ -409,8 +409,6 @@ an allowlist row does.
   their description.
 - INV6 gap: a menu holding an essential action has no path to that action
   when its module fails to load (`architecture:interaction-modality` INV7).
-- INV6 gap: after a failed import, ProgressBar's mark tooltip does not load
-  again until the page reloads.
 - INV9 gap: the check does not measure INV7's wiring allowance. An entry's
   wiring for a capability it does not import can exceed 0.3 KB gzip, and the
   check does not fail.
@@ -422,9 +420,10 @@ an allowlist row does.
   after the first paint for text that measures on interest. The cut-text
   module loads after the first paint.
 
-- INV2 gap: Timestamp's details card and ProgressBar's mark tooltips render
-  a `React.lazy` component with no intent gate, so their import starts at
-  render, server render and hydration included.
+- INV2 gap: Timestamp's details card renders a `React.lazy` component with
+  no intent gate, so its import starts at render, server render and
+  hydration included. ProgressBar's mark tooltips start their import when
+  the first mark on the page mounts, with no intent.
 - INV2 gap: a Popover with a render-function trigger, whose presentation
   resolves to the sheet, mounts the closed sheet at render, so the BottomSheet
   module loads with no intent. The trigger's `aria-controls` always names
