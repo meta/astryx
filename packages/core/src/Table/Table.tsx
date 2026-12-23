@@ -134,6 +134,15 @@ export interface TableProps<
    * with diagnostics.
    */
   virtualization?: BaseTableProps<T>['virtualization'];
+  /**
+   * Where the rows scroll on the block axis. Omit it and the Table scrolls as
+   * before, with its header in flow. `'table'`: the Table scrolls its rows
+   * inside the height its parent's layout gives it. `'page'`: the page
+   * scrolls the rows. With either, the header sticks to the top of that
+   * container while it scrolls. While the columns overflow sideways, the
+   * header stays in flow. @default undefined
+   */
+  scrollContainer?: 'table' | 'page';
 }
 
 // =============================================================================
@@ -232,6 +241,7 @@ const scrollWrapperStyles = stylex.create({
 const TableNameContext = createSharedContext<{
   label?: string;
   labelledBy?: string;
+  scrollContainer?: 'table' | 'page';
 } | null>('TableNameContext', 1, null);
 TableNameContext.displayName = 'TableNameContext';
 
@@ -262,7 +272,8 @@ function TableScrollWrapper({
       ? undefined
       : (tableName?.label ?? t('@astryx.table.label'));
   const runtime = use(TableRuntimeContext);
-  const hasBlockViewport = runtime?.isBlockViewport === true;
+  const scrollsOwnRows = tableName?.scrollContainer === 'table';
+  const hasBlockViewport = runtime?.isBlockViewport === true || scrollsOwnRows;
   const {getViewportProps, getContentProps, state} = useScrollableArea({
     axis: hasBlockViewport ? 'both' : 'inline',
     keyboardAccess: {owner: 'content'},
@@ -310,7 +321,7 @@ function TableScrollWrapper({
     ),
   });
 
-  if (hasBlockViewport) {
+  if (hasBlockViewport && !scrollsOwnRows) {
     viewportProps.style = {...viewportProps.style, overscrollBehaviorY: 'auto'};
   }
   return (
@@ -324,14 +335,39 @@ function TableScrollWrapper({
   );
 }
 
+// The header sticks to the nearest scroll container. In-flow tables have
+// none on the block axis, because the Scroll region clips until its columns
+// overflow (`useScrollableArea`). Under collapsed borders a stuck cell's
+// border stays behind, so the divider is an inset shadow on its own surface.
+const stickyHeaderStyles = stylex.create({
+  cell: {
+    position: 'sticky',
+    top: 0,
+    zIndex: 2,
+    backgroundColor: `var(--table-sticky-background, ${colorVars['--color-background-card']})`,
+    backgroundClip: 'padding-box',
+    boxShadow: `inset 0 calc(-1 * ${borderVars['--border-width']}) 0 ${colorVars['--color-border']}`,
+    // The shadow is the divider: the collapsed border keeps its width, so
+    // the layout does not move, and a pinned cell draws no second one.
+    borderBottomColor: 'transparent',
+    '--_table-row-divider-width': '0px',
+  },
+});
+
 // =============================================================================
 // Table-level styling plugin (only transforms the <table> element)
 // =============================================================================
 
-function buildTableStylePlugin<
-  T extends Record<string, unknown>,
->(): TablePlugin<T> {
+function buildTableStylePlugin<T extends Record<string, unknown>>(
+  hasStickyHeader: boolean,
+): TablePlugin<T> {
   return {
+    transformHeaderCell: hasStickyHeader
+      ? props => ({
+          ...props,
+          xstyle: [...props.xstyle, stickyHeaderStyles.cell],
+        })
+      : undefined,
     transformTable(props: TableRenderProps): TableRenderProps {
       // The `astryx-table` class itself comes from BaseTable, which renders
       // the <table> element and names it with the canonical `table` target.
@@ -358,6 +394,7 @@ function TableInner<T extends Record<string, unknown>>({
   verticalAlign = 'middle',
   textOverflow: textOverflowProp,
   virtualization,
+  scrollContainer,
   plugins: userPlugins,
   columns,
   data,
@@ -367,7 +404,11 @@ function TableInner<T extends Record<string, unknown>>({
   const textOverflow =
     textOverflowProp ?? (virtualization == null ? 'wrap' : 'truncate');
   // Table-level styling plugin (just adds font/color to <table>)
-  const tablePlugin = useMemo(() => buildTableStylePlugin<T>(), []);
+  const hasStickyHeader = scrollContainer != null;
+  const tablePlugin = useMemo(
+    () => buildTableStylePlugin<T>(hasStickyHeader),
+    [hasStickyHeader],
+  );
   const basePlugins = useMemo(() => [tablePlugin], [tablePlugin]);
 
   const mergedPlugins = useBaseTablePlugins<T>(basePlugins, userPlugins);
@@ -386,8 +427,8 @@ function TableInner<T extends Record<string, unknown>>({
   const tableLabel = rest['aria-label'];
   const tableLabelledBy = rest['aria-labelledby'];
   const tableName = useMemo(
-    () => ({label: tableLabel, labelledBy: tableLabelledBy}),
-    [tableLabel, tableLabelledBy],
+    () => ({label: tableLabel, labelledBy: tableLabelledBy, scrollContainer}),
+    [tableLabel, tableLabelledBy, scrollContainer],
   );
 
   return (
