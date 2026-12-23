@@ -1390,7 +1390,7 @@ own scope rule (every leg when the scope can't be read) and announces them as
 
 Rejected: a fixed reserve for `main` (it left about half the ceiling idle and
 stalled the pull-request queue); starting `main`'s checks at once (a burst would
-pass 120); a check in every job (it spent the shared API budget); admitting
+pass the ceiling); a check in every job (it spent the shared API budget); admitting
 the small workflows too (one or two slim jobs a run do not repay two API calls
 each).
 
