@@ -1936,31 +1936,17 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
         : !isCreateValue(item.value) && optimisticValue.includes(item.value),
     [allEnabledSelected, optimisticValue],
   );
-  const getActionCellIdForActivate = useCallback(
-    (index: number) => `${listboxId}-item-${index}-action`,
-    [listboxId],
-  );
-  // A grid's action cell is named by the control it holds.
-  const getActionName = useCallback(
-    (index: number) => {
-      const cell = listboxRef.current?.ownerDocument.getElementById(
-        getActionCellIdForActivate(index),
-      );
-      return (
-        cell?.querySelector('[aria-label]')?.getAttribute('aria-label') ??
-        cell?.textContent?.trim()
-      );
-    },
-    [getActionCellIdForActivate],
-  );
   const onKeyboardHighlight = useMultiSelectorActiveOptionAnnouncement(
     sortedItems,
     isOptionSelected,
-    getActionName,
   );
 
   // Multi-select combobox behavior — index-based, matching useCombobox pattern.
   // sortedItems is the single source of truth for item order.
+  const getActionCellIdForActivate = useCallback(
+    (index: number) => `${listboxId}-item-${index}-action`,
+    [listboxId],
+  );
   const {
     highlightedIndex,
     highlightedCell,

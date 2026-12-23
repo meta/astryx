@@ -6583,35 +6583,6 @@ describe('MultiSelector active option announcement', () => {
     );
   });
 
-  it("names a grid's action on a move to its cell, and the option on the move back", async () => {
-    const user = userEvent.setup();
-    render(
-      <MultiSelector
-        label="Labels"
-        options={[
-          {
-            value: 'bug',
-            label: 'Bug',
-            action: <button type="button">Edit Bug</button>,
-          },
-          {value: 'feature', label: 'Feature'},
-        ]}
-        value={[]}
-        onChange={() => {}}
-      />,
-    );
-    const trigger = screen.getByRole('combobox', {name: 'Labels'});
-    await user.click(trigger);
-    fireEvent.keyDown(trigger, {key: 'ArrowRight'});
-    await waitFor(() =>
-      expect(politeRegion()?.textContent).toContain('Edit Bug'),
-    );
-    fireEvent.keyDown(trigger, {key: 'ArrowLeft'});
-    await waitFor(() =>
-      expect(politeRegion()?.textContent).toContain('Bug, 1 of 2'),
-    );
-  });
-
   it('says nothing when the pointer moves the highlight', async () => {
     const user = userEvent.setup();
     render(

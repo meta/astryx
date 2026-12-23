@@ -112,8 +112,7 @@ registerEnglishFallback(english);
 /**
  * The keyboard-move callback for MultiSelector: on iOS WebKit it announces
  * the active option politely, with its name, `selected` when it is, and its
- * position. In a grid, a move to an option's action cell announces the
- * action's name, which `getActionName` reads. iOS VoiceOver ignores `aria-activedescendant`; elsewhere screen
+ * position. iOS VoiceOver ignores `aria-activedescendant`; elsewhere screen
  * readers follow it, and an announcement would say each move twice. Remove
  * the announcement once iOS VoiceOver follows `aria-activedescendant`. A new
  * move replaces a name not yet spoken. `items` are the options in list
@@ -128,21 +127,13 @@ export function useMultiSelectorActiveOptionAnnouncement<
 >(
   items: ReadonlyArray<I>,
   isSelected: (item: I) => boolean,
-  getActionName?: (index: number) => string | undefined,
-): (index: number, cell?: MultiComboboxCell) => void {
+): (index: number) => void {
   const t = useComponentTranslator();
   const announce = useAnnounce({hasReplace: true});
   return useCallback(
-    (index: number, cell: MultiComboboxCell = 'option') => {
+    (index: number) => {
       const item = items[index];
       if (item == null || !isIosWebKit()) {
-        return;
-      }
-      if (cell === 'action') {
-        const name = getActionName?.(index);
-        if (name) {
-          announce(name);
-        }
         return;
       }
       announce(
@@ -158,7 +149,7 @@ export function useMultiSelectorActiveOptionAnnouncement<
         ),
       );
     },
-    [announce, items, isSelected, getActionName, t],
+    [announce, items, isSelected, t],
   );
 }
 
@@ -192,9 +183,9 @@ interface UseMultiComboboxInternalResult extends Omit<
 /**
  * `useMultiCombobox` with MultiSelector's held open: an open whose list is not
  * in the document yet. `onKeyboardHighlight` runs after each move of the
- * highlight by a key, with the new index, so the caller can announce the
- * active option; a grid's move between a row's cells passes the cell it
- * moved to. Internal; not exported from the package.
+ * highlight between options by a key, with the new index, so the caller can
+ * announce the active option; a grid's move between a row's cells does not
+ * call it. Internal; not exported from the package.
  */
 export function useMultiComboboxInternal(
   {
@@ -213,7 +204,7 @@ export function useMultiComboboxInternal(
     rowHasAction,
     onActivateAction,
   }: UseMultiComboboxInternalOptions,
-  onKeyboardHighlight?: (index: number, cell?: MultiComboboxCell) => void,
+  onKeyboardHighlight?: (index: number) => void,
 ): UseMultiComboboxInternalResult {
   const [highlightedIndex, setHighlightedIndexState] = useState<number>(-1);
   const [highlightedCell, setHighlightedCell] =
@@ -392,7 +383,6 @@ export function useMultiComboboxInternal(
             e.preventDefault();
             setHighlightedCell('action');
             holdHighlight();
-            onKeyboardHighlight?.(highlightedIndex, 'action');
           }
           return;
         }
@@ -401,7 +391,6 @@ export function useMultiComboboxInternal(
             e.preventDefault();
             setHighlightedCell('option');
             holdHighlight();
-            onKeyboardHighlight?.(highlightedIndex, 'option');
           }
           return;
         }
@@ -538,7 +527,6 @@ export function useMultiComboboxInternal(
       rowHasAction,
       onActivateAction,
       highlightByKey,
-      onKeyboardHighlight,
       onToggle,
       getEnabledIndices,
       findOpeningIndex,
