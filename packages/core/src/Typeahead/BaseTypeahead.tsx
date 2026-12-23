@@ -1724,9 +1724,11 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   // Handle item selection
   const handleSelect = useCallback(
     (item: T, index: number, option?: HTMLDivElement) => {
-      // A disabled field changes nothing, also from a list that was open
-      // before it became disabled.
       if (isDisabled) {
+        return;
+      }
+      const row = optionElementsRef.current[index];
+      if (row != null && isDisabledControl(row)) {
         return;
       }
       if (!hasCurrentRows()) {
@@ -1744,10 +1746,6 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
       const pickedIndex = displayedResults.findIndex(
         other => other.id === item.id,
       );
-      const row = optionElementsRef.current[index];
-      if (row != null && isDisabledControl(row)) {
-        return;
-      }
       const nextIndex =
         pickedIndex + 1 < displayedResults.length
           ? pickedIndex + 1

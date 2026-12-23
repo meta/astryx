@@ -74,10 +74,10 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 ## Public concepts
 
-| Concept        | Closed values or states        | Meaning                                             | Availability   | Default        | Owner     | Stability | Invalid-value behavior |
-| -------------- | ------------------------------ | --------------------------------------------------- | -------------- | -------------- | --------- | --------- | ---------------------- |
-| Content source | default layout; `item.element` | Whether the item's own element replaces the layout. | Every result   | default layout | component | stable    | `item.element` wins.   |
-| Availability   | enabled; disabled              | Dimmed, its option marked disabled, never picked.   | Default layout | enabled        | component | stable    | Not applicable.        |
+| Concept        | Closed values or states        | Meaning                                                 | Availability   | Default        | Owner     | Stability | Invalid-value behavior |
+| -------------- | ------------------------------ | ------------------------------------------------------- | -------------- | -------------- | --------- | --------- | ---------------------- |
+| Content source | default layout; `item.element` | Whether the item's own element replaces the layout.     | Every result   | default layout | component | stable    | `item.element` wins.   |
+| Availability   | enabled; disabled              | Dimmed; as a Typeahead result, marked and never picked. | Default layout | enabled        | component | stable    | Not applicable.        |
 
 ## Behavioral and layout contract
 
@@ -95,12 +95,12 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 ### Representative states
 
-| State                     | Required invariant                  | Allowed variation |
-| ------------------------- | ----------------------------------- | ----------------- |
-| Label only                | Label, no description element.      | Label text.       |
-| With icon and description | Icon, then label above description. | Content.          |
-| Disabled                  | Dimmed; option disabled; unpicked.  | —                 |
-| `item.element`            | The element renders raw.            | Caller content.   |
+| State                     | Required invariant                       | Allowed variation |
+| ------------------------- | ---------------------------------------- | ----------------- |
+| Label only                | Label, no description element.           | Label text.       |
+| With icon and description | Icon, then label above description.      | Content.          |
+| Disabled                  | Dimmed; as a Typeahead result, unpicked. | —                 |
+| `item.element`            | The element renders raw.                 | Caller content.   |
 
 ### Transformation and precedence order
 

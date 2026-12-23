@@ -54,8 +54,8 @@ export interface TypeaheadItemProps<
 
   /**
    * Whether this item is disabled. A disabled item is dimmed. When a
-   * Typeahead result renders as this item (`renderItem` returns it, or the
-   * default rendering), its option is also announced as disabled and is never
+   * Typeahead result renders as this item (`renderItem` returns it), its
+   * option is also announced as disabled and is never
    * picked; arrow keys still reach it. Elsewhere, including inside other
    * markup that `renderItem` returns, it is only dimmed. An item with
    * `item.element` renders that element as is, with no disabled state.
