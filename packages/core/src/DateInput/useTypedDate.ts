@@ -60,8 +60,8 @@ import {
 registerEnglishFallback(english);
 
 // The date is the one written: a time or an offset never moves it.
-const ISO_TIMESTAMP =
-  /^\s*(\d{4}-\d{2}-\d{2})T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?\s*$/;
+const TRAILING_TIME =
+  /(\d\.?)(?:T|,?\s+(?:at\s+)?)(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:\s?[ap]m)?(?:\s?(?:Z|UTC|GMT)?(?:[+-]\d{2}:?\d{2})?(?:\s\([^)]*\))?)?\s*$/i;
 
 /** A rejected typed date, by the message it announces. */
 export type TypedDateError = 'unreadable' | 'nonexistent' | 'outOfRange';
@@ -217,7 +217,7 @@ export function useTypedDate({
 
   const parse = useCallback(
     (typed: string): CalendarDateParseResult => {
-      const text = isGregorian ? typed.replace(ISO_TIMESTAMP, '$1') : typed;
+      const text = isGregorian ? typed.replace(TRAILING_TIME, '$1') : typed;
       const result = parseCalendarDate(
         text,
         getCalendarDateLexicon(locale, calendar),
@@ -230,7 +230,10 @@ export function useTypedDate({
         !isGregorian ||
         (result.kind !== 'unreadable' && result.kind !== 'nonexistent')
       ) {
-        return result;
+        // Text with a time commits on Enter or blur only.
+        return text !== typed && 'isComplete' in result
+          ? {...result, isComplete: false}
+          : result;
       }
       // Gregorian text that only parseKnownDateInput reads still commits, on
       // Enter or blur only: it is never complete while the person types. This

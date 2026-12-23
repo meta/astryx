@@ -339,6 +339,10 @@ describe('DateInput onChange while typing a Gregorian date', () => {
     ['en-GB', '2026/04/31', 'Enter a real date'],
     ['en-US', '2/30/26', 'Enter a real date'],
     ['en-US', '2026-02-30T10:00', 'Enter a real date'],
+    ['en-US', '2026-02-30 10:00', 'Enter a real date'],
+    ['en-US', '2/30/26 10:00 AM', 'Enter a real date'],
+    ['en-US', 'meeting 3 10:00', 'Invalid date'],
+    ['en-US', '11/9/2026 25:00', 'Invalid date'],
   ])(
     'keeps text that no known form reads as a date (%s %s)',
     (locale, text, message) => {
@@ -358,15 +362,31 @@ describe('DateInput onChange while typing a Gregorian date', () => {
     ['en-GB', '2026-11-09T23:30:00.000-11:00'],
     // Kyrgyz writes the day before the month after a leading year.
     ['ky-KG', '2026-11-09T10:00'],
+    ['en-US', '11/9/2026 10:30 AM'],
+    ['en-GB', '9/11/2026 10:30 AM'],
+    ['en-US', 'Nov 9, 2026 at 10:30 PM'],
+    ['fr-FR', '9 nov. 2026, 10:30'],
+    ['hu-HU', '2026. 11. 09. 10:30'],
+    ['en-US', 'Mon, 09 Nov 2026 00:30:00 GMT'],
+    ['en-US', 'Mon Nov 09 2026 10:30:00 GMT-0800 (Pacific Standard Time)'],
   ])(
-    'commits the written date of a pasted ISO timestamp (%s %s)',
+    'commits the written date of text that ends in a time (%s %s)',
     (locale, text) => {
       const {input, onChange} = renderField(locale);
       fireEvent.change(input, {target: {value: text}});
+      expect(onChange).not.toHaveBeenCalled();
       fireEvent.blur(input);
       expect(onChange).toHaveBeenCalledExactlyOnceWith('2026-11-09');
     },
   );
+
+  it('reports a date once when its time is typed one key at a time', () => {
+    const {input, onChange} = renderField('en-US');
+    typeSlowly(input, '11/9/2026 10:30 AM');
+    fireEvent.blur(input);
+    expect(onChange).toHaveBeenCalledExactlyOnceWith('2026-11-09');
+    expect(input).not.toHaveAttribute('aria-invalid', 'true');
+  });
 
   it('commits a day-first date that parseDateInput reads, on Enter only', () => {
     const {input, onChange} = renderField('en-US');
