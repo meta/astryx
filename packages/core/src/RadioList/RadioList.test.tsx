@@ -13,6 +13,7 @@
  */
 
 import {useState, type ComponentProps} from 'react';
+import {renderToString} from 'react-dom/server';
 import {describe, it, expect, vi, beforeEach} from 'vitest';
 import {render, screen, fireEvent, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -1681,6 +1682,19 @@ describe('RadioList record contract', () => {
       </form>,
     );
     expect(container.querySelector('form')!.checkValidity()).toBe(true);
+  });
+
+  it('leaves a checked disabled option out of the form in server-rendered HTML', () => {
+    const host = document.createElement('form');
+    host.innerHTML = renderToString(
+      <RadioList label="Plan" htmlName="plan" value="pro" onChange={() => {}}>
+        <RadioListItem label="Free" value="free" />
+        <RadioListItem label="Pro" value="pro" isDisabled />
+      </RadioList>,
+    );
+    const pro = host.querySelector<HTMLInputElement>('input[value="pro"]')!;
+    expect(pro).toHaveAttribute('form', '');
+    expect([...new FormData(host).keys()]).toEqual([]);
   });
 
   it('keeps the radios in one form group again once a disabled option is no longer checked', () => {

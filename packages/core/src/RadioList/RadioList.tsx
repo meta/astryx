@@ -4,8 +4,8 @@
 
 /**
  * @file RadioList.tsx
- * @input Uses React useId, useCallback, useRef, layer-scoped context, ReactNode, Field, InputStatus
- * @output Exports RadioList component, RadioListProps, RadioListContext
+ * @input Uses React useId, useCallback, useRef, useState, useSyncExternalStore, layer-scoped context, ReactNode, Field, InputStatus
+ * @output Exports RadioList component, RadioListProps, RadioListContext, RadioListFormContext
  * @position Core implementation; consumed by index.ts, tested by RadioList.test.tsx
  *
  * SYNC: When modified, update these files to stay in sync:

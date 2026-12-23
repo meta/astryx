@@ -4,7 +4,7 @@
 
 /**
  * @file RadioListItem.tsx
- * @input Uses React use, useId, useRef, RadioListContext, Item
+ * @input Uses React use, useCallback, useId, useRef, RadioListContext, RadioListFormContext, Item
  * @output Exports RadioListItem component, RadioListItemProps
  * @position Core implementation; consumed by index.ts, tested by RadioList.test.tsx
  *
@@ -339,8 +339,13 @@ export function RadioListItem({
         // A focusable-disabled radio is not natively disabled. Detaching
         // every radio together keeps a disabled value out of submission and
         // keeps one native group (they share a name and a form owner).
+        // The checked, disabled radio leaves the form during render, so the
+        // server HTML never submits it; its siblings follow after hydration.
         form={
-          (formContext?.detachesFromForm ?? context.isDisabled) ? '' : undefined
+          isSelectedDisabled ||
+          (formContext?.detachesFromForm ?? context.isDisabled)
+            ? ''
+            : undefined
         }
         // A disabled radio does not make the group required, so a required
         // group whose options are all disabled does not block its form.
