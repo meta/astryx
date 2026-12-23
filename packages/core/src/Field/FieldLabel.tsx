@@ -299,8 +299,8 @@ export function FieldLabel({
     disabled: !forwardsDescriptionClick,
   });
   // Hiding the label swaps the description element. The hook marks only the
-  // element it finds at mount, so each element renders the marker that keeps
-  // a press on it out of an enclosing clickable container.
+  // element it finds at mount. Each element renders the marker itself, so a
+  // press on it stays out of an enclosing clickable container.
   const descriptionProps = {
     id: descriptionID,
     ...(forwardsDescriptionClick && {
