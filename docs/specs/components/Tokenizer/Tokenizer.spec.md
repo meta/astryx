@@ -705,7 +705,7 @@ on a results drag (the person loses the search they made to reach those rows).
 **Reference:** `component:Tokenizer/DEC-5`
 **Decider:** `cixzhang`, `2026-12-22`
 
-Owner decision, 2026-12-22: Tokenizer takes `delimiters`, strings or a RegExp, and with `hasCreate` splits both typed and pasted text into tokens; nothing splits unless a field passes it. Rejected: splitting by default in every creatable field, and a paste-only `paste` option.
+Owner decision, 2026-12-22: Tokenizer takes `delimiters`, strings or a RegExp, and with `hasCreate` splits both typed and pasted text into tokens; nothing splits unless a field passes it. The split costs under 0.6 KB gzip of first-load JavaScript on a page that renders Tokenizer without `delimiters`, and on a page that renders PowerSearch. The engineering owner accepts that cost over the allowance of `architecture:component-import-boundaries` INV10. Rejected: splitting by default in every creatable field, and a paste-only `paste` option.
 
 ## Open questions
 
