@@ -420,8 +420,7 @@ describe('Center inherited container padding', () => {
     expect(declaredValue(center, '--container-padding-block-end')).toBe(
       'initial',
     );
-    expect(declaredValue(center, '--layout-padding-outer-y')).toBe('initial');
-    expect(declaredValue(center, '--layout-padding-outer-x')).toBeNull();
+    expect(declaredValue(center, '--layout-padding-outer-y')).toBeNull();
     expect(
       declaredValue(center, '--container-padding-inline-start'),
     ).toBeNull();

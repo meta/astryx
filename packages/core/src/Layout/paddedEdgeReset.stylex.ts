@@ -14,25 +14,22 @@ import * as stylex from '@stylexjs/stylex';
 /**
  * A padded edge of a Stack or Center ends the container padding its
  * descendants inherit. Each value becomes `initial`, so every reader falls
- * through to its own default, as outside any container: a full-bleed Divider
- * or Table escapes nothing, a Table's edge cells take their density padding,
- * and a Layout's regions take their own outer padding.
+ * through to its own default, as outside any container: a full-bleed Divider,
+ * Table or Layout escapes nothing, and a Table's edge cells take their density
+ * padding. Layout's own inset values stay, so a Layout's regions keep the
+ * nearest padding container's inset.
  */
 export const paddedEdgeReset = stylex.create({
   inlineStart: {
     '--container-padding-inline-start': 'initial',
-    '--layout-padding-outer-x': 'initial',
   },
   inlineEnd: {
     '--container-padding-inline-end': 'initial',
-    '--layout-padding-outer-x': 'initial',
   },
   blockStart: {
     '--container-padding-block-start': 'initial',
-    '--layout-padding-outer-y': 'initial',
   },
   blockEnd: {
     '--container-padding-block-end': 'initial',
-    '--layout-padding-outer-y': 'initial',
   },
 });

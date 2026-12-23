@@ -548,6 +548,9 @@ unit rather than as individually compensated buttons; it uses
 - `packages/core/src/Layout/containerBlockBleed.stylex.ts` — holds the one
   block-edge bleed publication padding publishers share; the package does not
   export it.
+- `packages/core/src/Layout/paddedEdgeReset.stylex.ts` — the reset Stack and
+  Center apply on each padded edge, which ends the container padding their
+  descendants inherit (INV8); the package does not export it.
 - `packages/core/src/Layout/padding.stylex.ts` — owns public spacing-step maps,
   logical-edge setters, Section propagation, and the overlay reset.
 - `packages/core/src/Layout/edgeCompensation.internal.stylex.ts` — every

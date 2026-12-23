@@ -686,8 +686,10 @@ describe('Stack padding precedence', () => {
       expect(declaredValue(box(), name)).toBe('initial');
       expect(box().style.getPropertyValue(name)).toBe('');
     }
-    expect(declaredValue(box(), '--layout-padding-outer-x')).toBe('initial');
-    expect(declaredValue(box(), '--layout-padding-outer-y')).toBe('initial');
+    // Layout's own inset values stay, so a Layout's regions keep the
+    // nearest padding container's inset.
+    expect(declaredValue(box(), '--layout-padding-outer-x')).toBeNull();
+    expect(declaredValue(box(), '--layout-padding-outer-y')).toBeNull();
   });
 
   it('leaves the inherited padding on an edge it does not pad', () => {
@@ -700,7 +702,6 @@ describe('Stack padding precedence', () => {
     );
     expect(declaredValue(box(), '--container-padding-inline-start')).toBeNull();
     expect(declaredValue(box(), '--container-padding-inline-end')).toBeNull();
-    expect(declaredValue(box(), '--layout-padding-outer-x')).toBeNull();
   });
 });
 
