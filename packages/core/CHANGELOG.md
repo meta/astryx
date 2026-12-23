@@ -1,5 +1,77 @@
 # @astryxdesign/core
 
+# 0.7.33
+
+#### New Features
+
+- Add `--color-border-control` theme variable to Tailwind bridge (#15034)
+- FileInput: add family-aligned `size` prop (#5941)
+  `FileInput` now exposes the input-field family's `size` concept (`sm`, `md`, `lg`). In input mode the row height matches same-size single-line inputs; dropzone mode keeps its own geometry. Without `size`, it follows the nearest size provider (`SizeProvider`, `Toolbar`, `ButtonGroup`, `InputGroup`, or SideNav's footer and action slots), else `md`. An unset FileInput inside a provider was 32 px tall (`md`) and now takes the provider's size; pass `size="md"` to keep 32 px. Both modes now carry `data-size`.
+- RadioList takes `isClearable`: a click, a tap or Space on the checked radio clears the group and `onChange` receives `null`. The arrow keys, Enter and focus never clear, the group stays a radio group, and after a clear its radios are one Tab stop. A held Space clears once, and in a clearable SelectableCardGroup too. Without `isClearable`, nothing changes: `RadioListProps`, the component's own props type and `RadioListContextValue` keep their string-only shapes.
+- SelectableCard draws an indicator at its start: the theme's radio in a single-choice card group, its checkbox otherwise, hidden from assistive technology (the card's input keeps the role, name and state). `renderIndicator` draws another one. Its first argument is `state` and `isDisabled`, the props Core's `RadioIndicator` and `CheckboxIndicator` take, so `renderIndicator={props => <RadioIndicator {...props} />}` works as is; its second is `inputType` and `defaultIndicator`. The new `SelectableCardIndicatorState`, rendered inside it, adds the card's `isHovered`, `isFocused` and `index`, such as for a number badge that becomes the radio on hover; a page that does not import it pays nothing for that tracking. The CLI adds two template blocks, `SelectableCardRadioIndicator` and `SelectableCardCheckboxIndicator`, that pass `renderIndicator`'s first argument to Core's `RadioIndicator` and `CheckboxIndicator`.
+  Old look: a card showed its selection only through its ring. New look: every card also draws the theme's radio or checkbox at its start, before its content. To keep the old look, pass `renderIndicator={() => null}`.
+- Table: a new `accessibility` prop takes one accessibility module, a plain `{mode, plugin}` object whose mode is `grid` or `treeGrid`. Table picks one module per render: the prop's module, else `null` for the native table, else the first default module a plugin gives, else the native table. The module's plugin runs after every named plugin, column transform included, and only while Table admits it: data mode, a flat row model, no row windowing, no `role` of your own, and an `idKey` that gives every row a unique key, which Table checks privately so row keys and their status do not change. Otherwise, and for a tree grid module until a plugin gives it tree facts, the table stays native. Plugins gain an optional `accessibility` field (a default module, and whether their rows allow multiple selection), and `TableRenderContext` gains `accessibility`, the mode in effect. A change to another mode or runtime remounts the table. In development, Table warns for a malformed module, for plugin defaults of different modes, for a module the caller passes that stays inert in data mode, and for an active module without an accessible name. Tables without a module render as before. The grid and tree grid modules follow separately.
+
+#### Fixes
+
+- ClickableCard, SelectableCard, Item and Token: a held Space key on a ClickableCard's or Token's own button, an `onClick` Item's action button outside a menu, or a SelectableCard's checkbox or radio, except a checked radio card that clears, now paints its press on the whole card, row or token until the key comes up, as a mouse press does. A control inside it, an Item row's delegated control included, still paints only itself, and a checked radio card that clears on Space acts at key down and paints nothing. A row inside a menu, such as a DropdownMenu or ContextMenu bottom-sheet row, keeps the menu's own highlight.
+- HoverCard: when the caller closes a card (`isOpen={false}`) or Escape closes it while focus is inside it, and the trigger cannot take focus at that moment (natively disabled, hidden or removed), the close no longer swallows the next trigger focus. After Escape, or once the caller lets go of `isOpen`, that focus opens the card again.
+- HoverCard: inside a shadow root, Escape from the card closes it and returns focus to the trigger, and focus moving from the trigger into the card keeps it open. The hook found the card in the document, where a card in a shadow root is not.
+- An `Item` with no `role` whose root is your link component (`as` with `href`) now shows the focus ring on that link under keyboard focus, enabled or disabled. Before, the row drew no focus indicator for it.
+- On iPhone Safari, a first tap on a TextInput, TextArea or NumberInput's padding or border focuses the field without the browser scrolling or panning the page; Core reveals it instead.
+- Inline Code, the chat composer's text and a pasted-text preview wrap long words with `overflow-wrap: anywhere` instead of the deprecated `word-break: break-word`. With default styling they wrap the same way as before.
+  Migration for Code a caller styles or fills: a `word-break: normal` set on Code (through `xstyle`, `style` or `className`) no longer keeps a long token whole; set `overflow-wrap: break-word` instead. An `overflow-wrap` set on Code now takes effect. An element inside Code that sets its own `overflow-wrap`, such as inline Markdown, now keeps a long token whole and can widen its column.
+- Table and CodeBlock: a viewport that hides content sideways now fades its hidden edges the same way on every device, as Tokenizer's grouped strip already did. Desktop users with a mouse or trackpad see the fade too, so they can tell there is more to scroll. A classic scrollbar stays crisp under the fade.
+- A horizontal Slider in a container that sizes to its content (a flex row that sizes its items to their content, an inline box, a Popover) now gives its track a preferred width: the default width of a text field's box in your theme (from the theme's shared input padding; a theme that pads text fields through its own text-input rule is not matched), instead of shrinking to the width of its label with a track too short to use. A wider label still widens it, and a narrower container still shrinks it. It adds no minimum width: a container with its own size keeps that size, and the Slider fills it, as in block layout; in a narrow row the Slider shares the row's shrink with the items beside it, and a row that wraps its items wraps them sooner and grows taller, as with a text field. Where a row's items cannot shrink (`flex: none`, or inline items that cannot wrap), the row grows with the Slider, as it does with a text field, and can overflow. Pass `width` to keep the old size.
+- A labelled Spinner is now one progressbar: the outer element carries `role="progressbar"`, with the ring and the label inside it, so the caller's `aria-labelledby`, `aria-describedby` and other `aria-*` props name and describe it (WCAG 2.2 SC 4.1.2, Name, Role, Value). A string label is its `aria-label` unless the app names the Spinner, and then its visible text is not read a second time; when the app names the Spinner, the label's text stays readable. The caller's `aria-hidden` hides the whole Spinner, label included, and a caller `role` replaces `progressbar`, as it does without a label. A label of `false`, `true`, or an empty or blank string renders as no label. A test that found a labelled Spinner's progressbar inside its outer element now finds the outer element.
+- A StackItem with no `size` now carries `data-size="static"`, the size it already lays out at, so a theme's `stack-item` selector for `static` reaches it.
+- StatusDot: a standalone dot with a tooltip is now a focus stop, so keyboard users can reach its tooltip, and a click on it still reaches its container. Inside an Astryx control, such as a Button, Link, tab, menu item, option, or tree item, the dot adds no focus stop and its tooltip text joins that control's accessible name, so screen readers hear the status with the control. A control named by `aria-label` or by other text, such as a Button whose children differ from its `label`, a Link with `label`, a TreeList row (named by its label) or a Selector trigger (named by its field label), takes no name from its content, so the app includes the status in that name.
+- In a field with a status, focusing its clear, calendar, stepper or status button no longer also lights up the whole field: only the field's own input, text area or trigger draws the field's focus ring. A Typeahead that shows its value draws it while its value token has focus. This applies to TextInput, TextArea, NumberInput, Typeahead, Selector, MultiSelector, Tokenizer, PowerSearch, DateInput, DateRangeInput, DateTimeInput and TimeInput, in every presentation. Every theme keeps its status border, focus ring and forced-colors Highlight border. A field placed inside another field, such as a Selector in a Tokenizer's `endContent`, draws only its own focus paint. A custom field built on the exported status styles is unchanged.
+- Stepper's separated progress bars now expose their disabled state to themes, so a disabled step's bar can be painted differently from an enabled bar.
+- Tab: when the person asks for reduced motion, a tab's label color now changes at once with every pointer, and its hover fill and the onset of its press fill change at once with a mouse or trackpad. Before, these colors faded over the fast duration. The selected indicator keeps its cross-fade, now never longer than 200 ms, and a touch press still fades out on release. A disabled tab (`aria-disabled="true"`) now carries `data-disabled` on its `tab` theming target, so a theme can style the disabled state there, as it already can selection. Nothing else changes.
+- Timestamp: a tap on a linked timestamp follows the link and opens no hover card, also when the tap comes before the card has loaded. Before, the card opened over the page as soon as it loaded, because the tap had focused the link. Keyboard or mouse focus on the link still opens the card when it loads.
+- `Timestamp` with `format="relative"` counts past days in local calendar days once an instant is at least 24 hours old (up to 29 days), so "yesterday" means the previous calendar day: an instant two calendar days back reads "2 days ago" even when it is less than 48 hours old, and on a 25-hour day an instant over 24 hours old from earlier the same day reads "24 hours ago". Instants under 24 hours old still read in hours. The compact form is unchanged.
+
+#### Performance
+
+- An AppShell with `height="fill"` checks whether main overflows in a task after the browser paints, not in a frame callback, so the check no longer lays out the frame's changes before the browser does. Main still becomes a keyboard stop exactly while it scrolls.
+- Inside a section that `content-visibility: auto` skips, touch hit-area measurement now reads the bounds of a control only when the browser's default `checkVisibility()` reports it as not rendered (for example `display: none`), and leaves out every other control there (for example one that `visibility: hidden` or `opacity: 0` hides). Measuring a visible control no longer lays out deferred content for the controls it leaves out; one style check per skipped control still runs. Reading a control that is still read can lay out its section, as before. Controls outside skipped sections are read as before, and browsers without `checkVisibility()` read every control. The pass measures again when a skipped section starts to render.
+- Truncated text in Text, Heading and table cells loads its tooltip's code on the first hover, tap or keyboard focus. A truncating table header or a Button label loads its cut-text code on the first keyboard focus, then shows the full text only when it is cut. Neither preloads after the page's first paint any more, so a page where nobody hovers, taps or keyboard-focuses these controls no longer loads that code; the first tooltip can take a moment to appear.
+
+#### Documentation
+
+- MultiSelector: the docs give `false` as the default of `hasSelectAll`, `hasSearch`, `isDisabled`, `isLabelHidden`, `isOptional`, `isRequired` and `isLoading`.
+- Selector: the `placeholder` and `searchPlaceholder` defaults are given as they render, "Select…" and "Search…", with one ellipsis character.
+- TableSelectionToolbar's select-all-matching example passes `getIsIndeterminate`, so the header checkbox shows a partly selected page as partly checked, and it notes that the app owns and localizes the count label it passes through `renderSelectionLabel`.
+- TextArea's docs say the character counter sits at the bottom end corner, so it follows the reading direction, that screen readers hear the count once when the text enters the last 20% of the limit and once when it passes it, and that `changeAction` does not run when `onChange` calls `preventDefault`, so `astryx component TextArea` and the docsite match what TextArea does.
+
+#### Other Changes
+
+- Internal: Core's character splitter can return the whole text as one unit on a runtime without `Intl.Segmenter`, and an internal entry carries it, with whether it splits by grapheme, for Charts. Lint allows the entry in Core, Lab and Charts. `characterCount`, `firstCharacter` and `truncateCharacters` are unchanged, and apps import nothing new.
+- useKeyboardHint's note on the Effect that closes the hint when its widget becomes disabled now gives the two reasons it must be an Effect that the note left out: the widget becomes disabled through a prop, with no event the hook receives, and CSS cannot close a native popover. Nothing changes for people.
+- Remove comments in Core's shared hooks that restate the code. No behavior change.
+- Internal: Switch and CheckboxInput drop an unused `description` style and the token imports only it used. FieldLabel styles the description, so a consumer sees no change.
+- TabList registers its resize observation from the strip's ref callback, in place of a layout effect. A mounted TabList whose `role` changes to or from `"tablist"` now keeps revealing the selected tab when the strip resizes; before, it stopped.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @bezabyte
+- @cheema-corellian
+- @cixzhang
+- @corydeppen
+- @humbertovirtudes
+- @josephfarina
+- @korkt-kim
+- @lumpen-mya
+- @marie-lucas
+- @rubyycheung
+- @sunven
+- @TheAgencyMGE
+
+---
+
 # 0.7.32
 
 #### Fixes

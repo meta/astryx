@@ -275,7 +275,7 @@ for all 31 shipped locales plus `pseudo`.
   the authored JSON only; runtime catalogs never carry it.
 - **INV7 — Messages produce strings.** Astryx catalogs use ICU MessageFormat 1.
   One internal formatter formats every catalog message that Core resolves with
-  values; a message resolved with no values is returned as written. It uses
+  values; a message resolved with no values is returned as written unless it contains an apostrophe; then the formatter reads its quoting, and a message it cannot format stays as written. It uses
   only the platform `Intl` objects; no other message formatter is in Core. The formatter
   reads a supported subset of MessageFormat 1. For a message in this subset whose
   argument values are primitive strings, numbers or bigints (and, for `date` and

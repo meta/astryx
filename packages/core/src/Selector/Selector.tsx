@@ -32,7 +32,6 @@ import React, {
   useTransition,
   type ReactNode,
 } from 'react';
-import {useCommittedRefInto} from '../hooks/useCommittedRef';
 import * as stylex from '@stylexjs/stylex';
 import {withTextDirection} from '../utils/textDirection';
 import {InteractiveHostContext} from '../internal/interactiveHost';
@@ -84,7 +83,8 @@ import {
 import type {SelectorOptionType, SelectorOptionData} from './types';
 import {isOptionData, isDivider, isSection, normalizeOption} from './utils';
 import {getSelectableOptionEntries} from './selectableOptionEntries';
-import {useComboboxInternal, useSelectedItemOverlayMargin} from './hooks';
+import {useComboboxInternal} from './hooks';
+import {alignItemWithAnchor} from '../Layer/alignItemWithAnchor';
 import {useMenuPress} from '../hooks/useMenuPress';
 import {useMenuOverflow} from '../DropdownMenu/useMenuOverflow';
 import {useTypeahead} from '../hooks/useTypeahead';
@@ -148,13 +148,9 @@ registerEnglishFallback(english);
 const MOST_ROWS_THAT_FIT = 12;
 
 // Private runtime state. No app or theme sets it.
-const OVERLAY_MARGIN_PROPERTY = '--_selector-overlay-margin';
-
-/**
- * The trigger's own list is open. A press does not scale the box then, so the
- * list anchors to the box at rest.
- */
-const LAYER_OPEN: string = ':has([aria-expanded="true"])';
+// The selected row renders one optical pixel below the closed trigger label at
+// the same mathematical center.
+const SELECTED_ITEM_OPTICAL_OFFSET = 1;
 
 const styles = stylex.create({
   // Trigger container — the enhanced click target wrapping the combobox button and clear button as siblings
@@ -304,37 +300,7 @@ const styles = stylex.create({
       ':focus-within': 'none',
     },
     fontWeight: fontWeightVars['--font-weight-medium'],
-    transitionProperty: {
-      default: 'background-image, background-color, color, opacity, transform',
-      // The press scale goes at once as the list opens.
-      [LAYER_OPEN]: 'background-image, background-color, color, opacity',
-    },
-    // An open layer that names this trigger as an anchor apart from its
-    // own trigger sets the factor to 1 on the box (Popover/usePopover.tsx).
-    // `initial` here keeps the factor of a control around the box out.
-    '--_astryx-press-scale': 'initial',
-    transform: {
-      default: 'scale(1)',
-      // A mouse press; under a coarse pointer the touch press model writes
-      // `data-astryx-press` instead (see interactionOverlay.stylex.ts).
-      [`:active:not(${LAYER_OPEN})`]: {
-        default: reducedMotionTransform.pressScale,
-        '@media (pointer: coarse)': 'scale(1)',
-        // Under reduced motion a press never scales the trigger, as with
-        // Button. The overlay alone shows the press.
-        '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
-          'scale(1)',
-        '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-          'scale(1)',
-      },
-      [`[data-astryx-press="on"]:not(${LAYER_OPEN})`]: {
-        default: reducedMotionTransform.pressScale,
-        '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
-          'scale(1)',
-        '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-          'scale(1)',
-      },
-    },
+    transitionProperty: 'background-image, background-color, color, opacity',
   },
   // Secondary is ghost's chrome with the resting fill of a secondary
   // button (`--color-neutral`): no border, no shadow, content width, so a
@@ -355,51 +321,16 @@ const styles = stylex.create({
       ':focus-within': 'none',
     },
     fontWeight: fontWeightVars['--font-weight-medium'],
-    transitionProperty: {
-      default: 'background-image, background-color, color, opacity, transform',
-      // The press scale goes at once as the list opens.
-      [LAYER_OPEN]: 'background-image, background-color, color, opacity',
-    },
-    '--_astryx-press-scale': 'initial',
-    transform: {
-      default: 'scale(1)',
-      [`:active:not(${LAYER_OPEN})`]: {
-        default: reducedMotionTransform.pressScale,
-        '@media (pointer: coarse)': 'scale(1)',
-        // Under reduced motion a press never scales the trigger, as with
-        // Button. The overlay alone shows the press.
-        '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
-          'scale(1)',
-        '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-          'scale(1)',
-      },
-      [`[data-astryx-press="on"]:not(${LAYER_OPEN})`]: {
-        default: reducedMotionTransform.pressScale,
-        '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
-          'scale(1)',
-        '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-          'scale(1)',
-      },
-    },
+    transitionProperty: 'background-image, background-color, color, opacity',
   },
   triggerGhostDisabled: {
     backgroundImage: 'none',
-    transform: {
-      default: 'none',
-      ':active': 'none',
-      '[data-astryx-press="on"]': 'none',
-    },
   },
   triggerReadOnly: {
     cursor: 'default',
   },
   triggerGhostReadOnly: {
     backgroundImage: 'none',
-    transform: {
-      default: 'none',
-      ':active': 'none',
-      '[data-astryx-press="on"]': 'none',
-    },
   },
 
   // Clear button
@@ -450,20 +381,17 @@ const styles = stylex.create({
     paddingBlock: spacingVars['--spacing-1'],
     paddingInline: spacingVars['--spacing-1'],
     opacity: 1,
-    // Under Reduce Motion the list appears at once on a fine pointer, and
-    // takes the shared cross-fade on a coarse one.
+    // Under Reduce Motion the list takes the shared cross-fade on every
+    // pointer.
     transitionProperty: 'opacity',
     transitionDuration: {
       default: durationVars['--duration-fast'],
-      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
+      '@media (prefers-reduced-motion: reduce)':
         reducedMotionFadeConsts.duration,
-      '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-        '0s',
     },
     transitionTimingFunction: {
       default: 'ease',
-      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
-        reducedMotionFadeConsts.easing,
+      '@media (prefers-reduced-motion: reduce)': reducedMotionFadeConsts.easing,
     },
   },
   dropdownInput: {
@@ -487,11 +415,6 @@ const styles = stylex.create({
   // option rows share one left edge.
   searchRowInput: {
     paddingInline: `calc(${spacingVars['--spacing-1']} + ${borderVars['--border-width']})`,
-  },
-  dropdownHidden: {
-    opacity: 0,
-    // A longhand: the shorthand would lose to the list's longhands.
-    transitionProperty: 'none',
   },
 
   // Clamp the trigger width with the viewport cap. A CSS minimum otherwise
@@ -1465,8 +1388,19 @@ export function Selector<T extends SelectorOptionType>(
   // Explicit placement opts out of the selector-specific overlay behavior and
   // uses the standard layer positioning API instead.
   const shouldOverlaySelectedItem = placement == null && !hasSearch;
-  // Written below, once the overlay margin hook has run.
-  const remeasureOverlayRef = useRef<(() => void) | null>(null);
+  // The selected row lines up with the trigger; with no selection, the first
+  // row does.
+  const selectedItemAlignment = useMemo(
+    () =>
+      alignItemWithAnchor(
+        () =>
+          listboxRef.current?.ownerDocument.getElementById(
+            `${listboxId}-item-${Math.max(selectedItemIndex, 0)}`,
+          ) ?? null,
+        {opticalOffset: SELECTED_ITEM_OPTICAL_OFFSET},
+      ),
+    [listboxId, listboxRef, selectedItemIndex],
+  );
   const surface = useSelectorPresentation({
     presentation,
     onHide: handleLayerHide,
@@ -1487,14 +1421,9 @@ export function Selector<T extends SelectorOptionType>(
       // The entrance runs on the surface: an anchored layer lays out again on
       // each frame its own style animates.
       xstyle: layerAnimations[placement ?? 'below'],
-      // The overlay margin moves the list after the show, so the overlay
-      // writes the entrance's side once it has moved.
-      writesEntranceSide: shouldOverlaySelectedItem,
-      // A scroll stop can flip the list, and the overlay margin depends on
-      // the side.
-      onPlacedAfresh: shouldOverlaySelectedItem
-        ? () => remeasureOverlayRef.current?.()
-        : undefined,
+      // The selected row sits on the trigger: the layer places the list by
+      // it, clamped to the viewport room.
+      postAdjust: shouldOverlaySelectedItem ? selectedItemAlignment : undefined,
     },
   });
   const {popover} = surface;
@@ -1510,9 +1439,12 @@ export function Selector<T extends SelectorOptionType>(
     // eslint-disable-next-line @eslint-react/exhaustive-deps -- mount-only: isDefaultOpen is not reactive
   }, []);
 
-  // Read-only is controlled by caller policy, so an already-open surface must
-  // close when that policy changes. The presentation controller keeps a sheet
-  // mounted through its exit and lets BottomSheet return final focus.
+  // Syncs the layer runtime's logical open state and the browser top layer
+  // with the caller's read-only policy. A read-only render already removes the
+  // popover. This close also ends the open state, so a later editable render
+  // does not show the list again. The hide does nothing once the surface is
+  // closed. The presentation controller keeps a sheet mounted through its
+  // exit, and BottomSheet returns final focus.
   useEffect(() => {
     if (isEffectivelyReadOnly && isSurfaceOpen) {
       hideSurface();
@@ -1575,34 +1507,7 @@ export function Selector<T extends SelectorOptionType>(
   const isPanelEmpty = surface.isOpen && isListEmpty;
   useAnnounceRenderedText(emptyStateRef, isPanelEmpty, searchQuery);
 
-  const {
-    marginBlockStart: rawMarginBlockStart,
-    isPositioned: rawIsPositioned,
-    remeasure: remeasureOverlay,
-  } = useSelectedItemOverlayMargin({
-    isOpen: popover.isOpen && shouldOverlaySelectedItem,
-    selectedItemIndex,
-    listboxId,
-    listboxRef,
-    anchorRef,
-  });
-  useCommittedRefInto(remeasureOverlayRef, remeasureOverlay);
-
-  const isPositioned = shouldOverlaySelectedItem ? rawIsPositioned : true;
   const popoverPlacement = placement ?? 'below';
-  const overlayMargin =
-    shouldOverlaySelectedItem && rawMarginBlockStart != null
-      ? rawMarginBlockStart
-      : null;
-  const overlayMarginProperty: Record<string, string> =
-    overlayMargin == null ? {} : {[OVERLAY_MARGIN_PROPERTY]: overlayMargin};
-  const popoverOffsetStyle: React.CSSProperties | undefined =
-    overlayMargin == null
-      ? undefined
-      : {
-          ...overlayMarginProperty,
-          marginBlockStart: `var(${OVERLAY_MARGIN_PROPERTY})`,
-        };
 
   // Clear the current value. Shared by the clear button and the keyboard
   // Delete/Backspace path so clearing is reachable without a mouse.
@@ -2258,9 +2163,6 @@ export function Selector<T extends SelectorOptionType>(
         surface.activePresentation === 'popover' &&
           variant === 'input' &&
           styles.dropdownInput,
-        surface.activePresentation === 'popover' &&
-          !isPositioned &&
-          styles.dropdownHidden,
       )}>
       {renderOptions()}
     </div>
@@ -2294,7 +2196,6 @@ export function Selector<T extends SelectorOptionType>(
         ? undefined
         : spacingVars['--spacing-1'],
       xstyle: styles.popover,
-      style: popoverOffsetStyle,
     });
   }
 

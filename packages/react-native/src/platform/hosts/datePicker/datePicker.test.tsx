@@ -7,7 +7,7 @@
  * evidence (README).
  */
 import React from 'react';
-import {Platform, RootTagContext, UIManager} from 'react-native';
+import {Platform, RootTagContext, UIManager, View} from 'react-native';
 import renderer, {act} from 'react-test-renderer';
 import type {ReactTestInstance} from 'react-test-renderer';
 import type {HostComponent} from 'react-native';
@@ -31,6 +31,8 @@ import type {
   DatePickerModuleSpec as Spec,
   DatePickerViewNativeProps as ViewProps,
 } from '../../../../platform/src/testing/index';
+import {fakeAccessibilityInfo} from '../../../../test/fakeAccessibilityInfo';
+import {Button} from '../../../Button/Button';
 import {DateInput} from '../../../DateInput/DateInput';
 import {AstryxProvider} from '../../../theme/AstryxProvider';
 import {neutralTheme} from '../../../theme/generated/neutralTheme';
@@ -180,6 +182,64 @@ describe('availability (hosts/controls.tsx over the controls package)', () => {
     });
   });
 
+  it('iOS: after the native sheet closes, focus is on the field that opened it, not on a control pressed before', () => {
+    withOS('ios', () => {
+      setNativeForTesting({DatePickerView: NativeView, datePicker: null});
+      const original = UIManager.hasViewManagerConfig;
+      const spy = jest
+        .spyOn(UIManager, 'hasViewManagerConfig')
+        .mockImplementation(name => name === DATE_PICKER_VIEW_NAME);
+      resetPlatformRegistryForTesting();
+      jest.useFakeTimers();
+      try {
+        const tree = mount(
+          <>
+            <Button label="Save draft" onClick={() => undefined} />
+            <DateInput
+              id="due"
+              label="Due"
+              value="2026-03-21"
+              onChange={() => undefined}
+              presentation="native"
+            />
+          </>,
+        );
+        act(() => buttonNamed(tree.root, 'Save draft')!.props.onPress());
+        act(() => buttonNamed(tree.root, 'Due')!.props.onPress());
+        act(() => {
+          jest.runOnlyPendingTimers();
+        });
+        expect(views(tree.root)).toHaveLength(1);
+        fakeAccessibilityInfo.focused.length = 0;
+        act(() => buttonNamed(tree.root, 'Done')!.props.onPress());
+        act(() => {
+          jest.runAllTimers();
+        });
+        // The sheet's window reports itself gone (UIKit's dismissal); the sheet then gives focus back.
+        for (const window of tree.root.findAll(
+          node =>
+            (node.type as {name?: string}).name === 'SharedSheetModal' &&
+            typeof node.props.onWindowGone === 'function',
+        )) {
+          act(() => window.props.onWindowGone());
+        }
+        act(() => {
+          jest.runAllTimers();
+        });
+        const focused = fakeAccessibilityInfo.focused as Array<{
+          props?: {testID?: string; accessibilityLabel?: string};
+        }>;
+        expect(focused.length).toBeGreaterThan(0);
+        expect(focused[focused.length - 1]?.props?.testID).toBe('due');
+      } finally {
+        jest.useRealTimers();
+        spy.mockImplementation(name => name === 'AndroidDrawerLayout');
+        resetPlatformRegistryForTesting();
+        expect(UIManager.hasViewManagerConfig).toBe(original);
+      }
+    });
+  });
+
   it('in Jest nothing is linked, so nothing is supported', () => {
     resetPlatformRegistryForTesting();
     expect(isDatePickerAvailable()).toBe(false);
@@ -193,8 +253,17 @@ describe('availability (hosts/controls.tsx over the controls package)', () => {
     const tree = mount(
       <DateInput label="Due" value="2026-03-21" onChange={() => undefined} />,
     );
+    // On touch the Astryx field is one press target that opens the calendar (no text input).
     expect(
       tree.root.findAll(node => (node.type as unknown) === 'TextInput'),
+    ).toHaveLength(0);
+    expect(
+      tree.root.findAll(
+        node =>
+          typeof node.type === 'string' &&
+          node.props.accessibilityRole === 'button' &&
+          node.props.accessibilityLabel === 'Due',
+      ),
     ).toHaveLength(1);
     expect(warn).not.toHaveBeenCalled();
   });
@@ -204,14 +273,60 @@ describe('iOS (UIDatePicker through the AstryxDatePicker view)', () => {
   const IOSDatePicker = createIOSDatePicker(NativeView);
   const IOSDateRangePicker = createIOSDateRangePicker(NativeView);
 
-  it('a value in compact style is the system pill in the field row: mode, ISO value, bounds, locale, first weekday, tint, scheme, name', () => {
+  // The Astryx field the component hands `renderField` (PickerTrigger in the library), as a plain press target here.
+  const field = jest.fn(
+    ({open, isOpen}: {open: () => void; isOpen: boolean}) => (
+      <View
+        accessible
+        accessibilityRole="button"
+        accessibilityLabel="Due"
+        accessibilityState={{expanded: isOpen}}
+        {...({onPress: open} as object)}
+      />
+    ),
+  );
+  const openField = (root: ReactTestInstance) =>
+    act(() => buttonNamed(root, 'Due')!.props.onPress());
+
+  it('the Astryx field launches the picker: no UIDatePicker in the field row, whatever the value or style', () => {
+    for (const overrides of [
+      {},
+      {value: '', displayValue: ''},
+      {pickerStyle: 'inline' as const},
+      {pickerStyle: 'wheels' as const},
+    ]) {
+      field.mockClear();
+      const tree = mount(
+        <IOSDatePicker {...baseProps({renderField: field, ...overrides})} />,
+      );
+      expect(views(tree.root)).toHaveLength(0);
+      expect(field).toHaveBeenLastCalledWith(
+        expect.objectContaining({isOpen: false, open: expect.any(Function)}),
+      );
+    }
+  });
+
+  it('the field opens a real UIDatePicker in the sheet: the inline calendar for a date, with mode, value, bounds, locale, first weekday, tint, scheme, name', () => {
+    const onOpenChange = jest.fn();
     const tree = mount(
-      <IOSDatePicker {...baseProps({min: '2026-01-01', max: '2026-12-31'})} />,
+      <IOSDatePicker
+        {...baseProps({
+          renderField: field,
+          min: '2026-01-01',
+          max: '2026-12-31',
+          onOpenChange,
+        })}
+      />,
     );
-    const [pill] = views(tree.root);
-    expect(pill!.props).toMatchObject({
+    openField(tree.root);
+    expect(onOpenChange).toHaveBeenLastCalledWith({isOpen: true});
+    expect(field).toHaveBeenLastCalledWith(
+      expect.objectContaining({isOpen: true}),
+    );
+    const [picker] = views(tree.root);
+    expect(picker!.props).toMatchObject({
       mode: 'date',
-      pickerStyle: 'compact',
+      pickerStyle: 'inline',
       value: '2026-03-21',
       minimumValue: '2026-01-01',
       maximumValue: '2026-12-31',
@@ -225,34 +340,23 @@ describe('iOS (UIDatePicker through the AstryxDatePicker view)', () => {
     });
   });
 
-  it('a pick in the compact pill commits at once with no OS feedback (the library plays select)', () => {
-    const onChange = jest.fn();
-    const tree = mount(<IOSDatePicker {...baseProps({onChange})} />);
-    act(() =>
-      views(tree.root)[0]!.props.onValueChange(
-        nativeEvent({value: '2026-04-01'}),
-      ),
-    );
-    expect(onChange).toHaveBeenCalledWith({
-      value: '2026-04-01',
-      feedback: 'none',
-    });
-  });
-
-  it('no value: a placeholder pill that opens the inline calendar in the sheet; Done commits, Cancel does not', () => {
+  it('no value: the sheet starts on today; Done commits the pick with no OS feedback (the library plays select), Cancel commits nothing', () => {
     jest.useFakeTimers().setSystemTime(new Date(2026, 2, 15, 9, 41));
     const onChange = jest.fn();
+    const onOpenChange = jest.fn();
     const tree = mount(
-      <IOSDatePicker {...baseProps({value: '', displayValue: '', onChange})} />,
+      <IOSDatePicker
+        {...baseProps({
+          renderField: field,
+          value: '',
+          displayValue: '',
+          onChange,
+          onOpenChange,
+        })}
+      />,
     );
-    const [pill] = views(tree.root);
-    expect(pill!.props).toMatchObject({
-      pickerStyle: 'pill',
-      pillTitle: 'Select a date',
-      pillIsPlaceholder: true,
-    });
-    act(() => pill!.props.onPillPress(nativeEvent({})));
-    const sheetPicker = views(tree.root)[1]!;
+    openField(tree.root);
+    const sheetPicker = views(tree.root)[0]!;
     expect(sheetPicker.props).toMatchObject({
       pickerStyle: 'inline',
       value: '2026-03-15',
@@ -260,107 +364,83 @@ describe('iOS (UIDatePicker through the AstryxDatePicker view)', () => {
     act(() =>
       sheetPicker.props.onValueChange(nativeEvent({value: '2026-03-18'})),
     );
+    expect(onChange).not.toHaveBeenCalled();
     act(() => buttonNamed(tree.root, 'Done')!.props.onPress());
     expect(onChange).toHaveBeenCalledWith({
       value: '2026-03-18',
       feedback: 'none',
     });
-    act(() => views(tree.root)[0]!.props.onPillPress(nativeEvent({})));
+    expect(onOpenChange).toHaveBeenLastCalledWith({isOpen: false});
+    openField(tree.root);
     act(() =>
-      views(tree.root)[1]!.props.onValueChange(
+      views(tree.root)[0]!.props.onValueChange(
         nativeEvent({value: '2026-03-19'}),
       ),
     );
     act(() => buttonNamed(tree.root, 'Cancel')!.props.onPress());
     expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onOpenChange).toHaveBeenLastCalledWith({isOpen: false});
     jest.useRealTimers();
   });
 
-  it('times open the wheels (they tick: system feedback, no library haptic); inline and wheels styles are honoured', () => {
+  it('times open the wheels (they tick: system feedback, no library haptic); inline and wheels styles are honoured; date and time opens the inline picker', () => {
     expect(sheetStyle('time', 'compact')).toBe('wheels');
     expect(sheetStyle('date', 'compact')).toBe('inline');
+    expect(sheetStyle('dateTime', 'compact')).toBe('inline');
     expect(sheetStyle('date', 'wheels')).toBe('wheels');
     expect(sheetStyle('time', 'inline')).toBe('inline');
     const onChange = jest.fn();
     const tree = mount(
       <IOSDatePicker
         {...baseProps({
+          renderField: field,
           mode: 'time',
           value: '08:00',
           displayValue: '8:00 AM',
-          pickerStyle: 'wheels',
           minuteInterval: 15,
           hourCycle: 'h23',
           onChange,
         })}
       />,
     );
-    const [pill] = views(tree.root);
-    expect(pill!.props).toMatchObject({
-      pickerStyle: 'pill',
-      pillTitle: '8:00 AM',
-      pillIsPlaceholder: false,
+    openField(tree.root);
+    expect(views(tree.root)[0]!.props).toMatchObject({
+      pickerStyle: 'wheels',
       mode: 'time',
       minuteInterval: 15,
       hourCycle: 'h23',
     });
-    act(() => pill!.props.onPillPress(nativeEvent({})));
     act(() =>
-      views(tree.root)[1]!.props.onValueChange(nativeEvent({value: '08:15'})),
+      views(tree.root)[0]!.props.onValueChange(nativeEvent({value: '08:15'})),
     );
     act(() => buttonNamed(tree.root, 'Done')!.props.onPress());
     expect(onChange).toHaveBeenCalledWith({value: '08:15', feedback: 'system'});
   });
 
-  it('the clear button sits beside the pill when offered (UIDatePicker cannot be empty)', () => {
-    const onClear = jest.fn();
+  it("loading: the sheet's picker is disabled", () => {
     const tree = mount(
-      <IOSDatePicker {...baseProps({hasClear: true, onClear})} />,
+      <IOSDatePicker {...baseProps({renderField: field, isLoading: true})} />,
     );
-    act(() => buttonNamed(tree.root, 'Clear, Due')!.props.onPress());
-    expect(onClear).toHaveBeenCalled();
+    openField(tree.root);
+    expect(views(tree.root)[0]!.props.pickerEnabled).toBe(false);
   });
 
-  it('loading: a spinner beside the pill (busy, not just disabled), for a date and a range; none otherwise', () => {
-    const spinners = (root: ReactTestInstance) =>
-      root.findAll(
-        node =>
-          node.props.accessibilityRole === 'progressbar' &&
-          typeof node.type === 'string',
-      );
-    expect(
-      spinners(mount(<IOSDatePicker {...baseProps()} />).root),
-    ).toHaveLength(0);
-    const loading = mount(<IOSDatePicker {...baseProps({isLoading: true})} />);
-    expect(spinners(loading.root)).toHaveLength(1);
-    expect(views(loading.root)[0]!.props.pickerEnabled).toBe(false);
-    const range = {
-      ...baseProps({isLoading: true}),
-      value: {start: '2026-03-10', end: '2026-03-14'},
-      startLabel: 'Starts',
-      endLabel: 'Ends',
-    } as unknown as NativeDateRangePickerProps;
-    expect(
-      spinners(mount(<IOSDateRangePicker {...range} />).root),
-    ).toHaveLength(1);
-  });
-
-  it('the fitting size reported by the view sizes it (height, and the pill as a minimum width so a shrink-wrapping parent cannot squeeze it)', () => {
-    const tree = mount(<IOSDatePicker {...baseProps()} />);
+  it("the fitting size the sheet's picker reports sizes it (the inline calendar's height at the sheet's width)", () => {
+    const tree = mount(<IOSDatePicker {...baseProps({renderField: field})} />);
+    openField(tree.root);
     act(() =>
       views(tree.root)[0]!.props.onPickerSize(
-        nativeEvent({width: 120, height: 34.3}),
+        nativeEvent({width: 320, height: 330.2}),
       ),
     );
     const style = Object.assign(
       {},
       ...[views(tree.root)[0]!.props.style].flat(3).filter(Boolean),
     );
-    expect(style.height).toBe(35);
-    expect(style.minWidth).toBe(120);
+    expect(style.height).toBe(331);
   });
 
-  it('a range opens a sheet with Starts and Ends compact pickers; the end is bounded by the start; Done commits both', () => {
+  it('a range: the Astryx field opens a sheet with Starts and Ends compact pickers; the end is bounded by the start; Done commits both', () => {
     const onChange = jest.fn();
     const props: NativeDateRangePickerProps = {
       ...baseProps(),
@@ -370,9 +450,12 @@ describe('iOS (UIDatePicker through the AstryxDatePicker view)', () => {
       endLabel: 'Ends',
       displayValue: 'Mar 10 – 14, 2026',
     } as unknown as NativeDateRangePickerProps;
-    const tree = mount(<IOSDateRangePicker {...props} />);
-    act(() => views(tree.root)[0]!.props.onPillPress(nativeEvent({})));
-    const [, start, end] = views(tree.root);
+    const tree = mount(
+      <IOSDateRangePicker {...props} renderField={field as never} />,
+    );
+    expect(views(tree.root)).toHaveLength(0);
+    openField(tree.root);
+    const [start, end] = views(tree.root);
     expect(start!.props).toMatchObject({
       pickerStyle: 'compact',
       value: '2026-03-10',
@@ -383,7 +466,7 @@ describe('iOS (UIDatePicker through the AstryxDatePicker view)', () => {
       minimumValue: '2026-03-10',
     });
     act(() => start!.props.onValueChange(nativeEvent({value: '2026-03-16'})));
-    expect(views(tree.root)[2]!.props.value).toBe('2026-03-16');
+    expect(views(tree.root)[1]!.props.value).toBe('2026-03-16');
     act(() => buttonNamed(tree.root, 'Done')!.props.onPress());
     expect(onChange).toHaveBeenCalledWith({
       value: {start: '2026-03-16', end: '2026-03-16'},
