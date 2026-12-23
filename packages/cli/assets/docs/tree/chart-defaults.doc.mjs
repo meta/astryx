@@ -350,6 +350,10 @@ export const docs = {
           type: 'prose',
           text: 'Lines, areas, and heatmaps show no value labels by default. Put a label inside a segment or a cell only when the text fits, and color it as "Text on data colors" in this guide says.',
         },
+        {
+          type: 'prose',
+          text: 'Value labels never replace the category labels or the non-color cue.',
+        },
       ],
     },
     {
