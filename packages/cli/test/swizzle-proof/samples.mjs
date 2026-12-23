@@ -300,6 +300,11 @@ export const samples = {
       plugins: React.createElement(C),
     });
   },
+  richtext__RichTextEditorLinkPopoverPlugin: ({C, React, Pkg}) =>
+    React.createElement(Pkg.RichTextEditor, {
+      label: 'Notes',
+      plugins: React.createElement(C),
+    }),
   richtext__RichTextEditorTablePlugin: ({C, React, Pkg}) =>
     React.createElement(Pkg.RichTextEditor, {
       label: 'Notes',
