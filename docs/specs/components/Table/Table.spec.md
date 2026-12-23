@@ -26,6 +26,11 @@ verified_by:
     packages/core/src/Table/__tests__/TableSingleSelection.a11y.chromium.spec.ts,
     packages/core/src/Table/plugins/sortable/useTableSortable.test.tsx,
     packages/core/src/Table/plugins/sortable/useTableSortableState.test.tsx,
+    packages/core/src/Table/plugins/filtering/useTableFiltering.test.tsx,
+    packages/core/src/Table/plugins/pagination/useTablePagination-perf.test.tsx,
+    packages/core/src/Table/plugins/selection/useTableSelection-perf.test.tsx,
+    packages/core/src/Table/plugins/tree/useTableTreeData-perf.test.tsx,
+    packages/core/src/Table/plugins/stickyColumns/useTableStickyColumns.test.tsx,
     packages/core/src/Table/plugins/sortable/__tests__/useTableSortable.a11y.test.tsx,
     packages/core/src/Table/plugins/rowExpansion/useTableRowExpansion.test.tsx,
     packages/core/src/Table/plugins/rowExpansion/useTableRowExpansion.glide.test.tsx,
@@ -60,6 +65,7 @@ architecture:
     architecture:interaction-modality,
     architecture:public-component-api,
     architecture:icon-resolution-and-component-slots,
+    architecture:react-component-runtime,
   ]
 contributing: []
 system_specs: [spec:AST-025, spec:AST-025/FR12]
@@ -808,6 +814,26 @@ Rejected: a bag of the control's props, because it would let a caller change its
 name or press handling (INV18) or style it outside INV15's part inputs.
 Rejected: a render prop for the control, because its name, description and press
 handling are Table's contract.
+
+### DEC-15 — Plugin hooks keep their latest config in refs written during render
+
+**Reference:** `component:Table/DEC-15`
+**Decider:** `cixzhang`, `2026-11-09`
+
+Table's plugin hooks keep their latest config in refs written during render.
+These are the filtering, pagination, selection, sortable and tree data configs,
+the sticky columns' resolved keys, and the sort state's comparators.
+`architecture:react-component-runtime` INV3, INV4 and INV17 record this
+exception, and INV1 records the comparators' part.
+
+The refs keep each plugin object, the sorted data and the sort config stable.
+A new config object with the same values re-renders no row. A changed value
+reaches a memoized row only when that row renders for another reason. Changed
+sticky keys pin the header cells, and body cells follow as their rows render. A
+new comparator applies on the next data, sort or locale change.
+
+Rejected: moving the config into state or memo dependencies, which re-creates
+the plugin object and re-renders every row on each change.
 
 ## Open questions
 
