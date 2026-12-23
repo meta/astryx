@@ -80,11 +80,7 @@ export interface DateInputEntryError {
    * - `'unavailable'`: a date that `dateConstraints` rules out
    */
   kind:
-    | 'unreadable'
-    | 'incomplete'
-    | 'nonexistent'
-    | 'outOfRange'
-    | 'unavailable';
+    'unreadable' | 'incomplete' | 'nonexistent' | 'outOfRange' | 'unavailable';
   /** The typed text. */
   text: string;
   /**
