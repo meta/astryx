@@ -24,6 +24,8 @@ import {FormLayoutContext} from '../FormLayout/FormLayoutContext';
 import {useInputGroup} from '../InputGroup/InputGroupContext';
 import {useDevWarning} from '../hooks/useDevWarning';
 
+declare const process: {readonly env: {readonly NODE_ENV?: string}};
+
 /** Root styling props a Field-composed input does not accept. */
 export type FieldInputForbiddenStyleProp = 'xstyle' | 'className' | 'style';
 
@@ -103,10 +105,6 @@ const CONTAINER_WITHOUT_FIELD_MESSAGE =
   '`containerXstyle`/`containerClassName`/`containerStyle` have no effect here because no Field box renders ' +
   '(inside InputGroup or a `horizontal-labels` FormLayout). Inside InputGroup, style the InputGroup.';
 
-const CALLER_CONTROL_PARTS_MESSAGE =
-  '`container*` and `control*` styling props have no effect with `renderTrigger`: ' +
-  'no Field box or control box renders. Style the control you render instead.';
-
 /** How a Field-composed input renders its control. */
 export interface FieldInputStylingOptions {
   /**
@@ -139,7 +137,7 @@ export function useFieldInputStyling<R extends object>(
   component: string,
   restProps: R,
   partProps: FieldPartStyleProps,
-  options: FieldInputStylingOptions = {},
+  options?: FieldInputStylingOptions,
 ): FieldInputStyling<R> {
   const inputGroup = useInputGroup();
   const {direction} = use(FormLayoutContext);
@@ -166,31 +164,33 @@ export function useFieldInputStyling<R extends object>(
   }
   useDevWarning(component, ROOT_STYLING_MESSAGE, hasRootStyling);
 
-  const {
-    containerXstyle,
-    containerClassName,
-    containerStyle,
-    controlXstyle,
-    controlClassName,
-    controlStyle,
-  } = partProps;
+  const {containerXstyle, containerClassName, containerStyle} = partProps;
   const hasContainerStyling =
     containerXstyle != null ||
     containerClassName != null ||
     containerStyle != null;
-  const hasControlStyling =
-    controlXstyle != null || controlClassName != null || controlStyle != null;
-  const hasCallerControl = options.hasCallerControl === true;
+  // The caller-control check and its text exist only in development, so a
+  // production page pays nothing for them.
+  const hasCallerControl =
+    process.env.NODE_ENV !== 'production' && options?.hasCallerControl === true;
   useDevWarning(
     component,
     CONTAINER_WITHOUT_FIELD_MESSAGE,
     hasContainerStyling && !hasFieldBox && !hasCallerControl,
   );
-  useDevWarning(
-    component,
-    CALLER_CONTROL_PARTS_MESSAGE,
-    hasCallerControl && (hasContainerStyling || hasControlStyling),
-  );
+  if (process.env.NODE_ENV !== 'production') {
+    // eslint-disable-next-line @eslint-react/rules-of-hooks, react-compiler/react-compiler -- the build sets the branch once, so every render calls the same hooks
+    useDevWarning(
+      component,
+      '`container*` and `control*` styling props have no effect with `renderTrigger`: ' +
+        'no Field box or control box renders. Style the control you render instead.',
+      hasCallerControl &&
+        (hasContainerStyling ||
+          partProps.controlXstyle != null ||
+          partProps.controlClassName != null ||
+          partProps.controlStyle != null),
+    );
+  }
 
   return {
     rest,
