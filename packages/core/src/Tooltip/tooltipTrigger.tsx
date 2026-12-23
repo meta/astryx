@@ -360,6 +360,7 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
         },
         forget,
         tapRecognizer,
+        hover: interestRef.current,
       });
       // The layer starts a hover only at a move after the pointer's arrival.
       // An arrival the layer did not see is handed to it with the interaction.

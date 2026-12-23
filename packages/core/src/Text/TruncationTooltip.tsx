@@ -145,6 +145,10 @@ export function useTruncationTooltipInterest(
       want,
       forget,
       tapRecognizer,
+      // The held interaction keeps the hover state, so a recorder built again
+      // when the text's measurement turns its tooltip on keeps a press's end
+      // of the hover.
+      hover: interestRef.current,
     });
     return {
       onPointerMove: (event: PointerEvent<HTMLElement>) =>

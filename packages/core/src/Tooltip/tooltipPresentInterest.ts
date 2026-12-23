@@ -51,6 +51,13 @@ export interface TooltipPresentInterestState {
    * tooltip reads a later focus as it would had it seen that pointer.
    */
   isTouchPointer?: boolean;
+  /**
+   * Set by the first move of a hover until the pointer leaves, so the
+   * trigger's recorder records a hover once, not on every move.
+   */
+  isHoverStarted?: boolean;
+  /** Set by a mouse press until the pointer leaves: the press ends the hover. */
+  isHoverEnded?: boolean;
 }
 
 export const TooltipPresentInterestContext =

@@ -12,6 +12,7 @@
  */
 
 import type {TapRecognizer} from '../Layer/gestureCounter';
+import type {TooltipPresentInterestState} from './tooltipPresentInterest';
 import {isMouseMove} from '../utils/inputStream';
 
 /** An interaction that wants a tooltip. */
@@ -42,6 +43,11 @@ export interface TooltipIntentOptions {
   /** Drops a held hover or focus that ended. */
   forget: (interest: 'hover' | 'focus') => void;
   tapRecognizer: TapRecognizer;
+  /**
+   * Where the recorder keeps its hover state: the trigger's held
+   * interaction. A recorder built again on a re-render keeps that state.
+   */
+  hover: Pick<TooltipPresentInterestState, 'isHoverStarted' | 'isHoverEnded'>;
 }
 
 /**
@@ -59,28 +65,24 @@ export function createTooltipIntentRecorder({
   want,
   forget,
   tapRecognizer,
+  hover,
 }: TooltipIntentOptions): TooltipIntentRecorder {
-  // Set by the first move of a hover until the pointer leaves, so a hover is
-  // recorded once, not on every move.
-  let isHoverStarted = false;
-  // Set by a mouse press until the pointer leaves.
-  let isHoverEnded = false;
   return {
     move(event) {
       if (
         (event as Partial<PointerEvent>).pointerType === 'touch' ||
-        isHoverEnded ||
-        isHoverStarted ||
+        hover.isHoverEnded ||
+        hover.isHoverStarted ||
         !isMouseMove(event)
       ) {
         return;
       }
-      isHoverStarted = true;
+      hover.isHoverStarted = true;
       want('hover', null);
     },
     leave() {
-      isHoverEnded = false;
-      isHoverStarted = false;
+      hover.isHoverEnded = false;
+      hover.isHoverStarted = false;
       forget('hover');
     },
     press(event, trigger) {
@@ -94,7 +96,7 @@ export function createTooltipIntentRecorder({
       // A mouse press cancels a hover show, as a mounted tooltip does. A pen
       // press waits for its tap.
       if (!isTouch) {
-        isHoverEnded = true;
+        hover.isHoverEnded = true;
         forget('hover');
       }
     },
