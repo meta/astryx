@@ -355,6 +355,12 @@ passes (INV6).
   Link and Avatar. It is an unused optional feature, and an engineering owner
   accepts its cost over the allowance (`component:Timestamp` DEC-1).
 
+  Named entry: Tokenizer's `delimiters` (its typed, pasted and composed split)
+  costs under 0.5 KB gzip on a page that renders Tokenizer without it, and on a
+  page that renders PowerSearch. It is an unused optional feature, and an
+  engineering owner accepts its cost over the allowance (`component:Tokenizer`
+  DEC-5).
+
   Named entry: AppShell's hidden-region code (`hiddenRegions`,
   `component:AppShell` FR19–FR21) loads with AppShell, TopNav and MobileNav
   on every page that renders them. On a page that hides no region it costs
