@@ -18,7 +18,8 @@ import {useRef, useState} from 'react';
 import {Tooltip} from '../Tooltip/Tooltip';
 import {useTooltip} from '../Tooltip/useTooltip';
 import {ToggleButton} from '../ToggleButton/ToggleButton';
-// Loaded up front, so the tooltip renders at once.
+// Preload the measurement module so Vitest does not transform it during the focus wait.
+import '../Text/cutText';
 
 const LABEL = 'Save and continue to the next step';
 

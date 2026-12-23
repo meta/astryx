@@ -1117,6 +1117,17 @@ describe('app-theme doctor checks', () => {
     expect(steps).toHaveLength(3);
   });
 
+  it('check 1 names the package to add a theme from when a local fork shares its slug', async () => {
+    const dir = await freshCloneWithThemes(['@astryxdesign/theme-neutral']);
+    await themeEject('stone', {cwd: dir});
+
+    const owners = check(await checkAppThemes(dir), 'theme-owners');
+    expect(owners.status).toBe('fail');
+    expect(owners.message).toMatch(
+      / theme add stone --package @astryxdesign\/theme-stone`\.$/,
+    );
+  });
+
   it('check 1 names the package to add a theme from when a bundled theme shares its slug', async () => {
     // The app adds stone from @acme/themes, which it no longer lists or
     // installs. The CLI carries a stone theme of its own.
@@ -2399,6 +2410,50 @@ describe('app-theme doctor checks', () => {
     );
     expect(check(await checkAppThemes(dir), 'theme-fonts')).toMatchObject({
       status: 'pass',
+    });
+  });
+
+  it('check 9 ignores __localTokenOwners metadata for custom --font-family-* localTokens', async () => {
+    const {dir} = await fixture([{slug: 'ocean'}]);
+    const projectCore = path.join(dir, 'node_modules/@astryxdesign/core');
+    fs.rmSync(projectCore, {recursive: true, force: true});
+    fs.symlinkSync(
+      path.join(REPO_ROOT, 'packages/core'),
+      projectCore,
+      process.platform === 'win32' ? 'junction' : 'dir',
+    );
+    const localDir = path.join(dir, 'src/themes/xyz');
+    const sourceFile = path.join(localDir, 'xyzTheme.ts');
+    write(
+      path.join(localDir, 'xyzTheme.doc.mjs'),
+      "/** @type {import('@astryxdesign/cli/authoring').ThemeDoc} */\nexport default {type: 'theme', name: 'xyz', displayName: 'xyz', description: 'xyz theme.', maintained: true};\n",
+    );
+    write(
+      sourceFile,
+      "import {defineTheme} from '@astryxdesign/core';\nexport const xyzTheme = defineTheme({\n  name: 'xyz',\n  localTokens: {\n    '--font-family-editorial': '\"Instrument Serif\", Georgia, serif',\n  },\n});\nexport default xyzTheme;\n",
+    );
+    const fontFile = path.join(localDir, 'xyz.fonts.css');
+    write(
+      fontFile,
+      '@font-face { font-family: "Instrument Serif"; src: url("./instrument-serif.woff2"); }\n',
+    );
+    write(path.join(localDir, 'instrument-serif.woff2'), 'font');
+    await themeBuild(sourceFile, {}, {cwd: dir});
+    expect(fs.readFileSync(path.join(localDir, 'xyz.js'), 'utf-8')).toContain(
+      '__localTokenOwners',
+    );
+    await themeAdd('xyz', {cwd: dir, import: true});
+
+    expect(check(await checkAppThemes(dir), 'theme-fonts')).toMatchObject({
+      status: 'pass',
+    });
+
+    // The custom local token's actual font family still requires a loader.
+    write(fontFile, '/* No loader */\n');
+    expect(check(await checkAppThemes(dir), 'theme-fonts')).toMatchObject({
+      status: 'fail',
+      message:
+        'Named font families have no proven loader (xyz: Instrument Serif).',
     });
   });
 

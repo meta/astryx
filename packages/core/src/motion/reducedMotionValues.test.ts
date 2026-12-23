@@ -23,7 +23,7 @@ describe("the cross-fade's values spelled in components", () => {
   it('equal reducedMotionFadeConsts wherever a fade arm spells them', () => {
     const root = resolve(__dirname, '..');
     const arm = new RegExp(
-      `'${reducedMotionKeys.fade.replace(/[()]/g, '\\$&')}':\\s*'([^']*)'`,
+      `'${reducedMotionKeys.reduce.replace(/[()]/g, '\\$&')}':\\s*'([^']*)'`,
       'g',
     );
     // A theme duration capped under Reduce Motion is capped at the
@@ -54,8 +54,12 @@ describe("the cross-fade's values spelled in components", () => {
           for (const match of source.matchAll(arm)) {
             const value = match[1];
             const where = `${path.slice(root.length)}: ${value}`;
-            // A zero duration applies a change at once; it is not a fade.
-            if (/^[\d.]+m?s$/.test(value) && parseFloat(value) !== 0) {
+            // A duration under 1 ms applies a change at once (a transition
+            // that still ends with an event); it is not a fade.
+            const ms = value.endsWith('ms')
+              ? parseFloat(value)
+              : parseFloat(value) * 1000;
+            if (/^[\d.]+m?s$/.test(value) && ms >= 1) {
               spelled.push(where);
               if (value !== reducedMotionFadeConsts.duration) {
                 offenders.push(where);

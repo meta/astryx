@@ -12,8 +12,8 @@
  *   of the normal deceleration. `stop` holds the box where it is. `shift`
  *   keeps a gliding box where it is drawn when the layout moves it, and the
  *   glide goes on from there. Under
- *   Reduce Motion, a move cross-fades on a touch screen, and the box jumps
- *   only while transparent. With a mouse, it lands at once.
+ *   Reduce Motion, a move cross-fades on every pointer, and the box jumps
+ *   only while transparent.
  * @position Browser proof for animator/createAnimator.ts, run by
  *   `pnpm test:interaction`; jsdom runs no animations
  */
@@ -282,7 +282,7 @@ test('under Reduce Motion on a touch screen, a move cross-fades: the card jumps 
   expect(frames[frames.length - 1].opacity).toBeCloseTo(1, 2);
 });
 
-test('under Reduce Motion with a mouse, a move lands at once', async ({
+test('under Reduce Motion with a mouse, a move dips and lands while transparent, as under a finger', async ({
   browser,
 }) => {
   const context = await browser.newContext({
@@ -298,13 +298,31 @@ test('under Reduce Motion with a mouse, a move lands at once', async ({
       () => matchMedia('(pointer: coarse)').matches,
     );
     expect(coarse).toBe(false);
-    const sameTask = await page.evaluate(travel => {
-      void window.card.animate({x: travel});
-      return (
-        document.getElementById('card') as HTMLElement
-      ).getBoundingClientRect().left;
+    const frames = await page.evaluate(async travel => {
+      const card = document.getElementById('card') as HTMLElement;
+      const samples: {left: number; opacity: number}[] = [];
+      let done = false;
+      void window.card.animate({x: travel}).then(() => {
+        done = true;
+      });
+      while (!done && samples.length < 120) {
+        await new Promise(requestAnimationFrame);
+        samples.push({
+          left: card.getBoundingClientRect().left,
+          opacity: Number(getComputedStyle(card).opacity),
+        });
+      }
+      return samples;
     }, TRAVEL);
-    expect(sameTask).toBeCloseTo(TRAVEL, 0);
+    // Never between the ends, and the change dips its opacity.
+    for (const {left: x} of frames) {
+      expect(Math.abs(x) < 0.5 || Math.abs(x - TRAVEL) < 0.5, `left ${x}`).toBe(
+        true,
+      );
+    }
+    expect(Math.min(...frames.map(f => f.opacity))).toBeLessThan(0.5);
+    expect(frames[frames.length - 1].left).toBeCloseTo(TRAVEL, 0);
+    expect(frames[frames.length - 1].opacity).toBeCloseTo(1, 2);
   } finally {
     await context.close();
   }

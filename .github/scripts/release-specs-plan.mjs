@@ -191,6 +191,7 @@ function main(args) {
 // Real paths: a temporary folder can be a symbolic link, as on macOS.
 if (
   process.argv[1] &&
+  fs.existsSync(process.argv[1]) &&
   fs.realpathSync(process.argv[1]) ===
     fs.realpathSync(fileURLToPath(import.meta.url))
 ) {
