@@ -10,10 +10,10 @@
 // questions and the closing band.
 //
 // Authored to the template contract: the page composes from core components
-// and every value rides a token or a component prop. The one custom block is
+// and every value rides a token or a component prop. The custom styles are
 // the sticky purchase rail below — Astryx layout primitives expose no sticky
-// prop yet (core issue #2613) — and nothing else in the file is styled by
-// hand. Every glyph goes through the Icon wrapper, each icon chosen for its
+// prop yet (core issue #2613) — and one fixed width for the rating counts;
+// nothing else in the file is styled by hand. Every glyph goes through the Icon wrapper, each icon chosen for its
 // meaning so an icon set can draw it; directional icons mirror under RTL;
 // the images are sample fixtures a copy replaces with its own.
 
@@ -76,9 +76,9 @@ import {
   HeartIcon as HeartIconSolid,
 } from '@astryxdesign/template-icons/24/solid';
 
-// The one piece of custom styling the page needs: Astryx layout primitives
-// expose no sticky prop yet, and a purchase rail that scrolls away stops
-// being the rail.
+// Custom styling: the sticky rail, because Astryx layout primitives expose no
+// sticky prop yet and a rail that scrolls away stops being the rail, and one
+// width for the rating counts.
 
 const railStyles = stylex.create({
   sticky: {
@@ -518,7 +518,7 @@ function CourseHead() {
         <AspectRatio ratio={16 / 9} fit="cover">
           <img
             src="/template-assets/light-working-horizontal-1.png"
-            alt="Course preview: a laptop showing the extraction pipeline built in the project"
+            alt="Course preview: a learner laughing as she works on a tablet at a wooden table"
           />
         </AspectRatio>
         <HStack gap={2} vAlign="center" wrap="wrap">
@@ -1083,9 +1083,12 @@ function ReviewsSection() {
               <VStack gap={2}>
                 {STAR_COUNTS.map(row => (
                   <HStack key={row.stars} gap={2} vAlign="center">
-                    <Text type="supporting" color="secondary">
-                      {row.stars} <Icon icon={StarIconSolid} size="xsm" />
-                    </Text>
+                    <HStack gap={1} vAlign="center">
+                      <Text type="supporting" color="secondary">
+                        {row.stars}
+                      </Text>
+                      <Icon icon={StarIconSolid} size="xsm" />
+                    </HStack>
                     <StackItem size="fill">
                       <ProgressBar
                         label={`${row.stars} ${row.stars === 1 ? 'star' : 'stars'}`}
