@@ -18,6 +18,7 @@
 
 import {useSyncExternalStore} from 'react';
 import {createModuleLoader} from '../utils/moduleLoader';
+import {realmValue, sharedKey} from '../utils/sharedRealm';
 import {warnOnce} from '../utils/devWarning';
 import type * as SurfaceModule from './ContextMenuSurface';
 
@@ -61,14 +62,19 @@ export async function loadContextMenuSurface(): Promise<boolean> {
   return isLoaded;
 }
 
-// The open request held for the load, one for the page. A newer request from
-// any trigger replaces it, so the load opens only the latest menu, as a
-// second right-click closes the first menu once it is here.
-let heldOpen: object | null = null;
+// The open request held for the load, one for the page and shared by every
+// copy of the menu's code. A newer request from any trigger replaces it. The
+// load then opens only the latest menu. A second right-click on a loaded menu
+// closes the first one the same way.
+const heldOpen = realmValue(
+  sharedKey('context-menu/held-open', 1),
+  () => ({request: null as object | null}),
+  value => typeof value === 'object' && value != null && 'request' in value,
+);
 
 /** Holds `request` as the page's open request until the menu loads. */
 export function holdContextMenuOpen(request: object): void {
-  heldOpen = request;
+  heldOpen.request = request;
 }
 
 /**
@@ -76,10 +82,10 @@ export function holdContextMenuOpen(request: object): void {
  * request replaced it.
  */
 export function takeHeldContextMenuOpen(request: object): boolean {
-  if (heldOpen !== request) {
+  if (heldOpen.request !== request) {
     return false;
   }
-  heldOpen = null;
+  heldOpen.request = null;
   return true;
 }
 

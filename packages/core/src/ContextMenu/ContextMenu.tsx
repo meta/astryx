@@ -410,10 +410,10 @@ export function ContextMenu({
   // that moment.
   const showMenuRef = useCommittedRef(showMenu);
 
-  // Shows the menu now if its module is here; otherwise holds the request and
-  // shows the menu once when the module arrives, unless a later request from
-  // any trigger replaced it. A failed load drops the
-  // request and hands the next right-click or long press to the browser.
+  // Shows the menu now if its module is here. Otherwise it holds the request
+  // and shows the menu when the module arrives. A later request from any
+  // trigger replaces the held one. A failed load drops the request and hands
+  // the next right-click or long press to the browser.
   const requestShow = useCallback(() => {
     if (contextMenuSurface.loaded()) {
       showMenu();

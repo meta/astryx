@@ -36,6 +36,7 @@ beforeAll(async () => {
 
 beforeEach(() => {
   loads = 0;
+  release = () => {};
   failNext = false;
   vi.resetModules();
   vi.doMock('./ContextMenuSurface', async original => {
@@ -45,7 +46,11 @@ beforeEach(() => {
       throw new Error('the connection dropped');
     }
     await new Promise<void>(resolve => {
-      release = resolve;
+      const previous = release;
+      release = () => {
+        previous();
+        resolve();
+      };
     });
     return original();
   });
@@ -393,6 +398,43 @@ describe('ContextMenu surface loading', () => {
     ).toBeTruthy();
     expect(
       screen.queryByRole('menuitem', {name: 'Edit row 1', hidden: true}),
+    ).toBeNull();
+  });
+
+  it('opens only the latest menu when a copied ContextMenu and the package one are right-clicked before the module arrives', async () => {
+    const {ContextMenu: CopiedContextMenu} = await import('./ContextMenu');
+    vi.resetModules();
+    const {ContextMenu} = await import('./ContextMenu');
+    render(
+      <>
+        <CopiedContextMenu items={[{label: 'Copied row'}]}>
+          <div>Copy trigger</div>
+        </CopiedContextMenu>
+        <ContextMenu items={[{label: 'Package row'}]}>
+          <div>Package trigger</div>
+        </ContextMenu>
+      </>,
+    );
+    fireEvent.contextMenu(screen.getByText('Copy trigger'), {
+      clientX: 40,
+      clientY: 20,
+    });
+    fireEvent.contextMenu(screen.getByText('Package trigger'), {
+      clientX: 40,
+      clientY: 60,
+    });
+    await loadsReach(2);
+    await releaseLoad();
+
+    expect(
+      await screen.findByRole(
+        'menuitem',
+        {name: 'Package row', hidden: true},
+        {timeout: 15000},
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole('menuitem', {name: 'Copied row', hidden: true}),
     ).toBeNull();
   });
 });
