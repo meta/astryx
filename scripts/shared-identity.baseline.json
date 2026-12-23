@@ -157,6 +157,10 @@
       "status": "allowed",
       "reason": "A memo cache; a second cache per copy changes no result."
     },
+    "packages/core/src/ProgressBar/ProgressBarMarkTick.tsx:isMarkTooltipAsked": {
+      "status": "allowed",
+      "reason": "The flag only says whether a mark in this copy of Core has started its copy's Tooltip load; each copy has its own loader and its own Tooltip module, so a copy that has not asked starts its own load at its first mark, and a shared flag would stop it from loading at all."
+    },
     "packages/core/src/Resizable/resizableModel.ts:collapseControls": {
       "status": "open",
       "group": "F9 Resizable"

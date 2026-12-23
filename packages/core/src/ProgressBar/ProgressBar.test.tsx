@@ -21,11 +21,8 @@ import {
 import {formatMotionRoleValue, motionRole} from '../motion/roles';
 import {timing} from '../motion/uikit/timing';
 
-// A labeled mark wraps the tick in a lazily-loaded Tooltip (React.lazy +
-// Suspense). Preload that chunk once so the Tooltip (and its
-// aria-describedby) is present synchronously on first render, keeping these
-// tests deterministic rather than racing the dynamic import's default 1s
-// Suspense timeout.
+// Preload the mark Tooltip module once, so the loader's import at the first
+// mark resolves at once.
 beforeAll(async () => {
   await import('./ProgressBarMarkTooltip');
 });
@@ -676,7 +673,7 @@ describe('ProgressBar', () => {
       const mark0 = container.querySelector<HTMLElement>(MARK)!;
       expect(mark0).toHaveAttribute('tabindex', '0');
       expect(mark0).not.toHaveAttribute('aria-hidden');
-      // The Tooltip loads lazily (Suspense). Once it has attached, its text
+      // The Tooltip loads on demand. Once it has attached, its text
       // copy is in the document.
       await waitFor(() =>
         expect(

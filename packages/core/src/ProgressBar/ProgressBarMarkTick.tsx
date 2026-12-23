@@ -21,9 +21,17 @@ import {
   useRef,
   useSyncExternalStore,
   type CSSProperties,
+  type FocusEvent,
+  type PointerEvent,
 } from 'react';
+import {useTapRecognizer} from '../Layer/gestureCounter';
+import type {
+  TooltipPresentInterest,
+  TooltipPresentInterestState,
+} from '../Tooltip/tooltipPresentInterest';
 import {warnOnce} from '../utils/devWarning';
 import {createModuleLoader} from '../utils/moduleLoader';
+import {isElement} from '../utils/nodeType';
 import type * as MarkTooltipModule from './ProgressBarMarkTooltip';
 
 // Every mark carries a label, which a Tooltip shows. The Tooltip loads on
@@ -40,7 +48,7 @@ const markTooltip = createModuleLoader<typeof MarkTooltipModule>(
         warnOnce(
           'lazy-surface:ProgressBar',
           'ProgressBar',
-          'The mark tooltips did not load, so they are not shown. A later hover or focus on a mark asks again.',
+          'The mark tooltips did not load, so they are not shown. A later hover, press or focus on a mark asks again.',
         );
       }
     },
@@ -76,6 +84,14 @@ export function ProgressBarMarkTick({
     readMarkTooltip,
     readNoMarkTooltip,
   );
+  // The latest hover, tap or focus made before the Tooltip loads. The
+  // Tooltip answers it once when it mounts.
+  const interestRef = useRef<TooltipPresentInterestState>({
+    interest: null,
+    tapEvent: null,
+    isRead: false,
+  });
+  const tapRecognizer = useTapRecognizer();
   const setAnchor = useCallback((node: HTMLSpanElement | null) => {
     anchorRef.current = node;
     if (node != null && !isMarkTooltipAsked) {
@@ -83,6 +99,53 @@ export function ProgressBarMarkTick({
       askForMarkTooltip();
     }
   }, []);
+  // A mounted Tooltip has its own listeners, so only a mark without one
+  // holds an interest.
+  const want = (
+    interest: Exclude<TooltipPresentInterest, null>,
+    tapEvent: Event | null = null,
+  ) => {
+    if (markTooltip.loaded() != null) {
+      return;
+    }
+    interestRef.current = {interest, tapEvent, isRead: false};
+    askForMarkTooltip();
+  };
+  const forget = (interest: 'hover' | 'focus') => {
+    const state = interestRef.current;
+    if (!state.isRead && state.interest === interest) {
+      state.interest = null;
+    }
+  };
+  const onPointerEnter = (event: PointerEvent<HTMLSpanElement>) => {
+    if (event.pointerType !== 'touch') {
+      want('hover');
+    }
+  };
+  const onPointerDown = (event: PointerEvent<HTMLSpanElement>) => {
+    const isTouch = tapRecognizer.press(
+      event.nativeEvent,
+      event.currentTarget,
+      tapEvent => want('tap', tapEvent),
+    );
+    // A mouse press ends a hover, as it does on a mounted Tooltip.
+    if (!isTouch) {
+      forget('hover');
+      askForMarkTooltip();
+    }
+  };
+  const onFocus = (event: FocusEvent<HTMLSpanElement>) => {
+    const target = event.target;
+    if (
+      isElement(target) &&
+      target.matches(':focus-visible') &&
+      !tapRecognizer.isTouchPressCurrent()
+    ) {
+      want('focus');
+    } else {
+      askForMarkTooltip();
+    }
+  };
   return (
     <>
       <span
@@ -91,12 +154,18 @@ export function ProgressBarMarkTick({
         aria-label={label}
         tabIndex={0}
         {...markProps}
-        onPointerEnter={askForMarkTooltip}
-        onPointerDown={askForMarkTooltip}
-        onFocus={askForMarkTooltip}
+        onPointerEnter={onPointerEnter}
+        onPointerLeave={() => forget('hover')}
+        onPointerDown={onPointerDown}
+        onFocus={onFocus}
+        onBlur={() => forget('focus')}
       />
       {MarkTooltip != null && (
-        <MarkTooltip content={label} anchorRef={anchorRef} />
+        <MarkTooltip
+          content={label}
+          anchorRef={anchorRef}
+          interestRef={interestRef}
+        />
       )}
     </>
   );

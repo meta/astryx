@@ -12,30 +12,39 @@
  *   and keeps its focus when this module loads.
  *
  * SYNC: When modified, update these files to stay in sync:
- * - /packages/core/src/ProgressBar/ProgressBar.tsx (the module loader and the mark)
+ * - /packages/core/src/ProgressBar/ProgressBarMarkTick.tsx (the module loader and the mark)
  * - /packages/core/src/ProgressBar/ProgressBar.test.tsx
  */
 
 import type {ReactElement, RefObject} from 'react';
 import {Tooltip} from '../Tooltip/Tooltip';
+import {
+  TooltipPresentInterestContext,
+  type TooltipPresentInterestState,
+} from '../Tooltip/tooltipPresentInterest';
 
 export interface ProgressBarMarkTooltipProps {
   /** The mark's accessible name / visible tooltip text. */
   content: string;
   /** The mark the tooltip anchors to. */
   anchorRef: RefObject<HTMLElement | null>;
+  /** The hover, tap or focus made before this module loaded, answered once. */
+  interestRef: RefObject<TooltipPresentInterestState>;
 }
 
 export default function ProgressBarMarkTooltip({
   content,
   anchorRef,
+  interestRef,
 }: ProgressBarMarkTooltipProps): ReactElement {
   return (
-    <Tooltip
-      content={content}
-      placement="above"
-      focusTrigger="always"
-      anchorRef={anchorRef}
-    />
+    <TooltipPresentInterestContext value={interestRef}>
+      <Tooltip
+        content={content}
+        placement="above"
+        focusTrigger="always"
+        anchorRef={anchorRef}
+      />
+    </TooltipPresentInterestContext>
   );
 }

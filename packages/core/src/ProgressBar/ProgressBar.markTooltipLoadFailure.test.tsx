@@ -6,7 +6,7 @@
  *   module mocked to fail once
  * @output Tests that a failed mark Tooltip load keeps the bare mark, with its
  *   name and focus, warns once, and that the next focus on the mark loads the
- *   Tooltip without moving focus
+ *   Tooltip, which opens for that focus without moving it
  * @position Testing for ProgressBar.tsx
  */
 
@@ -35,8 +35,13 @@ async function settle() {
 }
 
 describe('ProgressBar mark Tooltip that fails to load', () => {
-  it('keeps the bare mark and its focus, warns once; the next focus loads the Tooltip', async () => {
+  it('keeps the bare mark and its focus, warns once; the next focus loads the Tooltip and opens it', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const proto = window.HTMLElement.prototype;
+    const original = {show: proto.showPopover, hide: proto.hidePopover};
+    const showPopover = vi.fn();
+    proto.showPopover = showPopover;
+    proto.hidePopover = vi.fn();
     const {container} = render(
       <ProgressBar
         value={50}
@@ -54,27 +59,34 @@ describe('ProgressBar mark Tooltip that fails to load', () => {
         String(message).includes('The mark tooltips did not load'),
       ),
     ).toHaveLength(1);
-    // A re-render asks nothing: only a hover, press or focus does.
+    // Waiting asks nothing: only a hover, press or focus does.
     await settle();
     expect(tooltipImport.calls).toBe(1);
 
+    // Tab focus matches :focus-visible in a browser; jsdom does not model it.
+    const realMatches = mark.matches.bind(mark);
+    vi.spyOn(mark, 'matches').mockImplementation((selector: string) =>
+      selector === ':focus-visible' ? true : realMatches(selector),
+    );
     act(() => {
       mark.focus();
       fireEvent.focus(mark);
     });
-    // A cold import in jsdom takes seconds.
-    await waitFor(
-      () =>
-        expect(
-          screen.getAllByText('Goal', {selector: '[hidden]', ignore: false}),
-        ).not.toHaveLength(0),
-      {timeout: 15000},
-    );
+    // A cold import in jsdom takes seconds. The Tooltip answers the focus
+    // that loaded it.
+    await waitFor(() => expect(showPopover).toHaveBeenCalled(), {
+      timeout: 15000,
+    });
     expect(tooltipImport.calls).toBe(2);
+    expect(screen.getByRole('tooltip', {hidden: true})).toHaveTextContent(
+      'Goal',
+    );
     // The Tooltip attaches beside the mark: the same mark keeps its focus.
     expect(container.querySelector<HTMLElement>(MARK)).toBe(mark);
     expect(document.activeElement).toBe(mark);
     expect(mark).toHaveAccessibleName('Goal');
+    proto.showPopover = original.show;
+    proto.hidePopover = original.hide;
     warn.mockRestore();
   }, 20000);
 });
