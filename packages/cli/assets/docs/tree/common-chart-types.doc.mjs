@@ -168,7 +168,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'With several lines, inspect one x value at a time and read every series at it. For Recharts, D3, and Vega-Lite code, see "Keyboard for several lines" under "Chart type recipes" in {@link generic:layout-and-interactions-about}.',
+          text: 'With several lines, inspect one x value at a time and read every series at it. For Recharts, D3, and Vega-Lite code, see "Keyboard for several lines" under "Line, legend, and data recipes" in {@link generic:layout-and-interactions-about}.',
         },
         {
           type: 'prose',

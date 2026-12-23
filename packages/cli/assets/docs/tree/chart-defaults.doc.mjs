@@ -389,7 +389,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'Render the legend as page text below the chart. For a legend and a tooltip key that work with Recharts, D3, and Vega-Lite, see "Legend below the chart" under "Chart type recipes" in {@link generic:layout-and-interactions-about}.',
+          text: 'Render the legend as page text below the chart. For a legend and a tooltip key that work with Recharts, D3, and Vega-Lite, see "Legend below the chart" under "Line, legend, and data recipes" in {@link generic:layout-and-interactions-about}.',
         },
       ],
     },
@@ -417,7 +417,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'Use a native `details` element with the summary "Show data" in every renderer. The one exception is a compact card that can\'t grow, as "Chart frame" in this guide says. It is a disclosure: the browser tells assistive technology whether the table is shown, and it needs no script. The code is in "Show data" under "Chart type recipes" in {@link generic:layout-and-interactions-about}.',
+          text: 'Use a native `details` element with the summary "Show data" in every renderer. The one exception is a compact card that can\'t grow, as "Chart frame" in this guide says. It is a disclosure: the browser tells assistive technology whether the table is shown, and it needs no script. The code is in "Show data" under "Line, legend, and data recipes" in {@link generic:layout-and-interactions-about}.',
         },
       ],
     },
