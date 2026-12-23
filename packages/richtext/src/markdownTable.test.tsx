@@ -3,7 +3,6 @@
 import {describe, it, expect} from 'vitest';
 import {render, waitFor} from '@testing-library/react';
 import {createRef} from 'react';
-import {createHeadlessEditor} from '@lexical/headless';
 import {
   $createTableCellNode,
   $createTableNode,
@@ -14,6 +13,7 @@ import {
   $createParagraphNode,
   $createTextNode,
   $getRoot,
+  createEditor,
   type ElementFormatType,
 } from 'lexical';
 import {RichTextEditor, type RichTextEditorRef} from './RichTextEditor';
@@ -242,7 +242,7 @@ interface CellSpec {
  * lists only the cells that start in it. The first row is the header row.
  */
 function tableStateJSON(rows: Array<Array<CellSpec>>): string {
-  const editor = createHeadlessEditor({
+  const editor = createEditor({
     nodes: [...DEFAULT_NODES],
     onError(error: Error) {
       throw error;
