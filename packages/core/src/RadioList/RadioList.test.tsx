@@ -12,8 +12,9 @@
  * SYNC: When RadioList.tsx or RadioListItem.tsx changes, update tests to match new behavior
  */
 
+import {useState, type ComponentProps} from 'react';
 import {describe, it, expect, vi, beforeEach} from 'vitest';
-import {render, screen, fireEvent, waitFor} from '@testing-library/react';
+import {act, render, screen, fireEvent, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import * as stylex from '@stylexjs/stylex';
 import {
@@ -22,7 +23,11 @@ import {
   rulesDeclaredFor,
   rulesWithSelector,
 } from '../__tests__/pressState';
-import {RadioList} from './RadioList';
+import {
+  RadioList,
+  type RadioListContextValue,
+  type RadioListProps,
+} from './RadioList';
 import {RadioListItem} from './RadioListItem';
 import {FormLayout} from '../FormLayout/FormLayout';
 import {getForcedColorsRules} from '../__tests__/forcedColors';
@@ -36,6 +41,9 @@ const itemTestStyles = stylex.create({
 // Mock showPopover/hidePopover (not implemented in jsdom) so the tooltip layer
 // reflects its open state via a `popover-open` attribute the tests can assert.
 beforeEach(() => {
+  // Entry into an unselected group is corrected for keyboard input only, so
+  // start each case from the keyboard rather than an earlier case's press.
+  __resetInteractionModalityForTest();
   HTMLElement.prototype.showPopover = vi.fn(function (this: HTMLElement) {
     this.setAttribute('popover-open', '');
     const event = new Event('toggle', {bubbles: false});
@@ -525,6 +533,49 @@ describe('RadioList', () => {
       outside.focus();
       optionC.focus();
       expect(optionB).toHaveFocus();
+    });
+
+    it('keeps focus on a middle radio that a pointer press focuses', () => {
+      render(
+        <>
+          <button type="button">before</button>
+          <RadioList label="Preference" value="" onChange={() => {}}>
+            <RadioListItem label="Option A" value="a" />
+            <RadioListItem label="Option B" value="b" />
+            <RadioListItem label="Option C" value="c" />
+          </RadioList>
+        </>,
+      );
+      const outside = screen.getByText('before');
+      const optionB = screen.getByLabelText('Option B');
+      outside.focus();
+      // A mouse or touch press focuses the radio it lands on. Moving focus
+      // to the first radio would scroll the list and lose the press's click.
+      fireEvent.pointerDown(optionB);
+      optionB.focus();
+      expect(optionB).toHaveFocus();
+    });
+
+    it('corrects keyboard entry again after a pointer press', () => {
+      render(
+        <>
+          <button type="button">before</button>
+          <RadioList label="Preference" value="" onChange={() => {}}>
+            <RadioListItem label="Option A" value="a" />
+            <RadioListItem label="Option B" value="b" />
+            <RadioListItem label="Option C" value="c" />
+          </RadioList>
+        </>,
+      );
+      const outside = screen.getByText('before');
+      const optionA = screen.getByLabelText('Option A');
+      const optionB = screen.getByLabelText('Option B');
+      fireEvent.pointerDown(outside);
+      outside.focus();
+      // The Tab that enters the group is pressed outside it.
+      fireEvent.keyDown(outside, {key: 'Tab'});
+      optionB.focus();
+      expect(optionA).toHaveFocus();
     });
   });
 
@@ -1781,5 +1832,212 @@ describe('RadioListItem record contract', () => {
     expect(row!.className).toContain(
       stylex.props(itemTestStyles.custom).className!.split(' ')[0],
     );
+  });
+});
+
+describe('isClearable (FR10)', () => {
+  function Clearable({
+    initial = 'sms',
+    onChange,
+    onItemClick,
+    isDisabled = false,
+  }: {
+    initial?: string | null;
+    onChange?: (value: string | null) => void;
+    onItemClick?: () => void;
+    isDisabled?: boolean;
+  }) {
+    const [value, setValue] = useState<string | null>(initial);
+    return (
+      <RadioList
+        label="Notifications"
+        isClearable
+        isDisabled={isDisabled}
+        value={value}
+        onChange={next => {
+          onChange?.(next);
+          setValue(next);
+        }}>
+        <RadioListItem label="Email" value="email" />
+        <RadioListItem label="SMS" value="sms" onClick={onItemClick} />
+      </RadioList>
+    );
+  }
+
+  it('a click on the checked radio clears the group once, after the caller onClick', () => {
+    const calls: string[] = [];
+    render(
+      <Clearable
+        onChange={value => calls.push(`change:${value}`)}
+        onItemClick={() => calls.push('click')}
+      />,
+    );
+    const sms = screen.getByRole('radio', {name: 'SMS'});
+    fireEvent.click(sms);
+    expect(calls).toEqual(['click', 'change:null']);
+    expect(sms).not.toBeChecked();
+    expect(screen.getByRole('radio', {name: 'Email'})).not.toBeChecked();
+  });
+
+  it('a click on the row of the checked option clears it too', () => {
+    const onChange = vi.fn();
+    render(<Clearable onChange={onChange} />);
+    fireEvent.click(screen.getByText('SMS'));
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith(null);
+  });
+
+  it('Space on the checked radio clears it; Enter does not', () => {
+    const onChange = vi.fn();
+    render(<Clearable onChange={onChange} />);
+    const sms = screen.getByRole('radio', {name: 'SMS'});
+    fireEvent.keyDown(sms, {key: 'Enter'});
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.keyDown(sms, {key: ' '});
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith(null);
+  });
+
+  it('Space on an unchecked radio leaves it to the browser: no clear, no click, the keydown not prevented', () => {
+    const onChange = vi.fn();
+    render(<Clearable onChange={onChange} />);
+    const email = screen.getByRole('radio', {name: 'Email'});
+    const onClick = vi.fn();
+    email.addEventListener('click', onClick);
+    const isNotPrevented = fireEvent.keyDown(email, {key: ' '});
+    expect(isNotPrevented).toBe(true);
+    expect(onClick).not.toHaveBeenCalled();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('a click on an unchecked radio picks it, and a click after a clear picks again', () => {
+    const onChange = vi.fn();
+    render(<Clearable initial={null} onChange={onChange} />);
+    expect(screen.getByRole('radio', {name: 'SMS'})).not.toBeChecked();
+    fireEvent.click(screen.getByRole('radio', {name: 'Email'}));
+    expect(onChange).toHaveBeenLastCalledWith('email');
+    fireEvent.click(screen.getByRole('radio', {name: 'Email'}));
+    expect(onChange).toHaveBeenLastCalledWith(null);
+    fireEvent.click(screen.getByRole('radio', {name: 'Email'}));
+    expect(onChange).toHaveBeenLastCalledWith('email');
+  });
+
+  it('a disabled group never clears', () => {
+    const onChange = vi.fn();
+    render(<Clearable isDisabled onChange={onChange} />);
+    const sms = screen.getByRole('radio', {name: 'SMS'});
+    fireEvent.click(sms);
+    fireEvent.keyDown(sms, {key: ' '});
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('without isClearable, activating the checked radio changes nothing', () => {
+    const onChange = vi.fn();
+    render(
+      <RadioList label="Notifications" value="sms" onChange={onChange}>
+        <RadioListItem label="Email" value="email" />
+        <RadioListItem label="SMS" value="sms" />
+      </RadioList>,
+    );
+    const sms = screen.getByRole('radio', {name: 'SMS'});
+    fireEvent.click(sms);
+    fireEvent.keyDown(sms, {key: ' '});
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('with a cleared value, focus entering the group mid-way lands on the first radio', () => {
+    render(
+      <>
+        <button type="button">before</button>
+        <RadioList
+          label="Notifications"
+          isClearable
+          value={null}
+          onChange={() => {}}>
+          <RadioListItem label="Email" value="email" />
+          <RadioListItem label="SMS" value="sms" />
+          <RadioListItem label="Push" value="push" />
+        </RadioList>
+      </>,
+    );
+    screen.getByText('before').focus();
+    screen.getByRole('radio', {name: 'SMS'}).focus();
+    expect(screen.getByRole('radio', {name: 'Email'})).toHaveFocus();
+  });
+});
+
+describe('RadioList types without isClearable', () => {
+  it('keeps the string-only props and context a caller already uses', () => {
+    interface Wrapped extends RadioListProps {
+      hint?: string;
+    }
+    const handler: (value: string) => void = vi.fn();
+    const props: Wrapped = {
+      label: 'Plan',
+      value: 'a',
+      onChange: handler,
+      children: null,
+    };
+    const context: RadioListContextValue = {
+      name: 'plan',
+      value: 'a',
+      onChange: handler,
+      isDisabled: false,
+      hasDisabledMessage: false,
+      isRequired: false,
+      size: 'md',
+    };
+    expect(props.onChange).toBe(context.onChange);
+    // ComponentProps of the component keeps the string-only shape too.
+    type Inferred = ComponentProps<typeof RadioList>;
+    const inferred: Omit<Inferred, 'children'> = {
+      label: 'Plan',
+      value: 'a',
+      onChange: handler,
+    };
+    expect(inferred.value).toBe('a');
+  });
+});
+
+describe('RadioList clears the browser radio focus memory on leaving (FR4, PR1)', () => {
+  function renameCount(value: string | null) {
+    render(
+      <>
+        <RadioList label="Plan" isClearable value={value} onChange={() => {}}>
+          <RadioListItem label="Basic" value="basic" />
+          <RadioListItem label="Pro" value="pro" />
+        </RadioList>
+        <button type="button">After</button>
+      </>,
+    );
+    const group = screen.getByRole('radiogroup');
+    const records: MutationRecord[] = [];
+    const observer = new MutationObserver(found => records.push(...found));
+    observer.observe(group, {
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['name'],
+    });
+    act(() => screen.getByRole('radio', {name: 'Pro'}).focus());
+    act(() => screen.getByRole('button', {name: 'After'}).focus());
+    records.push(...observer.takeRecords());
+    observer.disconnect();
+    return records.length;
+  }
+
+  it('with an empty value, leaving the group writes the radios name again', () => {
+    expect(renameCount('')).toBe(2);
+  });
+
+  it('with nothing picked in a clearable group, leaving writes the radios name again', () => {
+    expect(renameCount(null)).toBe(2);
+  });
+
+  it('with a picked value, leaving changes nothing', () => {
+    expect(renameCount('pro')).toBe(0);
+  });
+
+  it('with a value no option carries, leaving changes nothing', () => {
+    expect(renameCount('none-of-these')).toBe(0);
   });
 });

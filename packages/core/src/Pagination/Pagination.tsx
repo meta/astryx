@@ -42,7 +42,8 @@ import {focusForLastInput} from '../utils/focusReturn';
 import {useFocusAcrossSwap} from '../utils/useFocusAcrossSwap';
 import {useTouchHitArea} from '../utils/touchHitArea';
 import {useInteractionModalityTracking} from '../utils/interactionModality';
-import {mergeProps, rtlStyles} from '../utils';
+import {mergeProps} from '../utils/mergeProps';
+import {rtlStyles} from '../utils/rtlStyles';
 import type {BaseProps} from '../BaseProps';
 import type {LinkComponentType} from '../Link/types';
 import {themeProps} from '../utils/themeProps';
@@ -569,8 +570,6 @@ export function Pagination({
   // The click's focus takes the ring of the dots' own document's last input.
   const {ref: modalityRef} = useInteractionModalityTracking();
   const dotsRef = useMergedRefs(dotsListRef, modalityRef);
-  // Under a coarse pointer each dot's target grows toward 44 px, clamped to
-  // half the gap to its neighbours. One ref watches every dot.
   const dotHitAreaRef = useTouchHitArea(variant === 'dots' && !isDisabled);
 
   const computedTotalPages =
@@ -804,7 +803,10 @@ export function Pagination({
         return (
           <div
             ref={dotsRef}
-            {...stylex.props(styles.dotsContainer)}
+            {...stylex.props(
+              styles.dotsContainer,
+              touchHitAreaStyles.inlineGroupSpacing1,
+            )}
             // The dots already behave as an APG radio group (one Tab stop,
             // arrows, Home/End, selection follows focus), so they expose its
             // roles: a reader announces "Page 3, 3 of 7".
@@ -836,8 +838,8 @@ export function Pagination({
                   // A press must not choose a page before release. Sliding off
                   // takes it back. So the press does not focus the dot.
                   onMouseDown={e => e.preventDefault()}
-                  // Disabled dots stay focusable (spec:AST-085 FR1); the page
-                  // only follows focus while enabled (handleDotsFocus).
+                  // Disabled dots stay focusable; the page only follows focus
+                  // while enabled (handleDotsFocus).
                   aria-disabled={isDisabled || undefined}
                   {...mergeProps(
                     themeProps('pagination-dot', {
@@ -847,6 +849,7 @@ export function Pagination({
                     focusOutlineProps.focusVisible(
                       styles.dot,
                       !isDisabled && touchHitAreaStyles.layer,
+                      !isDisabled && touchHitAreaStyles.member,
                       isSm && styles.dotSm,
                       isActive && styles.dotActive,
                       isDisabled && styles.dotDisabled,

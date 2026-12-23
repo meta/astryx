@@ -69,8 +69,7 @@ Consumer migration instructions belong in consumer docs and release notes.
   `role="group"` (FR5).
 - **Motion under reduced motion.** The panel's fade and 4 px slide, the drawer
   group's height, the chevrons' rotation, and the trigger's background and text
-  color still animate when reduced motion is requested. `design:reduced-motion` DR1–DR3 allow no animated property for a
-  fine pointer and only a short opacity change for touch.
+  color still animate when reduced motion is requested. `design:reduced-motion` DR1 and DR2 allow only a short opacity change, under every pointer.
 - **Same-label drawer groups share an id.** The drawer group's id is derived
   from `label`, so two mega menus with the same label in one drawer produce
   duplicate ids.

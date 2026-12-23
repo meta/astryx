@@ -28,7 +28,6 @@ import {colorVars, fontWeightVars} from '../theme/tokens.stylex';
 import {Button, type ButtonSize} from '../Button';
 import {
   GROUP_PRESS_POINTERS,
-  PressGroupBandContext,
   PressGroupContext,
 } from '../hooks/pressGroupContext';
 import type {Elevation} from '../utils/types';
@@ -290,8 +289,7 @@ export function ToggleButton({
   // the group always supplies a boolean (its own prop defaults to false), so the
   // fallback never ran and an enabled group handed a member that had disabled
   // itself its availability back. A group still disables everything it contains
-  // — that is the half `??` got right — but it cannot re-enable a member
-  // (family:buttons FR3).
+  // — that is the half `??` got right — but it cannot re-enable a member.
   const isDisabled = (group?.isDisabled ?? false) || isDisabledProp;
 
   const [optimisticPressed, setOptimisticPressed] =
@@ -307,7 +305,7 @@ export function ToggleButton({
       return;
     }
     // A caller onClick (a trigger wrapper often supplies one) runs first and
-    // never replaces the toggle's own request (family:buttons FR5, FR11).
+    // never replaces the toggle's own request.
     const wasPrevented = event.defaultPrevented;
     onClickProp?.(event);
     if (group && value != null) {
@@ -379,47 +377,42 @@ export function ToggleButton({
         ? GROUP_PRESS_POINTERS
         : null;
 
-  // The group's hit layer is the touch band of each toggle it tracks.
-  const isInGroupBand = group != null && groupPointers != null;
-
   return (
     <PressGroupContext value={groupPointers}>
-      <PressGroupBandContext value={isInGroupBand}>
-        <Button
-          ref={ref}
-          label={label}
-          variant="ghost"
-          size={size}
-          elevation={elevation}
-          isDisabled={isDisabled}
-          isLoading={isLoading}
-          isInterruptible
-          isIconOnly={isIconOnly}
-          icon={resolvedIcon}
-          tooltip={tooltip}
-          {...mergeProps(
-            themeProps('toggle-button', {
-              isPressed: isPressed ? 'true' : 'false',
-              elevation,
-              grouped: group != null ? 'grouped' : null,
-            }),
-            className,
-          )}
-          xstyle={[isPressed ? pressedStyles.background : undefined, xstyle]}
-          style={style}
-          onClick={handleClick}
-          clickAction={clickAction}
-          {...props}
-          // The pressed state this component owns wins over a caller's
-          // same-named attributes (public-component-api INV5).
-          aria-pressed={isPressed}
-          {...themeDataAttributes({
+      <Button
+        ref={ref}
+        label={label}
+        variant="ghost"
+        size={size}
+        elevation={elevation}
+        isDisabled={isDisabled}
+        isLoading={isLoading}
+        isInterruptible
+        isIconOnly={isIconOnly}
+        icon={resolvedIcon}
+        tooltip={tooltip}
+        {...mergeProps(
+          themeProps('toggle-button', {
             isPressed: isPressed ? 'true' : 'false',
             elevation,
-          })}>
-          {labelContent}
-        </Button>
-      </PressGroupBandContext>
+            grouped: group != null ? 'grouped' : null,
+          }),
+          className,
+        )}
+        xstyle={[isPressed ? pressedStyles.background : undefined, xstyle]}
+        style={style}
+        onClick={handleClick}
+        clickAction={clickAction}
+        {...props}
+        // The pressed state this component owns wins over a caller's
+        // same-named attributes.
+        aria-pressed={isPressed}
+        {...themeDataAttributes({
+          isPressed: isPressed ? 'true' : 'false',
+          elevation,
+        })}>
+        {labelContent}
+      </Button>
     </PressGroupContext>
   );
 }

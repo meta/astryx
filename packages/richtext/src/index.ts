@@ -10,18 +10,18 @@
  *   Lexical-based rich text editor and viewer, promoted out of
  *   @astryxdesign/lab so it can be canaried independently.
  *
- * Exports only what a caller builds with (spec:AST-061/DEC-8): the generated
- * editor theme classes and the autolink regular expressions stay internal,
- * and Lexical's `Transformer` type comes from `@lexical/markdown`.
- * `publicSurface.test.ts` holds the runtime list.
- *
  * SYNC: When modified, update this header, /packages/richtext/README.md,
  *   /packages/richtext/src/publicSurface.test.ts, and the editor component doc
  *   files.
  */
 
+// Exports only what a caller builds with (spec:AST-061/DEC-8). The generated
+// editor theme classes and the autolink regular expressions stay internal.
+// Lexical's `Transformer` type comes from `@lexical/markdown`.
+// `publicSurface.test.ts` holds the runtime list.
 export {RichTextEditor} from './RichTextEditor';
 export type {
+  RichTextEditorPlugins,
   RichTextEditorProps,
   RichTextEditorRef,
   RichTextEditorStatus,
@@ -30,7 +30,7 @@ export type {
 } from './RichTextEditor';
 
 export {RichTextView} from './RichTextView';
-export type {RichTextViewProps} from './RichTextView';
+export type {RichTextViewPlugins, RichTextViewProps} from './RichTextView';
 
 export {
   markdownToEditorStateJSON,
@@ -55,5 +55,8 @@ export {
   NEW_TAB_LINK_ATTRIBUTES,
 } from './RichTextEditorAutoLinkPlugin';
 export type {RichTextEditorAutoLinkPluginProps} from './RichTextEditorAutoLinkPlugin';
+
+export {RichTextEditorTablePlugin} from './RichTextEditorTablePlugin';
+export type {RichTextEditorTablePluginProps} from './RichTextEditorTablePlugin';
 
 export {sanitizeUrl, validateUrl} from './linkUtils';
