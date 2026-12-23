@@ -217,9 +217,9 @@ const HOST_LOCALE_ORDER = [
   },
 ];
 
-// TypeScript source. The root Vitest config is `.mts`, so that Vite loads it as
-// an ES module. It keeps the rules that every other TypeScript file follows.
-const TYPESCRIPT_FILES = ['**/*.{ts,tsx}', 'vitest.config.mts'];
+// TypeScript source. The Vitest configs are `.mts`, so that Vite loads them as
+// ES modules. It keeps the rules that every other TypeScript file follows.
+const TYPESCRIPT_FILES = ['**/*.{ts,tsx}', '**/vitest.config.mts'];
 
 export default defineConfig(
   js.configs.recommended,
