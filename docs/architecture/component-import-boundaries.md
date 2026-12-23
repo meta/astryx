@@ -84,7 +84,8 @@ Three kinds of code meet in a component's import:
   Text and Heading, HoverCard, Popover and its sheet, DropdownMenu and
   ContextMenu menus, and any other layer a trigger opens. Its **surface
   module** holds the code only it needs: its layer, positioning, dismissal,
-  content, and its own gesture glue. Most surfaces load statically with their
+  content, and its own gesture glue; ContextMenu's trigger keeps its layer,
+  its press-outside dismissal and its long press (INV1). Most surfaces load statically with their
   trigger. Only the surfaces INV1 lists load on demand, with two
   exceptions: `Item`'s deprecated `Swipe/SwipeActionsLayer` `import()`,
   kept until CLN-0025 removes it in 0.8.0 (INV11), and Lab's emoji data
@@ -153,7 +154,8 @@ passes (INV6).
 
 - **INV1 — Only listed tooltips and layers that are not immediately visible load on demand.** These surfaces load on demand. In Core: Timestamp's
   details card; ProgressBar's mark tooltips; the date range picker's popover Calendar and its touch counterpart, DateRangeInput's touch sheet (DEC-6); MobileNav's drawer; the touch sheets of DropdownMenu and
-  ContextMenu, which share one menu sheet; the sheets of Selector and
+  ContextMenu, which share one menu sheet; ContextMenu's menu, its rows with
+  their keyboard, pointer and dismissal handling, in both presentations; the sheets of Selector and
   MultiSelector, which share one selector sheet; the sheet presentations
   of Popover, Tokenizer, and PowerSearch; the toast viewport, with its
   cards and its swipe, which loads on the first toast or once the page has
@@ -162,7 +164,7 @@ passes (INV6).
   layer loads at the trigger's first intent (INV2) or at `show()`, and then
   answers the tooltip's first hover, focus, completed tap, `show()` or open
   request. The trigger's ids, intent listeners and hidden description load
-  with the trigger (`component:Tooltip` AR1, PR2). In Lab: MediaPlayer's marker popover. These are the long-standing layer surfaces, the touch sheet that DEC-6's third amendment adds beside the popover Calendar, and the tooltip layer that its fourth amendment admits. Every other Core module loads statically, HoverCard code
+  with the trigger (`component:Tooltip` AR1, PR2). In Lab: MediaPlayer's marker popover. These are the long-standing layer surfaces, the touch sheet that DEC-6's third amendment adds beside the popover Calendar, the tooltip layer that its fourth amendment admits, and ContextMenu's menu, which joins under the same amendment. Every other Core module loads statically, HoverCard code
   included. Text's truncation tooltip path loads statically too: the
   truncation tooltip of Text and Heading, the cut-text tooltip of Button and
   TableHeaderCell, and Lab's LineClamp (DEC-6). Only its tooltip's layer
@@ -181,7 +183,14 @@ passes (INV6).
   Tooltip or HoverCard module statically for its own tooltip or card (system
   model, INV10). The eager part of such an entry holds only
   the trigger contract: the ARIA attributes and ids INV3 requires, the intent
-  listeners, and the loader call. A module inside a lazily loaded graph
+  listeners, and the loader call. ContextMenu's eager part also holds its
+  layer (the cursor anchor, the placement and the open state), the sheet's
+  sub-menu path, the press-outside dismissal, the document's input-modality
+  tracking, and its long-press recognizer with the touch gesture counter: a
+  long press is the only way to open a context menu on iOS, which sends no
+  `contextmenu` event, so the trigger recognizes the hold before the menu
+  loads, and the dismissal and modality tracking must judge that same
+  press. A module inside a lazily loaded graph
   imports Core modules directly, never through a barrel
   (`scripts/core-single-bundle.test.mjs`). The list grows only by the rule above: a tooltip or a layer that is not immediately visible joins it in the pull request that adds its load, which reports the payload work first (DEC-6, fourth amendment).
   Every other surface, apart from Item's deprecated swipe layer above, loads
@@ -190,10 +199,11 @@ passes (INV6).
   starts at the trigger's first `pointerenter` from a mouse or pen, `focus`,
   `pointerdown` from any pointer, or open request (a controlled open, a
   keyboard shortcut, a context-menu invocation). The listeners use native
-  events only; they recognize no gesture. A tooltip's trigger part is the one
-  exception: it records a completed tap through the shared tap recognizer
-  (INV8), so the loaded layer can answer that tap. Its load still starts at
-  the `pointerdown`. A listed surface's own record may
+  events only; they recognize no gesture, apart from ContextMenu's long press
+  (INV1). A tooltip's trigger part is the other exception: it records a
+  completed tap through the shared tap recognizer (INV8), so the loaded layer
+  can answer that tap. Its load still starts at the `pointerdown`. A listed
+  surface's own record may
   start the load earlier, at a moment after the page's first render that the
   record names, such as a field that resolves to its sheet presentation, the
   page's first paint, or idle time. A surface's load at idle time starts
@@ -267,9 +277,10 @@ passes (INV6).
   INV13). The bundler keeps one copy per page, whether a base import or a
   loaded surface brings them. `import()` targets a surface module, never a
   touch module. Apart from the tap recognizer that a tooltip's trigger part
-  shares with Text's truncation tooltip (INV2), INV2's listeners recognize no
-  gesture, so a base import that defers its surface carries no other touch
-  code for it. Telling a tap from a
+  shares with Text's truncation tooltip (INV2), and ContextMenu's trigger,
+  which keeps its long-press recognizer and the gesture counter statically
+  (INV1), INV2's listeners recognize no gesture, so a base import that defers
+  its surface carries no other touch code for it. Telling a tap from a
   scroll belongs to the loaded surface, which reads the `click` that follows
   a tap.
 - **INV9 — A check holds the boundaries per entry.** A CI check builds each
@@ -364,7 +375,8 @@ passes (INV6).
   import (INV6), costs at most 409 B gzip on a page that renders DropdownMenu
   or ContextMenu without its bottom sheet, on a page that renders Timestamp
   without its details card, and on the table page. The table page reaches it
-  through the `Table/tableContextMenu` → `ContextMenu` allowlist row (INV10)
+  through the `Table/tableContextMenu` → `ContextMenu/ContextMenu` allowlist
+  row (INV10)
   and through Tokenizer, which Table's filtering plugin uses. It is an unused
   optional feature, and an engineering owner accepts its cost over the
   allowance (DEC-7).
@@ -408,14 +420,14 @@ passes (INV6).
 | `Text/TruncationTooltip` → `Layer/gestureCounter`     | Text, Heading, Button, IconButton, Link, Table | 1.4 KB (Text, Heading)      | INV1, INV8 | Text's truncation tooltip path loads statically, so its touch code serves no deferred surface                           |
 | `Tooltip/tooltipTrigger` → `Layer/gestureCounter`     | Button, IconButton                             | 0.0 KB (Button, IconButton) | INV1, INV8 | a tooltip's trigger part no longer recognizes the tap that loads its layer (INV1, INV8)                                 |
 | `Link/Link` → `Tooltip`                               | Link                                           | 3.7 KB                      | INV1       | Text's truncation tooltip path stops loading the Tooltip component on demand (INV11 gap), so the component is base code |
-| `Table/tableContextMenu` → `ContextMenu`              | Table                                          | 75.5 KB                     | INV10      | cells without actions reach no menu module                                                                              |
+| `Table/tableContextMenu` → `ContextMenu/ContextMenu`  | Table                                          | 29.6 KB                     | INV10      | cells without actions reach no menu module                                                                              |
 
 Costs are the check's own printout in CI: each crossing's removal from the
 entry with every other crossing kept, in the entry build above. A local run
 on another platform or Node version can print gzip sizes a few tenths of a KB
 apart. Rows share modules, so they do not add up. The truncation tooltip's touch code costs Button,
 IconButton, Link, and Table nothing on its own, because another of their
-crossings brings the same module. Table carries 122.5 KB eager.
+crossings brings the same module. Table carries 70.2 KB eager.
 
 ### Must not reach
 
@@ -434,6 +446,7 @@ an allowlist row does.
 | List, CheckboxList     | `List/listReorderEngine`                                      | Reordering (`createReorderable`)                | INV10     | 2026-11-14 |
 | List, CheckboxList     | `gestures/`                                                   | Touch gestures (reorder drag, swipe actions)    | INV10     | 2026-11-14 |
 | Selector, DropdownMenu | `gestures/`                                                   | Touch gestures (drag-to-dismiss sheets, swipes) | INV10     | 2026-11-14 |
+| Table                  | `hooks/useMenuPress`, `Layer/inputHold`                       | Cell context menus (`contextMenuActions`)       | INV10     | 2026-12-16 |
 
 ## Current-state impact
 
@@ -450,9 +463,10 @@ an allowlist row does.
 - INV10 gap: Link's import reaches the Tooltip component and its trigger
   part, 3.7 KB gzip, with or without a `tooltip` prop. The tooltip's layer
   loads on demand (INV1).
-- INV10 gap: Table's import reaches the cell context menu, 75.5 KB gzip, for
-  cells with no actions, while `component:TableCell` PR1 says a cell without
-  actions reaches no menu module.
+- INV10 gap: Table's import reaches the cell context menu's trigger,
+  29.6 KB gzip, for cells with no actions, while `component:TableCell` PR1
+  says a cell without actions reaches no menu module. The menu itself loads
+  on demand (INV1).
 - INV3 gap: no record says how a tooltip's description reaches assistive
   technology before its surface loads, for the triggers whose tooltip is
   their description.

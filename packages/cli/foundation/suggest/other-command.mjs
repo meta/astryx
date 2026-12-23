@@ -50,8 +50,10 @@ import {
   keptTreeSummary,
   keptTreeSummaryAsync,
 } from '../fs/kept-tree.mjs';
+import {listDirEntries, pathExists} from '../fs/listing-cache.mjs';
 import {findCoreDir} from '../fs/paths.mjs';
 import {mayHaveIntegrations} from '../integrations/may-have-integrations.mjs';
+import {compareText} from '../text/compare-text.mjs';
 import {
   closeNameScore,
   containsRun,
@@ -827,11 +829,27 @@ function componentDiscovery() {
   return import('../discovery/component-discovery.mjs');
 }
 
+/** Folders under Core's `src` that never hold component docs. */
+const NON_COMPONENT_DOC_DIRS = new Set([
+  '__tests__',
+  '__fixtures__',
+  'fixtures',
+  'node_modules',
+]);
+
+/**
+ * A stem `astryx component` opens under that same name: a PascalCase name
+ * without the `XDS` prefix the lookup strips. Hook and factory docs
+ * (`useToast`, `createReorderable`) start lower case and stay with `astryx
+ * hook`.
+ */
+const COMPONENT_DOC_STEM_RE = /^(?!XDS)[A-Z]/;
+
 /**
  * The Core components `keep` accepts that the component lookup opens: each
- * one discovery lists, and each top folder of `tops` that the lookup opens
- * by the folder's own doc, without a component file of that name (a family
- * doc, such as a chat folder's).
+ * one discovery lists, and each doc-only component under `tops` (a family
+ * doc or a per-component doc without a same-stem `.tsx` source) whose own
+ * file `findComponentReadme` resolves back to.
  * @param {typeof import('../discovery/component-discovery.mjs')} discovery
  * @param {string} coreDir
  * @param {(name: string) => boolean} keep
@@ -840,13 +858,54 @@ function componentDiscovery() {
  */
 function coreComponentNames(discovery, coreDir, keep, tops) {
   const names = discovery.discoverComponentNamesWhere(coreDir, keep, tops);
-  const opened = [...(tops ?? [])].filter(
-    top =>
-      keep(top) &&
-      !names.includes(top) &&
-      discovery.findComponentReadme(coreDir, top) ===
-        path.join(coreDir, 'src', top, `${top}.doc.mjs`),
-  );
+  const seen = new Set(names);
+  const srcDir = path.join(coreDir, 'src');
+  const folders = (
+    tops
+      ? [...tops]
+      : pathExists(srcDir)
+        ? listDirEntries(srcDir)
+            .filter(entry => entry.isDirectory())
+            .map(entry => entry.name)
+        : []
+  ).sort(compareText);
+  /** @type {string[]} */
+  const opened = [];
+  /** @param {string} dir */
+  const walk = dir => {
+    if (!pathExists(dir)) return;
+    /** @type {fs.Dirent[]} */
+    let entries;
+    try {
+      entries = listDirEntries(dir);
+    } catch {
+      return;
+    }
+    entries.sort((a, b) => compareText(a.name, b.name));
+    for (const entry of entries) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (!NON_COMPONENT_DOC_DIRS.has(entry.name)) walk(full);
+      } else if (entry.name.endsWith('.doc.mjs')) {
+        const stem = entry.name.slice(0, -'.doc.mjs'.length);
+        if (
+          !COMPONENT_DOC_STEM_RE.test(stem) ||
+          seen.has(stem) ||
+          !keep(stem)
+        ) {
+          continue;
+        }
+        if (discovery.findComponentReadme(coreDir, stem) === full) {
+          seen.add(stem);
+          opened.push(stem);
+        }
+      }
+    }
+  };
+  for (const top of folders) {
+    if (!top || top === 'hooks' || NON_COMPONENT_DOC_DIRS.has(top)) continue;
+    walk(path.join(srcDir, top));
+  }
   return [...names, ...opened];
 }
 

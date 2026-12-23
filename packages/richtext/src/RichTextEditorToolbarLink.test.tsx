@@ -326,6 +326,25 @@ describe('RichTextEditorToolbar link popover', () => {
     expect(editor.getRootElement()).toHaveFocus();
   });
 
+  it('treats a refused auto-link as plain text: the Link button is not pressed and the form adds a link', async () => {
+    const editor = await renderEditor();
+    await seed(editor, {autoLinkTo: 'data:text/plain,note'});
+    await waitFor(() =>
+      expect(screen.getByRole('button', {name: 'Link'})).toHaveAttribute(
+        'aria-pressed',
+        'false',
+      ),
+    );
+    await openFromLinkButton();
+
+    expect(
+      screen.getByRole('dialog', {name: 'Insert link', ...h}),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', {name: 'Remove link', ...h}),
+    ).toBeNull();
+  });
+
   it('offers no refused auto-link destination to edit, and stores none', async () => {
     // A destination core Markdown refuses as a link.
     const refused = 'data:text/plain,note';

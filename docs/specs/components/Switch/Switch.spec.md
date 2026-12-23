@@ -143,7 +143,7 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 **Does not own / non-goals**
 
-- Description styling through a dedicated public target; none currently exists.
+- Description styling — a visible description renders through `component:FieldLabel` and delegates to `Text/text`; Switch owns no description target.
 - Validation-message presentation — owned by `component:FieldStatus`.
 - Loading-indicator presentation — owned by `component:Spinner`.
 - Tooltip surfaces used for shared label and disabled-reason behavior.
@@ -294,9 +294,7 @@ disabled-reason tooltip composition, and styling remain Switch-owned and stay in
   "Thumb": {"target": "switch-thumb"},
   "Label": {"target": "switch-label"},
   "Description": {
-    "none": {
-      "reason": "unsettled: No current public target reaches the stable Description; future exposure still needs an owner decision"
-    }
+    "delegatesTo": {"owner": "component:Text", "target": "text"}
   },
   "Spinner": {
     "delegatesTo": {"owner": "component:Spinner", "target": "spinner"}
@@ -310,9 +308,7 @@ disabled-reason tooltip composition, and styling remain Switch-owned and stay in
 }
 ```
 
-`Description` remains stable consumer anatomy, but no current public target
-reaches it. The map classifies future exposure as unsettled rather than silently
-making the absence intentional.
+A visible `Description` renders through `component:FieldLabel` and delegates to `Text/text`, so a theme's `Text/text` rules reach it; Switch owns no description target.
 
 ## Family and system relationships
 

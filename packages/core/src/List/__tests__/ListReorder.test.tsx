@@ -32,7 +32,7 @@
 
 import {readFileSync} from 'node:fs';
 import {useState, type Key, type ReactNode} from 'react';
-import {afterEach, describe, expect, it, vi} from 'vitest';
+import {afterEach, beforeAll, describe, expect, it, vi} from 'vitest';
 import {
   act,
   fireEvent,
@@ -69,6 +69,10 @@ import {pointerQuery} from '../../gestures/__tests__/pointerQuery';
 import {touchMotion} from '../ListReorderTouch';
 import * as stylex from '@stylexjs/stylex';
 import {touchHitAreaStyles} from '../../internal/touchHitArea.stylex';
+import {warmContextMenuSurface} from '../../ContextMenu/__tests__/warmContextMenuSurface';
+
+// Each open below shows a loaded menu.
+beforeAll(warmContextMenuSurface, 20000);
 
 function moveKey<T extends Key>(
   items: ReadonlyArray<T>,
