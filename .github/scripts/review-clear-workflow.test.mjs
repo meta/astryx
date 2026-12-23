@@ -967,6 +967,7 @@ describe("review-clear: a design owner's engineer-only change waits for an engin
     'packages/cli/api/doctor/doctor.mjs',
     'packages/core/src/theme/tokens.stylex.ts',
     'packages/core/src/theme/syntax/tokens.ts',
+    'packages/native/apple/Sources/Astryx/Avatar/Avatar.swift',
   ])(
     "neither clears nor fails %s on the review app's verdict",
     async filename => {
@@ -1002,6 +1003,21 @@ describe("review-clear: a design owner's engineer-only change waits for an engin
         description: 'Cleared by code-owner approval.',
       }),
     );
+  });
+
+  it("leaves the review app's verdict without effect when the design-owner list is empty", async () => {
+    const h = harness([appReview('APPROVED')], {
+      reviewApp: APP,
+      author: designer,
+      files: [
+        {filename: 'packages/themes/neutral/src/theme.ts', status: 'modified'},
+      ],
+    });
+    h.processValue.env.DESIGN_OWNERS = '';
+
+    await run(h);
+
+    expect(mutations(h.calls)).toEqual([]);
   });
 
   it("clears a design owner's theme change on the review app's approval", async () => {

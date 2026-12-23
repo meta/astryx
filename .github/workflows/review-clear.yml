@@ -10,7 +10,8 @@
 # gate for a head that review-signal did not mark as code-gated.
 #
 # Entitled approvals: any ENGOWNER, or — only when the PR author has write or
-# admin permission and the PR changes nothing in React Native lab —
+# admin permission, the PR changes nothing in React Native lab, and it is not
+# a design owner's engineer-only change (spec:AST-030 DEC-36) —
 # the review app named in vars.REVIEW_APP, judged by its latest exact-head
 # verdict. Statuses are written with this workflow's own token. A non-author
 # ENGOWNER's exact-head approval also dismisses the review app's earlier
@@ -231,10 +232,14 @@ jobs:
                   ((process.env.DESIGN_OWNERS || '').match(/@?[A-Za-z0-9-]+/g) || [])
                     .map((h) => h.replace(/^@/, '').toLowerCase()),
                 );
+                // An empty design-owner list cannot tell a design owner apart,
+                // so the app's verdict has no effect, as the flag job refuses
+                // an empty list.
                 const designOwnerNeedsEngineer =
-                  designOwners.has(author) &&
-                  !codeApprovers.has(author) &&
-                  decision.designOwnerNeedsEngineer(paths);
+                  designOwners.size === 0 ||
+                  (designOwners.has(author) &&
+                    !codeApprovers.has(author) &&
+                    decision.designOwnerNeedsEngineer(paths));
                 engineeringOwnerOnly =
                   decision.touchesReactNativeLab(paths) || designOwnerNeedsEngineer;
               } catch (e) {

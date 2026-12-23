@@ -880,7 +880,7 @@ jobs:
             //   code gate   → an ENGOWNER approval, or — for an author with
             //                 write or admin permission — the review app's
             //                 (vars.REVIEW_APP) latest verdict, when it approves,
-            //                 outside React Native lab, where only an ENGOWNER
+            //                 outside React Native lab and a design owner's engineer-only change (DEC-36), where only an ENGOWNER
             //                 approval clears
             //   design gate → a DESIGNOWNER approval
             // Only reviews whose commit_id equals this current PR head count.

@@ -17,8 +17,7 @@ neutral yellow "waiting" signal, not a red failure).
 
 - **A design owner's pull request** clears with the review app's approval of
   its exact head, or with no review when every changed path is in a safe space
-  (`packages/lab/`, `apps/sandbox/`, `apps/storybook/`). Their code in a package
-  other than Core, Lab and the themes (templates excepted), and the files that define tokens (Core's token files and the syntax token vocabulary), need an engineering owner (`spec:AST-030` DEC-36).
+  (`packages/lab/`, `apps/sandbox/`, `apps/storybook/`). Their code in a package other than Core, Lab and the themes, in any language (docs, images and templates excepted), and the files that define tokens (Core's token files and the syntax token vocabulary), need an engineering owner (`spec:AST-030` DEC-36).
 - **The review app's own pull requests** need a trainer pass: an engineering
   owner's approval of the exact head. The app cannot approve its own work.
 - **Code review is the only hard gate.** It shows up as the `review-required`
@@ -93,12 +92,12 @@ Mixed code/spec changes keep full CI.
 
 ## Sources of truth
 
-| File                             | Meaning                                                                                                                                                       |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `.github/ENGOWNERS`              | Engineering team. Self-serve **code** and approve every spec kind.                                                                                            |
-| `.github/DESIGNOWNERS`           | Design team. Self-serve **design** and approve visual specs. Checked first.                                                                                   |
-| `.github/CODEOWNERS` (`*` line)  | Who can **clear** the code gate (and native review requirement).                                                                                              |
-| `REVIEW_APP` repository variable | The review app (exact `name[bot]` login) whose exact-head approval clears the code gate for write-access authors outside React Native lab. Unset disables it. |
+| File                             | Meaning                                                                                                                                                                                                          |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.github/ENGOWNERS`              | Engineering team. Self-serve **code** and approve every spec kind.                                                                                                                                               |
+| `.github/DESIGNOWNERS`           | Design team. Self-serve **design** and approve visual specs. Checked first.                                                                                                                                      |
+| `.github/CODEOWNERS` (`*` line)  | Who can **clear** the code gate (and native review requirement).                                                                                                                                                 |
+| `REVIEW_APP` repository variable | The review app (exact `name[bot]` login) whose exact-head approval clears the code gate for write-access authors outside React Native lab and a design owner's engineer-only change (DEC-36). Unset disables it. |
 
 Author bucket is resolved in order: **design owner → eng owner → contributor.**
 A handle in both files self-serves code as an eng owner and gets no design label. Anyone in neither file is a contributor (and gets a quiet `community`
@@ -164,7 +163,7 @@ internal contributors' PRs. Engineering owners still self-serve code; a design o
      read reviews → codeApproved / designApproved
        (code: ENGOWNER approval, or REVIEW_APP's latest exact-head
         verdict approving when the author has write/admin permission,
-        outside React Native lab)
+        outside React Native lab and a design owner's engineer-only change)
      effective gate = detected/contributor/design-owner gate AND NOT eng owner AND NOT approved
        → labels: needs:code-review · needs:design-review (advisory) · community
        → request reviewers: CODEOWNERS (code) · DESIGNOWNERS (design)
@@ -179,7 +178,7 @@ internal contributors' PRs. Engineering owners still self-serve code; a design o
    └─────────────────────────────────────────────┘
      resolve the PR by the run's head_branch (head_sha points at main here)
      entitled CODEOWNER approved, or REVIEW_APP approved a write-access author
-     whose PR stays outside React Native lab (file list read in full)?
+     whose PR stays outside React Native lab and is not a design owner's engineer-only change (file list read in full)?
        → drop needs:code-review · status → success 🟢 · neutralize stale check
      effective changes requested (owner, or the app for a write-access
      author)?
@@ -196,9 +195,7 @@ internal contributors' PRs. Engineering owners still self-serve code; a design o
 
 `review-required` is a **required status check** on `main`; no native
 approving-review count is required, so the status alone is the review gate.
-Because a required check blocks non-admin merges regardless of write access, a
-write-access author who is not an owner still needs an engineering owner's
-approval or, outside React Native lab, the review app's exact-head approval.
+Because a required check blocks non-admin merges regardless of write access, a write-access author who is not an engineering owner still needs an engineering owner's approval or, outside React Native lab and a design owner's engineer-only change, the review app's exact-head approval.
 (Repo admins can still bypass.)
 
 ### The spec decision status

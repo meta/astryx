@@ -1661,6 +1661,8 @@ describe("review-signal: a design owner's merge without an engineer needs the re
     'packages/core/src/theme/tokens.stylex.ts',
     'packages/core/src/theme/dataTokens.stylex.ts',
     'packages/core/src/theme/syntax/tokens.ts',
+    'packages/native/apple/Sources/Astryx/Avatar/Avatar.swift',
+    'packages/cli/assets/cdn.template.html',
   ])(
     "keeps %s on an engineer: the review app's approval does not clear it",
     async file => {
