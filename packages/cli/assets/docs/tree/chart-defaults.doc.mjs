@@ -310,6 +310,10 @@ export const docs = {
         },
         {
           type: 'prose',
+          text: "The rule is the same at every width, including a phone. Switch to horizontal bars only when the category labels still don't fit after the usual fitting steps: wrap, shorten, rotate, and thin last. Time stays on the horizontal axis at every width, with fewer date labels when they crowd. Never switch at a fixed container width: measure the labels at the chart's width, not the width of the screen or container.",
+        },
+        {
+          type: 'prose',
           text: 'Renderers name the orientation differently. In Recharts, `layout="vertical"` on `BarChart` draws horizontal bars: it stacks the categories vertically, on a category `YAxis` with a number `XAxis`. The default layout draws vertical bars. In Vega-Lite, put the category field on `x` for vertical bars and on `y` for horizontal ones. In D3, put the band scale on x for vertical bars and on y for horizontal ones.',
         },
         {
