@@ -5,6 +5,10 @@ import type {Meta, StoryObj} from '@storybook/react';
 import {Tooltip, useTooltip} from '@astryxdesign/core/Tooltip';
 import {Button} from '@astryxdesign/core/Button';
 import {HStack} from '@astryxdesign/core/Layout';
+import {Text} from '@astryxdesign/core/Text';
+import {Icon} from '@astryxdesign/core/Icon';
+import {Code} from '@astryxdesign/core/Code';
+import {Kbd} from '@astryxdesign/core/Kbd';
 
 const meta: Meta<typeof Tooltip> = {
   title: 'Core/Tooltip',
@@ -453,6 +457,86 @@ export const MaxWidth: Story = {
           <Button label={`maxWidth ${name}`}>maxWidth {name}</Button>
         </Tooltip>
       ))}
+    </div>
+  ),
+};
+
+/**
+ * Rich content on the inverted surface: a plain string, the docs' `Text`
+ * example, default and secondary `Text`, an icon with text, bare text mixed
+ * with an element, inline code and accent text all take the tooltip's one
+ * text color, in light and dark.
+ */
+export const RichContent: Story = {
+  render: () => (
+    <div style={{padding: '80px 24px'}}>
+      <HStack gap={4}>
+        <Tooltip content="Plain string" isDefaultOpen>
+          <Button label="Plain string" />
+        </Tooltip>
+        <Tooltip content={<Text type="body">Body text</Text>} isDefaultOpen>
+          <Button label="Text body" />
+        </Tooltip>
+        <Tooltip content={<Text>Default text</Text>} isDefaultOpen>
+          <Button label="Text default" />
+        </Tooltip>
+        <Tooltip
+          content={
+            <Text type="supporting" color="secondary">
+              Secondary text
+            </Text>
+          }
+          isDefaultOpen>
+          <Button label="Text secondary" />
+        </Tooltip>
+        <Tooltip
+          content={
+            <HStack gap={1}>
+              <Icon icon="calendar" size="sm" />
+              <Text type="body">With icon</Text>
+            </HStack>
+          }
+          isDefaultOpen>
+          <Button label="Icon and text" />
+        </Tooltip>
+        <Tooltip
+          content={
+            <>
+              Saved <strong>now</strong>
+            </>
+          }
+          isDefaultOpen>
+          <Button label="Mixed content" />
+        </Tooltip>
+        <Tooltip
+          content={
+            <Text>
+              Run <Code>pnpm build</Code>
+            </Text>
+          }
+          isDefaultOpen>
+          <Button label="Inline code" />
+        </Tooltip>
+        <Tooltip
+          content={
+            <Text>
+              Run <Code color="inherit">pnpm test</Code>
+            </Text>
+          }
+          isDefaultOpen>
+          <Button label="Inline code, inherit" />
+        </Tooltip>
+        <Tooltip
+          content={
+            <HStack gap={1}>
+              <Text color="accent">Search</Text>
+              <Kbd keys="mod+k" />
+            </HStack>
+          }
+          isDefaultOpen>
+          <Button label="Accent and shortcut" />
+        </Tooltip>
+      </HStack>
     </div>
   ),
 };

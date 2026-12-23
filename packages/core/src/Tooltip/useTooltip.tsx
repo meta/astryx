@@ -144,6 +144,18 @@ const styles = stylex.create({
   container: {
     backgroundColor: colorVars['--color-background-inverted'],
     color: colorVars['--color-background-surface'],
+    // Text and icons inside take the tooltip's own text color, whatever text
+    // role they use, so the page's text colors never land on the inverted
+    // surface. An inline code chip takes a tint of that color.
+    [colorVars['--color-text-primary']]: 'currentColor',
+    [colorVars['--color-text-secondary']]: 'currentColor',
+    [colorVars['--color-text-accent']]: 'currentColor',
+    [colorVars['--color-icon-primary']]: 'currentColor',
+    [colorVars['--color-icon-secondary']]: 'currentColor',
+    [colorVars['--color-icon-accent']]: 'currentColor',
+    [colorVars['--color-accent']]: 'currentColor',
+    [colorVars['--color-background-muted']]:
+      'color-mix(in srgb, currentColor 16%, transparent)',
     borderRadius: radiusVars['--radius-container'],
     // Typography
     fontFamily: typographyVars['--font-family-body'],
