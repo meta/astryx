@@ -18,7 +18,6 @@
 
 import {
   useCallback,
-  useMemo,
   useRef,
   useState,
   type FocusEvent,
@@ -27,7 +26,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
-import {createDevWarnings} from '../utils/devWarning';
+import {createDevWarnings, type DevWarnings} from '../utils/devWarning';
 import {isRenderable} from '../utils/isRenderable';
 import {observeMutations} from '../utils/sharedMutationObserver';
 import {useIsomorphicLayoutEffect} from '../hooks/useIsomorphicLayoutEffect';
@@ -342,10 +341,13 @@ export function HoverCard({
   // The caller's control takes this ref. The development checks run when the
   // control attaches; production builds drop them.
   const controlRef = hoverCard.control.ref;
-  const warn = useMemo(() => createDevWarnings(), []);
+  // Made on the first development check, so production builds drop it.
+  const warnRef = useRef<DevWarnings | null>(null);
   const handleControlRef = useCallback(
     (element: HTMLElement | null) => {
-      if (element != null) {
+      if (process.env.NODE_ENV !== 'production' && element != null) {
+        warnRef.current ??= createDevWarnings();
+        const warn = warnRef.current;
         if (hasIgnoredChildren) {
           warn(
             'HoverCard',
@@ -365,7 +367,7 @@ export function HoverCard({
       }
       controlRef(element);
     },
-    [controlRef, hasIgnoredChildren, label, warn],
+    [controlRef, hasIgnoredChildren, label],
   );
 
   // The wrapper's first element is the trigger, and it can be replaced after
