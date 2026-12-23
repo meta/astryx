@@ -1287,7 +1287,7 @@ describe('usePopover anchor', () => {
       );
       // No control scales by a factor that the hold cannot reach.
       expect(css).not.toMatch(/scale\(0?\.98\)/);
-      // Each control sets the factor to `initial` on the element that scales.
+      // Button sets the factor to `initial` on the element that scales.
       expect(css).toMatch(/--_astryx-press-scale: ?initial/);
       for (const className of [
         'astryx-button',
