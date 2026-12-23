@@ -1,12 +1,14 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
-// @pr-a11y scope ^(packages/core/src/Table/|packages/core/src/utils/focusOutline|apps/storybook/stories/Table(Tree)?\.stories)
+// @pr-a11y scope ^(packages/core/src/Table/|packages/core/src/utils/focusOutline|apps/storybook/stories/Table(Tree|GroupedRows)?\.stories)
 
 /**
  * @file TableFocusRing.a11y.chromium.spec.ts
- * @input Built Table and TableTree stories and real Chromium keyboard input
+ * @input Built Table, TableTree and TableGroupedRows stories and real Chromium
+ *   keyboard input
  * @output Evidence that Table's own tab stops (the scroll wrapper in a Card,
- *   the tree expander and expand-all toggle at compact density) paint the
- *   shared focus ring, and that no clipping ancestor cuts it off
+ *   the tree expander and expand-all toggle at compact density, the
+ *   grouped-rows toggle) paint the shared focus ring, and that no clipping
+ *   ancestor cuts it off
  * @position Real-engine proof for the focus ring; jsdom cannot match
  *   :focus-visible or paint
  */
@@ -145,5 +147,19 @@ test.describe('Table focus ring (Chromium)', () => {
       expect(fit.outlineWidth, selector).toBeGreaterThan(0);
       expect(fit.clipped, selector).toEqual([]);
     }
+  });
+
+  test('the grouped-rows toggle paints the whole shared ring', async ({
+    page,
+  }) => {
+    await mount(page, 'core-tablegroupedrows--default');
+    const fit = await tabToAndMeasure(
+      page,
+      '#storybook-root tbody tr button[aria-expanded]',
+    );
+    expect(fit.focusVisible).toBe(true);
+    expect(fit.outlineStyle).toBe('solid');
+    expect(fit.outlineWidth).toBeGreaterThan(0);
+    expect(fit.clipped).toEqual([]);
   });
 });
