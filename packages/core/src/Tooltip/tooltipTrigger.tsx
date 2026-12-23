@@ -309,11 +309,12 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
           rect.left >= 0 &&
           rect.bottom <= view.innerHeight &&
           rect.right <= view.innerWidth &&
+          // A DOM without layout, such as jsdom, has no elementFromPoint.
           el.contains(
-            el.ownerDocument.elementFromPoint(
+            el.ownerDocument.elementFromPoint?.(
               rect.left + rect.width / 2,
               rect.top + rect.height / 2,
-            ),
+            ) ?? null,
           )
           ? `${rect.x} ${rect.y} ${view.scrollX} ${view.scrollY}`
           : null;
@@ -332,12 +333,16 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
         isScrollWatchArmed = false;
         placeAtIntent = placeOf();
         if (armFrame != null) {
-          scrollView.cancelAnimationFrame(armFrame);
+          scrollView.cancelAnimationFrame?.(armFrame);
         }
-        armFrame = scrollView.requestAnimationFrame(() => {
-          armFrame = null;
-          isScrollWatchArmed = true;
-        });
+        // A window with no animation frames, such as a plain jsdom one, has
+        // no frame to wait for, so the watch arms at once.
+        armFrame =
+          scrollView.requestAnimationFrame?.(() => {
+            armFrame = null;
+            isScrollWatchArmed = true;
+          }) ?? null;
+        isScrollWatchArmed = armFrame == null;
         stopScrollWatch ??= subscribeInput(scrollView, 'scroll', onScroll);
       };
       // Until the layer has the trigger, these listeners record the
@@ -415,7 +420,7 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
         el.removeEventListener('focusout', onFocusOut);
         stopScrollWatch?.();
         if (armFrame != null) {
-          view?.cancelAnimationFrame(armFrame);
+          view?.cancelAnimationFrame?.(armFrame);
         }
         releaseMouseMoves?.();
       };
