@@ -64,6 +64,12 @@
   dismissal carries the panel down at the finger's speed with the scrim fading alongside. The palette now calls
   `onOpenChange(false)` once the panel has left, not at the release. Without the native view (the platform layer turned
   off) both keep their drawn swipe unchanged. No app change is needed.
+- **An open `ContextMenu` on a `ChatMessageList` row follows its row when the list scrolls.** The drawn menu measured
+  its area once, when it opened, so a scroll with the menu open (a mouse wheel, a focus scroll) moved the message away
+  and left the menu where it was, over other messages. The list now tells anchored surfaces on its rows when a scroll
+  has come to rest, and the menu measures its area again and moves with it, below it, or above it where there is no
+  room below (a menu opened at a touch point moves by what the area moved). A popover or a dropdown menu anchored in a
+  row follows the same way. No app change is needed.
 - **Android: closing a key-opened `ContextMenu` gives the focus straight back to its control, so a chat thread stays
   where it was.** When the menu's focused row left the window (Escape, Back, Tab or a pick closing the menu, or a
   drilled-in level going up), Android first gave the keyboard focus to the window's first focusable view, and only
