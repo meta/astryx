@@ -16,7 +16,8 @@
  *   its options grow. A list taller than the room above the keyboard shrinks
  *   to that room, also when a grown option flips it above its field on a
  *   phone on its side, and it stays inside both gutters when the keyboard
- *   goes down or the viewport is short.
+ *   goes down or the viewport is short. With the keyboard up and the page
+ *   panned, the list starts in the visible room, at open and after a pan.
  * @position Chromium contract for the Selector overlay beside the keyboard
  */
 
@@ -52,8 +53,9 @@ const LIMIT = VIEWPORT.height - COVER - LAYER_KEYBOARD_CLEARANCE_PX;
 
 /**
  * Replaces `window.visualViewport` before the page loads with one the test
- * drives: `__keyboard(cover)` shrinks it from the bottom and fires one
- * `resize`, as Mobile Safari does.
+ * drives: `__keyboard(cover, offsetTop)` shrinks it from the bottom, pans it
+ * `offsetTop` px down the page when given, and fires one `resize`, as Mobile
+ * Safari does.
  */
 async function installKeyboard(page: Page) {
   await page.addInitScript(() => {
@@ -71,21 +73,27 @@ async function installKeyboard(page: Page) {
       configurable: true,
       get: () => viewport,
     });
-    (window as unknown as {__keyboard: (cover: number) => void}).__keyboard =
-      cover => {
-        viewport.height = window.innerHeight - cover;
-        viewport.dispatchEvent(new Event('resize'));
-      };
+    (
+      window as unknown as {
+        __keyboard: (cover: number, offsetTop?: number) => void;
+      }
+    ).__keyboard = (cover, offsetTop = viewport.offsetTop) => {
+      viewport.offsetTop = offsetTop;
+      viewport.height = window.innerHeight - cover;
+      viewport.dispatchEvent(new Event('resize'));
+    };
   });
 }
 
-const raiseKeyboard = async (page: Page, cover = COVER) =>
+const raiseKeyboard = async (page: Page, cover = COVER, offsetTop?: number) =>
   page.evaluate(
-    value =>
-      (window as unknown as {__keyboard: (cover: number) => void}).__keyboard(
-        value,
-      ),
-    cover,
+    ({cover: nextCover, offsetTop: nextOffsetTop}) =>
+      (
+        window as unknown as {
+          __keyboard: (cover: number, offsetTop?: number) => void;
+        }
+      ).__keyboard(nextCover, nextOffsetTop),
+    {cover, offsetTop},
   );
 
 /**
@@ -590,4 +598,51 @@ test('a flipped list taller than a short viewport stays inside both gutters with
     expect(facts.bottom, detail).toBeLessThanOrEqual(short.height - 15.5);
     expect(facts.scrolls, detail).toBe(true);
   }).toPass({timeout: 3_000});
+});
+
+// A phone on its side with the keyboard up and the page panned: the visible
+// room starts `PANNED_TOP` px down the layout viewport.
+const PANNED = {width: 863, height: 304};
+const PANNED_COVER = 196;
+const PANNED_TOP = 101.7;
+
+async function openPannedStory(page: Page) {
+  await installKeyboard(page);
+  await page.setViewportSize(PANNED);
+  await page.goto(
+    `${storybook.origin}/iframe.html?id=core-selector--overlay-beside-keyboard&viewMode=story`,
+    {waitUntil: 'load'},
+  );
+  const trigger = page.getByRole('combobox').first();
+  await expect(trigger).toBeVisible();
+  return trigger;
+}
+
+async function expectTopInPannedRoom(page: Page) {
+  await expect(async () => {
+    const box = await page.getByRole('listbox').boundingBox();
+    const detail = JSON.stringify({box, visibleTop: PANNED_TOP});
+    expect(box?.y ?? -1, detail).toBeGreaterThanOrEqual(PANNED_TOP - 0.5);
+    expect(box?.height ?? 0, detail).toBeGreaterThan(0);
+  }).toPass({timeout: 3_000});
+}
+
+test('a list opened in a panned page starts in the visible room', async ({
+  page,
+}) => {
+  const trigger = await openPannedStory(page);
+  await raiseKeyboard(page, PANNED_COVER, PANNED_TOP);
+  await trigger.click();
+  await expectTopInPannedRoom(page);
+});
+
+test('an open list moves into the visible room when the page pans', async ({
+  page,
+}) => {
+  const trigger = await openPannedStory(page);
+  await raiseKeyboard(page, PANNED_COVER);
+  await trigger.click();
+  await expect(page.getByRole('listbox')).toBeVisible();
+  await raiseKeyboard(page, PANNED_COVER, PANNED_TOP);
+  await expectTopInPannedRoom(page);
 });

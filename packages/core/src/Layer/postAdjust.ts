@@ -46,6 +46,7 @@ export interface LayerPostAdjustment extends LayerPostAdjust {
 
 const ALIGN_OFFSET_PROPERTY = '--_layer-align-offset';
 const ALIGN_SIZE_PROPERTY = '--_layer-align-size';
+const ALIGN_VISIBLE_TOP_PROPERTY = '--_layer-align-visible-top';
 
 /**
  * The post-adjusted block placement: the distance's point on the anchor's
@@ -57,7 +58,7 @@ const ALIGN_SIZE_PROPERTY = '--_layer-align-size';
 const POST_ADJUST_PLACEMENT: ReadonlyArray<readonly [string, string]> = [
   [
     'inset-block-start',
-    `clamp(${layerViewportInset.gutterBlock}, calc(anchor(center) - var(${ALIGN_OFFSET_PROPERTY})), calc(100% - var(${ALIGN_SIZE_PROPERTY}) - max(${layerViewportInset.gutterBlock}, var(--_layer-keyboard-inset-block-end, 0px))))`,
+    `clamp(calc(var(${ALIGN_VISIBLE_TOP_PROPERTY}, 0px) + ${layerViewportInset.gutterBlock}), calc(anchor(center) - var(${ALIGN_OFFSET_PROPERTY})), calc(100% - var(${ALIGN_SIZE_PROPERTY}) - max(${layerViewportInset.gutterBlock}, var(--_layer-keyboard-inset-block-end, 0px) - var(${ALIGN_VISIBLE_TOP_PROPERTY}, 0px))))`,
   ],
   ['inset-block-end', 'auto'],
   ['margin-block-start', '0px'],
@@ -68,6 +69,7 @@ const POST_ADJUST_PLACEMENT: ReadonlyArray<readonly [string, string]> = [
 /** Removes the distance, the size and the placement, so the layer places itself. */
 function clearPostAdjust(layer: HTMLElement): void {
   layer.style.removeProperty(ALIGN_OFFSET_PROPERTY);
+  layer.style.removeProperty(ALIGN_VISIBLE_TOP_PROPERTY);
   layer.style.removeProperty(ALIGN_SIZE_PROPERTY);
   for (const [property] of POST_ADJUST_PLACEMENT) {
     layer.style.removeProperty(property);
@@ -75,6 +77,19 @@ function clearPostAdjust(layer: HTMLElement): void {
 }
 
 /** An element's top from its layout offsets, so no transform changes it. */
+/**
+ * Writes how far a page pan has moved the visual viewport down the layout
+ * viewport. With a software keyboard up, the visible room starts there, and
+ * the keyboard's inset counts from the layout viewport's end. A pinch-zoomed
+ * page writes 0, as the keyboard inset does.
+ */
+function writeVisibleTop(layer: HTMLElement): void {
+  const viewport = layer.ownerDocument.defaultView?.visualViewport;
+  const top =
+    viewport != null && (viewport.scale ?? 1) === 1 ? viewport.offsetTop : 0;
+  layer.style.setProperty(ALIGN_VISIBLE_TOP_PROPERTY, `${top}px`);
+}
+
 function layoutTop(element: HTMLElement): number {
   let top = 0;
   for (
@@ -155,6 +170,7 @@ export function postAdjustLayer(
     }
     layer.style.setProperty(ALIGN_OFFSET_PROPERTY, `${distance}px`);
     layer.style.setProperty(ALIGN_SIZE_PROPERTY, `${layerBlockSize}px`);
+    writeVisibleTop(layer);
     for (const [property, value] of POST_ADJUST_PLACEMENT) {
       layer.style.setProperty(property, value);
     }
@@ -183,10 +199,22 @@ export function postAdjustLayer(
             lastBlockSize = write(layer, latest);
           }
         });
+        viewport?.addEventListener('scroll', followPan);
+        viewport?.addEventListener('resize', followPan);
       });
+      // A pan while the layer is open moves the visible room; the clamp
+      // follows it with no new read of the boxes.
+      const viewport = layer.ownerDocument.defaultView?.visualViewport;
+      const followPan = () => {
+        if (layer.style.getPropertyValue(ALIGN_OFFSET_PROPERTY) !== '') {
+          writeVisibleTop(layer);
+        }
+      };
       return () => {
         isStarted = false;
         stopResize?.();
+        viewport?.removeEventListener('scroll', followPan);
+        viewport?.removeEventListener('resize', followPan);
         clearPostAdjust(layer);
       };
     },
