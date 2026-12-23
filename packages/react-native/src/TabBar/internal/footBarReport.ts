@@ -12,3 +12,12 @@ import {createContext} from 'react';
 export const FootBarReportContext = createContext<
   ((height: number | null) => void) | null
 >(null);
+
+/**
+ * Where that bar reports whether hide-on-scroll has slid it wholly away (Android's drawn bar). The height report keeps
+ * the bar's full height, so the screens' insets do not jump while it slides. The drawn tabs view passes this report to
+ * the screens as the bar's height on screen. `useTabBarHeight()` follows it. `false` when the bar leaves.
+ */
+export const FootBarAwayContext = createContext<
+  ((isAway: boolean) => void) | null
+>(null);

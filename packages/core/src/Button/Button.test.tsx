@@ -415,6 +415,18 @@ describe('Button', () => {
     expect(button).toHaveAttribute('data-size', 'sm');
   });
 
+  it('reflects a caller aria-pressed on the theme target as data-is-pressed', () => {
+    const {rerender} = render(<Button label="Bold" aria-pressed />);
+    const button = screen.getByRole('button', {name: 'Bold'});
+    expect(button).toHaveAttribute('data-is-pressed', 'true');
+    rerender(<Button label="Bold" aria-pressed={false} />);
+    expect(button).toHaveAttribute('data-is-pressed', 'false');
+    rerender(<Button label="Bold" aria-pressed="mixed" />);
+    expect(button).toHaveAttribute('data-is-pressed', 'mixed');
+    rerender(<Button label="Bold" />);
+    expect(button).not.toHaveAttribute('data-is-pressed');
+  });
+
   it('applies string width as-is', () => {
     render(<Button label="Sign in" width="100%" />);
     const button = screen.getByRole('button');

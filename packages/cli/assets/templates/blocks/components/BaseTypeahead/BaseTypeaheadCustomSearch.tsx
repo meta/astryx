@@ -66,7 +66,7 @@ export default function BaseTypeaheadCustomSearch() {
       <HStack ref={wrapperRef} gap={2} vAlign="center" xstyle={styles.field}>
         <Icon icon={SearchIcon} size="sm" color="secondary" />
         <BaseTypeahead
-          aria-label="Search frameworks"
+          label="Search frameworks"
           searchSource={source}
           value={value}
           onChange={setValue}

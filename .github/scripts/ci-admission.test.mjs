@@ -1083,35 +1083,35 @@ describe('ci admission', () => {
     return {...logs, looks, calls, lookTimes, outputs};
   }
 
-  it('holds CI to 120 concurrent jobs', async () => {
-    expect(CEILING).toBe(120);
-    expect(preloaded.count.CI_CEILING).toBe(120);
-    // Small workflows at their floor (18) and 82 live jobs: 100 other jobs.
+  it('holds CI to 140 concurrent jobs', async () => {
+    expect(CEILING).toBe(140);
+    expect(preloaded.count.CI_CEILING).toBe(140);
+    // Small workflows at their floor (18) and 102 live jobs: 120 other jobs.
     // A run of 20 fits exactly at the ceiling.
     const fits = await admit({
-      active: [admittedRun(10, 82)],
+      active: [admittedRun(10, 102)],
       peak: 20,
       ceiling: CEILING,
     });
     expect(fits.looks).toBe(1);
-    expect(fits.info.at(-2)).toContain('about 100 other jobs + 20 <= 120');
-    // One more job leaves no room: 101 + 20 = 121 waits.
+    expect(fits.info.at(-2)).toContain('about 120 other jobs + 20 <= 140');
+    // One more job leaves no room: 121 + 20 = 141 waits.
     const over = await admit({
-      active: [admittedRun(10, 83)],
+      active: [admittedRun(10, 103)],
       peak: 20,
       ceiling: CEILING,
       maxWait: 12,
       maxLooks: 2,
     });
     expect(over.looks).toBeGreaterThan(1);
-    expect(over.info).toContain('Waiting for room: about 101 other jobs + 20.');
+    expect(over.info).toContain('Waiting for room: about 121 other jobs + 20.');
   });
 
   it('agrees with a capacity tool on a full queue: the same count, and no room for either', async () => {
-    // Six pull-request runs at 15 live jobs, one waiting, and small
-    // workflows: 90 + 1 + 18 = 109 other jobs, no room for a run of 16 under
+    // Eight pull-request runs at 15 live jobs, one waiting, and small
+    // workflows: 120 + 1 + 18 = 139 other jobs, no room for a run of 16 under
     // the shipped ceiling, which both readings use.
-    const active = [...prs(6, 15), waitingRun(40), ...slims(3)];
+    const active = [...prs(8, 15), waitingRun(40), ...slims(3)];
     // The tool's reading: the shared count as a command, through a stub `gh`
     // that answers from the same runs.
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ci-agree-'));

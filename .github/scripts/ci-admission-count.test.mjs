@@ -172,10 +172,10 @@ describe('the count command', () => {
       }).stdout,
     );
     expect(core.peak).toBe(pullRequestPeak(workflow, ['CLA Signed'], 8));
-    // Reservations that fill CI leave no room: 20 + 18 + 90 is over the
+    // Reservations that fill CI leave no room: 20 + 18 + 110 is over the
     // ceiling before the peak.
     const full = JSON.parse(
-      run(['--repo', 'o/r', '--pr', '7', '--reserved', '90']).stdout,
+      run(['--repo', 'o/r', '--pr', '7', '--reserved', '110']).stdout,
     );
     expect(full.fits).toBe(false);
     // `--peak` sets the peak instead of the pull request's labels.

@@ -6,7 +6,8 @@
  * @output The `inject` that vitest.config.ts names as the plugin's
  *   `runtimeInjection`: StyleX's own, plus every rule StyleX's dev runtime
  *   drops because it keys the rule by an at-rule's prelude alone, inserted
- *   into a sheet of its own
+ *   into a sheet of its own; and every jsdom sheet gets its rules without
+ *   StyleX's `:not(#\#)` specificity padding
  * @position Test setup only; production CSS comes from the build
  *   (`processStylexRules`), which keeps every rule
  *
@@ -33,6 +34,33 @@ import inject from '@stylexjs/stylex/lib/stylex-inject';
 import {GROUP_LAST_MEMBER} from './jsdomRefusedRules';
 
 type InjectArgs = Parameters<typeof inject>[0];
+
+// StyleX's runtime pads a rule's selector with `:not(#\#)` for each priority
+// level, so that in a browser a later level wins by specificity. jsdom's
+// cascade ignores specificity (rules apply in sheet order; see
+// `getCascadedPropertyValue` in jsdom's style-rules.js), so in jsdom the
+// padding changes no computed style, only matching cost: every
+// getComputedStyle, which each role-and-name query calls, matches it against
+// every element. The padding is dropped before a rule reaches a jsdom sheet.
+// It still decides which rule an element with the id `#` matches; no test
+// renders one.
+const PADDING = ':not(#\\#)';
+const UNPADDED = Symbol.for('astryx.stylexUnpaddedInsertRule');
+if (typeof CSSStyleSheet !== 'undefined') {
+  const proto = CSSStyleSheet.prototype as CSSStyleSheet &
+    Record<symbol, boolean | undefined>;
+  if (proto[UNPADDED] !== true) {
+    const insertRule = proto.insertRule;
+    proto.insertRule = function (rule: string, index?: number): number {
+      return insertRule.call(
+        this,
+        rule.includes(PADDING) ? rule.replaceAll(PADDING, '') : rule,
+        index,
+      );
+    };
+    proto[UNPADDED] = true;
+  }
+}
 
 // StyleX 0.19.2's `getSeenRuleKey`, as written in `lib/es/inject.mjs`.
 const SELECTOR = /\s*([,])\s*/g;

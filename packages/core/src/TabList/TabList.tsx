@@ -58,6 +58,7 @@ import {Icon} from '../Icon';
 import {EDGE_COMP_ATTR} from '../Layout/edgeCompensation.stylex';
 import {tabListEdge} from '../Layout/edgeCompensation.internal.stylex';
 import {themeProps} from '../utils/themeProps';
+import {observeMutations} from '../utils/sharedMutationObserver';
 import {observeResizeAfterLayout} from '../utils/sharedResizeObserver';
 import {createDevWarnings} from '../utils/devWarning';
 import {focusOutlineProps} from '../utils/focusOutline.stylex';
@@ -666,9 +667,6 @@ export function TabList({
     [onBlurProp, onHintBlur],
   );
 
-  // `role="tablist"` owns only tabs, so anything else in the strip is invalid
-  // markup. Dev-only, and only under the asserted role — nothing else in the
-  // component reads the rendered DOM.
   const [warn] = useState(createDevWarnings);
   // The both-props conflict depends only on props, so it is checked during
   // render. A production build drops the check.
@@ -684,25 +682,40 @@ export function TabList({
       'edge',
     );
   }
-  useEffect(() => {
-    const strip = stripRef.current;
-    if (process.env.NODE_ENV === 'production' || !isTabList || !strip) {
-      return;
-    }
-    const stranger = Array.from(strip.children).find(
-      child => child.getAttribute('role') !== 'tab',
-    );
-    if (stranger) {
-      warn(
-        'TabList',
-        `role="tablist" owns only tabs, but the strip contains a <${stranger.tagName.toLowerCase()}> that is not one. ` +
-          'Render menus and other controls outside the strip, or drop the role for the navigation pattern.',
-        'content',
+  // `role="tablist"` owns only tabs, so anything else in the strip is invalid
+  // markup. A child can change the strip without a TabList render.
+  const checkStripHoldsOnlyTabs = useCallback(
+    (strip: HTMLDivElement | null) => {
+      if (
+        process.env.NODE_ENV === 'production' ||
+        !isTabList ||
+        strip == null
+      ) {
+        return undefined;
+      }
+      const check = () => {
+        const stranger = Array.from(strip.children).find(
+          child => child.getAttribute('role') !== 'tab',
+        );
+        if (stranger) {
+          warn(
+            'TabList',
+            `role="tablist" owns only tabs, but the strip contains a <${stranger.tagName.toLowerCase()}> that is not one. ` +
+              'Render menus and other controls outside the strip, or drop the role for the navigation pattern.',
+            'content',
+          );
+        }
+      };
+      check();
+      return observeMutations(
+        strip,
+        {childList: true, subtree: true, attributeFilter: ['role']},
+        check,
       );
-    }
-    // No dependency list: the check is on rendered DOM, which can change
-    // without any prop this component could watch.
-  });
+    },
+    [isTabList, warn],
+  );
+  const stripRefs = useMergedRefs(attachStrip, checkStripHoldsOnlyTabs);
 
   const fadeStyle = !hasScroll
     ? null
@@ -747,7 +760,7 @@ export function TabList({
           style,
         )}>
         <div
-          ref={attachStrip}
+          ref={stripRefs}
           role={isTabList ? 'tablist' : undefined}
           aria-label={isTabList ? ariaLabel : undefined}
           // The name belongs to whichever element carries the widget role.
