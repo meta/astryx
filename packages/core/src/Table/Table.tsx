@@ -345,7 +345,6 @@ const stickyHeaderStyles = stylex.create({
     top: 0,
     zIndex: 2,
     backgroundColor: `var(--table-sticky-background, ${colorVars['--color-background-card']})`,
-    backgroundClip: 'padding-box',
     boxShadow: `inset 0 calc(-1 * ${borderVars['--border-width']}) 0 ${colorVars['--color-border']}`,
     // The shadow is the divider: the collapsed border keeps its width, so
     // the layout does not move, and a pinned cell draws no second one.
