@@ -188,11 +188,12 @@ describe('DateRangeInput', () => {
           ring: {
             borderColor: {
               default: colorVars['--color-border-control'],
-              ':focus-within': colorVars['--color-accent'],
+              ':not([data-astryx-pointer-focus]):focus-within':
+                colorVars['--color-accent'],
             },
             boxShadow: {
               default: 'none',
-              ':focus-within': `inset 0px 0px 0px 2px ${colorVars['--color-accent-muted']}`,
+              ':not([data-astryx-pointer-focus]):focus-within': `inset 0px 0px 0px 2px ${colorVars['--color-accent-muted']}`,
             },
           },
         }).ring,

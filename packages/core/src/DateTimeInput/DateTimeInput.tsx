@@ -38,7 +38,10 @@ import {
   fieldBoxProps,
   fieldEditorProps,
 } from '../privateAttributes/focusOwner.stylex';
-import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
+import {
+  inputDisabledFocusStyles,
+  inputDisabledPointerFocusProps,
+} from '../Field/inputDisabledFocus';
 import {useEntryErrorBehavior} from '../Field/useEntryErrorBehavior';
 import type {EntryErrorBehavior} from '../FormLayout/FormLayoutContext';
 import {
@@ -1789,6 +1792,7 @@ function PointerDateTimeField({
         )}>
         {/* Date input */}
         <div
+          {...inputDisabledPointerFocusProps}
           {...fieldBoxProps}
           {...fieldFrameProps}
           ref={usesNativePicker ? undefined : popover.triggerRef}
@@ -1951,6 +1955,7 @@ function PointerDateTimeField({
 
         {/* Time input */}
         <div
+          {...inputDisabledPointerFocusProps}
           {...fieldBoxProps}
           {...fieldFrameProps}
           ref={timeContainerRef}

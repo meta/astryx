@@ -75,7 +75,10 @@ import {
   type FieldInputBaseProps,
   useFieldInputStyling,
 } from '../Field/fieldParts';
-import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
+import {
+  inputDisabledFocusStyles,
+  inputDisabledPointerFocusProps,
+} from '../Field/inputDisabledFocus';
 import type {SizeValue} from '../utils/types';
 import type {SearchableItem, SearchSource} from './types';
 import {themeProps} from '../utils/themeProps';
@@ -734,6 +737,7 @@ export function Typeahead<T extends SearchableItem>({
   const typeaheadContent = (
     <>
       <div
+        {...inputDisabledPointerFocusProps}
         {...fieldBoxProps}
         {...fieldFrameProps}
         ref={useMergedRefs(wrapperRef, disabledMessageTooltip.ref)}

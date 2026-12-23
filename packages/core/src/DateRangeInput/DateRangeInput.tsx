@@ -33,7 +33,10 @@ import {
   fieldBoxProps,
   fieldEditorProps,
 } from '../privateAttributes/focusOwner.stylex';
-import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
+import {
+  inputDisabledFocusStyles,
+  inputDisabledPointerFocusProps,
+} from '../Field/inputDisabledFocus';
 import {
   isExistingISODate,
   plainDateFromISO,
@@ -884,6 +887,7 @@ export function DateRangeInput({
       labelTooltip={labelTooltip}
       width={width}>
       <div
+        {...inputDisabledPointerFocusProps}
         {...fieldBoxProps}
         {...fieldFrameProps}
         ref={el => {

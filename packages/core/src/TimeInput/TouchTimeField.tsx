@@ -32,7 +32,10 @@ import {
   fieldBoxProps,
   fieldEditorProps,
 } from '../privateAttributes/focusOwner.stylex';
-import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
+import {
+  inputDisabledFocusStyles,
+  inputDisabledPointerFocusProps,
+} from '../Field/inputDisabledFocus';
 import {BottomSheet} from '../BottomSheet';
 import {Button} from '../Button';
 import {
@@ -379,6 +382,7 @@ export function TouchTimeField({
 
   const inputWrapper = (
     <div
+      {...inputDisabledPointerFocusProps}
       {...fieldBoxProps}
       {...fieldFrameProps}
       ref={el => {
