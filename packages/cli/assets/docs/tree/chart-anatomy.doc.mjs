@@ -182,7 +182,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'Repeat each series\' **non-color cue** (see "Non-color cues" in {@link generic:chart-defaults}) in its legend item.',
+          text: 'List legend items in the series order that **Non-color cues** (see "Non-color cues" in {@link generic:chart-defaults}) sets, and match each key to its series\' color and any mark cue.',
         },
         {
           type: 'prose',
