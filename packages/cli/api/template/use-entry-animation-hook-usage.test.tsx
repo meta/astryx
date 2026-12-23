@@ -41,9 +41,11 @@ function renderExample(): void {
 }
 
 function findButton(label: string): HTMLButtonElement {
+  // A toggle button may render its label twice (one copy holds the width of
+  // the pressed weight), so match on the label it contains.
   const button = Array.from(
     container.querySelectorAll<HTMLButtonElement>('button'),
-  ).find(item => item.textContent === label);
+  ).find(item => item.textContent?.includes(label));
   if (!button) {
     throw new Error(`Expected button "${label}"`);
   }

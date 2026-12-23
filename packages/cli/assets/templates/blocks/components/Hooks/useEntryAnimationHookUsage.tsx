@@ -11,6 +11,7 @@ import {
   type EntryAnimationPreset,
 } from '@astryxdesign/core/hooks';
 import {HStack, VStack} from '@astryxdesign/core/Layout';
+import {ToggleButton, ToggleButtonGroup} from '@astryxdesign/core/ToggleButton';
 import {Heading, Text} from '@astryxdesign/core/Text';
 
 const PRESETS: EntryAnimationPreset[] = [
@@ -50,27 +51,26 @@ export default function UseEntryAnimationHookUsage() {
   const [isVisible, setIsVisible] = useState(false);
 
   return (
-    <Card width={380} padding={4}>
+    <Card width={380} maxWidth="100%" padding={4}>
       <VStack gap={3}>
         <Heading level={3}>Mount-only entry animation</Heading>
         <Text type="body" color="secondary">
           Dynamically mounted notices animate using the selected preset.
         </Text>
 
-        <HStack gap={2}>
+        <ToggleButtonGroup
+          label="Animation preset"
+          value={preset}
+          onChange={next => {
+            if (next != null) {
+              setPreset(next as EntryAnimationPreset);
+              setIsVisible(false);
+            }
+          }}>
           {PRESETS.map(item => (
-            <Button
-              key={item}
-              label={item}
-              variant={preset === item ? 'primary' : 'secondary'}
-              aria-pressed={preset === item}
-              onClick={() => {
-                setPreset(item);
-                setIsVisible(false);
-              }}
-            />
+            <ToggleButton key={item} value={item} label={item} />
           ))}
-        </HStack>
+        </ToggleButtonGroup>
 
         <HStack gap={2}>
           <Button

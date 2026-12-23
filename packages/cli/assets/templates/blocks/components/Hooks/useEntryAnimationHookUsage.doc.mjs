@@ -9,6 +9,6 @@ export const doc = {
   description:
     'Lets a user pick an animation preset and toggle a dynamically mounted validation notice that spreads useEntryAnimation(preset) into stylex.props().',
   isReady: true,
-  aspectRatio: 16 / 9,
-  componentsUsed: ['Button', 'Card', 'Layout', 'Text'],
+  aspectRatio: 3 / 4,
+  componentsUsed: ['Button', 'Card', 'Layout', 'Text', 'ToggleButton'],
 };
