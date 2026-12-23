@@ -525,15 +525,14 @@ validate` and `integration check` list it as an `unknown_manifest_key` note
   file, line and component and the documented prop that has the same words
   when there is one, and counts the rest. It never fails `doctor`.
 - **INV43 — `astryx doctor` warns when the page's color scheme may not match the
-  app's colors.** When an app on Core loads `reset.css`, or the stylesheet of an installed `@astryxdesign/theme-*` package that sets the page to both modes (`spec:AST-066` FR16), `doctor` reads the app's own `.css` stylesheets and the `.css` files they import, never Astryx's
+  app's colors.** When an app on Core loads `reset.css`, or the stylesheet of an installed `@astryxdesign/theme-*` package the app depends on that sets the page to both modes (`spec:AST-066` FR16), `doctor` reads the app's own `.css` stylesheets and the `.css` files they import, never Astryx's
   or Tailwind's, and never runs the app. It warns (`page-color-scheme`) when
   those stylesheets switch colors on a dark class, or set a fixed light
   background or color token with no `prefers-color-scheme: dark` rule or
   `light-dark()` value, and nothing sets the page's scheme: a root
   `color-scheme` of `light` or `dark`, `<html data-theme>`, next-themes, or a
   Core `Theme` with such a mode that is outermost in its file
-  ([`component:Theme`](../specs/components/theme/Theme.spec.md) FR2, FR4). It
-  does not check a theme the app builds itself or links from a CDN. The
+  ([`component:Theme`](../specs/components/theme/Theme.spec.md) FR2, FR4). It does not check a theme the app builds itself, and it counts a page link to a theme only when the link's address contains `<package>/theme.css`. The
   check is a heuristic: it can miss setups it does not read and misjudge unusual
   ones, and `api/doctor/doctor.test.mjs` pins the cases it decides.
 - **INV12 — Human chatter never touches stdout in JSON mode.** `humanLog` and
