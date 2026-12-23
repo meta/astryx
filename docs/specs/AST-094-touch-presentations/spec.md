@@ -46,6 +46,7 @@ verified_by:
     "packages/core/src/gestures/pageHold.ts",
     "packages/core/src/gestures/touchAction.ts",
     "packages/core/src/gestures/touchActionRule.ts",
+    "packages/core/src/gestures/touchHold.ts",
     "packages/core/src/gestures/types.ts",
     "packages/core/src/gestures/useGestureRecognizer.ts",
     "packages/core/src/gestures/usePressTracker.ts",
@@ -620,7 +621,7 @@ a measured, sourced difference exists.
   commit the native pan (DEC-29). A toast's swipe MAY cancel its
   touch's moves from a first move toward its dismiss edge (`component:Toast`
   FR4). It holds that touch with the gestures module's one-way touch hold,
-  which reads the first move as a one-way pan does and ends the hold when the
+  `holdOneWayTouch`, which reads the first move as a one-way pan does and ends the hold when the
   browser takes the touch, judged as the gesture host judges it (FR20).
   A recognizer that is cancelled while its touch is moving, other than by the
   browser taking that touch (FR20), such as a long press dragged past its
@@ -633,7 +634,7 @@ a measured, sourced difference exists.
   travel, before the browser commits to the scroll; a screen-edge pan on an
   element within its band, which leaves the browser no horizontal scroll,
   decides within 15 px, and one on a wider element within 10 px (FR18). Only an element with a
-  recognizer that must claim mid-gesture registers that blocking listener; an
+  recognizer that must claim mid-gesture, or a toast card's one-way touch hold, registers that blocking listener; an
   element whose recognizers decide only at the lift keeps its `touchmove`
   listener passive, and its `touchend` listener stays cancelable so the
   gesture can cancel the click (FR21). While an element that holds, or sits inside, an element with a recognizer that claims moving touches moves on the compositor (iOS WebKit), the document MAY carry a non-passive `touchmove` listener; it cancels only the moves of a touch a recognizer owns under this rule and comes off when the motion ends. While it is on, a native scroll that starts anywhere on the page waits for a free main thread. Known limit: a native scroll that starts on an element with a

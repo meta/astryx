@@ -2788,7 +2788,7 @@ describe('Toast swipe dismissal', () => {
     expect(onHide).toHaveBeenCalledWith('manual');
   });
 
-  it("ends the swipe when the gesture host leaves the touch to the page, in Chromium's pointer-before-touch order", () => {
+  it("ends the swipe when the touch hold leaves the touch to the page, in Chromium's pointer-before-touch order", () => {
     const restorePointer = onTouchScreen();
     onTestFinished(restorePointer);
     const {visualToast, onHide} = renderSwipeToast();
@@ -3056,7 +3056,7 @@ describe('Toast swipe dismissal', () => {
           .map(([type, listener]) => [type, listener]);
       const added = touchListeners(addListener);
       const removed = touchListeners(removeListener);
-      // The gesture host's own listener shows that the spies see the card.
+      // The touch hold's own listener shows that the spies see the card.
       expect(added.length).toBeGreaterThan(0);
       expect(removed).toHaveLength(added.length);
       expect(removed).toEqual(expect.arrayContaining(added));

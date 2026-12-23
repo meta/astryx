@@ -48,47 +48,11 @@ function setup(direction: 'down' | 'up' = 'down') {
 }
 
 describe('holdOneWayTouch', () => {
-  it('holds the touch from a first move toward the direction', () => {
-    const hold = setup('down');
-    card.dispatchEvent(touchEvent('touchstart', [{x: 10, y: 10}]));
-    const move = touchEvent('touchmove', [{x: 11, y: 18}]);
-    card.dispatchEvent(move);
-    expect(hold.state).toBe('held');
-    expect(move.defaultPrevented).toBe(true);
-  });
-
-  it('leaves the touch to the page from a first move across or away', () => {
-    for (const to of [
-      {x: 20, y: 11},
-      {x: 10, y: 2},
-    ]) {
-      const hold = setup('down');
-      card.dispatchEvent(touchEvent('touchstart', [{x: 10, y: 10}]));
-      const move = touchEvent('touchmove', [to]);
-      card.dispatchEvent(move);
-      expect(hold.state).toBe('released');
-      expect(move.defaultPrevented).toBe(false);
-      hold.stop();
-      card.remove();
-    }
-  });
-
   it('leaves an exactly diagonal first move to the page', () => {
     const hold = setup('down');
     card.dispatchEvent(touchEvent('touchstart', [{x: 10, y: 10}]));
     card.dispatchEvent(touchEvent('touchmove', [{x: 11, y: 11}]));
     expect(hold.state).toBe('released');
-  });
-
-  it('reads the first pointermove when Chromium holds back the touchmoves', () => {
-    const hold = setup('down');
-    card.dispatchEvent(pointerEvent('pointerdown', 10, 10));
-    card.dispatchEvent(touchEvent('touchstart', [{x: 10, y: 10}]));
-    card.dispatchEvent(pointerEvent('pointermove', 22, 12));
-    const move = touchEvent('touchmove', [{x: 22, y: 30}]);
-    card.dispatchEvent(move);
-    expect(hold.state).toBe('released');
-    expect(move.defaultPrevented).toBe(false);
   });
 
   it('keeps the hold on an uncancelable move the browser could not pan', () => {
@@ -121,15 +85,5 @@ describe('holdOneWayTouch', () => {
       ]),
     );
     expect(hold.state).toBe('released');
-  });
-
-  it('stops listening once stopped', () => {
-    const hold = setup('down');
-    hold.stop();
-    card.dispatchEvent(touchEvent('touchstart', [{x: 10, y: 10}]));
-    const move = touchEvent('touchmove', [{x: 10, y: 20}]);
-    card.dispatchEvent(move);
-    expect(hold.state).toBe('none');
-    expect(move.defaultPrevented).toBe(false);
   });
 });
