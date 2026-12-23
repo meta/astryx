@@ -322,7 +322,7 @@ test('a mouse gets the same motion: a removal glides the rows after it (every po
   });
 });
 
-test('under Reduce Motion: a finger cross-fades with no travel, a mouse changes at once', async ({
+test('under Reduce Motion: a finger and a mouse cross-fade with no travel', async ({
   page,
   browser,
 }) => {
@@ -354,14 +354,33 @@ test('under Reduce Motion: a finger cross-fades with no travel, a mouse changes 
     await mouse.emulateMedia({reducedMotion: 'reduce'});
     await open(mouse);
     await expect(row(mouse, 'Sent')).toBeVisible();
+    const madeByMouse = await recordMadeAnimations(mouse);
     await press(mouse, 'Remove the second row');
     await expect(row(mouse, 'Sent')).toHaveCount(0);
     await expect(leaving(mouse)).toHaveCount(0);
+    // The same fade as the finger's: at least one opacity animation, and
+    // none that travels.
+    const mouseAnimations = await madeByMouse();
+    const mouseSummary = JSON.stringify(mouseAnimations);
+    expect(
+      mouseAnimations.some(frames =>
+        frames.some(frame => frame.opacity != null),
+      ),
+      mouseSummary,
+    ).toBe(true);
+    expect(
+      mouseAnimations.every(frames =>
+        frames.every(
+          frame => frame.translate == null && frame.clipPath == null,
+        ),
+      ),
+      mouseSummary,
+    ).toBe(true);
     expect(await mouse.evaluate(() => document.getAnimations().length)).toBe(0);
   });
 });
 
-test('under Reduce Motion, an inserted row fades in where it lands under a finger, and lands at once with a mouse', async ({
+test('under Reduce Motion, an inserted row fades in where it lands, under a finger and with a mouse', async ({
   page,
   browser,
 }) => {
@@ -398,7 +417,28 @@ test('under Reduce Motion, an inserted row fades in where it lands under a finge
     await open(mouse);
     await press(mouse, 'Insert a row second');
     await expect(row(mouse, 'Folder 1')).toBeVisible();
-    expect(await mouse.evaluate(() => document.getAnimations().length)).toBe(0);
+    // The same fade, opacity only, with no travel.
+    const animated = await mouse.evaluate(() =>
+      document
+        .getAnimations()
+        .flatMap(animation =>
+          (animation.effect as KeyframeEffect)
+            .getKeyframes()
+            .flatMap(frame => Object.keys(frame)),
+        )
+        .filter(
+          key =>
+            !['offset', 'computedOffset', 'easing', 'composite'].includes(key),
+        ),
+    );
+    expect(animated, String(animated)).toContain('opacity');
+    expect(
+      animated.every(key => key === 'opacity'),
+      String(animated),
+    ).toBe(true);
+    await expect
+      .poll(async () => mouse.evaluate(() => document.getAnimations().length))
+      .toBe(0);
   });
 });
 

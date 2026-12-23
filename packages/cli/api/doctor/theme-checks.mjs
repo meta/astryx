@@ -221,7 +221,7 @@ function editorCopyRebuild(projectDir, run, source, slug) {
   return `Make sure ${working} declares export const colorModes = ${modes}, then run ${rebuild}`;
 }
 
-/** @param {unknown} value @param {(node: any) => void} visit */
+/** @param {unknown} value @param {(node: any) => boolean | void} visit */
 function walkAst(value, visit) {
   if (value == null || typeof value !== 'object') return;
   if (Array.isArray(value)) {
@@ -229,7 +229,7 @@ function walkAst(value, visit) {
     return;
   }
   const node = /** @type {Record<string, unknown>} */ (value);
-  if (typeof node.type === 'string') visit(node);
+  if (typeof node.type === 'string' && visit(node) === false) return;
   for (const [key, child] of Object.entries(node)) {
     if (['loc', 'start', 'end', 'extra'].includes(key)) continue;
     walkAst(child, visit);
@@ -597,6 +597,8 @@ function namedThemeFonts(files) {
       walkAst(parseModule(source), node => {
         if (node.type !== 'ObjectProperty' && node.type !== 'Property') return;
         const key = node.key?.name ?? node.key?.value;
+        // __localTokenOwners maps local token names to owner theme names, not font stacks.
+        if (key === '__localTokenOwners') return false;
         const value = node.value?.value;
         if (typeof key !== 'string' || typeof value !== 'string') return;
         /** @type {string[]} */
@@ -1485,6 +1487,10 @@ export async function checkAppThemes(cwd) {
         resolvedTheme = resolveDoctorThemeImports(theme, {
           cwd: state.projectDir,
           ownerThemeCount: ownerCounts.get(owner) ?? 1,
+          sharedSlug: available.some(
+            candidate =>
+              candidate.slug === slug && themeRecordOwner(candidate) !== owner,
+          ),
         });
       } catch (error) {
         resolutionProblems.push({

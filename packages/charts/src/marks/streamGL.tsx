@@ -32,6 +32,7 @@ import {
   createProgram,
   registerContextLossHandlers,
   loseContext,
+  glStaticColor,
 } from '../webgl';
 
 export interface StreamGLHandle {
@@ -387,6 +388,7 @@ export function streamGL(options: StreamGLOptions): SeriesDef {
     type: 'streamGL',
     key: 'stream',
     dataKeys: [],
+    color: glStaticColor(color),
     layout: {},
 
     // Streaming data is pushed, not in the static dataset
