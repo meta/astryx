@@ -569,10 +569,7 @@ export const docs = {
           headers: ['Default', 'Scatter chart'],
           rows: [
             ['Orientation', 'Two measures, one on each axis'],
-            [
-              'Dots and value labels',
-              'The points are the marks. Value labels off, as for bars',
-            ],
+            ['Dots and value labels', 'The points are the marks'],
             [
               'Legend',
               'None for one series, unless color shows a measure: then a color-scale key. Bottom start for several',
