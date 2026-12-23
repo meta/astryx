@@ -23,7 +23,11 @@ import {
   type Locator,
   type Page,
 } from '@astryxdesign/a11y-spec/playwright';
-import {checkAxe, type CheckAxeOptions} from '@astryxdesign/a11y-spec/axe';
+import {
+  checkAxe,
+  type CheckAxeOptions,
+  waitForSettledPage,
+} from '@astryxdesign/a11y-spec/axe';
 import {holdMotionStill} from '@astryxdesign/a11y-spec/chromium';
 import {
   DEFAULT_STORYBOOK_DIR,
@@ -753,6 +757,8 @@ for (const mode of ['light', 'dark'] as const) {
         const trigger = page.locator(TARGET);
         const ring = await checkFocusRing(page, check, trigger, 'trigger');
         await settle(page);
+        // The trigger's tooltip opens on this focus; its code may still load.
+        await waitForSettledPage(page, {open: '[role="tooltip"]'});
         const tooltip = await page.evaluate(() => {
           // The rail's items have tooltips too; take the visible heading one.
           const tip = [...document.querySelectorAll('[role="tooltip"]')].find(

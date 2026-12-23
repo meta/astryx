@@ -17,7 +17,11 @@ import {execFileSync} from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import {expect, test, type Page} from '@astryxdesign/a11y-spec/playwright';
-import {checkAxe, type CheckAxeOptions} from '@astryxdesign/a11y-spec/axe';
+import {
+  checkAxe,
+  type CheckAxeOptions,
+  waitForSettledPage,
+} from '@astryxdesign/a11y-spec/axe';
 import {holdMotionStill} from '@astryxdesign/a11y-spec/chromium';
 import {
   DEFAULT_STORYBOOK_DIR,
@@ -285,6 +289,8 @@ for (const mode of ['light', 'dark'] as const) {
 
       await page.keyboard.press('Tab');
       await settle(page);
+      // The reason's tooltip opens on this focus; its code may still load.
+      await waitForSettledPage(page, {open: '[role="tooltip"]'});
       const focused = await readControls(page);
       const segment = focused.controls[0].segments.find(s => s.focused);
       check(segment != null, 'Tab did not reach the disabled control');

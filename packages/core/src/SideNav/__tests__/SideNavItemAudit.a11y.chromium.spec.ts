@@ -22,7 +22,7 @@ import {
   type Locator,
   type Page,
 } from '@astryxdesign/a11y-spec/playwright';
-import {checkAxe} from '@astryxdesign/a11y-spec/axe';
+import {checkAxe, waitForSettledPage} from '@astryxdesign/a11y-spec/axe';
 import {holdMotionStill} from '@astryxdesign/a11y-spec/chromium';
 import {
   DEFAULT_STORYBOOK_DIR,
@@ -488,6 +488,8 @@ add('rail', async (page, check, frame, direction) => {
   check(leafState.label == null, 'the collapsed leaf shows its label text');
   checkTarget(check, leafState, 'collapsed leaf');
   checkRing(check, leafState, 'collapsed leaf');
+  // The leaf's tooltip opens on this focus; its code may still load.
+  await waitForSettledPage(page, {open: '[role="tooltip"]'});
   const leafTip = await tooltipBox(page, 'Dashboard');
   check(leafTip?.visible === true, 'no tooltip on the focused leaf');
   if (leafTip != null) {
