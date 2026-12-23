@@ -372,7 +372,7 @@ export const docs = {
               'Bar, stacked segment, heatmap step, candle',
               'Filled square',
               '8 × 8 px',
-              '2px, fixed (`--radius-data-key`)',
+              '2px, fixed. Use a literal 2px until Core provides `--radius-data-key`',
             ],
             ['Line, area', 'Short line', '10 × 3 px', 'Round ends'],
             [
