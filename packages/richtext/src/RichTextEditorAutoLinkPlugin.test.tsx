@@ -15,6 +15,7 @@
 import {afterAll, beforeAll, describe, expect, it, vi} from 'vitest';
 import {act, render, waitFor} from '@testing-library/react';
 import {useEffect, type ReactNode} from 'react';
+import {AutoLinkPlugin} from '@lexical/react/LexicalAutoLinkPlugin';
 import {useLexicalComposerContext} from '@lexical/react/LexicalComposerContext';
 import {$isCodeNode, type CodeNode} from '@lexical/code';
 import {
@@ -217,14 +218,16 @@ describe('RichTextEditorAutoLinkPlugin props', () => {
     ]);
   });
 
-  it('keeps a caller match with a refused target as text, without a transform loop', async () => {
+  it('keeps a match with a refused target as text under Lexical’s own AutoLinkPlugin, without a transform loop', async () => {
     const noteMatcher = createLinkMatcherWithRegExp(
       /\bnote-\d+\b/,
       note => `data:text/plain,${note}`,
     );
+    // Lexical's plugin links a refused target, so the editor's transform is
+    // what keeps it text, and it must not loop with the plugin.
     const editor = await renderEditor(
       'Start\n',
-      <RichTextEditorAutoLinkPlugin matchers={[noteMatcher, ticketMatcher]} />,
+      <AutoLinkPlugin matchers={[noteMatcher, ticketMatcher]} />,
     );
     typeAtEnd(editor, ' see note-1 and T123 today');
     expect(editor.read(() => $getRoot().getTextContent())).toContain(

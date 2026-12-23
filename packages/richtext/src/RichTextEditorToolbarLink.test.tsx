@@ -15,12 +15,14 @@
 import {beforeAll, describe, expect, it, vi} from 'vitest';
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import {useEffect, type ReactElement} from 'react';
+import {AutoLinkPlugin} from '@lexical/react/LexicalAutoLinkPlugin';
 import {useLexicalComposerContext} from '@lexical/react/LexicalComposerContext';
 import {
   $createAutoLinkNode,
   $createLinkNode,
   $isLinkNode,
   createLinkMatcherWithRegExp,
+  TOGGLE_LINK_COMMAND,
 } from '@lexical/link';
 import {
   $createParagraphNode,
@@ -38,7 +40,6 @@ import {
   type TextNode,
 } from 'lexical';
 import {RichTextEditor} from './RichTextEditor';
-import {RichTextEditorAutoLinkPlugin} from './RichTextEditorAutoLinkPlugin';
 import {
   RICHTEXT_ICON_KEYS,
   RichTextEditorToolbar,
@@ -357,14 +358,14 @@ describe('RichTextEditorToolbar link popover', () => {
     ).toHaveTextContent('the docs');
   });
 
-  it('keeps a refused auto-link as text with the auto-link plugin on, so the form offers no Remove', async () => {
+  it('keeps a refused auto-link as text when Remove runs at a caret under Lexical’s own AutoLinkPlugin', async () => {
     const noteMatcher = createLinkMatcherWithRegExp(
       /\bnote-\d+\b/,
       note => `data:text/plain,${note}`,
     );
     const editor = await renderEditor(
       <RichTextEditorToolbar />,
-      <RichTextEditorAutoLinkPlugin matchers={[noteMatcher]} />,
+      <AutoLinkPlugin matchers={[noteMatcher]} />,
     );
     act(() => editor.getRootElement()?.focus());
     await act(async () => {});
@@ -381,17 +382,19 @@ describe('RichTextEditorToolbar link popover', () => {
                 $createTextNode(' today.'),
               ),
             );
-          words.select(0, words.getTextContentSize());
+          words.select(2, 2);
         },
         {discrete: true},
       );
     });
     await act(async () => {});
-    await openFromLinkButton();
 
-    expect(
-      screen.queryByRole('button', {name: 'Remove link', ...h}),
-    ).toBeNull();
+    // What Remove does. A cleared auto-link must not turn into a live link
+    // to an empty address.
+    act(() => {
+      editor.dispatchCommand(TOGGLE_LINK_COMMAND, null);
+    });
+    await act(async () => {});
     expect(editor.getRootElement()?.querySelector('a')).toBeNull();
     expect(editor.read(() => $getRoot().getTextContent())).toBe(
       'See note-1 today.',
