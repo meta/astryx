@@ -818,11 +818,13 @@ handling are Table's contract.
 ### DEC-15 — Plugin hooks keep their latest config in refs written during render
 
 **Reference:** `component:Table/DEC-15`
-**Decider:** `cixzhang`, `2026-11-09`
+**Decider:** `cixzhang`, `2026-11-12`
 
-Table's plugin hooks keep their latest config in refs written during render.
-These are the filtering, pagination, selection, sortable and tree data configs,
-the sticky columns' resolved keys, and the sort state's comparators.
+Table's plugin hooks keep their latest config in refs written during render
+where a per-site audit shows that a committed ref breaks them. These are the filtering, pagination, sortable and tree data configs, the sticky
+columns' resolved keys, and the sort state's comparators. Each of them is read
+while Table renders. The selection config is read only through the plugin's
+store after each commit, so it is kept through `useCommittedRef`.
 `architecture:react-component-runtime` INV3, INV4 and INV17 record this
 exception, and INV1 records the comparators' part.
 

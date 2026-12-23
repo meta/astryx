@@ -41,6 +41,7 @@
  * - /packages/core/src/Table/index.ts (exports)
  */
 
+import {useCommittedRef} from '../../../hooks/useCommittedRef';
 import {
   use,
   useCallback,
@@ -357,10 +358,8 @@ const SELECTION_COLUMN_WIDTH = pixel(36);
 export function useTableSelection<T extends Record<string, unknown>>(
   config: UseTableSelectionConfig<T>,
 ): TablePlugin<T> {
-  const configRef = useRef(config);
-  // Written during render on purpose, an accepted exception to the ref rule:
-  // the plugin object stays stable, so a new config object with the same values re-renders no row.
-  configRef.current = config;
+  // Cells read the config through the store, which notifies after each commit.
+  const configRef = useCommittedRef(config);
 
   const storeRef = useRef<SelectionStore<T> | null>(null);
   if (storeRef.current == null) {
