@@ -14,7 +14,6 @@ import {
   type RichTextEditorRef,
 } from '@astryxdesign/richtext';
 import type {EditorState} from 'lexical';
-import {createHeadlessEditor} from '@lexical/headless';
 import {
   $createTableCellNode,
   $createTableNode,
@@ -27,7 +26,12 @@ import {
 import {objectiveC} from '@astryxdesign/core/CodeBlock/languages/objective-c';
 import {thrift} from '@astryxdesign/core/CodeBlock/languages/thrift';
 import {BOLD_STAR, ITALIC_STAR, UNORDERED_LIST} from '@lexical/markdown';
-import {$createParagraphNode, $createTextNode, $getRoot} from 'lexical';
+import {
+  $createParagraphNode,
+  $createTextNode,
+  $getRoot,
+  createEditor,
+} from 'lexical';
 import {
   LONG_DOCUMENT_COPIES,
   MarkdownParitySandbox,
@@ -815,7 +819,7 @@ export const ViewDigitTasks: Story = {
  * columns.
  */
 const MERGED_TABLE = (() => {
-  const editor = createHeadlessEditor({
+  const editor = createEditor({
     nodes: [TableNode, TableRowNode, TableCellNode],
     onError(error: Error) {
       throw error;

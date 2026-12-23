@@ -226,9 +226,9 @@ function spanOf(value: number): number {
 /**
  * The table laid out on its grid, row by row. Lexical's table map walks every
  * position a stored span reaches, so this grid bounds spans first: a stored
- * value with a huge span stays cheap to export. The table is at most
- * `MAX_SPAN` columns wider than its row with the most cells: a span stops
- * where it would leave a later cell in its row no column, so many wide cells
+ * value with a huge span stays cheap to export. A column span stops
+ * `MAX_SPAN` columns past the row with the most cells, and sooner where it
+ * would leave a later cell in its row no column, so many wide cells
  * cannot make the grid wide, and each row keeps its cells under the same
  * columns. A merged cell covers every position its column and row spans
  * reach, and a row span stops at the last row. A position no cell reaches,
@@ -238,7 +238,8 @@ function $tableGrid(table: TableNode): Array<Array<GridSlot | undefined>> {
   const rows = table.getChildren().filter($isTableRowNode);
   const grid: Array<Array<GridSlot | undefined>> = rows.map(() => []);
   const cellsOf = rows.map(row => row.getChildren().filter($isTableCellNode));
-  const width = MAX_SPAN + Math.max(0, ...cellsOf.map(cells => cells.length));
+  const width =
+    MAX_SPAN + cellsOf.reduce((most, cells) => Math.max(most, cells.length), 0);
   rows.forEach((row, rowIndex) => {
     let column = 0;
     const cells = cellsOf[rowIndex];
@@ -289,7 +290,7 @@ export const TABLE: MultilineElementTransformer = {
       return null;
     }
     const grid = $tableGrid(node);
-    const columns = Math.max(0, ...grid.map(row => row.length));
+    const columns = grid.reduce((most, row) => Math.max(most, row.length), 0);
     const lines: Array<string> = [];
     grid.forEach((row, rowIndex) => {
       const slots = Array.from({length: columns}, (_, column) => row[column]);
