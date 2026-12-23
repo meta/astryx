@@ -490,7 +490,7 @@ export async function computerAvailableEntries(project, installed, declared) {
 }
 
 /**
- * Package names the project's package.json declares in any dependency field.
+ * Package names declared in any dependency field of the nearest manifest.
  * @param {Project | undefined} project
  * @returns {Set<string>}
  */
@@ -498,15 +498,9 @@ export function declaredDependencies(project) {
   /** @type {Set<string>} */
   const names = new Set();
   if (project == null) return names;
-  try {
-    const pkg = JSON.parse(
-      fs.readFileSync(path.join(project.cwd, 'package.json'), 'utf8'),
-    );
-    for (const field of DEPENDENCY_FIELDS) {
-      for (const name of Object.keys(pkg?.[field] ?? {})) names.add(name);
-    }
-  } catch {
-    // No readable package.json: nothing is declared.
+  const pkg = nearestManifest(project)?.pkg;
+  for (const field of DEPENDENCY_FIELDS) {
+    for (const name of Object.keys(pkg?.[field] ?? {})) names.add(name);
   }
   return names;
 }

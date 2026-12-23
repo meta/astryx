@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 import {describe, expect, it} from 'vitest';
-import {createHeadlessEditor} from '@lexical/headless';
+import {createEditor} from 'lexical';
 import {$convertToMarkdownString} from '@lexical/markdown';
 import {$getRoot, $isTextNode} from 'lexical';
 import {$convertToMarkdownKeepingTimeLinear} from './markdownSpaceRuns';
@@ -15,7 +15,7 @@ import {
 
 /** Imports `markdown`, appends `x` to its last text, and exports it. */
 function editAndExport(markdown: string): string {
-  const editor = createHeadlessEditor({
+  const editor = createEditor({
     nodes: [...DEFAULT_NODES],
     onError(error) {
       throw error;
@@ -173,7 +173,7 @@ describe('stand-ins never touch what the export writes besides text', () => {
 
 describe('ordinary text exports as directly as before', () => {
   it('exports 3,000 paragraphs with double spaces at the direct export time', () => {
-    const editor = createHeadlessEditor({
+    const editor = createEditor({
       nodes: [...DEFAULT_NODES],
       onError(error) {
         throw error;

@@ -2,16 +2,17 @@
 
 /**
  * @file menuItemRoles.test.ts
- * @input The menu-item role set and the row selectors
+ * @input The menu-item role set, the row selectors and the activation key check
  * @output Pins the value of each selector to the roles in the set
  * @position Unit test of menuItemRoles.ts
  */
 
-import {describe, expect, it} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 import {
   MENU_ITEM_ROLES,
   MENU_ITEM_SELECTOR,
   MENU_ROW_SELECTOR,
+  takeMenuActivationKey,
 } from './menuItemRoles';
 
 describe('menu item roles', () => {
@@ -37,5 +38,16 @@ describe('menu item roles', () => {
         '[role="menuitemcheckbox"]:not([aria-disabled="true"])',
       ].join(','),
     );
+  });
+});
+
+describe('takeMenuActivationKey', () => {
+  it('cancels the key and activates on a fresh press, not on a repeat', () => {
+    const press = {repeat: false, preventDefault: vi.fn()};
+    const repeat = {repeat: true, preventDefault: vi.fn()};
+    expect(takeMenuActivationKey(press)).toBe(true);
+    expect(takeMenuActivationKey(repeat)).toBe(false);
+    expect(press.preventDefault).toHaveBeenCalledTimes(1);
+    expect(repeat.preventDefault).toHaveBeenCalledTimes(1);
   });
 });

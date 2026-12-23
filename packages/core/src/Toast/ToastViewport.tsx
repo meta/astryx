@@ -31,8 +31,9 @@ import {useCommittedRefInto} from '../hooks/useCommittedRef';
 import type {ReactNode} from 'react';
 import {createPortal} from 'react-dom';
 import * as stylex from '@stylexjs/stylex';
+import {unfoldedDuoInset} from '../Layer/unfoldedDuoInset.stylex';
 import {spacingVars, durationVars, easeVars} from '../theme/tokens.stylex';
-import {mergeProps} from '../utils';
+import {mergeProps} from '../utils/mergeProps';
 import {getNodeText} from '../utils/getNodeText';
 import {
   moveFocusLeftBehind,
@@ -75,7 +76,7 @@ registerEnglishFallback(english);
 
 const SAFE_AREA_INLINE_START = `max(${spacingVars['--spacing-4']}, env(safe-area-inset-left, 0px))`;
 const SAFE_AREA_INLINE_END = `max(${spacingVars['--spacing-4']}, env(safe-area-inset-right, 0px))`;
-const SAFE_AREA_BLOCK_START = `max(${spacingVars['--spacing-4']}, env(safe-area-inset-top, 0px))`;
+const SAFE_AREA_BLOCK_START = `max(${spacingVars['--spacing-4']}, ${unfoldedDuoInset.topInset})`;
 // On an iPhone, a downward swipe that starts in the bottom inset can pull the
 // whole screen down. Keep the toast clear of that inset.
 const SAFE_AREA_BLOCK_END = `calc(${spacingVars['--spacing-4']} + env(safe-area-inset-bottom, 0px))`;
@@ -96,6 +97,10 @@ const styles = stylex.create({
     display: 'flex',
     boxSizing: 'border-box',
     flexDirection: 'column',
+    '--_is-unfolded-duo': {
+      default: null,
+      [unfoldedDuoInset.query]: '1',
+    },
     paddingBlockStart: SAFE_AREA_BLOCK_START,
     paddingBlockEnd: {
       default: SAFE_AREA_BLOCK_END,
@@ -141,9 +146,9 @@ const styles = stylex.create({
   viewportEmpty: {
     display: 'none',
   },
-  // The viewport sits at the inset the app declared on LayerProvider for a
-  // bar floating over that edge (spec:AST-059 FR6); unset, each reads 0px.
-  // A toast-only `inset` prop writes the same edges inline and wins.
+  // The viewport sits at the inset the app declared on LayerProvider for a bar
+  // floating over that edge; unset, each reads 0px. A toast-only `inset` prop
+  // writes the same edges inline and wins.
   viewportInlineSpan: {
     insetInlineStart: 'var(--astryx-layer-inset-inline-start, 0px)',
     insetInlineEnd: 'var(--astryx-layer-inset-inline-end, 0px)',
@@ -230,8 +235,8 @@ export interface ToastViewportProps {
   maxVisible?: number;
   inset?: {top?: number; bottom?: number; start?: number; end?: number};
   /**
-   * The app-declared viewport inset from LayerProvider (spec:AST-059 FR6).
-   * The viewport sits at it on each edge unless `inset` overrides that edge.
+   * The app-declared viewport inset from LayerProvider. The viewport sits at it
+   * on each edge unless `inset` overrides that edge.
    */
   layerInset?: LayerInset;
   /**
@@ -425,7 +430,7 @@ function ToastRow({
             onDismiss={reason => onDismiss(entry.id, reason)}
             renderContent={o.renderContent}
             timerKey={entry.id}
-            announce={announce}
+            announce={entry.isAnnounced === true ? undefined : announce}
             isRenderedBodyAnnouncement={
               o.renderContent == null && !isPlainTextBody(o.body)
             }
@@ -507,8 +512,8 @@ export function ToastViewport({
   maxVisibleRef.current = maxVisible;
   // Rendered entries a repeat has replaced in this batch: still found by a
   // dismissal in the same handler, as before the swap. One replaced before it
-  // rendered was never shown and reports no onHide (Toast.spec.md FR3). A
-  // render starts a new batch.
+  // rendered was never shown and reports no onHide. A render starts a new
+  // batch.
   const replacedRef = useRef<Map<string, ToastEntry>>(new Map());
   replacedRef.current.clear();
 
@@ -601,9 +606,8 @@ export function ToastViewport({
   const addToast = useCallback(
     (entry: ToastEntry) => {
       const {uniqueID} = entry.options;
-      // A toast holds its uniqueID until it unmounts, leaving included
-      // (Toast.spec.md FR8): an overwrite replaces it in place, and an ignored
-      // namesake is dropped.
+      // A toast holds its uniqueID until it unmounts, leaving included: an
+      // overwrite replaces it in place, and an ignored namesake is dropped.
       const {namesake: overwritten, isDropped} = findToastNamesake(
         toastsRef.current,
         entry,
@@ -619,7 +623,7 @@ export function ToastViewport({
       const {body, renderContent} = entry.options;
       const text =
         renderContent == null && isPlainTextBody(body) ? getNodeText(body) : '';
-      if (text) {
+      if (text && entry.isAnnounced !== true) {
         // Error toasts map to the assertive region (role="alert"); everything
         // else to the polite region (role="status") — mirrors Toast.tsx.
         announce(text, entry.options.type === 'error' ? 'assertive' : 'polite');

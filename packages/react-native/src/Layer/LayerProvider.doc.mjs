@@ -1,0 +1,51 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+// The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
+
+/** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
+export default {
+  type: "component",
+  name: "LayerProvider",
+  displayName: "Layer Provider",
+  import: "@astryxdesign/react-native",
+  group: "Utilities",
+  category: "Utility",
+  usage: {
+    description: "The app's overlay root.\n\nOn React Native (iOS and Android): it matches the web component, with the platform differences below.\n\nDifferences from the web component:\n- Nested providers: core passes a nested LayerProvider through to the outer one; here each provider hosts its own layers and tooltip (the nearest wins), which the doc site relies on to keep example layers inside their preview.",
+  },
+  props: [
+    {
+      name: "children",
+      type: "React.ReactNode",
+      description: "children.",
+      required: true,
+    },
+    {
+      name: "toast",
+      type: "LayerToastConfig",
+      description: "Controls the toasts' position, how many show at once (maxVisible), and `inset`: the extra distance in dp from each edge of the safe area for the toast stack.",
+    },
+  ],
+  examples: [
+    {
+      label: "Hosts the tooltip every control shows on a long press",
+      code: `
+import {LayerProvider} from '@astryxdesign/react-native';
+
+// LayerSample is the doc site’s demo (a control whose long press shows the provider’s tooltip, and a toggle that presents a layer through the library’s layer hook), not a library component.
+<LayerProvider><LayerSample /></LayerProvider>
+`,
+    },
+    {
+      label: "A layer presented above the app",
+      code: `
+import {LayerProvider} from '@astryxdesign/react-native';
+
+// LayerSample is the doc site’s demo (a control whose long press shows the provider’s tooltip, and a toggle that presents a layer through the library’s layer hook), not a library component.
+<LayerProvider>
+  <LayerSample presentOnMount />
+</LayerProvider>
+`,
+    },
+  ],
+};

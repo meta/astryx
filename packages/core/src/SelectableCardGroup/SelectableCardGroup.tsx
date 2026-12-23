@@ -22,15 +22,12 @@ import {
   useId,
   useMemo,
   useRef,
-  useState,
   type ReactNode,
   type Ref,
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
 import type {BaseProps} from '../BaseProps';
 import {Field} from '../Field/Field';
-import {useMergedRefs} from '../hooks/useMergedRefs';
-import {observeMutations} from '../utils/sharedMutationObserver';
 import {
   useFieldInputStyling,
   type FieldPartStyleProps,
@@ -40,9 +37,15 @@ import {
   type SelectableCardInput,
 } from '../SelectableCard/selectableCardInput';
 import {spacingVars} from '../theme/tokens.stylex';
+import {chainEventHandlers} from '../utils/chainEventHandlers';
 import {joinAriaIDs} from '../utils/inputAria';
+import {useMergedRefs} from '../hooks/useMergedRefs';
 import {mergeProps} from '../utils/mergeProps';
 import {themeProps} from '../utils/themeProps';
+import {
+  keepFirstRadioInTabOrder,
+  useRadioGroupTabStop,
+} from '../utils/radioGroupTabStop';
 
 const styles = stylex.create({
   group: {
@@ -63,14 +66,27 @@ const styles = stylex.create({
 /** One chosen value, or none yet. */
 interface SingleSelection {
   /**
-   * `single` (the default): a radio group, one value. `multiple`: a group of
-   * checkboxes, any number of values.
+   * `single` (the default): a radio group, one value. `singleClearable`: the
+   * same, and a second press on the chosen card clears it. `multiple`: a group
+   * of checkboxes, any number of values.
    */
   type?: 'single';
   /** The chosen card's value, or `null` while none is chosen. */
   value: string | null;
   /** Called with the value of the card the user chose. */
   onChange: (value: string) => void;
+}
+
+/** One chosen value, or none; a second press on the chosen card clears it. */
+interface ClearableSelection {
+  type: 'singleClearable';
+  /** The chosen card's value, or `null` while none is chosen. */
+  value: string | null;
+  /**
+   * Called with the value of the card the user chose, or `null` when a click,
+   * a tap, or Space on the chosen card clears it. Enter never clears.
+   */
+  onChange: (value: string | null) => void;
 }
 
 /** Any number of chosen values. */
@@ -89,7 +105,7 @@ export type SelectableCardGroupProps = Omit<
   'onChange' | 'xstyle' | 'className' | 'style'
 > &
   FieldPartStyleProps &
-  (SingleSelection | MultipleSelection) & {
+  (SingleSelection | ClearableSelection | MultipleSelection) & {
     /** Ref forwarded to the group element (role radiogroup or group). */
     ref?: Ref<HTMLDivElement>;
     /** The group's visible label and accessible name. */
@@ -176,89 +192,22 @@ export function SelectableCardGroup(props: SelectableCardGroupProps) {
     callerDescribedBy,
   );
   const isMultiple = type === 'multiple';
-  const membersRef = useRef(new Map<string, Element>());
-  const [memberOrder, setMemberOrder] = useState<ReadonlyArray<string>>([]);
-  const orderRef = useRef<ReadonlyArray<string>>([]);
-  // How many members read their index. Only then does the group sort its
-  // members and watch them move.
-  const readersRef = useRef(0);
-  const stopWatchingRef = useRef<(() => void) | null>(null);
-  const groupRootRef = useRef<HTMLDivElement | null>(null);
-  const orderMembers = useCallback(() => {
-    if (readersRef.current === 0) {
-      return;
-    }
-    const next = [...membersRef.current]
-      .sort(([, a], [, b]) =>
-        a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING
-          ? -1
-          : 1,
-      )
-      .map(([key]) => key);
-    if (JSON.stringify(next) !== JSON.stringify(orderRef.current)) {
-      orderRef.current = next;
-      setMemberOrder(next);
-    }
-  }, []);
-  // A keyed reorder moves the members' elements without a new registration.
-  // So, while a member reads its index, the group watches its own element for
-  // moves through Core's shared observer.
-  const watchMoves = useCallback(() => {
-    const root = groupRootRef.current;
-    if (
-      stopWatchingRef.current == null &&
-      root != null &&
-      readersRef.current > 0
-    ) {
-      stopWatchingRef.current = observeMutations(
-        root,
-        {childList: true, subtree: true},
-        orderMembers,
-      );
-    }
-  }, [orderMembers]);
-  const stopWatching = () => {
-    stopWatchingRef.current?.();
-    stopWatchingRef.current = null;
-  };
-  const groupRoot = useCallback(
-    (element: HTMLDivElement | null) => {
-      groupRootRef.current = element;
-      watchMoves();
-      // An inline caller ref gives a new group ref on each render. That can
-      // stop the watch in a commit that also moved members, so sort here.
-      orderMembers();
-      return () => {
-        stopWatching();
-        groupRootRef.current = null;
-      };
-    },
-    [watchMoves, orderMembers],
-  );
-  const registerMember = useCallback(
-    (member: string, element: Element, readsIndex: boolean) => {
-      membersRef.current.set(member, element);
-      if (readsIndex) {
-        readersRef.current += 1;
-        watchMoves();
+  const tabStop = useRadioGroupTabStop(generatedName);
+  const clearPendingRef = useRef(false);
+  const isClearedSingle = type === 'singleClearable' && value == null;
+  // React calls a new ref callback after the commit that clears the value,
+  // also when the parent applies the clear in a transition. A parent that
+  // keeps its value commits no change, so nothing moves.
+  const keepTabStopAfterClear = useCallback(
+    (group: HTMLDivElement | null) => {
+      if (group != null && isClearedSingle && clearPendingRef.current) {
+        clearPendingRef.current = false;
+        keepFirstRadioInTabOrder(group, generatedName);
       }
-      orderMembers();
-      return () => {
-        if (membersRef.current.get(member) === element) {
-          membersRef.current.delete(member);
-        }
-        if (readsIndex) {
-          readersRef.current -= 1;
-          if (readersRef.current === 0) {
-            stopWatching();
-          }
-        }
-        orderMembers();
-      };
     },
-    [orderMembers, watchMoves],
+    [isClearedSingle, generatedName],
   );
-
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const membership = useMemo<SelectableCardInput>(() => {
     if (type === 'multiple') {
       return {
@@ -266,8 +215,8 @@ export function SelectableCardGroup(props: SelectableCardGroupProps) {
         inputName: submitName,
         submitName,
         isDisabled,
-        memberOrder,
-        registerMember,
+        isClearable: false,
+        rootRef,
         isSelected: v => value.includes(v),
         onMemberChange: (v, isSelected) =>
           onChange(
@@ -284,25 +233,19 @@ export function SelectableCardGroup(props: SelectableCardGroupProps) {
       inputName: generatedName,
       submitName,
       isDisabled,
-      memberOrder,
-      registerMember,
+      isClearable: type === 'singleClearable',
+      rootRef,
       isSelected: v => value === v,
       onMemberChange: (v, isSelected) => {
         if (isSelected) {
           onChange(v);
+        } else if (type === 'singleClearable' && value === v) {
+          clearPendingRef.current = true;
+          onChange(null);
         }
       },
     };
-  }, [
-    type,
-    value,
-    onChange,
-    generatedName,
-    submitName,
-    isDisabled,
-    memberOrder,
-    registerMember,
-  ]);
+  }, [type, value, onChange, generatedName, submitName, isDisabled]);
 
   return (
     <Field
@@ -317,15 +260,29 @@ export function SelectableCardGroup(props: SelectableCardGroupProps) {
       {...container}>
       <div
         {...otherGroupProps}
-        ref={useMergedRefs(ref, groupRoot)}
+        ref={useMergedRefs(ref, keepTabStopAfterClear, rootRef)}
         role={isMultiple ? 'group' : 'radiogroup'}
         aria-labelledby={labelledBy}
         aria-describedby={describedBy}
         aria-disabled={isDisabled || undefined}
+        // A re-render writes each radio's `name`; with none checked, Chromium
+        // then stops Tab on the next radio. A caller's handlers run even when
+        // a card prevents the key's default.
+        onKeyDown={
+          isMultiple
+            ? otherGroupProps.onKeyDown
+            : chainEventHandlers(tabStop.onKeyDown, otherGroupProps.onKeyDown)
+        }
+        onBlur={
+          isMultiple
+            ? otherGroupProps.onBlur
+            : chainEventHandlers(tabStop.onBlur, otherGroupProps.onBlur)
+        }
         {...mergeProps(
           themeProps('selectable-card-group', {
             orientation,
-            type: isMultiple ? 'multiple' : 'single',
+            type: type ?? 'single',
+            disabled: isDisabled ? 'disabled' : null,
           }),
           stylex.props(
             styles.group,

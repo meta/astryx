@@ -4,5 +4,11 @@ export {SelectableCard} from './SelectableCard';
 export type {
   SelectableCardProps,
   SelectableCardMemberProps,
-  SelectableCardRenderIndicatorProps,
+  SelectableCardIndicatorProps,
+  SelectableCardIndicatorDetails,
 } from './SelectableCard';
+export {SelectableCardIndicatorState} from './SelectableCardIndicatorState';
+export type {
+  SelectableCardIndicatorStateProps,
+  SelectableCardIndicatorStateValue,
+} from './SelectableCardIndicatorState';

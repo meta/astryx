@@ -124,7 +124,7 @@ const styles = stylex.create({
     // own background layer. The muted backgroundImage composites over the
     // surface backgroundColor and — by CSS rule — paints behind all in-flow
     // content (tokens, labels, collapse handle) automatically. This restores
-    // the original "surface bg + muted tint" intent (#1182) without a
+    // the original "surface bg + muted tint" intent without a
     // positioned ::before, so it needs no z-index and works whether muted is
     // opaque or translucent.
     backgroundColor: colorVars['--color-background-surface'],

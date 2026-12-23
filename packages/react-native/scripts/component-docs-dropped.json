@@ -1,0 +1,791 @@
+{
+  "$comment": "Written with the component docs: each web-doc sentence a component doc leaves out because it names code an app of this package cannot use, with the names (each listed under the doc's \"Not offered here\") and the fact it carried, reviewed by hand (scripts/component-docs-dropped-facts.json): where the doc restates it, or why it holds only on the web. scripts/component-docs.test.mjs checks it.",
+  "src/AlertDialog/AlertDialog.doc.mjs": [
+    {
+      "where": "usage",
+      "names": [
+        "useImperativeAlertDialog"
+      ],
+      "sentence": "For cases where you want to show an alert without managing open state, use the `useImperativeAlertDialog` hook: call `alert.show(options)` and render `alert.element` in your tree.",
+      "fact": "Core shows an alert without open state through an imperative hook.",
+      "webOnly": true,
+      "reason": "useImperativeAlertDialog is core's; this package exports no imperative dialog hook (listed as not offered)."
+    }
+  ],
+  "src/AspectRatio/AspectRatio.doc.mjs": [
+    {
+      "where": "props.ratio",
+      "names": [
+        "xstyle"
+      ],
+      "sentence": "Emitted as a class-level declaration (never inline), so `xstyle` rules or unlayered consumer CSS can override it responsively.",
+      "fact": "Core's ratio can be overridden by xstyle or CSS.",
+      "webOnly": true,
+      "reason": "xstyle and CSS rules are web styling."
+    }
+  ],
+  "src/Banner/Banner.doc.mjs": [
+    {
+      "where": "bestPractices[7]",
+      "names": [
+        "role"
+      ],
+      "sentence": "Pass role=\"alert\" only for an urgent message the person must act on now: Banner puts it on the title and description, so controls, endContent and supporting content are not read as part of the alert. Do not also announce that message with useAnnounce.",
+      "via": "copy override",
+      "fact": "Core's role prop marks an urgent banner for screen readers.",
+      "webOnly": true,
+      "reason": "role is no Banner prop here: the web's role attribute does not apply."
+    }
+  ],
+  "src/BottomSheet/BottomSheet.doc.mjs": [
+    {
+      "where": "props.isOpen",
+      "names": [
+        "BottomSheetSwitcher"
+      ],
+      "sentence": "Omitted only inside the deprecated BottomSheetSwitcher, which drives its steps itself.",
+      "via": "copy override",
+      "fact": "Core's BottomSheetSwitcher drives its steps' open state.",
+      "webOnly": true,
+      "reason": "BottomSheetSwitcher is removed from this library."
+    },
+    {
+      "where": "props.onOpenChange",
+      "names": [
+        "BottomSheetSwitcher"
+      ],
+      "sentence": "Omitted only inside the deprecated BottomSheetSwitcher, which drives its steps itself.",
+      "via": "copy override",
+      "fact": "Core's BottomSheetSwitcher drives its steps' open state.",
+      "webOnly": true,
+      "reason": "BottomSheetSwitcher is removed from this library."
+    },
+    {
+      "where": "props.purpose",
+      "names": [
+        "BottomSheetSwitcher"
+      ],
+      "sentence": "Works for standalone and BottomSheetSwitcher-managed sheets.",
+      "via": "copy override",
+      "fact": "purpose also applies under core's BottomSheetSwitcher.",
+      "webOnly": true,
+      "reason": "BottomSheetSwitcher is removed from this library."
+    }
+  ],
+  "src/Button/Button.doc.mjs": [
+    {
+      "where": "props.label",
+      "names": [
+        "isIconOnly"
+      ],
+      "sentence": "used as the accessibility label when isIconOnly is true.",
+      "fact": "Core's label names an icon-only button (isIconOnly).",
+      "webOnly": true,
+      "reason": "isIconOnly is a web-only prop; label stays the accessibility label as the rest of its words say."
+    }
+  ],
+  "src/Calendar/Calendar.doc.mjs": [
+    {
+      "where": "bestPractices[4]",
+      "names": [
+        "useCalendarDays",
+        "visibleCalendarMonths"
+      ],
+      "sentence": "To show another calendar system, pass the same calendar to both and feed visibleCalendarMonths into useCalendarDays. The hooks default to gregory and never read the InternationalizationProvider calendar.",
+      "via": "copy override",
+      "fact": "Core's calendar hooks take a calendar system and default to gregory.",
+      "webOnly": true,
+      "reason": "useCalendarDays and its month helpers are core's hooks, not exported here."
+    },
+    {
+      "where": "bestPractices[4]",
+      "names": [
+        "useCalendarDays",
+        "useCalendarNavigation"
+      ],
+      "sentence": "For a custom month view, use useCalendarNavigation and useCalendarDays from @astryxdesign/core/Calendar.",
+      "via": "copy override",
+      "fact": "Core builds custom month views from its calendar hooks.",
+      "webOnly": true,
+      "reason": "useCalendarNavigation and useCalendarDays are core's hooks, not exported here."
+    }
+  ],
+  "src/Carousel/Carousel.doc.mjs": [
+    {
+      "where": "props.hasSnap",
+      "names": [
+        "useSnapPaging"
+      ],
+      "sentence": "hasSnap={useSnapPaging()} adds iOS paging under a finger and on a trackpad swipe, on the same stops: a flick moves one view, or one item with useSnapPaging({pages: 'item'}).",
+      "fact": "Paging one view or one item per swipe.",
+      "restatedIn": "itemWidth=\"page\""
+    },
+    {
+      "where": "props.hasSnap",
+      "names": [
+        "useSnapPaging"
+      ],
+      "sentence": "Only that value loads the paging code.",
+      "fact": "Core loads its paging code only for useSnapPaging.",
+      "webOnly": true,
+      "reason": "A web bundle-size note about core's useSnapPaging."
+    }
+  ],
+  "src/Chat/ChatComposerInput.doc.mjs": [
+    {
+      "where": "props.enterKeyHint",
+      "names": [
+        "onKeyDown"
+      ],
+      "sentence": "When onKeyDown makes Enter insert a line break on touch keyboards, pass enter so the key shows Return again.",
+      "fact": "With core's onKeyDown handling Enter, enterKeyHint should be enter.",
+      "webOnly": true,
+      "reason": "onKeyDown is web-only here (the contract lists it)."
+    }
+  ],
+  "src/Chat/ChatMessageList.doc.mjs": [
+    {
+      "where": "usage",
+      "names": [
+        "aria-live"
+      ],
+      "sentence": "Provides role=\"log\" with aria-live=\"polite\" for accessibility.",
+      "via": "copy override",
+      "fact": "Core's message list is an ARIA log with a polite live region.",
+      "webOnly": true,
+      "reason": "ARIA roles and live regions are web attributes."
+    }
+  ],
+  "src/CheckboxList/CheckboxListItem.doc.mjs": [
+    {
+      "where": "props.label",
+      "names": [
+        "aria-label"
+      ],
+      "sentence": "Rich labels may contain links or buttons, which keep their own behavior without toggling the item. A ReactNode label names the checkbox from its visible text; pass aria-label only when that text is absent, or include all visible label words in the override.",
+      "via": "copy override",
+      "fact": "Core's label takes rich content, named from its visible text, with an aria-label override.",
+      "webOnly": true,
+      "reason": "label takes plain words here (the differences say so); aria-label is web-only."
+    },
+    {
+      "where": "props.isLoading",
+      "names": [
+        "changeAction"
+      ],
+      "sentence": "In collection mode, the toggled item also shows this automatically while the parent changeAction is pending.",
+      "fact": "Core's item shows loading while the list's changeAction is pending.",
+      "webOnly": true,
+      "reason": "changeAction is a web-only Action prop."
+    }
+  ],
+  "src/ClickableCard/ClickableCard.doc.mjs": [
+    {
+      "where": "bestPractices[3]",
+      "names": [
+        "useClickableContainer"
+      ],
+      "sentence": "Compose the chrome-free recipe in the useClickableContainer docs instead: it adds no Card styles to the page.",
+      "fact": "Core's chrome-free press recipe uses useClickableContainer.",
+      "webOnly": true,
+      "reason": "useClickableContainer is core's hook, not exported here."
+    }
+  ],
+  "src/Collapsible/Collapsible.doc.mjs": [
+    {
+      "where": "usage",
+      "names": [
+        "useCollapsible"
+      ],
+      "sentence": "For custom collapsible components, use the `useCollapsible` hook directly (`astryx hook useCollapsible`).",
+      "fact": "Core offers useCollapsible for custom collapsibles.",
+      "webOnly": true,
+      "reason": "useCollapsible is core's hook, not exported here."
+    }
+  ],
+  "src/ComplexSelector/ComplexSelector.doc.mjs": [
+    {
+      "where": "bestPractices[5]",
+      "names": [
+        "useGridFocus",
+        "useListFocus",
+        "useTreeFocus"
+      ],
+      "sentence": "Use Astryx focus hooks for custom content: useGridFocus for two-dimensional grids, useTreeFocus through TreeList for hierarchies, and useListFocus for custom linear collections.",
+      "fact": "Core's focus hooks for custom content.",
+      "webOnly": true,
+      "reason": "useGridFocus, useTreeFocus and useListFocus are core's hooks, not exported here."
+    },
+    {
+      "where": "bestPractices[9]",
+      "names": [
+        "disabledMessage"
+      ],
+      "sentence": "Use the disabledMessage prop instead.",
+      "via": "copy override",
+      "fact": "Core's disabledMessage replaces a tooltip around a disabled trigger.",
+      "webOnly": true,
+      "reason": "disabledMessage is web-only here (the contract lists it)."
+    }
+  ],
+  "src/DateInput/DateInput.doc.mjs": [
+    {
+      "where": "props.status",
+      "names": [
+        "onEntryErrorChange"
+      ],
+      "sentence": "with onEntryErrorChange, an error status with a message shows in place of that message.",
+      "fact": "With core's onEntryErrorChange, the caller's error status replaces the field's own message.",
+      "webOnly": true,
+      "reason": "onEntryErrorChange is web-only here."
+    }
+  ],
+  "src/DateTimeInput/DateTimeInput.doc.mjs": [
+    {
+      "where": "props.status",
+      "names": [
+        "onEntryErrorChange"
+      ],
+      "sentence": "with onEntryErrorChange, an error status with a message shows in place of that message.",
+      "fact": "With core's onEntryErrorChange, the caller's error status replaces the field's own message.",
+      "webOnly": true,
+      "reason": "onEntryErrorChange is web-only here."
+    }
+  ],
+  "src/Dialog/Dialog.doc.mjs": [
+    {
+      "where": "usage",
+      "names": [
+        "useImperativeDialog"
+      ],
+      "sentence": "For cases where you want to show a dialog without managing open state, use the `useImperativeDialog` hook: call `dialog.show(content)` and render `dialog.element` in your tree.",
+      "fact": "Core shows a dialog without open state through an imperative hook.",
+      "webOnly": true,
+      "reason": "useImperativeDialog is core's; this package exports no imperative dialog hook."
+    }
+  ],
+  "src/DropdownMenu/DropdownMenuSubMenu.doc.mjs": [
+    {
+      "where": "usage",
+      "names": [
+        "aria-haspopup"
+      ],
+      "sentence": "Host attributes and DOM event handlers (aria-*, data-*, id) reach the trigger row, the element carrying role=\"menuitem\" and aria-haspopup=\"menu\"; a caller's handlers run after the row's own, except for the keys that open the flyout (the open arrow, Enter, Space) and a click on a disabled row.",
+      "via": "copy override",
+      "fact": "Core passes host attributes and DOM handlers to the trigger row.",
+      "webOnly": true,
+      "reason": "Host attributes and DOM handlers are web."
+    }
+  ],
+  "src/Field/FieldLabel.doc.mjs": [
+    {
+      "where": "props.labelID",
+      "names": [
+        "isGroupLabel"
+      ],
+      "sentence": "Use it with `aria-labelledby` when `isGroupLabel` is true.",
+      "fact": "Core's labelID wires aria-labelledby for a group label.",
+      "webOnly": true,
+      "reason": "isGroupLabel and aria-labelledby are web-only here."
+    }
+  ],
+  "src/HoverCard/HoverCard.doc.mjs": [
+    {
+      "where": "bestPractices[2]",
+      "names": [
+        "useHoverCard"
+      ],
+      "sentence": "Use the hook API (useHoverCard) when you need more control over timing or placement.",
+      "fact": "Core's useHoverCard controls timing and placement.",
+      "webOnly": true,
+      "reason": "useHoverCard is core's hook, not exported here."
+    }
+  ],
+  "src/Icon/Icon.doc.mjs": [
+    {
+      "where": "bestPractices[1]",
+      "names": [
+        "defineTheme"
+      ],
+      "sentence": "Override icons through the theme, not globally: defineTheme({icons: {close: <XMarkIcon />}}) scopes the swap to the active <Theme>, and extends shallow-merges it into derived themes.",
+      "fact": "Core swaps icons per theme with defineTheme.",
+      "webOnly": true,
+      "reason": "Runtime defineTheme is core's; themes here are built ahead of time."
+    },
+    {
+      "where": "bestPractices[1]",
+      "names": [
+        "registerIcons"
+      ],
+      "sentence": "registerIcons() mutates a process-wide registry and warns in dev, so keep it for app bootstrap rather than making it a library's theming seam.",
+      "fact": "Core's registerIcons registry.",
+      "webOnly": true,
+      "reason": "registerIcons is core's, not exported here."
+    },
+    {
+      "where": "bestPractices[2]",
+      "names": [
+        "defineTheme"
+      ],
+      "sentence": "To match artwork to the rendered size, make a theme or registered icon entry a pure, synchronous function of {size, variant}: defineTheme({icons: {info: ({size}) => <InfoIcon weight={size === 'sm' ? 'bold': 'regular'} />}}).",
+      "fact": "Core's theme icon entries can be functions of size.",
+      "webOnly": true,
+      "reason": "Defined through core's runtime defineTheme."
+    },
+    {
+      "where": "bestPractices[2]",
+      "names": [
+        "defineTheme",
+        "getIcon",
+        "getIconRegistry",
+        "useIcon"
+      ],
+      "sentence": "Icon passes the size it renders at; getIcon(), useIcon(), getIconRegistry() and theme.icons read the function at size md.",
+      "fact": "Core's icon registry readers read a function entry at size md.",
+      "webOnly": true,
+      "reason": "getIcon, useIcon and getIconRegistry are core's, not exported here."
+    }
+  ],
+  "src/Kbd/Kbd.doc.mjs": [
+    {
+      "where": "bestPractices[2]",
+      "names": [
+        "aria-label",
+        "aria-labelledby"
+      ],
+      "sentence": "Kbd ignores an aria-label you pass; to name it from visible text, use aria-labelledby.",
+      "via": "copy override",
+      "fact": "Core's Kbd is named from visible text through aria-labelledby.",
+      "webOnly": true,
+      "reason": "aria-label and aria-labelledby are web attributes."
+    }
+  ],
+  "src/Markdown/Markdown.doc.mjs": [
+    {
+      "where": "bestPractices[3]",
+      "names": [
+        "createMarkdownPlugin"
+      ],
+      "sentence": "Use plugins created by createMarkdownPlugin for reusable syntax, immutable AST transforms, and typed extension rendering.",
+      "fact": "Core's plugins for syntax and transforms.",
+      "webOnly": true,
+      "reason": "Plugins, components and math are web-only here (the differences say so)."
+    },
+    {
+      "where": "bestPractices[5]",
+      "names": [
+        "markdownSoftBreaksPlugin"
+      ],
+      "sentence": "Add markdownSoftBreaksPlugin when single line endings are meaningful.",
+      "fact": "Core's soft-breaks plugin.",
+      "webOnly": true,
+      "reason": "Plugins, components and math are web-only here (the differences say so)."
+    },
+    {
+      "where": "bestPractices[5]",
+      "names": [
+        "markdownSoftBreaksPlugin"
+      ],
+      "sentence": "It matches remark-breaks for supported Markdown, including multiline link labels, while code and other opaque content stay unchanged.",
+      "fact": "Core's soft-breaks plugin matches remark-breaks.",
+      "webOnly": true,
+      "reason": "Plugins, components and math are web-only here (the differences say so)."
+    },
+    {
+      "where": "bestPractices[7]",
+      "names": [
+        "createMarkdownTextTransform"
+      ],
+      "sentence": "Use createMarkdownTextTransform for prose matching; it preserves code, links, images, citations, math, and accepted extension syntax as protected contexts.",
+      "fact": "Core's text transforms.",
+      "webOnly": true,
+      "reason": "Plugins, components and math are web-only here (the differences say so)."
+    },
+    {
+      "where": "bestPractices[7]",
+      "names": [
+        "requiredSubstrings"
+      ],
+      "sentence": "Provide requiredSubstrings only when they conservatively cover every possible match.",
+      "fact": "Core's text-transform option.",
+      "webOnly": true,
+      "reason": "Plugins, components and math are web-only here (the differences say so)."
+    },
+    {
+      "where": "bestPractices[8]",
+      "names": [
+        "createMarkdownFenceTransform"
+      ],
+      "sentence": "Use createMarkdownFenceTransform for declared code-fence languages with semantic data.",
+      "fact": "Core's fence transforms.",
+      "webOnly": true,
+      "reason": "Plugins, components and math are web-only here (the differences say so)."
+    },
+    {
+      "where": "bestPractices[8]",
+      "names": [
+        "createNode",
+        "toText"
+      ],
+      "sentence": "createNode returns an owned block extension node; its standard plugin renderer and toText own presentation.",
+      "fact": "Core's fence-transform nodes.",
+      "webOnly": true,
+      "reason": "Plugins, components and math are web-only here (the differences say so)."
+    },
+    {
+      "where": "bestPractices[8]",
+      "names": [
+        "components"
+      ],
+      "sentence": "A claimed fence renders through that plugin even when components.code is supplied; components.code renders every unclaimed fence and is the fallback when the plugin renderer declines, throws, or suspends, and without it the accessible, copyable CodeBlock is that fallback.",
+      "fact": "Core's components.code and plugin fallbacks.",
+      "webOnly": true,
+      "reason": "Plugins, components and math are web-only here (the differences say so)."
+    },
+    {
+      "where": "bestPractices[9]",
+      "names": [
+        "createMarkdownSourceDecoration",
+        "getMarkdownSourceDecorations"
+      ],
+      "sentence": "Use createMarkdownSourceDecoration to attach non-visual metadata — search hits, review annotations — to the blocks a source range touches, and getMarkdownSourceDecorations to read it back in a later plugin.",
+      "fact": "Core's source decorations.",
+      "webOnly": true,
+      "reason": "Plugins, components and math are web-only here (the differences say so)."
+    },
+    {
+      "where": "bestPractices[12]",
+      "names": [
+        "createMarkdownFrontmatter"
+      ],
+      "sentence": "Use createMarkdownFrontmatter for typed document metadata.",
+      "fact": "Core's frontmatter plugin.",
+      "webOnly": true,
+      "reason": "Plugins, components and math are web-only here (the differences say so)."
+    },
+    {
+      "where": "bestPractices[12]",
+      "names": [
+        "createMarkdownFrontmatter"
+      ],
+      "sentence": "Its parse() method gives the host metadata directly; its plugin removes a complete leading block before rendering and withholds an unfinished block during streaming.",
+      "fact": "Core's frontmatter plugin's parse().",
+      "webOnly": true,
+      "reason": "Plugins, components and math are web-only here (the differences say so)."
+    },
+    {
+      "where": "bestPractices[15]",
+      "names": [
+        "components"
+      ],
+      "sentence": "Provide components.math only for documents that use dollar-delimited math.",
+      "fact": "Core's math renderer slot.",
+      "webOnly": true,
+      "reason": "Plugins, components and math are web-only here (the differences say so)."
+    },
+    {
+      "where": "bestPractices[16]",
+      "names": [
+        "createIncrementalState"
+      ],
+      "sentence": "Incremental math parsing also uses createIncrementalState<true>() and IncrementalParseState<true>; default calls and ParseOptions annotations keep the legacy unions.",
+      "via": "copy override",
+      "fact": "Core's incremental math parsing types.",
+      "webOnly": true,
+      "reason": "Plugins, components and math are web-only here (the differences say so)."
+    },
+    {
+      "where": "bestPractices[16]",
+      "names": [
+        "BlockNodeWithMath",
+        "InlineNodeWithMath",
+        "MathParseOptions"
+      ],
+      "sentence": "For direct parsing, use MathParseOptions and handle InlineNodeWithMath or BlockNodeWithMath.",
+      "fact": "Core's math parsing types.",
+      "webOnly": true,
+      "reason": "Plugins, components and math are web-only here (the differences say so)."
+    },
+    {
+      "where": "bestPractices[20]",
+      "names": [
+        "parseMarkdownAst",
+        "plugins"
+      ],
+      "sentence": "Do not pass plugins from a Server Component into Markdown: function-bearing plugin entries cannot cross the client boundary. Create them in client code. parseMarkdownAst can run plugins on the server, but it returns a parsed tree, and Markdown renders only a source string.",
+      "via": "copy override",
+      "fact": "Core's plugins cannot cross the server-client boundary.",
+      "webOnly": true,
+      "reason": "Plugins, components and math are web-only here (the differences say so)."
+    },
+    {
+      "where": "bestPractices[21]",
+      "names": [
+        "components"
+      ],
+      "sentence": "Do not rely on Markdown to sanitize what a custom renderer, a plugin renderer, or components.math returns.",
+      "fact": "Core's custom and plugin renderers own their output.",
+      "webOnly": true,
+      "reason": "Plugins, components and math are web-only here (the differences say so)."
+    }
+  ],
+  "src/Pagination/Pagination.doc.mjs": [
+    {
+      "where": "props.onChange",
+      "names": [
+        "getPageHref"
+      ],
+      "sentence": "With getPageHref it also runs when a page link is activated: use it there for state or analytics, and do not navigate in it, because the link navigates.",
+      "via": "copy override",
+      "fact": "With core's getPageHref, onChange also runs on page links.",
+      "webOnly": true,
+      "reason": "getPageHref is web-only here; pages change through onChange."
+    }
+  ],
+  "src/RadioList/RadioListItem.doc.mjs": [
+    {
+      "where": "props.label",
+      "names": [
+        "aria-label"
+      ],
+      "sentence": "use aria-label only when that text is absent, or retain every visible label word in the override.",
+      "fact": "Core's aria-label override for a rich label.",
+      "webOnly": true,
+      "reason": "aria-label is web-only here; label takes plain words."
+    }
+  ],
+  "src/ScrollableArea/ScrollableArea.doc.mjs": [
+    {
+      "where": "bestPractices[4]",
+      "names": [
+        "useScrollableArea"
+      ],
+      "sentence": "Use `useScrollableArea` instead when a component already owns both a viewport and a suitable content box, or when children must stay direct children of your own layout.",
+      "fact": "Core's useScrollableArea for a component that owns its viewport.",
+      "webOnly": true,
+      "reason": "useScrollableArea is core's hook, not exported here."
+    }
+  ],
+  "src/Section/Section.doc.mjs": [
+    {
+      "where": "bestPractices[5]",
+      "names": [
+        "xstyle"
+      ],
+      "sentence": "To center a Section, set marginInlineStart and marginInlineEnd to 'auto' in xstyle.",
+      "fact": "Core centres a Section through xstyle margins.",
+      "webOnly": true,
+      "reason": "xstyle is web styling."
+    }
+  ],
+  "src/Selector/Selector.doc.mjs": [
+    {
+      "where": "bestPractices[6]",
+      "names": [
+        "presentation"
+      ],
+      "sentence": "Use presentation=\"adaptive\" when the selector should become a bottom sheet on compact touch screens.",
+      "fact": "How the options open on each platform.",
+      "restatedIn": "menuStyle"
+    }
+  ],
+  "src/Stack/StackItem.doc.mjs": [
+    {
+      "where": "props.isScrollable",
+      "names": [
+        "aria-label",
+        "div",
+        "span item"
+      ],
+      "sentence": "While its content overflows, a div or span item is a group named by aria-label, or by a translated \"Content\"; another element keeps its own role.",
+      "via": "copy override",
+      "fact": "Core names an overflowing div or span item as a group.",
+      "webOnly": true,
+      "reason": "div and span elements and aria-label are web."
+    }
+  ],
+  "src/Timestamp/Timestamp.doc.mjs": [
+    {
+      "where": "props.format",
+      "names": [
+        "calendar"
+      ],
+      "sentence": "Date-bearing formats ('date', 'date_long', 'date_weekday', 'date_time', and the full date in the hover card and the accessible name) use the InternationalizationProvider calendar, such as calendar=\"persian\"; 'time', the relative formats, 'system_*', and 'unix_seconds' do not change.",
+      "fact": "Core's date formats follow the InternationalizationProvider calendar.",
+      "webOnly": true,
+      "reason": "The provider's calendar prop is web-only here: dates format in the Gregorian calendar."
+    }
+  ],
+  "src/Toast/Toast.doc.mjs": [
+    {
+      "where": "usage",
+      "names": [
+        "ToastViewport",
+        "useToast"
+      ],
+      "sentence": "For production use, prefer the `useToast()` hook; it handles positioning, stacking, auto-dismiss, and deduplication via `ToastViewport`.",
+      "fact": "Core shows toasts through useToast and its ToastViewport.",
+      "webOnly": true,
+      "reason": "useToast and ToastViewport are core's, not exported here."
+    }
+  ],
+  "src/Tooltip/Tooltip.doc.mjs": [
+    {
+      "where": "bestPractices[2]",
+      "names": [
+        "InfoTip"
+      ],
+      "sentence": "For an info icon, use InfoTip, which also pins its help on a press.",
+      "fact": "Core's InfoTip for an info icon.",
+      "webOnly": true,
+      "reason": "InfoTip is core's component, not in this package."
+    },
+    {
+      "where": "props.touchTrigger",
+      "names": [
+        "InfoTip"
+      ],
+      "sentence": "for an info icon, use InfoTip.",
+      "fact": "Core's InfoTip for an info icon.",
+      "webOnly": true,
+      "reason": "InfoTip is core's component, not in this package."
+    }
+  ],
+  "src/TreeList/TreeList.doc.mjs": [
+    {
+      "where": "usage",
+      "names": [
+        "animatedLayout"
+      ],
+      "sentence": "; pass an `animatedLayout` handle for content after the tree to glide too",
+      "via": "copy override",
+      "fact": "Core's animatedLayout handle lets later content glide.",
+      "webOnly": true,
+      "reason": "animatedLayout is web-only here."
+    }
+  ],
+  "src/Typeahead/TypeaheadItem.doc.mjs": [
+    {
+      "where": "usage",
+      "names": [
+        "renderItem"
+      ],
+      "sentence": "Exported for use in custom renderItem implementations.",
+      "fact": "Core's TypeaheadItem is for renderItem.",
+      "webOnly": true,
+      "reason": "renderItem is web-only here (a render function returning web UI)."
+    }
+  ],
+  "src/VisuallyHidden/VisuallyHidden.doc.mjs": [
+    {
+      "where": "usage",
+      "names": [
+        "xstyle"
+      ],
+      "sentence": "`xstyle` is still accepted and ignored, only so code written against 0.7.2 keeps compiling; a planned minor removes it.",
+      "fact": "Core still accepts xstyle on VisuallyHidden.",
+      "webOnly": true,
+      "reason": "xstyle is web styling; this package does not accept it."
+    }
+  ],
+  "src/i18n/InternationalizationProvider.doc.mjs": [
+    {
+      "where": "bestPractices[5]",
+      "names": [
+        "ProviderMessagesByLocale",
+        "RuntimeCatalog"
+      ],
+      "sentence": "Cast custom catalog maps to `any`; the i18n package exports `ProviderMessagesByLocale`, `MessagesByLocale`, `Catalog`, and `RuntimeCatalog` for local catalog typing.",
+      "fact": "Core exports catalog types for local typing.",
+      "webOnly": true,
+      "reason": "Those types are core's, not exported here."
+    }
+  ],
+  "src/theme/MediaTheme.doc.mjs": [
+    {
+      "where": "usage",
+      "names": [
+        "defineTheme"
+      ],
+      "sentence": "Themes can further customize component appearance on media surfaces via onDark/onLight in defineTheme(), with both token overrides (e.g. \"--color-accent\": \"#90CAF9\") and component overrides (e.g. ghost buttons get a border on dark surfaces).",
+      "fact": "Core themes customise media surfaces in defineTheme.",
+      "webOnly": true,
+      "reason": "Runtime defineTheme is core's; themes here are built ahead of time."
+    },
+    {
+      "where": "bestPractices[3]",
+      "names": [
+        "defineTheme"
+      ],
+      "sentence": "Themes can customize components on media surfaces via onDark.components and onLight.components in defineTheme().",
+      "fact": "Core themes customise media surfaces in defineTheme.",
+      "webOnly": true,
+      "reason": "Runtime defineTheme is core's."
+    },
+    {
+      "where": "bestPractices[3]",
+      "names": [
+        "defineTheme"
+      ],
+      "sentence": "For example, add a border to ghost buttons on dark surfaces.",
+      "fact": "An example of core's defineTheme media overrides.",
+      "webOnly": true,
+      "reason": "Runtime defineTheme is core's."
+    }
+  ],
+  "src/theme/SyntaxTheme.doc.mjs": [
+    {
+      "where": "usage",
+      "names": [
+        "defineTheme"
+      ],
+      "sentence": "(set via defineTheme({ syntax: ... }))",
+      "via": "copy override",
+      "fact": "Core sets theme syntax colours in defineTheme.",
+      "webOnly": true,
+      "reason": "Runtime defineTheme is core's."
+    },
+    {
+      "where": "usage",
+      "names": [
+        "defineSyntaxTheme"
+      ],
+      "sentence": "Custom themes are created with defineSyntaxTheme() and can use [light, dark] tuples for automatic light and dark adaptation.",
+      "fact": "Core builds custom syntax themes with defineSyntaxTheme.",
+      "webOnly": true,
+      "reason": "defineSyntaxTheme is core's, not exported here."
+    },
+    {
+      "where": "bestPractices[0]",
+      "names": [
+        "defineTheme"
+      ],
+      "sentence": "Use the syntax field in defineTheme() for app-wide code styling.",
+      "fact": "Core sets app-wide code colours in defineTheme.",
+      "webOnly": true,
+      "reason": "Runtime defineTheme is core's."
+    },
+    {
+      "where": "bestPractices[1]",
+      "names": [
+        "defineSyntaxTheme"
+      ],
+      "sentence": "Pick from built-in presets or create a custom theme with defineSyntaxTheme() for brand-specific colors.",
+      "fact": "Core's custom syntax themes.",
+      "webOnly": true,
+      "reason": "defineSyntaxTheme is core's, not exported here."
+    }
+  ],
+  "src/theme/Theme.doc.mjs": [
+    {
+      "where": "props.theme",
+      "names": [
+        "defineTheme"
+      ],
+      "sentence": "use runtime `defineTheme()` for dynamic themes.",
+      "fact": "Core takes runtime themes from defineTheme.",
+      "webOnly": true,
+      "reason": "Runtime defineTheme is core's; themes here are built ahead of time."
+    }
+  ]
+}

@@ -453,8 +453,9 @@ describe('per-component results', () => {
         },
       ]),
     ).toEqual({result: 'fail', detail: 'RTL coverage-gap'});
-    // A verified-N/A reason that an applicable check now contradicts needs a
-    // new look when that check passes, and still fails when it fails.
+    // A verified-N/A reason that an applicable check now contradicts fails,
+    // whether that check passes or fails, until the entry is removed or
+    // replaced (architecture:rtl-audit-evidence OQ1, INV8).
     const stale = verdict => [
       {
         autoDiscovery: {
@@ -466,12 +467,12 @@ describe('per-component results', () => {
       },
     ];
     expect(rtlResult(button, stale('pass'))).toEqual({
-      result: 'reverify',
+      result: 'fail',
       detail: 'RTL stale-verified-na',
     });
     expect(rtlResult(button, stale('fail'))).toEqual({
       result: 'fail',
-      detail: '1 RTL check(s) failed',
+      detail: 'RTL stale-verified-na',
     });
     expect(rtlResult(button, [], 'failure').result).toBe('fail');
     expect(rtlResult(button, [], 'success').result).toBe('not-run');
@@ -769,10 +770,13 @@ describe('pr-component-a11y-contracts routing', () => {
     // The same gate as the WebKit interaction proofs, which the test join
     // also reads, without the weekly full WebKit run.
     expect(contracts.if).toBe(
-      ci.jobs['pr-interaction-webkit'].if.replace(
-        "(github.event_name != 'workflow_dispatch' || inputs.operation == 'webkit-weekly' && needs.webkit-weekly-request.result == 'success') && always()",
-        "github.event_name != 'workflow_dispatch' && always()",
-      ),
+      // The caps hold only the proofs themselves.
+      ci.jobs['pr-interaction-webkit'].if
+        .replace("needs.heavy-ci.outputs.held != 'true' && ", '')
+        .replace(
+          "(github.event_name != 'workflow_dispatch' || inputs.operation == 'webkit-weekly' && needs.webkit-weekly-request.result == 'success') && always()",
+          "github.event_name != 'workflow_dispatch' && always()",
+        ),
     );
     expect(contracts['runs-on']).toBe('ubuntu-latest');
     expect(contracts['timeout-minutes']).toBeLessThanOrEqual(15);
@@ -812,7 +816,10 @@ describe('pr-component-a11y-contracts routing', () => {
     const skipIndex = contracts.steps.findIndex(
       candidate => candidate.name === 'Skip the contracts outside their scope',
     );
+    // A clear step runs only after a first checkout try that ran and failed,
+    // so that try's condition holds for it too.
     for (const candidate of contracts.steps.slice(skipIndex + 1)) {
+      if (candidate.name === "Clear the first try's folder") continue;
       expect(candidate.if, candidate.name).toMatch(
         /steps\.scope\.outputs\.applies == 'true'|steps\.touched\.outputs\.contract_owners != ''|steps\.contracts\.outcome/,
       );
