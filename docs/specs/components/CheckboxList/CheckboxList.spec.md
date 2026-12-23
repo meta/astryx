@@ -104,9 +104,8 @@ Consumer migration instructions belong in consumer docs and release notes.
   `component:CheckboxListItem`.
 - List and option-row layout — owned by `component:List`; its `list-item`
   target reaches only the row root. The option row's own theme target,
-  `checkbox-list-item`, is CheckboxList's: it marks a row as a checkbox choice
-  and carries its `selected` and `disabled` states, which `list-item` does not
-  tell apart from an ordinary row.
+  `checkbox-list-item`, is CheckboxList's: it carries the checked-row fill that
+  CheckboxList paints and `list-item` does not.
 - The checkbox control, its indicator, focus ring, and pressed overlay — owned
   by `component:CheckboxInput` and CheckboxIndicator.
 - Group-label and validation-message presentation — owned by Field under `family:input-fields` (shared owner section)
@@ -271,9 +270,12 @@ reaches it. Item, not Text, renders option labels and descriptions in separate
 untargeted spans, so neither delegates to Text nor inherits the row-root
 `list-item` target; future exposure remains unsettled. Rich label content and end
 content are caller-provided, and end content intentionally stays outside
-CheckboxList's public theming ownership. The `Option row` uses
+CheckboxList's public theming ownership. The `Option row` carries
 `checkbox-list-item` on the painted row in groups and standalone items
-(`component:CheckboxListItem` FR20).
+(`component:CheckboxListItem` FR20). That row is a List row, so it also carries
+`list-item`; `checkbox-list-item` adds what CheckboxList paints there by
+default and `list-item` does not: the `--color-accent-muted` fill on an
+enabled, editable checked row (`component:CheckboxListItem` FR12).
 
 ## Family and system relationships
 
