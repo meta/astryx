@@ -1,0 +1,86 @@
+{
+  "format": "astryx-component-capabilities/1",
+  "generator": "scripts/generate-component-capabilities.mjs",
+  "capabilities": [
+    "camera",
+    "media",
+    "microphone",
+    "pdf",
+    "photos",
+    "web"
+  ],
+  "native": {
+    "camera": [
+      "AstryxBarcode",
+      "AstryxCameraView"
+    ],
+    "media": [
+      "AstryxAudio",
+      "AstryxVideoView"
+    ],
+    "microphone": [
+      "AstryxAudioRecorder"
+    ],
+    "pdf": [
+      "AstryxPdfModule",
+      "AstryxPdfView"
+    ],
+    "photos": [
+      "AstryxPhotoLibrary",
+      "AstryxPhotoThumbnailView"
+    ],
+    "web": [
+      "AstryxWebBundles",
+      "AstryxWebData",
+      "AstryxWebSessions",
+      "AstryxWebView",
+      "AstryxWebViewInfo"
+    ]
+  },
+  "entries": {
+    "./camera": "camera",
+    "./media": "media",
+    "./microphone": "microphone",
+    "./pdf": "pdf",
+    "./photos": "photos",
+    "./web": "web"
+  },
+  "names": {
+    "FileInput": {
+      "entry": ".",
+      "capabilities": [],
+      "via": {
+        "photos": [
+          "src/FileInput/FileInput.tsx"
+        ]
+      },
+      "enhancedBy": [
+        "photos"
+      ]
+    },
+    "WebContent": {
+      "entry": ".",
+      "capabilities": [
+        "web"
+      ],
+      "via": {
+        "web": [
+          "src/WebContent/WebContent.tsx",
+          "src/platform/capabilities/useWebView.ts"
+        ]
+      }
+    },
+    "WebView": {
+      "entry": ".",
+      "capabilities": [
+        "web"
+      ],
+      "via": {
+        "web": [
+          "src/WebView/WebView.tsx",
+          "src/platform/capabilities/useWebView.ts"
+        ]
+      }
+    }
+  }
+}

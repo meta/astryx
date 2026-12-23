@@ -27,7 +27,33 @@ export declare function mergeRecord(
 export declare function readDurations(file?: string): Record<string, number>;
 export declare function plainLog(text: string): string;
 export declare function nodeLegLogs(text: string): Map<string, string>;
-export declare function countedTestFiles(text: string): number | null;
-export declare function recordDurations(text: string): Record<string, number>;
+export declare function countedTestFiles(
+  text: string,
+  options?: {project?: string},
+): number | null;
+export declare function recordDurations(
+  text: string,
+  options?: {project?: 'node' | 'ui'},
+): Record<string, number>;
+export declare const UI_DURATIONS: string;
+export declare const UI_PER_FILE_SECONDS: number;
+export declare const UI_UNRECORDED_PERCENTILE: number;
+export declare const UI_FIRST_LEG_RESERVE_ENV: string;
+export declare function uiDurationsFile(): string;
+export declare function readUiDurations(file?: string): Record<string, number>;
+export declare function uiLegLogs(text: string): Map<string, string>;
+export declare function uiFileCost(
+  files: string[],
+  seconds: Record<string, number>,
+): (file: string) => number;
+export declare function partitionUiByDuration(
+  files: string[],
+  count: number,
+  seconds: Record<string, number>,
+  options?: {firstLegReserve?: number},
+): string[][];
+export declare function uiFirstLegReserve(
+  env?: Record<string, string | undefined>,
+): number;
 declare const DurationShardSequencer: typeof BaseSequencer;
 export default DurationShardSequencer;

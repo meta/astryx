@@ -88,9 +88,9 @@ hover.
   (`architecture:interaction-modality` INV11).
 - **Exit guard.** Leaving the trigger MUST NOT flicker the content out: the
   content stays until a short exit delay elapses or, for a container reveal,
-  until its fade completes, so a brush out and back in reads as one hover. Under
-  `prefers-reduced-motion: reduce` a container reveal's fade is instant
-  (`design:reduced-motion` DR3), so its content leaves at once.
+  until its fade completes, so a brush out and back in reads as one hover. Under reduced motion a container reveal's content leaves with DR2's short
+  cross-fade (`design:reduced-motion` DR2), under every pointer. Exit guard gap:
+  under reduced motion the reveal's content leaves at once.
 - **Pointer-specific.** Keyboard focus reveals immediately with no dwell. The
   hover gate never delays touch or a coarse pointer; whether a tap opens a
   surface stays with its owner (`architecture:interaction-modality` INV4).
@@ -106,20 +106,20 @@ hover.
 
 Inventory of hover-to-display surfaces and their defaults:
 
-| Surface                                         | Entry delay                               | Exit guard                              | Conforms                                             |
-| ----------------------------------------------- | ----------------------------------------- | --------------------------------------- | ---------------------------------------------------- |
-| `Tooltip`                                       | on, `delay`                               | `hideDelay`, else the hover bridge      | yes                                                  |
-| `HoverCard`                                     | on, `delay`                               | on, `hideDelay`                         | yes                                                  |
-| `TopNavMenu`                                    | on, `delay`                               | on, `hideDelay`                         | yes                                                  |
-| `TopNavMegaMenu`                                | on, `delay`                               | on, `hideDelay`                         | yes                                                  |
-| `DropdownMenu` submenu                          | on, no option                             | on, no option                           | partial: no `delay` or `hideDelay` option            |
-| `SideNavItem` collapsed flyout                  | on, no option                             | on, no option                           | partial: no `delay` or `hideDelay` option            |
-| `TopNavHeading` menu                            | none on a first open, no option           | on, no option                           | no: first open has no entry delay (gap, FR5)         |
-| `SideNavHeading` menu                           | none on a first open, no option           | on, no option                           | no: first open has no entry delay (gap, FR5)         |
-| `Slider` value tooltip                          | none (`delay` set to zero)                | on                                      | no: zero delay with no recorded reason               |
-| `Overlay` with `showOn="hover"`                 | none, no option                           | exit fade, instant under reduced motion | no: no entry delay                                   |
-| Container reveal (`Thumbnail`, `TreeList` rows) | opt-in                                    | exit fade, instant under reduced motion | partial: entry delay opt-in                          |
-| Markdown heading links                          | none (`module:Markdown/headingLinks` AR3) | exit fade, instant under reduced motion | partial: zero delay recorded in AR3 without a reason |
+| Surface                                         | Entry delay                               | Exit guard                              | Conforms                                                                                                 |
+| ----------------------------------------------- | ----------------------------------------- | --------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `Tooltip`                                       | on, `delay`                               | `hideDelay`, else the hover bridge      | yes                                                                                                      |
+| `HoverCard`                                     | on, `delay`                               | on, `hideDelay`                         | yes                                                                                                      |
+| `TopNavMenu`                                    | on, `delay`                               | on, `hideDelay`                         | yes                                                                                                      |
+| `TopNavMegaMenu`                                | on, `delay`                               | on, `hideDelay`                         | yes                                                                                                      |
+| `DropdownMenu` submenu                          | on, no option                             | on, no option                           | partial: no `delay` or `hideDelay` option                                                                |
+| `SideNavItem` collapsed flyout                  | on, no option                             | on, no option                           | partial: no `delay` or `hideDelay` option                                                                |
+| `TopNavHeading` menu                            | none on a first open, no option           | on, no option                           | no: first open has no entry delay (gap, FR5)                                                             |
+| `SideNavHeading` menu                           | none on a first open, no option           | on, no option                           | no: first open has no entry delay (gap, FR5)                                                             |
+| `Slider` value tooltip                          | none (`delay` set to zero)                | on                                      | no: zero delay with no recorded reason                                                                   |
+| `Overlay` with `showOn="hover"`                 | none, no option                           | exit fade, instant under reduced motion | no: no entry delay; Exit guard gap: the reduced-motion exit is instant                                   |
+| Container reveal (`Thumbnail`, `TreeList` rows) | opt-in                                    | exit fade, instant under reduced motion | partial: entry delay opt-in; Exit guard gap: the reduced-motion exit is instant                          |
+| Markdown heading links                          | none (`module:Markdown/headingLinks` AR3) | exit fade, instant under reduced motion | partial: zero delay recorded in AR3 without a reason; Exit guard gap: the reduced-motion exit is instant |
 
 A surface listed as not conforming is a gap for its owner to close or to justify
 with a recorded use case; this record does not change its shipped behavior.

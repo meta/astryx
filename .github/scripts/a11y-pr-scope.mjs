@@ -9,7 +9,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import {pathToFileURL} from 'node:url';
+import {fileURLToPath} from 'node:url';
 import componentPackages from '../../scripts/component-packages.cjs';
 import {
   buildStoryComponentRoutes,
@@ -183,7 +183,8 @@ export function resolvePrA11yComponents(
 
 if (
   process.argv[1] &&
-  import.meta.url === pathToFileURL(process.argv[1]).href
+  fs.existsSync(process.argv[1]) &&
+  fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
   const analysis = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
   console.log(resolvePrA11yComponents(analysis).join(','));

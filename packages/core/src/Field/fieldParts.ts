@@ -7,8 +7,8 @@
  * @input Uses BaseProps, FormLayoutContext, InputGroupContext, useDevWarning
  * @output Exports FieldInputBaseProps, the container and control part style
  *   props, and useFieldInputStyling
- * @position Shared styling contract for every Field-composed input
- *   (family:input-fields FR10): base props reach the primary semantic control,
+ * @position Shared styling contract for every Field-composed input:
+ *   base props reach the primary semantic control,
  *   there is no root `xstyle`/`className`/`style`, `container*` styles the Field
  *   box where one renders, and `control*` styles the visual control box.
  *
