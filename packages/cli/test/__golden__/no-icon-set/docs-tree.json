@@ -1671,6 +1671,7 @@
       "implementation-details-and-controls",
       "implementation-recharts-d3-and-vega-lite",
       "implementation-chart-type-recipes",
+      "implementation-line-legend-and-data-recipes",
       "implementation-motion",
       "implementation-example-walkthrough"
     ],

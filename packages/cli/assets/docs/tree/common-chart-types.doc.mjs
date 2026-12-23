@@ -60,6 +60,10 @@ export const docs = {
           text: 'Round the end away from the baseline, within the corner limit in "Corner radius limits" under "Chart styling" in {@link generic:chart-color-guidance}. For Recharts, D3, and Vega-Lite code, see "Bar corners" under "Chart type recipes" in {@link generic:layout-and-interactions-about}.',
         },
         {
+          type: 'prose',
+          text: 'The live examples in this guide use Astryx Charts, which is canary-only. **Visualization** (see {@link generic:visualization-overview}) says how to install it, and how to build the same charts on a stable Core with another renderer.',
+        },
+        {
           type: 'code',
           lang: 'tsx',
           label: 'Orders by product',
@@ -82,7 +86,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'Separate the segments with a 1px line in the surface color behind the chart, and round only the outer end of each stack: its highest segment that has a value. Astryx Charts doesn\'t draw the separator yet. For Recharts, D3, and Vega-Lite code, see "Stacked bars" under "Chart type recipes" in {@link generic:layout-and-interactions-about}.',
+          text: 'Separate the segments with a 1px line in the surface color behind the chart, and round only the outer end of each stack: its highest segment that has a value. Name the segments as "Non-color cues" in {@link generic:chart-defaults} says, so they read without color. Astryx Charts doesn\'t draw the separator or the segment names yet. For Recharts, D3, and Vega-Lite code, see "Stacked bars" under "Chart type recipes" in {@link generic:layout-and-interactions-about}.',
         },
         {
           type: 'heading',
@@ -100,6 +104,10 @@ export const docs = {
           code: "'use client';\n\nimport {Chart, ChartAxis, ChartGrid, bar} from '@astryxdesign/charts';\n\nconst data = [\n  {product: 'Sneakers', previous: 73, current: 94},\n  {product: 'Jackets', previous: 73, current: 81},\n  {product: 'Bags', previous: 55, current: 63},\n];\n\nexport default function GroupedBarChart() {\n  const series = [\n    bar('previous', {label: 'Last year', group: 'years'}),\n    bar('current', {label: 'This year', group: 'years'}),\n  ];\n  return (\n    <Chart\n      title=\"Orders this year and last year\"\n      subtitle=\"Average orders per week · Left: last year · Right: this year\"\n      data={data}\n      xKey=\"product\"\n      height={220}\n      yDomain={[0, 100]}\n      grid={<ChartGrid horizontal />}\n      axes={\n        <>\n          <ChartAxis position=\"left\" />\n          <ChartAxis position=\"bottom\" />\n        </>\n      }\n      legend\n      tooltip\n      series={series}\n    />\n  );\n}",
         },
         {
+          type: 'prose',
+          text: "Name each group under its bars, such as Last year and This year under each pair. Astryx Charts can't label the groups yet, so this example names them in the subtitle; use the subtitle only when your renderer can't label them.",
+        },
+        {
           type: 'heading',
           level: 3,
           text: 'Grouped and stacked bar chart',
@@ -113,6 +121,10 @@ export const docs = {
           lang: 'tsx',
           label: 'Orders by channel and year',
           code: "'use client';\n\nimport {Chart, ChartAxis, ChartGrid, bar} from '@astryxdesign/charts';\n\nconst data = [\n  {\n    product: 'Sneakers',\n    online: 64,\n    store: 30,\n    previousOnline: 49,\n    previousStore: 24,\n  },\n  {\n    product: 'Jackets',\n    online: 54,\n    store: 26,\n    previousOnline: 34,\n    previousStore: 46,\n  },\n  {\n    product: 'Bags',\n    online: 36,\n    store: 27,\n    previousOnline: 29,\n    previousStore: 26,\n  },\n];\n\nexport default function GroupedStackedBarChart() {\n  const series = [\n    bar('previousOnline', {\n      label: '2025 Online',\n      group: 'years',\n      stack: 'previous',\n    }),\n    bar('previousStore', {\n      label: '2025 In-store',\n      group: 'years',\n      stack: 'previous',\n    }),\n    bar('online', {\n      label: '2026 Online',\n      group: 'years',\n      stack: 'current',\n    }),\n    bar('store', {\n      label: '2026 In-store',\n      group: 'years',\n      stack: 'current',\n    }),\n  ];\n  return (\n    <Chart\n      title=\"Orders by channel and year\"\n      subtitle=\"Average orders per week · Left: 2025 · Right: 2026\"\n      data={data}\n      xKey=\"product\"\n      height={220}\n      yDomain={[0, 100]}\n      grid={<ChartGrid horizontal />}\n      axes={\n        <>\n          <ChartAxis position=\"left\" />\n          <ChartAxis position=\"bottom\" />\n        </>\n      }\n      legend\n      tooltip\n      series={series}\n    />\n  );\n}",
+        },
+        {
+          type: 'prose',
+          text: "Name each group under its bars, and each segment as for stacked bars. Astryx Charts can't draw those labels yet, so this example names the groups in the subtitle.",
         },
         {
           type: 'heading',
@@ -156,7 +168,11 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'With several lines, inspect one x value at a time and read every series at it. For Recharts, D3, and Vega-Lite code, see "Keyboard for several lines" under "Chart type recipes" in {@link generic:layout-and-interactions-about}.',
+          text: 'With several lines, inspect one x value at a time and read every series at it. For Recharts, D3, and Vega-Lite code, see "Keyboard for several lines" under "Line, legend, and data recipes" in {@link generic:layout-and-interactions-about}.',
+        },
+        {
+          type: 'prose',
+          text: 'Astryx Charts is canary-only: these examples need `@astryxdesign/charts@canary`, a matching Core canary, and `charts.css`. **Visualization** (see {@link generic:visualization-overview}) has the setup and a stable alternative.',
         },
         {
           type: 'code',
@@ -211,6 +227,10 @@ export const docs = {
           text: 'In other libraries: In Recharts, use `Area` with `fillOpacity={0.3}`, and a shared `stackId` to stack. In D3, use `area()`, with `stack()` for stacked areas. In Vega-Lite, use `mark: \'area\'` with `opacity: 0.3`: a `color` field stacks by default. The recipes in "Recharts, D3, and Vega-Lite" in {@link generic:layout-and-interactions-about} add the name, keyboard, and tooltip.',
         },
         {
+          type: 'prose',
+          text: 'Astryx Charts is canary-only: these examples need `@astryxdesign/charts@canary`, a matching Core canary, and `charts.css`. **Visualization** (see {@link generic:visualization-overview}) has the setup and a stable alternative.',
+        },
+        {
           type: 'code',
           lang: 'tsx',
           label: 'Online order volume',
@@ -262,6 +282,10 @@ export const docs = {
         {
           type: 'prose',
           text: 'Use a combined chart when two measures share a unit.',
+        },
+        {
+          type: 'prose',
+          text: 'Astryx Charts is canary-only: these examples need `@astryxdesign/charts@canary`, a matching Core canary, and `charts.css`. **Visualization** (see {@link generic:visualization-overview}) has the setup and a stable alternative.',
         },
         {
           type: 'code',
@@ -348,6 +372,10 @@ export const docs = {
           text: 'In other libraries: In Recharts, use `Scatter` in a `ScatterChart`. In D3, draw `circle` marks on two linear scales, and spread points sideways with `forceSimulation()` and `forceCollide()`. In Vega-Lite, use `mark: \'point\'`, and jitter points with an `xOffset` from a `random()` calculation. The recipes in "Recharts, D3, and Vega-Lite" in {@link generic:layout-and-interactions-about} add the name, keyboard, and tooltip.',
         },
         {
+          type: 'prose',
+          text: 'Astryx Charts is canary-only: these examples need `@astryxdesign/charts@canary`, a matching Core canary, and `charts.css`. **Visualization** (see {@link generic:visualization-overview}) has the setup and a stable alternative.',
+        },
+        {
           type: 'code',
           lang: 'tsx',
           label: 'Product views and orders',
@@ -411,6 +439,10 @@ export const docs = {
         {
           type: 'prose',
           text: 'In other libraries: Recharts has no heatmap mark. In D3, draw `rect` marks on two `scaleBand()` scales. Color counts with `scaleSequential()`, or `scaleQuantize()` for stepped bands, and use `scaleDiverging()` only around a meaningful midpoint. In Vega-Lite, use `mark: \'rect\'` with a nominal `x` and `y` and a sequential color scale, and set `domainMid` only for a meaningful midpoint. The recipes in "Recharts, D3, and Vega-Lite" in {@link generic:layout-and-interactions-about} add the name, keyboard, and tooltip.',
+        },
+        {
+          type: 'prose',
+          text: 'Astryx Charts is canary-only: these examples need `@astryxdesign/charts@canary`, a matching Core canary, and `charts.css`. **Visualization** (see {@link generic:visualization-overview}) has the setup and a stable alternative.',
         },
         {
           type: 'code',
