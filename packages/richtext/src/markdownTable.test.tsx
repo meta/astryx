@@ -372,6 +372,19 @@ describe('merged table cells', () => {
     expect(markdown.length).toBeLessThan(2_000_000);
   });
 
+  it('export every row of a long merged table with its cells under the same headers', () => {
+    const value = tableStateJSON([
+      [{text: 'Subject', colSpan: 3}, {text: 'Room'}],
+      ...Array.from({length: 500}, (_, index) => [
+        {text: `s${index}`, colSpan: 3},
+        {text: `r${index}`},
+      ]),
+    ]);
+    const lines = editorStateJSONToMarkdown(value).split('\n');
+    expect(lines[0]).toBe('| Subject |  |  | Room |');
+    expect(lines[lines.length - 1]).toBe('| s499 |  |  | r499 |');
+  });
+
   it('export each column with the alignment of the header-row cell that starts in it', () => {
     const value = tableStateJSON([
       [

@@ -226,27 +226,31 @@ function spanOf(value: number): number {
 /**
  * The table laid out on its grid, row by row. Lexical's table map walks every
  * position a stored span reaches, so this grid bounds spans first: a stored
- * value with a huge span stays cheap to export. The columns that spans add
- * across the whole table stop at `MAX_SPAN`, so many wide cells cannot make
- * the grid wide either. A merged cell covers every position its column and
- * row spans reach, and a row span stops at the last row. A position no cell
- * reaches, past the end of a short row, is empty.
+ * value with a huge span stays cheap to export. The table is at most
+ * `MAX_SPAN` columns wider than its row with the most cells: a span stops
+ * where it would leave a later cell in its row no column, so many wide cells
+ * cannot make the grid wide, and each row keeps its cells under the same
+ * columns. A merged cell covers every position its column and row spans
+ * reach, and a row span stops at the last row. A position no cell reaches,
+ * past the end of a short row, is empty.
  */
 function $tableGrid(table: TableNode): Array<Array<GridSlot | undefined>> {
   const rows = table.getChildren().filter($isTableRowNode);
   const grid: Array<Array<GridSlot | undefined>> = rows.map(() => []);
-  let addedColumns = 0;
+  const cellsOf = rows.map(row => row.getChildren().filter($isTableCellNode));
+  const width = MAX_SPAN + Math.max(0, ...cellsOf.map(cells => cells.length));
   rows.forEach((row, rowIndex) => {
     let column = 0;
-    for (const cell of row.getChildren().filter($isTableCellNode)) {
+    const cells = cellsOf[rowIndex];
+    cells.forEach((cell, cellIndex) => {
       while (grid[rowIndex][column] !== undefined) {
         column++;
       }
-      const colSpan = Math.min(
-        spanOf(cell.getColSpan()),
-        1 + MAX_SPAN - addedColumns,
+      const laterCells = cells.length - cellIndex - 1;
+      const colSpan = Math.max(
+        1,
+        Math.min(spanOf(cell.getColSpan()), width - column - laterCells),
       );
-      addedColumns += colSpan - 1;
       const rowSpan = Math.min(
         spanOf(cell.getRowSpan()),
         rows.length - rowIndex,
@@ -260,7 +264,7 @@ function $tableGrid(table: TableNode): Array<Array<GridSlot | undefined>> {
         }
       }
       column += colSpan;
-    }
+    });
   });
   return grid;
 }
