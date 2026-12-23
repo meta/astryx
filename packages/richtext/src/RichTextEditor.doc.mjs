@@ -123,7 +123,7 @@ export const docs = {
       name: 'plugins',
       type: 'ReactNode | RichTextEditorPlugins',
       description:
-        "Additional Lexical plugins rendered inside the composer. Compose mentions, autolink, and other editor behavior on top of the base editor. Pass an object of named plugins to replace a built-in plugin: an entry keyed history (undo history), list, link, markdownShortcuts, table or tabIndentation takes the place of that built-in (only a React element is an entry: an absent, null, false or other value keeps it, and an empty fragment (<></>) entry leaves it out; a markdownShortcuts entry also replaces the list-item shortcuts), for example Lexical's HistoryPlugin with your own delay, or RichTextEditorTablePlugin with hasCellMerge. Every other entry renders after the built-in plugins, in the object's key order.",
+        "Additional Lexical plugins rendered inside the composer. Compose mentions, autolink, and other editor behavior on top of the base editor. Pass an object of named plugins to replace a built-in plugin: an entry keyed history (undo history), list, link, markdownShortcuts, table or tabIndentation takes the place of that built-in (only a React element is an entry: an absent, null, false or other value keeps it, and an empty fragment (<></>) entry leaves it out; a markdownShortcuts entry also replaces the list-item shortcuts), for example Lexical's HistoryPlugin with your own delay, or RichTextEditorTablePlugin with hasCellMerge={false}. Every other entry renders after the built-in plugins, in the object's key order.",
     },
     {
       name: 'hasMarkdownShortcuts',
