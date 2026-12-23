@@ -5,8 +5,8 @@
  * @input The rendered range's events, its days (whole weeks), and the timezone
  * @output Month chip placements by week and level, cut around busy days, and
  *   each busy day's "+N more" count
- * @position Internal pure layout for MonthlyView (component:Schedule FR15–FR16,
- *   ORD4, PR4); no DOM reads, runs during render
+ * @position Internal pure layout for MonthlyView; no DOM reads, runs during
+ *   render
  */
 
 import {

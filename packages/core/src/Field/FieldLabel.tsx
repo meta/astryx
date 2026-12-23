@@ -40,6 +40,7 @@ import {
   useComponentTranslator,
 } from '../i18n/useComponentTranslator';
 import english from '../i18n/generated-english/Field/FieldLabel.generated';
+import {fieldFrameProps} from '../privateAttributes/fieldFrame.stylex';
 
 registerEnglishFallback(english);
 
@@ -68,10 +69,7 @@ const styles = stylex.create({
     fontSize: typeScaleVars['--text-label-size'],
     lineHeight: typeScaleVars['--text-label-leading'],
     fontWeight: fontWeightVars['--font-weight-medium'],
-    // The label names the control, so it takes the primary text colour. The
-    // description and the optionality marker stay secondary and read as
-    // supporting text beside it.
-    color: colorVars['--color-text-primary'],
+    color: colorVars['--color-text-secondary'],
     cursor: {
       default: 'pointer',
       ':is(:disabled,[aria-disabled="true"])': 'default',
@@ -383,6 +381,7 @@ export function FieldLabel({
         ref={forwardsDescriptionClick ? descriptionRef : undefined}
         id={descriptionID}
         {...(forwardsDescriptionClick ? descriptionClickProps : undefined)}
+        {...(forwardsDescriptionClick ? fieldFrameProps : undefined)}
         {...stylex.props(
           styles.description,
           forwardsDescriptionClick && styles.descriptionClickable,

@@ -19,12 +19,35 @@ verified_by:
     scripts/check-component-import-boundaries.test.mjs,
   ]
 deciding_specs:
-  [spec:AST-116/DEC-12, component:Timestamp/DEC-1, component:BottomSheet/DEC-5]
+  [
+    spec:AST-116/DEC-12,
+    component:Timestamp/DEC-1,
+    component:BottomSheet/DEC-5,
+    component:List/DEC-8,
+  ]
 ---
 
 # Component import boundaries architecture
 
 <!-- Describe the system, not the project: present tense, what it does. No proposals, history, pull requests, or research in the record; see docs/contributing/spec-writing.md and report its rubric results in the pull request. -->
+
+<!-- review-applicability:v1 -->
+
+```json
+{
+  "scope": "global",
+  "concerns": {
+    "deferred-load": {
+      "names": ["createModuleLoader"],
+      "patterns": [
+        "(?<!typeof\\s)\\bimport\\((?!\\s*['\"`][^'\"`]*['\"`]\\s*\\)\\.[A-Z])",
+        "(?<![\\w.])(?:React\\.)?lazy\\("
+      ],
+      "claims": ["INV1", "INV11", "DEC-6"]
+    }
+  }
+}
+```
 
 ## Contract at a glance
 
@@ -116,7 +139,9 @@ one pending load per module, caches a success, and resets after a failure.
   details card; ProgressBar's mark tooltips; the date range picker's popover Calendar and its touch counterpart, DateRangeInput's touch sheet (DEC-6); MobileNav's drawer; the touch sheets of DropdownMenu and
   ContextMenu, which share one menu sheet; the sheets of Selector and
   MultiSelector, which share one selector sheet; and the sheet presentations
-  of Popover, Tokenizer, and PowerSearch. In Lab: MediaPlayer's marker popover. These are the long-standing layer surfaces, and the touch sheet that DEC-6's third amendment adds beside the popover Calendar. Every other Core module loads statically, Tooltip and HoverCard code
+  of Popover, Tokenizer, and PowerSearch; and the toast viewport, with its
+  cards and its swipe, which loads on the first toast or once the page has
+  loaded and the browser is idle (`component:Toast` FR16). In Lab: MediaPlayer's marker popover. These are the long-standing layer surfaces, and the touch sheet that DEC-6's third amendment adds beside the popover Calendar. Every other Core module loads statically, Tooltip and HoverCard code
   included, and so does Text's truncation tooltip path: the truncation
   tooltip of Text and Heading, the cut-text tooltip of Button and
   TableHeaderCell, and Lab's LineClamp (DEC-6). The one exception is
@@ -146,10 +171,12 @@ one pending load per module, caches a success, and resets after a failure.
   events only; they recognize no gesture. A listed surface's own record may
   start the load earlier, at a moment after the page's first render that the
   record names, such as a field that resolves to its sheet presentation, the
-  page's first paint, or idle time. Outside a moment its own record names, no
-  load waits for the page's first paint or for idle time (INV11, DEC-6). A load
-  never starts during server render or the render that hydrates server
-  markup (`spec:AST-013` FR9).
+  page's first paint, or idle time. A surface's load at idle time starts
+  through `lazyLoadWhenIdle` (`utils/lazySurface`), which waits for the
+  page's own load and then for idle time (DEC-7). Outside a moment its own
+  record names, no load waits for the page's first paint or for idle time
+  (INV11, DEC-6). A load never starts during server render or the render that
+  hydrates server markup (`spec:AST-013` FR9).
 - **INV3 — The trigger contract is complete before load.** The trigger's
   role, accessible name, and tab stop, and the ARIA its own record gives its
   closed state, are in server and hydrating markup and do not change when the
@@ -274,12 +301,37 @@ one pending load per module, caches a success, and resets after a failure.
   Link and Avatar. It is an unused optional feature, and an engineering owner
   accepts its cost over the allowance (`component:Timestamp` DEC-1).
 
+  Named entry: AppShell's hidden-region code (`hiddenRegions`,
+  `component:AppShell` FR19–FR21) loads with AppShell, TopNav and MobileNav
+  on every page that renders them. On a page that hides no region it costs
+  under 1.4 KB gzip with AppShell, TopNav and SideNav, under 3.4 KB with
+  AppShell alone, under 0.6 KB with TopNav alone and under 0.5 KB with
+  MobileNav alone. It is an unused optional feature, and the owner,
+  `cixzhang`, accepts its cost over the allowance.
+
   Named entry: BottomSheet's asking before a close (`renderConfirmation`, its
   wait at the peek and its confirmation layer) costs under 1.6 KB gzip on a
   page that renders only BottomSheet. It is a core BottomSheet capability that
   every sheet that edits a draft needs, so it ships with the sheet; the
   engineering owner accepts its cost, 2026-12-07 (`component:BottomSheet`
   DEC-5).
+
+  Named entry: the lazy-surface boundary (`utils/lazySurface`), which keeps
+  the page mounted when a surface that loads through `React.lazy` fails to
+  import (INV6), costs at most 409 B gzip on a page that renders DropdownMenu
+  or ContextMenu without its bottom sheet, on a page that renders Timestamp
+  without its details card, and on the table page. The table page reaches it
+  through the `Table/tableContextMenu` → `ContextMenu` allowlist row (INV10)
+  and through Tokenizer, which Table's filtering plugin uses. It is an unused
+  optional feature, and an engineering owner accepts its cost over the
+  allowance (DEC-7).
+
+  Named entry: List's row tracker (`List/listLayoutTracker.ts`), which an
+  `animatedLayout` handle's row motion uses, costs under 2.1 KB gzip on a page
+  whose List or ListInput has no handle; ListInput reports its records through
+  List's layout updates. It is an unused optional feature there, and an
+  engineering owner accepts its cost over the allowance, so the shared handle
+  carries no List code (`component:List` DEC-8).
 
 - **INV11 — Core defers no load outside INV1's list.** Outside INV1's list, a Core
   module reaches every module it uses through a static import. Core has no
@@ -357,6 +409,8 @@ an allowlist row does.
   their description.
 - INV6 gap: a menu holding an essential action has no path to that action
   when its module fails to load (`architecture:interaction-modality` INV7).
+- INV6 gap: after a failed import, ProgressBar's mark tooltip does not load
+  again until the page reloads.
 - INV9 gap: the check does not measure INV7's wiring allowance. An entry's
   wiring for a capability it does not import can exceed 0.3 KB gzip, and the
   check does not fail.
@@ -371,13 +425,11 @@ an allowlist row does.
 - INV2 gap: Timestamp's details card and ProgressBar's mark tooltips render
   a `React.lazy` component with no intent gate, so their import starts at
   render, server render and hydration included.
-- INV2 gap: a data-driven DropdownMenu whose presentation resolves to the
-  sheet loads the sheet and its rows at mount, with no intent, and
-  `component:DropdownMenu` names no such moment. A popover menu loads
-  neither.
-- INV2 gap: a Popover whose presentation resolves to the sheet loads the
-  BottomSheet module in an Effect at mount, with no intent, and
-  `component:Popover` DEC-8 names no such moment.
+- INV2 gap: a Popover with a render-function trigger, whose presentation
+  resolves to the sheet, mounts the closed sheet at render, so the BottomSheet
+  module loads with no intent. The trigger's `aria-controls` always names
+  the sheet, so the sheet stays in the document, and `component:Popover`
+  DEC-8 names no such moment.
 - INV9 gap: the check does not fail when a module newly calls an existing
   module-loader function, which starts a listed load from a new place, or when
   a change adds an `import()` together with its own `DEFERRED_LOADS` row; it
@@ -527,6 +579,12 @@ this allowance. INV10 names it.
 Amended: `component:BottomSheet` DEC-5 accepts BottomSheet's asking before a
 close over this allowance. INV10 names it.
 
+Amended: DEC-7 accepts the lazy-surface boundary over this allowance. INV10
+names it.
+
+Amended: `component:List` DEC-8 accepts List's row tracker over this
+allowance. INV10 names it.
+
 ### DEC-6 — Core loads statically; only listed tooltips and layers that are not immediately visible load on demand
 
 **Reference:** `architecture:component-import-boundaries/DEC-6`
@@ -639,6 +697,38 @@ neither tooltips nor layers that are not immediately visible, and it replaces
 the third amendment's rule that the list grows only by an owner decision
 recorded in DEC-6 with this rule.
 
+### DEC-7 — The lazy-surface boundary's cost on pages that do not use it
+
+**Reference:** `architecture:component-import-boundaries/DEC-7`
+**Decider:** `cixzhang`, `2026-12-10 07:57 PT`
+
+> "approve `utils/lazySurface` as an interim internal module";
+> "accept up to +409 B on the five pages listed" — Owner decision, 2026-12-10
+> 07:57 PT (Cindy), the option she chose, on the lazy-surface module and its
+> cost
+
+A surface that loads through `React.lazy` throws its failed import while React
+renders. Without a boundary, the error reaches the root, and React unmounts
+the whole app, against INV6. `utils/lazySurface` puts an error boundary around
+each such surface. The boundary shows the surface's fallback, closes an open
+sheet, gives one right-click or long press back to the browser after a failed
+ContextMenu sheet, and lets the next intent import again. On pages that do not
+use these surfaces it costs, in gzip: 391 B on the menu page, 383 B on the
+table page, 409 B on a page that renders only ContextMenu, 332 B on a page
+that renders only DropdownMenu, and 358 B on a page that renders only
+Timestamp, each over INV10's 307 B allowance and at most 409 B; and 305 B on a
+page that renders only Item or only Selector, within it. The cost belongs to
+surfaces that load through `React.lazy`; a surface that loads through the
+shared module loader needs no boundary. Rejected: dropping INV6 behavior (the
+sheet close, the browser's own menu or callout after a failed ContextMenu
+sheet, or the retry on the next intent) to fit the allowance.
+
+Amended: `cixzhang`, `2026-12-21 14:27 PT`, the option she chose on where the
+idle-load helper lives: `utils/lazySurface` also exports `lazyLoadWhenIdle`.
+It is one helper for any listed surface whose record names idle time, and it
+is not specific to sheets (INV2). Rejected: a copy of the wait in each
+surface.
+
 ## Open questions
 
 - **OQ1 — Is 0.3 KB the right wiring allowance for INV7?** Proposed from the
@@ -653,7 +743,7 @@ recorded in DEC-6 with this rule.
 | Invariant  | Evidence                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Failure signal                                                                                                                                                                                                                                                                                                                          |
 | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | INV1, INV7 | The entry-boundary check (INV9) with a positive control per kind: a fixture entry that imports a listed surface statically, and one that imports a capability                                                                                                                                                                                                                                                                                                                                                                    | An entry whose crossings are checked reaches a listed surface's module or a capability module statically outside the allowlist, other than a Core component's static import of the Tooltip or HoverCard path for its own tooltip or card; a component reaches a capability module with `import()`; a positive control passes            |
-| INV2       | Unit tests per listed surface: no load before intent; one load per intent kind (mouse or pen enter, focus, pointer down, open request); none during server render or hydration; outside a moment the surface's record names, no load that waits for the first paint or for idle time, and none without intent                                                                                                                                                                                                                    | A load before intent, during server render, or during hydration; an intent that starts no load; a gesture recognizer in the pre-load listeners; a load that waits for the first paint or for idle time outside a moment the surface's record names                                                                                      |
+| INV2       | Unit tests per listed surface: no load before intent; one load per intent kind (mouse or pen enter, focus, pointer down, open request); none during server render or hydration; outside a moment the surface's record names, no load that waits for the first paint or for idle time, and none without intent; `utils/lazySurface.idle.test.ts` for the wait for the page's load and for idle time                                                                                                                               | A load before intent, during server render, or during hydration; an intent that starts no load; a gesture recognizer in the pre-load listeners; a load that waits for the first paint or for idle time outside a moment the surface's record names                                                                                      |
 | INV3       | Server render then hydrate, plus real-browser tests (Chromium and WebKit) with axe before and after load                                                                                                                                                                                                                                                                                                                                                                                                                         | Closed-state trigger ARIA differs between server, hydration, and after load; an ARIA reference names a missing element; focus moves or content remounts on load                                                                                                                                                                         |
 | INV4       | Tests with a deferred loader: hover, tap, focus, and open request before load; leave, blur, and a later intent before load                                                                                                                                                                                                                                                                                                                                                                                                       | A held intent lost or replayed twice; a hover delay restarted at load; a stale intent opening after a newer one; a replayed tap without outside dismissal                                                                                                                                                                               |
 | INV5       | Real-browser layout test: trigger box before and after load; no paint of a closed surface                                                                                                                                                                                                                                                                                                                                                                                                                                        | Any trigger box change; a closed surface painted; a false state during load                                                                                                                                                                                                                                                             |

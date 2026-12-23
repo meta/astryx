@@ -1,5 +1,75 @@
 # @astryxdesign/richtext
 
+# 0.7.33
+
+#### Fixes
+
+- The rich text link popover now marks the text its address will reach while the URL field has focus, in the system selection colors. Before, the field took the page's selection and the editor showed nothing selected, so you could not see which words the address would apply to.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @potatowagon
+
+---
+
+# 0.7.32
+
+#### Fixes
+
+- A disabled RichTextEditor stays in the tab order and is announced as disabled, so keyboard and screen-reader users can find it and hear why it takes no input. Under keyboard focus it shows the field's focus ring. It still refuses input, and its links still do not navigate and are not tab stops.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @cixzhang
+
+---
+
+# 0.7.31
+
+#### Other Changes
+
+- Source comments in @astryxdesign/richtext move header claim citations beside the code they govern, and drop the citations a record now links and one pull request reference. Published source and declarations change only in comment text; no behavior change.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @cixzhang
+
+---
+
+# 0.7.30
+
+---
+
+# 0.7.29
+
+---
+
+# 0.7.28
+
+---
+
+# 0.7.27
+
+---
+
+# 0.7.26
+
+---
+
+# 0.7.25
+
+---
+
+# 0.7.24
+
+---
+
 # 0.7.23
 
 #### Fixes

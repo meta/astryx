@@ -27,7 +27,8 @@ affects_consumer_docs: []
     "packages/core/src/Item/**",
     "packages/core/src/Toast/**",
     "packages/core/src/Swipe/**",
-    "packages/core/src/motion/uikit/swipeActions.ts"
+    "packages/core/src/motion/uikit/swipeActions.ts",
+    "packages/core/src/motion/uikit/gestures.ts"
   ]
 }
 ```

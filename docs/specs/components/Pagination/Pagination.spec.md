@@ -18,6 +18,7 @@ verified_by:
     packages/core/src/Pagination/__tests__/PaginationTextSize.interaction.browser.spec.ts,
     packages/core/src/RadioList/__tests__/RadioGroup.a11y.test.tsx,
     packages/core/src/RadioList/__tests__/RadioGroup.a11y.chromium.spec.ts,
+    packages/core/src/RadioList/__tests__/RadioGroup.inventory.a11y.chromium.spec.ts,
     packages/core/src/hooks/useListFocus.test.tsx,
     packages/core/src/theme/themingTargets.test.ts,
     scripts/check-knowledge.mjs,
@@ -33,7 +34,14 @@ architecture:
   ]
 contributing: []
 system_specs:
-  [spec:AST-020/FR15, spec:AST-085, spec:AST-086, spec:AST-094, spec:AST-102]
+  [
+    spec:AST-020/FR15,
+    spec:AST-085,
+    spec:AST-086,
+    spec:AST-094,
+    spec:AST-102,
+    spec:AST-085/FR1,
+  ]
 ---
 
 # Pagination component contract
