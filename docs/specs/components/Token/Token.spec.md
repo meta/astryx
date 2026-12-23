@@ -70,7 +70,8 @@ action beside the chip's own action.
 - Released default preserved: `yes`
 - Compatibility class: no public prop or default change. The DOM and styling
   output change: a plain-text label with no right-to-left letter gets
-  `dir="ltr"`, and the label isolates its text (`unicode-bidi: isolate`)
+  `dir="ltr"`, the label isolates its text (`unicode-bidi: isolate`), and a
+  clickable token's caller `aria-label` moves from the root to its inner button
 - Controlled/uncontrolled behavior: not applicable; Token holds no state
 - Migration decision: none
 
@@ -175,8 +176,9 @@ Consumer migration instructions belong in consumer docs and release notes.
   (FR5).
 - **ORD2 — Root attributes.** Component class and `data-color`/`data-size`/`data-disabled` →
   component styles → `xstyle` → `className` → `style` → caller props → `data-testid`, hidden-label
-  `aria-label`, and `aria-description`. A hidden label's `aria-label` replaces
-  a caller `aria-label`.
+  `aria-label`, and `aria-description`. On the root, a hidden label's
+  `aria-label` replaces a caller `aria-label`; in the clickable structure a
+  caller `aria-label` names the inner button instead (FR10).
 - **ORD3 — Remove click.** Stop propagation → `onRemove`.
 
 ### Performance and resources
@@ -193,7 +195,7 @@ Consumer migration instructions belong in consumer docs and release notes.
   the HTML interactive-content rule holds.
 - **AR2 — Names.** In the clickable and link-and-remove structures the inner
   button or link takes its name from the Label, or, in the clickable structure,
-  from a caller `aria-labelledby` or `aria-label`, which should contain the visible label (FR10). In the link structure the link
+  from a caller `aria-labelledby` or `aria-label` (FR10). AR2 limit: Token does not check that a caller `aria-label` contains the visible Label (WCAG 2.2 2.5.3). In the link structure the link
   is the root and takes its name from all of its content, including End content
   (a label "Inbox" with a count reads "Inbox 12"). The
   Remove button is named by the translated "Remove {label}" string. Inside
@@ -201,7 +203,8 @@ Consumer migration instructions belong in consumer docs and release notes.
   token's inner button is named by its full visible text, and its Remove button
   by the same translated string over that text.
 - **AR3 — Hidden label.** With `isLabelHidden`, the Label text stays in the
-  accessibility tree and names the token, and no element with the generic role
+  accessibility tree and names the token, unless a caller `aria-label` or
+  `aria-labelledby` names a clickable token's inner button (AR2), and no element with the generic role
   carries a name (WAI-ARIA 1.2). The root carries `aria-label` equal to the
   label. Implementation gap: on the static, clickable, and link-and-remove
   structures that root is a role-less `span`.
@@ -263,7 +266,7 @@ token's text color.
 | FR8                           | `Token.test.tsx` custom-color test; `extensibleAxes.test.ts`; `themingTargets.test.ts`                                                                                                                     | Theme-added color; map wiring                                                                                                                                                                             | Dropping the `color` reflection fails. Gap: no test asserts `data-size` or any tone's paint; those are visible only in `Token.stories.tsx`.                                                                                                                                                                                                                                                       | `audit:Token/theming`  |
 | FR9, AR4                      | `Token.stories.tsx` clickable and link fixtures in a browser                                                                                                                                               | Hover, press, keyboard focus on the token                                                                                                                                                                 | Gap: no automated check covers overlays or indicators, and no story renders a clickable or link token with Remove, so the double indicator on Remove has no fixture.                                                                                                                                                                                                                              | `audit:Token/design`   |
 | PR1                           | Source review                                                                                                                                                                                              | Every structure                                                                                                                                                                                           | Gap: no automated check fails if Token adds a per-token listener, observer, or timer.                                                                                                                                                                                                                                                                                                             | `audit:Token/behavior` |
-| AR2, AR3, AR5, AR7            | Accessibility-tree evidence (`spec:AST-009` FR3)                                                                                                                                                           | Every structure; hidden label; description; disabled                                                                                                                                                      | Gap: no accessibility-tree check proves the computed names, the hidden-label name, the description, or the disabled state; the unit tests assert DOM attributes only.                                                                                                                                                                                                                             | `audit:Token/a11y`     |
+| AR2, AR3, AR5, AR7            | Accessibility-tree evidence (`spec:AST-009` FR3)                                                                                                                                                           | Every structure; hidden label; description; disabled                                                                                                                                                      | Gap: apart from a clickable token's caller `aria-label` (`TokenCallerName.a11y.chromium.spec.ts`), no accessibility-tree check proves the computed names, the hidden-label name, the description, or the disabled state; the unit tests assert DOM attributes only.                                                                                                                               | `audit:Token/a11y`     |
 | `design:bidirectionality` DR2 | `MixedDirectionText.a11y.chromium.spec.ts`                                                                                                                                                                 | `https://`, `.com`, `+3`, `@alice`, `iPhone جديد` and `example.com موقع` under RTL and LTR (Mixed Direction story)                                                                                        | A label whose weak or neutral characters reorder under RTL (`//:https`, `com.`, `3+`, `alice@`), or right-to-left text with a leading Latin word that lays out left to right, fails on each character's rendered position.                                                                                                                                                                        | `audit:Token/layout`   |
 
 ## Decision log

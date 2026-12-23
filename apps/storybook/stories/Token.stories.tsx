@@ -344,10 +344,6 @@ function RemovableRow({
   );
 }
 
-/**
- * Long end content in a narrow space: the value shrinks with the label, so
- * the Remove button stays inside the token at any text size.
- */
 /** Clickable tokens with the same label, told apart by `aria-label`. */
 export const RepeatedLabels: Story = {
   render: () => (
@@ -367,6 +363,10 @@ export const RepeatedLabels: Story = {
   ),
 };
 
+/**
+ * Long end content in a narrow space: the value shrinks with the label, so
+ * the Remove button stays inside the token at any text size.
+ */
 export const LongEndContentInNarrowSpace: Story = {
   render: () => (
     <div
