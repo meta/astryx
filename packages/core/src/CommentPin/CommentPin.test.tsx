@@ -743,7 +743,7 @@ describe('CommentPin', () => {
     fireEvent.pointerEnter(marker, {pointerType: 'mouse'});
     fireEvent.mouseEnter(marker);
     fireEvent.pointerMove(marker, {pointerType: 'mouse'});
-    fireEvent.focus(marker);
+    fireEvent.focusIn(marker);
 
     // The host's own hover handler still runs: the preview is its to show.
     expect(onPointerEnter).toHaveBeenCalledTimes(1);
