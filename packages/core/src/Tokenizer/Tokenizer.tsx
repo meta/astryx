@@ -2008,7 +2008,10 @@ export function Tokenizer<T extends SearchableItem>({
           }, 0);
         }
       }}
-      onPointerCancelCapture={endPress}
+      onPointerCancelCapture={event => {
+        inputDisabledPointerFocusProps.onPointerCancelCapture(event);
+        endPress();
+      }}
       onFocusCapture={handleFocusCapture}
       onBlurCapture={handleBlurCapture}
       // Keys on the field's other controls (clear button, tokens) reach a
