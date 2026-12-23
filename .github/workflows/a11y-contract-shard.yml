@@ -143,7 +143,8 @@ jobs:
           fi
           for leg in $found; do cat "leg-$leg.txt"; done | awk '!seen[$0]++' > contract-tests.txt
           # The timing proofs' leg runs on one worker; a run that includes it does too.
-          workers=$(for leg in $found; do cat "workers-$leg.txt"; done | sort -n | head -1)
+          # A commit from before the planner wrote a worker count runs on 4.
+          workers=$(for leg in $found; do cat "workers-$leg.txt" 2>/dev/null || echo 4; done | sort -n | head -1)
           echo "legs=${found# }" >> "$GITHUB_OUTPUT"
           echo "workers=$workers" >> "$GITHUB_OUTPUT"
           echo "$SPEC is in leg(s)${found} of 7 at $SHA."

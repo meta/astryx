@@ -136,7 +136,7 @@ describe('the single contract-leg dispatch', () => {
     );
     // A run that includes the timing proofs' leg takes its single worker.
     expect(find).toContain(
-      'workers=$(for leg in $found; do cat "workers-$leg.txt"; done | sort -n | head -1)',
+      'workers=$(for leg in $found; do cat "workers-$leg.txt" 2>/dev/null || echo 4; done | sort -n | head -1)',
     );
     expect(run.env.A11Y_CONTRACT_WORKERS).toBe(
       '${{ steps.legs.outputs.workers }}',
@@ -258,14 +258,14 @@ describe('the single contract-leg dispatch', () => {
   });
 
   /** Runs the leg-finding step with a fake `node` that lists each leg; `one` names legs on one worker. */
-  function findLegs(legs, one = []) {
+  function findLegs(legs, one = [], oldPlanner = false) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'a11y-legs-'));
     try {
       const bin = path.join(dir, 'bin');
       fs.mkdirSync(bin);
       fs.writeFileSync(
         path.join(bin, 'node'),
-        `#!/bin/bash\nleg=\${3%%/*}\ncase " ${one.join(' ')} " in *" $leg "*) echo 1 > "$5";; *) echo 4 > "$5";; esac\ncase "$leg" in\n${Object.entries(
+        `#!/bin/bash\nleg=\${3%%/*}\n${oldPlanner ? '' : `case " ${one.join(' ')} " in *" $leg "*) echo 1 > "$5";; *) echo 4 > "$5";; esac\n`}case "$leg" in\n${Object.entries(
           legs,
         )
           .map(
@@ -332,6 +332,10 @@ describe('the single contract-leg dispatch', () => {
     // A run that includes the timing proofs' leg runs on its one worker.
     const timing = findLegs({7: [more]}, [7]);
     expect(timing.output).toBe('legs=7\nworkers=1\n');
+    // A commit from before the planner wrote a worker count runs on 4.
+    const old = findLegs({5: [more]}, [], true);
+    expect(old.status, old.log).toBe(0);
+    expect(old.output).toBe('legs=5\nworkers=4\n');
   });
 
   it('fails by name when no leg lists the spec', () => {
