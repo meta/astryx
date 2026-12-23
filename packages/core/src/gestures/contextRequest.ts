@@ -14,7 +14,7 @@ import {lockSelection} from '../utils/selectionLock';
 import {sharedWeakSet} from '../utils/sharedRealm';
 import {getGestureHost, type GestureHost} from './GestureHost';
 import {LongPressGestureRecognizer} from './LongPressGestureRecognizer';
-import {isContextRequestKey, MENU_ECHO_MS} from './contextRequestKey';
+import {isContextRequestKey, MENU_ECHO_MS} from '../utils/inputStream';
 import type {PointerKind} from './types';
 
 /** What a context request reports. */

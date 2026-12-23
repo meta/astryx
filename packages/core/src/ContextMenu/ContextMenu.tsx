@@ -63,7 +63,7 @@ import {
   preloadMenuBottomSheetActionList,
 } from '../DropdownMenu/lazyMenuBottomSheet';
 import {useLongPressDetector} from '../hooks/useLongPress';
-import {isContextRequestKey, MENU_ECHO_MS} from '../gestures/contextRequestKey';
+import {isContextRequestKey, MENU_ECHO_MS} from '../utils/inputStream';
 import {isRtlElement} from '../hooks/isRtlElement';
 import {isAndroidPlatform} from '../utils/isApplePlatform';
 import {layerAnimations} from '../Layer/layerAnimations.stylex';

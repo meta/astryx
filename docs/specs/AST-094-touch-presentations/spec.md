@@ -35,7 +35,6 @@ verified_by:
     "packages/core/src/Layer/holdEntranceInput.ts",
     "packages/core/src/Layer/inputHold.ts",
     "packages/core/src/gestures/contextRequest.ts",
-    "packages/core/src/gestures/contextRequestKey.ts",
     "packages/core/src/gestures/tapWobble.ts",
     "packages/core/src/gestures/GestureArena.ts",
     "packages/core/src/gestures/GestureHost.ts",
@@ -1017,11 +1016,7 @@ under a finger, and a mouse follows `module:DropdownMenu/useMenuPress` FR3 and
   browser's own menu closed. A hold loses to a claim another recognizer made
   first. The headless context menu (`spec:AST-107` FR8) makes its request
   through it, and ContextMenu through that menu (`component:ContextMenu`
-  FR10). Its key rule (which keys request, `isContextRequestKey`, and the
-  echo window after them, `MENU_ECHO_MS`) sits in a leaf,
-  `gestures/contextRequestKey.ts`, that the module and ContextMenu's trigger
-  both import, so a menu reads a keyboard request without loading the gesture
-  host. One module keeps these rules the same in every menu. The
+  FR10). One module keeps these rules the same in every menu. The
   press model has a fine-pointer profile with no delay (FR11); and with a
   mouse, a trackpad, or a pen where the primary pointer is fine a reorder
   starts on a drag from its handle without a hold, while a pen where the
