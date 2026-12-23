@@ -125,13 +125,16 @@ export const CORE_BOUNDARIES = {
   // `tooltipPresentInterest`; every scoped context uses `layerScopedContext`.
   // A tooltip's trigger part (`tooltipTrigger`, `tooltipDescription`,
   // `tooltipIntentRecorder`) holds its ids, hidden description and intent
-  // listeners, and loads its layer module (`useTooltip`) on intent.
+  // listeners, and loads its layer module (`useTooltip`) on intent. It
+  // renders the layer's position marker (`layerPositionMarker`) until the
+  // layer loads.
   baseModulesInSurfaceFolders: [
     'Tooltip/tooltipPresentInterest',
     'Tooltip/tooltipTrigger',
     'Tooltip/tooltipIntentRecorder',
     'Tooltip/tooltipDescription',
     'Layer/layerScopedContext',
+    'Layer/layerPositionMarker',
   ],
   // The shared internal touch modules, the layer's touch trigger, and the
   // gesture counter, which holds the touch tap recognizer.

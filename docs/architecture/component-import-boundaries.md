@@ -106,7 +106,7 @@ Some modules in a surface or capability folder are base code: the trigger
 contract a surface folder keeps for base imports
 (`Tooltip/tooltipPresentInterest`, `Tooltip/tooltipTrigger`,
 `Tooltip/tooltipDescription`, `Tooltip/tooltipIntentRecorder`,
-`Layer/layerScopedContext`), and a capability's own import (a Table plugin's folder index and the modules it
+`Layer/layerScopedContext`, `Layer/layerPositionMarker`), and a capability's own import (a Table plugin's folder index and the modules it
 re-exports, and `SnapPaging/SnapPaging`). INV7's wiring lives in base code:
 the component's own modules or the capability's own import. A wiring module
 such as the Table's `tableColumnWindowing` stays base code while it imports
@@ -434,7 +434,8 @@ an allowlist row does.
   its seven surface folders as a surface module, except the base modules
   the system model names (`Tooltip/tooltipPresentInterest`,
   `Tooltip/tooltipTrigger`, `Tooltip/tooltipDescription`,
-  `Tooltip/tooltipIntentRecorder`, `Layer/layerScopedContext`). The seven folders are `Tooltip/`, `HoverCard/`,
+  `Tooltip/tooltipIntentRecorder`, `Layer/layerScopedContext`,
+  `Layer/layerPositionMarker`). The seven folders are `Tooltip/`, `HoverCard/`,
   `Popover/`, `DropdownMenu/`, `ContextMenu/`, `BottomSheet/`, and `Layer/`.
   It labels the allowed Tooltip-path and cell-menu crossings INV1, not
   INV10, and it fails an allowed crossing that has no row. The bundle and

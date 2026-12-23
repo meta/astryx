@@ -26,7 +26,7 @@ import {
   type ReactNode,
 } from 'react';
 import type {ContextRenderProps} from '../Layer/useLayer';
-import {LayerPositionMarker} from '../Layer/layerScopedContext';
+import {LayerPositionMarker} from '../Layer/layerPositionMarker';
 import {useTapRecognizer, TOUCH_POINTER_TYPES} from '../Layer/gestureCounter';
 import {useCommittedRef} from '../hooks/useCommittedRef';
 import {holdMouseMoves, subscribeInput} from '../utils/inputStream';

@@ -34,7 +34,8 @@ import * as stylex from '@stylexjs/stylex';
 import {unfoldedDuoInset} from './unfoldedDuoInset.stylex';
 import type {StyleXStyles} from '@stylexjs/stylex';
 import {createPortal} from 'react-dom';
-import {LayerContentBoundary, LayerPositionMarker} from './layerScopedContext';
+import {LayerContentBoundary} from './layerScopedContext';
+import {LayerPositionMarker} from './layerPositionMarker';
 import {layerClickBoundary} from './layerClickBoundary';
 import {addAnchorName, readAnchorNames, removeAnchorName} from './anchorName';
 import {
