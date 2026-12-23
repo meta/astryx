@@ -114,7 +114,10 @@ import {
   type FieldInputBaseProps,
   useFieldInputStyling,
 } from '../Field/fieldParts';
-import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
+import {
+  inputDisabledFocusStyles,
+  inputDisabledPointerFocusProps,
+} from '../Field/inputDisabledFocus';
 import type {SizeValue} from '../utils/types';
 import {themeProps} from '../utils/themeProps';
 
@@ -488,6 +491,7 @@ export function TextInput({
 
   const inputWrapper = (
     <div
+      {...inputDisabledPointerFocusProps}
       {...fieldBoxProps}
       ref={el => {
         containerRef.current = el;

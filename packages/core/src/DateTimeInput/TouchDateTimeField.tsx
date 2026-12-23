@@ -39,7 +39,10 @@ import {
   fieldBoxProps,
   fieldEditorProps,
 } from '../privateAttributes/focusOwner.stylex';
-import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
+import {
+  inputDisabledFocusStyles,
+  inputDisabledPointerFocusProps,
+} from '../Field/inputDisabledFocus';
 import {BottomSheet} from '../BottomSheet';
 import {Button} from '../Button';
 import {useCalendarConstraints, type ISODateString} from '../Calendar';
@@ -1323,6 +1326,7 @@ export function TouchDateTimeField({
           controlStyle,
         )}>
         <div
+          {...inputDisabledPointerFocusProps}
           {...fieldBoxProps}
           onClick={event => {
             if (event.target === event.currentTarget) {
@@ -1419,6 +1423,7 @@ export function TouchDateTimeField({
         </div>
 
         <div
+          {...inputDisabledPointerFocusProps}
           {...fieldBoxProps}
           onClick={event => {
             if (event.target === event.currentTarget) {

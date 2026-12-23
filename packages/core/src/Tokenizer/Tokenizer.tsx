@@ -60,7 +60,10 @@ import {
   type FieldInputBaseProps,
   useFieldInputStyling,
 } from '../Field/fieldParts';
-import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
+import {
+  inputDisabledFocusStyles,
+  inputDisabledPointerFocusProps,
+} from '../Field/inputDisabledFocus';
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import {
   useScrollableArea,
@@ -1145,7 +1148,8 @@ export function Tokenizer<T extends SearchableItem>({
   const {onPointerDown: armTapStop, onMouseDown: stopTap} =
     useTapStop('mousedown');
   const handlePointerDownCapture = useCallback(
-    (e: React.PointerEvent) => {
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      inputDisabledPointerFocusProps.onPointerDownCapture(e);
       armTapStop(e);
       lastPressRef.current = {
         inputHadFocus:
@@ -1590,7 +1594,8 @@ export function Tokenizer<T extends SearchableItem>({
   );
 
   const handleBlurCapture = useCallback(
-    (e: React.FocusEvent) => {
+    (e: React.FocusEvent<HTMLDivElement>) => {
+      inputDisabledPointerFocusProps.onBlurCapture(e);
       if (!isFocusInTokenizer(e.relatedTarget)) {
         hasReportedFocusRef.current = false;
         // Focus left the field: no hand-off is owed any more.
@@ -1972,6 +1977,7 @@ export function Tokenizer<T extends SearchableItem>({
 
   const wrapperContent = (
     <div
+      {...inputDisabledPointerFocusProps}
       {...fieldBoxProps}
       ref={wrapperCallbackRef}
       role="group"

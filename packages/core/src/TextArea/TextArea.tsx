@@ -58,7 +58,10 @@ import {
   type FieldInputBaseProps,
   useFieldInputStyling,
 } from '../Field/fieldParts';
-import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
+import {
+  inputDisabledFocusStyles,
+  inputDisabledPointerFocusProps,
+} from '../Field/inputDisabledFocus';
 import type {SizeValue} from '../utils/types';
 import {useInputContainer} from '../hooks/useInputContainer';
 import {useInputStatusIcon} from '../hooks/useInputStatusIcon';
@@ -641,6 +644,7 @@ export function TextArea({
       labelTooltip={labelTooltip}
       width={width}>
       <div
+        {...inputDisabledPointerFocusProps}
         {...fieldBoxProps}
         ref={el => {
           containerRef.current = el;

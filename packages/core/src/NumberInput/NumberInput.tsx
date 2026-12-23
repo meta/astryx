@@ -64,7 +64,10 @@ import {withholdCallerHandlers} from '../utils/disabledInteraction';
 import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
 import {usePressFeedback} from '../hooks/usePressFeedback';
 import {lockSelection, locksSelectionFor} from '../utils/selectionLock';
-import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
+import {
+  inputDisabledFocusStyles,
+  inputDisabledPointerFocusProps,
+} from '../Field/inputDisabledFocus';
 import {
   inputRowSizeStyles,
   inputRowStepperSizeStyles,
@@ -1374,6 +1377,7 @@ export function NumberInput({
 
   const inputWrapper = (
     <div
+      {...inputDisabledPointerFocusProps}
       {...fieldBoxProps}
       ref={el => {
         containerRef.current = el;

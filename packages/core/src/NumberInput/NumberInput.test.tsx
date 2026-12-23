@@ -32,7 +32,7 @@ const RING = stylex
       ring: {
         boxShadow: {
           default: null,
-          ':has(> [aria-disabled="true"]:focus-visible)': `inset 0px 0px 0px 2px ${colorVars['--color-accent-muted']}`,
+          ':not([data-astryx-pointer-focus]):has(> [aria-disabled="true"]:focus-visible)': `inset 0px 0px 0px 2px ${colorVars['--color-accent-muted']}`,
         },
       },
     }).ring,

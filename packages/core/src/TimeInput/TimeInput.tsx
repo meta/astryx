@@ -37,7 +37,10 @@ import {
   fieldBoxProps,
   fieldEditorProps,
 } from '../privateAttributes/focusOwner.stylex';
-import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
+import {
+  inputDisabledFocusStyles,
+  inputDisabledPointerFocusProps,
+} from '../Field/inputDisabledFocus';
 import {useEntryErrorBehavior} from '../Field/useEntryErrorBehavior';
 import type {EntryErrorBehavior} from '../FormLayout/FormLayoutContext';
 import {colorVars, typographyVars, typeScaleVars} from '../theme/tokens.stylex';
@@ -814,6 +817,7 @@ function TimeField({
 
   const inputWrapper = (
     <div
+      {...inputDisabledPointerFocusProps}
       {...fieldBoxProps}
       ref={el => {
         containerRef.current = el;

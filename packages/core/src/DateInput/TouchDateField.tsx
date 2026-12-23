@@ -66,7 +66,10 @@ import {
 } from '../privateAttributes/focusOwner.stylex';
 import * as stylex from '@stylexjs/stylex';
 import {inputRowSizeStyles} from '../Field/inputStyles.stylex';
-import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
+import {
+  inputDisabledFocusStyles,
+  inputDisabledPointerFocusProps,
+} from '../Field/inputDisabledFocus';
 import {BottomSheet} from '../BottomSheet';
 import {Button} from '../Button';
 import {useCalendarConstraints} from '../Calendar';
@@ -1362,6 +1365,7 @@ export function TouchDateField({
 
   const inputWrapper = (
     <div
+      {...inputDisabledPointerFocusProps}
       {...fieldBoxProps}
       ref={el => {
         // Anchor + hover/focus listeners for the disabled-message tooltip.

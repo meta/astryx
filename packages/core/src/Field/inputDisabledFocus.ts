@@ -3,22 +3,53 @@
 /**
  * @file inputDisabledFocus.ts
  * @input Uses StyleX and theme tokens
- * @output inputDisabledFocusStyles (internal; not re-exported from Field/index.ts):
- *   the one place every field's disabled focus ring is defined
+ * @output inputDisabledFocusStyles and inputDisabledPointerFocusProps
+ *   (internal; not re-exported from Field/index.ts): the one place every
+ *   field's disabled focus ring is defined, and the handlers that keep it to
+ *   keyboard focus
  * @position Field wrapper style shared by the text-entry fields
  */
 
+import type * as React from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {colorVars} from '../theme/tokens.stylex';
+
+// A text field matches `:focus-visible` on a click too, so the ring needs to
+// know which device moved focus. A press inside the field box marks the box
+// until a key is pressed in it or focus leaves it; the ring skips a marked
+// box. Private attribute, written only here.
+const POINTER_FOCUS = 'data-astryx-pointer-focus';
+const UNMARKED = `:not([${POINTER_FOCUS}])`;
+
+/**
+ * Spread on the field box that draws a disabled focus ring, so a press that
+ * focuses the field draws none. A box with capture handlers of its own calls
+ * these from them.
+ */
+export const inputDisabledPointerFocusProps = {
+  onPointerDownCapture(event: React.PointerEvent<HTMLElement>) {
+    event.currentTarget.setAttribute(POINTER_FOCUS, '');
+  },
+  onKeyDownCapture(event: React.KeyboardEvent<HTMLElement>) {
+    event.currentTarget.removeAttribute(POINTER_FOCUS);
+  },
+  onBlurCapture(event: React.FocusEvent<HTMLElement>) {
+    const next = event.relatedTarget;
+    if (!(next instanceof Node && event.currentTarget.contains(next))) {
+      event.currentTarget.removeAttribute(POINTER_FOCUS);
+    }
+  },
+};
 
 export const inputDisabledFocusStyles = stylex.create({
   // The shared disabled style drops the focus ring; restore it while the field's
   // own control, a direct child, has keyboard focus, so a
-  // focused status button keeps only its own outline.
+  // focused status button keeps only its own outline. A box a press focused
+  // draws none.
   ring: {
     borderColor: {
       default: colorVars['--color-border-control'],
-      ':has(> [aria-disabled="true"]:focus-visible)': {
+      [`${UNMARKED}:has(> [aria-disabled="true"]:focus-visible)`]: {
         default: colorVars['--color-accent'],
         // Forced colors repaint author borders in one system color and drop
         // the inset shadow; Highlight keeps the focused field visible.
@@ -27,7 +58,7 @@ export const inputDisabledFocusStyles = stylex.create({
     },
     boxShadow: {
       default: 'none',
-      ':has(> [aria-disabled="true"]:focus-visible)': `inset 0px 0px 0px 2px ${colorVars['--color-accent-muted']}`,
+      [`${UNMARKED}:has(> [aria-disabled="true"]:focus-visible)`]: `inset 0px 0px 0px 2px ${colorVars['--color-accent-muted']}`,
     },
   },
   // The same ring for a field whose input sits deeper than the wrapper's
@@ -36,7 +67,7 @@ export const inputDisabledFocusStyles = stylex.create({
   nestedRing: {
     borderColor: {
       default: colorVars['--color-border-control'],
-      ':has(input[aria-disabled="true"]:focus-visible)': {
+      [`${UNMARKED}:has(input[aria-disabled="true"]:focus-visible)`]: {
         default: colorVars['--color-accent'],
         // Forced colors repaint author borders in one system color and drop
         // the inset shadow; Highlight keeps the focused field visible.
@@ -45,7 +76,7 @@ export const inputDisabledFocusStyles = stylex.create({
     },
     boxShadow: {
       default: 'none',
-      ':has(input[aria-disabled="true"]:focus-visible)': `inset 0px 0px 0px 2px ${colorVars['--color-accent-muted']}`,
+      [`${UNMARKED}:has(input[aria-disabled="true"]:focus-visible)`]: `inset 0px 0px 0px 2px ${colorVars['--color-accent-muted']}`,
     },
   },
 
@@ -91,7 +122,7 @@ export const inputDisabledFocusStyles = stylex.create({
   withinRing: {
     borderColor: {
       default: colorVars['--color-border-control'],
-      ':focus-within': {
+      [`${UNMARKED}:focus-within`]: {
         default: colorVars['--color-accent'],
         // Forced colors repaint author borders in one system color and drop
         // the inset shadow; Highlight keeps the focused field visible.
@@ -100,7 +131,7 @@ export const inputDisabledFocusStyles = stylex.create({
     },
     boxShadow: {
       default: 'none',
-      ':focus-within': `inset 0px 0px 0px 2px ${colorVars['--color-accent-muted']}`,
+      [`${UNMARKED}:focus-within`]: `inset 0px 0px 0px 2px ${colorVars['--color-accent-muted']}`,
     },
   },
   // The same ring for a field that restores it while its text input has focus
@@ -108,7 +139,7 @@ export const inputDisabledFocusStyles = stylex.create({
   inputFocusRing: {
     borderColor: {
       default: colorVars['--color-border-control'],
-      ':has(input:focus)': {
+      [`${UNMARKED}:has(input:focus)`]: {
         default: colorVars['--color-accent'],
         // Forced colors repaint author borders in one system color and drop
         // the inset shadow; Highlight keeps the focused field visible.
@@ -117,7 +148,7 @@ export const inputDisabledFocusStyles = stylex.create({
     },
     boxShadow: {
       default: 'none',
-      ':has(input:focus)': `inset 0px 0px 0px 2px ${colorVars['--color-accent-muted']}`,
+      [`${UNMARKED}:has(input:focus)`]: `inset 0px 0px 0px 2px ${colorVars['--color-accent-muted']}`,
     },
   },
 });
