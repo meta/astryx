@@ -122,7 +122,7 @@ describe('decideBlocking (spec:AST-030 FR12)', () => {
       'core-a--x__l',
     ]);
     expect(blockingSummary(refreshed, {enforced: true})).toContain(
-      '`main` has already updated these baselines to this image; merge `main` to pick them up (1):',
+      '`main` accepted this image for these shots after the branch point; merge `main` to pick up its current baselines (1):',
     );
     // A different image from main's new baseline is the pull request's own.
     expect(decide(8).own.map(entry => entry.key)).toEqual(['core-a--x__l']);
@@ -288,6 +288,9 @@ describe('blocking.mjs', () => {
       if (!drop.includes('head'))
         write('head.json', manifestOf(shot('core-a--x__l', 1)));
       fs.mkdirSync(path.join(dir, 'main'));
+      fs.mkdirSync(path.join(dir, 'history'));
+      if (drop.includes('history'))
+        fs.writeFileSync(path.join(dir, 'history', '.unreadable'), '');
       if (config !== undefined) write('config.json', config);
       if (!drop.includes('main-baseline'))
         write(
@@ -323,6 +326,8 @@ describe('blocking.mjs', () => {
           path.join(dir, 'main'),
           '--main-baseline',
           path.join(dir, 'main-baseline.json'),
+          '--main-history',
+          path.join(dir, 'history'),
           '--base-config',
           path.join(dir, 'config.json'),
           ...(capture === undefined ? [] : ['--capture-outcome', capture]),
@@ -355,8 +360,8 @@ describe('blocking.mjs', () => {
     }
   };
 
-  it("reports only when it cannot read main's side: the merge-base baseline, the base tip's baseline or main's report", () => {
-    for (const input of ['base', 'main-baseline', 'report']) {
+  it("reports only when it cannot read main's side: the merge-base baseline, the base tip's baseline, main's baseline history or main's report", () => {
+    for (const input of ['base', 'main-baseline', 'history', 'report']) {
       const r = run({prBlocksOwnChanges: true}, {drop: [input]});
       expect(r.output, input).toBe('blocks=false\n');
       // test reads the reason too: a run that decides nothing names none.
