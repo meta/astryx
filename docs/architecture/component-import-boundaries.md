@@ -330,6 +330,16 @@ one pending load per module, caches a success, and resets after a failure.
   engineering owner accepts its cost over the allowance, so the shared handle
   carries no List code (`component:List` DEC-8).
 
+  Named entry: Text's truncation tooltip path, which records a first hover,
+  tap or focus through the shared recorder (`Tooltip/tooltipIntentRecorder`)
+  and loads the tooltip's layer in its own chunk, costs under 0.35 KB gzip
+  (338 B measured against the 307 B allowance) on a page that renders Text and
+  never shows a tooltip, such as a page that renders only CommandPaletteInput.
+  It buys about 18.5 KB gzip less on a page with Button or IconButton and
+  about 20 KB less on a page with Link, whose tooltip layer loads on demand
+  (INV1). It is an unused optional feature, and an engineering owner accepts
+  its cost over the allowance until the shared recorder is slimmed.
+
 - **INV11 — Core defers no load outside INV1's list.** Outside INV1's list, a Core
   module reaches every module it uses through a static import. Core has no
   `import()`, `React.lazy`, or shared module-loader call outside that list.

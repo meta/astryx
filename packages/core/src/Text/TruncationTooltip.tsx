@@ -17,6 +17,7 @@
 import {
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type FocusEvent,
@@ -28,7 +29,6 @@ import type {LayerPlacement} from '../Layer';
 import {createModuleLoader} from '../utils/moduleLoader';
 import type {UndescribedTooltip as UndescribedTooltipType} from '../Tooltip/Tooltip';
 import {holdMouseMoves} from '../utils/inputStream';
-import {useCommittedRef} from '../hooks/useCommittedRef';
 import {createTooltipIntentRecorder} from '../Tooltip/tooltipIntentRecorder';
 import {useTapRecognizer} from '../Layer/gestureCounter';
 import {isElement} from '../utils/nodeType';
@@ -136,45 +136,27 @@ export function useTruncationTooltipInterest(
     return holdMouseMoves(elementRef?.current?.ownerDocument.defaultView);
   }, [isEnabled, measure, elementRef]);
   // The shared recorder holds the first hover, tap or focus by the rules a
-  // mounted tooltip uses (tooltipIntentRecorder). Its calls read this
-  // render's committed callbacks.
-  const latestRef = useCommittedRef({measureInterest, want, forget});
-  const [recorder] = useState(() =>
-    createTooltipIntentRecorder({
-      canPress: () =>
-        latestRef.current.measureInterest() && !interestRef.current.isRead,
+  // mounted tooltip uses (tooltipIntentRecorder).
+  const handlers = useMemo(() => {
+    const recorder = createTooltipIntentRecorder({
+      canPress: () => measureInterest() && !interestRef.current.isRead,
       isFocusIntent: target =>
         isElement(target) && target.matches(':focus-visible'),
-      want: (interest, tapEvent) => latestRef.current.want(interest, tapEvent),
-      forget: interest => latestRef.current.forget(interest),
+      want,
+      forget,
       tapRecognizer,
-    }),
-  );
-  const onPointerMove = useCallback(
-    (event: PointerEvent<HTMLElement>) => recorder.move(event.nativeEvent),
-    [recorder],
-  );
-  const onPointerLeave = useCallback(() => recorder.leave(), [recorder]);
-  const onPointerDown = useCallback(
-    (event: PointerEvent<HTMLElement>) =>
-      recorder.press(event.nativeEvent, event.currentTarget),
-    [recorder],
-  );
-  const onFocus = useCallback(
-    (event: FocusEvent<HTMLElement>) => recorder.focus(event.target),
-    [recorder],
-  );
-  const onBlur = useCallback(() => recorder.blur(), [recorder]);
-  return {
-    isWanted,
-    tooltip,
-    interestRef,
-    onPointerMove,
-    onPointerLeave,
-    onPointerDown,
-    onFocus,
-    onBlur,
-  };
+    });
+    return {
+      onPointerMove: (event: PointerEvent<HTMLElement>) =>
+        recorder.move(event.nativeEvent),
+      onPointerLeave: recorder.leave,
+      onPointerDown: (event: PointerEvent<HTMLElement>) =>
+        recorder.press(event.nativeEvent, event.currentTarget),
+      onFocus: (event: FocusEvent<HTMLElement>) => recorder.focus(event.target),
+      onBlur: recorder.blur,
+    };
+  }, [measureInterest, want, forget, tapRecognizer]);
+  return {isWanted, tooltip, interestRef, ...handlers};
 }
 
 /**

@@ -53,9 +53,13 @@ export interface TooltipIntentOptions {
  * leaves. A finger records only a press that the tap recognizer takes for a
  * tap. Focus counts when the trigger says so, but not the focus a tap gives.
  */
-export function createTooltipIntentRecorder(
-  options: TooltipIntentOptions,
-): TooltipIntentRecorder {
+export function createTooltipIntentRecorder({
+  canPress,
+  isFocusIntent,
+  want,
+  forget,
+  tapRecognizer,
+}: TooltipIntentOptions): TooltipIntentRecorder {
   // Set by the first move of a hover until the pointer leaves, so a hover is
   // recorded once, not on every move.
   let isHoverStarted = false;
@@ -72,40 +76,37 @@ export function createTooltipIntentRecorder(
         return;
       }
       isHoverStarted = true;
-      options.want('hover', null);
+      want('hover', null);
     },
     leave() {
       isHoverEnded = false;
       isHoverStarted = false;
-      options.forget('hover');
+      forget('hover');
     },
     press(event, trigger) {
-      if (!options.canPress()) {
-        options.tapRecognizer.forget();
+      if (!canPress()) {
+        tapRecognizer.forget();
         return;
       }
-      const isTouch = options.tapRecognizer.press(event, trigger, tapEvent =>
-        options.want('tap', tapEvent),
+      const isTouch = tapRecognizer.press(event, trigger, tapEvent =>
+        want('tap', tapEvent),
       );
       // A mouse press cancels a hover show, as a mounted tooltip does. A pen
       // press waits for its tap.
       if (!isTouch) {
         isHoverEnded = true;
-        options.forget('hover');
+        forget('hover');
       }
     },
     focus(target) {
       // Chrome on Android focuses a tapped element before the tap's click.
       // That focus belongs to the tap.
-      if (
-        options.isFocusIntent(target) &&
-        !options.tapRecognizer.isTouchPressCurrent()
-      ) {
-        options.want('focus', null);
+      if (isFocusIntent(target) && !tapRecognizer.isTouchPressCurrent()) {
+        want('focus', null);
       }
     },
     blur() {
-      options.forget('focus');
+      forget('focus');
     },
   };
 }
