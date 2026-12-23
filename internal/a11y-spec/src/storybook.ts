@@ -6,7 +6,8 @@
  * @output `serveStorybook` — a read-only static server over a built Storybook,
  *   for the Chromium lane to drive stories from — `serveStatic`, the same
  *   server over any built site (the Sandbox, for the perf scenes), and
- *   `remountStory`, which renders the loaded story fresh without a page load.
+ *   `remountStory`, which renders the loaded story fresh without a page load
+ *   (one full load when the page navigates during the remount).
  * @position Binding infrastructure for the Playwright specs. Not part of the
  *   contract: it decides nothing about accessibility, it just puts checked-in
  *   stories in front of a real browser.
@@ -24,6 +25,8 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import type {Page} from '@playwright/test';
+import {test} from './playwright';
+import {holdMotionStill} from './harness/chromium';
 
 export const DEFAULT_STORYBOOK_DIR = 'apps/storybook/dist';
 
@@ -128,8 +131,64 @@ export async function serveStatic(
  * of a page load. Focus and the scroll position start over too. The document
  * itself stays, so a spec calls this only between checks that leave nothing
  * outside the story's own tree.
+ *
+ * When the document is replaced while the remount runs, the remount cannot
+ * finish in it. If the page loads the same story again, the story gets one
+ * full load at that URL, with motion held still, which is the state a spec's
+ * first load sets up, and a warning names the test. This happens at most once
+ * a page (a test's page): a second time, or a page that went to another URL,
+ * fails as before, so a component that navigates the page is still caught.
  */
 export async function remountStory(page: Page, storyId: string): Promise<void> {
+  await page.waitForLoadState('load');
+  const url = page.url();
+  try {
+    await remountInDocument(page, storyId);
+  } catch (error) {
+    if (
+      !/Execution context was destroyed/.test(String(error)) ||
+      recovered.has(page)
+    ) {
+      throw error;
+    }
+    // Runs in the new document only, so the URL read next is the one it has.
+    await page.waitForFunction(() => document.readyState === 'complete');
+    if (!sameStory(page.url(), url)) {
+      throw error;
+    }
+    recovered.add(page);
+    console.warn(
+      `remountStory: the page loaded again during the remount of ${storyId} in "${testTitle()}"; loading the story once more (once a test)`,
+    );
+    await page.goto(url, {waitUntil: 'load'});
+    await holdMotionStill(page);
+  }
+}
+
+/** Pages that already had their one recovery load. */
+const recovered = new WeakSet<Page>();
+
+/** The same story page: path and the story, view mode and globals it names. */
+function sameStory(a: string, b: string): boolean {
+  const [x, y] = [new URL(a), new URL(b)];
+  return (
+    x.origin === y.origin &&
+    x.pathname === y.pathname &&
+    ['id', 'viewMode', 'globals'].every(
+      key => x.searchParams.get(key) === y.searchParams.get(key),
+    )
+  );
+}
+
+function testTitle(): string {
+  try {
+    return test.info().titlePath.join(' › ');
+  } catch {
+    return 'outside a test';
+  }
+}
+
+async function remountInDocument(page: Page, storyId: string): Promise<void> {
   await page.evaluate(async id => {
     if (document.activeElement instanceof HTMLElement) {
       document.activeElement.blur();
