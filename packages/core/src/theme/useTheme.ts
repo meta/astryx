@@ -527,6 +527,42 @@ export function useThemeDefinition(enabled = true): DefinedTheme | undefined {
 }
 
 /**
+ * The theme and the resolved color mode that `useTheme` resolves its tokens
+ * from, read without resolving them. A reader that only needs to know when
+ * the theme or the mode changes, such as a cache key, uses this, so it does
+ * not load the default token set.
+ *
+ * @internal Not exported from the theme barrel.
+ */
+export function useThemeIdentity(): {
+  theme: DefinedTheme | null | undefined;
+  mode: 'light' | 'dark';
+} {
+  const ctx = use(ThemeContext);
+  const nearest = use(ThemeModeContext);
+  const nearestMode = nearest?.mode;
+  const systemScheme = use(SystemSchemeContext);
+
+  // Falls back to the root Theme's mode via <html data-theme> when there's
+  // no Theme above (e.g. useToast's detached fallback viewport). Resolves to
+  // null when a Theme is above, so it has no effect there.
+  const hasCtx = ctx != null;
+  const rootAttrMode = useRootModeAttr(hasCtx || nearestMode != null);
+  const rootThemeName = useRootThemeNameAttr(
+    hasCtx || nearest?.themeless === true,
+  );
+
+  const mode = ctx?.mode ?? nearestMode ?? rootAttrMode ?? 'system';
+  const theme = ctx?.theme ?? getRegisteredTheme(rootThemeName);
+
+  // Anything outside light|dark (a stale persisted preference cast to
+  // ThemeMode, say) resolves like 'system', the way the root Theme's <html>
+  // sync already treats it, so the declared return type holds.
+  const effectiveMode = useResolvedScheme(mode, systemScheme === 'root');
+  return {theme, mode: effectiveMode};
+}
+
+/**
  * Access the current Astryx theme's token values, resolved for the active color mode.
  *
  * Returns raw CSS values (hex colors, px values, etc.) suitable for
@@ -554,27 +590,7 @@ export function useThemeDefinition(enabled = true): DefinedTheme | undefined {
  * ```
  */
 export function useTheme(): UseThemeReturn {
-  const ctx = use(ThemeContext);
-  const nearest = use(ThemeModeContext);
-  const nearestMode = nearest?.mode;
-  const systemScheme = use(SystemSchemeContext);
-
-  // Falls back to the root Theme's mode via <html data-theme> when there's
-  // no Theme above (e.g. useToast's detached fallback viewport). Resolves to
-  // null when a Theme is above, so it has no effect there.
-  const hasCtx = ctx != null;
-  const rootAttrMode = useRootModeAttr(hasCtx || nearestMode != null);
-  const rootThemeName = useRootThemeNameAttr(
-    hasCtx || nearest?.themeless === true,
-  );
-
-  const mode = ctx?.mode ?? nearestMode ?? rootAttrMode ?? 'system';
-  const theme = ctx?.theme ?? getRegisteredTheme(rootThemeName);
-
-  // Anything outside light|dark (a stale persisted preference cast to
-  // ThemeMode, say) resolves like 'system', the way the root Theme's <html>
-  // sync already treats it, so the declared return type holds.
-  const effectiveMode = useResolvedScheme(mode, systemScheme === 'root');
+  const {theme, mode: effectiveMode} = useThemeIdentity();
 
   // Build the full resolved map, memoized on theme + effective mode
   const tokens = useMemo(

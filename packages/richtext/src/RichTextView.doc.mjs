@@ -43,9 +43,9 @@ export const docs = {
     },
     {
       name: 'plugins',
-      type: 'ReactNode',
+      type: 'ReactNode | RichTextViewPlugins',
       description:
-        'Read-only Lexical plugins to render inside the view, such as hover cards or decorators.',
+        "Read-only Lexical plugins to render inside the view, such as hover cards or decorators. Pass an object of named plugins to replace the built-in table plugin with a table entry, for example RichTextEditorTablePlugin with hasCellMerge. Every other entry renders after the built-in plugins, in the object's key order.",
     },
     {
       name: 'namespace',
@@ -69,7 +69,14 @@ export const docs = {
     {
       name: 'xstyle',
       type: 'StyleXStyles',
-      description: 'StyleX styles for the view root.',
+      description:
+        'StyleX styles for the view root. Must be a stylex.create() value, not an inline style object.',
+    },
+    {
+      name: 'ref',
+      type: 'Ref<HTMLDivElement>',
+      description:
+        "Ref to the view's root element, also while it shows errorFallback.",
     },
   ],
   usage: {
@@ -95,6 +102,11 @@ export const docs = {
         guidance: false,
         description:
           'Use RichTextView to render Markdown source; use core Markdown for that.',
+      },
+      {
+        guidance: false,
+        description:
+          'Use RichTextView where people need a labelled, read-only field. The view is document content and takes no label; use RichTextEditor with isReadOnly instead.',
       },
     ],
   },

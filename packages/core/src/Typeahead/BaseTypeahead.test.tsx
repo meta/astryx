@@ -1830,7 +1830,7 @@ describe('a disabled TypeaheadItem result', () => {
     expect(onChange.mock.calls[0][0]).toMatchObject({id: 'cy'});
   });
 
-  it('takes no hover highlight', async () => {
+  it('clears the highlight when the pointer moves onto it', async () => {
     const user = userEvent.setup();
     render(<People disabledId="ben" onChange={() => {}} />);
     const combobox = screen.getByRole('combobox');
@@ -1847,7 +1847,8 @@ describe('a disabled TypeaheadItem result', () => {
     moveOver(cy, 20);
     expect(combobox).toHaveAttribute('aria-activedescendant', cy.id);
     moveOver(ben, 30);
-    expect(combobox).toHaveAttribute('aria-activedescendant', cy.id);
+    // The pointer left Cy for a row it cannot pick, so nothing stays lit.
+    expect(combobox.getAttribute('aria-activedescendant') ?? '').toBe('');
   });
 
   it('reads the mark from the row it acts on when two results share an id', async () => {

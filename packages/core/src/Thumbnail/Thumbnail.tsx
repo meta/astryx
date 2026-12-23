@@ -8,8 +8,8 @@
  * @output Exports Thumbnail component, ThumbnailProps
  * @position Core implementation; consumed by index.ts
  *
- * Square preview card for image attachments. Shows a skeleton shimmer while
- * the image loads, the image on success, or a placeholder on failure.
+ * Square preview card for image attachments. Shows a pulsing skeleton while
+ * loading with no src, the image on success, or a placeholder on failure.
  * The overlaid remove button sits on a fixed --color-overlay scrim with an
  * --color-on-dark icon so it always has sufficient contrast against the image.
  *
@@ -77,14 +77,17 @@ export interface ThumbnailProps extends BaseProps<HTMLDivElement> {
   alt?: string;
   /**
    * Accessible label for the thumbnail (e.g. file name).
-   * Not rendered visually — shown in a tooltip on hover, exposed as the
-   * accessible name of the thumbnail group, and used as the accessible
-   * name for the remove button.
+   * Not rendered visually — shown in a tooltip on hover and on keyboard
+   * focus of the open or remove button, exposed as the accessible name of
+   * the thumbnail group, and used in the accessible names of its buttons.
+   * A tap on an open button that can act opens the thumbnail and does not
+   * show it.
    */
   label?: string;
   /**
    * Callback when the remove button is clicked.
-   * When provided, an overlaid close button appears in the top-right corner.
+   * When provided, an overlaid close button appears in the top inline-end
+   * corner (top right in left-to-right text, top left in right-to-left).
    */
   onRemove?: (e: React.MouseEvent) => void;
   /**
@@ -93,13 +96,10 @@ export interface ThumbnailProps extends BaseProps<HTMLDivElement> {
    */
   onClick?: (e: React.MouseEvent) => void;
   /**
-   * Content rendered below the thumbnail image area.
-   * Use for metadata like file size, duration, or status.
-   */
-  /**
    * Whether the thumbnail is in a loading state.
-   * Shows a skeleton shimmer regardless of `src`. Use while uploading
-   * or processing before an image URL is available.
+   * Without a `src`, shows a pulsing skeleton; with a `src`, shows the
+   * image, or the placeholder if it failed to load, under an upload overlay.
+   * Use while uploading or processing.
    * @default false
    */
   isLoading?: boolean;
@@ -138,6 +138,9 @@ const pressedOverlayImage = 'var(--_press-paint-image)';
 const PRESSED_ON = '[data-astryx-press="on"]';
 /** Written by the press controller for the press's release. */
 const PRESSED_FADING = '[data-astryx-press="fading"]';
+
+/** The WCAG 2.2 2.5.8 minimum target, which the remove band always reaches. */
+const REMOVE_TARGET_SIZE = '24px';
 
 const styles = stylex.create({
   root: {
@@ -298,14 +301,18 @@ const styles = stylex.create({
     // without sampling pixel brightness.
     backgroundColor: colorVars['--color-overlay'],
     color: colorVars['--color-on-dark'],
-    '--_thumbnail-hit-inset': {
-      default: '0px',
-      '@media (pointer: coarse)': '-2px',
-    },
+    // An invisible 24px band, centred on the button, is the target for
+    // every pointer. It is sized on its own, so a theme's button border
+    // does not make it smaller.
     '::after': {
       content: '""',
       position: 'absolute',
-      inset: 'var(--_thumbnail-hit-inset)',
+      insetBlockStart: '50%',
+      insetInlineStart: '50%',
+      width: REMOVE_TARGET_SIZE,
+      height: REMOVE_TARGET_SIZE,
+      marginBlockStart: `calc(${REMOVE_TARGET_SIZE} / -2)`,
+      marginInlineStart: `calc(${REMOVE_TARGET_SIZE} / -2)`,
     },
   },
   disabled: {
@@ -349,8 +356,8 @@ function ImagePlaceholder() {
 /**
  * A square thumbnail preview for image attachments.
  *
- * Shows a skeleton shimmer while the image loads, the image on success, or
- * a placeholder icon on failure / when no src is provided. An overlaid
+ * Shows a pulsing skeleton while loading with no src, the image on success,
+ * or a placeholder icon on failure / when no src is provided. An overlaid
  * remove button appears when `onRemove` is set — revealed on hover or
  * keyboard focus by default (`showRemoveOn`), or always shown.
  *
@@ -395,7 +402,7 @@ export function Thumbnail({
   const showUploadOverlay = isLoading && hasSrc;
   const uploadOverlayRef = useRef<HTMLDivElement>(null);
   // The upload Spinner is decorative; the thumbnail announces its busy start
-  // instead (spec:AST-086 FR8).
+  // instead.
   useBusyAnnouncement(
     showUploadOverlay,
     t('@astryx.spinner.loading'),
@@ -403,8 +410,8 @@ export function Thumbnail({
   );
   const showPlaceholder = (!isLoading && !hasSrc) || hasError;
   const isInteractive = onClick != null && !isDisabled && !isLoading;
-  // Open and Remove stay mounted while they cannot act, inert and announced
-  // as disabled, so a focused one keeps focus (spec:AST-085 FR1, FR4, FR6).
+  // Open and Remove stay mounted while they cannot act, inert and announced as
+  // disabled, so a focused one keeps focus.
   const hasOpen = onClick != null;
   const hasRemove = onRemove != null;
   const isHoverReveal = hasRemove && showRemoveOn === 'hover';
@@ -493,15 +500,17 @@ export function Thumbnail({
     <div
       ref={ref}
       data-testid={testId}
-      role="group"
       aria-label={accessibleName}
       {...mergeProps(
-        themeProps('thumbnail'),
+        themeProps('thumbnail', {disabled: isDisabled ? 'disabled' : null}),
         stylex.props(styles.root, isDisabled && styles.disabled, xstyle),
         className,
         style,
       )}
-      {...props}>
+      {...props}
+      // The group role is the component's own semantics, so a caller role
+      // cannot replace it.
+      role="group">
       <div
         {...(isInteractive ? pressable : undefined)}
         {...mergeProps(
@@ -541,7 +550,18 @@ export function Thumbnail({
   );
 
   if (label != null) {
-    return <Tooltip content={label}>{thumbnail}</Tooltip>;
+    return (
+      <Tooltip
+        content={label}
+        // The group is not focusable, so focus on Open or Remove inside it
+        // opens the label.
+        focusTrigger="always"
+        // While Open can act, every tap lands on an action whose name
+        // already holds the label, so a tap only performs the action.
+        touchTrigger={isInteractive ? 'none' : 'auto'}>
+        {thumbnail}
+      </Tooltip>
+    );
   }
 
   return thumbnail;
@@ -551,8 +571,7 @@ Thumbnail.displayName = 'Thumbnail';
 
 /**
  * Enter and Space on an inert action dispatch no click at all, so no listener
- * anywhere receives one (spec:AST-085 FR2), as Button does for its own
- * aria-disabled state.
+ * anywhere receives one, as Button does for its own aria-disabled state.
  */
 function suppressActivationKeys(event: React.KeyboardEvent<HTMLElement>) {
   if (event.key === 'Enter' || event.key === ' ') {
@@ -561,9 +580,9 @@ function suppressActivationKeys(event: React.KeyboardEvent<HTMLElement>) {
 }
 
 /**
- * A click that still reaches an inert Open (a pointer, or assistive
- * technology dispatching one) calls nothing and stops here, so an ancestor's
- * click handler does not take it either (spec:AST-085 FR2).
+ * A click that still reaches an inert Open (a pointer, or assistive technology
+ * dispatching one) calls nothing and stops here, so an ancestor's click handler
+ * does not take it either.
  */
 function stopInertPress(event: React.MouseEvent<HTMLButtonElement>) {
   event.preventDefault();

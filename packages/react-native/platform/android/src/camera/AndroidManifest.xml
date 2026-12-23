@@ -1,0 +1,4 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Not required: without a camera, CameraView runs its simulated viewfinder. -->
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
+</manifest>

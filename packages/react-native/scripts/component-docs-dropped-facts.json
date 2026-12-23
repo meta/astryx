@@ -1,0 +1,412 @@
+{
+  "$comment": "The fact each web-doc sentence a component doc leaves out carried, reviewed by hand: where the doc restates it (restatedIn, text the doc carries) or why it holds only on the web (webOnly, reason). Keyed by component and the start of the sentence; scripts/component-docs-dropped.json carries these fields and scripts/component-docs.test.mjs checks them.",
+  "AlertDialog": {
+    "For cases where you want to show an alert": {
+      "fact": "Core shows an alert without open state through an imperative hook.",
+      "webOnly": true,
+      "reason": "useImperativeAlertDialog is core's; this package exports no imperative dialog hook (listed as not offered)."
+    }
+  },
+  "AspectRatio": {
+    "Emitted as a class-level declaration": {
+      "fact": "Core's ratio can be overridden by xstyle or CSS.",
+      "webOnly": true,
+      "reason": "xstyle and CSS rules are web styling."
+    }
+  },
+  "Banner": {
+    "Pass role=\"alert\" only for an urgent": {
+      "fact": "Core's role prop marks an urgent banner for screen readers.",
+      "webOnly": true,
+      "reason": "role is no Banner prop here: the web's role attribute does not apply."
+    }
+  },
+  "BottomSheet": {
+    "Omitted only inside the deprecated BottomSheetSwitcher": {
+      "fact": "Core's BottomSheetSwitcher drives its steps' open state.",
+      "webOnly": true,
+      "reason": "BottomSheetSwitcher is removed from this library."
+    },
+    "Works for standalone and BottomSheetSwitcher-managed": {
+      "fact": "purpose also applies under core's BottomSheetSwitcher.",
+      "webOnly": true,
+      "reason": "BottomSheetSwitcher is removed from this library."
+    }
+  },
+  "Button": {
+    "used as the accessibility label when isIconOnly": {
+      "fact": "Core's label names an icon-only button (isIconOnly).",
+      "webOnly": true,
+      "reason": "isIconOnly is a web-only prop; label stays the accessibility label as the rest of its words say."
+    }
+  },
+  "Calendar": {
+    "To show another calendar system, pass the same calendar": {
+      "fact": "Core's calendar hooks take a calendar system and default to gregory.",
+      "webOnly": true,
+      "reason": "useCalendarDays and its month helpers are core's hooks, not exported here."
+    },
+    "For a custom month view, use useCalendarNavigation": {
+      "fact": "Core builds custom month views from its calendar hooks.",
+      "webOnly": true,
+      "reason": "useCalendarNavigation and useCalendarDays are core's hooks, not exported here."
+    }
+  },
+  "Carousel": {
+    "hasSnap={useSnapPaging()} adds iOS paging": {
+      "fact": "Paging one view or one item per swipe.",
+      "restatedIn": "itemWidth=\"page\""
+    },
+    "Only that value loads the paging code.": {
+      "fact": "Core loads its paging code only for useSnapPaging.",
+      "webOnly": true,
+      "reason": "A web bundle-size note about core's useSnapPaging."
+    }
+  },
+  "ChatComposerInput": {
+    "When onKeyDown makes Enter insert a line break": {
+      "fact": "With core's onKeyDown handling Enter, enterKeyHint should be enter.",
+      "webOnly": true,
+      "reason": "onKeyDown is web-only here (the contract lists it)."
+    }
+  },
+  "CheckboxListItem": {
+    "In collection mode, the toggled item also shows this": {
+      "fact": "Core's item shows loading while the list's changeAction is pending.",
+      "webOnly": true,
+      "reason": "changeAction is a web-only Action prop."
+    },
+    "Rich labels may contain links or buttons": {
+      "fact": "Core's label takes rich content, named from its visible text, with an aria-label override.",
+      "webOnly": true,
+      "reason": "label takes plain words here (the differences say so); aria-label is web-only."
+    }
+  },
+  "ClickableCard": {
+    "Compose the chrome-free recipe in the useClickableContainer": {
+      "fact": "Core's chrome-free press recipe uses useClickableContainer.",
+      "webOnly": true,
+      "reason": "useClickableContainer is core's hook, not exported here."
+    }
+  },
+  "Collapsible": {
+    "For custom collapsible components, use the `useCollapsible`": {
+      "fact": "Core offers useCollapsible for custom collapsibles.",
+      "webOnly": true,
+      "reason": "useCollapsible is core's hook, not exported here."
+    }
+  },
+  "ComplexSelector": {
+    "Use Astryx focus hooks for custom content": {
+      "fact": "Core's focus hooks for custom content.",
+      "webOnly": true,
+      "reason": "useGridFocus, useTreeFocus and useListFocus are core's hooks, not exported here."
+    },
+    "Use the disabledMessage prop instead.": {
+      "fact": "Core's disabledMessage replaces a tooltip around a disabled trigger.",
+      "webOnly": true,
+      "reason": "disabledMessage is web-only here (the contract lists it)."
+    }
+  },
+  "DateInput": {
+    "with onEntryErrorChange, an error status": {
+      "fact": "With core's onEntryErrorChange, the caller's error status replaces the field's own message.",
+      "webOnly": true,
+      "reason": "onEntryErrorChange is web-only here."
+    }
+  },
+  "DateTimeInput": {
+    "with onEntryErrorChange, an error status": {
+      "fact": "With core's onEntryErrorChange, the caller's error status replaces the field's own message.",
+      "webOnly": true,
+      "reason": "onEntryErrorChange is web-only here."
+    }
+  },
+  "Dialog": {
+    "For cases where you want to show a dialog without managing": {
+      "fact": "Core shows a dialog without open state through an imperative hook.",
+      "webOnly": true,
+      "reason": "useImperativeDialog is core's; this package exports no imperative dialog hook."
+    }
+  },
+  "FieldLabel": {
+    "Use it with `aria-labelledby` when `isGroupLabel`": {
+      "fact": "Core's labelID wires aria-labelledby for a group label.",
+      "webOnly": true,
+      "reason": "isGroupLabel and aria-labelledby are web-only here."
+    }
+  },
+  "HoverCard": {
+    "Use the hook API (useHoverCard)": {
+      "fact": "Core's useHoverCard controls timing and placement.",
+      "webOnly": true,
+      "reason": "useHoverCard is core's hook, not exported here."
+    }
+  },
+  "Icon": {
+    "Override icons through the theme, not globally: defineTheme": {
+      "fact": "Core swaps icons per theme with defineTheme.",
+      "webOnly": true,
+      "reason": "Runtime defineTheme is core's; themes here are built ahead of time."
+    },
+    "registerIcons() mutates a process-wide registry": {
+      "fact": "Core's registerIcons registry.",
+      "webOnly": true,
+      "reason": "registerIcons is core's, not exported here."
+    },
+    "To match artwork to the rendered size": {
+      "fact": "Core's theme icon entries can be functions of size.",
+      "webOnly": true,
+      "reason": "Defined through core's runtime defineTheme."
+    },
+    "Icon passes the size it renders at; getIcon()": {
+      "fact": "Core's icon registry readers read a function entry at size md.",
+      "webOnly": true,
+      "reason": "getIcon, useIcon and getIconRegistry are core's, not exported here."
+    }
+  },
+  "Kbd": {
+    "Kbd ignores an aria-label you pass": {
+      "fact": "Core's Kbd is named from visible text through aria-labelledby.",
+      "webOnly": true,
+      "reason": "aria-label and aria-labelledby are web attributes."
+    }
+  },
+  "Pagination": {
+    "With getPageHref it also runs when a page link": {
+      "fact": "With core's getPageHref, onChange also runs on page links.",
+      "webOnly": true,
+      "reason": "getPageHref is web-only here; pages change through onChange."
+    }
+  },
+  "RadioListItem": {
+    "use aria-label only when that text is absent": {
+      "fact": "Core's aria-label override for a rich label.",
+      "webOnly": true,
+      "reason": "aria-label is web-only here; label takes plain words."
+    }
+  },
+  "ScrollableArea": {
+    "Use `useScrollableArea` instead": {
+      "fact": "Core's useScrollableArea for a component that owns its viewport.",
+      "webOnly": true,
+      "reason": "useScrollableArea is core's hook, not exported here."
+    }
+  },
+  "Section": {
+    "To center a Section, set marginInlineStart": {
+      "fact": "Core centres a Section through xstyle margins.",
+      "webOnly": true,
+      "reason": "xstyle is web styling."
+    }
+  },
+  "Selector": {
+    "Use presentation=\"adaptive\" when the selector": {
+      "fact": "How the options open on each platform.",
+      "restatedIn": "menuStyle"
+    }
+  },
+  "Toast": {
+    "For production use, prefer the `useToast()` hook": {
+      "fact": "Core shows toasts through useToast and its ToastViewport.",
+      "webOnly": true,
+      "reason": "useToast and ToastViewport are core's, not exported here."
+    }
+  },
+  "Tooltip": {
+    "For an info icon, use InfoTip": {
+      "fact": "Core's InfoTip for an info icon.",
+      "webOnly": true,
+      "reason": "InfoTip is core's component, not in this package."
+    },
+    "for an info icon, use InfoTip.": {
+      "fact": "Core's InfoTip for an info icon.",
+      "webOnly": true,
+      "reason": "InfoTip is core's component, not in this package."
+    }
+  },
+  "TreeList": {
+    "; pass an `animatedLayout` handle": {
+      "fact": "Core's animatedLayout handle lets later content glide.",
+      "webOnly": true,
+      "reason": "animatedLayout is web-only here."
+    }
+  },
+  "TypeaheadItem": {
+    "Exported for use in custom renderItem": {
+      "fact": "Core's TypeaheadItem is for renderItem.",
+      "webOnly": true,
+      "reason": "renderItem is web-only here (a render function returning web UI)."
+    }
+  },
+  "VisuallyHidden": {
+    "`xstyle` is still accepted and ignored": {
+      "fact": "Core still accepts xstyle on VisuallyHidden.",
+      "webOnly": true,
+      "reason": "xstyle is web styling; this package does not accept it."
+    }
+  },
+  "InternationalizationProvider": {
+    "Cast custom catalog maps to `any`": {
+      "fact": "Core exports catalog types for local typing.",
+      "webOnly": true,
+      "reason": "Those types are core's, not exported here."
+    }
+  },
+  "MediaTheme": {
+    "Themes can further customize component appearance": {
+      "fact": "Core themes customise media surfaces in defineTheme.",
+      "webOnly": true,
+      "reason": "Runtime defineTheme is core's; themes here are built ahead of time."
+    },
+    "Themes can customize components on media surfaces": {
+      "fact": "Core themes customise media surfaces in defineTheme.",
+      "webOnly": true,
+      "reason": "Runtime defineTheme is core's."
+    },
+    "For example, add a border to ghost buttons": {
+      "fact": "An example of core's defineTheme media overrides.",
+      "webOnly": true,
+      "reason": "Runtime defineTheme is core's."
+    }
+  },
+  "SyntaxTheme": {
+    "(set via defineTheme({ syntax: ... }))": {
+      "fact": "Core sets theme syntax colours in defineTheme.",
+      "webOnly": true,
+      "reason": "Runtime defineTheme is core's."
+    },
+    "Custom themes are created with defineSyntaxTheme()": {
+      "fact": "Core builds custom syntax themes with defineSyntaxTheme.",
+      "webOnly": true,
+      "reason": "defineSyntaxTheme is core's, not exported here."
+    },
+    "Use the syntax field in defineTheme()": {
+      "fact": "Core sets app-wide code colours in defineTheme.",
+      "webOnly": true,
+      "reason": "Runtime defineTheme is core's."
+    },
+    "Pick from built-in presets or create a custom theme with defineSyntaxTheme": {
+      "fact": "Core's custom syntax themes.",
+      "webOnly": true,
+      "reason": "defineSyntaxTheme is core's, not exported here."
+    }
+  },
+  "Theme": {
+    "use runtime `defineTheme()` for dynamic themes.": {
+      "fact": "Core takes runtime themes from defineTheme.",
+      "webOnly": true,
+      "reason": "Runtime defineTheme is core's; themes here are built ahead of time."
+    }
+  },
+  "Markdown": {
+    "Use plugins created by createMarkdownPlugin": {
+      "fact": "Core's plugins for syntax and transforms.",
+      "webOnly": true,
+      "reason": "Plugins, components and math are web-only here (the differences say so)."
+    },
+    "Add markdownSoftBreaksPlugin": {
+      "fact": "Core's soft-breaks plugin.",
+      "webOnly": true,
+      "reason": "Plugins, components and math are web-only here (the differences say so)."
+    },
+    "It matches remark-breaks": {
+      "fact": "Core's soft-breaks plugin matches remark-breaks.",
+      "webOnly": true,
+      "reason": "Plugins, components and math are web-only here (the differences say so)."
+    },
+    "Use createMarkdownTextTransform": {
+      "fact": "Core's text transforms.",
+      "webOnly": true,
+      "reason": "Plugins, components and math are web-only here (the differences say so)."
+    },
+    "Provide requiredSubstrings": {
+      "fact": "Core's text-transform option.",
+      "webOnly": true,
+      "reason": "Plugins, components and math are web-only here (the differences say so)."
+    },
+    "Use createMarkdownFenceTransform": {
+      "fact": "Core's fence transforms.",
+      "webOnly": true,
+      "reason": "Plugins, components and math are web-only here (the differences say so)."
+    },
+    "createNode returns an owned block": {
+      "fact": "Core's fence-transform nodes.",
+      "webOnly": true,
+      "reason": "Plugins, components and math are web-only here (the differences say so)."
+    },
+    "A claimed fence renders through that plugin": {
+      "fact": "Core's components.code and plugin fallbacks.",
+      "webOnly": true,
+      "reason": "Plugins, components and math are web-only here (the differences say so)."
+    },
+    "Use createMarkdownSourceDecoration": {
+      "fact": "Core's source decorations.",
+      "webOnly": true,
+      "reason": "Plugins, components and math are web-only here (the differences say so)."
+    },
+    "Use createMarkdownFrontmatter": {
+      "fact": "Core's frontmatter plugin.",
+      "webOnly": true,
+      "reason": "Plugins, components and math are web-only here (the differences say so)."
+    },
+    "Its parse() method gives the host": {
+      "fact": "Core's frontmatter plugin's parse().",
+      "webOnly": true,
+      "reason": "Plugins, components and math are web-only here (the differences say so)."
+    },
+    "Provide components.math": {
+      "fact": "Core's math renderer slot.",
+      "webOnly": true,
+      "reason": "Plugins, components and math are web-only here (the differences say so)."
+    },
+    "Incremental math parsing also uses": {
+      "fact": "Core's incremental math parsing types.",
+      "webOnly": true,
+      "reason": "Plugins, components and math are web-only here (the differences say so)."
+    },
+    "For direct parsing, use MathParseOptions": {
+      "fact": "Core's math parsing types.",
+      "webOnly": true,
+      "reason": "Plugins, components and math are web-only here (the differences say so)."
+    },
+    "Do not pass plugins from a Server Component": {
+      "fact": "Core's plugins cannot cross the server-client boundary.",
+      "webOnly": true,
+      "reason": "Plugins, components and math are web-only here (the differences say so)."
+    },
+    "Do not rely on Markdown to sanitize": {
+      "fact": "Core's custom and plugin renderers own their output.",
+      "webOnly": true,
+      "reason": "Plugins, components and math are web-only here (the differences say so)."
+    }
+  },
+  "ChatMessageList": {
+    "Provides role=\"log\" with aria-live=\"polite\"": {
+      "fact": "Core's message list is an ARIA log with a polite live region.",
+      "webOnly": true,
+      "reason": "ARIA roles and live regions are web attributes."
+    }
+  },
+  "DropdownMenuSubMenu": {
+    "Host attributes and DOM event handlers": {
+      "fact": "Core passes host attributes and DOM handlers to the trigger row.",
+      "webOnly": true,
+      "reason": "Host attributes and DOM handlers are web."
+    }
+  },
+  "StackItem": {
+    "While its content overflows, a div or span item": {
+      "fact": "Core names an overflowing div or span item as a group.",
+      "webOnly": true,
+      "reason": "div and span elements and aria-label are web."
+    }
+  },
+  "Timestamp": {
+    "Date-bearing formats": {
+      "fact": "Core's date formats follow the InternationalizationProvider calendar.",
+      "webOnly": true,
+      "reason": "The provider's calendar prop is web-only here: dates format in the Gregorian calendar."
+    }
+  }
+}

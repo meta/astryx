@@ -135,6 +135,19 @@ function makeParagraphState(text: string): string {
   });
 }
 
+// A serialized state whose only block uses a node type that no editor or view
+// registers, as content written with a custom node and read without it.
+const UNREGISTERED_NODE_STATE = JSON.stringify({
+  root: {
+    children: [{type: 'not-registered', version: 1, children: []}],
+    direction: 'ltr',
+    format: '',
+    indent: 0,
+    type: 'root',
+    version: 1,
+  },
+});
+
 // Builds a serialized Lexical state containing a list. `listType` is
 // 'bullet' (renders <ul>) or 'number' (renders <ol>). Used to verify that the
 // editor theme applies visible list markers rather than bare indentation.
@@ -451,8 +464,8 @@ describe('RichTextEditor', () => {
     const textbox = screen.getByRole('textbox');
     expect(textbox).toHaveAttribute('aria-disabled', 'true');
     expect(textbox).not.toHaveAttribute('aria-readonly');
-    // Disabled controls leave the tab order.
-    expect(textbox).not.toHaveAttribute('tabindex', '0');
+    // A disabled control stays in the tab order, so people can find it.
+    expect(textbox).toHaveAttribute('tabindex', '0');
   });
 
   it('keeps a link in a disabled editor out of the tab order and inert', () => {
@@ -1295,6 +1308,49 @@ describe('RichTextView', () => {
       expect(screen.getByText('recovered')).toBeInTheDocument(),
     );
     expect(screen.queryByTestId('view-fallback')).not.toBeInTheDocument();
+  });
+
+  it('renders the fallback for a first value that names an unregistered node', () => {
+    const onParseError = vi.fn();
+    expect(() =>
+      render(
+        <RichTextView
+          value={UNREGISTERED_NODE_STATE}
+          onParseError={onParseError}
+          errorFallback={<div data-testid="view-fallback">Unavailable</div>}
+        />,
+      ),
+    ).not.toThrow();
+    expect(screen.getByTestId('view-fallback')).toBeInTheDocument();
+    expect(onParseError).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders the fallback for a later value that names an unregistered node', async () => {
+    const onParseError = vi.fn();
+    const {rerender} = render(
+      <RichTextView
+        value={makeParagraphState('first version')}
+        onParseError={onParseError}
+        errorFallback={<div data-testid="view-fallback">Unavailable</div>}
+      />,
+    );
+    await waitFor(() =>
+      expect(screen.getByText('first version')).toBeInTheDocument(),
+    );
+
+    rerender(
+      <RichTextView
+        value={UNREGISTERED_NODE_STATE}
+        onParseError={onParseError}
+        errorFallback={<div data-testid="view-fallback">Unavailable</div>}
+      />,
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('view-fallback')).toBeInTheDocument(),
+    );
+    expect(onParseError).toHaveBeenCalledTimes(1);
+    expect(onParseError.mock.calls[0][0]).toBeInstanceOf(Error);
+    expect(screen.queryByText('first version')).not.toBeInTheDocument();
   });
 });
 
@@ -2345,10 +2401,10 @@ describe('isReadOnly + isDisabled combined', () => {
     const textbox = screen.getByRole('textbox');
     expect(textbox).toHaveAttribute('contenteditable', 'false');
     // Disabled semantics take precedence: announced disabled, never
-    // read-only, and out of the tab order.
+    // read-only, and still in the tab order.
     expect(textbox).toHaveAttribute('aria-disabled', 'true');
     expect(textbox).not.toHaveAttribute('aria-readonly');
-    expect(textbox).not.toHaveAttribute('tabindex', '0');
+    expect(textbox).toHaveAttribute('tabindex', '0');
     const wrapper = container.querySelector('.astryx-rich-text-editor');
     expect(wrapper).not.toBeNull();
     expect(getComputedStyle(wrapper as Element).opacity).toBe('0.5');
@@ -2436,7 +2492,7 @@ describe('read-only keyboard traversal (WCAG 2.1.2)', () => {
     );
   });
 
-  it('skips a disabled editor entirely', async () => {
+  it('keeps a disabled editor in the tab order, announced disabled', async () => {
     const user = userEvent.setup();
     render(
       <>
@@ -2446,6 +2502,13 @@ describe('read-only keyboard traversal (WCAG 2.1.2)', () => {
       </>,
     );
     screen.getByRole('button', {name: 'before'}).focus();
+    await user.tab();
+    const editor = screen.getByRole('textbox', {name: 'Notes'});
+    expect(document.activeElement).toBe(editor);
+    expect(editor).toHaveAttribute('aria-disabled', 'true');
+    expect(editor).toHaveAttribute('contenteditable', 'false');
+    await user.keyboard('typed');
+    expect(editor).not.toHaveTextContent('typed');
     await user.tab();
     expect(document.activeElement).toBe(
       screen.getByRole('button', {name: 'after'}),

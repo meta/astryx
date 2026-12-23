@@ -22,7 +22,7 @@ verified_by:
     scripts/check-knowledge.mjs,
   ]
 modules: []
-families: [family:overlay-dismissal]
+families: [family:input-fields/FR7, family:overlay-dismissal]
 design_specs: []
 architecture:
   [
@@ -32,7 +32,27 @@ architecture:
   ]
 contributing: []
 system_specs:
-  [spec:AST-020/FR15, spec:AST-058, spec:AST-085, spec:AST-086, spec:AST-092]
+  [
+    spec:AST-020/FR15,
+    spec:AST-056/AR1,
+    spec:AST-056/FR1,
+    spec:AST-058,
+    spec:AST-058/FR9,
+    spec:AST-059/FR2,
+    spec:AST-059/FR7,
+    spec:AST-085,
+    spec:AST-085/FR1,
+    spec:AST-085/FR2,
+    spec:AST-086,
+    spec:AST-086/FR8,
+    spec:AST-092,
+    spec:AST-092/FR1,
+    spec:AST-092/FR2,
+    spec:AST-092/FR4,
+    spec:AST-092/FR6,
+    spec:AST-092/FR7,
+    spec:AST-092/FR9,
+  ]
 ---
 
 # BaseTypeahead component contract
@@ -133,7 +153,7 @@ Consumer migration instructions belong in consumer docs and release notes.
 | FR16 | `handleRef` exposes `open()` and `close()`, and `onOpenChange` reports each open and close; there is no controlled open state (DEC-1). `open()` runs after the commit it is called in, so it uses the menu the caller rendered in the same event: a dialog opens at once, and a listbox shows its results, loading them first if needed. A pick whose `onChange` calls `open()` keeps the menu open, so switching from the list to a dialog keeps the same layer on the same anchor without closing it. When the menu stays a listbox after such a pick, focus returns to the input and the list loads its focus entries, or closes when there are none.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | DEC-1                                                                                              |
 | FR17 | Each result option row carries the `typeahead-option` target with `size`, `highlighted` and `selected` reflections. `highlighted` marks the active option, the one `aria-activedescendant` names, so a theme can style the option the keyboard or pointer is on; result content inside the row keeps its own target (`typeahead-item`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | `architecture:public-component-api` DEC-2; `architecture:component-theming-surface`; current tests |
 | FR18 | A Core owner in the same package can open the input with an opening query, a package-internal input that `component:PowerSearch` FR29 and FR30 use to open a value editor on the text a "More" row carries; a caller has no prop for it. The input mounts holding that text, with the caret at its end, and the text waits for the first open as text typed just before a dismissal waits (FR3): the open searches it at once when it meets FR2's threshold, so the list opens only once the input has focus, and FR10 applies to it as to typed text. The input reads the opening query once, when it mounts: a later change does nothing until the input mounts again, and the person's edits replace the text as they replace typed text. The owner provides the text through `OpeningQueryContext` (`Typeahead/OpeningQueryContext.ts`), a package-internal context that BaseTypeahead and Tokenizer read: no existing internal context carries text into a field's input, and a prop on the re-exported props types would ship as public API.                                                                                                                 | `component:PowerSearch` FR29, FR30; `spec:AST-002/DEC-1`                                           |
-| FR19 | A pick (Enter, click or tap) does nothing on an option marked `aria-disabled` because its result renders as a disabled TypeaheadItem (`component:TypeaheadItem` FR2), and a pointer move over it does not move the highlight.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | `component:TypeaheadItem` FR2; `spec:AST-085` FR2, FR6                                             |
+| FR19 | A pick (Enter, click or tap) does nothing on an option marked `aria-disabled` because its result renders as a disabled TypeaheadItem (`component:TypeaheadItem` FR2), and a pointer move onto it clears the highlight.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | `component:TypeaheadItem` FR2; `spec:AST-085` FR2, FR6                                             |
 
 ### Allowed variation
 

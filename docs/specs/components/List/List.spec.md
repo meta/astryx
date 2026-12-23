@@ -18,6 +18,7 @@ verified_by:
     packages/core/src/List/__tests__/ListTouchHitArea.interaction.browser.spec.ts,
     packages/core/src/List/__tests__/ListDividers.interaction.browser.spec.ts,
     packages/core/src/List/listLayoutUpdates.test.tsx,
+    scripts/list-layout-engine-bundle.test.mjs,
     packages/core/src/List/__tests__/ListUpdates.interaction.browser.spec.ts,
     packages/core/src/List/__tests__/ListReorder.test.tsx,
     packages/core/src/List/__tests__/ListReorderLayout.test.tsx,
@@ -47,6 +48,7 @@ system_specs:
     spec:AST-094,
     spec:AST-103,
     spec:AST-105,
+    spec:AST-061/DEC-6,
   ]
 ---
 
@@ -204,7 +206,22 @@ Consumer migration instructions belong in consumer docs and release notes.
   listener, state, Effect, or render pass. Deprecation warnings are dev-only.
 - **PR2 — Motion only where it applies.** FR11 adds no listener, observer,
   measurement, or animation under a fine pointer, and FR12 measures rows only
-  with a handle. Every motion runs on transform and opacity.
+  with a handle. Every motion runs on transform and opacity. FR12's layout
+  calls come with the handle, so a List given no handle loads only its own
+  row-update code and row tracker (DEC-8), not the shared layout-motion module
+  (`architecture:component-import-boundaries` INV7). The handle carries them
+  under `LIST_LAYOUT`, a registered key in the internal leaf module
+  `motion/listLayoutKey.ts`: `motion/animatedLayout.ts` writes it on the
+  handle and `List/listLayoutUpdates.ts` reads it. No other module imports
+  it, and no package entry exports it. The row tracker that measures FR12's
+  rows before a commit and plays their changes after it is the internal
+  module `List/listLayoutTracker.ts`. `List/listLayoutUpdates.ts` imports
+  it, so the tracker loads with List, and the handle carries no List code
+  (DEC-8).
+  What a leaving row showed on screen is kept in the internal leaf module
+  `List/listKeptStyles.ts`, which ListItem's `keepPresentation` writes and
+  the tracker reads, so the tracker imports nothing from
+  `List/listLayoutUpdates.ts`.
 
 ## Accessibility contract
 
@@ -396,6 +413,28 @@ its target, so no pseudo-element is free for the grip, and a theme cannot
 replace a pseudo-element's drawing. The Reorderable story's six handles add
 48 elements: 177 at rest, against 129 with three lines drawn as a
 pseudo-element, under a fine and a coarse pointer alike.
+
+### DEC-8 — Every List loads its own row tracker
+
+**Reference:** `component:List/DEC-8`
+
+**Decider:** `cixzhang`, `2026-12-10 14:42 PT`
+
+List's row tracker (`List/listLayoutTracker.ts`), which FR12's row motion
+uses, loads with every List, as List's own import. The shared
+`useAnimatedLayout` handle carries no List code, so a page that renders no
+List and gives a handle only to a TreeList or a Collapsible does not load it;
+a Table loads it on demand, with its touch row menu's sheet. A List or a
+ListInput with no handle pays about 2.1 KB gzip of first load for the
+tracker, since ListInput reports its records through List's layout updates; that is
+`architecture:component-import-boundaries` INV10's named entry for it.
+
+Rejected: the handle carries the tracker, because a shared module then holds
+List-specific code that pages without a List pay for; a List-only opt-in
+export or option, because every app that animates a List must then call new
+public API; List loads the tracker on demand when it first gets a handle,
+because the first Add or Remove then waits on a download
+(`architecture:component-import-boundaries` INV11).
 
 ## Open questions
 

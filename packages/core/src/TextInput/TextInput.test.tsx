@@ -246,6 +246,24 @@ describe('TextInput', () => {
     expect(svg).toBeInTheDocument();
   });
 
+  it('does not move focus to the input for a click on a disclosure summary in its start icon slot', () => {
+    render(
+      <TextInput
+        label="Search"
+        value=""
+        onChange={() => {}}
+        startIcon={
+          <details>
+            <summary>Hint</summary>
+            Use quotes for exact matches
+          </details>
+        }
+      />,
+    );
+    fireEvent.click(screen.getByText('Hint'));
+    expect(screen.getByRole('textbox')).not.toHaveFocus();
+  });
+
   it('renders without icon wrapper when startIcon is not provided', () => {
     const {container} = render(
       <TextInput label="Name" value="" onChange={() => {}} />,

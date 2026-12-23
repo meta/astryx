@@ -11,7 +11,7 @@
  *   to its own content, and a close when the open trigger is no longer
  *   painted
  * @position Internal hook for Schedule views that own a popover (the month
- *   view's popover, component:Schedule FR17, FR20); not exported
+ *   view's popover); not exported
  */
 
 import {

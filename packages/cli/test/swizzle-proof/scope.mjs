@@ -22,8 +22,27 @@ export const REPO = path.resolve(
   '../../../..',
 );
 
-/** The workspace packages swizzle copies components from. */
-export const COMPONENT_PACKAGES = ['core', 'lab', 'charts', 'richtext', 'vega'];
+/**
+ * The workspace packages whose components the proof copies. Lab is not one:
+ * the proof does not cover Lab's exports.
+ */
+export const COMPONENT_PACKAGES = ['core', 'charts', 'richtext', 'vega'];
+
+/**
+ * The packages this run proves: SWIZZLE_PROOF_PACKAGES (comma-separated short
+ * names, such as `core` on a pull request without the `ci:run-swizzle`
+ * label), else every component package. Names outside
+ * {@link COMPONENT_PACKAGES} are dropped.
+ * @returns {string[]}
+ */
+export function proofPackages() {
+  const asked = process.env.SWIZZLE_PROOF_PACKAGES;
+  if (!asked) return COMPONENT_PACKAGES;
+  return asked
+    .split(',')
+    .map(name => name.trim())
+    .filter(name => COMPONENT_PACKAGES.includes(name));
+}
 
 /**
  * A change to one of these paths can change every copy, so it proves every
@@ -32,10 +51,18 @@ export const COMPONENT_PACKAGES = ['core', 'lab', 'charts', 'richtext', 'vega'];
  * the swizzle copy and the CLI modules it reads count too
  * ({@link swizzleModules}).
  */
-const TOOLCHAIN = [
-  /^packages\/cli\/test\/swizzle-proof\//,
-  /^packages\/(?:core|lab|charts|richtext|vega)\/package\.json$/,
-];
+const TOOLCHAIN = [/^packages\/cli\/test\/swizzle-proof\//];
+
+/**
+ * A proven package's manifest: its exports route the copy's imports, so it can
+ * change every copy of that package. A package the run does not prove (Lab
+ * under Core-only scope) changes no copy the run proves.
+ * @param {string} file
+ */
+function provenManifest(file) {
+  const short = /^packages\/([^/]+)\/package\.json$/.exec(file)?.[1];
+  return short != null && proofPackages().includes(short);
+}
 
 /**
  * The StyleX build's source. Its tests and fixtures ({@link NOT_SHIPPED}) are
@@ -84,6 +111,7 @@ export function toolchainChange(changed, base) {
   const swizzle = swizzleModules();
   return changed.find(file => {
     if (swizzle.has(file) || TOOLCHAIN.some(re => re.test(file))) return true;
+    if (provenManifest(file)) return true;
     if (BUILD_SOURCE.test(file)) return !NOT_SHIPPED.test(file);
     if (file !== 'pnpm-lock.yaml' && file !== 'package.json') return false;
     try {
@@ -105,8 +133,54 @@ export function toolchainChange(changed, base) {
   });
 }
 
+/**
+ * The doc of a target the proof renders, as its target list names them
+ * (proof.mjs `listTargets`). Core's targets are its capitalized `src`
+ * folders (`swizzle --list`), so a Core doc names a target when its name is
+ * one of them, and a Core hook's or helper's doc names no target. Another package's targets are its docs' entries
+ * (`component --list`), hooks included, so each of its docs names one. A doc
+ * ships no code, but a copy renders from its playground defaults, so a change
+ * to it changes what the proof renders.
+ */
+const CORE_DOC = /^packages\/core\/src\/(?:.+\/)?([A-Z][^/]*)\.doc\.mjs$/;
+const PACKAGE_TARGET_DOC =
+  /^packages\/(?!core\/)[^/]+\/src\/(?:.+\/)?([^/]+)\.doc\.mjs$/;
+
+/**
+ * The target a changed doc belongs to, or undefined. A Core doc names a target
+ * when its name is a capitalized folder under `packages/core/src`, wherever
+ * the doc sits (Heading's doc is `Text/Heading.doc.mjs`). A checkout without
+ * Core's source (the room job's sparse one) counts every capitalized Core doc,
+ * so a count it plans is never short.
+ */
+function targetOfDoc(file) {
+  const core = CORE_DOC.exec(file)?.[1];
+  if (core != null) {
+    const src = path.join(REPO, 'packages/core/src');
+    if (!fs.existsSync(src)) return core;
+    return fs.existsSync(path.join(src, core)) ? core : undefined;
+  }
+  return PACKAGE_TARGET_DOC.exec(file)?.[1];
+}
+
+/**
+ * The targets whose own doc a change touches, as `<package>:<name>` keys
+ * (`@astryxdesign/core:Divider`).
+ * @param {string[]} relevant
+ * @returns {Set<string>}
+ */
+export function docTargets(relevant) {
+  const keys = new Set();
+  for (const file of relevant) {
+    const short = /^packages\/([^/]+)\/src\//.exec(file)?.[1];
+    const name = targetOfDoc(file);
+    if (short && name) keys.add(`@astryxdesign/${short}:${name}`);
+  }
+  return keys;
+}
+
 export const NOT_SHIPPED =
-  /\.(?:test|spec|stories|story|doc|bench)\.[cm]?[jt]sx?$|(?:^|\/)__(?:tests|fixtures|mocks)__\//;
+  /\.(?:test|spec|stories|story|doc|bench)\.[cm]?[jt]sx?$|\.md$|(?:^|\/)__(?:tests|fixtures|mocks|snapshots)__\//;
 
 /**
  * The paths a change touches, relative to the repository, or null when git
@@ -194,6 +268,19 @@ function hasParentCommit() {
 }
 
 /**
+ * Whether a changed file is shipped source, or a doc that names a target, of a
+ * package this run proves.
+ * @param {string} file
+ * @param {string[]} [packages]
+ */
+export function isProvenSource(file, packages = proofPackages()) {
+  return (
+    packages.some(short => file.startsWith(`packages/${short}/src/`)) &&
+    (!NOT_SHIPPED.test(file) || targetOfDoc(file) != null)
+  );
+}
+
+/**
  * The change this run proves and the scope {@link proofScope} gives it: what
  * every slice reads first, what CI's swizzle-proof-scope job reads to start
  * the slices' legs, and what a split of the Node project reads to book idle
@@ -204,11 +291,9 @@ export function runScope({all = false} = {}) {
   const base = process.env.SWIZZLE_PROOF_BASE ?? 'HEAD^1';
   const changed = all ? null : changedPaths(base);
   const toolchain = changed && toolchainChange(changed, base);
-  const relevant = (changed ?? []).filter(
-    file =>
-      COMPONENT_PACKAGES.some(short =>
-        file.startsWith(`packages/${short}/src/`),
-      ) && !NOT_SHIPPED.test(file),
+  const packages = proofPackages();
+  const relevant = (changed ?? []).filter(file =>
+    isProvenSource(file, packages),
   );
   const scope = proofScope({
     changed,
