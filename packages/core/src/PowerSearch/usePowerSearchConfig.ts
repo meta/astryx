@@ -17,11 +17,7 @@ import type {
   PowerSearchFilter,
   PowerSearchOperator,
 } from './types';
-import {
-  resolveDateZone,
-  unixSecondsToDaySpan,
-  type UnixSecondsSpan,
-} from './powerSearchDateZone';
+import {resolveDateZone, unixSecondsToDaySpan} from './powerSearchDateZone';
 import {resolveDateTimeRangePart} from './resolveDateTimeRangePart';
 import {registerEnglishFallback} from '../i18n/englishFallback';
 import english from '../i18n/generated-english/PowerSearch/usePowerSearchConfig.generated';
@@ -396,37 +392,41 @@ function toUnixSeconds(value: Date | number): number {
 }
 
 /**
- * The instants a date filter matches. Its operators are date-only, so each
- * value is the calendar day its instant falls on in the zone. Null when the
- * operator does not compare dates.
+ * The test a date filter applies to a row's time. Its operators are date-only,
+ * so each absolute value is the calendar day its instant falls on in the zone.
+ * A now or relative range part is an instant. Null when the operator does not
+ * compare dates.
  */
-function resolveDateSpan(
+function resolveDateTest(
   {operator, value}: PowerSearchFilter,
   timezoneID: string | undefined,
-): UnixSecondsSpan | null {
+): ((ts: number) => boolean) | null {
   const zone = resolveDateZone(timezoneID, true);
 
   if (value.type === 'date_absolute') {
+    const day = unixSecondsToDaySpan(value.unixSeconds, zone);
     if (operator === DateOps.BEFORE) {
-      return {
-        start: -Infinity,
-        end: unixSecondsToDaySpan(value.unixSeconds, zone).start,
-      };
+      return ts => ts < day.start;
     }
     if (operator === DateOps.AFTER) {
-      return {
-        start: unixSecondsToDaySpan(value.unixSeconds, zone).end,
-        end: Infinity,
-      };
+      return ts => ts >= day.end;
     }
   }
 
   if (value.type === 'date_range' && operator === DateOps.BETWEEN) {
+    const {start, end} = value.value;
     const nowSeconds = Date.now() / 1000;
-    const [startDay, endDay] = [value.value.start, value.value.end].map(part =>
-      unixSecondsToDaySpan(resolveDateTimeRangePart(part, nowSeconds), zone),
-    );
-    return {start: startDay.start, end: endDay.end};
+    const startSeconds = resolveDateTimeRangePart(start, nowSeconds);
+    const endSeconds = resolveDateTimeRangePart(end, nowSeconds);
+    const from =
+      start.type === 'ABSOLUTE'
+        ? unixSecondsToDaySpan(startSeconds, zone).start
+        : startSeconds;
+    if (end.type === 'ABSOLUTE') {
+      const endDay = unixSecondsToDaySpan(endSeconds, zone);
+      return ts => ts >= from && ts < endDay.end;
+    }
+    return ts => ts >= from && ts <= endSeconds;
   }
 
   return null;
@@ -449,7 +449,7 @@ function toStringValues(value: unknown): string[] | null {
 function matchesFilter(
   row: Record<string, unknown>,
   filter: PowerSearchFilter,
-  dateSpan: UnixSecondsSpan | null,
+  dateTest: ((ts: number) => boolean) | null,
 ): boolean {
   const fieldValue = row[filter.field];
   const {operator, value: filterValue} = filter;
@@ -501,11 +501,7 @@ function matchesFilter(
       if (!(fieldValue instanceof Date) && typeof fieldValue !== 'number') {
         return false;
       }
-      if (dateSpan == null) {
-        return true;
-      }
-      const ts = toUnixSeconds(fieldValue);
-      return ts >= dateSpan.start && ts < dateSpan.end;
+      return dateTest == null || dateTest(toUnixSeconds(fieldValue));
     }
 
     case 'enum': {
@@ -634,11 +630,11 @@ export function createPowerSearchConfig<
     }
     const resolvedFilters = filters.map(filter => ({
       filter,
-      dateSpan: resolveDateSpan(filter, options?.timezoneID),
+      dateTest: resolveDateTest(filter, options?.timezoneID),
     }));
     return data.filter(row =>
-      resolvedFilters.every(({filter, dateSpan}) =>
-        matchesFilter(row as Record<string, unknown>, filter, dateSpan),
+      resolvedFilters.every(({filter, dateTest}) =>
+        matchesFilter(row as Record<string, unknown>, filter, dateTest),
       ),
     );
   }

@@ -1034,14 +1034,10 @@ describe.each(HOST_ZONES)(
           ).toEqual(inZone('2024-01-05T00:00:00', '2024-01-05T23:59:59'));
         });
 
-        it('reads a relative start and a now end as their days', () => {
+        it('keeps a relative start and a now end as instants', () => {
           const [now] = inZone('2024-01-08T20:00:00');
           vi.spyOn(Date, 'now').mockReturnValue(Date.parse(now));
-          const kept = inZone(
-            '2024-01-01T00:00:00',
-            '2024-01-08T20:00:00',
-            '2024-01-08T23:59:59',
-          );
+          const kept = inZone('2024-01-01T20:00:00', '2024-01-08T20:00:00');
           expect(
             keptTimes(
               timezoneID,
@@ -1054,9 +1050,9 @@ describe.each(HOST_ZONES)(
                 },
               },
               [
-                ...inZone('2023-12-31T23:59:59'),
+                ...inZone('2024-01-01T19:59:59'),
                 ...kept,
-                ...inZone('2024-01-09T00:00:00'),
+                ...inZone('2024-01-08T20:00:01'),
               ],
             ),
           ).toEqual(kept);
