@@ -198,6 +198,11 @@ export const docs = {
         description:
           'Place more than 10–12 items in a single menu without grouping them into sections.',
       },
+      {
+        guidance: false,
+        description:
+          'Wrap a ListItem in a ContextMenu: the wrapper sits between the list and its row. Spread `useContextMenu`\u2019s `triggerProps` on the row instead, and render its `anchor` and `menu` inside the row, which gives the row itself the same menu.',
+      },
     ],
   },
   playground: {

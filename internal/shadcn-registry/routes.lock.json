@@ -4016,6 +4016,11 @@
       "aliases": []
     },
     {
+      "name": "example-use-context-menu-inbox-rows",
+      "path": "examples/use-context-menu/inbox-rows",
+      "aliases": []
+    },
+    {
       "name": "example-use-direction-hook-usage",
       "path": "examples/use-direction/hook-usage",
       "aliases": []
@@ -4535,6 +4540,11 @@
     {
       "name": "hook-use-container-reveal",
       "path": "hooks/use-container-reveal",
+      "aliases": []
+    },
+    {
+      "name": "hook-use-context-menu",
+      "path": "hooks/use-context-menu",
       "aliases": []
     },
     {

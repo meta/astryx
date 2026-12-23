@@ -328,6 +328,8 @@ const GESTURE_USERS = new Set([
   // wheels of DateInput, TimeInput and DateTimeInput also drag and tap
   // through the gesture system's pan and tap (DateInput/PickerWheel.tsx).
   'hooks: useScrollLock',
+  // ContextMenu's engine, whose touch sheet holds the page.
+  'hooks: useContextMenu',
   'AppShell',
   'BottomSheet',
   'CommandPalette',

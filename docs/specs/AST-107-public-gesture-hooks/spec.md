@@ -22,7 +22,6 @@ affects_consumer_docs:
     createPanGesture,
     createDragToSnapPoints,
     createAnimator,
-    createContextMenu,
     useContextMenu,
   ]
 ---
@@ -68,7 +67,6 @@ import {
   createPanGesture,
   createDragToSnapPoints,
   createAnimator,
-  createContextMenu,
 } from '@astryxdesign/core';
 import {
   usePanGesture,
@@ -215,22 +213,25 @@ onSettle}) → {settleTo(index), destroy}`, and `createAnimator(element) →
   follows the finger one for one, draws `translate`, and lands each release
   by Core's one release policy.
 
-- **FR8 — A headless context menu.** `createContextMenu(element, {items | render, label?, isDisabled?,
-onOpenChange?, presentation?}) → {open(at?), close(), destroy()}`
-  attaches a context menu to any element: it opens on the element's context
-  request (a long press, a right click, or Shift+F10), at `at` when given; `render(container)`
-  fills the menu's container with custom content in plain DOM; `label` names
-  the menu, `isDisabled` keeps it from opening, and the shared options mean
-  what `component:ContextMenu`'s props of the same names mean; its menu follows the
+- **FR8 — A headless context menu.** `useContextMenu({items | menuContent, label?,
+isDisabled?, onOpenChange?, presentation?}) → {triggerProps, anchor, menu, isOpen,
+open(at?), close(), isSheetUnavailable}` gives any element a context menu without a wrapper:
+  `triggerProps`, spread on the element, open the menu on the element's
+  context request (a right click, Shift+F10, the context-menu key, or a long
+  press); `open` opens it at `at` when given, or at the element; `anchor`
+  goes inside the element, at any depth, and `menu` renders in the caller's tree, so
+  `menuContent` reads the caller's contexts; `label` names the menu,
+  `isDisabled` keeps it from opening, and the shared options mean what
+  `component:ContextMenu`'s props of the same names mean; its menu follows the
   WAI-ARIA menu pattern: focus starts on the first enabled row, Up and Down
   move between rows, Home and End jump to the ends, Escape closes, a press
   outside the menu closes it (skipping the compatibility mouse events a
   finger's press sends; under a finger, as `spec:AST-094` FR32, FR33 and FR35
-  say), and focus returns to the element on close; `destroy` removes every listener it added. `useContextMenu(ref, options) →
-{open, close}` is its thin React wrapper (FR6): it takes custom content as
-  `menuContent` JSX, as `component:ContextMenu` does, and hands the factory a
-  `render` that portals it into the container, its only work, and `component:ContextMenu`
-  is built on it (FR7): one API at two layers
+  say), and when the menu closes, focus goes to the element, or to the element that had focus inside it when the menu opened, and an element that takes no focus gives focus back to the element that had it before;
+  `isSheetUnavailable` is true after the touch sheet fails to load, when the
+  next right click or long press is the browser's own. FR6's factory layer does
+  not apply: a menu's content is React, so the hook is the lower layer, and
+  `component:ContextMenu` is built on it (FR7): one API at two layers
   (`architecture:public-component-api` INV21).
 - **FR5 — Each hook ships with docs and a playing-cards example.** Each public
   API here, factory and hook alike, and `createReorderable`'s `positions` (`spec:AST-103`), ships with
@@ -252,22 +253,22 @@ onOpenChange?, presentation?}) → {open(at?), close(), destroy()}`
   `instanceof`, and the velocity tracker moves to a `create…` factory; no internal factory shares a public factory's
   name; and the known public-API gap list.
 - Core gains the three factories and the three hooks over them, the headless
-  context menu and its hook, Core and Lab components that move onto them
+  context menu hook, Core and Lab components that move onto them
   (FR7), the `architecture:react-component-runtime` INV13 gap list, their docsite
   pages, and a playing-cards example in plain JavaScript and in React.
 
 ## Verification
 
-| Contract | Verification                                                                                                                  | Representative states                                                                                                                                                              | Mutation or failure expectation                                                                                                                                                                   |
-| -------- | ----------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| FR1      | Unit and browser tests of `usePanGesture`                                                                                     | a drag on each axis, a cancel, a press, a long press                                                                                                                               | a recognizer in the result, a missing state, a drag off its axis, or a press or long press reported as a pan fails                                                                                |
-| FR2      | Unit and browser tests of `useDragToSnapPoints`                                                                               | a slow release, a flick past `flickThreshold` and the default flick speed, a release moving back, `settleTo` from a key                                                            | a settle on the wrong snap point, a reversed drag that settles elsewhere, or a missing `onSettle` fails                                                                                           |
-| FR3      | Unit and browser tests of `useAnimator`                                                                                       | each method, Reduce Motion, an unattached ref, an unknown channel, a call after `destroy`, a pan and an animator on one ref, a `shift` during a spring, during a coast and at rest | a missing method or channel, a ref handed out by the hook, an `animate` off `springs.stateChange`, or motion that ignores Reduce Motion or a throw on an unknown channel or after `destroy` fails |
-| FR4      | Export check of `@astryxdesign/core` and its hooks                                                                            | the public exports                                                                                                                                                                 | a recognizer, the arena, the internal animator module, or the resolver reachable from a public export fails                                                                                       |
-| FR6      | Unit tests of each factory and its hook, server-render and import checks, and listener counts after `destroy`                 | each factory without React; each hook; a server import; `destroy` mid-drag                                                                                                         | a hook with behavior its factory lacks, a listener left after `destroy`, or DOM work at import fails                                                                                              |
-| FR7      | Source boundary check over Core and Lab against the known public-API gap list in `architecture:react-component-runtime` INV13 | every Core and Lab component that drags, snaps, animates one element, reorders, or animates layout                                                                                 | a component reaching internals for a job the public layer covers, or an internal use whose job is not in the gap list, fails                                                                      |
-| FR8      | Unit and browser tests of `createContextMenu` and `useContextMenu`, and ContextMenu's tests over them                         | a long press, a right click, and Shift+F10 on a plain element; `open(at)`; `close`; `destroy` while open; `items` and `render`; an outside press with a mouse and with a finger    | a context request that opens nothing, a listener left after `destroy`, a hook with behavior of its own, or a ContextMenu that bypasses the factory fails                                          |
-| FR5      | Docsite review of each hook's page and the playing-cards example                                                              | each hook's and factory's page; the playing-cards demo in plain JavaScript and in React                                                                                            | a hook without usage, options, a keyboard path, Reduce Motion, a component-prop note, or a live example, or a demo that imports anything but the public factories or hooks, fails                 |
+| Contract | Verification                                                                                                                  | Representative states                                                                                                                                                                                                                                                                                                                               | Mutation or failure expectation                                                                                                                                                                                                        |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| FR1      | Unit and browser tests of `usePanGesture`                                                                                     | a drag on each axis, a cancel, a press, a long press                                                                                                                                                                                                                                                                                                | a recognizer in the result, a missing state, a drag off its axis, or a press or long press reported as a pan fails                                                                                                                     |
+| FR2      | Unit and browser tests of `useDragToSnapPoints`                                                                               | a slow release, a flick past `flickThreshold` and the default flick speed, a release moving back, `settleTo` from a key                                                                                                                                                                                                                             | a settle on the wrong snap point, a reversed drag that settles elsewhere, or a missing `onSettle` fails                                                                                                                                |
+| FR3      | Unit and browser tests of `useAnimator`                                                                                       | each method, Reduce Motion, an unattached ref, an unknown channel, a call after `destroy`, a pan and an animator on one ref, a `shift` during a spring, during a coast and at rest                                                                                                                                                                  | a missing method or channel, a ref handed out by the hook, an `animate` off `springs.stateChange`, or motion that ignores Reduce Motion or a throw on an unknown channel or after `destroy` fails                                      |
+| FR4      | Export check of `@astryxdesign/core` and its hooks                                                                            | the public exports                                                                                                                                                                                                                                                                                                                                  | a recognizer, the arena, the internal animator module, or the resolver reachable from a public export fails                                                                                                                            |
+| FR6      | Unit tests of each factory and its hook, server-render and import checks, and listener counts after `destroy`                 | each factory without React; each hook; a server import; `destroy` mid-drag                                                                                                                                                                                                                                                                          | a hook with behavior its factory lacks, a listener left after `destroy`, or DOM work at import fails                                                                                                                                   |
+| FR7      | Source boundary check over Core and Lab against the known public-API gap list in `architecture:react-component-runtime` INV13 | every Core and Lab component that drags, snaps, animates one element, reorders, or animates layout                                                                                                                                                                                                                                                  | a component reaching internals for a job the public layer covers, or an internal use whose job is not in the gap list, fails                                                                                                           |
+| FR8      | Unit tests of `useContextMenu`, and ContextMenu's tests over it                                                               | a long press, a right click, and Shift+F10 on a plain element; `open(at)`; `close`; a swapped and a removed element; `items` and `menuContent` that reads the caller's context; focus return to the element, also inside an open shadow root, and to the earlier focus when the element takes none; an outside press with a mouse and with a finger | a context request that opens nothing, focus not returned as stated, a listener left after the menu closes or its element unmounts, menu content cut off from the caller's context, or a ContextMenu with behavior the hook lacks fails |
+| FR5      | Docsite review of each hook's page and the playing-cards example                                                              | each hook's and factory's page; the playing-cards demo in plain JavaScript and in React                                                                                                                                                                                                                                                             | a hook without usage, options, a keyboard path, Reduce Motion, a component-prop note, or a live example, or a demo that imports anything but the public factories or hooks, fails                                                      |
 
 ## Decision log
 
@@ -303,10 +304,14 @@ Rejected: hooks only, and components that bypass the public layer.
 
 A row in a list, a card, or any element a product owns needs a context menu
 without a wrapper element that breaks its markup, so the menu is a public
-factory that attaches to the element itself, with a thin hook, and
-`<ContextMenu>` is built on the same factory.
+hook that the element itself takes, and `<ContextMenu>` is built on the same
+hook.
 
 Rejected: a context menu reachable only through the `<ContextMenu>` wrapper.
+
+Rejected: a framework-free factory under the hook. A menu's content is React,
+and a factory renders it in a second React root, out of the caller's
+contexts.
 
 ### DEC-4 — Edge behaviors of the public animator and pan gesture
 
