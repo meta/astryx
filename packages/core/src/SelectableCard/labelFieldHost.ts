@@ -66,18 +66,26 @@ export const labelFieldStyles = stylex.create({
   },
 });
 
-const lineTrim = (height: string) => ({
-  // A one-line field is taller than a label line. Its box reaches up by half
-  // the difference, so its text centers on the line, beside the indicator.
-  marginBlockStart: `calc((1lh - ${height}) / 2)`,
-  marginBlockEnd: `calc(var(--_label-field-trim-end, 0) * (1lh - ${height}) / 2)`,
-});
-
-/** A one-line field's box inside a labelField, for each field size. */
+/**
+ * A one-line field's box inside a labelField, for each field size. A one-line
+ * field is taller than a label line. Its box reaches up by half the
+ * difference, so its text centers on the line, beside the indicator. Each
+ * value is written out: an app's Babel config can compile a helper into a
+ * function StyleX cannot read.
+ */
 export const labelFieldLineStyles = stylex.create({
-  sm: lineTrim(sizeVars['--size-element-sm']),
-  md: lineTrim(sizeVars['--size-element-md']),
-  lg: lineTrim(sizeVars['--size-element-lg']),
+  sm: {
+    marginBlockStart: `calc((1lh - ${sizeVars['--size-element-sm']}) / 2)`,
+    marginBlockEnd: `calc(var(--_label-field-trim-end, 0) * (1lh - ${sizeVars['--size-element-sm']}) / 2)`,
+  },
+  md: {
+    marginBlockStart: `calc((1lh - ${sizeVars['--size-element-md']}) / 2)`,
+    marginBlockEnd: `calc(var(--_label-field-trim-end, 0) * (1lh - ${sizeVars['--size-element-md']}) / 2)`,
+  },
+  lg: {
+    marginBlockStart: `calc((1lh - ${sizeVars['--size-element-lg']}) / 2)`,
+    marginBlockEnd: `calc(var(--_label-field-trim-end, 0) * (1lh - ${sizeVars['--size-element-lg']}) / 2)`,
+  },
 });
 
 /**
