@@ -336,7 +336,7 @@ describe('AlertDialog', () => {
       }
     });
 
-    it('uses the same stacked layout on a mobile touch screen', () => {
+    it('under a finger on a compact screen, wraps a reversed row: the action first in the DOM, Cancel leading on screen and keeping focus', () => {
       stubAlertDialogMedia({
         smallScreen: true,
         coarsePointer: true,
@@ -350,22 +350,33 @@ describe('AlertDialog', () => {
         />,
       );
 
-      expect(window.matchMedia).toHaveBeenCalledWith('(max-width: 640px)');
-      // The layout reads the width alone. The pointer query only turns the
-      // touch layer on, never the order or the stacking.
-      expect(window.matchMedia).not.toHaveBeenCalledWith('(hover: none)');
       const dialog = screen.getByRole('alertdialog');
       const buttons = within(dialog).getAllByRole('button');
-      // On a phone the alert takes iOS's width; the layout stays the same.
+      // On a phone the alert takes iOS's width.
       expect(dialog.getAttribute('style')).toContain('--x-width: 320px');
+      // The action leads the DOM, so a wrapped row puts it above Cancel.
       expect(buttons.map(button => button.textContent)).toEqual([
         'Permanently delete workspace',
         'Keep this workspace',
       ]);
-      expect(getComputedStyle(buttons[0]).whiteSpace).toBe('nowrap');
-      expect(getComputedStyle(buttons[0]).width).toBe('100%');
-      expect(getComputedStyle(buttons[1]).whiteSpace).toBe('nowrap');
-      expect(getComputedStyle(buttons[1]).width).toBe('100%');
+      expect(buttons[1].hasAttribute('data-autofocus')).toBe(true);
+      // CSS decides row or stack: the row reverses and wraps, and each action
+      // takes half of it, or its label's width up to the whole row.
+      const row = buttons[0].parentElement as HTMLElement;
+      expect(getComputedStyle(row).flexDirection).toBe('row-reverse');
+      expect(getComputedStyle(row).flexWrap).toBe('wrap');
+      // Where supported, tab and reading order follow the screen.
+      const rules = [...document.styleSheets]
+        .flatMap(sheet => [...sheet.cssRules])
+        .map(rule => rule.cssText)
+        .join('\n');
+      expect(rules).toMatch(/reading-flow:\s*flex-visual/);
+      for (const button of buttons) {
+        expect(getComputedStyle(button).whiteSpace).toBe('nowrap');
+        expect(getComputedStyle(button).flexBasis).toContain('/ 2');
+        expect(getComputedStyle(button).maxWidth).toBe('100%');
+        expect(getComputedStyle(button).width).not.toBe('100%');
+      }
     });
 
     it('keeps narrow visual, DOM, and tab order aligned while autofocus stays on cancel', async () => {
