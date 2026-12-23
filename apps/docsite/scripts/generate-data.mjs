@@ -42,6 +42,8 @@ import {
   movedGuideRedirects,
   MOVED_GUIDE_ANCHORS,
   movedAnchorRedirects,
+  RENAMED_SECTION_ANCHORS,
+  renamedAnchorRedirects,
   mergeFlatTopics,
   mergeVisualizationTokenReference,
   namespacePage,
@@ -2151,6 +2153,14 @@ async function generateDocsRegistry() {
         movedAnchorRedirects(guide.data.sections, page, firstAnchor),
       );
     }
+  }
+  for (const [slug, renamed] of RENAMED_SECTION_ANCHORS) {
+    const page = docTopics.find(topic => topic.topic === slug);
+    if (!page) throw new Error(`docs: no page /docs/${slug}.`);
+    Object.assign(
+      (docAnchorRedirects[slug] ??= {}),
+      renamedAnchorRedirects(page, renamed),
+    );
   }
 
   docTopics.sort((a, b) => a.topic.localeCompare(b.topic));

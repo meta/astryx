@@ -37,14 +37,14 @@ export const docs = {
           items: [
             '**Choose a chart** (see {@link generic:choose-a-chart}): match your question and data to a chart type.',
             '**Anatomy** (see {@link generic:chart-anatomy}): learn what each part of a chart does.',
-            '**Chart types** (see {@link namespace:chart-types}) and **Layout & interactions** (see {@link namespace:layout-and-interactions}): build the chart, and keep it readable as its size, data, and input change. **Defaults by chart type** (see {@link generic:chart-defaults}) gives each chart type one default frame, cue, label, and legend.',
+            '**Chart types** (see {@link namespace:chart-types}) and **Layout & interactions** (see {@link namespace:layout-and-interactions}): build the chart, and keep it readable as its size, data, and input change. Chart types gives defaults for bar, line, area, combined, scatter, heatmap, and candlestick charts, and the shared frame, legend, and cue rules are in **Defaults for every chart** (see {@link generic:chart-defaults}).',
             '**Styling** (see {@link namespace:chart-styling}): apply data colors and chart styles. The **Token reference** (see {@link namespace:references}) lists the token values.',
             '**Accessibility** (see {@link namespace:accessibility}): make the chart work for everyone, and check it before you ship.',
           ],
         },
         {
           type: 'prose',
-          text: 'Using Recharts, D3, Vega-Lite, or another renderer? Start with {@link generic:data-colors-in-renderers}. Then give the chart its name, keyboard access, and tooltip with "Recharts, D3, and Vega-Lite" in {@link generic:layout-and-interactions-about}, and its marks with "Chart type recipes" in the same guide. The recipes use Recharts 3.8 or later; `d3-scale` and `d3-shape` with `@types/d3-scale` and `@types/d3-shape`; or Vega-Lite 6 with `vega` and `vega-embed`.',
+          text: 'Using Recharts, D3, Vega-Lite, or another renderer? Start with {@link generic:data-colors-in-renderers}. Then give the chart its name, keyboard access, and tooltip with "Recharts, D3, and Vega-Lite" in {@link generic:layout-and-interactions-about}, and its marks with the **Chart type recipes** (see {@link generic:chart-type-recipes}). The recipes use Recharts 3.8 or later; `d3-scale` and `d3-shape` with `@types/d3-scale` and `@types/d3-shape`; or Vega-Lite 6 with `vega` and `vega-embed`.',
         },
       ],
     },

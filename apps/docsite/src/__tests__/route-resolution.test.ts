@@ -13,6 +13,7 @@ import {linkifyCode} from '../components/codeLinkifiers';
 import {buildOutline} from '../components/docs/docOutline';
 import {chartTypeExamples} from '../components/docs/chart-types-examples/examples';
 import {docsSidebarGroups} from '../components/docsSidebarData';
+import {CHART_TYPES_TABS, sectionsByTab} from '../lib/docTabs.mjs';
 import {docs as divergingColors} from '../../../../packages/cli/assets/docs/tree/chart-diverging-colors.doc.mjs';
 
 /**
@@ -416,7 +417,8 @@ describe('route resolution', () => {
     const page = pageBySlug.get('visualization-chart-types');
     const titles = page?.sections.map(section => section.title) ?? [];
     // The page opens with the guide's first chart type; the namespace has no
-    // intro. The defaults for each chart type follow the chart types.
+    // intro. The defaults every chart shares follow the chart types, and the
+    // recipes come last.
     expect(titles).toEqual([
       'Bar charts',
       'Line charts',
@@ -424,7 +426,8 @@ describe('route resolution', () => {
       'Combining marks',
       'Scatter charts',
       'Heatmaps',
-      'Defaults by chart type',
+      'Candlestick charts',
+      'Defaults for every chart',
       'Chart frame',
       'Non-color cues',
       'Orientation',
@@ -432,6 +435,8 @@ describe('route resolution', () => {
       'Legend',
       'Text on data colors',
       'Show data',
+      'Chart type recipes',
+      'Line, legend, and data recipes',
     ]);
     const start = '/docs/visualization-chart-types#bar-charts';
     expect(docRedirects['visualization-chart-types-common-chart-types']).toBe(
@@ -448,9 +453,136 @@ describe('route resolution', () => {
     ).toBe(start);
   });
 
-  it('pairs every Chart types code block with a live example and valid page links', () => {
+  it('puts the chart types and their defaults on the Guidelines tab of Chart types, and the recipes on its Implementation tab', () => {
     const sections =
       pageBySlug.get('visualization-chart-types')?.sections ?? [];
+    const split = sectionsByTab(CHART_TYPES_TABS, sections);
+    const recipes = ['Chart type recipes', 'Line, legend, and data recipes'];
+    expect(split.implementation.map(section => section.title)).toEqual(recipes);
+    expect(split.guidelines.map(section => section.title)).toEqual(
+      sections
+        .map(section => section.title)
+        .filter(title => !recipes.includes(title)),
+    );
+    // Each chart type's defaults sit in its own section, after its example.
+    for (const [title, names] of [
+      [
+        'Bar charts',
+        [
+          'Bar chart',
+          'Stacked bar chart',
+          'Grouped bar chart',
+          'Grouped and stacked bar chart',
+        ],
+      ],
+      ['Line charts', ['Line chart']],
+      ['Area charts', ['Area chart', 'Stacked area chart']],
+      ['Combining marks', ['Bars and a line']],
+      ['Scatter charts', ['Scatter chart']],
+      ['Heatmaps', ['Heatmap']],
+      ['Candlestick charts', ['Candlestick chart']],
+    ] as const) {
+      const content =
+        sections.find(section => section.title === title)?.content ?? [];
+      const tables = content.filter(block => block.type === 'table');
+      expect(
+        tables.map(block => block.headers),
+        title,
+      ).toEqual(names.map(name => ['Default', name]));
+      for (const table of tables) {
+        const at = content.indexOf(table);
+        // The candlestick example is on the Styling page, which the section
+        // links to.
+        expect(
+          content.slice(0, at).some(block => block.type === 'code'),
+          `${title}: ${table.headers?.[1]}`,
+        ).toBe(title !== 'Candlestick charts');
+        // No decided scatter cue exists yet, so its table leaves that row out.
+        expect(table.rows?.map(row => row[0])).toEqual(
+          expect.arrayContaining([
+            'Orientation',
+            ...(title === 'Scatter charts' ? [] : ['Non-color cue']),
+            'Dots and value labels',
+            'Legend',
+            'Data view',
+          ]),
+        );
+      }
+    }
+    // The defaults every chart shares no longer list chart types.
+    const shared = sections.find(
+      section => section.title === 'Defaults for every chart',
+    );
+    expect(shared?.content.some(block => block.type === 'table')).toBe(false);
+  });
+
+  it('opens a saved link to a chart type recipe on Layout & interactions on the Implementation tab of Chart types', () => {
+    const layout = pageBySlug.get('visualization-layout-and-interactions');
+    const chartTypes = pageBySlug.get('visualization-chart-types');
+    expect(
+      layout?.sections.some(section => section.title.endsWith('recipes')),
+    ).toBe(false);
+    const implementation = sectionsByTab(
+      CHART_TYPES_TABS,
+      chartTypes?.sections ?? [],
+    ).implementation;
+    const {outline} = buildOutline(implementation);
+    const moved = docAnchorRedirects['visualization-layout-and-interactions'];
+    expect(Object.keys(moved ?? {}).sort()).toEqual(
+      [
+        'chart-type-recipes',
+        'chart-type-recipes-bar-corners',
+        'chart-type-recipes-bars-and-a-line',
+        'chart-type-recipes-stacked-bars',
+        'line-legend-and-data-recipes',
+        'line-legend-and-data-recipes-keyboard-for-several-lines',
+        'line-legend-and-data-recipes-legend-below-the-chart',
+        'line-legend-and-data-recipes-show-data',
+      ].sort(),
+    );
+    for (const [anchor, href] of Object.entries(moved ?? {})) {
+      // The anchor alone opens the tab that holds it.
+      expect(href, anchor).toBe(`/docs/visualization-chart-types#${anchor}`);
+      expect(
+        outline.some(item => item.id === anchor),
+        anchor,
+      ).toBe(true);
+    }
+    // No anchor that Layout & interactions still has forwards.
+    const layoutIds = buildOutline(layout?.sections ?? []);
+    for (const anchor of [
+      ...layoutIds.sectionIds,
+      ...layoutIds.blockIds.values(),
+    ]) {
+      expect(Object.hasOwn(moved ?? {}, anchor), anchor).toBe(false);
+    }
+    expect(docRedirects['visualization-chart-types-chart-type-recipes']).toBe(
+      '/docs/visualization-chart-types#chart-type-recipes',
+    );
+  });
+
+  it('opens the old Defaults by chart type anchor on the section that holds its text now', () => {
+    const moved = docAnchorRedirects['visualization-chart-types'] ?? {};
+    expect(moved['defaults-by-chart-type']).toBe(
+      '/docs/visualization-chart-types#defaults-for-every-chart',
+    );
+    // Orientation keeps its section and its anchor.
+    expect(Object.hasOwn(moved, 'orientation')).toBe(false);
+    const ids = buildOutline(
+      sectionsByTab(
+        CHART_TYPES_TABS,
+        pageBySlug.get('visualization-chart-types')?.sections ?? [],
+      ).guidelines,
+    ).sectionIds;
+    expect(ids).toContain('orientation');
+  });
+
+  it('pairs every Chart types code block with a live example and valid page links', () => {
+    // The Implementation recipes for other libraries have no preview.
+    const sections = sectionsByTab(
+      CHART_TYPES_TABS,
+      pageBySlug.get('visualization-chart-types')?.sections ?? [],
+    ).guidelines;
     const examples = sections.flatMap(section =>
       section.content
         .filter(block => block.type === 'code')
@@ -502,7 +634,7 @@ describe('route resolution', () => {
         ) ?? [];
     expect(rows).toContainEqual([
       'One series with values above and below zero',
-      '[Bar chart](/docs/visualization-chart-types#bar-charts), in one color with a zero line',
+      '[Bar chart](/docs/visualization-chart-types?tab=guidelines#bar-charts), in one color with a zero line',
     ]);
     const chartTypes =
       pageBySlug.get('visualization-chart-types')?.sections ?? [];
@@ -550,8 +682,10 @@ describe('route resolution', () => {
       }
       sourceByTitle.set(title, source.replace(/^\/\/[^\n]*\n\n/, '').trimEnd());
     }
-    const sections =
-      pageBySlug.get('visualization-chart-types')?.sections ?? [];
+    const sections = sectionsByTab(
+      CHART_TYPES_TABS,
+      pageBySlug.get('visualization-chart-types')?.sections ?? [],
+    ).guidelines;
     const snippets = sections.flatMap(section =>
       section.content.filter(block => block.type === 'code'),
     );
@@ -621,7 +755,9 @@ describe('route resolution', () => {
     // The page's old slug redirects to its new one and the browser keeps the
     // anchor, so the forwards sit on the new slug. Every anchor on the data
     // visualization page after the overview is one of theirs.
-    const moved = docAnchorRedirects['visualization-chart-types'] ?? {};
+    // The page's renamed anchors are tested below.
+    const {'defaults-by-chart-type': _defaults, ...moved} =
+      docAnchorRedirects['visualization-chart-types'] ?? {};
     expect(docAnchorRedirects['visualization-chart-types-and-anatomy']).toBe(
       undefined,
     );

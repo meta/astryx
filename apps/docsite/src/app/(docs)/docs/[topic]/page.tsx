@@ -19,13 +19,17 @@ import {
 import {packages} from '../../../../generated/packageRegistry';
 import {components} from '../../../../generated/componentRegistry';
 import {FoundationsDocView} from '../../../../components/docs/FoundationsDocView';
-import {LayoutInteractionsDocView} from '../../../../components/docs/LayoutInteractionsDocView';
+import {GuidelinesImplementationDocView} from '../../../../components/docs/GuidelinesImplementationDocView';
 import {ReferenceDocView} from '../../../../components/docs/ReferenceDocView';
 import {TokensDocView} from '../../../../components/docs/TokensDocView';
 import {PackageStubPage} from '../../../../components/docs/PackageStubPage';
 import {getInstallSteps} from '../../../../components/docs/packageInstallSteps';
 import {packageText} from '../../../../lib/packageText';
 import {pageMetadata} from '../../../../lib/pageMetadata';
+import {
+  CHART_TYPES_TABS,
+  LAYOUT_INTERACTIONS_TABS,
+} from '../../../../lib/docTabs.mjs';
 
 const TOKEN_TOPICS = new Set([
   'tokens',
@@ -114,12 +118,32 @@ export default async function DocPage({
         />
       );
     }
-    if (topic.topic === 'visualization-layout-and-interactions') {
+    if (topic.topic === 'visualization-chart-types') {
       return (
-        <LayoutInteractionsDocView
+        <GuidelinesImplementationDocView
           title={topic.title}
           description={topic.description}
           sections={topic.sections}
+          tabs={CHART_TYPES_TABS}
+          idPrefix="chart-types"
+          movedAnchors={docAnchorRedirects[topic.topic]}
+        />
+      );
+    }
+    if (topic.topic === 'visualization-layout-and-interactions') {
+      return (
+        <GuidelinesImplementationDocView
+          title={topic.title}
+          description={topic.description}
+          sections={topic.sections}
+          tabs={LAYOUT_INTERACTIONS_TABS}
+          idPrefix="layout-interactions"
+          hiddenHeadings={{
+            guidelines: 'guidelines-layout-responsiveness',
+            implementation: 'implementation-overview',
+          }}
+          emphasized
+          movedAnchors={docAnchorRedirects[topic.topic]}
         />
       );
     }

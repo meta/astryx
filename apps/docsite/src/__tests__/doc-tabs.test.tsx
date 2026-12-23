@@ -17,6 +17,7 @@ import {afterEach, describe, expect, it, vi} from 'vitest';
 import type {DocSection} from '../generated/docsRegistry';
 import {
   CHART_STYLING_TABS,
+  LAYOUT_INTERACTIONS_TABS,
   presentTabs,
   sectionsByTab,
 } from '../lib/docTabs.mjs';
@@ -54,8 +55,8 @@ vi.mock('../components/docs/FoundationsColorSets', () => ({
 
 const {FoundationsDocView} =
   await import('../components/docs/FoundationsDocView');
-const {LayoutInteractionsDocView} =
-  await import('../components/docs/LayoutInteractionsDocView');
+const {GuidelinesImplementationDocView} =
+  await import('../components/docs/GuidelinesImplementationDocView');
 
 const section = (id: string, title: string): DocSection => ({
   id,
@@ -106,7 +107,9 @@ describe('tabs from the sections a page has', () => {
 
   it('shows one Guidelines tab on a page with only Guidelines sections', () => {
     render(
-      <LayoutInteractionsDocView
+      <GuidelinesImplementationDocView
+        tabs={LAYOUT_INTERACTIONS_TABS}
+        idPrefix="layout-interactions"
         title="Layout & interactions"
         description="How charts adapt."
         sections={guidelinesOnly}
