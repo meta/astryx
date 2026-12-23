@@ -112,6 +112,45 @@ describe('chooseEsbuild', () => {
     });
   });
 
+  it('names an esbuild that pnpm links into the project and hoists beside the CLI once, by its real path', () => {
+    const store = path.join(project, 'node_modules', '.pnpm');
+    install(path.join(store, 'esbuild@0.25.12'), 'esbuild', '0.25.12');
+    const linked = path.join(
+      '.pnpm',
+      'esbuild@0.25.12',
+      'node_modules',
+      'esbuild',
+    );
+    fs.symlinkSync(
+      linked,
+      path.join(project, 'node_modules', 'esbuild'),
+      'dir',
+    );
+    fs.mkdirSync(path.join(store, 'node_modules'));
+    fs.symlinkSync(
+      path.join('..', 'esbuild@0.25.12', 'node_modules', 'esbuild'),
+      path.join(store, 'node_modules', 'esbuild'),
+      'dir',
+    );
+    const inStore = path.join(
+      store,
+      'cli@1',
+      'node_modules',
+      '@astryxdesign',
+      'cli',
+    );
+    fs.mkdirSync(inStore, {recursive: true});
+    fs.writeFileSync(
+      path.join(inStore, 'package.json'),
+      JSON.stringify({name: 'cli', dependencies: {'esbuild-wasm': '^0.28.2'}}),
+    );
+    const wasm = install(path.join(store, 'cli@1'), 'esbuild-wasm');
+    expect(chooseEsbuild(inStore, project)).toMatchObject({
+      entry: wasm,
+      reason: "the project's esbuild 0.25.12 is outside ^0.28.2",
+    });
+  });
+
   it("skips a project esbuild below the range's patch floor", () => {
     install(project, 'esbuild', '0.28.1');
     const wasm = install(cli, 'esbuild-wasm');

@@ -54,6 +54,7 @@
 
 import {useRef, useState, type ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
+import {StaticInteractiveHost} from '../internal/StaticInteractiveHost';
 import type {BaseProps} from '../BaseProps';
 import {Button} from '../Button';
 import {ButtonTooltipInNameContext} from '../Button/Button';
@@ -379,7 +380,7 @@ const statusStyles = stylex.create({
     backgroundColor: colorVars['--color-info-muted'],
     color: colorVars['--color-on-info-muted'],
     // Forced colors replace status fills with Canvas; this boundary keeps the
-    // fill's shape visible (architecture:theme-tokens INV11).
+    // fill's shape visible.
     outlineWidth: {default: null, '@media (forced-colors: active)': '1px'},
     outlineStyle: {default: null, '@media (forced-colors: active)': 'solid'},
     outlineColor: {
@@ -392,7 +393,7 @@ const statusStyles = stylex.create({
     backgroundColor: colorVars['--color-warning-muted'],
     color: colorVars['--color-on-warning-muted'],
     // Forced colors replace status fills with Canvas; this boundary keeps the
-    // fill's shape visible (architecture:theme-tokens INV11).
+    // fill's shape visible.
     outlineWidth: {default: null, '@media (forced-colors: active)': '1px'},
     outlineStyle: {default: null, '@media (forced-colors: active)': 'solid'},
     outlineColor: {
@@ -405,7 +406,7 @@ const statusStyles = stylex.create({
     backgroundColor: colorVars['--color-error-muted'],
     color: colorVars['--color-on-error-muted'],
     // Forced colors replace status fills with Canvas; this boundary keeps the
-    // fill's shape visible (architecture:theme-tokens INV11).
+    // fill's shape visible.
     outlineWidth: {default: null, '@media (forced-colors: active)': '1px'},
     outlineStyle: {default: null, '@media (forced-colors: active)': 'solid'},
     outlineColor: {
@@ -418,7 +419,7 @@ const statusStyles = stylex.create({
     backgroundColor: colorVars['--color-success-muted'],
     color: colorVars['--color-on-success-muted'],
     // Forced colors replace status fills with Canvas; this boundary keeps the
-    // fill's shape visible (architecture:theme-tokens INV11).
+    // fill's shape visible.
     outlineWidth: {default: null, '@media (forced-colors: active)': '1px'},
     outlineStyle: {default: null, '@media (forced-colors: active)': 'solid'},
     outlineColor: {
@@ -708,7 +709,7 @@ export function Banner({
               stylex.props(styles.iconWrapper),
             )}
             aria-hidden="true">
-            {icon}
+            <StaticInteractiveHost>{icon}</StaticInteractiveHost>
           </div>
         ) : defaultIconName != null ? (
           // The target is on the glyph itself, so a 'banner-icon' 'status:X'

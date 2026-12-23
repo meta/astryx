@@ -8,7 +8,7 @@ archive_reason: null
 superseded_by: null
 approved_by: null
 approved_at: null
-owners: [cixzhang]
+owners: [cixzhang, marie-lucas]
 review_triggers: [public-api, behavior, layout, theming, accessibility]
 verified_by:
   [
@@ -18,9 +18,14 @@ verified_by:
   ]
 modules:
   [
+    module:Chart/axisTitle,
     module:Chart/referenceLine,
+    module:Chart/timeScale,
     module:Chart/trendLine,
     module:Chart/utilityMarks,
+    module:Chart/webglSeriesColor,
+    module:Chart/xPlacement,
+    module:Chart/yPlacement,
   ]
 families: []
 design_specs: []
@@ -182,6 +187,11 @@ Draft requirements identify their basis so observed code is not mistaken for an 
 ```
 
 ## Family and system relationships
+
+- `module:Chart/timeScale` owns the optional `xScaleType="time"` and
+  `xTimezoneID`, the shared time scale, calendar ticks and time-bar geometry.
+  Its FR6 excludes categorical-y series; FR10 governs the selected time group.
+  Without the time option, scale selection and bar support are unchanged.
 
 - `architecture:component-test-sufficiency` owns evidence quality and rational state partitioning.
 - `architecture:component-theming-surface` owns anatomy-to-theme reachability.

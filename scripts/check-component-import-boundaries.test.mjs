@@ -401,12 +401,16 @@ describe('the allowlist', () => {
         entries: ['Text', 'Heading', 'Button', 'IconButton', 'Link', 'Table'],
       },
       {
-        from: 'Button/Button',
-        to: 'Tooltip/useTooltip',
+        from: 'Tooltip/tooltipTrigger',
+        to: 'Layer/gestureCounter',
         entries: ['Button', 'IconButton'],
       },
       {from: 'Link/Link', to: 'Tooltip', entries: ['Link']},
-      {from: 'Table/tableContextMenu', to: 'ContextMenu', entries: ['Table']},
+      {
+        from: 'Table/tableContextMenu',
+        to: 'ContextMenu/ContextMenu',
+        entries: ['Table'],
+      },
     ]);
   });
 

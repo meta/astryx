@@ -141,6 +141,13 @@ const openLayer = () =>
     '[popover]:has([role="dialog"][aria-label="Filters"])',
   );
 
+/** Focuses the trigger: the intent that starts the sheet's load. */
+function focusTrigger() {
+  act(() => {
+    trigger().focus();
+  });
+}
+
 async function tapTrigger() {
   await act(async () => {
     fireEvent.click(trigger());
@@ -197,7 +204,9 @@ describe('Popover presentation', () => {
     );
 
     render(<Filters presentation="adaptive" />);
-    // The closed sheet is mounted at rest, in place of the anchored layer.
+    // The trigger's first intent mounts the closed sheet, in place of the
+    // anchored layer.
+    focusTrigger();
     await vi.waitFor(() => {
       expect(sheetDialog()).not.toBeNull();
     });
@@ -224,14 +233,26 @@ describe('Popover presentation', () => {
     },
   );
 
-  it('reads the compact-touch query only for an adaptive popover', async () => {
+  it('subscribes to the compact-touch query only for an adaptive popover', async () => {
+    // A forced sheet reads the query once, as its trigger attaches, to
+    // schedule its idle load; it never subscribes.
+    const compactQuerySubscriptions = () => {
+      const media = vi.mocked(window.matchMedia).mock;
+      return media.results.filter(
+        (result, index) =>
+          media.calls[index][0] === COMPACT_TOUCH_QUERY &&
+          vi.mocked(result.value.addEventListener).mock.calls.length > 0,
+      ).length;
+    };
     const {unmount} = render(<Filters />);
     await tapTrigger();
-    render(<Filters presentation="bottom-sheet" />);
     expect(compactQueryReads()).toBe(0);
     unmount();
+    const sheet = render(<Filters presentation="bottom-sheet" />);
+    expect(compactQuerySubscriptions()).toBe(0);
+    sheet.unmount();
     render(<Filters presentation="adaptive" />);
-    expect(compactQueryReads()).toBeGreaterThan(0);
+    expect(compactQuerySubscriptions()).toBeGreaterThan(0);
   });
 
   it('takes compact from the compact definition: a short landscape phone gets the sheet', async () => {
@@ -452,8 +473,10 @@ describe('Popover presentation', () => {
         <Button label="Filter">Filter</Button>
       </Popover>,
     );
-    // The closed sheet is mounted at rest. BottomSheet's scroll area becomes a
-    // tab stop when its content overflows: make it one before opening.
+    // The trigger's first intent mounts the closed sheet. BottomSheet's scroll
+    // area becomes a tab stop when its content overflows: make it one before
+    // opening.
+    focusTrigger();
     const panel = await vi.waitFor(() => {
       const element =
         sheetDialog()?.querySelector<HTMLElement>('[tabindex="-1"]');
@@ -595,10 +618,17 @@ describe('Popover presentation', () => {
   it('holds one instance of the content: the sheet\u2019s, while the sheet is the surface', async () => {
     isCompactTouch = true;
     render(<Filters presentation="adaptive" />);
-    // Before it opens, the content sits where an open would show it.
+    // Before the trigger's first intent, nothing of the sheet is mounted.
     expect(
-      screen.getAllByRole('button', {name: 'Apply', hidden: true}),
-    ).toHaveLength(1);
+      screen.queryAllByRole('button', {name: 'Apply', hidden: true}),
+    ).toHaveLength(0);
+    // After it, before it opens, the content sits where an open would show it.
+    focusTrigger();
+    await vi.waitFor(() => {
+      expect(
+        screen.getAllByRole('button', {name: 'Apply', hidden: true}),
+      ).toHaveLength(1);
+    });
     await tapTrigger();
     await vi.waitFor(() => {
       expect(sheetDialog()).toHaveAttribute('open');
@@ -827,6 +857,7 @@ describe('Popover presentation', () => {
     isCompactTouch = true;
     before = document.body.querySelectorAll('*').length;
     render(<Filters presentation="adaptive" />);
+    focusTrigger();
     const dialog = await vi.waitFor(() => {
       const element = sheetDialog();
       expect(element).not.toBeNull();
