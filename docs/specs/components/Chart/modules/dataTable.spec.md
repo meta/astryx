@@ -28,15 +28,15 @@ references:
 
 ## Contract at a glance
 
-| Area                    | Contract                                                                                                                                                                                                                                                                                                   |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Public contract         | None. No prop or field changes.                                                                                                                                                                                                                                                                            |
-| Behavior                | Each hidden table a chart has (its per-row table, and one per heatmap) is either the table, within 100 rendered cells, or a generated summary in its place: per value column, the point count, the value range, the minimum and maximum with where they occur, and the missing-value count.                |
-| End-user impact         | A screen-reader user gets each table's data or a summary of it.                                                                                                                                                                                                                                            |
-| Builder impact          | None.                                                                                                                                                                                                                                                                                                      |
-| Compatibility/readiness | Additive above the cap; unchanged within it, on the canary charts package.                                                                                                                                                                                                                                 |
-| Review checks           | Reject a table above 100 rendered cells; a table above the cap with no summary; a table shown with its own summary; a summary statistic that reads a non-finite or superseded value; summary text not from the message catalog; a summary that builds a heatmap's full grid or makes a pass per statistic. |
-| Governing rules         | `module:Chart/heatmapCells` FR4 (the heatmap table's axes and pair resolution); `spec:AST-115` FR6, FR14 and FR21 (table and summary text); `architecture:internationalization` INV1a (catalog words).                                                                                                     |
+| Area                    | Contract                                                                                                                                                                                                                                                                                                                      |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Public contract         | None. No prop or field changes.                                                                                                                                                                                                                                                                                               |
+| Behavior                | Each hidden table a chart has (its per-row table when a series adds a value column, and one per heatmap) is either the table, within 100 rendered cells, or a generated summary in its place: per value column, the point count, the value range, the minimum and maximum with where they occur, and the missing-value count. |
+| End-user impact         | A screen-reader user gets each table's data or a summary of it.                                                                                                                                                                                                                                                               |
+| Builder impact          | None.                                                                                                                                                                                                                                                                                                                         |
+| Compatibility/readiness | Additive above the cap; unchanged within it, on the canary charts package.                                                                                                                                                                                                                                                    |
+| Review checks           | Reject a table above 100 rendered cells; a table above the cap with no summary; a table shown with its own summary; a summary statistic that reads a non-finite or superseded value; summary text not from the message catalog; a summary that builds a heatmap's full grid or makes a pass per statistic.                    |
+| Governing rules         | `module:Chart/heatmapCells` FR4 (the heatmap table's axes and pair resolution); `spec:AST-115` FR6, FR14 and FR21 (table and summary text); `architecture:internationalization` INV1a (catalog words).                                                                                                                        |
 
 This table is a review projection; the body below is authoritative.
 
@@ -97,8 +97,7 @@ rendered, when a summary stands in its place, and what the summary counts.
 
 ## Accessibility contract
 
-- **AR1 — Data or its summary.** Each hidden table of a chart with data is
-  exposed as the table within the cap or as its summary above it.
+- **AR1 — Data or its summary.** Each hidden table with rows and value columns is exposed as the table within the cap or as its summary above it.
 - AR1 gap: above the cap, individual values are not reachable as text.
 
 ## Design relationships
