@@ -57,7 +57,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'Round the end away from the baseline, within the corner limit in "Corner radius limits" under "Chart styling" in {@link generic:chart-color-guidance}. For Recharts, D3, and Vega-Lite code, see "Bar corners" under "Chart type recipes" in {@link generic:layout-and-interactions-about}.',
+          text: 'Round the end away from the baseline with `--radius-inner`, within the corner limit in "Corner radius limits" under "Chart styling" in {@link generic:chart-color-guidance}. For Recharts, D3, and Vega-Lite code, see "Bar corners" under "Chart type recipes" in {@link generic:layout-and-interactions-about}.',
         },
         {
           type: 'prose',
@@ -295,7 +295,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'Give each series its own color, also when two aligned charts show them: assign colors by series, not by chart, so the second chart doesn\'t start again at the first color. Draw the bars first, with rounded ends, and the line above them. For Recharts, D3, and Vega-Lite code, see "Bars and a line" under "Chart type recipes" in {@link generic:layout-and-interactions-about}.',
+          text: 'Give each series its own color, also when two aligned charts show them: assign colors by series, not by chart, so the second chart doesn\'t start again at the first color. Draw the bars first, with `--radius-inner` ends, and the line above them. For Recharts, D3, and Vega-Lite code, see "Bars and a line" under "Chart type recipes" in {@link generic:layout-and-interactions-about}.',
         },
         {
           type: 'heading',

@@ -331,15 +331,21 @@ export const docs = {
               '{@swatch --color-text-primary light} / {@swatch --color-text-primary dark}',
             ],
             [
-              'Supporting text: subtitles, axis titles and tick labels, legend labels, reference line labels, and annotations',
+              'Tick labels, legend labels, and reference line labels',
+              '`--font-family-body`, `--text-supporting-size`, `--text-supporting-weight`, `--text-supporting-leading`; at a 16px root this is the 12px Astryx Charts draws for tick and legend labels',
+              '`--color-text-secondary`',
+              '{@swatch --color-text-secondary light} / {@swatch --color-text-secondary dark}',
+            ],
+            [
+              'Other supporting text: subtitles, axis titles, and other annotations',
               '`--font-family-body`, `--text-body-size`, `--text-body-weight`, `--text-body-leading`',
               '`--color-text-secondary`',
               '{@swatch --color-text-secondary light} / {@swatch --color-text-secondary dark}',
             ],
             [
               'Tooltips',
-              '`--font-family-body`, `--text-body-size`, `--text-body-leading`. Use `--font-weight-semibold` for the title and key values, and `--text-body-weight` for other text.',
-              'Title and values: `--color-text-primary`. Series labels: `--color-text-secondary`.',
+              '`--font-family-body`. Title: `--text-body-size` and `--font-weight-semibold`. Series labels: `--text-supporting-size` and `--text-supporting-weight`. Values: `--text-supporting-size` and `--font-weight-semibold`, as in the labeled rows of the Astryx Charts tooltip.',
+              'Title: `--color-text-primary`. Series labels and values: `--color-text-secondary`.',
               'Light: {@swatch --color-text-primary light} and {@swatch --color-text-secondary light}. Dark: {@swatch --color-text-primary dark} and {@swatch --color-text-secondary dark}.',
             ],
           ],
@@ -402,8 +408,8 @@ export const docs = {
             ],
             [
               'Bar',
-              'Fill with the series color. Use `--radius-element` on the end away from the baseline and apply the shared corner limit ("Corner radius limits" under "Chart styling" in this guide). Keep the baseline square and the bar length unchanged.',
-              '`--radius-element` corners, within the corner limit',
+              'Fill with the series color. Use `--radius-inner` (6px in Neutral, 4px in the base theme, before the cap) on the end away from the baseline and apply the shared corner limit ("Corner radius limits" under "Chart styling" in this guide). Keep the baseline square and the bar length unchanged.',
+              '`--radius-inner` corners, within the corner limit',
               'Series color',
             ],
             [
@@ -414,7 +420,7 @@ export const docs = {
             ],
             [
               'Hover region on bar charts',
-              'Use `--color-overlay-hover` and `--radius-none` to highlight the band without changing the series color.',
+              'Use `--color-overlay-hover` to highlight the band without changing the series color. Round all four of its corners with `--radius-inner`, within the shared corner limit.',
               'The hovered category’s band',
               '{@swatch --color-overlay-hover light} / {@swatch --color-overlay-hover dark}',
             ],
@@ -437,12 +443,12 @@ export const docs = {
           rows: [
             [
               'Legend labels',
-              'Use `--color-text-secondary`. See "Typography" under "Chart styling" in this guide.',
+              'Use `--color-text-secondary` at `--text-supporting-size`. See "Typography" under "Chart styling" in this guide.',
               '{@swatch --color-text-secondary light} / {@swatch --color-text-secondary dark}',
             ],
             [
               'Filled keys',
-              "Match the series color and any non-color cue. Draw an 8 × 8 px square with fixed 2px corners, so the key stays a rounded square in every theme, never a circle. Use the same key in the legend and the tooltip. No radius token fits: `--radius-inner` is 4px in the default theme, half the key's width, which makes a circle, and `--radius-inner` through `--radius-page` scale with the theme's radius multiplier. No radius token exists for data keys, so use 2px. Astryx Charts uses these dimensions for its filled bar keys in legends and tooltips.",
+              "Match the series color and any non-color cue. Draw an 8 × 8 px square with fixed 2px corners, so the key stays a rounded square in every theme, never a circle. Use the same key in the legend and the tooltip. No radius token in Core fits today: `--radius-inner` is 4px in the default theme, half the key's width, which makes a circle, and `--radius-inner` through `--radius-page` scale with the theme's radius multiplier. `--radius-data-key` is the token for these corners, fixed at 2px, but Core doesn't define it yet, so use 2px until it does. Astryx Charts uses these dimensions for its filled bar keys in legends and tooltips.",
               'Series color',
             ],
             [
@@ -472,7 +478,7 @@ export const docs = {
             ],
             [
               'Text',
-              'Show exact values and units. Use `--color-text-primary` for the title and values and `--color-text-secondary` for series labels. See "Typography" under "Chart styling" in this guide.',
+              'Show exact values and units. Use `--color-text-primary` for the title and `--color-text-secondary` for series labels and values. See "Typography" under "Chart styling" in this guide.',
               'Light: {@swatch --color-text-primary light} and {@swatch --color-text-secondary light}. Dark: {@swatch --color-text-primary dark} and {@swatch --color-text-secondary dark}.',
             ],
             [
@@ -498,7 +504,7 @@ export const docs = {
             [
               'Annotation labels',
               'Use `--color-text-secondary`. Put reference line labels inside the plot at the end of the line. When the label would cover a mark, reserve a gutter at the end of the plot and put the label there. See "Typography" under "Chart styling" in this guide.',
-              'Body text',
+              'Supporting text for reference line labels; body text for other annotations',
               '{@swatch --color-text-secondary light} / {@swatch --color-text-secondary dark}',
             ],
             [
@@ -532,7 +538,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'For bars, cap the radius at the smallest of the theme’s element radius, half the rendered width, and half the rendered height. Round that final bounded radius down to a whole CSS pixel. Never round data values, bar dimensions, scales, or baselines as part of this rule. The half-size cap is a geometric ceiling, not a guarantee that the mark keeps a square shape.',
+          text: 'For bars, cap the radius at the smallest of `--radius-inner`, half the rendered width, and half the rendered height. On a stacked bar, use the height of the segment that carries the rounded end. Round that final bounded radius down to a whole CSS pixel, and draw the corner as a circular arc. Read the radius from the token in the chart, as the hidden probe in "Build a themed Recharts bar chart" under "Style a Recharts chart with theme tokens" in this guide does: `useTheme().token()` returns the CSS value, such as `0.375rem`, not pixels. To check the result, with a 16px root font size `--radius-inner` is 6px in Neutral and 4px in the base theme. Never round data values, bar dimensions, scales, or baselines as part of this rule. The half-size cap is a geometric ceiling, not a guarantee that the mark keeps a square shape.',
         },
       ],
     },
@@ -678,11 +684,11 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'This bar chart applies the tokens from "Chart styling" in this guide: secondary labels, a quiet grid under a strong axis, a dashed neutral target above rounded bars, a hover band, and a themed tooltip. It needs React, Recharts 3.8 or later, and Astryx Core with the prebuilt `astryx.css` and your theme\'s CSS, rendered inside the active `Theme`. All three files style with inline token references, so they need no StyleX compiler. The chart is one Tab stop with the `group` role, and a status line above the plot names the quarter that pointer or keyboard inspection reaches. The target label sits in a gutter at the end of the plot, so it never covers a bar. It keeps its series assignment when the theme changes, and the resolved colors follow the theme.',
+          text: 'This bar chart applies the tokens from "Chart styling" in this guide: secondary labels, a quiet grid under a strong axis, a dashed neutral target above rounded bars, a hover band with the same corners, and a themed tooltip. It needs React, Recharts 3.8 or later, and Astryx Core with the prebuilt `astryx.css` and your theme\'s CSS, rendered inside the active `Theme`. All three files style with inline token references, so they need no StyleX compiler. The chart is one Tab stop with the `group` role, and a status line above the plot names the quarter that pointer or keyboard inspection reaches. The target label sits in a gutter at the end of the plot, so it never covers a bar. It keeps its series assignment when the theme changes, and the resolved colors follow the theme.',
         },
         {
           type: 'prose',
-          text: 'Some renderer props, such as a Recharts bar `radius`, take a number of pixels, while a token length such as `--radius-element` can be in rem or another CSS unit. Let the browser lay out the length in the chart instead of converting it by hand, as "Build a themed Recharts bar chart" under "Style a Recharts chart with theme tokens" in this guide shows.',
+          text: 'Some renderer props, such as a Recharts bar `radius`, take a number of pixels, while a token length such as `--radius-inner` can be in rem or another CSS unit. Let the browser lay out the length in the chart instead of converting it by hand, as "Build a themed Recharts bar chart" under "Style a Recharts chart with theme tokens" in this guide shows.',
         },
         {
           type: 'prose',
@@ -692,7 +698,7 @@ export const docs = {
           type: 'code',
           label: 'RevenueChart.tsx: a themed Recharts bar chart',
           lang: 'tsx',
-          code: "'use client';\n\nimport {useLayoutEffect, useRef, useState} from 'react';\nimport {\n  Bar,\n  BarChart,\n  CartesianGrid,\n  ReferenceLine,\n  ResponsiveContainer,\n  Rectangle,\n  type RectangleProps,\n  Tooltip,\n  XAxis,\n  YAxis,\n  useActiveTooltipLabel,\n} from 'recharts';\nimport {dataVars} from '@astryxdesign/core/theme/dataTokens.stylex';\nimport {\n  colorVars,\n  radiusVars,\n  typographyVars,\n  typeScaleVars,\n} from '@astryxdesign/core/theme/tokens.stylex';\nimport {RevenueTooltip} from './RevenueTooltip';\n\nfunction boundedChartRadius(radius: number, width: number, height: number) {\n  if (![radius, width, height].every(Number.isFinite)) return 0;\n  return Math.floor(Math.max(0, Math.min(radius, Math.abs(width) / 2, Math.abs(height) / 2)));\n}\n\ntype Quarter = {quarter: string; revenue: number};\n\nconst series = dataVars['--color-data-categorical-blue'];\nconst statusHeight = 24;\nconst tick = {\n  fill: colorVars['--color-text-secondary'],\n  fontFamily: typographyVars['--font-family-body'],\n  fontSize: typeScaleVars['--text-body-size'],\n};\n\n// A status line above the plot, across the full chart width, that names the\n// inspected quarter. It stays mounted, so a screen reader hears each change\n// once, politely.\nfunction InspectedQuarter({data}: {data: Quarter[]}) {\n  const label = useActiveTooltipLabel();\n  const row = data.find(d => d.quarter === label);\n  return (\n    <foreignObject x={0} y={0} width=\"100%\" height={statusHeight}>\n      <p role=\"status\" style={{margin: 0, ...tick, color: tick.fill}}>\n        {row ? `${row.quarter}: revenue ${row.revenue} thousand dollars` : ''}\n      </p>\n    </foreignObject>\n  );\n}\n\nexport function RevenueChart({data}: {data: Quarter[]}) {\n  const probe = useRef<HTMLSpanElement>(null);\n  const [radius, setRadius] = useState(0);\n  // Synchronizes with the browser's layout through a ResizeObserver: the probe\n  // is as wide as --radius-element, so a theme, mode, or font-size change\n  // resizes it.\n  useLayoutEffect(() => {\n    const observer = new ResizeObserver(([entry]) =>\n      setRadius(entry.contentRect.width),\n    );\n    observer.observe(probe.current!);\n    return () => observer.disconnect();\n  }, []);\n  const roundedBar = (props: RectangleProps) => {\n    const r = boundedChartRadius(radius, Number(props.width ?? 0), Number(props.height ?? 0));\n    return <Rectangle {...props} radius={[r, r, 0, 0]} />;\n  };\n  return (\n    <div style={{position: 'relative', height: 280}}>\n      <span\n        ref={probe}\n        aria-hidden\n        style={{\n          position: 'absolute',\n          visibility: 'hidden',\n          width: radiusVars['--radius-element'],\n        }}\n      />\n      <ResponsiveContainer>\n        <BarChart\n          data={data}\n          accessibilityLayer\n          role=\"group\"\n          // Room at the end for the target label, outside the bars.\n          margin={{top: statusHeight + 8, right: 96, bottom: 0, left: 0}}\n          title=\"Quarterly revenue\"\n          desc=\"Revenue by quarter in thousands of dollars\">\n          <CartesianGrid\n            stroke={colorVars['--color-border']}\n            vertical={false}\n          />\n          <ReferenceLine\n            y={150}\n            stroke={dataVars['--color-data-neutral']}\n            strokeWidth={1}\n            strokeDasharray=\"6 3\"\n            label={{value: 'Target 150', position: 'right', ...tick}}\n          />\n          <XAxis\n            dataKey=\"quarter\"\n            tick={tick}\n            tickLine={false}\n            axisLine={{stroke: colorVars['--color-border-emphasized']}}\n          />\n          <YAxis tick={tick} tickLine={false} axisLine={false} />\n          <Tooltip\n            isAnimationActive={false}\n            cursor={{fill: colorVars['--color-overlay-hover'], stroke: 'none', radius: 0}}\n            content={RevenueTooltip}\n          />\n          <Bar\n            dataKey=\"revenue\"\n            fill={series}\n            shape={roundedBar}\n            isAnimationActive={false}\n          />\n          <InspectedQuarter data={data} />\n        </BarChart>\n      </ResponsiveContainer>\n    </div>\n  );\n}",
+          code: "'use client';\n\nimport {useLayoutEffect, useRef, useState} from 'react';\nimport {\n  Bar,\n  BarChart,\n  CartesianGrid,\n  ReferenceLine,\n  ResponsiveContainer,\n  Rectangle,\n  type RectangleProps,\n  Tooltip,\n  XAxis,\n  YAxis,\n  useActiveTooltipLabel,\n} from 'recharts';\nimport {dataVars} from '@astryxdesign/core/theme/dataTokens.stylex';\nimport {\n  colorVars,\n  radiusVars,\n  typographyVars,\n  typeScaleVars,\n} from '@astryxdesign/core/theme/tokens.stylex';\nimport {RevenueTooltip} from './RevenueTooltip';\n\nfunction boundedChartRadius(radius: number, width: number, height: number) {\n  if (![radius, width, height].every(Number.isFinite)) return 0;\n  return Math.floor(Math.max(0, Math.min(radius, Math.abs(width) / 2, Math.abs(height) / 2)));\n}\n\ntype Quarter = {quarter: string; revenue: number};\n\nconst series = dataVars['--color-data-categorical-blue'];\nconst statusHeight = 24;\n// The status line uses body text. Tick and reference line labels use the\n// smaller supporting size.\nconst annotation = {\n  fill: colorVars['--color-text-secondary'],\n  fontFamily: typographyVars['--font-family-body'],\n  fontSize: typeScaleVars['--text-body-size'],\n};\nconst tick = {...annotation, fontSize: typeScaleVars['--text-supporting-size']};\n\n// A status line above the plot, across the full chart width, that names the\n// inspected quarter. It stays mounted, so a screen reader hears each change\n// once, politely.\nfunction InspectedQuarter({data}: {data: Quarter[]}) {\n  const label = useActiveTooltipLabel();\n  const row = data.find(d => d.quarter === label);\n  return (\n    <foreignObject x={0} y={0} width=\"100%\" height={statusHeight}>\n      <p role=\"status\" style={{margin: 0, ...annotation, color: colorVars['--color-text-primary']}}>\n        {row ? `${row.quarter}: revenue ${row.revenue} thousand dollars` : ''}\n      </p>\n    </foreignObject>\n  );\n}\n\n// The hover band takes the same corner as the bars, within the same limit.\nfunction HoverBand({corner = 0, ...props}: RectangleProps & {corner?: number}) {\n  const r = boundedChartRadius(corner, Number(props.width ?? 0), Number(props.height ?? 0));\n  return <Rectangle {...props} fill={colorVars['--color-overlay-hover']} stroke=\"none\" radius={r} />;\n}\n\nexport function RevenueChart({data}: {data: Quarter[]}) {\n  const probe = useRef<HTMLSpanElement>(null);\n  const [radius, setRadius] = useState(0);\n  // Synchronizes with the browser's layout through a ResizeObserver: the probe\n  // is as wide as --radius-inner, so a theme, mode, or font-size change\n  // resizes it.\n  useLayoutEffect(() => {\n    const observer = new ResizeObserver(([entry]) =>\n      setRadius(entry.contentRect.width),\n    );\n    observer.observe(probe.current!);\n    return () => observer.disconnect();\n  }, []);\n  const roundedBar = (props: RectangleProps) => {\n    const r = boundedChartRadius(radius, Number(props.width ?? 0), Number(props.height ?? 0));\n    return <Rectangle {...props} radius={[r, r, 0, 0]} />;\n  };\n  return (\n    <div style={{position: 'relative', height: 280}}>\n      <span\n        ref={probe}\n        aria-hidden\n        style={{\n          position: 'absolute',\n          visibility: 'hidden',\n          width: radiusVars['--radius-inner'],\n        }}\n      />\n      <ResponsiveContainer>\n        <BarChart\n          data={data}\n          accessibilityLayer\n          role=\"group\"\n          // Room at the end for the target label, outside the bars.\n          margin={{top: statusHeight + 8, right: 96, bottom: 0, left: 0}}\n          title=\"Quarterly revenue\"\n          desc=\"Revenue by quarter in thousands of dollars\">\n          <CartesianGrid\n            stroke={colorVars['--color-border']}\n            vertical={false}\n          />\n          <ReferenceLine\n            y={150}\n            stroke={dataVars['--color-data-neutral']}\n            strokeWidth={1}\n            strokeDasharray=\"6 3\"\n            label={{value: 'Target 150', position: 'right', ...tick}}\n          />\n          <XAxis\n            dataKey=\"quarter\"\n            tick={tick}\n            tickLine={false}\n            axisLine={{stroke: colorVars['--color-border-emphasized']}}\n          />\n          <YAxis tick={tick} tickLine={false} axisLine={false} />\n          <Tooltip\n            isAnimationActive={false}\n            cursor={<HoverBand corner={radius} />}\n            content={RevenueTooltip}\n          />\n          <Bar\n            dataKey=\"revenue\"\n            fill={series}\n            shape={roundedBar}\n            isAnimationActive={false}\n          />\n          <InspectedQuarter data={data} />\n        </BarChart>\n      </ResponsiveContainer>\n    </div>\n  );\n}",
         },
         {
           type: 'prose',
@@ -716,14 +722,14 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'When rendering chart labels with Astryx `Text`, set `--color-text-secondary` explicitly where needed: `type="label"` defaults to primary text, while `type="supporting"` defaults to secondary. Use primary text for titles and exact values.',
+          text: 'When rendering chart labels with Astryx `Text`, set `--color-text-secondary` explicitly where needed: `type="label"` defaults to primary text, while `type="supporting"` defaults to secondary. Use primary text for titles and for exact values outside the tooltip.',
         },
         {
           type: 'code',
           label:
             'RevenueTooltip.tsx: a tooltip card with a title, label, and value',
           lang: 'tsx',
-          code: "import type {TooltipContentProps} from 'recharts';\nimport {HStack, Text, VStack} from '@astryxdesign/core';\nimport {\n  colorVars,\n  radiusVars,\n  shadowVars,\n  spacingVars,\n} from '@astryxdesign/core/theme/tokens.stylex';\n\n// Inline token references, so the tooltip works with prebuilt Astryx CSS and\n// needs no StyleX compiler.\nconst surface = {\n  padding: spacingVars['--spacing-3'],\n  backgroundColor: colorVars['--color-background-surface'],\n  border: `1px solid ${colorVars['--color-border']}`,\n  borderRadius: radiusVars['--radius-container'],\n  boxShadow: shadowVars['--shadow-med'],\n};\n\nexport function RevenueTooltip({active, payload, label}: TooltipContentProps) {\n  if (!active || !payload?.length) return null;\n  return (\n    <div style={surface}>\n      <VStack gap={2}>\n        <Text weight=\"semibold\">{String(label)}</Text>\n        <HStack gap={4} hAlign=\"between\">\n          <Text color=\"secondary\">Revenue ($ thousands)</Text>\n          <Text hasTabularNumbers>{String(payload[0].value)}</Text>\n        </HStack>\n      </VStack>\n    </div>\n  );\n}",
+          code: "import type {TooltipContentProps} from 'recharts';\nimport {HStack, Text, VStack} from '@astryxdesign/core';\nimport {\n  colorVars,\n  radiusVars,\n  shadowVars,\n  spacingVars,\n} from '@astryxdesign/core/theme/tokens.stylex';\n\n// Inline token references, so the tooltip works with prebuilt Astryx CSS and\n// needs no StyleX compiler.\nconst surface = {\n  padding: spacingVars['--spacing-3'],\n  backgroundColor: colorVars['--color-background-surface'],\n  border: `1px solid ${colorVars['--color-border']}`,\n  borderRadius: radiusVars['--radius-container'],\n  boxShadow: shadowVars['--shadow-med'],\n};\n\nexport function RevenueTooltip({active, payload, label}: TooltipContentProps) {\n  if (!active || !payload?.length) return null;\n  return (\n    <div style={surface}>\n      <VStack gap={2}>\n        <Text weight=\"semibold\">{String(label)}</Text>\n        <HStack gap={4} hAlign=\"between\">\n          <Text type=\"supporting\">Revenue ($ thousands)</Text>\n          <Text type=\"supporting\" weight=\"semibold\" hasTabularNumbers>\n            {String(payload[0].value)}\n          </Text>\n        </HStack>\n      </VStack>\n    </div>\n  );\n}",
         },
         {
           type: 'heading',
@@ -740,7 +746,7 @@ export const docs = {
           rows: [
             [
               'Bar `radius`',
-              'It takes a number of pixels, and `--radius-element` is a CSS length. Resolve the token as the hidden probe does, cap it at half the rendered width or height, then round the final radius down to a whole CSS pixel. Keep the baseline square and leave data values and bar dimensions unchanged.',
+              'It takes a number of pixels, and `--radius-inner` is a CSS length. Resolve the token as the hidden probe does, cap it at half the rendered width or height, then round the final radius down to a whole CSS pixel. Keep the baseline square and leave data values and bar dimensions unchanged.',
             ],
             [
               'Tooltip `cursor`',
