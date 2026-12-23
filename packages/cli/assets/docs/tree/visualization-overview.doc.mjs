@@ -44,7 +44,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'Using Recharts, D3, Vega-Lite, or another renderer? Start with {@link generic:data-colors-in-renderers}. Then give the chart its name, keyboard access, and tooltip with "Recharts, D3, and Vega-Lite" in {@link generic:layout-and-interactions-about}, and its marks with "Chart type recipes" in the same guide. The recipes use Recharts 3; `d3-scale` and `d3-shape` with `@types/d3-scale` and `@types/d3-shape`; or Vega-Lite 6 with `vega` and `vega-embed`.',
+          text: 'Using Recharts, D3, Vega-Lite, or another renderer? Start with {@link generic:data-colors-in-renderers}. Then give the chart its name, keyboard access, and tooltip with "Recharts, D3, and Vega-Lite" in {@link generic:layout-and-interactions-about}, and its marks with "Chart type recipes" in the same guide. The recipes use Recharts 3.8 or later; `d3-scale` and `d3-shape` with `@types/d3-scale` and `@types/d3-shape`; or Vega-Lite 6 with `vega` and `vega-embed`.',
         },
       ],
     },
