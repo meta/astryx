@@ -19,6 +19,7 @@ verified_by:
   ]
 deciding_specs:
   [
+    component:Table/DEC-15,
     spec:AST-086/DEC-2,
     spec:AST-099/DEC-1,
     spec:AST-099/DEC-5,
@@ -125,7 +126,10 @@ those contracts, and one user-facing rule that no component owns: how a
   initial state and repair it in a follow-up Effect. State stores information that
   cannot be derived during render or directly from the current interaction. DOM
   nodes and whole DOM collections MUST NOT be stored in React state; store only the
-  minimal rendering key or own the node through a ref.
+  minimal rendering key or own the node through a ref. Table's sort state is an
+  exception (`component:Table/DEC-15`): a new comparator applies on the next data,
+  sort or locale change, so row order can come from an earlier render's
+  comparator.
 - **INV2 — Discrete intent stays discrete.** Work caused by one user or imperative
   action MUST NOT be deferred to an Effect when the originating handler can perform
   it, including calling a consumer callback such as `onChange`, `onOpenChange`, or
@@ -153,7 +157,12 @@ those contracts, and one user-facing rule that no component owns: how a
   floor. Where only an Effect calls the callback, `useEffectEvent` replaces it
   once that floor reaches 19.2. One exception is the owner's decision of
   2026-12-06 (DEC-6): the shared draft hook's insertion Effect keeps its commit
-  record, which is not an outside system. INV3 gap: about 45 Core and Lab hooks and
+  record, which is not an outside system. A second exception is the owner's
+  decision of 2026-11-12 (`component:Table/DEC-15`, INV4): Table's plugin hooks
+  keep their latest config in refs written during render, not through
+  `useCommittedRef`. A render React discards leaves its config in those refs
+  until the next render writes them, so a press in that window, and a Table
+  render before the owner renders again, read that config. INV3 gap: about 45 Core and Lab hooks and
   components keep a latest-value ref in their own Effect, such as
   `useLayerDismissal`, `useHotkeys`, `useGestureRecognizer`, ComplexSelector,
   and Lab's NavigationStack.
@@ -186,7 +195,12 @@ those contracts, and one user-facing rule that no component owns: how a
   and about 80 components keep state from props by hand.
 - **INV4 — Mutable refs do not become hidden rendered state.** Refs MAY hold general
   non-rendering mutable data. A ref mutation MUST NOT be the sole source for a value
-  later read to produce React-rendered output. A callback ref MAY synchronously
+  later read to produce React-rendered output.
+  The owner's decision of 2026-11-12 (`component:Table/DEC-15`) makes an
+  exception for Table's plugin hooks: they MAY keep their latest config in refs
+  written during render. A new config object with the same values re-renders no
+  row.
+  A callback ref MAY synchronously
   update an owned DOM node when that DOM update is itself the observable operation
   and attach, detach, replacement, and consumer override behavior preserve the
   current contract. Ref-backed coordination MUST preserve the current component,
@@ -477,11 +491,10 @@ those contracts, and one user-facing rule that no component owns: how a
   otherwise leave an uncommitted value. A latest-value ref uses
   `useCommittedRef` or its `useCommittedRefInto` call shape (INV3, DEC-3).
   Exception: Markdown's streaming fade-in refs (`component:Markdown` DEC-7,
-  INV4) stay render-time writes. INV17 gap: three sites read a latest-value ref
-  during render or in `useMemo` instead of the value. INV17 gap:
-  `useTableSortable`'s header reads the current sort from a ref, because its
-  plugin is documented and tested as referentially stable; fixing it needs a
-  Table API choice. INV17 gap: about 70 components write a latest-value ref
+  INV4) stay render-time writes. Exception: Table's plugin config refs
+  (`component:Table` DEC-15, INV3, INV4) stay render-time writes, so each plugin
+  object stays stable. INV17 gap: three sites read a latest-value ref
+  during render or in `useMemo` instead of the value. INV17 gap: about 70 components write a latest-value ref
   during render, such as ChatComposerInput, Slider, and `useTooltip`. INV17 gap:
   about 18 render-time reads of a previous value; these are not latest-value
   refs. ToastViewport renders ToastRefSync, which writes through
@@ -714,6 +727,8 @@ contracts.
 
 ## Deciding specs
 
+- `component:Table/DEC-15` — Table's plugin hooks may keep their latest config
+  in refs written during render (INV1, INV3, INV4, INV17).
 - `spec:AST-086/DEC-2` — own-content announcements behave the same in every
   component that announces its own rendered content (INV10).
 - `spec:AST-099/DEC-1` — one keyboard height for every component, kept
