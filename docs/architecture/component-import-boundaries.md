@@ -31,6 +31,24 @@ deciding_specs:
 
 <!-- Describe the system, not the project: present tense, what it does. No proposals, history, pull requests, or research in the record; see docs/contributing/spec-writing.md and report its rubric results in the pull request. -->
 
+<!-- review-applicability:v1 -->
+
+```json
+{
+  "scope": "global",
+  "concerns": {
+    "deferred-load": {
+      "names": ["createModuleLoader"],
+      "patterns": [
+        "(?<!typeof\\s)\\bimport\\((?!\\s*['\"`][^'\"`]*['\"`]\\s*\\)\\.[A-Z])",
+        "(?<![\\w.])(?:React\\.)?lazy\\("
+      ],
+      "claims": ["INV1", "INV11", "DEC-6"]
+    }
+  }
+}
+```
+
 ## Contract at a glance
 
 | Area                    | Contract                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
@@ -305,6 +323,14 @@ one pending load per module, caches a success, and resets after a failure.
   that renders only Timestamp, and under 0.3 KB on a page that also renders
   Link and Avatar. It is an unused optional feature, and an engineering owner
   accepts its cost over the allowance (`component:Timestamp` DEC-1).
+
+  Named entry: AppShell's hidden-region code (`hiddenRegions`,
+  `component:AppShell` FR19–FR21) loads with AppShell, TopNav and MobileNav
+  on every page that renders them. On a page that hides no region it costs
+  under 1.4 KB gzip with AppShell, TopNav and SideNav, under 3.4 KB with
+  AppShell alone, under 0.6 KB with TopNav alone and under 0.5 KB with
+  MobileNav alone. It is an unused optional feature, and the owner,
+  `cixzhang`, accepts its cost over the allowance.
 
   Named entry: BottomSheet's asking before a close (`renderConfirmation`, its
   wait at the peek and its confirmation layer) costs under 1.6 KB gzip on a

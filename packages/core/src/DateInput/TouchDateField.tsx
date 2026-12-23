@@ -193,7 +193,6 @@ const sizeStyles = stylex.create({
 });
 
 const styles = stylex.create({
-  // ---- the closed field ----
   wrapper: {
     gap: spacingVars['--spacing-2'],
   },
@@ -252,7 +251,6 @@ const styles = stylex.create({
     cursor: 'default',
   },
 
-  // ---- the picker surface ----
   surface: {
     display: 'flex',
     flexDirection: 'column',

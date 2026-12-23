@@ -190,17 +190,11 @@ const styles = stylex.create({
         '@media (pointer: coarse)': 'scale(1)',
         // Under reduced motion a press never scales the button. The overlay
         // alone shows the press.
-        '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
-          'scale(1)',
-        '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-          'scale(1)',
+        '@media (prefers-reduced-motion: reduce)': 'scale(1)',
       },
       [`${PRESSED_ON}:not(${POPUP_OPEN})`]: {
         default: reducedMotionTransform.pressScale,
-        '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
-          'scale(1)',
-        '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-          'scale(1)',
+        '@media (prefers-reduced-motion: reduce)': 'scale(1)',
       },
     },
   },
@@ -216,10 +210,7 @@ const styles = stylex.create({
       default: 'scale(1)',
       [`${PRESSED_ON}:not(${POPUP_OPEN})`]: {
         default: reducedMotionTransform.pressScale,
-        '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
-          'scale(1)',
-        '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-          'scale(1)',
+        '@media (prefers-reduced-motion: reduce)': 'scale(1)',
       },
     },
   },
@@ -1016,6 +1007,7 @@ export function Button({
     xstyle,
   );
 
+  const ariaPressed = props['aria-pressed'];
   const sharedMergedProps = mergeProps(
     // Inside a group the group owns the surface's elevation, so the button
     // reflects the tier it actually paints rather than the prop it was handed.
@@ -1023,6 +1015,8 @@ export function Button({
       variant,
       size,
       elevation: buttonGroup ? 'none' : elevation,
+      // A caller's aria-pressed lets a theme style a toggle's on state.
+      isPressed: ariaPressed == null ? null : String(ariaPressed),
     }),
     sharedStylexProps,
     className,

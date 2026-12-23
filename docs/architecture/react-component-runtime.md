@@ -77,6 +77,11 @@ deciding_specs:
       ],
       "patterns": ["addEventListener\\(\\s*['\"](?:pointerdown|keydown)['\"]"],
       "claims": ["INV16"]
+    },
+    "focus-return-opener": {
+      "names": ["trackLayerFocus"],
+      "patterns": ["\\.activeElement\\b", "\\b\\w*[oO]pener\\w*Ref\\b"],
+      "claims": ["INV16"]
     }
   }
 }
@@ -307,7 +312,13 @@ those contracts, and one user-facing rule that no component owns: how a
   component reports a change through an internal, non-exported function that
   takes the `useAnimatedLayout` handle, so the handle stays member-free, and
   each moving element is one the page already renders, except a swap's one
-  transient copy of the old content (`spec:AST-105` FR8). Two Core components hold their own handle
+  transient copy of the old content (`spec:AST-105` FR8).
+  `motion/scrollOffsets.ts` reads a subtree's scroll offsets and restores
+  them. The transient copy and AppShell's hidden regions both use it to keep
+  scroll across a change that drops it (a clone that carries none;
+  `display: none` under Activity). It stays apart from `transientCopy`
+  because this invariant confines the copy mechanism itself to the swap and
+  the layer's exit copy. Two Core components hold their own handle
   for their own change: AppShell's content area and the SideNav rail, during a
   side nav collapse or expand (`component:AppShell` FR17, `component:SideNav`
   FR6), each making its copy through the swap. A resize controller also holds
@@ -457,7 +468,7 @@ those contracts, and one user-facing rule that no component owns: how a
   `useInteractionModalityTracking()` and also keeps its own Effect that tracks
   modality in a second document; MobileNav keeps its own page scroll lock Effect
   instead of `useScrollLock`; BottomSheet's gestures and mobile keyboard,
-  DateInput's month scroller, DropdownMenu's overflow check, Layer positioning,
+  DateInput's month scroller, DropdownMenu's overflow check,
   Popover, and Table's sticky columns each keep their own `ResizeObserver`
   beside `sharedResizeObserver`; and other Core sites keep their own
   `MutationObserver` beside `sharedMutationObserver`.)

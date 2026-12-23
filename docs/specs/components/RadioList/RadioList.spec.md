@@ -29,6 +29,7 @@ verified_by:
     packages/core/src/RadioList/RadioList.fr10.test.tsx,
     packages/core/src/RadioList/__tests__/RadioGroup.a11y.test.tsx,
     packages/core/src/RadioList/__tests__/RadioGroup.a11y.chromium.spec.ts,
+    packages/core/src/RadioList/__tests__/RadioGroup.inventory.a11y.chromium.spec.ts,
   ]
 modules:
   [module:RadioList/useRadioGroupTabStop, module:RadioList/clearableRadioSpace]
