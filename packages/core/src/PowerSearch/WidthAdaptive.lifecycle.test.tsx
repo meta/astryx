@@ -82,9 +82,21 @@ it('keeps one focus visit across both width swaps and reports actual exits and e
     );
     try {
       const target = getByTestId('adaptive').firstElementChild;
+      if (target == null) {
+        throw new Error(
+          'Expected the adaptive field to have an allocation element',
+        );
+      }
       const resize = (inlineSize: number) => {
-        const entry = {target, contentBoxSize: [{inlineSize, blockSize: 40}]};
-        act(() => notifyResize?.([entry as ResizeObserverEntry]));
+        const size = {inlineSize, blockSize: 40};
+        const entry: ResizeObserverEntry = {
+          target,
+          contentBoxSize: [size],
+          borderBoxSize: [size],
+          devicePixelContentBoxSize: [size],
+          contentRect: new DOMRectReadOnly(0, 0, inlineSize, size.blockSize),
+        };
+        act(() => notifyResize?.([entry]));
       };
       const inline = () => screen.getByRole('combobox', {name: 'Find records'});
       const compact = () =>
