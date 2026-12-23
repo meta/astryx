@@ -162,14 +162,17 @@ clicks.
   nothing.
 - **FR10 — Caret keys stay in the input.** In the `labelField` input, ← and →,
   Home and End, and ↑ and ↓ between lines move the caret. ↑ with the caret at
-  the very start returns focus to the member's control and changes nothing.
+  the very start returns focus to the member's control and changes nothing. An
+  email field reports no caret, so there ↑ returns focus only while the field
+  is empty.
   Tab moves on in DOM order, to a card's `children` controls, a later member's
   controls, or past the group or the standalone card, and Shift+Tab returns to
   the member's control.
 - **FR11 — The member's control reads what was typed.** The member's radio or
   checkbox is described by its input's text, so moving onto a radio member
   reads "Something else, radio button, checked, 4 of 4, Use Pulsar", and onto a
-  checkbox card "Something else, checkbox, checked, Use Pulsar".
+  checkbox card "Something else, checkbox, checked, Use Pulsar". A password
+  field's text never describes the control.
 - **FR12 — Both submit.** A picked or checked, enabled member's value submits
   under the group's form name (`component:RadioList` FR2's `htmlName`,
   `component:SelectableCard` FR1). An enabled member's input submits its text
@@ -206,10 +209,10 @@ clicks.
 
 ## Current-state impact
 
-- `component:RadioList`, `component:SegmentedControl` and SelectableCardGroup
-  never clear a single choice. RadioList and SegmentedControl gain
-  `isClearable`, and SelectableCardGroup's `type` gains `'singleClearable'`
-  (FR1–FR4; `component:SelectableCardGroup` FR3 records it).
+- `component:SegmentedControl` never clears a single choice; it gains
+  `isClearable` (FR1–FR4). `component:RadioList` FR10 records RadioList's
+  `isClearable`. SelectableCardGroup's `type` includes `'singleClearable'`
+  (`component:SelectableCardGroup` FR3).
   `component:SegmentedControlItem` FR2 records that a segment's click from a
   pointer or Space clears in a clearable control, and Enter or a drag that
   lifts on the selected segment (`component:SegmentedControl` FR13) does not.
@@ -217,6 +220,11 @@ clicks.
   picked makes the next Tab stop on the next member (a radio `name` rewrite
   breaks the browser's same-group skip); the group should manage `tabIndex`
   while nothing is checked.
+- FR3 gap: in Chromium, a pointer clear on a RadioList option's row outside its
+  radio and any control in it leaves focus on nothing, and the next Tab or
+  Shift+Tab starts from that point in the row, so it can enter the group on
+  the last or the first radio, not where `component:RadioList` FR4 places the
+  stop (`component:RadioList` records the same gap under FR10).
 - `component:SelectableCard` and `component:RadioListItem` gain `labelField`
   (FR7–FR12); SelectableCard gains a Label field part for it, and
   `component:RadioList` FR4 and `component:RadioListItem` FR3 and FR4 name a

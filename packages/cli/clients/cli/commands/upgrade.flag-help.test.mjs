@@ -130,6 +130,49 @@ describe('astryx upgrade flag interactions', () => {
     expect(normal.envelope.data.codemods).toBe(6);
   }, SLOW);
 
+  it('--codemod: the command printed for a skipped optional codemod runs as printed', async () => {
+    installPackage('@astryxdesign/core', '0.0.15');
+
+    const text = await runCli(['upgrade', '--from', '0.0.14'], tmpDir);
+    const printed = `${text.stdout}\n${text.stderr}`.match(/Run: (.+ upgrade .+)$/m)?.[1];
+    expect(printed).toMatch(
+      / upgrade --from 0\.0\.14 --codemod migrate-theme-selectors-to-data-attrs --path src --apply$/,
+    );
+
+    const args = /** @type {string} */ (printed).split(' upgrade ')[1].split(' ');
+    const rerun = await upgradeJson(args);
+    expect(rerun.status).toBe(0);
+    expect(rerun.envelope.data.codemods).toBe(1);
+    expect(rerun.envelope.data.complete).toBe(true);
+  }, SLOW);
+
+  it('--skip-codemod: a run that excludes every codemod names what it excluded', async () => {
+    installPackage('@astryxdesign/core', '0.7.17');
+    const skipped = ['migrate-item-swipe-actions-to-swipe', 'preserve-chat-radius'];
+
+    const {status, envelope} = await upgradeJson(['--from', '0.7.16', '--skip-codemod', ...skipped]);
+    expect(status).toBe(1);
+    expect(envelope.code).toBe('ERR_UNKNOWN_CODEMOD');
+    expect(envelope.error).toBe(
+      `--skip-codemod excludes every codemod this run selects: ${skipped.join(', ')}. Nothing is left to run.`,
+    );
+
+    const unknown = await upgradeJson(['--from', '0.7.16', '--codemod', 'no-such-codemod']);
+    expect(unknown.envelope.code).toBe('ERR_UNKNOWN_CODEMOD');
+    expect(unknown.envelope.error).toMatch(/Codemod "no-such-codemod" not found/);
+  }, SLOW);
+
+  it('does not say the code is up to date when copied compositions are left unresolved', async () => {
+    installPackage('@astryxdesign/core', '0.0.15');
+    write('src/components/.astryx/broken.json', '{}');
+
+    const text = await runCli(['upgrade', '--from', '0.0.14'], tmpDir);
+
+    expect(text.status).toBe(1);
+    expect(`${text.stdout}\n${text.stderr}`).toMatch(/unresolved registry items/);
+    expect(`${text.stdout}\n${text.stderr}`).not.toMatch(/No changes needed/);
+  }, SLOW);
+
   it('--from: help names the legacy @xds/core target, which upgrade falls back to', async () => {
     const options = await upgradeOptions();
     expect(options['--from']).toMatch(/legacy @xds\/core/);

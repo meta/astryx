@@ -10,8 +10,8 @@
  *   task list item: toggling it, or Mod+Enter in the item, checks the item in
  *   the editor, and it is read-only in RichTextView.
  * @position Rendered by RichTextEditor and RichTextView inside the positioned
- *   element that holds the content editable, like core Markdown's task lists
- *   (spec:AST-061 FR5). A list item cannot take the checkbox role (Lexical's
+ *   element that holds the content editable, like core Markdown's task lists.
+ *   A list item cannot take the checkbox role (Lexical's
  *   own checkbox lists give it one), and nothing can be added inside the
  *   editable text; so the item stays a list item, marked for the theme to
  *   make room, and the checkbox is a sibling of the editable text, positioned
@@ -35,6 +35,7 @@ import {
   registerTaskListEditing,
   type TaskState,
 } from '../markdownTaskList';
+import {registerEditorReposition} from '../editorReposition';
 
 /** Where one task item's checkbox goes, in the container's coordinates. */
 interface TaskPlacement {
@@ -108,6 +109,7 @@ function samePlacements(
   );
 }
 
+// Defined by spec:AST-061 FR5.
 export function TaskCheckboxPlugin({
   isReadOnly,
 }: {
@@ -125,10 +127,10 @@ export function TaskCheckboxPlugin({
     [editor, isReadOnly],
   );
 
+  // Syncs the placements with the editor's layout through the shared
+  // reposition scheduler.
   useEffect(() => {
-    let frame = 0;
     const measure = () => {
-      frame = 0;
       const root = editor.getRootElement();
       const container = root?.parentElement;
       if (root == null || container == null) {
@@ -179,32 +181,7 @@ export function TaskCheckboxPlugin({
         samePlacements(current, next) ? current : next,
       );
     };
-    const schedule = () => {
-      if (frame === 0) {
-        frame = requestAnimationFrame(measure);
-      }
-    };
-    const observer =
-      typeof ResizeObserver === 'undefined'
-        ? null
-        : new ResizeObserver(schedule);
-    const unregisterRoot = editor.registerRootListener(root => {
-      observer?.disconnect();
-      if (root != null) {
-        observer?.observe(root);
-      }
-      schedule();
-    });
-    const unregisterUpdate = editor.registerUpdateListener(schedule);
-    window.addEventListener('resize', schedule);
-    schedule();
-    return () => {
-      cancelAnimationFrame(frame);
-      observer?.disconnect();
-      unregisterRoot();
-      unregisterUpdate();
-      window.removeEventListener('resize', schedule);
-    };
+    return registerEditorReposition(editor, measure).unregister;
   }, [editor, idPrefix]);
 
   return (

@@ -5,11 +5,12 @@
 /**
  * @file ToolbarLinkPopover.tsx
  * @input Uses React, @lexical/link, the lexical selection API, core Popover,
- *   useTranslator, linkEditing's toLinkHref and $isActingLink, and
- *   linkForm's LinkForm.
- * @output Exports useToolbarLink, the link popover's state and actions for an
- *   editor, ToolbarLinkPopover, the non-modal popover that holds the URL
- *   form, and isInsertLink, the Cmd/Ctrl+K test.
+ *   useTranslator, linkEditing's $linkOf and toLinkHref, and linkForm's
+ *   LinkForm.
+ * @output Exports useToolbarLink, the link popover's state and actions for
+ *   an editor, which include the mark over the text being linked,
+ *   ToolbarLinkPopover, the non-modal popover that holds the URL form, and
+ *   isInsertLink, the Cmd/Ctrl+K test.
  * @position Internal to @astryxdesign/richtext; the package entry exports
  *   none of it. A toolbar holds one link popover, anchored to its own Link
  *   button, so every Link button opens the same form with the same rules.
@@ -30,6 +31,7 @@ import {
 } from '@lexical/link';
 import {Popover} from '@astryxdesign/core/Popover';
 import {useTranslator} from '@astryxdesign/core/i18n';
+import {showLinkSelectionHighlight} from './linkSelectionHighlight';
 import {
   SELECTION_CHANGE_COMMAND,
   COMMAND_PRIORITY_CRITICAL,
@@ -42,7 +44,7 @@ import {
   type LexicalEditor,
   type RangeSelection,
 } from 'lexical';
-import {$isActingLink, toLinkHref} from '../linkEditing';
+import {$linkOf, toLinkHref} from '../linkEditing';
 import {LinkForm} from '../linkForm';
 
 /**
@@ -125,6 +127,7 @@ export function useToolbarLink(
   const [isEditing, setIsEditing] = useState(false);
   const [url, setUrl] = useState('');
   const [error, setError] = useState('');
+  const stopMarkingRef = useRef<(() => void) | null>(null);
 
   // The popover acts on the last range selection. So a press that moved the
   // editor's selection first still links the words that were selected.
@@ -133,13 +136,7 @@ export function useToolbarLink(
     if (!$isRangeSelection(selection)) {
       return null;
     }
-    const node = selection.anchor.getNode();
-    const parent = node.getParent();
-    const linkNode = $isActingLink(node)
-      ? node
-      : $isActingLink(parent)
-        ? parent
-        : null;
+    const linkNode = $linkOf(selection.anchor.getNode());
     savedSelectionRef.current = selection.clone();
     lastLinkContextRef.current = {
       selectedText: selection.getTextContent(),
@@ -164,6 +161,12 @@ export function useToolbarLink(
           },
           COMMAND_PRIORITY_CRITICAL,
         ),
+        // An editor that goes away while the popover is open takes the mark
+        // with it.
+        () => {
+          stopMarkingRef.current?.();
+          stopMarkingRef.current = null;
+        },
       ),
     [$noteSelection, editor],
   );
@@ -184,6 +187,25 @@ export function useToolbarLink(
       $setSelection(savedSelection.clone());
     });
   }, [editor]);
+
+  const stopMarkingSelection = useCallback(() => {
+    stopMarkingRef.current?.();
+    stopMarkingRef.current = null;
+  }, []);
+
+  /**
+   * Marks the text the address will reach, until the popover closes. It
+   * marks the selection `applyLinkValue` restores, so a press that moved
+   * the page's selection changes neither the mark nor the link.
+   */
+  const markLinkSelection = useCallback(() => {
+    stopMarkingSelection();
+    const savedSelection = savedSelectionRef.current;
+    if (savedSelection == null) {
+      return;
+    }
+    stopMarkingRef.current = showLinkSelectionHighlight(editor, savedSelection);
+  }, [editor, stopMarkingSelection]);
 
   const applyLinkValue = useCallback(
     (entered: string): boolean => {
@@ -283,6 +305,7 @@ export function useToolbarLink(
     );
     setIsEditing(context.isLink);
     setError('');
+    markLinkSelection();
     // Cmd/Ctrl+K can open the form while the Link button is scrolled out of
     // view, in the page or in the toolbar's own row. Bring it back so the
     // popover opens beside it.
@@ -295,6 +318,7 @@ export function useToolbarLink(
     applyLinkValue,
     buttonRef,
     editor,
+    markLinkSelection,
     promptForUrl,
     readLinkContext,
     restoreLinkSelection,
@@ -303,7 +327,8 @@ export function useToolbarLink(
   const close = useCallback(() => {
     setIsOpen(false);
     setError('');
-  }, []);
+    stopMarkingSelection();
+  }, [stopMarkingSelection]);
 
   // The popover reports its own opening (a press on the Link button) and its
   // closing (a press outside it).
@@ -367,8 +392,8 @@ export function useToolbarLink(
 }
 
 /**
- * The non-modal popover a Link button opens, holding the URL form. It anchors
- * to `anchorRef`, an element around the button that a press never scales,
+ * The non-modal popover a Link button opens, holding the URL form. It
+ * anchors to `anchorRef`, an element around the button that a press never scales,
  * and finds the button inside it: it sets the button's popup state and opens
  * on a press of it. Render it beside the toolbar that holds the button, not
  * inside it: the toolbar is one roving tab stop, which would leave the form's

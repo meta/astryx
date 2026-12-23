@@ -647,9 +647,9 @@ export function $unwrapRefusedLinks(node: ElementNode): void {
  * typed shortcut, an auto-link match or a script. It registers a transform on
  * each link class in `nodes` (LinkNode and its subclasses, a caller's own
  * included). A link becomes its own children. An auto-link is marked
- * unlinked and loses its URL instead, because its plugin would link the same
- * text again: it renders as plain text, the plugin leaves it alone, and no
- * reader of the node gets the refused URL.
+ * unlinked and loses its URL instead. A plugin that links a refused target
+ * would link the same text again. It renders as plain text, and no reader of
+ * the node gets the refused URL.
  * RichTextEditor and RichTextView both pass the node list they give the
  * editor, so the editor and the view show the same links.
  */

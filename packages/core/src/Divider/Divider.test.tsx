@@ -11,7 +11,10 @@
 
 import {describe, it, expect, vi} from 'vitest';
 import {render, screen} from '@testing-library/react';
-import {Divider} from './Divider';
+import {Divider, type DividerVariant} from './Divider';
+import {declaredValue} from '../__tests__/stylexDeclarations';
+import {defineTheme} from '../theme/defineTheme';
+import {generateThemeCSS} from '../theme/generateThemeRules';
 
 describe('Divider', () => {
   it('renders horizontal by default', () => {
@@ -63,6 +66,66 @@ describe('Divider', () => {
     render(<Divider variant="strong" data-testid="divider" />);
     const element = screen.getByTestId('divider');
     expect(element).toBeInTheDocument();
+  });
+
+  it('draws a theme-added variant the theme does not paint as the subtle line, still reflecting it', () => {
+    render(
+      <>
+        <Divider data-testid="subtle" />
+        <Divider variant={'hairline' as DividerVariant} data-testid="custom" />
+      </>,
+    );
+    const subtlePaint = declaredValue(
+      screen.getByTestId('subtle').firstElementChild as HTMLElement,
+      'background-color',
+    );
+    const rulePaint = declaredValue(
+      screen.getByTestId('custom').firstElementChild as HTMLElement,
+      'background-color',
+    );
+    expect(subtlePaint).not.toBeNull();
+    // The subtle paint until a theme paints the root, then none.
+    expect(rulePaint?.replace(/\s/g, '')).toBe(
+      `color-mix(insrgb,${subtlePaint}calc(100%*var(--_divider-root-paint,1)),transparent)`,
+    );
+    expect(screen.getByTestId('custom')).toHaveAttribute(
+      'data-variant',
+      'hairline',
+    );
+  });
+
+  it("leaves a theme-added variant the theme paints with the theme's root paint: the rule draws nothing over it", () => {
+    const css = generateThemeCSS(
+      defineTheme({
+        name: 'divider-hairline',
+        components: {
+          divider: {'variant:hairline': {backgroundColor: '#c80000'}},
+        },
+      }),
+    ).component;
+    const hairline =
+      /\.astryx-divider\[data-variant="hairline"\] \{([^}]*)\}/.exec(css)?.[1];
+    expect(hairline).toMatch(/background-color:\s*#c80000/);
+    expect(hairline).toMatch(/--_divider-root-paint:\s*#c80000/);
+  });
+
+  it("leaves a theme's background image fill on a theme-added variant's root, with no line over it", () => {
+    const css = generateThemeCSS(
+      defineTheme({
+        name: 'divider-hairline-image',
+        components: {
+          divider: {
+            'variant:hairline': {
+              backgroundImage: 'linear-gradient(#c80000, #0000c8)',
+            },
+          },
+        },
+      }),
+    ).component;
+    const hairline =
+      /\.astryx-divider\[data-variant="hairline"\] \{([^}]*)\}/.exec(css)?.[1];
+    expect(hairline).toMatch(/background-image:\s*linear-gradient/);
+    expect(hairline).toMatch(/--_divider-root-paint:\s*linear-gradient/);
   });
 
   it('forwards ref correctly', () => {

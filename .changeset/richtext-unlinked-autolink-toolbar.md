@@ -2,6 +2,6 @@
 '@astryxdesign/richtext': patch
 ---
 
-[fix] RichTextEditorToolbar's Link button and link form treat an unlinked auto-link as the plain text it shows: with the caret in one, the Link button is not pressed, and the link form adds a link instead of editing one.
+[fix] With the caret in an unlinked auto-link, RichTextEditorToolbar's Link button is no longer pressed, and its link form opens as Insert link with no Remove, as for the plain text the auto-link shows. Before, the button looked pressed and the form opened as Edit link. Applying an address there still links the auto-link's own words.
 
 @cixzhang

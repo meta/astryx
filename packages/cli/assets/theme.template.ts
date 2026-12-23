@@ -4,9 +4,9 @@
  * Astryx theme template — every `defineTheme` field, with a note on what it
  * does and when to reach for it.
  *
- * Only `name` is required. Delete what you do not need: the values here are
- * placeholders that reproduce the built-in defaults, so a field you leave
- * untouched changes nothing.
+ * Only `name` is required. Most values here are examples that change the
+ * theme; `radius` and the accent, on-accent, page-body and focus-ring tokens
+ * repeat the built-in defaults. Delete every field you do not mean to set.
  *
  * Each section names the CLI command that prints the authoritative reference
  * for it. These comments are a map; the CLI is the territory — it reads the
@@ -130,10 +130,9 @@ export const myTheme = defineTheme({
    *   contrast      'standard' | 'high' — 'high' widens the text/surface tone
    *                 gap, for dense data UI or bright and clinical screens
    *
-   * Whatever seed you pass, generated text holds >= 4.5:1 against its surface,
-   * --color-border-emphasized >= 3:1 against its surface, and
-   * --color-border-control (the edge of a field or a checkbox or radio box)
-   * >= 3:1 against its surface and page body. Two limits on that guarantee:
+   * Whatever seed you pass, generated text holds >= 4.5:1 against its surface
+   * and --color-border-emphasized >= 3:1 against its surface. Two limits on
+   * that guarantee:
    *
    *   - It covers what this config generates. Write one side of a pair by hand
    *     in `tokens` below — an accent without its --color-on-accent, a surface
@@ -141,6 +140,12 @@ export const myTheme = defineTheme({
    *   - Status colours (success, warning, error) and the categorical data hues
    *     are not derived from the accent. They keep their defaults, which are
    *     tuned for the default surfaces; check them against yours.
+   *
+   * The generator also tone-bumps --color-border-control (the edge of a field
+   * or a checkbox or radio box) toward 3:1 against its surface and page body
+   * today. That is not a guarantee: whether a rendered control needs a 3:1 edge
+   * is decided per control, in context (design:non-text-contrast DR3, DR6), so
+   * check each control's identifying cue, not the token alone.
    *
    * Either way the check is the same: resolve the pair in BOTH modes and
    * measure it. `useTheme()` and `resolveThemeTokens()` return the resolved

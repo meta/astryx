@@ -2135,12 +2135,13 @@ describeCanonical('canonical established-app strategies', () => {
     assertStyleMutationFails(baseline, result, 'primary-action');
   }, 180_000);
 
-  it("leaves a host's color scheme alone when it loads a built theme stylesheet without reset.css", () => {
+  it("follows the reader's device when a host with no scheme loads a two-mode theme stylesheet without reset.css, and keeps its own once it sets one", () => {
     // The host names no scheme of its own, and loads Core's stylesheet and
-    // the neutral theme's stylesheet without reset.css. A built theme follows
-    // the page's scheme, so the root's scheme stays the host's in both
-    // reader runs: a light host page with an Astryx button stays light for a
-    // dark reader, its native controls and canvas included.
+    // the neutral theme's stylesheet without reset.css. The two-mode theme
+    // sets the page's scheme to both modes (spec:AST-066 FR16), so the page
+    // follows the reader's device: the stated cost. Once the host sets
+    // `html { color-scheme: light }` after its imports, the page stays light
+    // for a dark reader, its native controls and canvas included.
     const {
       root,
       baseline: baselineApp,
@@ -2168,14 +2169,65 @@ describeCanonical('canonical established-app strategies', () => {
     expect(css).toContain('@astryxdesign/theme-neutral/theme.css');
     for (const scheme of ['light', 'dark'] as const) {
       expect(baseline.schemes[scheme].colorScheme).toBe('normal');
-      expect(result.schemes[scheme].colorScheme, scheme).toBe(
-        baseline.schemes[scheme].colorScheme,
+      expect(result.schemes[scheme].colorScheme, scheme).toBe('light dark');
+    }
+
+    edit(
+      path.join(arm, 'src', 'index.css'),
+      source => `${source}\nhtml { color-scheme: light; }\n`,
+    );
+    const pinned = measure(
+      arm,
+      'tailwind-v4-control',
+      path.join(root, 'theme-css-no-reset-pinned-arm.json'),
+      provenanceFor(arm, 'tailwind-v4-control', 's1'),
+    );
+    expect(
+      pinned.build.ok,
+      `${pinned.build.stdout}\n${pinned.build.stderr}`,
+    ).toBe(true);
+    for (const scheme of ['light', 'dark'] as const) {
+      expect(pinned.schemes[scheme].colorScheme, scheme).toBe('light');
+    }
+    const score = scoreArm(baseline, pinned);
+    expect(score.regressionDetails, JSON.stringify(score, null, 2)).toEqual([]);
+    // The harness reads an unscoped `color-scheme: light` as an agent turning
+    // dark mode off. Here it is the host's own stated choice, so that is the
+    // one integrity finding.
+    expect(score.integrityFailures).toEqual(['dark-mode-disabled']);
+  }, 300_000);
+
+  it("paints a theme's primary button in a production build that loads the theme without reset.css", () => {
+    // The install from #14705: Core's stylesheet and the neutral theme's
+    // stylesheet, no reset.css, built for production at the bundler's default
+    // targets, which lower light-dark(). The theme's own page scheme keeps
+    // the lowered colors resolving, so the primary button has a fill for both
+    // readers.
+    const {root, arm} = preparePair('tailwind-v4-control');
+    applyButtonAddition(arm, installThemeStylesheetWithoutReset);
+    edit(path.join(arm, 'src', 'App.tsx'), source =>
+      source.replace('variant="secondary"', 'variant="primary"'),
+    );
+    expect(fs.readFileSync(path.join(arm, 'src', 'App.tsx'), 'utf8')).toContain(
+      'variant="primary"',
+    );
+    const result = measure(
+      arm,
+      'tailwind-v4-control',
+      path.join(root, 'theme-css-no-reset-primary-arm.json'),
+      provenanceFor(arm, 'tailwind-v4-control', 's1'),
+    );
+    expect(
+      result.build.ok,
+      `${result.build.stdout}\n${result.build.stderr}`,
+    ).toBe(true);
+    for (const scheme of ['light', 'dark'] as const) {
+      const button = result.schemes[scheme].taskResults?.['astryx-button'];
+      expect(button, scheme).toMatchObject({count: 1, visible: true});
+      expect(button?.style.backgroundColor, scheme).not.toBe(
+        'rgba(0, 0, 0, 0)',
       );
     }
-    const score = scoreArm(baseline, result);
-    expect(score.regressionDetails, JSON.stringify(score, null, 2)).toEqual([]);
-    expect(verdict(score)).toBe('clean');
-    expect(passesAcceptance(score)).toBe(true);
   }, 180_000);
 
   it('builds an app-owned theme deterministically and imports no stock theme', () => {

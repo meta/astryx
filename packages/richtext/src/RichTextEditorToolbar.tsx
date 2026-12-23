@@ -7,8 +7,8 @@
  * @input Uses React, @lexical/react (composer context), @lexical/rich-text,
  *   @lexical/selection, @lexical/list, @lexical/utils, and the lexical core
  *   command constants, plus Astryx Toolbar / IconButton / Selector /
- *   ToggleButton / Divider / Layout primitives, and the link popover in
- *   ToolbarLinkPopover.
+ *   ToggleButton / Divider / Layout primitives, the link popover in
+ *   ToolbarLinkPopover, and linkEditing's $linkOf.
  * @output Exports RichTextEditorToolbar (a compact formatting toolbar with a
  *   RichText-owned 4px control gutter, a horizontally scrollable action row,
  *   and a link popover anchored to its Link button) and
@@ -17,8 +17,7 @@
  * @position @astryxdesign/richtext. Drop into RichTextEditor's `toolbar` slot to
  *   add a flush top formatting toolbar. Themed via Astryx Toolbar, Selector,
  *   IconButton, and ToggleButton, so it inherits the active theme. Base props
- *   pass through to the Astryx Toolbar exactly as Toolbar places them
- *   (spec:AST-061/DEC-8).
+ *   pass through to the Astryx Toolbar exactly as Toolbar places them.
  *
  * SYNC: When modified, update:
  * - /packages/richtext/src/index.ts (exports)
@@ -98,7 +97,7 @@ import {
   $isRangeSelection,
   $createParagraphNode,
 } from 'lexical';
-import {$isActingLink} from './linkEditing';
+import {$linkOf} from './linkEditing';
 import {
   ToolbarLinkPopover,
   isInsertLink,
@@ -629,8 +628,7 @@ export function RichTextEditorToolbar({
       return;
     }
 
-    const node = selection.anchor.getNode();
-    setIsLink($isActingLink(node) || $isActingLink(node.getParent()));
+    setIsLink($linkOf(selection.anchor.getNode()) != null);
     const anchorNode = selection.anchor.getNode();
     const element =
       anchorNode.getKey() === 'root'
