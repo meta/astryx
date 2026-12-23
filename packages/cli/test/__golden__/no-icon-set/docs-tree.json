@@ -913,6 +913,7 @@
       "browser-support",
       "getting-started",
       "is-my-code-good",
+      "make-astryx-match-your-brand",
       "principles",
       "styling-overview",
       "theme",
@@ -1060,6 +1061,17 @@
       "structure",
       "type-hierarchy",
       "containers"
+    ],
+    "mentions": []
+  },
+  "make-astryx-match-your-brand": {
+    "type": "docs.detail",
+    "sections": [
+      "design-once-use-everywhere",
+      "adjust-fonts-shapes-and-spacing",
+      "pair-colors-for-light-and-dark",
+      "apply-a-theme-to-the-form",
+      "use-it-in-your-app"
     ],
     "mentions": []
   },

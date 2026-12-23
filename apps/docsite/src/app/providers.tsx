@@ -62,8 +62,10 @@ export function Providers({children}: {children: React.ReactNode}) {
   // (visually identical) and tracks OS changes until the user toggles.
   // A fully SSR-correct manual toggle would need a server-read cookie; left
   // out of scope here.
-  const [mode, setMode] = useState<'system' | ThemeMode>('system');
-  const [isManual, setIsManual] = useState(false);
+  const [systemMode, setSystemMode] = useState<'system' | ThemeMode>('system');
+  const [manualMode, setManualMode] = useState<ThemeMode | null>(null);
+  const mode = manualMode ?? systemMode;
+  const isManual = manualMode != null;
 
   // Syncs the mode with the OS color scheme until the visitor sets one.
   useEffect(() => {
@@ -78,7 +80,7 @@ export function Providers({children}: {children: React.ReactNode}) {
     // shell's other start-up updates until the script arrives. A transition
     // waits for the page to hydrate.
     const sync = () =>
-      startTransition(() => setMode(mq.matches ? 'dark' : 'light'));
+      startTransition(() => setSystemMode(mq.matches ? 'dark' : 'light'));
     sync();
     mq.addEventListener('change', sync);
     return () => mq.removeEventListener('change', sync);
@@ -92,8 +94,13 @@ export function Providers({children}: {children: React.ReactNode}) {
           ? 'dark'
           : 'light'
         : mode;
-    setIsManual(true);
-    setMode(shown === 'dark' ? 'light' : 'dark');
+    // The header can be live before the page. A transition keeps the server
+    // HTML in place, and a pending OS update cannot undo a manual choice.
+    startTransition(() => {
+      setManualMode(current =>
+        (current ?? shown) === 'dark' ? 'light' : 'dark',
+      );
+    });
   };
 
   return (

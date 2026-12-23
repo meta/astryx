@@ -2300,6 +2300,30 @@ function generateSearchIndex() {
   );
 }
 
+// Compile the guide as one family so every comparison has CSS on the
+// first paint. Only the guide imports the resulting module and stylesheet.
+function buildBrandGuideThemes() {
+  const dir = 'src/themes/brandGuide';
+  const sources = fs
+    .readdirSync(path.join(DOCSITE_ROOT, dir))
+    .filter(file => file.endsWith('.ts') && !file.endsWith('.d.ts'))
+    .sort()
+    .map(file => `${dir}/${file}`);
+  execFileSync(
+    process.execPath,
+    [
+      CLI_BIN,
+      'theme',
+      'build',
+      '--family',
+      ...sources,
+      '--family-key',
+      'brand-guide',
+    ],
+    {cwd: DOCSITE_ROOT, stdio: 'inherit'},
+  );
+}
+
 async function generateThemeRegistry(packages) {
   console.log('Generating theme registry...');
   const themePackages = packages.filter(p =>
@@ -2949,6 +2973,7 @@ async function main() {
 
   const packages = generatePackageRegistry();
   const themeCount = await generateThemeRegistry(packages);
+  buildBrandGuideThemes();
   const {allComponents, totalCount: componentCount} =
     await generateComponentRegistry();
   generateComponentPreviewRegistry(allComponents);

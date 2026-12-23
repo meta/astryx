@@ -83,6 +83,22 @@ describe('tokenizeInline', () => {
     expect(tokenizeInline('a ` b')).toEqual([{type: 'text', value: 'a ` b'}]);
   });
 
+  it('splits bold spans out of the surrounding text', () => {
+    expect(tokenizeInline('click **Save** or **Email receipts**')).toEqual([
+      {type: 'text', value: 'click '},
+      {type: 'strong', value: 'Save'},
+      {type: 'text', value: ' or '},
+      {type: 'strong', value: 'Email receipts'},
+    ]);
+  });
+
+  it('keeps unpaired asterisks and code spans with asterisks literal', () => {
+    expect(tokenizeInline('a ** b and `/** @type */`')).toEqual([
+      {type: 'text', value: 'a ** b and '},
+      {type: 'code', value: '/** @type */'},
+    ]);
+  });
+
   it('splits a swatch tag out of the surrounding text', () => {
     expect(
       tokenizeInline(
