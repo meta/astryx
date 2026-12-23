@@ -403,10 +403,6 @@ A custom trigger gets its tooltip wiring by spreading one returned object, as
 click toggles the tooltip is a trigger behavior declared beside
 `focusTrigger` and `touchTrigger`, and `triggerProps` follows it.
 
-The owner: "We dont want pin trigger props. Does tooltip take a prop to
-describe its toggle behavior? If the behavior is click to toggle then we
-should aadjust trigger props accordingly".
-
 ```tsx
 import {useTooltip} from '@astryxdesign/core/Tooltip';
 
