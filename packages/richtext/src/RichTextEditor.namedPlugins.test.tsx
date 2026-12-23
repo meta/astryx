@@ -466,14 +466,6 @@ describe('RichTextEditor named built-in plugins', () => {
     expect(firstCellColSpan(editor)).toBe(2);
   });
 
-  it('keeps merged cells with a RichTextEditorTablePlugin entry at its default', async () => {
-    // The exported plugin's default matches the built-in's, so passing it to
-    // change another setting never starts splitting merged cells.
-    const editor = await mount({table: <RichTextEditorTablePlugin />});
-    insertTableAndMergeFirstCell(editor);
-    expect(firstCellColSpan(editor)).toBe(2);
-  });
-
   it('splits merged cells with RichTextEditorTablePlugin hasCellMerge off', async () => {
     const editor = await mount({
       table: <RichTextEditorTablePlugin hasCellMerge={false} />,

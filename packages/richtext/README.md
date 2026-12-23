@@ -65,7 +65,7 @@ pass it to change a table setting and keep RichText's table layout:
   label="Notes"
   plugins={{
     history: <HistoryPlugin delay={300} externalHistoryState={historyState} />,
-    table: <RichTextEditorTablePlugin hasCellMerge />,
+    table: <RichTextEditorTablePlugin hasCellMerge={false} />,
     autoLink: <RichTextEditorAutoLinkPlugin />,
   }}
 />

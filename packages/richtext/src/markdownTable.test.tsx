@@ -357,6 +357,21 @@ describe('merged table cells', () => {
     expect(header.split('|').length - 2).toBe(1000);
   });
 
+  it('export a header of many wide cells at a bounded width', () => {
+    const value = tableStateJSON([
+      Array.from({length: 3000}, (_, index) => ({
+        text: `h${index}`,
+        colSpan: 1000,
+      })),
+      ...Array.from({length: 100}, () => [{text: 'a'}]),
+    ]);
+    const markdown = editorStateJSONToMarkdown(value);
+    const [header] = markdown.split('\n');
+    // The 3,000 header cells, plus at most 1,000 columns their spans add.
+    expect(header.split('|').length - 2).toBe(4000);
+    expect(markdown.length).toBeLessThan(2_000_000);
+  });
+
   it('export each column with the alignment of the header-row cell that starts in it', () => {
     const value = tableStateJSON([
       [
