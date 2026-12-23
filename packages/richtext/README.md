@@ -83,6 +83,12 @@ history's saved steps, so a history that brings saved steps (such as
 same for `CAN_REDO_COMMAND`. Run it from an Effect in a plugin you render inside
 the editor, so it runs after RichText's reset in the same commit.
 
+RichText supports one Lexical minor at a time, named by its `lexical` and
+`@lexical/*` peer ranges. Those are **optional** peer dependencies, so your
+package manager does not add them: install them at that minor alongside
+richtext. See the RFC:
+[meta/astryx#3899](https://github.com/meta/astryx/issues/3899).
+
 ### Collaborative editing
 
 RichText is a form field, not a document host, so collaboration stays with
@@ -111,7 +117,7 @@ import * as Y from 'yjs';
             yjsDocMap.set(id, doc);
             return new WebsocketProvider('wss://example.com', id, doc);
           }}
-          shouldBootstrap={isFirstClient}
+          shouldBootstrap={false}
         />
       ),
     }}
@@ -119,13 +125,11 @@ import * as Y from 'yjs';
 </LexicalCollaboration>;
 ```
 
-Only the client that creates the shared document passes `shouldBootstrap`.
-
-RichText supports one Lexical minor at a time, named by its `lexical` and
-`@lexical/*` peer ranges. Those are **optional** peer dependencies, so your
-package manager does not add them: install them at that minor alongside
-richtext. See the RFC:
-[meta/astryx#3899](https://github.com/meta/astryx/issues/3899).
+Seed the shared document with content before people edit it, outside the
+editor, such as on your server. RichText starts with its own empty paragraph,
+so a client-side bootstrap writes nothing to a new shared document, and what
+someone types into that paragraph stays on their screen. Pass
+`shouldBootstrap={false}`.
 
 ## Install
 

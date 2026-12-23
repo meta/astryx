@@ -37,6 +37,9 @@ type Provider = ReturnType<
  */
 function createRoom() {
   const docs = new Set<Y.Doc>();
+  // The room keeps the document, as a server does, so a client that joins
+  // later gets what earlier clients wrote.
+  const stored = new Y.Doc();
   return (doc: Y.Doc): Provider => {
     const listeners = new Map<string, Set<(...args: unknown[]) => void>>();
     const emit = (type: string, ...args: unknown[]) => {
@@ -46,6 +49,7 @@ function createRoom() {
       if (origin === provider) {
         return;
       }
+      Y.applyUpdate(stored, update);
       for (const peer of docs) {
         if (peer !== doc) {
           Y.applyUpdate(peer, update, provider);
@@ -74,9 +78,7 @@ function createRoom() {
         },
       },
       connect() {
-        for (const peer of docs) {
-          Y.applyUpdate(doc, Y.encodeStateAsUpdate(peer), provider);
-        }
+        Y.applyUpdate(doc, Y.encodeStateAsUpdate(stored), provider);
         docs.add(doc);
         doc.on('update', relay);
         emit('status', {status: 'connected'});
@@ -113,12 +115,10 @@ function EditorRef({onEditor}: {onEditor: (editor: Editor) => void}) {
 function Peer({
   label,
   connect,
-  shouldBootstrap,
   onEditor,
 }: {
   label: string;
   connect: (doc: Y.Doc) => Provider;
-  shouldBootstrap: boolean;
   onEditor: (editor: Editor) => void;
 }) {
   return (
@@ -138,7 +138,7 @@ function Peer({
                 yjsDocMap.set(id, doc);
                 return connect(doc);
               }}
-              shouldBootstrap={shouldBootstrap}
+              shouldBootstrap={false}
             />
           ),
           editorRef: <EditorRef onEditor={onEditor} />,
@@ -157,8 +157,32 @@ function blocksOf(editor: Editor): number {
 }
 
 describe('RichTextEditor in a host collaboration setup', () => {
-  it('shares one document between two editors, with the built-in history off', async () => {
+  it('shares one seeded document between two editors, with the built-in history off', async () => {
     const connect = createRoom();
+
+    // The shared document holds content before people edit it. A client
+    // stands in for the server that seeds it, then leaves. A new document
+    // gets nothing from an editor's own first paragraph.
+    let seeder: Editor | null = null;
+    const seeding = render(
+      <Peer
+        label="Seed"
+        connect={connect}
+        onEditor={editor => {
+          seeder = editor;
+        }}
+      />,
+    );
+    await waitFor(() => expect(seeder).not.toBeNull());
+    await act(async () => {
+      seeder!.update(() => {
+        const paragraph = $createParagraphNode();
+        paragraph.append($createTextNode('Shared notes'));
+        $getRoot().clear().append(paragraph);
+      });
+    });
+    seeding.unmount();
+
     let first: Editor | null = null;
     let second: Editor | null = null;
     render(
@@ -166,7 +190,6 @@ describe('RichTextEditor in a host collaboration setup', () => {
         <Peer
           label="First"
           connect={connect}
-          shouldBootstrap
           onEditor={editor => {
             first = editor;
           }}
@@ -174,7 +197,6 @@ describe('RichTextEditor in a host collaboration setup', () => {
         <Peer
           label="Second"
           connect={connect}
-          shouldBootstrap={false}
           onEditor={editor => {
             second = editor;
           }}
@@ -186,18 +208,33 @@ describe('RichTextEditor in a host collaboration setup', () => {
       expect(first).not.toBeNull();
       expect(second).not.toBeNull();
     });
-    // Both start from the one shared document.
-    await waitFor(() => expect(blocksOf(second!)).toBe(blocksOf(first!)));
+    await waitFor(() => {
+      expect(textOf(first!)).toBe('Shared notes');
+      expect(textOf(second!)).toBe('Shared notes');
+    });
 
+    // Typing into the first paragraph reaches the other editor.
+    await act(async () => {
+      first!.update(() => {
+        $getRoot()
+          .getFirstChildOrThrow<ParagraphNode>()
+          .append($createTextNode(' for Monday'));
+      });
+    });
+    await waitFor(() =>
+      expect(textOf(second!)).toBe('Shared notes for Monday'),
+    );
+
+    // So does a new paragraph.
     await act(async () => {
       first!.update(() => {
         const paragraph = $createParagraphNode();
-        paragraph.append($createTextNode('Shared notes'));
-        $getRoot().clear().append(paragraph);
+        paragraph.append($createTextNode('Agenda'));
+        $getRoot().append(paragraph);
       });
     });
-    await waitFor(() => expect(textOf(second!)).toBe('Shared notes'));
-    expect(blocksOf(first!)).toBe(blocksOf(second!));
+    await waitFor(() => expect(blocksOf(second!)).toBe(2));
+    expect(blocksOf(first!)).toBe(2);
 
     await act(async () => {
       second!.update(() => {
@@ -207,16 +244,19 @@ describe('RichTextEditor in a host collaboration setup', () => {
       });
     });
     await waitFor(() =>
-      expect(textOf(first!)).toBe('Shared notes, edited by the second editor'),
+      expect(textOf(first!)).toBe(
+        'Shared notes for Monday, edited by the second editor\n\nAgenda',
+      ),
     );
-    expect(blocksOf(first!)).toBe(blocksOf(second!));
 
     // Undo is the collaboration plugin's: it takes back only this editor's
     // own change, in both editors.
     await act(async () => {
       second!.dispatchCommand(UNDO_COMMAND, undefined);
     });
-    await waitFor(() => expect(textOf(first!)).toBe('Shared notes'));
-    expect(textOf(second!)).toBe('Shared notes');
+    await waitFor(() =>
+      expect(textOf(first!)).toBe('Shared notes for Monday\n\nAgenda'),
+    );
+    expect(textOf(second!)).toBe('Shared notes for Monday\n\nAgenda');
   });
 });
