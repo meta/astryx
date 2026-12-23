@@ -826,11 +826,12 @@ the sticky columns' resolved keys, and the sort state's comparators.
 `architecture:react-component-runtime` INV3, INV4 and INV17 record this
 exception, and INV1 records the comparators' part.
 
-The refs keep each plugin object, the sorted data and the sort config stable.
-A new config object with the same values re-renders no row. A changed value
-reaches a memoized row only when that row renders for another reason. Changed
-sticky keys pin the header cells, and body cells follow as their rows render. A
-new comparator applies on the next data, sort or locale change.
+The refs keep each plugin object stable, so a new config object with the same
+values re-renders no row. Changed sticky keys give the plugin a new object, so
+header and body cells re-pin together. Selection and tree cells update through
+the plugin's store after each commit. `sortedData` applies a new comparator on
+the next change to the data, the sort or the locale; `applySort` keeps its
+identity and sorts with the newest comparators.
 
 Rejected: moving the config into state or memo dependencies, which re-creates
 the plugin object and re-renders every row on each change.

@@ -116,8 +116,8 @@ export interface UseTableSortableStateConfig<
    * comparison (`{numeric: true}`) on the stringified values, bound to the
    * active `InternationalizationProvider` locale.
    *
-   * A new comparator applies on the next change to the data, the sort or the
-   * locale.
+   * sortedData applies a new comparator on the next change to the data, the
+   * sort or the locale; applySort uses the newest comparators.
    *
    * @example
    * ```
@@ -294,9 +294,9 @@ export function useTableSortableState<
     : setInternalSort;
 
   const comparatorsRef = useRef(comparators);
-  // Render writes this on purpose, an accepted exception to the ref rule. A
-  // new comparators object does not re-sort the rows. A new comparator applies
-  // on the next data, sort or locale change.
+  // Render writes this on purpose, an accepted exception to the ref rule.
+  // Only applySort reads it, so applySort keeps its identity and sorts with the
+  // newest comparators.
   comparatorsRef.current = comparators;
 
   // The config holds one stable handler, so an inline callback does not

@@ -161,8 +161,8 @@ those contracts, and one user-facing rule that no component owns: how a
   decision of 2026-11-09 (`component:Table/DEC-15`, INV4): Table's plugin hooks
   keep their latest config in refs written during render, not through
   `useCommittedRef`. A render React discards leaves its config in those refs
-  until the next render writes them, so a press in that window reads that
-  config; rows and cells never render from a discarded render's refs. INV3 gap: about 45 Core and Lab hooks and
+  until the next render writes them, so a press in that window, and a Table
+  render before the owner renders again, read that config. INV3 gap: about 45 Core and Lab hooks and
   components keep a latest-value ref in their own Effect, such as
   `useLayerDismissal`, `useHotkeys`, `useGestureRecognizer`, ComplexSelector,
   and Lab's NavigationStack.
@@ -199,8 +199,7 @@ those contracts, and one user-facing rule that no component owns: how a
   The owner's decision of 2026-11-09 (`component:Table/DEC-15`) makes an
   exception for Table's plugin hooks: they MAY keep their latest config in refs
   written during render. A new config object with the same values re-renders no
-  row. A changed value reaches a memoized row only when that row renders for
-  another reason.
+  row.
   A callback ref MAY synchronously
   update an owned DOM node when that DOM update is itself the observable operation
   and attach, detach, replacement, and consumer override behavior preserve the

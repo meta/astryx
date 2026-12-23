@@ -467,7 +467,7 @@ export function useTableSortable<
   const t = useComponentTranslator();
   const configRef = useRef(config);
   // Written during render on purpose, an accepted exception to the ref rule:
-  // the plugin object stays stable, so a config change re-renders no row.
+  // the plugin object stays stable, so a new config object with the same values re-renders no row.
   configRef.current = config;
 
   // Each sortable header cell is a clickable container for its Sort button.

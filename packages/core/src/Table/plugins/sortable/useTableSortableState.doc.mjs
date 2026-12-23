@@ -55,7 +55,7 @@ export const docs = {
       name: 'config.comparators',
       type: 'Partial<Record<TSortKey, (a: T, b: T) => number>>',
       description:
-        'Ascending comparators per sort key (arrays such as tags need one: they have no sort text); the hook flips the result for descending. Keys without one compare numbers numerically, compare other values as strings with a numeric collator in the active InternationalizationProvider locale, and put null, undefined, NaN and an Invalid Date last in ascending order and first in descending. Arrays and plain objects have no sort text: they compare as equal to each other and sort before text in ascending order, so give a key such as tags a comparator. A Date sorts by its time. A new comparator applies on the next change to the data, the sort or the locale.',
+        'Ascending comparators per sort key (arrays such as tags need one: they have no sort text); the hook flips the result for descending. Keys without one compare numbers numerically, compare other values as strings with a numeric collator in the active InternationalizationProvider locale, and put null, undefined, NaN and an Invalid Date last in ascending order and first in descending. Arrays and plain objects have no sort text: they compare as equal to each other and sort before text in ascending order, so give a key such as tags a comparator. A Date sorts by its time. sortedData applies a new comparator on the next change to the data, the sort or the locale; applySort uses the newest comparators.',
       required: false,
     },
     {

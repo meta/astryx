@@ -568,7 +568,7 @@ export function useTableStickyColumns<T extends Record<string, unknown>>(
   // The resolved config, read by the memoized transforms and the scroll-shadow
   // callback, so the plugin memo is computed once. Render writes this on
   // purpose, an accepted exception to the ref rule. Fresh arrays of the same
-  // keys re-render no row. Changed keys reach a body cell when its row renders.
+  // keys re-render no row.
   const stateRef = useRef({start, end, hasStart, hasEnd});
   stateRef.current = {start, end, hasStart, hasEnd};
   // The pinned keys by value. Table reuses rows and cells whose inputs keep
