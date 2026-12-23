@@ -125,7 +125,8 @@ Link cards, the selection format bar, and block moves also hold these:
   switch: a product that needs it off leaves the plugin out, and Link follows
   the built-in `link` key (`spec:AST-061/DEC-8`). Every control on the bar is
   reachable by keyboard from the selection and named for assistive technology
-  (FR7). It adds no content, so `RichTextView` shows nothing for it.
+  (FR7). Under a coarse pointer each control takes Button's shared 44 px touch
+  target. It adds no content, so `RichTextView` shows nothing for it.
 - **Block move.** A keyboard command enters `spec:AST-103` reorder mode for the
   block holding the caret (its FR4a `start`), so reorder mode is the one path
   without a drag, and each move is announced to assistive technology (FR7). The

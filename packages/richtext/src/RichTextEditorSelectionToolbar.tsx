@@ -8,7 +8,7 @@
  *   @lexical/table, lexical, core Layer, Toolbar, ToggleButton,
  *   isImeKeyEvent, and useTranslator, plus the glyphs and inline formats
  *   RichTextEditorToolbar shares, the link popover in ToolbarLinkPopover, and
- *   the shared reposition scheduler (editorReposition).
+ *   the caret-line marker (internal/caretLineMarker).
  * @output Exports RichTextEditorSelectionToolbar, the toolbar a non-collapsed
  *   selection shows while the editor is editable, and its props.
  * @position @astryxdesign/richtext. Rendered in RichTextEditor's `plugins`
@@ -28,6 +28,7 @@
 
 import * as stylex from '@stylexjs/stylex';
 import {
+  use,
   useCallback,
   useMemo,
   useRef,
@@ -47,7 +48,6 @@ import {
   $getSelection,
   $isRangeSelection,
   $setSelection,
-  COMMAND_PRIORITY_HIGH,
   COMMAND_PRIORITY_LOW,
   KEY_DOWN_COMMAND,
   type BaseSelection,
@@ -78,9 +78,11 @@ import {
 import {
   ToolbarLinkPopover,
   isInsertLink,
+  registerAltF10Entry,
   useToolbarLink,
 } from './internal/ToolbarLinkPopover';
 import {useEditorFocusAndDrag} from './useEditorFocusAndDrag';
+import {LinkPluginOnContext} from './internal/linkPluginOn';
 import {
   CaretLineMarker,
   useCaretLineMarker,
@@ -336,16 +338,6 @@ const styles = stylex.create({
   },
 });
 
-function isAltF10(event: KeyboardEvent): boolean {
-  return (
-    event.key === 'F10' &&
-    event.altKey &&
-    !event.ctrlKey &&
-    !event.metaKey &&
-    !event.shiftKey
-  );
-}
-
 /**
  * A toolbar beside a non-collapsed selection while the editor is editable:
  * bold, italic, underline, strikethrough, inline code, and Link, the
@@ -379,6 +371,7 @@ export function RichTextEditorSelectionToolbar({
 }: RichTextEditorSelectionToolbarProps) {
   const [editor] = useLexicalComposerContext();
   const t = useTranslator();
+  const isLinkOn = use(LinkPluginOnContext);
   const icon = useToolbarIcon();
   const label = t('@astryx.richTextEditor.selectionToolbar.label');
   const formatLabels = inlineFormatLabels(t);
@@ -439,31 +432,22 @@ export function RichTextEditorSelectionToolbar({
       showLayer();
       const unregister = mergeRegister(
         // Alt+F10 (⌥F10), the ARIA toolbar key, moves focus from the
-        // selection into the toolbar.
-        editor.registerCommand(
-          KEY_DOWN_COMMAND,
-          event => {
-            if (!isAltF10(event)) {
-              return false;
-            }
+        // selection into the toolbar, which keeps the selection to return to.
+        registerAltF10Entry(
+          editor,
+          () => {
             const toolbar = surface.querySelector('[role="toolbar"]');
-            const target =
+            return (
               toolbar?.querySelector<HTMLElement>('[tabindex="0"]') ??
-              toolbar?.querySelector<HTMLElement>('button:not([disabled])');
-            if (target == null) {
-              return false;
-            }
+              toolbar?.querySelector<HTMLElement>('button:not([disabled])') ??
+              null
+            );
+          },
+          () => {
             heldSelectionRef.current = editor
               .getEditorState()
               .read(() => $getSelection()?.clone() ?? null);
-            // A key with Alt held is no keyboard navigation to Chromium's
-            // focus heuristic, so the focus ring is asked for.
-            const options: FocusOptions = {focusVisible: true};
-            target.focus(options);
-            event.preventDefault();
-            return true;
           },
-          COMMAND_PRIORITY_HIGH,
         ),
         // Cmd/Ctrl+K opens this toolbar's link popover only when nothing else
         // took it first: RichTextEditorToolbar and its link card do.
@@ -471,6 +455,7 @@ export function RichTextEditorSelectionToolbar({
           KEY_DOWN_COMMAND,
           event => {
             if (
+              !isLinkOn ||
               factsStore.getSnapshot().facts?.isTable !== false ||
               !isInsertLink(event)
             ) {
@@ -488,7 +473,7 @@ export function RichTextEditorSelectionToolbar({
         hideLayer();
       };
     },
-    [editor, factsStore, showLayer, hideLayer, toggleLink],
+    [editor, factsStore, isLinkOn, showLayer, hideLayer, toggleLink],
   );
   const mergedSurfaceRef = useMergedRefs(surfaceKeysRef, surfaceRef);
 
@@ -505,6 +490,8 @@ export function RichTextEditorSelectionToolbar({
   };
 
   const isTable = facts?.isTable === true;
+  // Link follows the editor's built-in link plugin, as the toolbar's does.
+  const hasLink = isLinkOn && !isTable;
   return (
     <>
       {isShown && <CaretLineMarker markerRef={markerRef} />}
@@ -566,7 +553,7 @@ export function RichTextEditorSelectionToolbar({
                       onPressedChange={() => formatSelection(editor, format)}
                     />
                   ))}
-                  {!isTable && (
+                  {hasLink && (
                     // The link popover anchors to this wrapper, which a press
                     // never scales, and finds the button inside it.
                     <span
@@ -588,7 +575,7 @@ export function RichTextEditorSelectionToolbar({
             {/* A sibling of the toolbar, not inside it: the toolbar is one
                 roving tab stop, which would leave the form's controls out of
                 Tab. */}
-            {!isTable && (
+            {hasLink && (
               <ToolbarLinkPopover
                 link={link}
                 anchorRef={linkAnchorRef}

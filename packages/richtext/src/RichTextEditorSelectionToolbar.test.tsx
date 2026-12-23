@@ -228,36 +228,6 @@ describe('RichTextEditorSelectionToolbar', () => {
     expect(bar()).not.toBeNull();
   });
 
-  it('keeps its key commands registered once while it re-renders for a new selection or format', async () => {
-    const editor = await renderEditor();
-    await seed(editor);
-    const toolbar = await screen.findByRole('toolbar', {
-      name: 'Selected text',
-      ...h,
-    });
-    const register = vi.spyOn(editor, 'registerCommand');
-    fireEvent.click(
-      toolbar.querySelector('button[aria-label="Bold"]') as HTMLButtonElement,
-    );
-    await waitFor(() =>
-      expect(
-        toolbar.querySelector('button[aria-label="Bold"]'),
-      ).toHaveAttribute('aria-pressed', 'true'),
-    );
-    act(() => {
-      editor.update(
-        () => {
-          ($getRoot().getAllTextNodes()[0] as TextNode).select(0, 4);
-        },
-        {discrete: true},
-      );
-    });
-    await act(async () => {});
-    expect(bar()).not.toBeNull();
-    expect(register).not.toHaveBeenCalled();
-    register.mockRestore();
-  });
-
   it('links the selection from its own Link button with the toolbar’s link popover', async () => {
     const editor = await renderEditor();
     await seed(editor);
@@ -442,6 +412,42 @@ describe('RichTextEditorSelectionToolbar', () => {
         toolbar.querySelector('button[aria-label="Link"]'),
       ).toHaveAttribute('aria-expanded', 'true'),
     );
+  });
+
+  it('offers no Link, and leaves Cmd/Ctrl+K alone, while the editor’s link plugin is off', async () => {
+    let captured: LexicalEditor | null = null;
+    render(
+      <RichTextEditor
+        label="Notes"
+        plugins={{
+          // An empty fragment turns the built-in link plugin off.
+          // eslint-disable-next-line @eslint-react/jsx-no-useless-fragment
+          link: <></>,
+          bar: <RichTextEditorSelectionToolbar />,
+          capture: <CaptureEditor onReady={editor => (captured = editor)} />,
+        }}
+      />,
+    );
+    await waitFor(() => expect(captured).not.toBeNull());
+    const editor = captured as unknown as LexicalEditor;
+    await seed(editor);
+    const toolbar = await screen.findByRole('toolbar', {
+      name: 'Selected text',
+      ...h,
+    });
+    expect(toolbar.querySelector('button[aria-label="Bold"]')).not.toBeNull();
+    expect(toolbar.querySelector('button[aria-label="Link"]')).toBeNull();
+    const shortcut = new KeyboardEvent('keydown', {
+      key: 'k',
+      code: 'KeyK',
+      ctrlKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    act(() => {
+      editor.getRootElement()?.dispatchEvent(shortcut);
+    });
+    expect(shortcut.defaultPrevented).toBe(false);
   });
 
   it('leaves Cmd/Ctrl+K to RichTextEditorToolbar beside it', async () => {

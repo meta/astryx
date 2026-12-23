@@ -80,7 +80,12 @@ import {HorizontalRuleExtension} from '@lexical/extension';
 import {TextSemanticsExtension} from './textSemantics';
 import {refusedLinksExtension} from './markdownCharacterReferences';
 import {TableColumnFloorPlugin} from './internal/TableColumnFloorPlugin';
-import {pickBuiltInPlugin, renderAddedPlugins} from './internal/namedPlugins';
+import {
+  isBuiltInPluginOff,
+  pickBuiltInPlugin,
+  renderAddedPlugins,
+} from './internal/namedPlugins';
+import {LinkPluginOnContext} from './internal/linkPluginOn';
 import {TablePastePlugin} from './internal/TablePastePlugin';
 import {CodeBackspacePlugin} from './internal/CodeBackspacePlugin';
 import {CodeBlockHeaderPlugin} from './internal/CodeBlockHeaderPlugin';
@@ -866,7 +871,9 @@ export const RichTextEditor = function RichTextEditor({
               {maxLength != null && (
                 <CharCountPlugin onCountChange={setCharCount} />
               )}
-              {renderAddedPlugins(plugins, BUILT_IN_PLUGIN_KEYS)}
+              <LinkPluginOnContext value={!isBuiltInPluginOff(plugins, 'link')}>
+                {renderAddedPlugins(plugins, BUILT_IN_PLUGIN_KEYS)}
+              </LinkPluginOnContext>
             </div>
             {statusIcon && (
               <div {...stylex.props(styles.statusIcon)}>{statusIcon}</div>

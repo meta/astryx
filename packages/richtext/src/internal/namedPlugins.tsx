@@ -3,8 +3,8 @@
 /**
  * @file namedPlugins.tsx
  * @input React
- * @output `pickBuiltInPlugin` and `renderAddedPlugins`, which read the
- *   named-plugin form of the `plugins` prop
+ * @output `pickBuiltInPlugin`, `isBuiltInPluginOff` and `renderAddedPlugins`,
+ *   which read the named-plugin form of the `plugins` prop
  * @position @astryxdesign/richtext internal: shared by RichTextEditor and
  *   RichTextView, so both read named plugins the same way
  */
@@ -44,6 +44,22 @@ export function pickBuiltInPlugin<T extends ReactNode>(
 ): ReactElement | T {
   const entry = namedPluginsOf(plugins)?.[key];
   return isValidElement(entry) ? entry : builtIn;
+}
+
+/**
+ * Whether the caller's entry for a built-in plugin's key is an empty fragment,
+ * the element that turns the plugin off. Another element replaces it.
+ */
+export function isBuiltInPluginOff(
+  plugins: ReactNode | NamedPlugins,
+  key: string,
+): boolean {
+  const entry = namedPluginsOf(plugins)?.[key];
+  return (
+    isValidElement<{children?: ReactNode}>(entry) &&
+    entry.type === Fragment &&
+    entry.props.children == null
+  );
 }
 
 /**
