@@ -83,6 +83,44 @@ history's saved steps, so a history that brings saved steps (such as
 same for `CAN_REDO_COMMAND`. Run it from an Effect in a plugin you render inside
 the editor, so it runs after RichText's reset in the same commit.
 
+### Collaborative editing
+
+RichText is a form field, not a document host, so collaboration stays with
+your app: wrap the editor in Lexical's `LexicalCollaboration`, pass Lexical's
+`CollaborationPlugin` as a named plugin, and turn the built-in undo history off
+with an empty `history` entry, because the collaboration plugin brings its own
+shared undo. Your app owns the Yjs document and its provider (such as
+`y-websocket`), and installs `yjs` itself.
+
+```tsx
+import {LexicalCollaboration} from '@lexical/react/LexicalCollaborationContext';
+import {CollaborationPlugin} from '@lexical/react/LexicalCollaborationPlugin';
+import {WebsocketProvider} from 'y-websocket';
+import * as Y from 'yjs';
+
+<LexicalCollaboration>
+  <RichTextEditor
+    label="Notes"
+    plugins={{
+      history: <></>,
+      collaboration: (
+        <CollaborationPlugin
+          id="notes"
+          providerFactory={(id, yjsDocMap) => {
+            const doc = new Y.Doc();
+            yjsDocMap.set(id, doc);
+            return new WebsocketProvider('wss://example.com', id, doc);
+          }}
+          shouldBootstrap={isFirstClient}
+        />
+      ),
+    }}
+  />
+</LexicalCollaboration>;
+```
+
+Only the client that creates the shared document passes `shouldBootstrap`.
+
 RichText supports one Lexical minor at a time, named by its `lexical` and
 `@lexical/*` peer ranges. Those are **optional** peer dependencies, so your
 package manager does not add them: install them at that minor alongside
