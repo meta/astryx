@@ -209,7 +209,7 @@ const {detach} = reorderable.attach(listElement, {
     for it; a cancelled drag calls nothing;
   - under Reduce Motion the moving preview still follows the finger or pointer,
     and the other rows and the drop take their places without travel
-    (`design:reduced-motion` DR1, DR2; a mouse drop cross-fades too; gap: under a fine primary pointer it lands at once).
+    (`design:reduced-motion` DR1, DR2; a mouse drop cross-fades too).
 - **FR4 — Reorder mode is the one path without a drag.** Each reorderable
   row's handle is a toggle button named "Reorder" and the row's label, with
   `aria-pressed`. Activating it, by click, Enter, or Space, enters reorder
@@ -339,7 +339,7 @@ const {detach} = reorderable.attach(listElement, {
   shifts and the accent insertion line marks the candidate at that parent's
   depth; a keyboard move into or out of a parent commits as FR4 states, with
   the rows sliding into their new places. Under Reduce Motion the neighbours
-  do not travel (`design:reduced-motion` DR1): the gap opens as an in-place cross-fade under every pointer (DR2); gap: under a fine primary pointer the drag shows the insertion line instead. Every pointer gets the shift, a fine
+  do not travel (`design:reduced-motion` DR1): the gap opens as an in-place cross-fade under every pointer (DR2); gap: under a fine primary pointer the drag shows the insertion line instead, and a reorder-mode move, or a row still settling when a drag is cancelled, lands at once. Every pointer gets the shift, a fine
   pointer included. The layout is measured once at pickup, with no layout
   read after the gesture begins (`spec:AST-094` FR9), so a long or virtualized list costs
   the same per frame as a short one.
