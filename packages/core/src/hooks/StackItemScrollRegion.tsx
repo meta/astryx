@@ -42,6 +42,7 @@ export function StackItemScrollRegion({
     isScrollable: true,
     role: elementProps.role,
     label: elementProps['aria-label'],
+    tabIndex: elementProps.tabIndex as number | undefined,
   });
   const mergedRef = useMergedRefs(ref, region.ref);
   return createElement(
@@ -51,6 +52,7 @@ export function StackItemScrollRegion({
       ref: mergedRef,
       role: region.role,
       'aria-label': region['aria-label'],
+      tabIndex: region.tabIndex,
     },
     children,
   );

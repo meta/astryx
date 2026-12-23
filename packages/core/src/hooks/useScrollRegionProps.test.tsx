@@ -23,14 +23,17 @@ const observers = vi.hoisted(
   () =>
     new Map<
       Element,
-      {onChange: (overflows: boolean) => void; stopped: boolean}
+      {
+        onChange: (overflows: boolean, holdsTabStop?: boolean) => void;
+        stopped: boolean;
+      }
     >(),
 );
 
 vi.mock('../AppShell/observeMainOverflow', () => ({
   observeMainOverflow: (
     element: Element,
-    onChange: (overflows: boolean) => void,
+    onChange: (overflows: boolean, holdsTabStop?: boolean) => void,
   ) => {
     const entry = {onChange, stopped: false};
     observers.set(element, entry);
@@ -45,7 +48,7 @@ function setOverflow(element: Element, overflows: boolean) {
   if (entry == null) {
     throw new Error('the region is not observed');
   }
-  act(() => entry.onChange(overflows));
+  act(() => entry.onChange(overflows, false));
 }
 
 afterEach(() => {
@@ -120,11 +123,45 @@ describe('a scrolling LayoutContent', () => {
     expect(region).not.toHaveAttribute('aria-label');
   });
 
-  it('leaves the tab index to the browser', () => {
+  it('is a Tab stop only while it overflows', () => {
     render(<LayoutContent data-testid="region">Body</LayoutContent>);
     const region = screen.getByTestId('region');
-    setOverflow(region, true);
     expect(region).not.toHaveAttribute('tabindex');
+    setOverflow(region, true);
+    expect(region).toHaveAttribute('tabindex', '0');
+    setOverflow(region, false);
+    expect(region).not.toHaveAttribute('tabindex');
+  });
+
+  it("keeps a caller's tabIndex while it overflows", () => {
+    render(
+      <LayoutContent data-testid="region" tabIndex={-1}>
+        Body
+      </LayoutContent>,
+    );
+    const region = screen.getByTestId('region');
+    setOverflow(region, true);
+    expect(region).toHaveAttribute('tabindex', '-1');
+  });
+
+  it("is no Tab stop with a caller's role", () => {
+    render(
+      <LayoutContent data-testid="region" role="main">
+        Body
+      </LayoutContent>,
+    );
+    expect(screen.getByTestId('region')).not.toHaveAttribute('tabindex');
+  });
+
+  it('is no Tab stop while its content holds one', () => {
+    render(<LayoutContent data-testid="region">Body</LayoutContent>);
+    const region = screen.getByTestId('region');
+    const entry = observers.get(region);
+    act(() => entry?.onChange(true, true));
+    expect(region).toHaveAttribute('role', 'group');
+    expect(region).not.toHaveAttribute('tabindex');
+    act(() => entry?.onChange(true, false));
+    expect(region).toHaveAttribute('tabindex', '0');
   });
 
   it("still gives the caller's ref the root, and stops observing on unmount", () => {

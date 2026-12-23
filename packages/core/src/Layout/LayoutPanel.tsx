@@ -353,6 +353,7 @@ export function LayoutPanel({
     isScrollable: isScrollable && !isZeroWidth,
     role,
     label,
+    tabIndex: props.tabIndex,
   });
   const mergedRef = useMergedRefs(ref, region.ref, elementRef);
 
@@ -375,6 +376,7 @@ export function LayoutPanel({
       ref={mergedRef}
       role={region.role}
       aria-label={region['aria-label']}
+      tabIndex={region.tabIndex}
       {...mergeProps(
         themeProps('layout-panel'),
         stylex.props(

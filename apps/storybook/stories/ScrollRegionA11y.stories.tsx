@@ -145,3 +145,27 @@ export const StackItemStatic: StoryObj = {
     </VStack>
   ),
 };
+
+/**
+ * A scrolling region that holds only text, between two buttons. The region is
+ * the only way a keyboard reaches and scrolls its content.
+ */
+export const ContentTextOnly: StoryObj = {
+  render: () => (
+    <VStack gap={2}>
+      <button type="button">Before</button>
+      <Frame>
+        <Layout
+          content={
+            <LayoutContent data-scroll-region>
+              {LINES.map(line => (
+                <p key={line}>{line} of a long read-only page.</p>
+              ))}
+            </LayoutContent>
+          }
+        />
+      </Frame>
+      <button type="button">After</button>
+    </VStack>
+  ),
+};
