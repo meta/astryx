@@ -4,31 +4,34 @@
  * @file PopoverSheetLoad.test.tsx
  * @input vitest (jsdom), Testing Library, Popover, a module mock that counts
  *   each request for the lazily loaded BottomSheet
- * @output Checks that a bottom-sheet Popover requests its sheet at the
- *   trigger's first intent, never at rest: a mouse entering the trigger, a
- *   finger's pointer down, focus, or an open. Each case loads a new copy of
- *   Popover, so the cases pass in any order. It waits on the load, never on a
- *   clock.
+ * @output Checks that a Popover requests its sheet at the trigger's first
+ *   intent or after page load and idle on a compact touch screen. Each case
+ *   loads a new copy of Popover and lets its imports finish before the next
+ *   case resets the mocks.
  * @position Testing for Popover.tsx and lazyPopoverBottomSheet.ts
  */
 
 import {useRef, type RefObject} from 'react';
 import {act, cleanup, fireEvent, render, screen} from '@testing-library/react';
-import {beforeEach, expect, it, vi} from 'vitest';
+import {afterEach, beforeEach, expect, it, vi} from 'vitest';
 import type * as PopoverModule from './Popover';
 import type * as ButtonModule from '../Button/Button';
 
 const requests = vi.hoisted(() => ({sheet: 0}));
+const pendingSheetImports: Promise<unknown>[] = [];
 
 let Popover: typeof PopoverModule.Popover;
 let Button: typeof ButtonModule.Button;
 
 beforeEach(async () => {
   requests.sheet = 0;
+  pendingSheetImports.length = 0;
   vi.resetModules();
-  vi.doMock('../BottomSheet/BottomSheet', async importOriginal => {
+  vi.doMock('../BottomSheet/BottomSheet', importOriginal => {
     requests.sheet += 1;
-    return importOriginal();
+    const load = importOriginal();
+    pendingSheetImports.push(load);
+    return load;
   });
   ({Popover} = await import('./Popover'));
   ({Button} = await import('../Button/Button'));
@@ -54,14 +57,23 @@ function renderPopover() {
   return screen.getByRole('button', {name: 'Filter'});
 }
 
-/** Waits for one request of the sheet's module, without importing it. */
+async function settleSheetImports() {
+  await act(async () => {
+    await vi.dynamicImportSettled();
+    // A pending mock factory can write to the cache after vi.resetModules().
+    await Promise.all(pendingSheetImports);
+  });
+}
+
+afterEach(async () => {
+  cleanup();
+  await settleSheetImports();
+});
+
+/** Checks the requests already started by the test, without importing the sheet. */
 async function expectSheetRequested() {
-  await vi.waitFor(
-    () => {
-      expect(requests.sheet).toBe(1);
-    },
-    {timeout: 25_000},
-  );
+  await settleSheetImports();
+  expect(requests.sheet).toBe(1);
 }
 
 /** Runs everything ready to run: a task boundary, not a wait. */
