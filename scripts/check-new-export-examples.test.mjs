@@ -12,6 +12,11 @@ import {missingExamples} from './check-new-export-examples.mjs';
 
 const index = pages => ({packages: {'@astryxdesign/core': pages}});
 const page = (doc, isHook, live, setup) => ({doc, isHook, live, setup});
+const core = ({files = [], entries = [], hooks = []} = {}) => ({
+  files: new Set(files),
+  entries: new Set(entries),
+  hooks: new Set(hooks),
+});
 
 describe('missingExamples', () => {
   it('reports pages from new docs files with no example, and passes docs files the base had', () => {
@@ -20,7 +25,9 @@ describe('missingExamples', () => {
       useThing: page('src/useThing.doc.mjs', true, 0, 1),
       Button: page('src/Button.doc.mjs', false, 0, 0),
     });
-    expect(missingExamples(pages, new Set(['src/Button.doc.mjs']))).toEqual([
+    expect(
+      missingExamples(pages, core({files: ['src/Button.doc.mjs']}), core()),
+    ).toEqual([
       {name: 'TransferList', kind: 'component'},
       {name: 'useThing', kind: 'hook'},
     ]);
@@ -32,7 +39,7 @@ describe('missingExamples', () => {
       Shell: page('src/Shell.doc.mjs', false, 0, 1),
       useChip: page('src/useChip.doc.mjs', true, 2, 0),
     });
-    expect(missingExamples(pages, new Set())).toEqual([]);
+    expect(missingExamples(pages, core(), core())).toEqual([]);
   });
 
   it('reads only Core pages', () => {
@@ -41,6 +48,39 @@ describe('missingExamples', () => {
         '@astryxdesign/lab': {Gadget: page('lab/Gadget.doc.mjs', false, 0, 0)},
       },
     };
-    expect(missingExamples(pages, new Set())).toEqual([]);
+    expect(missingExamples(pages, core(), core())).toEqual([]);
+  });
+});
+
+describe('missingExamples, an export with no docs page', () => {
+  it('reports a new component entry with its own Name/Name.tsx and no page, and skips other new entries', () => {
+    const head = core({
+      entries: ['./Gadget', './Shell', './SizeContext', './Gadget/utils'],
+      files: [
+        'packages/core/src/Gadget/Gadget.tsx',
+        'packages/core/src/Shell/Shell.tsx',
+        'packages/core/src/SizeContext/index.ts',
+      ],
+    });
+    const pages = index({
+      ShellHeader: page(
+        'packages/core/src/Shell/ShellHeader.doc.mjs',
+        false,
+        1,
+        0,
+      ),
+    });
+    expect(
+      missingExamples(pages, core({files: [...head.files]}), head),
+    ).toEqual([{name: 'Gadget', kind: 'component', noPage: true}]);
+  });
+
+  it('reports a hook newly exported from hooks/index.ts with no page', () => {
+    const pages = index({useChip: page('src/useChip.doc.mjs', true, 1, 0)});
+    const base = core({files: ['src/useChip.doc.mjs'], hooks: ['useChip']});
+    const head = core({hooks: ['useChip', 'useGadget']});
+    expect(missingExamples(pages, base, head)).toEqual([
+      {name: 'useGadget', kind: 'hook', noPage: true},
+    ]);
   });
 });
