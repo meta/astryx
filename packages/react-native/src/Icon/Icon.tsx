@@ -53,6 +53,7 @@ import {useAstryxContextValue} from '../theme/internal/state';
 import type {IconCoreProps} from './Icon.contract';
 import {framedSquare, ICON_SIZE_DP, useIconStyles} from './Icon.styles';
 import {useInspectable} from '../platform/inspect/InspectProvider';
+import {screenReaderElementProps} from '../internal/screenReaderElement';
 
 export type IconProps = IconCoreProps & RNBaseProps;
 
@@ -115,7 +116,7 @@ export function Icon({
       : s.color[color];
   const accessibility = label
     ? ({
-        accessible: true,
+        ...screenReaderElementProps(),
         accessibilityRole: 'image',
         accessibilityLabel: label,
       } as const)

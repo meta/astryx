@@ -77,7 +77,7 @@ describe('native Swift routing', () => {
     // Behind the pull-request gate (spec:AST-030 FR17).
     expect(swift.if).toMatch(/^\$\{\{ \(github\.event_name != 'pull_request'/);
     expect(ungated(swift.if)).toBe(
-      "github.event_name != 'workflow_dispatch' && always() && !cancelled()",
+      "!cancelled() && (github.event_name != 'workflow_dispatch' && always() && !cancelled())",
     );
   });
 

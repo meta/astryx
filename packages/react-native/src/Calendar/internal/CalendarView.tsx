@@ -71,6 +71,7 @@ import {
   weekdayNames,
 } from './intl';
 import {carryInspect} from '../../platform/inspect/registry';
+import {screenReaderElementProps} from '../../internal/screenReaderElement';
 
 /** The month swipe's directions (hasSwipeNavigation). */
 const MONTH_SWIPE_OWNS = Object.freeze({left: true, right: true});
@@ -80,6 +81,11 @@ export interface CalendarViewProps extends CalendarCoreProps {
   readonly isAutoFocus?: boolean;
   /** The public Calendar on a screen draws core's own inset; inside a picker's BottomSheet the sheet's padding replaces it. */
   readonly isStandalone?: boolean;
+  /**
+   * The calendar is the first thing in a clipping parent, such as the date popover's scroll body. The header row keeps
+   * room above it for the month arrows' top hit slop.
+   */
+  readonly hasArrowSlopInset?: boolean;
 }
 
 /** The selection a value string holds in a mode: a single date, or a range (a single date reads as a one-day range). */
@@ -386,6 +392,7 @@ export function CalendarView(props: CalendarViewProps): React.JSX.Element {
     weekStartsOn = 0,
     isAutoFocus = false,
     isStandalone = false,
+    hasArrowSlopInset = false,
     dayMarks,
     hasSwipeNavigation = false,
     backGesture,
@@ -805,7 +812,11 @@ export function CalendarView(props: CalendarViewProps): React.JSX.Element {
                   {title}
                 </Text>
               ) : null}
-              <View style={s.header}>
+              <View
+                style={[
+                  s.header,
+                  hasArrowSlopInset && !titleStacks && s.headerSlopInset,
+                ]}>
                 {isFirst ? (
                   // Outside a Stack an IconButton pins itself to the top of its parent (ButtonFrame's column placement);
                   // in its own wrapper that applies inside the wrapper, and the centred header row centres the wrapper.
@@ -914,7 +925,7 @@ export function CalendarView(props: CalendarViewProps): React.JSX.Element {
                   {hasWeekNumbers ? (
                     <View
                       style={s.weekNumberCell}
-                      accessible
+                      {...screenReaderElementProps()}
                       accessibilityLabel={formatCountMessage(
                         strings,
                         strings.weekNumber,

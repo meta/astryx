@@ -9,6 +9,7 @@
  * protocol's `canHandle` and the native touch frame's `owns`, platform/gestureOwnerView) is decided here too. The slop
  * and the velocity window are gesture parameters (the theme's touch slop, internal/velocity), not styles.
  */
+import {DRAG_SNAP_STOP_MS} from '../../platform/gestures/dragSnap';
 import type {GestureDirection} from '../../platform/gestureOwner';
 import {
   NO_OWNS,
@@ -23,11 +24,10 @@ export const SWITCH_DRAG = {
    */
   flickVelocity: 0.125,
   /**
-   * A release this long (ms) after the finger's last move carries no flick, whatever the last moves' speed: the finger
-   * stopped before lifting, so the midpoint decides. Android's VelocityTracker assumes a pointer stopped after 40 ms
-   * without movement; UIKit's recognisers read a paused finger as still too.
+   * A release longer than this (ms) after the finger's last move carries no flick, whatever the last moves' speed: the
+   * finger stopped before lifting, so the midpoint decides. The native drag view's rule (dragSnapReleaseVelocity).
    */
-  stoppedMs: 40,
+  stoppedMs: DRAG_SNAP_STOP_MS,
 } as const;
 
 export type SwitchDragAxis = 'pending' | 'horizontal' | 'vertical';

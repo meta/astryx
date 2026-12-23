@@ -121,7 +121,7 @@ Normalization follows one precedence order:
 1. the resolved base theme;
 2. values generated from color, typography, radius, and motion configuration;
 3. the palette's color tokens;
-4. explicit token overrides;
+4. explicit token overrides; an explicit `--color-border` also replaces the control edge step 2 generated when the theme sets no `--color-border-control`, unless that border refers to `--color-border-control` (`architecture:theme-compilation` INV22);
 5. generated component typography, then the palette's part styles, then
    explicit component overrides;
 6. inherited and explicit media-surface overrides;
@@ -179,7 +179,7 @@ __componentIcons as public" (`cixzhang`, 2026-11-11).
 - **INV4 — Invalid bases fail loudly.** An undefined, namespace, or plain object
   passed to `extends` cannot produce a plausible partial theme.
 - **INV5 — Explicit tokens override generated scales.** Generated values provide
-  coherent defaults; an explicit semantic token wins token by token.
+  coherent defaults; an explicit semantic token wins token by token. One explicit token also replaces a generated token it does not name: an explicit `--color-border` replaces a generated `--color-border-control` when the theme sets no `--color-border-control`, unless that border refers to `--color-border-control` (`architecture:theme-compilation` INV22).
 - **INV6 — Component overrides merge deeply.** Restating one CSS property keeps
   inherited properties on the same component/style key. A color-mode block
   merges the same way: restating one property in a style key's `@light` or

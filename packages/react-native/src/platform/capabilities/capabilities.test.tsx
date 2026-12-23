@@ -715,8 +715,6 @@ describe('useFilePicker over AstryxFilePicker', () => {
     isMultiple: false,
     limit: 1,
     media: 'all',
-    mimeTypes: [],
-    extensions: [],
   } as const;
   function FilePickerProbe({onValue}: {onValue: (picker: FilePicker) => void}) {
     onValue(useFilePicker());

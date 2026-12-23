@@ -146,17 +146,135 @@ function resizeElement(element: Element, width: number) {
   });
 }
 
-/** Reports a width to the element the newest live observer watched last. */
+/** Reports a width to the most recently observed chart root or chart area. */
 function reportWidth(width: number) {
   const root = observers
-    .filter(o => !o.disconnected && o.elements.length > 0)
+    .filter(
+      observer =>
+        !observer.disconnected &&
+        observer.elements.some(element => element.localName === 'div'),
+    )
     .at(-1)
-    ?.elements.at(-1);
+    ?.elements.filter(element => element.localName === 'div')
+    .at(-1);
   if (!root) {
     throw new Error('Chart did not subscribe to ResizeObserver');
   }
   reportElementWidth(root, width);
 }
+
+describe('Chart heading and numeric Y labels', () => {
+  const LEFT = 40;
+  const WIDTH = 600;
+  const LABEL_GAP = 8;
+  const LABEL_WIDTH = 80;
+
+  beforeEach(() => {
+    const readStyle = window.getComputedStyle.bind(window);
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((node, pseudo) => {
+      if (node.localName === 'div' && node.textContent === 'Revenue') {
+        return {
+          direction: node.closest('[dir]')?.getAttribute('dir') ?? 'ltr',
+        } as CSSStyleDeclaration;
+      }
+      return readStyle(node, pseudo);
+    });
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
+      function (this: Element) {
+        if (this.localName === 'text') {
+          const axis = this.closest('[data-astryx-chart-axis-edge]');
+          const svg = this.closest('svg');
+          const plot = svg?.querySelector('g[transform]');
+          const plotLeft = Number(
+            plot?.getAttribute('transform')?.match(/translate\(([\d.]+)/)?.[1],
+          );
+          const width =
+            this.textContent === 'Wide tick label' ? LABEL_WIDTH : 12;
+          if (axis?.getAttribute('data-astryx-chart-axis-edge') === 'right') {
+            const plotWidth = Number(
+              axis.getAttribute('transform')?.match(/translate\(([\d.]+)/)?.[1],
+            );
+            return DOMRect.fromRect({
+              x: LEFT + plotLeft + plotWidth + LABEL_GAP,
+              width,
+            });
+          }
+          return DOMRect.fromRect({
+            x: LEFT + plotLeft - LABEL_GAP - width,
+            width,
+          });
+        }
+        return DOMRect.fromRect({x: LEFT, width: WIDTH});
+      },
+    );
+  });
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it.each(['ltr', 'rtl'] as const)(
+    'aligns the widest label with the heading without moving the heading in %s',
+    dir => {
+      const right = dir === 'rtl';
+      const {container} = render(
+        <Chart
+          dir={dir}
+          title="Revenue"
+          data={data}
+          xKey="month"
+          series={[bar('revenue')]}
+          axes={
+            <ChartAxis
+              position={right ? 'right' : 'left'}
+              formatTick={value => (value === 100 ? 'Wide tick label' : 'x')}
+            />
+          }
+        />,
+      );
+      reportElementWidth(container.firstElementChild!, WIDTH);
+      const heading = screen
+        .getByText('Revenue', {selector: 'span'})
+        .getBoundingClientRect();
+      const label = screen.getByText('Wide tick label').getBoundingClientRect();
+      const shortLabel = screen.getAllByText('x')[0].getBoundingClientRect();
+      const edge = right ? 'right' : 'left';
+      expect(label[edge]).toBe(heading[edge]);
+      expect(label[right ? 'left' : 'right']).toBe(
+        shortLabel[right ? 'left' : 'right'],
+      );
+      expect(container.querySelector('svg > g')).toHaveAttribute(
+        'transform',
+        `translate(${right ? 48 : LABEL_WIDTH + LABEL_GAP},24)`,
+      );
+    },
+  );
+
+  it.each([
+    [{margin: {left: 72}}, 72],
+    [{leftAxisTitle: 'US dollars'}, 48 + 24],
+    [{height: 80}, 48],
+  ] as const)(
+    'preserves reserved insets and avoids reflow when Y labels may thin',
+    (props, left) => {
+      const {container} = render(
+        <Chart
+          title="Revenue"
+          data={data}
+          xKey="month"
+          series={[bar('revenue')]}
+          axes={
+            <ChartAxis position="left" formatTick={() => 'Wide tick label'} />
+          }
+          {...props}
+        />,
+      );
+      reportElementWidth(container.firstElementChild!, WIDTH);
+      expect(container.querySelector('svg > g')).toHaveAttribute(
+        'transform',
+        `translate(${left},24)`,
+      );
+    },
+  );
+});
 
 describe('Chart accessible name', () => {
   it('exposes the svg as a named image with a default label', () => {

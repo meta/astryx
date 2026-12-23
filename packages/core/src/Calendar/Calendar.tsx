@@ -1144,7 +1144,7 @@ export function MonthGrid({
                 // Whether the previous/next day in this week row continues the
                 // highlighted run (range and preview). A disabled or
                 // adjacent-month neighbour breaks continuity, so this day gets
-                // an end cap on that side (#2715).
+                // an end cap on that side.
                 const neighbors = computeDayNeighborContinuity({
                   week,
                   dayIndex,
@@ -1205,7 +1205,7 @@ interface DayCellProps {
   /**
    * Whether the previous/next day in the same week continues the highlighted
    * run (range and preview). When a neighbour is disabled or outside the month
-   * it breaks the run, so this day gets an end cap on that side (#2715).
+   * it breaks the run, so this day gets an end cap on that side.
    */
   neighbors: DayNeighborContinuity;
   /**
@@ -1378,8 +1378,8 @@ function DayCell({
         // Mark today's cell programmatically (APG date-picker pattern), not just
         // visually, so screen-reader users can identify the current date.
         aria-current={state.isToday ? 'date' : undefined}
-        // A disabled day stays focusable through aria-disabled (spec:AST-085
-        // FR1); arrows still skip it and its click and hover are guarded.
+        // A disabled day stays focusable through aria-disabled; arrows still
+        // skip it and its click and hover are guarded.
         // Initial roving tab-stop seed; useGridFocus owns it after mount.
         tabIndex={isTabbableDay ? 0 : -1}
         onClick={() => !state.effectivelyDisabled && onDayClick(date)}

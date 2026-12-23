@@ -37,7 +37,7 @@ export const examples = defineExamples<DateTimeInputProps>({
   gaps: [
     {
       kind: 'missing',
-      text: 'The default draws the Astryx segments (library default `adaptive-bottom-sheet`; core’s is `adaptive-native`); the OS picker shows only where a theme (`native.presentation`, iOS Default) or the provider’s `nativePresentation` opts in, or `presentation` asks. It comes from the platform package: on iOS one UIDatePicker in date-and-time mode (the system draws its two pills), on Android Material’s date then time dialogs from the field. Without it, with hasSeconds, or a timeIncrement the picker cannot step by (Android: anything but 1), the typed segments draw: the date opens the Astryx bottom-sheet calendar (a popover on a fine pointer) and the time is typed (core’s touch sheet has time wheels).',
+      text: 'The default draws the Astryx segments (library default `adaptive-bottom-sheet`; core’s is `adaptive-native`); the OS picker shows only where a theme (`native.presentation`, iOS Default) or the provider’s `nativePresentation` opts in, or `presentation` asks. It comes from the platform package: on iOS one UIDatePicker in date-and-time mode in a native sheet, opened from the Astryx field (the inline calendar with its time row), on Android Material’s date then time dialogs from the field. Without it, with hasSeconds, or a timeIncrement the picker cannot step by (Android: anything but 1), the Astryx segments draw: on touch the date is one press target that opens the Astryx bottom-sheet calendar from a tap anywhere on it, with no virtual keyboard (with a mouse or trackpad the date is typed and its calendar is a popover), and the time is typed (core’s touch sheet has time wheels).',
     },
     {
       kind: 'missing',
@@ -61,7 +61,7 @@ export const examples = defineExamples<DateTimeInputProps>({
     },
     {
       kind: 'missing',
-      text: 'The time segment’s default name is the field’s label followed by “time”, and the calendar button’s is “Choose date,” followed by the label, in English until the strings catalog has the words.',
+      text: 'The time segment’s default name is the field’s label followed by “time”, and the typed date’s calendar button’s is “Choose date,” followed by the label, in English until the strings catalog has the words.',
     },
   ],
   nativeAdditions: ['native OS picker'],

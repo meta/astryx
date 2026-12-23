@@ -60,7 +60,10 @@ export interface ToastOptions {
    * @default 'overwrite'
    */
   collisionBehavior?: ToastCollisionBehavior;
-  /** Callback fired when the toast is removed. */
+  /**
+   * Called once when the toast is dismissed, with the reason. A toast that a
+   * `uniqueID` overwrite replaces is not dismissed and reports nothing.
+   */
   onHide?: (reason: ToastDismissReason) => void;
 }
 

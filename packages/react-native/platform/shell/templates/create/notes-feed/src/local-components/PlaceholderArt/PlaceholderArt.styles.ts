@@ -95,7 +95,11 @@ export function gradientFill(
   return linearGradientFill([from, to], angle);
 }
 
-/** One seeded shape: absolute, placed in percentages of the frame; a circle is round at any frame size. */
+/**
+ * One seeded shape: absolute, placed in percentages of the frame; a circle is round at any frame size. Every shape names
+ * its corner radius, a rectangle's `radius.none` included: a recycled list cell can redraw a circle as a rectangle in the
+ * same view, and a radius that is only left out reaches Android as a null radius, which it logs on every such redraw.
+ */
 export function shapeStyle(
   shape: ArtShape,
   primary: ArtPalette,
@@ -111,7 +115,7 @@ export function shapeStyle(
     width: `${shape.size}%`,
     ...(shape.kind === 'circle'
       ? {aspectRatio: 1, borderRadius: a.tokens.radius.full}
-      : {height: `${shape.height}%`}),
+      : {height: `${shape.height}%`, borderRadius: a.tokens.radius.none}),
     ...gradientFill(pick(shape.from), pick(shape.to), shape.angle),
   };
 }

@@ -25,6 +25,7 @@ import {useCommandPaletteFooterStyles} from './CommandPaletteFooter.styles';
 import {useHasHardwareKeyboard} from './internal/hardwareKeyboard';
 import {SlotContent, isRenderable} from './internal/slotContent';
 import {useInspectable} from '../platform/inspect/InspectProvider';
+import {screenReaderElementProps} from '../internal/screenReaderElement';
 
 export type CommandPaletteFooterProps = CommandPaletteFooterCoreProps &
   RNBaseProps;
@@ -47,7 +48,7 @@ function DefaultHints(): React.JSX.Element {
       {hints.map(hint => (
         <View
           key={hint.keys}
-          accessible
+          {...screenReaderElementProps()}
           accessibilityRole="text"
           accessibilityLabel={composeLabel(strings, [
             ...parseKeys(hint.keys, undefined, strings).map(key => key.spoken),

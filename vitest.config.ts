@@ -58,7 +58,7 @@ export default defineConfig({
               dev: true,
               enableDebugDataProp: false,
               // StyleX's runtime injection, plus each rule its dev runtime drops
-              // under a prelude with more than one condition (StyleX 0.19.0).
+              // under an at-rule it keys by the prelude alone (StyleX 0.19.2).
               runtimeInjection: path.join(
                 rootDir,
                 'internal/test-utils/src/stylexInject.ts',
@@ -126,7 +126,7 @@ export default defineConfig({
     // surely a single run keep Vitest's own count. Set here, not in a
     // project: every project uses it. VITEST_MAX_WORKERS still overrides it.
     maxWorkers: testWorkers(),
-    // A `--shard` leg of the `node` project runs files chosen by their
+    // A `--shard` leg of the `node` or `ui` project runs files chosen by their
     // recorded time, not by count, so the slowest files never share a leg
     // (scripts/vitest-shard-sequencer.mjs, spec:AST-030 FR22).
     sequence: {sequencer: DurationShardSequencer},

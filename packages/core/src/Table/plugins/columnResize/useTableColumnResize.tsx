@@ -858,8 +858,8 @@ function ResizeHandle({
     ],
   );
 
-  // Named by the column's visible text, also when its header is a node; the
-  // key is the fallback only for a header with no reachable text (AR1).
+  // Named by the column's visible text, also when its header is a node; the key
+  // is the fallback only for a header with no reachable text.
   const ariaLabel = t('@astryx.table.columnResize.resizeColumn', {
     label: getNodeText(columnHeader) || columnKey,
   });

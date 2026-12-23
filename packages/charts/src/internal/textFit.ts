@@ -18,6 +18,11 @@
  * late font load or browser zoom can draw wider.
  */
 
+import {
+  hasGraphemeSegmenter,
+  splitCharacters,
+} from '@astryxdesign/core/internal/characters';
+
 const SPACE_EM = 0.25;
 const NARROW_EM = 0.4;
 const LOWER_EM = 0.62;
@@ -84,28 +89,13 @@ function characterEm(character: string): number {
   return WIDE_EM;
 }
 
-const characterSegmenter =
-  typeof Intl.Segmenter === 'function'
-    ? new Intl.Segmenter(undefined, {granularity: 'grapheme'})
-    : null;
-
-/**
- * The text's user-perceived characters. Every browser that Astryx supports
- * has `Intl.Segmenter`. Without it, code points can split a flag, a joined
- * emoji or a combining mark, so the whole text counts as one character: it
- * fits whole, or it draws no glyph.
- */
-function splitCharacters(text: string): string[] {
-  return characterSegmenter
-    ? Array.from(characterSegmenter.segment(text), part => part.segment)
-    : [text];
-}
-
-// Without a segmenter, splitCharacters returns the whole text as one unit.
-// That unit takes the sum of its code points' widths, a combining mark's and
-// a joiner's included.
+// Every browser that Astryx supports has `Intl.Segmenter`. Without it, code
+// points can split a flag, a joined emoji or a combining mark. So the whole
+// text is one unit ('whole'). It fits whole, or it draws no glyph. That unit
+// takes the sum of its code points' widths, a combining mark's and a
+// joiner's included.
 function unitEm(unit: string): number {
-  if (characterSegmenter) {
+  if (hasGraphemeSegmenter) {
     return characterEm(unit);
   }
   let em = 0;
@@ -118,7 +108,7 @@ function unitEm(unit: string): number {
 /** The estimated drawn width of `text` at `fontSize` CSS pixels. */
 export function estimateTextWidth(text: string, fontSize: number): number {
   let em = 0;
-  for (const unit of splitCharacters(text)) {
+  for (const unit of splitCharacters(text, 'whole')) {
     em += unitEm(unit);
   }
   return em * fontSize;
@@ -144,7 +134,7 @@ export function fitText(
   length: number,
   fontSize: number,
 ): FittedText | null {
-  const characters = splitCharacters(text);
+  const characters = splitCharacters(text, 'whole');
   const widths = characters.map(character => unitEm(character) * fontSize);
   const total = widths.reduce((sum, width) => sum + width, 0);
   if (total <= length) {

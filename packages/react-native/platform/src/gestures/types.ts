@@ -52,6 +52,31 @@ export interface DragSnapMetrics {
   /** UIScrollView's rubber band: overshoot moves (1 − 1 / (overshoot · coefficient / dimension + 1)) · dimension. */
   readonly rubberDimension: number;
   readonly rubberCoefficient: number;
+  /**
+   * A release at least this fast (dp/ms) after `stepFlickMinTravel` dp settles on the first detent beyond it in the
+   * fling's direction (the end detent when none lies beyond), wherever the nearest one is: a switch thrown toward on
+   * turns on. Without `stepPerFling` only; omitted or 0: no step flick (the nearest detent, or the projection's).
+   * Contract feature `AstryxDragSnap.step-flick`; an older binary ignores it.
+   */
+  readonly stepFlickVelocity?: number;
+  readonly stepFlickMinTravel?: number;
+  /**
+   * Which detent a release exactly between two settles on (without `stepPerFling`): `'lower'` (omitted) or `'higher'`
+   * index. Contract feature `AstryxDragSnap.nearest-tie`; an older binary keeps the lower.
+   */
+  readonly nearestTie?: 'lower' | 'higher';
+  /**
+   * How the view moves on its own (a `snapTo`, or `index` changing while idle): `durationMs` on a cubic bezier
+   * (`easing`, CSS's four numbers) instead of the settle spring, which still settles a release. Omitted: the spring for
+   * `snapTo`, and an idle `index` change anchors without motion. With `isSettle` a release settles on the curve too
+   * (from where it was let go; its velocity is not carried). Reduce Motion lands at once. Contract feature
+   * `AstryxDragSnap.timed-move`; an older binary ignores it.
+   */
+  readonly move?: {
+    readonly durationMs: number;
+    readonly easing: readonly [number, number, number, number];
+    readonly isSettle?: boolean;
+  };
   /** The settle spring (from the release velocity). */
   readonly spring: {
     readonly stiffness: number;
@@ -76,10 +101,20 @@ export interface DragSnapSnapEvent {
   readonly isChosen: boolean;
 }
 
-/** `onDismiss`: a release crossed a dismiss line on `axis`, toward the after end (1) or the before end (-1). */
+/**
+ * `onDismiss`: a release crossed a dismiss line on `axis`, toward the after end (1) or the before end (-1), at
+ * `velocity` (dp/ms along the axis, + down / + right): the component's exit continues at the finger's speed. 0 from a
+ * binary without the `dismiss-velocity` contract feature.
+ *
+ * After a dismissal the view holds where it was let go: a prop change does not move it back to its rest index (nor send
+ * that frame) until the next drag or a `snapTo` / `placeAt` command, so the component's exit on the values the view
+ * drives runs to its end. Contract feature `AstryxDragSnap.dismiss-hold`; a binary without it puts the view back on its
+ * rest index at the next prop change.
+ */
 export interface DragSnapDismissEvent {
   readonly axis: DragSnapLockedAxis;
   readonly direction: 1 | -1;
+  readonly velocity: number;
 }
 
 /**
@@ -120,7 +155,10 @@ export interface NativeDragSnapProps extends AccessibilityProps {
   readonly axis: DragSnapAxis;
   /** Rest positions along the axis, ascending (a sheet's offsets below fully open; a Toast's [0]). */
   readonly detents: readonly number[];
-  /** The detent the view rests on (anchored without motion when it changes while idle). */
+  /**
+   * The detent the view rests on: anchored without motion when it changes while idle (on `metrics.move`'s curve with
+   * one). After a dismissal the view holds where it was let go until the next drag or command (`dismiss-hold`).
+   */
   readonly index: number;
   readonly vertical?: DragSnapEdges;
   readonly horizontal?: DragSnapEdges;

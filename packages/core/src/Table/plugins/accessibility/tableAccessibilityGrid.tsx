@@ -56,10 +56,7 @@ import {
 } from '../../../utils/interactionModality';
 import {isElement} from '../../../utils/nodeType';
 import {registerCountIndependentPlugin} from '../../tableRowContextUsage';
-import {
-  hasUniqueTableKeys,
-  type TableAccessibilityRuntimePlugin,
-} from '../../tableAccessibility';
+import {} from '../../tableAccessibility';
 import {gridRowMarker} from './gridRow.markers.stylex';
 import {useIsomorphicLayoutEffect} from '../../../hooks/useIsomorphicLayoutEffect';
 
@@ -904,62 +901,11 @@ function createGridController() {
     }
   }
 
-  let isMultiselectable = false;
-  let keyCheck: {data: unknown; idKey: unknown; isUnique: boolean} | null =
-    null;
-  let withGrid: {plugins: unknown; result: unknown} | null = null;
-
-  /**
-   * Whether the grid is active on this Table: data mode, a flat row model, no
-   * row windowing, no caller role, and unique keys from an explicit idKey.
-   * When it is active, it returns the plugins with the grid's own plugin
-   * appended, as one array while the plugins stay the same. It also notes
-   * whether a plugin's rows allow multiple selection.
-   */
-  function admit<P extends Pick<TablePlugin, 'accessibility'>>(
-    mode: 'data' | 'children',
-    rowModel: string,
-    isRowWindowed: boolean,
-    role: unknown,
-    data: ReadonlyArray<Record<string, unknown>> | undefined,
-    idKey: unknown,
-    plugins: P[],
-    grid: P,
-  ): P[] | undefined {
-    if (
-      mode !== 'data' ||
-      rowModel !== 'flat' ||
-      isRowWindowed ||
-      role != null
-    ) {
-      return undefined;
-    }
-    if (
-      keyCheck == null ||
-      keyCheck.data !== data ||
-      keyCheck.idKey !== idKey
-    ) {
-      keyCheck = {data, idKey, isUnique: hasUniqueTableKeys(data ?? [], idKey)};
-    }
-    if (!keyCheck.isUnique) {
-      return undefined;
-    }
-    isMultiselectable = plugins.some(
-      plugin => plugin.accessibility?.multiselectable === true,
-    );
-    if (withGrid?.plugins !== plugins) {
-      withGrid = {plugins, result: [...plugins, grid]};
-    }
-    return withGrid.result as P[];
-  }
-
   function tableProps(): React.TableHTMLAttributes<HTMLTableElement> {
-    return isMultiselectable
-      ? {role: 'grid', 'aria-multiselectable': true}
-      : {role: 'grid'};
+    return {role: 'grid'};
   }
 
-  return {rowRef, handleKeyDown, handleFocus, flush, admit, tableProps};
+  return {rowRef, handleKeyDown, handleFocus, flush, tableProps};
 }
 
 type GridController = ReturnType<typeof createGridController>;
@@ -982,10 +928,9 @@ function useTableAccessibilityGrid<
     controller.flush();
   });
 
-  const plugin = useMemo((): TableAccessibilityRuntimePlugin<T> => {
-    const grid: TableAccessibilityRuntimePlugin<T> = {
+  const plugin = useMemo((): TablePlugin<T> => {
+    const grid: TablePlugin<T> = {
       rowModel: 'flat',
-      admit: (...facts) => controller.admit(...facts, grid),
       transformTable(props: TableRenderProps): TableRenderProps {
         return {
           ...props,

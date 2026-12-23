@@ -25,9 +25,10 @@ class BackSourceRuleTest {
   /**
    * AstryxDialogBack.kt replaces a React Native Modal's back-key listener, which still receives the key on API 33+ after
    * the dispatcher took the press: it consumes that duplicate and sends a key the dispatcher never saw TO the dispatcher.
-   * It takes no back itself (AstryxDialogBackTest pins its outcomes).
+   * It takes no back itself (AstryxDialogBackTest pins its outcomes). DialogEscapeKeyTest.kt (instrumented) builds a
+   * dialog as React Native's Modal does, with its back-key listener, and presses the back key through the window.
    */
-  private val EXEMPT = setOf("AstryxDialogBack.kt")
+  private val EXEMPT = setOf("AstryxDialogBack.kt", "DialogEscapeKeyTest.kt")
 
   @Test
   fun noSourceTakesBackOutsideTheDispatcher() {
