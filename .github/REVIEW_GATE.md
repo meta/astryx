@@ -7,14 +7,19 @@ neutral yellow "waiting" signal, not a red failure).
 
 ## TL;DR
 
-| Author                            | High-risk code                                  | Design-affecting change                    | Everything else   |
-| --------------------------------- | ----------------------------------------------- | ------------------------------------------ | ----------------- |
-| **Eng owner** (`ENGOWNERS`)       | self-serve                                      | advisory label only                        | self-serve        |
-| **Design owner** (`DESIGNOWNERS`) | needs code review                               | self-serve                                 | self-serve        |
-| **Contributor** (anyone else)     | needs code review                               | needs code review + design label           | needs code review |
-| **Bot** (Dependabot, etc.)        | exempt (in React Native lab: needs code review) | exempt (in React Native lab: design label) | exempt            |
-| **The review app** (`REVIEW_APP`) | trainer pass                                    | trainer pass                               | trainer pass      |
+| Author                            | High-risk code                                  | Design-affecting change                    | Everything else           |
+| --------------------------------- | ----------------------------------------------- | ------------------------------------------ | ------------------------- |
+| **Eng owner** (`ENGOWNERS`)       | self-serve                                      | advisory label only                        | self-serve                |
+| **Design owner** (`DESIGNOWNERS`) | needs code review                               | the review app's approval                  | the review app's approval |
+| **Contributor** (anyone else)     | needs code review                               | needs code review + design label           | needs code review         |
+| **Bot** (Dependabot, etc.)        | exempt (in React Native lab: needs code review) | exempt (in React Native lab: design label) | exempt                    |
+| **The review app** (`REVIEW_APP`) | trainer pass                                    | trainer pass                               | trainer pass              |
 
+- **A design owner's pull request** clears with the review app's approval of
+  its exact head, or with no review when every changed path is in a safe space
+  (`packages/lab/`, `apps/sandbox/`, `apps/storybook/`). Their code in a package
+  other than Core, Lab and the themes (templates excepted), and Core's token
+  definitions, need an engineering owner (`spec:AST-030` DEC-36).
 - **The review app's own pull requests** need a trainer pass: an engineering
   owner's approval of the exact head. The app cannot approve its own work.
 - **Code review is the only hard gate.** It shows up as the `review-required`
