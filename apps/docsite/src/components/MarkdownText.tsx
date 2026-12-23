@@ -8,7 +8,8 @@
  *   dos and don'ts, theming notes).
  * @output Text-wrapped paragraphs whose code spans run the site's linkifiers
  *   and whose links carry the shared prose-link treatment from proseLink.ts.
- *   A code span in a link label stays a plain chip.
+ *   A code span in a link label stays a plain chip. In a doc table cell
+ *   (TABLE_CELL_MARKDOWN_COMPONENTS), code breaks only between words.
  * @position Prose renderer over core Markdown for component detail pages,
  *   docs-page guidance rows, and blog post summaries.
  */
@@ -30,6 +31,7 @@ import {VStack} from '@astryxdesign/core/Layout';
 import {Link} from '@astryxdesign/core/Link';
 import {Text} from '@astryxdesign/core/Text';
 import {InlineCode} from './InlineCode';
+import {CodePieces} from './docs/codePieces';
 import {proseLinkStyles} from './proseLink';
 
 type TextProps = ComponentProps<typeof Text>;
@@ -74,12 +76,31 @@ function MarkdownInlineCode({children}: {children: string}) {
   );
 }
 
+// In a doc table cell, code breaks only between words (codeBreaks.ts), in a
+// link label too.
+function MarkdownTableCellInlineCode({children}: {children: string}) {
+  const isInLinkLabel = useContext(LinkLabelContext);
+  return isInLinkLabel ? (
+    <Code>
+      <CodePieces text={children} />
+    </Code>
+  ) : (
+    <InlineCode breaksBetweenPieces>{children}</InlineCode>
+  );
+}
+
 // Component-page prose (prop descriptions, dos and don'ts, theming notes)
 // cites doc topics the same way /docs prose does, e.g. "Icon name — see
 // `astryx docs icons`". Route those spans through the same linkifiers, and
 // links through the same treatment.
-const MARKDOWN_COMPONENTS: MarkdownComponents = {
+export const MARKDOWN_COMPONENTS: MarkdownComponents = {
   inlineCode: MarkdownInlineCode,
+  link: MarkdownLink,
+};
+
+/** MARKDOWN_COMPONENTS for a doc table cell. */
+export const TABLE_CELL_MARKDOWN_COMPONENTS: MarkdownComponents = {
+  inlineCode: MarkdownTableCellInlineCode,
   link: MarkdownLink,
 };
 

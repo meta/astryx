@@ -36,6 +36,8 @@ function flattenNavEntries(items: DocsNavItem[]) {
 describe('docs nav model', () => {
   const nav = getDocsNav();
 
+  // A topic's place in the sidebar is its authored `sidebarOrder`, which the
+  // sidebar sorts by; the model keeps registry order and carries that field.
   it('keeps every package and doc topic, in registry order', () => {
     expect(nav.packages).toEqual(
       packages.map(({name, displayName, canaryOnly}) => ({
@@ -45,11 +47,12 @@ describe('docs nav model', () => {
       })),
     );
     expect(nav.docTopics).toEqual(
-      docTopics.map(({topic, title, category, parent}) => ({
+      docTopics.map(({topic, title, category, parent, sidebarOrder}) => ({
         topic,
         title,
         category,
         parent,
+        sidebarOrder,
       })),
     );
   });

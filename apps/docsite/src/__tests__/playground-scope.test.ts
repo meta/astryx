@@ -195,6 +195,15 @@ describe('playground-scope', () => {
     expect(scopeContent).toContain('useRef');
   });
 
+  it('serves the data colors used by chart examples', () => {
+    expect(scopeContent).toContain(
+      "import {dataVars} from '@astryxdesign/core/theme/dataTokens.stylex';",
+    );
+    expect(scopeContent).toContain(
+      "'@astryxdesign/core/theme/dataTokens.stylex': {dataVars},",
+    );
+  });
+
   it('includes stylex mock under both specifiers', () => {
     expect(scopeContent).toContain("'@stylexjs/stylex':");
     expect(scopeContent).toContain('stylex:');
