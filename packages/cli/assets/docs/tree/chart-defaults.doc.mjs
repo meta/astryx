@@ -282,7 +282,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: "Legend highlight: when a legend item is hovered or has keyboard focus, its series stays at full strength and the other series dim. Dim the other series' marks to 20% opacity. Leave every legend item as it is, key and label, so its text keeps its contrast. Press an item, by click, tap, Enter, or Space, to keep its highlight after hover and focus leave; the item reports that it is pressed. Press it again to clear it, or press another item to move the highlight. Hover wins over focus, and focus over a pressed item, so when one input leaves, the next one still shows; with none, every series returns to full strength. Make each legend item focusable, with the visible focus ring. Change opacity only, so nothing moves. Change instantly, or with a transition of 150 ms or less that reduced motion turns off.",
+          text: "Legend highlight: when a legend item is hovered or has keyboard focus, its series stays at full strength and the other series dim. Dim the other series' marks to 20% opacity. Leave every legend item as it is, key and label, so its text keeps its contrast. The highlight lasts only while hover or focus does. Hover wins over focus, so when one input leaves, the other still shows; with neither, every series returns to full strength. Make each legend item focusable, with the visible focus ring. Change opacity only, so nothing moves. Change instantly, or with a transition of 150 ms or less that reduced motion turns off.",
         },
         {
           type: 'prose',
