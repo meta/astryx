@@ -5,7 +5,8 @@
  * @input vitest (jsdom), Testing Library, DropdownMenu, module mocks that
  *   count each request for the lazily loaded sheet modules
  * @output Checks that a bottom-sheet DropdownMenu requests its sheet and rows
- *   at the trigger's first intent or after idle on a compact touch screen.
+ *   at the trigger's first intent or after idle on a compact touch screen,
+ *   and never at rest or after idle on a desktop.
  *   After intent, the first open renders the actions in the same commit.
  *   Each case loads a new copy of DropdownMenu and lets its requests finish
  *   before the next case resets the mocks.
@@ -21,7 +22,10 @@ const pendingLoads: Promise<unknown>[] = [];
 
 let DropdownMenu: typeof DropdownMenuModule.DropdownMenu;
 
-function recordRequest<T>(part: keyof typeof requests, load: () => Promise<T>) {
+async function recordRequest<T>(
+  part: keyof typeof requests,
+  load: () => Promise<T>,
+): Promise<T> {
   requests[part] += 1;
   const pending = load();
   pendingLoads.push(pending);
@@ -33,10 +37,10 @@ beforeEach(async () => {
   requests.rows = 0;
   pendingLoads.length = 0;
   vi.resetModules();
-  vi.doMock('./MenuBottomSheet', importOriginal =>
+  vi.doMock('./MenuBottomSheet', async importOriginal =>
     recordRequest('sheet', importOriginal),
   );
-  vi.doMock('./MenuBottomSheetActionList', importOriginal =>
+  vi.doMock('./MenuBottomSheetActionList', async importOriginal =>
     recordRequest('rows', importOriginal),
   );
   ({DropdownMenu} = await import('./DropdownMenu'));
