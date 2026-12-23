@@ -20,6 +20,7 @@ modules:
   [
     module:Chart/axisTitle,
     module:Chart/dataTable,
+    module:Chart/barShape,
     module:Chart/heatmapCells,
     module:Chart/referenceLine,
     module:Chart/timeScale,
