@@ -189,8 +189,8 @@ browsers receive a usable reduced fallback, not equivalent behavior.
 
 Current `main` does not satisfy this spec completely:
 
-- the stack has `close` and `block` but no passive role; Tooltip currently
-  consumes Escape ahead of associated owners;
+- FR4 gap: an unpinned Tooltip held open by `isOpen` can still take Escape
+  ahead of another owner;
 - no shared owner/branch association graph or outside-branch resolver exists;
 - DropdownMenuSubMenu has a local parent-close chain, but outside channels do not
   consume shared branch identity;

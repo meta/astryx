@@ -1227,10 +1227,9 @@ function useTooltip(
         latestRef.current.isOpen !== true && !isHeldRef.current,
       // Registered for the hook's lifetime rather than gated on `isLayerOpen`:
       // that state can lag a frame behind the DOM, so a press arriving right after
-      // the layer appears would find nothing registered. Because this layer
-      // CONSUMES the press, a stale registration would be worse than a missed one
-      // — it would silently eat Escapes meant for the dialog underneath — so
-      // presence is answered from the DOM at press time instead of from state.
+      // the layer appears would find nothing registered. A pinned or controlled
+      // tooltip can take the press. A stale registration would then take Escapes
+      // meant for the layer beneath, so presence is read from the DOM at press time.
       isActive: true,
       isPresent: () => {
         const el =
