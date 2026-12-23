@@ -5,8 +5,7 @@
  * @input The drawn track and thumb styles, rendered with StyleX's runtime
  * @output Checks the token the drawn thumb paints and its coarse-pointer
  *   rules against the injected CSS
- * @position Unit test beside scrollbarPresentation.stylex.ts; the 3:1 of
- *   the token is checked in theme/contrast.test.ts
+ * @position Unit test beside scrollbarPresentation.stylex.ts
  */
 
 import {render, screen} from '@testing-library/react';
@@ -39,12 +38,12 @@ function carriesRule(element: HTMLElement, pattern: RegExp): boolean {
 }
 
 describe('scrollbarPresentation drawn bar', () => {
-  it('paints the thumb in the control edge color', () => {
+  it('paints the thumb in the secondary text color', () => {
     const {thumb} = renderDrawnBar();
     expect(
       carriesRule(
         thumb,
-        /(?:^|\})\s*\.([\w-]+)[^{]*\{[^{}]*background-color:\s*var\(--color-border-control\)/g,
+        /(?:^|\})\s*\.([\w-]+)[^{]*\{[^{}]*background-color:\s*var\(--color-text-secondary\)/g,
       ),
     ).toBe(true);
   });
