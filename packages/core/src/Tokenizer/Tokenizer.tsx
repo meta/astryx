@@ -1106,6 +1106,7 @@ export function Tokenizer<T extends SearchableItem>({
       ? joinAriaIDs(fieldLabelId, ariaLabelledByProp)
       : undefined;
   const inputRef = useRef<HTMLInputElement>(null);
+  const isWritingBackRef = useRef(false);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
 
@@ -1791,6 +1792,9 @@ export function Tokenizer<T extends SearchableItem>({
   // delimiter stays in the input. A single-line input turns a line break into
   // a space, so values do too. Returns false when `text` has no delimiter.
   const splitIntoTokens = (input: HTMLInputElement, text: string) => {
+    if (isWritingBackRef.current) {
+      return false;
+    }
     const segments =
       hasCreate && delimiters != null && !isDisabled
         ? splitOnDelimiters(text, delimiters)
@@ -1799,7 +1803,11 @@ export function Tokenizer<T extends SearchableItem>({
       return false;
     }
     const values = segments.map(segment => segment.replace(/\r\n?|\n/g, ' '));
+    // The write-back fires an input event, which must not split the
+    // remainder again: a pasted line break that became a space would.
+    isWritingBackRef.current = true;
     setInputValue(input, values.pop() ?? '');
+    isWritingBackRef.current = false;
     const seen = new Set(selectedLabels);
     const created: T[] = [];
     for (const segment of values) {

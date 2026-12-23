@@ -130,6 +130,15 @@ describe('Tokenizer delimiters', () => {
     expect(input().value).toBe(' blue yellow');
   });
 
+  it('splits a paste once, so a line break that becomes a space is not split again', () => {
+    const onChange = vi.fn();
+    render(<Field delimiters={[' ']} onChange={onChange} />);
+    act(() => paste('a b\nc'));
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(labels(onChange.mock.calls[0][0])).toEqual(['a']);
+    expect(input().value).toBe('b c');
+  });
+
   it('makes one token per line of a pasted spreadsheet column', () => {
     const onChange = vi.fn();
     render(<Field delimiters={[',', '\n']} onChange={onChange} />);
