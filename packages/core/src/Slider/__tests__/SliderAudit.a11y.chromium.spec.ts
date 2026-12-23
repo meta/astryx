@@ -480,6 +480,8 @@ add('vertical', async (page, check, frame) => {
   await page.keyboard.press('ArrowRight');
   const right = (await readThumb(thumb)).valueNow;
   check(up === '51' && right === '52', `ArrowUp ${up}, ArrowRight ${right}`);
+  // Axe measures the tooltip's blended colors during its entrance fade.
+  await expect(page.getByRole('tooltip')).toHaveCSS('opacity', '1');
   const axe = await checkAxe(page, check);
   await frame('focus', {thumb: rest, up, right, axe});
 });
