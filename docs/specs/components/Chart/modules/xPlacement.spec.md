@@ -62,7 +62,9 @@ gives every built-in point mark one rule for an x that has no position, so the
 marks agree with each other and with the point pick.
 
 This record contracts x placement on a continuous x scale only. Placement on a
-band scale, the x domain, a date scale and reference lines are outside it.
+band scale, the x domain and reference lines are outside it;
+`module:Chart/timeScale` owns the time axis, and FR1 states which rows it
+leaves unplaced there.
 `component:Chart` is the aggregate owner of the chart and its marks; this
 record contracts the x-placement slice on its own, apart from the rest of that
 record.
