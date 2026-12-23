@@ -179,9 +179,8 @@ failure.
 **Reference:** `module:LayerProvider/moduleLoader/DEC-1`
 **Decider:** `cixzhang`, `2026-12-09`
 
-> "Lets avoid adding new vocabulary" — Owner decision, 2026-12-09 18:52 PT
-> (Cindy), with the option that each component declares its own failure
-> behavior through the shared loader
+Owner decision, 2026-12-09 18:52 PT: no new vocabulary; each component
+states its own failure behavior through the shared loader.
 
 Each component's loader call passes a `fallback`, a React node, as Suspense
 and error boundaries take one; `null` renders nothing (FR3). The loader adds

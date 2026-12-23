@@ -787,18 +787,15 @@ surface.
 **Reference:** `architecture:component-import-boundaries/DEC-8`
 **Decider:** `cixzhang`, `2026-12-09 15:53 PT`; answer `2026-12-09 18:52 PT`
 
-> "so whenever we use a lazy load or deferred load system we need to also
-> catch errors from it and decide what to do if load failes. This probbably
-> needs to be specced behavior that's governed in a shared module of some
-> sort" — Owner direction, 2026-12-09 15:53 PT (Cindy)
+Owner direction, 2026-12-09 15:53 PT: every lazy or deferred load also
+catches its failure and decides what a failed load does, as specified
+behavior governed by a shared module.
 
-> "I'd like to see the impact on callsites, what does it look like for a
-> callsite to need to author the proper deferred load set up vs. having it
-> done within the system" — Owner direction, 2026-12-09 15:54 PT (Cindy)
+Owner direction, 2026-12-09 15:54 PT: weigh the impact on call sites, a call
+site setting up its own deferred load against the system doing it.
 
-> "Lets avoid adding new vocabulary" — Owner decision, 2026-12-09 18:52 PT
-> (Cindy), with the option that each component declares its own failure
-> behavior through the shared loader
+Owner decision, 2026-12-09 18:52 PT: no new vocabulary; each component
+states its own failure behavior through the shared loader.
 
 Every deferred load in Core and Lab goes through the shared module loader,
 and the loader catches its failure, so a failed load never reaches React
