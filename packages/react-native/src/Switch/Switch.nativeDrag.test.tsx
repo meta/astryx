@@ -261,6 +261,19 @@ describe('Switch thumb on the native drag-and-snap view', () => {
     expect(onChange.mock.calls.map(([next]) => next)).toEqual([true]);
   });
 
+  it('a keyboard’s Space or Enter on the focused track toggles once (the press a tap makes)', () => {
+    const {tree, onChange} = mount();
+    expect(track(tree).props.focusable).toBe(true);
+    act(() =>
+      track(tree).props.onClick({
+        nativeEvent: {},
+        stopPropagation: () => undefined,
+      }),
+    );
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenLastCalledWith(true);
+  });
+
   it('a row press during a drag’s landing waits for the drag, as a track tap does', () => {
     const {tree, onChange} = mount();
     act(() =>

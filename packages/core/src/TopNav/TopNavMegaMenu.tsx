@@ -127,9 +127,8 @@ const styles = stylex.create({
     transform: 'rotate(180deg)',
   },
   // Animation styles applied to the layer's popover element. Under
-  // `prefers-reduced-motion: reduce` the panel never rises: on a touch screen
-  // it cross-fades, 200 ms on easeInOut whatever the theme's duration, and with
-  // a mouse it opens and closes at once.
+  // `prefers-reduced-motion: reduce` the panel never rises: on every pointer
+  // it cross-fades, 200 ms on easeInOut whatever the theme's duration.
   panelAnimation: {
     opacity: {
       default: 0,
@@ -147,13 +146,11 @@ const styles = stylex.create({
     },
     transitionDuration: {
       default: durationVars['--duration-medium-min'],
-      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)': '200ms',
-      '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-        '0s',
+      '@media (prefers-reduced-motion: reduce)': '200ms',
     },
     transitionTimingFunction: {
       default: easeVars['--ease-standard'],
-      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
+      '@media (prefers-reduced-motion: reduce)':
         'cubic-bezier(0.42, 0, 0.58, 1)',
     },
     transitionBehavior: 'allow-discrete',

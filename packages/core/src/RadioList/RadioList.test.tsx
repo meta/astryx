@@ -14,7 +14,7 @@
 
 import {useState, type ComponentProps} from 'react';
 import {describe, it, expect, vi, beforeEach} from 'vitest';
-import {render, screen, fireEvent, waitFor} from '@testing-library/react';
+import {act, render, screen, fireEvent, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import * as stylex from '@stylexjs/stylex';
 import {
@@ -1996,5 +1996,48 @@ describe('RadioList types without isClearable', () => {
       onChange: handler,
     };
     expect(inferred.value).toBe('a');
+  });
+});
+
+describe('RadioList clears the browser radio focus memory on leaving (FR4, PR1)', () => {
+  function renameCount(value: string | null) {
+    render(
+      <>
+        <RadioList label="Plan" isClearable value={value} onChange={() => {}}>
+          <RadioListItem label="Basic" value="basic" />
+          <RadioListItem label="Pro" value="pro" />
+        </RadioList>
+        <button type="button">After</button>
+      </>,
+    );
+    const group = screen.getByRole('radiogroup');
+    const records: MutationRecord[] = [];
+    const observer = new MutationObserver(found => records.push(...found));
+    observer.observe(group, {
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['name'],
+    });
+    act(() => screen.getByRole('radio', {name: 'Pro'}).focus());
+    act(() => screen.getByRole('button', {name: 'After'}).focus());
+    records.push(...observer.takeRecords());
+    observer.disconnect();
+    return records.length;
+  }
+
+  it('with an empty value, leaving the group writes the radios name again', () => {
+    expect(renameCount('')).toBe(2);
+  });
+
+  it('with nothing picked in a clearable group, leaving writes the radios name again', () => {
+    expect(renameCount(null)).toBe(2);
+  });
+
+  it('with a picked value, leaving changes nothing', () => {
+    expect(renameCount('pro')).toBe(0);
+  });
+
+  it('with a value no option carries, leaving changes nothing', () => {
+    expect(renameCount('none-of-these')).toBe(0);
   });
 });
