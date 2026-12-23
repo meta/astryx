@@ -1,5 +1,29 @@
 # @astryxdesign/richtext
 
+# 0.7.34
+
+#### New Features
+
+- RichTextEditor and RichTextView: `plugins` also takes an object of named plugins. An entry keyed `history`, `list`, `link`, `markdownShortcuts`, `table` or `tabIndentation` replaces that built-in plugin in RichTextEditor (only a React element is an entry, so an absent, `null`, `false` or other value keeps it, and an empty fragment (`<></>`) entry leaves it out; a `markdownShortcuts` entry also replaces the list-item shortcuts), and a `table` entry replaces the built-in table plugin in RichTextView, so a product can bring Lexical's `HistoryPlugin` with its own settings. The new `RichTextEditorTablePlugin` is the built-in table plugin; pass it with `hasCellMerge` to keep merged cells while keeping RichText's table layout. Other entries render after the built-in plugins, in the object's key order. Plugin JSX still works and now renders after every built-in plugin, including the character counter. When the plugin in the `history` slot changes to another component or key, the toolbar's Undo and Redo turn off until the new history announces steps, which Lexical's `HistoryPlugin` does when it records an edit. `hasMarkdownShortcuts` is deprecated: shortcuts stay on by default, `plugins={{markdownShortcuts: <></>}}` turns them off, and the prop keeps working as released.
+
+#### Fixes
+
+- RichTextEditor and RichTextView render a link whose destination Markdown would not link as plain text however it enters the document: a paste or drop, the Markdown link shortcut, an auto-link match, an editor `defaultValue`, or a view `value`, a caller's own `LinkNode` subclass included. Such an auto-link renders as text: it stays in the document unlinked and without its destination, or becomes plain text when `RichTextEditorAutoLinkPlugin` no longer recognizes it. A typed link like that stays as the typed text, as a Markdown load keeps its source. The editor and the view then show the same links. Applying an address from the toolbar's link form to any unlinked auto-link, one a person unlinked included, now makes it a link to that address; before, the address was saved and the text stayed plain.
+
+#### Other Changes
+
+- The Markdown helpers (`markdownToEditorStateJSON`, `editorStateJSONToMarkdown`) no longer need `@lexical/headless`, and it is no longer a peer dependency, so installing RichText's peers for these helpers no longer brings in `happy-dom`. The helpers return the same output as before, and an app that keeps `@lexical/headless` installed is not affected.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @cixzhang
+- @emilyhorsman
+- @ernestt
+
+---
+
 # 0.7.33
 
 #### Fixes
