@@ -1057,6 +1057,11 @@
       "aliases": []
     },
     {
+      "name": "component-richtext-rich-text-editor-link-popover-plugin",
+      "path": "components/richtext/rich-text-editor-link-popover-plugin",
+      "aliases": []
+    },
+    {
       "name": "component-richtext-rich-text-editor-table-plugin",
       "path": "components/richtext/rich-text-editor-table-plugin",
       "aliases": []
