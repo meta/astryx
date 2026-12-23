@@ -427,18 +427,14 @@ export function TextInput({
   // InputGroup the group's own status carries the text.
   const hasMessagelessError =
     !inputGroup && status?.type === 'error' && !status.message;
-  // Inside a labelField the status is ignored, so the two never meet. The
-  // labelField check runs only in development.
+  // Inside a labelField the status is ignored, so the two never meet.
   useDevWarning(
     'TextInput',
-    hasMessagelessError || process.env.NODE_ENV === 'production'
+    hasMessagelessError
       ? WARN_MESSAGELESS_ERROR
       : `${statusProp != null ? 'status' : 'statusVariant'} is ignored inside a labelField; the choice's group shows a status.`,
-    process.env.NODE_ENV === 'production'
-      ? hasMessagelessError
-      : hasMessagelessError ||
-          (labelFieldHost != null &&
-            (statusProp != null || statusVariant != null)),
+    hasMessagelessError ||
+      (labelFieldHost != null && (statusProp != null || statusVariant != null)),
   );
 
   const {ariaLabelledBy, ariaDescribedBy} = getInputARIA(

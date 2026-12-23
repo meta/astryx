@@ -527,18 +527,14 @@ export function TextArea({
   // An error without a message gets hidden translated text in its place, so
   // assistive technology hears the error (WCAG 2.2 3.3.1).
   const hasMessagelessError = status?.type === 'error' && !status.message;
-  // Inside a labelField the status is ignored, so the two never meet. The
-  // labelField check runs only in development.
+  // Inside a labelField the status is ignored, so the two never meet.
   useDevWarning(
     'TextArea',
-    hasMessagelessError || process.env.NODE_ENV === 'production'
+    hasMessagelessError
       ? WARN_MESSAGELESS_ERROR
       : `${statusProp != null ? 'status' : 'statusVariant'} is ignored inside a labelField; the choice's group shows a status.`,
-    process.env.NODE_ENV === 'production'
-      ? hasMessagelessError
-      : hasMessagelessError ||
-          (labelFieldHost != null &&
-            (statusProp != null || statusVariant != null)),
+    hasMessagelessError ||
+      (labelFieldHost != null && (statusProp != null || statusVariant != null)),
   );
 
   const ariaDescribedBy =
