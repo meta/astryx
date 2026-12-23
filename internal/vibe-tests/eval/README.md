@@ -177,9 +177,10 @@ in `runs/`, and `summary.json`, `report.md` and `report.html`. Set
 
 Each workspace has its own copy of the installed packages, 20,000 files or more.
 The runner removes that copy after the grade, and also when the agent fails or
-you stop the run. The installed arms stay in `bases/`, because `--regrade`
-copies their packages, so delete a run directory that you no longer need. macOS
-empties the system temp folder when it starts: use `--out` to keep a run.
+you stop the run with Ctrl-C or SIGTERM. The installed arms stay in `bases/`,
+because `--regrade` copies their packages, so delete a run directory that you no
+longer need. macOS empties the system temp folder when it starts: use `--out` to
+keep a run.
 
 ## Self-test
 

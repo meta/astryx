@@ -414,6 +414,7 @@ async function evaluate(options) {
       await judge({record, lines: agent.lines, workspace, runRoot, arm, task, browser, model: options.model, sensitiveRoots, agent});
       const entry = path.join(workspace, arm.entry);
       if (fs.existsSync(entry)) fs.copyFileSync(entry, path.join(runRoot, path.basename(arm.entry)));
+      // Not removeTemporary(): a removal that fails here makes the run a harness error.
       fs.rmSync(path.join(workspace, 'node_modules'), {recursive: true, force: true});
       log(`${name}: ${record.passed ? 'pass' : `fail (${record.failure})`} $${record.agent.costUsd?.toFixed(2) ?? '?'} · spent $${budget.spentUsd.toFixed(2)}`);
     } finally {
