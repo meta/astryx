@@ -30,6 +30,8 @@ import {StatusDot} from '../StatusDot/StatusDot';
 import {
   borderVars,
   colorVars,
+  durationVars,
+  easeVars,
   focusVars,
   fontWeightVars,
   shadowVars,
@@ -151,7 +153,18 @@ const styles = stylex.create({
     borderEndStartRadius: '2px',
     backgroundColor: colorVars['--color-background-popover'],
     backgroundImage: 'none',
-    boxShadow: shadowVars['--shadow-med'],
+    // A transparent ring sits where the highlight ring draws, so highlighting
+    // eases only the ring's colour; without it the browser pairs the ring
+    // with the elevation shadow and morphs one into the other.
+    boxShadow: `0 0 0 2px transparent, ${shadowVars['--shadow-med']}`,
+    // The highlight ring and the disabled dimming ease in and out, so a pin
+    // changes state as one surface; reduced motion makes the change instant.
+    transitionProperty: 'box-shadow, opacity',
+    transitionDuration: {
+      default: durationVars['--duration-fast'],
+      '@media (prefers-reduced-motion: reduce)': '0s',
+    },
+    transitionTimingFunction: easeVars['--ease-standard'],
     color: colorVars['--color-text-secondary'],
     cursor: {
       default: 'pointer',
