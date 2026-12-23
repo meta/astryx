@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **On Android, a drawn popover mid-screen takes the room a slid-away tab bar left.** The drawn `TabBar`'s
+  hide-on-scroll (`minimize="onScrollDown"`) slides the bar away while the tab screens' insets keep its room, so the
+  content does not jump; `useTabBarHeight()` kept the bar's height too, and an app that builds its layer chrome from it
+  capped a date popover at the hidden bar's edge (four of a month's five week rows, a scroll indicator at rest). The bar
+  now reports when it is wholly away, the drawn tabs view passes that to its screens, and `useTabBarHeight()` returns 0
+  then (a docked accessory, which stays, still counts); a layer host inside a screen takes that room too, while the
+  screen's insets and inset chrome keep it. A popover already open re-fits when the bar settles. With the bar
+  on screen, a popover that fits neither side opens on the roomier side and scrolls there, as before.
 - **On iOS, a fast drag across the `Switch` thumb toggles it every time.** UIKit can begin a fast pan only after the
   finger has lifted; `DragSnapView` then counted no travel for the drag and the thumb settled back, so about one fast
   drag in seven did not toggle. The view now keeps the touch-down point past the lift, so such a drag lands where it was

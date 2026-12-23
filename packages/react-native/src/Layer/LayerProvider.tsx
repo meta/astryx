@@ -51,6 +51,7 @@ import {
   type BarsRegistry,
   type BarsReport,
 } from '../platform/barsRegistry';
+import {BottomBarAwayContext} from '../platform/internal/bottomBarAway';
 import {useKeyboardFrame} from '../platform/keyboard';
 import type {Rect} from '../Tooltip/internal/place';
 import {TooltipSurface} from '../Tooltip/internal/TooltipSurface';
@@ -118,7 +119,20 @@ export function LayerProvider({
   const outer = useLayerContext();
   const isPresentedLayer = React.useContext(PresentedLayerContext);
   const insets = useInsets();
-  const providedChrome = useChromeInsets();
+  // Inside a screen, a bottom bar that hide-on-scroll has slid away covers nothing: its room stays in the chrome (content
+  // and docked bars do not jump), but layers take it.
+  const screenChrome = useChromeInsets();
+  const barAway = React.useContext(BottomBarAwayContext);
+  const providedChrome = React.useMemo<Insets4>(() => {
+    if (barAway <= 0) {
+      return screenChrome;
+    }
+    const less = {
+      ...screenChrome,
+      bottom: Math.max(0, screenChrome.bottom - barAway),
+    };
+    return isZeroInsets(less) ? ZERO_INSETS : less;
+  }, [screenChrome, barAway]);
   // Bars the focused screens report (platform/barsRegistry; iOS): the navigator's native bars and drawn chrome, which
   // the provider's own InsetsProvider `chrome` cannot see from above the navigator. Reports land in a ref; the provider
   // re-renders for one only while something is presented (the frame is read only by presented layers), so focus and
