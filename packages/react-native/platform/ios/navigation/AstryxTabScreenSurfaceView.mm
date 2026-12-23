@@ -750,10 +750,14 @@ static BOOL AstryxTabSameString(NSString *_Nullable a, NSString *_Nullable b)
     if ([view isKindOfClass:UIScrollView.class] && !CGSizeEqualToSize(((UIScrollView *)view).contentSize, CGSizeZero)) {
       UIScrollView *scrollView = (UIScrollView *)view;
       if (AstryxContentScrollAccepts(where, AstryxBackSwipeIsHorizontalShape(scrollView))) {
+        BOOL changed = _contentScrollView != scrollView;
         _contentScrollView = scrollView;
         _contentFromFallback = where == AstryxContentScrollInScreen && hasNativeID;
         // The tab bar's minimize behaviour (iOS 26) and scroll-edge appearance read the selected tab's content scroll view.
         [_container setContentScrollView:scrollView forEdge:NSDirectionalRectEdgeAll];
+        // A new scroll view (the target moved to another list, or the list re-mounted): the tabs host follows it as
+        // after a settled transition (expansion at the page's top).
+        if (changed && self.stackDidShowHandler) self.stackDidShowHandler();
         return;
       }
     }

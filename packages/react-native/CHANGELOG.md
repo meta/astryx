@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **iOS 26: the tab bar shows again when a screen's scroll target moves to a list at its top.** A screen that hands
+  its chrome scroll source to another list (a feed switch between two lists, or a list that re-mounts) brought its
+  header back, but a minimized tab bar stayed minimized until the next scroll: the tabs host followed the new list only
+  after a push or pop. It now follows the new list at once, and shows the whole bar when that list rests at its top; a
+  scrolled list keeps the bar as it is. Android and iOS below 26 are unchanged. No app change is needed.
 - **A drawn popover shows its whole content wherever the room between the bars holds it.** On iOS and Android, an
   open `Popover` (a date input's calendar included) now re-chooses its side when its content or its room changes: it
   stays where its whole content fits, moves across the trigger when only the other side fits it (a tab bar that slides

@@ -1211,7 +1211,8 @@ static void *AstryxBarEdgeOffsetContext = &AstryxBarEdgeOffsetContext;
       UIScrollView *scrollView = (UIScrollView *)view;
       // A pager is never the content scroll view of the screen-wide search (the gate's shape rule, ≤ 1 pt tolerance).
       if (AstryxContentScrollAccepts(where, AstryxBackSwipeIsHorizontalShape(scrollView))) {
-        if (_contentScrollView != scrollView) {
+        BOOL changed = _contentScrollView != scrollView;
+        if (changed) {
           // A re-registered scroll view (a list re-mount) keeps the screen's decision and touch: first appearance only.
           _largeTitleSettlePending = NO;
           [self dropLargeTitlePanTarget];
@@ -1224,6 +1225,7 @@ static void *AstryxBarEdgeOffsetContext = &AstryxBarEdgeOffsetContext;
         [self unmirrorContentScrollView];
         [_chrome contentScrollViewDidChange:scrollView];
         [self expandLargeTitleFor:scrollView];
+        if (changed) [self.host screenContentScrollViewDidChange:self];
         return;
       }
     }
