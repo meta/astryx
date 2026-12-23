@@ -24,6 +24,7 @@
  * - /packages/core/src/privateAttributes/press.stylex.ts
  * - /packages/core/src/ClickableCard/ClickableCard.tsx
  * - /packages/core/src/SelectableCard/SelectableCard.tsx
+ * - /packages/core/src/Thumbnail/Thumbnail.tsx
  *
  * SYNC: When modified, update:
  * - /packages/core/src/hooks/index.ts (export)

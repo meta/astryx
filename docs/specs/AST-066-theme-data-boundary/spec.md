@@ -298,9 +298,9 @@ contract does not claim token-granular pruning that the compiler does not provid
 
 - **FR16 — A theme sets the page's scheme to the modes it supports.** A theme's `colorModes` decides which modes it supports. A concrete bundle emits, in `@layer reset`, `:root { color-scheme: light dark; }` for a theme that supports both modes and uses `light-dark()`, and `:root[data-astryx-theme="<name>"] { color-scheme: light; }` or `{ color-scheme: dark; }` for a theme that supports one, so a one-mode theme used on part of a page leaves `html` alone. A theme without a one-mode `colorModes` export emits `:root { color-scheme: light dark; }` when its values use `light-dark()`, and no root rule otherwise. At `:root` specificity in the `reset` layer the rule wins over `reset.css` and loses to a scheme the app sets unlayered or in any layer after `reset`. With several themes loaded, the page follows its main theme, the one named on `html`, whatever the load order. Bundles keep the two forced-mode pins, and a `--family` build emits one rule per theme on the same terms.
 
-FR16 cost: a page with no scheme of its own that loads a two-mode theme follows the reader's device, so a host page that draws light around Astryx content turns dark for a dark-mode reader until it sets `html { color-scheme: light }`.
+FR16 cost: a page with no scheme of its own that loads a two-mode theme follows the reader's device, so a host page that draws light around Astryx content turns dark for a dark-mode reader until it sets `:where(html:not([data-theme])) { color-scheme: light; }`, which leaves a mode forced on `<html data-theme>` in charge.
 
-FR16 cost: a host page that sets its scheme only with `<meta name="color-scheme">` follows the theme's root rule instead, so a light-only meta host also needs `html { color-scheme: light }`.
+FR16 cost: a host page that sets its scheme only with `<meta name="color-scheme">` follows the theme's root rule instead, so a light-only meta host also needs `:where(html:not([data-theme])) { color-scheme: light; }`.
 
 FR16 limit: a scheme an app sets in a layer it declares before `reset` loses to the theme's rule, as it already loses to `reset.css`.
 

@@ -1168,7 +1168,6 @@
     "component:Tokenizer",
     "spec quote"
   ],
-  "packages/core/src/Tooltip/useTooltip.tsx": ["FR11", "FR4", "spec:AST-059"],
   "packages/core/src/TopNav/TopNavHeading.tsx": [
     "FR1",
     "FR5",
@@ -2136,12 +2135,6 @@
     "FR1",
     "FR2",
     "spec:AST-085"
-  ],
-  "packages/core/src/utils/hitArea.ts": [
-    "AST-094",
-    "AST-103",
-    "FR5",
-    "spec quote"
   ],
   "packages/core/src/utils/inputPresentation.ts": ["AST-043"],
   "packages/core/src/utils/plainDate.ts": [

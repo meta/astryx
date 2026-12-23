@@ -29,8 +29,8 @@ test.afterAll(async () => {
   await storybook?.close();
 });
 
-// `hasControl`: the trigger has no other test of its press scale with no
-// motion preference. LayerPressTransform covers the Selector triggers.
+// `hasControl`: the trigger has no other test of a press with no motion
+// preference. SelectorTriggerPress covers the Selector triggers.
 const TRIGGERS = [
   {
     name: 'Selector ghost',
@@ -105,11 +105,11 @@ for (const {name, story, args, hasControl} of TRIGGERS) {
     continue;
   }
 
-  test(`${name}: with no preference a press scales the trigger`, async ({
+  test(`${name}: with no preference a press does not scale the trigger either`, async ({
     page,
   }) => {
     await page.emulateMedia({reducedMotion: 'no-preference'});
     const scales = await scalesWhilePressed(page, story, args);
-    expect(scales.some(scale => scale < 1)).toBe(true);
+    expect(scales.filter(scale => scale < 1)).toEqual([]);
   });
 }
