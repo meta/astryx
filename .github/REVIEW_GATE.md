@@ -18,8 +18,7 @@ neutral yellow "waiting" signal, not a red failure).
 - **A design owner's pull request** clears with the review app's approval of
   its exact head, or with no review when every changed path is in a safe space
   (`packages/lab/`, `apps/sandbox/`, `apps/storybook/`). Their code in a package
-  other than Core, Lab and the themes (templates excepted), and Core's token
-  definitions, need an engineering owner (`spec:AST-030` DEC-36).
+  other than Core, Lab and the themes (templates excepted), and the files that define tokens (Core's token files and the syntax token vocabulary), need an engineering owner (`spec:AST-030` DEC-36).
 - **The review app's own pull requests** need a trainer pass: an engineering
   owner's approval of the exact head. The app cannot approve its own work.
 - **Code review is the only hard gate.** It shows up as the `review-required`
@@ -45,8 +44,7 @@ neutral yellow "waiting" signal, not a red failure).
   author has write or admin permission on the repository (internal
   contributors, including designers and partners who are not owners), the
   latest approval from the review app named in the `REVIEW_APP` repository
-  variable on the exact current head clears the gate outside React Native lab,
-  where only an engineering owner's approval clears it. A later request for
+  variable on the exact current head clears the gate outside React Native lab and a design owner's engineer-only change (DEC-36), where only an engineering owner's approval clears it. A later request for
   changes from the app, or an engineering owner's request for changes on that
   head, fails it; a dismissal or a new commit makes it pending again. Authors without write
   access, including fork contributors, still need an engineering owner's
@@ -103,8 +101,7 @@ Mixed code/spec changes keep full CI.
 | `REVIEW_APP` repository variable | The review app (exact `name[bot]` login) whose exact-head approval clears the code gate for write-access authors outside React Native lab. Unset disables it. |
 
 Author bucket is resolved in order: **design owner → eng owner → contributor.**
-A handle in `DESIGNOWNERS` is treated as a design owner even if also an eng
-owner. Anyone in neither file is a contributor (and gets a quiet `community`
+A handle in both files self-serves code as an eng owner and gets no design label. Anyone in neither file is a contributor (and gets a quiet `community`
 label so the contribution queue is filterable).
 
 ## What counts as high-risk / design-affecting
@@ -150,7 +147,7 @@ engineering owner's approval clears it; the review app's approval does not.
 
 All contributor (non-owner) PRs require code review, not just high-risk ones.
 External contributors can't self-merge anyway; this mainly ensures a human on
-internal contributors' PRs. Owners still self-serve their own domain.
+internal contributors' PRs. Engineering owners still self-serve code; a design owner's change outside the safe spaces waits for the review app's approval.
 
 ## The mechanism (two workflows)
 
@@ -168,7 +165,7 @@ internal contributors' PRs. Owners still self-serve their own domain.
        (code: ENGOWNER approval, or REVIEW_APP's latest exact-head
         verdict approving when the author has write/admin permission,
         outside React Native lab)
-     effective gate = detected/contributor gate AND NOT owner AND NOT approved
+     effective gate = detected/contributor/design-owner gate AND NOT eng owner AND NOT approved
        → labels: needs:code-review · needs:design-review (advisory) · community
        → request reviewers: CODEOWNERS (code) · DESIGNOWNERS (design)
        → if code-gated: disable auto-merge

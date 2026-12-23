@@ -36,16 +36,20 @@ function touchesReactNativeLab(paths) {
  * Whether a design owner's change needs an engineering owner, so the review
  * app's approval does not clear it (spec:AST-030 DEC-36): code in a package
  * other than Core, Lab and the themes (templates under
- * `packages/cli/assets/templates/` are not code there), or Core's token
- * definitions, where a token is added, removed, renamed or given a new default.
+ * `packages/cli/assets/templates/` are not code there), or a file that
+ * defines tokens (Core's token files and the syntax token vocabulary,
+ * `architecture:theme-tokens`). Any edit to a token file counts, so an added,
+ * removed or renamed token never reaches the review app alone.
  * @param {string[]} paths
  */
 function designOwnerNeedsEngineer(paths) {
   return paths.some(filePath => {
+    if (typeof filePath !== 'string') return false;
     if (
       /^packages\/core\/src\/theme\/(?:data)?[tT]okens\.stylex\.ts$/.test(
         filePath,
-      )
+      ) ||
+      filePath === 'packages/core/src/theme/syntax/tokens.ts'
     )
       return true;
     const pkg = /^packages\/([^/]+)\//.exec(filePath)?.[1];

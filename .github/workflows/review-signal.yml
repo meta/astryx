@@ -15,7 +15,7 @@
 #                         self-serve code. A DESIGNOWNER author's change outside
 #                         the safe spaces waits for the review app's approval of
 #                         its exact head; their code outside Core, Lab and the
-#                         themes, and Core's tokens, wait for an ENGOWNER
+#                         themes, and the token files, wait for an ENGOWNER
 #                         (spec:AST-030 DEC-36).
 #
 #   needs:design-review — DESIGN-AFFECTING changes anywhere: StyleX styling,
@@ -35,8 +35,9 @@
 # owner approves (code → CODEOWNER; design → DESIGNOWNER
 # or CODEOWNER). For an author with write or admin permission, the review
 # app named in vars.REVIEW_APP also clears the code gate with its latest
-# approval on the exact head outside React Native lab, where only an
-# engineering owner's approval clears it. Code detection is path-based and deterministic; design adds a
+# approval on the exact head outside React Native lab and a design owner's
+# engineer-only change (DEC-36), where only an engineering owner's approval
+# clears it. Code detection is path-based and deterministic; design adds a
 # content-based diff score (deterministic too — same diff, same score).
 #
 # HARD GATE (code review only): this emits a "review-required" COMMIT STATUS.
@@ -701,7 +702,7 @@ jobs:
             // In React Native lab only an engineering owner clears a change, so
             // a change there is high-risk whatever it changes.
             // A design owner's code outside Core, Lab and the themes, and
-            // Core's tokens, need an engineering owner (spec:AST-030 DEC-36).
+            // the token files, need an engineering owner (spec:AST-030 DEC-36).
             const designOwnerNeedsEngineer =
               authorIsDesign && !authorIsEng && reviewDecision.designOwnerNeedsEngineer(paths);
             const engineeringOwnerOnly =

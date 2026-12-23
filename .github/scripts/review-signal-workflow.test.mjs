@@ -1660,6 +1660,7 @@ describe("review-signal: a design owner's merge without an engineer needs the re
     'packages/richtext/src/RichTextEditor.tsx',
     'packages/core/src/theme/tokens.stylex.ts',
     'packages/core/src/theme/dataTokens.stylex.ts',
+    'packages/core/src/theme/syntax/tokens.ts',
   ])(
     "keeps %s on an engineer: the review app's approval does not clear it",
     async file => {
