@@ -3,11 +3,11 @@ schema_version: 3
 template_version: 7
 kind: component
 id: component:Rating
-authority: draft
+authority: current
 archive_reason: null
 superseded_by: null
-approved_by: null
-approved_at: null
+approved_by: cixzhang
+approved_at: 2026-12-22
 owners: [cixzhang]
 review_triggers:
   [public-api, behavior, theming, accessibility, interaction, testing, visual]
@@ -43,7 +43,7 @@ system_specs: [spec:AST-002, spec:AST-085]
 | Behavior                | As an input, Rating is a radio group of `max` stars with one tab stop. A press, a lifted touch slide, or an arrow key chooses a star. With `isReadOnly`, it is one image that shows a whole or fractional rating.                                           |
 | End-user impact         | People rate with a pointer, a finger, or the keyboard, and screen-reader users hear each star as "N of M stars". A shown average, such as 4.3, reads as one value and takes no tab stop.                                                                    |
 | Builder impact          | Callers own the value: they pass `label`, `value`, and `onChange`, and may set `max`, `size`, `isDisabled`, `isReadOnly`, `allowClear`, and `getStarLabel`.                                                                                                 |
-| Compatibility/readiness | Additive experimental Lab component. The API and paint stay draft until an engineering owner approves this record.                                                                                                                                          |
+| Compatibility/readiness | Additive experimental Lab component, approved by its owner as a Lab addition (DEC-1). Its paint awaits visual review.                                                                                                                                       |
 | Review checks           | Reject an uncontrolled value, a fractional value in the input, wrapping arrows, a selection on Tab or pointer focus, a disabled group that leaves the tab order, star buttons in the read-only image, hover paint without a hover guard, or literal colors. |
 | Governing rules         | `family:action-groups`, `architecture:public-component-api`, `architecture:component-theming-surface`, `architecture:interaction-modality`, `architecture:component-test-sufficiency`, `spec:AST-002`, and `spec:AST-085`.                                  |
 
@@ -105,17 +105,17 @@ Consumer prop syntax and examples remain in `Rating.doc.mjs`.
 Draft requirements identify their basis so observed code is not mistaken for an
 intentional decision. A `current` contract contains no unresolved rows.
 
-| ID  | Candidate invariant                                                                                                                                                                                                                                                                   | Basis                                          | Draft review state                               |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- | ------------------------------------------------ |
-| FR1 | The editable Rating MUST render one radio group named by `label`, with one radio per star named by the star label. Exactly one radio MUST be in the tab order: while focus is inside the group, the focused star; otherwise the checked star, or the first star when none is checked. | radio-group pattern                            | candidate implementation; pending owner approval |
-| FR2 | A press on a star MUST report that star through `onChange` unless it is already checked. With `allowClear`, a press on the checked star MUST report `null`; without it, that press MUST report nothing.                                                                               | product direction                              | candidate implementation; pending owner approval |
-| FR3 | Down and the inline-end arrow MUST move the choice one star higher, and Up and the inline-start arrow one star lower. Home and End MUST choose the first and last star. Arrows MUST NOT wrap. Space or Enter on the checked star MUST follow FR2. A modified key MUST do nothing.     | radio-group pattern; Down arrow decision below | candidate implementation; pending owner approval |
-| FR4 | Only a focus move from an arrow key, Home, or End MUST choose a star. Tab, a pointer, and a script focus MUST choose nothing.                                                                                                                                                         | radio-group pattern                            | candidate implementation; pending owner approval |
-| FR5 | Under the touch presentation, a finger or pen slide across the stars MUST choose the star under the lift, and a lift outside the group or a cancel MUST choose nothing (`family:action-groups` FR1–FR3). Coarse-pointer targets MUST reach 44 px without larger glyphs.               | `family:action-groups`                         | candidate implementation                         |
-| FR6 | With `isDisabled`, the group MUST stay focusable, MUST announce disabled, and MUST block every choice path (`spec:AST-085`).                                                                                                                                                          | `spec:AST-085`                                 | candidate implementation                         |
-| FR7 | With `isReadOnly`, Rating MUST render one image named by `label` and the rating text, with no radios and no tab stop. A fractional value MUST fill the last star partway from the inline start, in LTR and RTL.                                                                       | product direction                              | candidate implementation; pending owner approval |
-| FR8 | Under a hover-capable pointer, hovering a star MUST preview the stars up to it; the preview MUST end when the pointer leaves, and a choice key (an arrow, Home, End, Space, or Enter) MUST pause it until the pointer moves again. Hover paint MUST be guarded by hover capability.   | `architecture:interaction-modality`            | candidate implementation                         |
-| FR9 | The root MUST combine `xstyle`, `className`, and `style`, forward supported DOM props, event handlers, and its ref, and keep its role, name, and disabled state authoritative. A caller key or focus handler that calls `preventDefault` MUST stop the component's handling.          | `architecture:public-component-api`            | candidate implementation                         |
+| ID  | Candidate invariant                                                                                                                                                                                                                                                                   | Basis                                                                                        | Draft review state |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ------------------ |
+| FR1 | The editable Rating MUST render one radio group named by `label`, with one radio per star named by the star label. Exactly one radio MUST be in the tab order: while focus is inside the group, the focused star; otherwise the checked star, or the first star when none is checked. | radio-group pattern                                                                          | settled            |
+| FR2 | A press on a star MUST report that star through `onChange` unless it is already checked. With `allowClear`, a press on the checked star MUST report `null`; without it, that press MUST report nothing.                                                                               | product direction                                                                            | settled            |
+| FR3 | Down and the inline-end arrow MUST move the choice one star higher, and Up and the inline-start arrow one star lower. Home and End MUST choose the first and last star. Arrows MUST NOT wrap. Space or Enter on the checked star MUST follow FR2. A modified key MUST do nothing.     | radio-group pattern; Down moves to the next star, as the next radio in `component:RadioList` | settled            |
+| FR4 | Only a focus move from an arrow key, Home, or End MUST choose a star. Tab, a pointer, and a script focus MUST choose nothing.                                                                                                                                                         | radio-group pattern                                                                          | settled            |
+| FR5 | Under the touch presentation, a finger or pen slide across the stars MUST choose the star under the lift, and a lift outside the group or a cancel MUST choose nothing (`family:action-groups` FR1–FR3). Coarse-pointer targets MUST reach 44 px without larger glyphs.               | `family:action-groups`                                                                       | settled            |
+| FR6 | With `isDisabled`, the group MUST stay focusable, MUST announce disabled, and MUST block every choice path (`spec:AST-085`).                                                                                                                                                          | `spec:AST-085`                                                                               | settled            |
+| FR7 | With `isReadOnly`, Rating MUST render one image named by `label` and the rating text, with no radios and no tab stop. A fractional value MUST fill the last star partway from the inline start, in LTR and RTL.                                                                       | product direction                                                                            | settled            |
+| FR8 | Under a hover-capable pointer, hovering a star MUST preview the stars up to it; the preview MUST end when the pointer leaves, and a choice key (an arrow, Home, End, Space, or Enter) MUST pause it until the pointer moves again. Hover paint MUST be guarded by hover capability.   | `architecture:interaction-modality`                                                          | settled            |
+| FR9 | The root MUST combine `xstyle`, `className`, and `style`, forward supported DOM props, event handlers, and its ref, and keep its role, name, and disabled state authoritative. A caller key or focus handler that calls `preventDefault` MUST stop the component's handling.          | `architecture:public-component-api`                                                          | settled            |
 
 ### Allowed variation
 
@@ -224,9 +224,15 @@ durable constraints and their verification target.
 
 ## Decision log
 
-- **Down arrow (FR3).** Down moves to the next, higher star, as Down moves to
-  the next radio in a native radio group and in `component:RadioList` (FR4).
-  A rating is a radio group, not a vertical scale.
+### DEC-1 — Down moves to the next star
+
+**Decider:** `cixzhang`, `2026-12-22`
+
+Owner decision, 2026-11-04: a Lab-only addition gets the owner's okay. Down
+and the inline-end arrow move to the next star, as the next radio in
+`component:RadioList`, so one keyboard model serves every radio group.
+Rejected: Down lowering the rating, as on a vertical scale, which would make
+Rating the one radio group whose arrows run the other way.
 
 ## Open questions
 
