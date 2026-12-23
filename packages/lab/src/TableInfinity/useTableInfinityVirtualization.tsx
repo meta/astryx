@@ -5,7 +5,8 @@
 /**
  * @file useTableInfinityVirtualization.tsx
  * @input Row and column providers indexed by position, with fixed or per-item sizes
- * @output Bounded data and an ordinary Table plugin with two logical scroll axes
+ * @output useTableInfinityVirtualization and its TableInfinityOptions type:
+ *   bounded data and an ordinary Table plugin with two logical scroll axes
  * @position Experimental Table windowing in Lab; stable Table stays unchanged
  */
 import {
@@ -61,7 +62,9 @@ const styles = stylex.create({
   }),
   tableWidth: (width: number) => ({inlineSize: width}),
   cell: {boxSizing: 'border-box', paddingBlock: 0},
-  header: {
+  // The body rows scroll under the header, so each header cell paints over
+  // them.
+  headerCell: {
     position: 'relative',
     zIndex: 1,
     backgroundColor: colorVars['--color-background-surface'],
@@ -96,7 +99,8 @@ function Viewport({
 /** One size in CSS pixels for every item, or each item's size by its zero-based index. */
 type ItemSize = number | ((index: number) => number);
 
-interface TableInfinityOptions<T extends Record<string, unknown>> {
+/** Options of `useTableInfinityVirtualization`. */
+export interface TableInfinityOptions<T extends Record<string, unknown>> {
   rowCount: number;
   columnCount: number;
   rowHeight: ItemSize;
@@ -435,7 +439,7 @@ export function useTableInfinityVirtualization<
       transformHeaderRow: render => ({
         ...render,
         htmlProps: {...render.htmlProps, 'aria-rowindex': 1},
-        xstyle: [...render.xstyle, styles.header, styles.height(headerHeight)],
+        xstyle: [...render.xstyle, styles.height(headerHeight)],
       }),
       transformHeaderCell: (render, _column, index) => ({
         ...render,
@@ -443,7 +447,7 @@ export function useTableInfinityVirtualization<
           ...render.htmlProps,
           'aria-colindex': range.column.start + index + 1,
         },
-        xstyle: [...render.xstyle, styles.cell],
+        xstyle: [...render.xstyle, styles.cell, styles.headerCell],
       }),
       transformBodyCell: (render, _column, _row, index) => ({
         ...render,

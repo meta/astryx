@@ -15,7 +15,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {describe, expect, it, vi} from 'vitest';
 import yaml from 'yaml';
-import {ungated} from './ci-pr-gate.mjs';
+import {ungated, withoutReportGate} from './ci-pr-gate.mjs';
 
 // The raw file host is offline here, so the dispatcher reads its rate-limit
 // helper through the API.
@@ -129,7 +129,7 @@ describe('visual, accessibility and RTL owners', () => {
     const undecided = ci.jobs.test.steps.find(
       item => item.name === 'Fail when pr-visual ran but never decided',
     );
-    expect(undecided.if).toBe(
+    expect(withoutReportGate(undecided.if)).toBe(
       "github.event_name == 'pull_request' && (needs.pr-visual.result == 'cancelled' || needs.pr-visual.result == 'failure') && needs.pr-visual.outputs.visual_block_reason == ''",
     );
     const runUndecided = config => {
@@ -144,7 +144,7 @@ describe('visual, accessibility and RTL owners', () => {
             : `#!/bin/sh\nprintf '%s' '${config}'\n`,
           {mode: 0o755},
         );
-        return spawnSync('bash', ['-e', '-c', undecided.run], {
+        const result = spawnSync('bash', ['-e', '-c', undecided.run], {
           env: {
             PATH: `${bin}:${process.env.PATH}`,
             GH_TOKEN: 't',
@@ -153,14 +153,41 @@ describe('visual, accessibility and RTL owners', () => {
             VISUAL_JOB: 'cancelled',
           },
           encoding: 'utf8',
-        }).status;
+        });
+        return {status: result.status, stdout: result.stdout};
       } finally {
         fs.rmSync(dir, {recursive: true, force: true});
       }
     };
-    expect(runUndecided('{"prBlocksOwnChanges": true}')).toBe(1);
-    expect(runUndecided('{"prBlocksOwnChanges": false}')).toBe(0);
-    expect(runUndecided(null)).toBe(0);
+    expect(runUndecided('{"prBlocksOwnChanges": true}').status).toBe(1);
+    const off = runUndecided('{"prBlocksOwnChanges": false}');
+    expect(off.status).toBe(0);
+    expect(off.stdout).toContain('blocking is off, so this reports only');
+    // An unreadable switch (a failed download, or anything but one JSON object) is a
+    // main-side read: it reports only, warns, and never says "blocking is off".
+    for (const [config, tool] of [
+      [null, 'curl failed'],
+      ['{"prBlocksOwnChanges": tru', 'parse failed'],
+      // Two documents, or one value that is not an object: blocking.mjs reads
+      // these as unreadable too.
+      ['{"prBlocksOwnChanges": true}{"x": 1}', 'parse failed'],
+      ['[]', 'parse failed'],
+      // JSON.parse refuses what a looser reader would take: NaN, a leading
+      // zero, a byte-order mark.
+      ['{"prBlocksOwnChanges": NaN}', 'parse failed'],
+      ['{"prBlocksOwnChanges": true, "n": 01}', 'parse failed'],
+      ['\ufeff{"prBlocksOwnChanges": true}', 'parse failed'],
+    ]) {
+      const unreadable = runUndecided(config);
+      expect(unreadable.status, tool).toBe(0);
+      expect(unreadable.stdout, tool).toContain(
+        `::warning title=Visual blocking state unreadable::Blocking state unreadable (${tool}`,
+      );
+      expect(unreadable.stdout, tool).toContain(
+        `blocking state unreadable (${tool}), so this run reports only`,
+      );
+      expect(unreadable.stdout, tool).not.toContain('blocking is off');
+    }
     // The decide step runs on every pull request and reads an incomplete
     // scope or capture as the pull request's own incomplete run.
     expect(blocking.if).toBe(
@@ -332,7 +359,9 @@ describe('visual, accessibility and RTL owners', () => {
       candidate =>
         candidate.name === "Fail on the pull request's own screenshot changes",
     );
-    expect(join.if).toBe("needs.pr-visual.outputs.visual_blocks == 'true'");
+    expect(withoutReportGate(join.if)).toBe(
+      "needs.pr-visual.outputs.visual_blocks == 'true'",
+    );
     expect(join.run).toContain('exit 1');
     const names = visual.steps.map(candidate => candidate.name);
     expect(names.indexOf('Decide which visual changes block')).toBeGreaterThan(
@@ -345,7 +374,9 @@ describe('visual, accessibility and RTL owners', () => {
 
   it('decides the suites in one gate job from the trusted decision script', () => {
     const gate = ci.jobs['run-labels'];
-    expect(gate['runs-on']).toBe('ubuntu-slim');
+    expect(gate['runs-on']).toBe(
+      "${{ (github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'chore/merge-v') && endsWith(github.head_ref, '-to-main')) && '4-core-ubuntu' || 'ubuntu-latest' }}",
+    );
     expect(gate.permissions).toEqual({
       contents: 'read',
       'pull-requests': 'read',
@@ -367,8 +398,9 @@ describe('visual, accessibility and RTL owners', () => {
       '.run-labels/.github/scripts/run-labels.cjs',
     );
     // It runs for the release check too, so its owners' needs succeed there.
+    // `!cancelled()` keeps it running when heavy-ci skips.
     expect(ungated(gate.if)).toBe(
-      "github.event_name != 'workflow_dispatch' || inputs.operation == 'release-check'",
+      "!cancelled() && (needs.admission.result == 'success' && (github.event_name != 'workflow_dispatch' || inputs.operation == 'release-check'))",
     );
   });
 

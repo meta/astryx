@@ -15,7 +15,7 @@ export const doc = {
     "Writes `experimental.iconSet` in the project's astryx.config (creating astryx.config.mjs when there is none), so templates and blocks the project copies use that set's icons. With no backups it writes the set name as a string. With backups it writes a list, the main set first and then each backup in order: a copied template takes each icon from the first set in the list that has its meaning, and draws a placeholder the copied file declares when none has it. With `variant`, it writes `experimental.iconVariant` in the same write: the look every icon draws, one of the main set's variants. Each set in the list draws its variant of that name, or its default look when it declares none (`looks`), and `themeMap` names the export a theme sets as `icons` to draw the built-in icons in that look. Without `variant`, it removes `experimental.iconVariant`, so each set draws its default look. Every set must be installed; a name two installed packages both ship is refused with each `<package>/<set>` form. The receipt lists installed sets the list leaves out (`unlisted`), which Doctor fails, with the command that adds them. Experimental: it may change or be removed in a patch release.",
   importPath: '@astryxdesign/cli/api',
   signature:
-    'iconUse(set: string, options?: {cwd?: string, backups?: string[], variant?: string}): Promise<IconUseResponse>',
+    'iconUse(selector: string, options?: {cwd?: string, backups?: string[], variant?: string}): Promise<IconUseResponse>',
   keywords: [
     'icon',
     'icon set',
@@ -31,9 +31,10 @@ export const doc = {
   ],
   params: [
     {
-      name: 'set',
+      name: 'selector',
       type: 'string',
-      description: 'An installed set, by name or `<package>/<set>`.',
+      description:
+        'The main set: an installed set name, or `<package>/<set>` when two installed packages ship a set of that name.',
       required: true,
     },
     {

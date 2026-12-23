@@ -65,6 +65,10 @@ import {
 import {layout} from '../../../layout.stylex';
 
 const WIKI_BASE = `${GITHUB_REPO}/wiki`;
+const GITHUB_API_REPO = GITHUB_REPO.replace(
+  'https://github.com/',
+  'https://api.github.com/repos/',
+);
 
 // =============================================================================
 // Styles
@@ -663,7 +667,7 @@ const RESOURCE_CATEGORIES: ReadonlyArray<ResourceCategory> = [
       {
         title: 'Dev Setup',
         description: 'Clone, install, build, and run Storybook locally.',
-        href: '/docs/getting-started',
+        href: `${GITHUB_REPO}/blob/main/CONTRIBUTING.md`,
         icon: FileText,
       },
       {
@@ -740,18 +744,14 @@ interface Contributor {
   html_url: string;
 }
 
-// Contributor list for the wall card. Points at facebook/stylex —
-// the public foundation Astryx is built on — as a stand-in for the
-// Astryx contributor set. Falls back to Unsplash placeholders if the
-// request fails.
+// Contributor list for the wall card, from the Astryx repository on GitHub.
+// Falls back to Unsplash placeholders if the request fails.
 async function fetchContributors(): Promise<Contributor[]> {
   'use cache';
   cacheLife('hours');
 
   try {
-    const res = await fetch(
-      'https://api.github.com/repos/facebook/stylex/contributors?per_page=50',
-    );
+    const res = await fetch(`${GITHUB_API_REPO}/contributors?per_page=50`);
     if (!res.ok) {
       return [];
     }

@@ -29,6 +29,8 @@ import {
 } from 'react';
 import type {BaseProps} from '../BaseProps';
 import * as stylex from '@stylexjs/stylex';
+import {InteractiveHostContext} from '../internal/interactiveHost';
+import {StaticInteractiveHost} from '../internal/StaticInteractiveHost';
 import {avatarRing} from './avatarRing.stylex';
 import {
   colorVars,
@@ -47,7 +49,7 @@ import {useMergedRefs} from '../hooks/useMergedRefs';
 import {themeProps} from '../utils/themeProps';
 import {firstCharacter} from '../utils/characters';
 import {focusOutlineProps} from '../utils/focusOutline.stylex';
-import {useTooltip} from '../Tooltip/useTooltip';
+import {useTooltip} from '../Tooltip/tooltipTrigger';
 import {useDevWarning} from '../hooks/useDevWarning';
 import {useLinkComponent} from '../Link/useLinkComponent';
 import type {LinkComponentType} from '../Link/types';
@@ -904,7 +906,9 @@ export function Avatar({
         data-testid={testId}
         onClick={onClick}
         {...rootStylexProps}>
-        {visualContent}
+        <InteractiveHostContext value={true}>
+          {visualContent}
+        </InteractiveHostContext>
       </LinkComponent>
     );
   } else if (renderAsButton) {
@@ -919,7 +923,9 @@ export function Avatar({
         data-testid={testId}
         onClick={onClick}
         {...rootStylexProps}>
-        {visualContent}
+        <InteractiveHostContext value={true}>
+          {visualContent}
+        </InteractiveHostContext>
       </button>
     );
   } else {
@@ -936,7 +942,7 @@ export function Avatar({
         data-testid={testId}
         {...describedByProp}
         {...rootStylexProps}>
-        {visualContent}
+        <StaticInteractiveHost>{visualContent}</StaticInteractiveHost>
       </div>
     );
   }

@@ -6,9 +6,7 @@
  *   report and RTL reports a touched-components run wrote
  * @output `scope`: GitHub step outputs naming what each suite audits.
  *   `report`: touched-components.json, one row per touched component with a
- *   pass/fail/changed/reverify/not-run result for each suite (reverify: an
- *   applicable RTL check contradicts a verified-N/A reason, and every
- *   applicable check passes), for the pull-request
+ *   pass/fail/changed/not-run result for each suite, for the pull-request
  *   comment; a step summary; exit 1 when visual or accessibility failed
  *   (RTL findings are soft, as in pr-rtl).
  * @position Default pull-request check (spec:AST-030 FR12). It audits the
@@ -20,9 +18,9 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import {pathToFileURL} from 'node:url';
+import {fileURLToPath} from 'node:url';
 import {createRequire} from 'node:module';
-import {changedFolderMembers} from './a11y-pr-scope.mjs';
+import {changedFolderMembers, partHost} from './a11y-pr-scope.mjs';
 import {sharedModules} from './a11y-pr-contracts.mjs';
 import {WIDE_SHOT_CAP} from './visual-gate/lib/blocking.mjs';
 
@@ -340,8 +338,8 @@ export function auditedA11yOwners(report) {
 }
 
 /**
- * The accessibility result for one owner. Its own stories and its folder's
- * umbrella stories count: a new violation in either fails it, and an audit
+ * The accessibility result for one owner. Its own stories, its folder's
+ * umbrella stories and, for a chart part, its chart's stories count: a new violation in either fails it, and an audit
  * that failed before writing its report fails every owner.
  */
 export function a11yResult(
@@ -364,7 +362,13 @@ export function a11yResult(
     folder != null && folder !== identity.name
       ? `${identity.shortPackage}/${folder}`
       : null;
-  const counts = owner => namesOwner(owner, identity) || owner === umbrella;
+  // A chart part's own audit runs on its chart's stories (partHost).
+  const host =
+    folder != null
+      ? partHost(identity.key, `${identity.shortPackage}/${folder}`)
+      : null;
+  const counts = owner =>
+    namesOwner(owner, identity) || owner === umbrella || owner === host;
   const audited =
     auditedA11yOwners(report).some(counts) ||
     Object.keys(report.components ?? {}).some(component =>
@@ -420,15 +424,10 @@ export function rtlResult(identity, reports, stepOutcome = null) {
   if (coverage?.status === 'coverage-gap') {
     return {result: 'fail', detail: 'RTL coverage-gap'};
   }
-  // A verified-N/A reason that an applicable check now contradicts needs a new
-  // look when every applicable check passes; a failing check still fails.
+  // A verified-N/A reason that an applicable check now contradicts fails until
+  // the entry is removed or replaced, even when that check passes.
   if (coverage?.status === 'stale-verified-na') {
-    const failing = mine.filter(
-      result => result.verdict !== 'pass' && result.verdict !== 'N-A',
-    );
-    return failing.length > 0
-      ? {result: 'fail', detail: `${failing.length} RTL check(s) failed`}
-      : {result: 'reverify', detail: 'RTL stale-verified-na'};
+    return {result: 'fail', detail: 'RTL stale-verified-na'};
   }
   if (mine.length === 0) {
     return stepOutcome === 'failure'
@@ -733,6 +732,10 @@ export function main(argv = process.argv.slice(2)) {
   return 2;
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+if (
+  process.argv[1] &&
+  fs.existsSync(process.argv[1]) &&
+  fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
+) {
   process.exitCode = main();
 }
