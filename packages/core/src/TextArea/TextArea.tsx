@@ -92,8 +92,8 @@ const styles = stylex.create({
   // container's width and carries its own internal padding; the icons and the
   // status/spinner are absolutely-positioned overlays anchored to the
   // container's top corners. The counter is a row under the textarea, not an
-  // overlay: text scrolls under anything painted over the scroll area, and
-  // bottom padding clears it only at the end of the scroll range.
+  // overlay. Text scrolls under an overlay, and bottom padding clears it only
+  // at the end of the scroll range.
   wrapper: {
     zIndex: 1,
     display: 'block',
@@ -174,14 +174,13 @@ const styles = stylex.create({
     alignItems: 'center',
     gap: spacingVars['--spacing-2'],
   },
-  // The counter takes its own row at the end edge, aligned to the text's
-  // inline inset, so no line of text runs under it.
   counter: {
     display: 'flex',
-    justifyContent: 'flex-end',
     alignItems: 'center',
+    width: 'fit-content',
+    marginInlineStart: 'auto',
+    marginInlineEnd: 'var(--_textarea-inline-padding)',
     paddingBlockEnd: spacingVars['--spacing-1'],
-    paddingInline: 'var(--_textarea-inline-padding)',
     pointerEvents: 'none',
     gap: spacingVars['--spacing-1'],
     fontFamily: typographyVars['--font-family-body'],
