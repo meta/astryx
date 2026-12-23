@@ -199,6 +199,8 @@ export const samples = {
       value: ['name'],
       onChange: noop,
     }),
+  lab__Rating: ({C, React}) =>
+    React.createElement(C, {label: 'Rating', value: 3, onChange: noop}),
   charts__Chart: ({React, mod, Pkg}) => chartsSample(React, mod, Pkg, {}),
   charts__ChartAxis: ({C, React, mod, Pkg}) =>
     chartsSample(React, mod, Pkg, {
