@@ -16,9 +16,9 @@
 // Assets and JSON stay where they are: a compiled file's relative import of a non-code file (`./icon.png`, `./x.json`)
 // points back at the shipped source copy (`../../src/…/icon.png`), so nothing is shipped twice.
 //
-//   node packages/react-native/scripts/build-lib.mjs [--package <dir>] [--app <the doc app>] [--out <dir>] [--keep-comments]
+//   node packages/react-native/scripts/build-lib.mjs [--package <dir>] [--app <the example app>] [--out <dir>] [--keep-comments]
 //
-// Needs the toolchain (the doc app's node_modules, else the package's own development dependencies: @babel/core,
+// Needs the toolchain (the example app's node_modules, else the package's own development dependencies: @babel/core,
 // @react-native/babel-preset, typescript).
 // The packers call buildLib() on their staged copy; `npm run build:lib` builds the checkout's lib/ (ignored).
 // Run it on a Linux runner, not the shared Mac (repository rule for tsc and Babel).
@@ -32,7 +32,7 @@ import {docAppFolder} from './docApp.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const PACKAGE_DIR = path.resolve(HERE, '..');
-// The repository's doc app (the folder the root `.doc-app` file names); a checkout without one builds with the package's
+// The repository's example app (the folder the root `.doc-app` file names); a checkout without one builds with the package's
 // own development dependencies.
 const DOC_APP = docAppFolder();
 export const DEFAULT_APP_DIR = DOC_APP ? path.resolve(PACKAGE_DIR, '../..', DOC_APP) : PACKAGE_DIR;
@@ -182,7 +182,7 @@ function fixDeclaration(text, sourceRel, outRel) {
 
 /**
  * Emits lib/<path>.d.ts for every shippable source, one TypeScript program per source tree with that tree's compiler
- * options (its tsconfig, `extends` and relative paths resolved from `pkgDir`; the doc app's node_modules are reached
+ * options (its tsconfig, `extends` and relative paths resolved from `pkgDir`; the example app's node_modules are reached
  * through its folder beside the package, linked to `appDir` when `pkgDir` is a staged copy). Returns
  * {written, diagnostics}: diagnostics are TypeScript's pre-emit errors, as text.
  */
@@ -264,7 +264,7 @@ export function buildLib({pkgDir = PACKAGE_DIR, appDir = DEFAULT_APP_DIR, strict
     else if (error instanceof RefusedDelete) error.message = `build-lib: ${error.message}`;
     throw error;
   }
-  // A staged copy has no doc app beside it: link the app (its tsconfig and node_modules) where the package's relative
+  // A staged copy has no example app beside it: link the app (its tsconfig and node_modules) where the package's relative
   // paths expect it.
   const appLink = DOC_APP ? path.resolve(pkgDir, '../..', DOC_APP) : null;
   if (appLink && !fs.existsSync(appLink)) {

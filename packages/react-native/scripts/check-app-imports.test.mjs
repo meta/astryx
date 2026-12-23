@@ -61,6 +61,6 @@ test('the --single-file Metro configuration\'s old lookup (Metro from the projec
   assert.deepEqual(textFindings('.astryx-bundle-metro.config.cjs', old, DECLARED, 'code').map(finding => finding.specifier), ['metro']);
 });
 
-test('the checkout\'s created apps (every template), their generated shells and pre-entry, and what preview bundle writes: no finding', async () => {
+test('the checkout\'s created apps (every template), their generated shells and pre-entry: no finding', async () => {
   assert.deepEqual(await checkAppImports(), []);
 });

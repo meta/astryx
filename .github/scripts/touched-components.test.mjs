@@ -155,6 +155,44 @@ describe('touched scope', () => {
     expect(report.componentCount).toBe(1);
   });
 
+  it("gives a chart part its chart's audit result", () => {
+    const scope = resolveTouchedScope({
+      unresolvedComponentSources: ['lab/Sankey'],
+    });
+    const a11yReport = {
+      auditedStories: [
+        {owner: 'lab/SankeyChart', storyId: 'lab-sankeychart--default'},
+      ],
+      components: {
+        SankeyChart: {
+          storiesAudited: 1,
+          violations: [],
+          storyDetails: [
+            {
+              story: 'Default',
+              storyId: 'lab-sankeychart--default',
+              violations: [{id: 'svg-img-alt', impact: 'serious', nodes: [{}]}],
+            },
+          ],
+        },
+      },
+    };
+    const report = buildTouchedReport({
+      headSha: 'a'.repeat(40),
+      scope,
+      verdict: null,
+      a11yReport,
+      a11yBaseline: {},
+      rtlReports: [],
+    });
+    const byKey = Object.fromEntries(
+      report.components.map(component => [component.key, component]),
+    );
+    // The part's row reads the chart's audit, not not-run.
+    expect(byKey['lab/SankeyLink'].results.a11y).toBe('fail');
+    expect(byKey['lab/SankeyLink'].detail).toContain('svg-img-alt');
+  });
+
   it('compares only visual components that have an accepted baseline shot', () => {
     const scope = withVisualBaseline(
       resolveTouchedScope({
@@ -770,10 +808,13 @@ describe('pr-component-a11y-contracts routing', () => {
     // The same gate as the WebKit interaction proofs, which the test join
     // also reads, without the weekly full WebKit run.
     expect(contracts.if).toBe(
-      ci.jobs['pr-interaction-webkit'].if.replace(
-        "(github.event_name != 'workflow_dispatch' || inputs.operation == 'webkit-weekly' && needs.webkit-weekly-request.result == 'success') && always()",
-        "github.event_name != 'workflow_dispatch' && always()",
-      ),
+      // The caps hold only the proofs themselves.
+      ci.jobs['pr-interaction-webkit'].if
+        .replace("needs.heavy-ci.outputs.held != 'true' && ", '')
+        .replace(
+          "(github.event_name != 'workflow_dispatch' || inputs.operation == 'webkit-weekly' && needs.webkit-weekly-request.result == 'success') && always()",
+          "github.event_name != 'workflow_dispatch' && always()",
+        ),
     );
     expect(contracts['runs-on']).toBe('ubuntu-latest');
     expect(contracts['timeout-minutes']).toBeLessThanOrEqual(15);
@@ -813,7 +854,10 @@ describe('pr-component-a11y-contracts routing', () => {
     const skipIndex = contracts.steps.findIndex(
       candidate => candidate.name === 'Skip the contracts outside their scope',
     );
+    // A clear step runs only after a first checkout try that ran and failed,
+    // so that try's condition holds for it too.
     for (const candidate of contracts.steps.slice(skipIndex + 1)) {
+      if (candidate.name === "Clear the first try's folder") continue;
       expect(candidate.if, candidate.name).toMatch(
         /steps\.scope\.outputs\.applies == 'true'|steps\.touched\.outputs\.contract_owners != ''|steps\.contracts\.outcome/,
       );

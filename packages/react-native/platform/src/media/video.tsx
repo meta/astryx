@@ -27,6 +27,7 @@ import {
 import {openPlayerForId} from './audio';
 import {mediaHandles, type NativeVideoViewCommands} from './handles';
 import type {NativeProps} from '../specs/media/AstryxVideoViewNativeComponent';
+import {reportUnknownProps} from '../warnings';
 
 /** The view over the host component and its commands. */
 export function createNativeVideoView(
@@ -163,6 +164,9 @@ export function isNativeVideoViewAvailable(): boolean {
 export function NativeVideoView(
   props: NativeVideoViewProps,
 ): React.JSX.Element | null {
+  if (__DEV__) {
+    reportUnknownProps('NativeVideoView', props);
+  }
   if (ready === undefined) {
     const Host = mediaHandles().VideoView ?? null;
     const commands = mediaHandles().VideoViewCommands ?? null;

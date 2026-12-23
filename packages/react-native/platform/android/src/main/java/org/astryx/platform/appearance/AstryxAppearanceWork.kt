@@ -24,7 +24,7 @@ internal class AstryxAppearanceWork(private val host: AstryxModuleHost) : Appear
   private val store: AstryxAppearanceStore
     get() = storeOf(host.context.applicationContext)
 
-  // The saved choice for the app's runtime; a project's runtime reads 'system' (the host's appearance is not its own).
+  // The saved choice for the app's runtime; a namespaced runtime reads 'system' (the host's appearance is not its own).
   override fun constants(): AstryxAppearanceSeamConstants =
       AstryxAppearanceSeamConstants(
           version = MODULE_VERSION.toDouble(),
@@ -55,7 +55,7 @@ internal class AstryxAppearanceWork(private val host: AstryxModuleHost) : Appear
   }
 
   // This process's run-only override (a `persist: false` change, or the opted-in launch link's), or null when
-  // the saved choice is in force ("" on the wire). Synchronous (the first render reads it); a project's runtime reads "".
+  // the saved choice is in force ("" on the wire). Synchronous (the first render reads it); a namespaced runtime reads "".
   override fun getRunOverride(): String = (if (host.isApp) AstryxAppearanceRun.override else null) ?: ""
 
   private fun result(status: String, reason: String, message: String, override: String) =

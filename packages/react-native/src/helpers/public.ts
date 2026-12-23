@@ -50,7 +50,7 @@ export type {
 } from '../internal/platformRoles';
 // What a composite component built on the library reads to sit right inside it (the self-alignment a Stack gives its
 // children, the link opener, the layer's chrome, the surface it rests on, the tab-bar accessory's top, the overlay
-// paint of sheets): the pieces the doc app's own composites use, on the root so a created app's copy can reach them.
+// paint of sheets): the pieces the example app's own composites use, on the root so a created app's copy can reach them.
 export {useContentAlignSelf} from '../Stack/internal/selfAlign';
 export {useOpenURL} from '../internal/link';
 export {useLayerChrome} from '../Layer/internal/context';

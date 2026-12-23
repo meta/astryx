@@ -17,10 +17,11 @@ import {Dimensions, Platform, StyleSheet, View} from 'react-native';
 import type {NativeSyntheticEvent} from 'react-native';
 import {AstryxPlatform} from '../platform';
 import type {SafeAreaInsetsChangeEvent} from '../specs/AstryxSafeAreaProviderNativeComponent';
-// The view's spec is imported here, beside its probe (isSafeAreaProviderAvailable): the project host check keeps it optional.
+// The view's spec is imported here, beside its probe (isSafeAreaProviderAvailable): the embedder check keeps it optional.
 import SafeAreaProviderHost from '../specs/AstryxSafeAreaProviderNativeComponent';
 import {AstryxSafeArea} from './safeArea';
 import type {EdgeInsets, Metrics, Rect, SafeAreaProviderProps} from './types';
+import {reportUnknownProps} from '../warnings';
 
 export const SAFE_AREA_PROVIDER_NAME = 'AstryxSafeAreaProvider';
 
@@ -87,6 +88,9 @@ function firstMetrics(
 export function SafeAreaProvider(
   props: SafeAreaProviderProps,
 ): React.JSX.Element {
+  if (__DEV__) {
+    reportUnknownProps('SafeAreaProvider', props);
+  }
   const {children, initialMetrics, onMetricsChange, style, ...rest} = props;
   const parentInsets = React.useContext(SafeAreaInsetsContext);
   const parentFrame = React.useContext(SafeAreaFrameContext);

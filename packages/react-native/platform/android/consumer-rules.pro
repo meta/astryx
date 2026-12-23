@@ -10,17 +10,17 @@
 -keepclassmembers class okhttp3.Cache { *** getCache$okhttp(); }
 -keepclassmembers class okhttp3.internal.cache.DiskLruCache { void rebuildJournal$okhttp(); }
 
-# The project host's per-project networking (network/AstryxProjectNetworking.kt: `scope`, `scopeWebSocket`, `canScope`):
+# The embedder's per-project networking (network/AstryxProjectNetworking.kt: `scope`, `scopeWebSocket`, `canScope`):
 # a project's NetworkingModule and WebSocketModule get the project's cookie store, upload guard and local-URI guard
-# through React Native's private fields. Without these an app that minifies refuses every Preview project (canScope
+# through React Native's private fields. Without these an app that minifies refuses every namespaced runtime (canScope
 # fails closed).
 -keepclassmembers class com.facebook.react.modules.network.NetworkingModule { *** cookieHandler; *** requestBodyHandlers; *** uriHandlers; }
 -keepclassmembers class com.facebook.react.modules.network.ForwardingCookieHandler { *** cookieManager; }
 -keepclassmembers class com.facebook.react.modules.websocket.WebSocketModule { *** cookieHandler; }
 
-# The project host's other reflective reads. Fresco's private pipeline factory method (preview/AstryxProjectImages.kt:
+# The embedder's other reflective reads. Fresco's private pipeline factory method (AstryxProjectImages.kt:
 # a project's own image pipeline; Fresco keeps only @DoNotStrip members), the app's generated PackageList by its name
-# (preview/AstryxPreviewHostView.kt: the project gets the app's autolinked packages), and react-native-screens'
+# (the embedder view: the project gets the app's autolinked packages), and react-native-screens'
 # fragment factory by its name (app/AstryxReactActivity.kt: fragment restoration; the library keeps only its fragments'
 # names). A rule naming a class an app lacks keeps nothing.
 -keepclassmembers class com.facebook.imagepipeline.core.ImagePipelineFactory { *** createImagePipeline(...); }

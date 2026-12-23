@@ -258,9 +258,9 @@ export function useRefreshTouchController({
   }, []);
 
   /**
-   * The pointer of the latest pull. Under Reduce Motion, a finger's release
-   * cross-fades, as the animator does for any release under a coarse primary
-   * pointer. A trackpad's release lands at once.
+   * The pointer of the latest pull. A finger's release starts its settle as
+   * a touch release. Under Reduce Motion every release cross-fades, as the
+   * animator does on every pointer.
    */
   const pullPointer = useRef<PointerKind>('touch');
 
@@ -530,9 +530,9 @@ export function useRefreshTouchController({
       // caught settle that resumes starts from rest.
       const velocity = releaseVelocity.current;
       releaseVelocity.current = 0;
-      // A finger's release starts the settle as a touch release. So under
-      // Reduce Motion it cross-fades instead of moving, as any release does
-      // under a coarse primary pointer. A trackpad's release lands at once.
+      // A finger's release starts the settle as a touch release. Under Reduce
+      // Motion the settle cross-fades instead of moving, as any release does
+      // on every pointer.
       const touchRelease = pullPointer.current === 'touch';
       const crossFaded = crossFadeContent(
         () => place(target),

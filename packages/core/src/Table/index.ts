@@ -82,6 +82,9 @@ export type {
   ProportionalWidth,
   PixelWidth,
   TablePlugin,
+  TablePluginAccessibility,
+  TableAccessibilityModule,
+  TableAccessibilityMode,
   TableContextAction,
   TableContextActions,
   TableRenderProps,
@@ -124,7 +127,10 @@ export type {
   TableSortEntry,
   TableSortState,
 } from './plugins/sortable';
-export type {TableSortableColumnConfig} from './types';
+export type {
+  TableSortableColumnConfig,
+  TableSortButtonDataAttributes,
+} from './types';
 export type {UseTablePaginationConfig} from './plugins/pagination';
 export type {
   UseTableColumnSettingsConfig,

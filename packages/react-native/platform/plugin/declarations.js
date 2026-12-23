@@ -12,9 +12,9 @@
 //     it needs (`ios.usageStrings`, `android.permissions`), which the plugin writes exactly as it writes a capability's.
 //     Nothing else is written for an extension: React Native autolinking links its code, and the keys the plugin writes
 //     only for the Astryx capability owning them (background modes, the web capability's keys, the cleartext network config,
-//     `configChanges`) are refused in an extension's file. A Preview project is never served an extension and can never
+//     `configChanges`) are refused in an extension's file. A namespaced runtime is never served an extension and can never
 //     use its permissions (the app's shell holds them for the app runtime; a project's calls stop at the module boundary),
-//     so the file has no Preview slot: a `preview` key anywhere in it is refused, as is any key the format does not list.
+//     so any key the format does not list is refused.
 //
 // Every check here answers a list of findings (strings naming the file and the field); the plugin turns a non-empty
 // list into a prebuild failure, the checker into a finding.
@@ -113,33 +113,29 @@ function validateContractFields(testing, where, {contractRequired = true, export
   return findings;
 }
 
-/** Every object key named for Preview, anywhere in `value` (a declaration has no Preview slot), as `path.to.key`. */
-function previewKeys(value, prefix = '') {
-  if (Array.isArray(value)) return value.flatMap((item, index) => previewKeys(item, `${prefix}[${index}]`));
-  if (!isObject(value)) return [];
-  return Object.entries(value).flatMap(([key, child]) => {
-    const here = prefix ? `${prefix}.${key}` : key;
-    return [...(/^preview/i.test(key) ? [here] : []), ...previewKeys(child, here)];
-  });
+/** Key names refused with their own finding rather than as unknown keys (none in a package without an embedder). */
+const HOST_SLOT_KEYS = [];
+/** Whether `key` is one of those names. */
+function isHostSlotKey(key) {
+  return HOST_SLOT_KEYS.some(pattern => pattern.test(key));
 }
+
 
 /**
  * A platform extension's declaration (format 2), validated: the format, the name, the version (equal to the package's
  * when `packageJson` is given), the platform range, the `AstryxExt` prefix on every module and view name, the three
  * contract fields — `testing.interface` and `testing.double` (one object; `entry` an `exports` key of the package when
  * `packageJson` carries them), `ios.usageStrings` (usage-description keys only, one option each) and
- * `android.permissions` (`uses-permission` names) — and the refusals: a Preview slot by any name, a capability-only key,
- * an unknown key. Answers the findings, prefixed with `where`.
+ * `android.permissions` (`uses-permission` names) — and the refusals: a capability-only key, an unknown key. Answers the findings, prefixed with `where`.
  */
 function validateExtensionDeclaration(decl, where, {packageJson = null} = {}) {
   const findings = [];
   const at = (field, message) => findings.push(`${where}: ${field ? `${field} ` : ''}${message}`);
   if (!isObject(decl)) return [`${where}: is not an object`];
   if (decl.schemaVersion !== EXTENSION_FORMAT) at('schemaVersion', `is ${JSON.stringify(decl.schemaVersion)}; an extension declaration is format ${EXTENSION_FORMAT}${decl.capability !== undefined ? ' (a capability declaration cannot be listed as an extension)' : ''}`);
-  for (const key of previewKeys(decl)) at(key, 'names Preview: extensions are never served to Preview projects and a project can never use their permissions, so a declaration has no Preview slot');
   const capabilityOnly = [...CAPABILITY_ONLY[''].filter(key => decl[key] !== undefined), ...['ios', 'android'].flatMap(block => (isObject(decl[block]) ? CAPABILITY_ONLY[block].filter(key => decl[block][key] !== undefined).map(key => `${block}.${key}`) : []))];
   for (const key of capabilityOnly) at(key, 'is capability-only: the plugin writes it only for the Astryx capability that owns it, never for an extension');
-  const unknown = Object.keys(decl).filter(key => !EXTENSION_KEYS.includes(key) && !CAPABILITY_ONLY[''].includes(key) && !/^preview/i.test(key));
+  const unknown = Object.keys(decl).filter(key => !EXTENSION_KEYS.includes(key) && !CAPABILITY_ONLY[''].includes(key) && !isHostSlotKey(key));
   if (unknown.length) at('', `has unknown keys ${unknown.join(', ')} (the keys are ${EXTENSION_KEYS.filter(key => key !== '$schema').join(', ')})`);
   if (typeof decl.extension !== 'string' || !EXTENSION_NAME.test(decl.extension)) at('extension', `${JSON.stringify(decl.extension)} is not an extension name (lower-case letters, digits and hyphens, 2 to 32 characters, starting with a letter and ending with a letter or digit)`);
   if (typeof decl.version !== 'string' || !decl.version.trim()) at('version', 'is missing (the extension package\'s version)');
@@ -162,7 +158,7 @@ function validateExtensionDeclaration(decl, where, {packageJson = null} = {}) {
   // iOS permissions: usage-description keys, one plugin option each.
   if (!isObject(decl.ios)) at('ios', 'is missing ({usageStrings: [...]}: the iOS permissions, `[]` for none)');
   else {
-    const extra = Object.keys(decl.ios).filter(key => !EXTENSION_IOS_KEYS.includes(key) && !CAPABILITY_ONLY.ios.includes(key) && !/^preview/i.test(key));
+    const extra = Object.keys(decl.ios).filter(key => !EXTENSION_IOS_KEYS.includes(key) && !CAPABILITY_ONLY.ios.includes(key) && !isHostSlotKey(key));
     if (extra.length) at('ios', `has unknown keys ${extra.join(', ')} (the keys are ${EXTENSION_IOS_KEYS.join(', ')})`);
     if (decl.ios.frameworks !== undefined && !isStringArray(decl.ios.frameworks)) at('ios.frameworks', 'is an array of framework names');
     if (!Array.isArray(decl.ios.usageStrings)) at('ios.usageStrings', 'is missing (the usage-description keys the extension needs; `[]` for none)');
@@ -174,7 +170,7 @@ function validateExtensionDeclaration(decl, where, {packageJson = null} = {}) {
           at(field, 'is {key, option, default?}');
           return;
         }
-        const unknownKeys = Object.keys(usage).filter(key => !USAGE_STRING_KEYS.includes(key) && !/^preview/i.test(key));
+        const unknownKeys = Object.keys(usage).filter(key => !USAGE_STRING_KEYS.includes(key) && !isHostSlotKey(key));
         if (unknownKeys.length) at(field, `has unknown keys ${unknownKeys.join(', ')} (the keys are ${USAGE_STRING_KEYS.join(', ')})`);
         if (typeof usage.key !== 'string' || !USAGE_KEY.test(usage.key)) at(field, `${JSON.stringify(usage.key)} is not a usage-description key (NS…UsageDescription): an extension declares permissions only`);
         if (typeof usage.option !== 'string' || !OPTION.test(usage.option)) at(field, `option ${JSON.stringify(usage.option)} is not a plugin option name (camelCase: \`motion\`)`);
@@ -188,7 +184,7 @@ function validateExtensionDeclaration(decl, where, {packageJson = null} = {}) {
   // Android permissions: uses-permission names.
   if (!isObject(decl.android)) at('android', 'is missing ({permissions: [...]}: the Android permissions, `[]` for none)');
   else {
-    const extra = Object.keys(decl.android).filter(key => !EXTENSION_ANDROID_KEYS.includes(key) && !CAPABILITY_ONLY.android.includes(key) && !/^preview/i.test(key));
+    const extra = Object.keys(decl.android).filter(key => !EXTENSION_ANDROID_KEYS.includes(key) && !CAPABILITY_ONLY.android.includes(key) && !isHostSlotKey(key));
     if (extra.length) at('android', `has unknown keys ${extra.join(', ')} (the keys are ${EXTENSION_ANDROID_KEYS.join(', ')})`);
     for (const key of ['libraries', 'components', 'features']) if (decl.android[key] !== undefined && !isStringArray(decl.android[key])) at(`android.${key}`, 'is an array of names');
     if (!Array.isArray(decl.android.permissions)) at('android.permissions', 'is missing (the uses-permission entries the extension needs; `[]` for none)');
@@ -199,7 +195,7 @@ function validateExtensionDeclaration(decl, where, {packageJson = null} = {}) {
           at(field, 'is {name, maxSdkVersion?}');
           return;
         }
-        const unknownKeys = Object.keys(permission).filter(key => !PERMISSION_KEYS.includes(key) && !/^preview/i.test(key));
+        const unknownKeys = Object.keys(permission).filter(key => !PERMISSION_KEYS.includes(key) && !isHostSlotKey(key));
         if (unknownKeys.length) at(field, `has unknown keys ${unknownKeys.join(', ')} (the keys are ${PERMISSION_KEYS.join(', ')})`);
         if (typeof permission.name !== 'string' || !PERMISSION_NAME.test(permission.name)) at(field, `${JSON.stringify(permission.name)} is not a uses-permission name (android.permission.…)`);
         if (permission.maxSdkVersion !== undefined && !Number.isInteger(permission.maxSdkVersion)) at(field, 'maxSdkVersion is an integer');
@@ -266,6 +262,5 @@ module.exports = {
   CAPABILITY_ONLY,
   validateContractFields,
   validateExtensionDeclaration,
-  previewKeys,
   resolveExtension,
 };

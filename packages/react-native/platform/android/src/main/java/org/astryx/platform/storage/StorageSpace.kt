@@ -6,7 +6,7 @@
 // (Astryx*Work) gets its runtime's namespace from its AstryxModuleHost and uses this object for the rest.
 //
 // Which runtime has which namespace is the engine's business. React Native's half is StorageNamespace.kt (the
-// namespace of a React context, the project host's registrations, and the forms of `run` that settle a React Native
+// namespace of a React context, the embedder's registrations, and the forms of `run` that settle a React Native
 // promise); another engine answers its own `AstryxModuleHost.namespace` (`app` for its app runtime).
 package org.astryx.platform.storage
 
@@ -36,7 +36,7 @@ internal object StorageSpace {
   /**
    * The key of a project's bundle URL: scheme, host, port and path, lower-cased (no query, fragment or user info). The
    * path stays percent-encoded as written (`encodedPath`), as iOS's NSURLComponents and the app's JavaScript copy
-   * (src/preview/savedApps.ts) keep it: `Uri.path` decodes, which gave `my%20app/…` another namespace on Android.
+   * keep it: `Uri.path` decodes, which gave `my%20app/…` another namespace on Android.
    */
   fun projectKey(bundleUrl: String): String {
     val uri = Uri.parse(bundleUrl)
@@ -47,8 +47,11 @@ internal object StorageSpace {
     return "$scheme://$host$port${uri.encodedPath ?: ""}".lowercase()
   }
 
-  /** The namespace of a project bundle URL (`preview-<16 hex>`). */
-  fun forBundleUrl(bundleUrl: String): String = "preview-" + sha256(projectKey(bundleUrl)).take(16)
+  /** The prefix of a namespaced runtime's namespace: the prefix, then 16 hex characters of the project's key. */
+  const val PROJECT_PREFIX: String = "ns-"
+
+  /** The namespace of a project bundle URL (`ns-<16 hex>`). */
+  fun forBundleUrl(bundleUrl: String): String = PROJECT_PREFIX + sha256(projectKey(bundleUrl)).take(16)
 
   /** The namespace of a runtime nobody registered (`unbound-<16 hex>` of `identity`): nothing is stored under it. */
   fun unbound(identity: String): String = UNBOUND_PREFIX + sha256(identity).take(16)
@@ -73,7 +76,7 @@ internal object StorageSpace {
   fun cookieFile(context: Context, namespace: String) = File(File(context.noBackupFilesDir, "AstryxCookies"), "$namespace.json")
 
   /** A project's host-owned cache: the downloaded bundle and its image cache. */
-  fun previewCacheDir(context: Context, namespace: String) = File(File(context.cacheDir, "AstryxPreview"), namespace)
+  fun projectCacheDir(context: Context, namespace: String) = File(File(context.cacheDir, "AstryxProject"), namespace)
 
   /** The AndroidX WebKit profile of a project namespace (its own cookies, storage and cache); null for `app`. */
   fun webProfileName(namespace: String): String? = if (namespace == APP) null else "astryx-$namespace"
@@ -106,7 +109,7 @@ internal object StorageSpace {
 
   /**
    * Runs `block` on the storage thread and waits for it (inline when already there): a namespace's file removals
-   * (preview/AstryxProjectData.kt) are serialized with every runtime's storage I/O, so a queued write never re-creates a
+   * are serialized with every runtime's storage I/O, so a queued write never re-creates a
    * file the removal walked past. The caller must not hold the storage thread's work hostage: only detached work calls
    * it.
    */
@@ -114,7 +117,7 @@ internal object StorageSpace {
 
   /**
    * Runs `work` on a thread of its own and settles `promise` with its record — for work that waits (clearProjectData
-   * blocks up to 5 s for the main thread's web profile deletion, preview/AstryxProjectData.kt), so every other storage
+   * blocks up to 5 s for the main thread's web profile deletion), so every other storage
    * call of every runtime is not queued behind it on the one storage thread. File removals inside it go back through
    * `sync`; only the wait stays off the storage thread. A throw rejects with `error` and the throw's message.
    */
@@ -133,7 +136,7 @@ internal object StorageSpace {
   private val clearNotes = java.util.concurrent.ConcurrentHashMap<String, String>()
 
   /**
-   * A namespace clearer (preview/AstryxProjectData.kt) reports what it could not remove for `namespace` — the web
+   * A namespace clearer reports what it could not remove for `namespace` — the web
    * profile's deletion failing, or its wait timing out — so `clearProjectData` answers `ok` (the project's files are
    * gone) with `isWebDataCleared: false`. `takeClearNote` reads and forgets it.
    */

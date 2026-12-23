@@ -17,7 +17,13 @@ verified_by:
     scripts/check-knowledge.mjs,
   ]
 modules: []
-families: []
+families:
+  [
+    family:action-groups/FR1,
+    family:action-groups/FR2,
+    family:action-groups/FR3,
+    family:action-groups/FR5,
+  ]
 design_specs: []
 architecture:
   [architecture:container-padding, architecture:public-component-api]
@@ -121,7 +127,7 @@ notes.
 | replacement | `edge="bleed"` (FR3)                                                                                      |
 | codemod     | 0.8.0's `astryx upgrade` runs DEP-0019's rewrite over any remaining site and reports what it cannot prove |
 | rollback    | Restore the prop from the final-patch baseline                                                            |
-| state       | `pending` — lands in 0.8.0, a declared minor, with its `[breaking]` Changeset                             |
+| state       | `pending`                                                                                                 |
 
 ## Ownership boundary
 

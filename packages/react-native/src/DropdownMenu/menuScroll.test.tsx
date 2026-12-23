@@ -10,6 +10,7 @@ import {StyleSheet} from 'react-native';
 import {act} from 'react-test-renderer';
 import type {ReactTestInstance, ReactTestRenderer} from 'react-test-renderer';
 import {renderWithTheme} from '../../test/render';
+import {boundOpacity, captureNativeScroll} from '../../test/nativeScroll';
 import {findByTestID, press, queryByTestID} from '../../test/tree';
 import {DropdownMenu} from './DropdownMenu';
 import {
@@ -20,7 +21,10 @@ import {
 import {snapRowsCap} from './internal/MenuViews';
 import {surfacePosition} from '../Popover/internal/anchored';
 
-jest.mock('../internal/nativeDriver', () => ({USE_NATIVE_DRIVER: false}));
+jest.mock('../internal/nativeDriver', () => ({
+  ...jest.requireActual('../internal/nativeDriver'),
+  USE_NATIVE_DRIVER: false,
+}));
 
 const mounted: ReactTestRenderer[] = [];
 afterEach(() => {
@@ -104,36 +108,38 @@ it('rows that fit: no scrolling, no flash', () => {
   expect(flash).not.toHaveBeenCalled();
 });
 
-it('at rest a static cue shows rows remain below: the bottom edge fades until the rows are scrolled to their end', () => {
-  const {tree, scroll} = openWithRoom(120);
-  act(() => scroll.props.onContentSizeChange(240, 400));
-  expect(queryByTestID(tree.root, 'm-menu-fade')).not.toBeNull();
-  const live = () =>
-    tree.root.findAll(
+it('a static cue shows rows remain below: the bottom edge fades, thinning natively over its own height to clear at the end', () => {
+  const capture = captureNativeScroll();
+  try {
+    const {tree, scroll} = openWithRoom(120);
+    act(() => scroll.props.onContentSizeChange(240, 400));
+    const fade = () => findByTestID(tree.root, 'm-menu-fade');
+    // No JavaScript scroll handler: the offset is mapped natively onto the fade's value.
+    const live = tree.root.findAll(
       node =>
         node.props.testID === 'm-menu-scroll' &&
-        typeof node.props.onScroll === 'function',
+        typeof node.props.onContentSizeChange === 'function',
     )[0]!;
-  act(() =>
-    live().props.onScroll({
-      nativeEvent: {
-        contentOffset: {y: 280},
-        layoutMeasurement: {height: 120},
-        contentSize: {height: 400},
-      },
-    }),
-  );
-  expect(queryByTestID(tree.root, 'm-menu-fade')).toBeNull();
-  act(() =>
-    live().props.onScroll({
-      nativeEvent: {
-        contentOffset: {y: 40},
-        layoutMeasurement: {height: 120},
-        contentSize: {height: 400},
-      },
-    }),
-  );
-  expect(queryByTestID(tree.root, 'm-menu-fade')).not.toBeNull();
+    expect(live.props.onScroll).toBeUndefined();
+    expect(live.props.scrollEventThrottle).toBe(16);
+    expect(
+      capture.mappings.filter(m => m.isAttached && m.y !== undefined),
+    ).toHaveLength(1);
+    const end = 400 - snapRowsCap(120, 400, []);
+    // At the start and in the middle: the full fade.
+    expect(boundOpacity(fade())).toBe(1);
+    act(() => capture.scrollTo({y: end / 2}));
+    expect(boundOpacity(fade())).toBe(1);
+    // Within the fade's own height (24 dp) of the end: part-way; at the end: clear (still mounted, nothing renders).
+    act(() => capture.scrollTo({y: end - 12}));
+    expect(boundOpacity(fade())).toBeCloseTo(0.5);
+    act(() => capture.scrollTo({y: end}));
+    expect(boundOpacity(fade())).toBe(0);
+    act(() => capture.scrollTo({y: 40}));
+    expect(boundOpacity(fade())).toBe(1);
+  } finally {
+    capture.restore();
+  }
 });
 
 it('rows that fit: no fade', () => {

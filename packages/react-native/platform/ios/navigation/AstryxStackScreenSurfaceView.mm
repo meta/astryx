@@ -297,6 +297,7 @@ CGFloat AstryxStackCollapsedLargeTitleExtra(UINavigationController *navigation)
   AstryxStackScreenSeamStackTitleStyle *_headerTitleStyle;
   AstryxStackScreenSeamStackTitleStyle *_headerLargeTitleStyle;
   AstryxStackScreenSeamHeaderStyle *_headerStyle;
+  AstryxStackScreenSeamHeaderSearchBarOptions *_headerSearchBarOptions;
   /** The values the last didUpdateProps applied, for what reacts to a change only (bar visibility, status bar, the
    *  vertical bar preference, the appearance, the scroll target). */
   BOOL _appliedHeaderShown;
@@ -565,7 +566,21 @@ static void *AstryxBarEdgeOffsetContext = &AstryxBarEdgeOffsetContext;
             autoHideHomeIndicator = _autoHideHomeIndicator, verticalBarBehavior = _verticalBarBehavior,
             verticalBarCompression = _verticalBarCompression, safeAreaEdges = _safeAreaEdges, estimatedWidth = _estimatedWidth,
             estimatedHeight = _estimatedHeight, scrollViewNativeID = _scrollViewNativeID, searchActive = _searchActive,
-            searchRowInset = _searchRowInset, headerSearchBarOptions = _headerSearchBarOptions;
+            searchRowInset = _searchRowInset;
+
+- (AstryxStackScreenSeamHeaderSearchBarOptions *)headerSearchBarOptions
+{
+  return _headerSearchBarOptions;
+}
+
+- (void)setHeaderSearchBarOptions:(AstryxStackScreenSeamHeaderSearchBarOptions *)headerSearchBarOptions
+{
+  _headerSearchBarOptions = headerSearchBarOptions;
+  _searchTextUIColor = AstryxSeamOptionalUIColor(headerSearchBarOptions.textColor);
+  _searchPlaceholderUIColor = AstryxSeamOptionalUIColor(headerSearchBarOptions.placeholderColor);
+  _searchTintUIColor = AstryxSeamOptionalUIColor(headerSearchBarOptions.tintColor);
+  _searchFieldUIColor = AstryxSeamOptionalUIColor(headerSearchBarOptions.fieldColor);
+}
 
 - (void)setRouteKey:(NSString *)routeKey
 {
@@ -653,6 +668,7 @@ static void *AstryxBarEdgeOffsetContext = &AstryxBarEdgeOffsetContext;
   // host makes the shared bar and a tabs host's tab bar follow the top screen's (AstryxScreenAppearance.h).
   [self applyControllerStyle];
   // Title, title view, bar items, appearance.
+  [_chrome setSearchTextColor:_searchTextUIColor placeholderColor:_searchPlaceholderUIColor tintColor:_searchTintUIColor fieldColor:_searchFieldUIColor];
   [_chrome applyProps:self tint:_headerTintUIColor background:_headerBackgroundUIColor titleColor:_titleUIColor largeTitleColor:_largeTitleUIColor];
   // `hidesTabBarWhenPushed` (revision 11): UIKit reads it when the screen is pushed (the tabs host's tab bar slides away
   // with the push and comes back on the pop, the interactive back swipe included); a root is never pushed.
@@ -1007,7 +1023,7 @@ static void *AstryxBarEdgeOffsetContext = &AstryxBarEdgeOffsetContext;
 {
   if (_controller.transitionCoordinator != nil) return _controller.transitionCoordinator;
   for (UIViewController *ancestor = _controller.parentViewController; ancestor != nil; ancestor = ancestor.parentViewController) {
-    if (AstryxResponderIsViewControllerBoundary(ancestor)) break; // a Preview project's edge: never the app's controllers
+    if (AstryxResponderIsViewControllerBoundary(ancestor)) break; // a namespaced runtime's edge: never the app's controllers
     if (ancestor.transitionCoordinator != nil) return ancestor.transitionCoordinator;
   }
   return nil;

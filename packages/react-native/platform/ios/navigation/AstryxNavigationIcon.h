@@ -9,7 +9,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 /**
  * The image for an icon, available now: `sf` as an SF Symbol; else `image` through core's icon cache (AstryxIconCache:
- * the Preview boundary for the runtime namespace `ns` — nil or `app` for the app — then the cache, a bundled name, a file
+ * the project boundary for the runtime namespace `ns` — nil or `app` for the app — then the cache, a bundled name, a file
  * the namespace may read or a data: URI, decoded as a template image at the URI's @2x/@3x scale, else 1), fitted to
  * `maxSide` points; else `scene` (a built-in glyph's drawing, a `VectorScene` JSON the router sends for a glyph with
  * no SF Symbol) drawn `maxSide` square at `displayScale` pixels per point (the owning view's
@@ -30,8 +30,8 @@ FOUNDATION_EXTERN UIImage *_Nullable AstryxNavigationIconImage(NSString *_Nullab
                                                               void (^_Nullable remote)(UIImage *loaded));
 
 /**
- * The runtime namespace a navigation view loads its icons for: the registry's (a Preview project's, nil for the app's);
- * when the registry has none but the view sits inside a project host view, a project namespace no file belongs to
+ * The runtime namespace a navigation view loads its icons for: the registry's (a namespaced runtime's, nil for the app's);
+ * when the registry has none but the view sits inside an embedder view, a project namespace no file belongs to
  * (`AstryxNavigationUnresolvedProject`): a lookup miss never gives a project's view the app's access.
  */
 FOUNDATION_EXTERN NSString *_Nullable AstryxNavigationRuntimeNamespace(UIView *_Nullable view);

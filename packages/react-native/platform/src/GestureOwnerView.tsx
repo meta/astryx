@@ -19,6 +19,7 @@ import {View} from 'react-native';
 import type {OwnerViewProps} from './gestureOwner/types';
 import {AstryxPlatform} from './platform';
 import NativeGestureOwnerView from './specs/AstryxGestureOwnerViewNativeComponent';
+import {reportUnknownProps} from './warnings';
 
 export const NATIVE_COMPONENT_NAME = 'AstryxGestureOwnerView';
 
@@ -35,7 +36,17 @@ export function isGestureOwnerAvailable(): boolean {
 
 export interface GestureOwnerViewProps extends OwnerViewProps {}
 
-export function GestureOwnerView({
+export function GestureOwnerView(
+  props: GestureOwnerViewProps,
+): React.JSX.Element {
+  if (__DEV__) {
+    reportUnknownProps('GestureOwnerView', props);
+  }
+  return GestureOwnerViewContent(props);
+}
+
+/** @internal GestureOwnerView without the unknown-props check: for a library entry that checked its own props first. */
+export function GestureOwnerViewContent({
   owns,
   releasesScroll,
   ownsEdge,

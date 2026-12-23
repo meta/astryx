@@ -31,7 +31,6 @@ static void AstryxRegistryReplaced(const char *slot, id _Nullable previous, id _
   AstryxExternalLinkHandler _externalLinkHandler;
   AstryxNamespaceForView _namespaceForView;
   NSString *_forcedNamespaceForAppViews;
-  AstryxPreviewHostsLiveCheck _previewHostsLive;
   AstryxSealedAssetData _sealedAssetData;
   NSMutableOrderedSet<NSString *> *_linked;
   NSMutableArray<Class> *_pendingViews;
@@ -84,7 +83,6 @@ ASTRYX_REGISTRY_SLOT(AstryxExternalLinkHandler, externalLinkHandler, setExternal
 {
   @synchronized(self) { _forcedNamespaceForAppViews = [value copy]; }
 }
-ASTRYX_REGISTRY_SLOT(AstryxPreviewHostsLiveCheck, previewHostsLive, setPreviewHostsLive, _previewHostsLive, [value copy])
 ASTRYX_REGISTRY_SLOT(AstryxSealedAssetData, sealedAssetData, setSealedAssetData, _sealedAssetData, [value copy])
 #undef ASTRYX_REGISTRY_SLOT
 

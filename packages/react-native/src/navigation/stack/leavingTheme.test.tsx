@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 /**
  * A leaving screen's bar follows the navigator's theme defaults (its `screenOptions`) while it leaves; its own options
- * stay as they were when it left. Android, the doc app's link-mode Back (API 36): the saved mode is restored
+ * stay as they were when it left. Android, the example app's link-mode Back (API 36): the saved mode is restored
  * in the commit that pops, so the leaving page's content re-themes with everything else, and its bar must not keep the
  * previous mode's colours over the new content until it is gone ("mixed" frames). Native host test doubles; the emulator capture
  * is the device-side evidence.

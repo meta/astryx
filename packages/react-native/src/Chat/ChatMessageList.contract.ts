@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // The component's contract: core's documentation (packages/core/src/Chat/ChatMessageList.doc.mjs) with this library's additions (./ChatMessageList.additions.ts).
-// upstream commit 01b75141fcfb7a0e3c8dfa4dcc8c66b5eba38746 (core 0.7.17)
+// Written against core 0.7.17.
 // web-only, not offered here: none
 // diverges from upstream:
 //   announceOnComplete (React Native has no log role or polite region, so core’s aria-busy log semantics (the completed message announced once) are done by the list itself when isStreaming ends)

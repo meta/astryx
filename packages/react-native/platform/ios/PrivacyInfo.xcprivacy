@@ -15,7 +15,7 @@
   ios/ and common/ for the families and holds this manifest, the `ios.privacy` block of declarations/core.json (the
   same lines, merged into a generated app's own manifest by the shell generator) and the podspec's / Package.swift's
   shipping to what the sources call. A capability calling a family ships its own ios/<capability>/PrivacyInfo.xcprivacy
-  (preview does); the others ship none.
+  (no capability calls one today).
 -->
 <plist version="1.0">
 <dict>

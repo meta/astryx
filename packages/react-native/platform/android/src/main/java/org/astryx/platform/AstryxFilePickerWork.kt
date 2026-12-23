@@ -178,7 +178,7 @@ internal class AstryxFilePickerWork(private val host: AstryxModuleHost) : FilePi
         } catch (_: SecurityException) {
         }
       }
-      // A Preview project may read what it picked, and nothing else of other apps' (network/AstryxProjectFiles.kt).
+      // A namespaced runtime may read what it picked, and nothing else of other apps' (network/AstryxProjectFiles.kt).
       AstryxProjectFiles.recordGrant(host.namespace, uri)
     }
     Log.d(TAG, "pick: picked ${uris.size}")

@@ -34,7 +34,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 @interface AstryxStackScreenChrome : NSObject <AstryxHeaderSlotOwner>
 
-/** `view`: the screen, whose runtime namespace (the Preview boundary) image URIs are checked against. */
+/** `view`: the screen, whose runtime namespace (the project boundary) image URIs are checked against. */
 - (instancetype)initWithController:(UIViewController *)controller
                               view:(UIView *)view
                           delegate:(id<AstryxStackScreenChromeDelegate>)delegate NS_DESIGNATED_INITIALIZER;
@@ -50,6 +50,15 @@ NS_ASSUME_NONNULL_BEGIN
         background:(nullable UIColor *)background
         titleColor:(nullable UIColor *)titleColor
    largeTitleColor:(nullable UIColor *)largeTitleColor;
+
+/**
+ * The native search field's colours (`headerSearchBarOptions` textColor, placeholderColor, tintColor, fieldColor) as
+ * UIKit colours; nil = UIKit's own. Set before applyProps, which writes them to the field.
+ */
+- (void)setSearchTextColor:(nullable UIColor *)text
+          placeholderColor:(nullable UIColor *)placeholder
+                 tintColor:(nullable UIColor *)tint
+                fieldColor:(nullable UIColor *)field;
 
 /** A header slot joined or left the screen (its engine mounted or unmounted it). */
 - (void)addSlot:(AstryxHeaderSlotSurfaceView *)slot;

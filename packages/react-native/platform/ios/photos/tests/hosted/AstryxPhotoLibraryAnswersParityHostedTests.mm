@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Hosted: what the photo library module resolves with, call by call, in the app's runtime and in a Preview project's
+// Hosted: what the photo library module resolves with, call by call, in the app's runtime and in a namespaced runtime's
 // runtime. It runs before
 // AstryxPhotoLibraryHostedTests (class order), so it reads the access a fresh simulator gives.
 // Each answer is logged as one `M5F-PARITY <call> <json>` line (sorted keys; key material, signatures and dates shown
@@ -15,7 +15,7 @@
 
 #import "../../AstryxPhotoLibrary.h"
 
-static NSString *const AstryxParityProject = @"preview-0123456789abcdef";
+static NSString *const AstryxParityProject = @"ns-0123456789abcdef";
 
 @interface AstryxPhotoLibraryAnswersParityHostedTests : XCTestCase
 @end

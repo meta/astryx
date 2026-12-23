@@ -46,6 +46,7 @@ import {OverMaterialContext} from '../internal/overMaterial';
 import {KEYBOARD_PERSIST_TAPS} from '../internal/scroll/keyboardTaps';
 import {isIOS} from '../platform/constants';
 import {ModalWindow} from '../internal/modalWindow';
+import {AnnounceWindow} from '../Layer/internal/context';
 
 /**
  * `mobileNav`'s config object (web Astryx's MobileNavConfig): `isOpen` controls the drawer (the shell keeps no state of
@@ -256,7 +257,8 @@ export function AppShell({
     </OverMaterialContext.Provider>
   );
   // iOS: the library's window (the presentation host's over-full-screen presentation, internal/modalWindow), never React
-  // Native's Modal, whose window can outlive its owner. Android: React Native's Modal.
+  // Native's Modal, whose window can outlive its owner. Android: React Native's Modal, with the window's own assertive
+  // announcement region.
   const drawerAnimation = motion.reduced ? 'none' : 'fade';
   const drawer =
     hasMobileNav && !customDrawer ? (
@@ -273,7 +275,7 @@ export function AppShell({
           transparent
           animationType={drawerAnimation}
           onRequestClose={close}>
-          {drawerContent}
+          <AnnounceWindow>{drawerContent}</AnnounceWindow>
         </Modal>
       )
     ) : null;

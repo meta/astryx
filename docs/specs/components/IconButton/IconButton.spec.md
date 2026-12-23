@@ -30,15 +30,15 @@ system_specs: [spec:AST-085]
 
 ## Contract at a glance
 
-| Area                    | Contract                                                                                                                                                                                                                                                                                                                              |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Public contract         | None changes. IconButton takes Button's props without `isIconOnly`, `children`, and `endContent`, and requires `icon`.                                                                                                                                                                                                                |
-| Behavior                | IconButton always renders Button's icon-only mode: a button, square by default, named by `label` through `aria-label`, with no visible text. Every other behavior is Button's.                                                                                                                                                        |
-| End-user impact         | People see a compact, square-by-default action with the same feedback as any Button. Screen-reader users hear `label`. Sighted users get a visible hint only when the caller adds one.                                                                                                                                                |
-| Builder impact          | None.                                                                                                                                                                                                                                                                                                                                 |
-| Compatibility/readiness | Records shipped behavior, except `component:Button` FR4's icon-only height and width under a larger root font size or a set text size; no API, default, or DOM change. Button's link-mode focus, reduced-motion, self-colored-content, and FR4 icon-only height gaps apply unchanged; all four are listed under Current-state impact. |
-| Review checks           | Reject an IconButton that renders visible label text or end content, is not square with the default aspect and no `width`, loses its `aria-label`, or behaves differently from Button's icon-only mode.                                                                                                                               |
-| Governing rules         | `family:buttons` FR1, FR7, AV2, AV6; `component:Button`; `spec:AST-085` FR1, FR4; `design:reduced-motion` DR1, DR2; `architecture:component-size-cascade`; `architecture:public-component-api`.                                                                                                                                       |
+| Area                    | Contract                                                                                                                                                                                                                                                                                                                                                                   |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Public contract         | None changes. IconButton takes Button's props without `isIconOnly`, `children`, and `endContent`, and requires `icon`.                                                                                                                                                                                                                                                     |
+| Behavior                | IconButton always renders Button's icon-only mode: a button, square by default, named by `label` through `aria-label`, with no visible text. Every other behavior is Button's.                                                                                                                                                                                             |
+| End-user impact         | People see a compact, square-by-default action with the same feedback as any Button. Screen-reader users hear `label`. Sighted users get a visible hint only when the caller adds one.                                                                                                                                                                                     |
+| Builder impact          | None.                                                                                                                                                                                                                                                                                                                                                                      |
+| Compatibility/readiness | Records shipped behavior, except `component:Button` FR4's icon-only height and width under a larger root font size or a set text size, and Button FR20's icon press target; no API, default, or DOM change. Button's link-mode focus, reduced-motion, self-colored-content, and FR4 icon-only height gaps apply unchanged; all four are listed under Current-state impact. |
+| Review checks           | Reject an IconButton that renders visible label text or end content, is not square with the default aspect and no `width`, loses its `aria-label`, or behaves differently from Button's icon-only mode.                                                                                                                                                                    |
+| Governing rules         | `family:buttons` FR1, FR7, AV2, AV6; `component:Button`; `spec:AST-085` FR1, FR4; `design:reduced-motion` DR1, DR2; `architecture:component-size-cascade`; `architecture:public-component-api`.                                                                                                                                                                            |
 
 This table is a review projection; the body below is authoritative.
 
@@ -56,7 +56,9 @@ Consumer usage lives in `IconButton.doc.mjs`.
   FR4's behavior fix (`[fix]`): an IconButton's height follows the label line
   under a larger root font size or a set text size, and its width follows its
   height; no public prop, default, export, or DOM change, and no change at the
-  default root size and the default text size
+  default root size and the default text size; and `component:Button` FR20's
+  behavior fix (`[fix]`): a press on the icon targets the content box, so a
+  theme's `:hover` on that icon no longer matches
 - Controlled/uncontrolled behavior: not applicable
 - Migration decision: none
 
@@ -88,7 +90,8 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Icon           | caller node             | The visible glyph; required.          | Every state; hidden behind the Spinner while pending, unless it paints its own colors (`component:Button` FR8 gap). | required | `component:IconButton` | Stable    | TypeScript rejects a missing `icon`.                           |
 
 Every other concept (variant, size, elevation, pending, availability, link
-mode, width, tooltip) is Button's, with Button's defaults.
+mode, width, tooltip, and the pressed theme state a caller's `aria-pressed`
+sets) is Button's, with Button's defaults (`component:Button` FR14, DEC-2).
 
 ## Behavioral and layout contract
 
@@ -106,12 +109,13 @@ mode, width, tooltip) is Button's, with Button's defaults.
 
 ### Representative states
 
-| State                | Required invariant                                             | Allowed variation           |
-| -------------------- | -------------------------------------------------------------- | --------------------------- |
-| At rest              | Square by default, named by `label`; icon only.                | Variant, size, theme paint. |
-| Floating (elevation) | Shadow for the chosen tier on the surface.                     | Tier.                       |
-| Loading              | Button's pending state: Spinner, `aria-busy`, still focusable. | Spinner delay.              |
-| Disabled             | Button's disabled state (`component:Button` FR10).             | Tooltip present or not.     |
+| State                | Required invariant                                               | Allowed variation            |
+| -------------------- | ---------------------------------------------------------------- | ---------------------------- |
+| At rest              | Square by default, named by `label`; icon only.                  | Variant, size, theme paint.  |
+| Floating (elevation) | Shadow for the chosen tier on the surface.                       | Tier.                        |
+| Loading              | Button's pending state: Spinner, `aria-busy`, still focusable.   | Spinner delay.               |
+| Disabled             | Button's disabled state (`component:Button` FR10).               | Tooltip present or not.      |
+| Pressed toggle       | `aria-pressed` set; `data-is-pressed` reflects it (Button FR14). | Theme paint for `isPressed`. |
 
 ### Transformation and precedence order
 

@@ -100,7 +100,7 @@ test('with the native view: props cross with their defaults; events arrive typed
   );
   act(() =>
     host.props.onThumbnailError({
-      nativeEvent: {reason: 'not-allowed', message: 'Preview'},
+      nativeEvent: {reason: 'not-allowed', message: 'blocked by the host'},
     }),
   );
   expect(onLoad).toHaveBeenCalledWith({width: 360, height: 270});
@@ -113,7 +113,7 @@ test('with the native view: props cross with their defaults; events arrive typed
   expect(onError).toHaveBeenNthCalledWith(3, {
     ok: false,
     reason: 'not-allowed',
-    message: 'Preview',
+    message: 'blocked by the host',
   });
   const contain = mount(
     <PhotoThumbnail assetId={ASSET} contentMode="contain" />,

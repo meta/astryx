@@ -53,6 +53,7 @@ import {useAstryxContextValue} from '../theme/internal/state';
 import type {IconCoreProps} from './Icon.contract';
 import {framedSquare, ICON_SIZE_DP, useIconStyles} from './Icon.styles';
 import {useInspectable} from '../platform/inspect/InspectProvider';
+import {screenReaderElementProps} from '../internal/screenReaderElement';
 
 export type IconProps = IconCoreProps & RNBaseProps;
 
@@ -62,7 +63,7 @@ const DECORATIVE = {
   importantForAccessibility: 'no-hide-descendants',
 } as const;
 const NO_VECTOR_VIEW =
-  "Icon: the platform's vector view (AstryxVectorView) is not in this binary, so the built-in icons draw nothing. Every app with @astryxdesign/react-native's native platform has it; in a Preview project, update the host app (the host check names the missing view); in Jest, install it with installPlainVectorViewForTesting from @astryxdesign/react-native/testing.";
+  "Icon: the platform's vector view (AstryxVectorView) is not in this binary, so the built-in icons draw nothing. Every app with @astryxdesign/react-native's native platform has it; in a namespaced runtime, update the app (the host check names the missing view); in Jest, install it with installPlainVectorViewForTesting from @astryxdesign/react-native/testing.";
 
 /** The glyph's scene for one colour and weight, memoised per glyph object (NativeVectorView serialises a scene once per object). */
 function useGlyphScene(
@@ -115,7 +116,7 @@ export function Icon({
       : s.color[color];
   const accessibility = label
     ? ({
-        accessible: true,
+        ...screenReaderElementProps(),
         accessibilityRole: 'image',
         accessibilityLabel: label,
       } as const)

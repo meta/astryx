@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Lab code: not a support claim. A Fresco cache key scoped to a Preview project's namespace (AstryxImagePipeline.kt):
+// Lab code: not a support claim. A Fresco cache key scoped to a namespaced runtime's namespace (AstryxImagePipeline.kt):
 // equal only to the same key of the same namespace and generation, so the app pipeline's memory caches, its disk cache
 // (whose file name hashes `uriString`) and its request multiplexing keep a project's images apart from the app's and
 // from other projects'. The generation changes when the project's data is removed (ProjectImageGenerations), so a
@@ -34,7 +34,7 @@ internal class ProjectCacheKey(val namespace: String, val inner: CacheKey, val g
  * Per-namespace generations of project image keys, and the disk keys handed out this process (for removal). Pure
  * bookkeeping; persistence is the caller's (AstryxImagePipeline keeps generations in SharedPreferences). Remembered
  * keys are held only for namespaces with a running host: a purge (`advance`) or the host's teardown (`forget`) drops a
- * namespace's set, so the bookkeeping is bounded by the images of the projects running now.
+ * namespace's set, so the bookkeeping is bounded by the images of the namespaces in use now.
  */
 internal class ProjectImageGenerations(private val load: (String) -> Long, private val save: (String, Long) -> Unit) {
   private val generations = HashMap<String, Long>()

@@ -31,7 +31,7 @@
 // - Change events: the module registers as a PHPhotoLibraryChangeObserver once the app can read (after its first
 //   `getAccess`, `requestAccess` or `listAssets`) and re-reads the access when the app becomes active; both coalesce to
 //   one `onLibraryChange` a second. The PHAsset and thumbnail caches are dropped on a change.
-// - A Preview project's runtime gets `not-allowed` from every method (the photo library is the app's alone).
+// - A namespaced runtime gets `not-allowed` from every method (the photo library is the app's alone).
 // - Teardown (`invalidate`): the observer goes, running exports are cancelled and answered `unavailable`.
 //
 // This file has no React Native type: the work answers in the seam's records (AstryxPhotoLibraryModule, seam/README.md)
@@ -229,7 +229,7 @@ static AstryxPhotoLibrarySeamPhotoCancelExportResult *AstryxPhotoCancelRecord(NS
   [NSNotificationCenter.defaultCenter removeObserver:self];
 }
 
-/** The app's own runtime only: a Preview project's runtime never reads the person's photo library. */
+/** The app's own runtime only: a namespaced runtime never reads the person's photo library. */
 - (BOOL)isProject
 {
   return ![_storageNamespace() isEqualToString:@"app"];
@@ -301,7 +301,7 @@ static AstryxPhotoLibrarySeamPhotoCancelExportResult *AstryxPhotoCancelRecord(NS
   void (^resolve)(NSDictionary *) = ^(NSDictionary *answer) {
     resolveResult(AstryxPhotoAccessRecord(answer));
   };
-  if (self.isProject) return resolve(AstryxPhotoAccessFailure(@"not-allowed", @"A Preview project may not read the photo library"));
+  if (self.isProject) return resolve(AstryxPhotoAccessFailure(@"not-allowed", @"A namespaced runtime may not read the photo library"));
   [self startObservingIfReadable];
   resolve(AstryxPhotoAccessAnswer());
 }
@@ -311,7 +311,7 @@ static AstryxPhotoLibrarySeamPhotoCancelExportResult *AstryxPhotoCancelRecord(NS
   void (^resolve)(NSDictionary *) = ^(NSDictionary *answer) {
     resolveResult(AstryxPhotoAccessRecord(answer));
   };
-  if (self.isProject) return resolve(AstryxPhotoAccessFailure(@"not-allowed", @"A Preview project may not read the photo library"));
+  if (self.isProject) return resolve(AstryxPhotoAccessFailure(@"not-allowed", @"A namespaced runtime may not read the photo library"));
   if (AstryxPhotoCurrentStatus() != PHAuthorizationStatusNotDetermined) {
     [self startObservingIfReadable];
     return resolve(AstryxPhotoAccessAnswer());
@@ -331,13 +331,13 @@ static AstryxPhotoLibrarySeamPhotoCancelExportResult *AstryxPhotoCancelRecord(NS
   void (^resolve)(NSDictionary *) = ^(NSDictionary *answer) {
     resolveResult(AstryxPhotoAccessRecord(answer));
   };
-  if (self.isProject) return resolve(AstryxPhotoAccessFailure(@"not-allowed", @"A Preview project may not read the photo library"));
+  if (self.isProject) return resolve(AstryxPhotoAccessFailure(@"not-allowed", @"A namespaced runtime may not read the photo library"));
   if (@available(iOS 15.0, *)) {
     if (AstryxPhotoCurrentStatus() != PHAuthorizationStatusLimited) return resolve(AstryxPhotoAccessFailure(@"invalid-option", @"The picker changes a limited selection: access is not limited"));
     [self startObservingIfReadable];
     dispatch_async(dispatch_get_main_queue(), ^{
-      // The app runtime's presenter: the key window's top controller, or the host's chrome window over a shown Preview
-      // project (AstryxSurfacePresenter.h; this module serves only the app's runtime).
+      // The app runtime's presenter: the key window's top controller, or the host's chrome window over a shown namespaced
+      // runtime (AstryxSurfacePresenter.h; this module serves only the app's runtime).
       UIViewController *top = AstryxPresenterForSurface(nil, nil);
       if (top == nil) return resolve(AstryxPhotoAccessFailure(@"unavailable", @"No view controller to present the picker from"));
       [PHPhotoLibrary.sharedPhotoLibrary presentLimitedLibraryPickerFromViewController:top
@@ -363,7 +363,7 @@ static AstryxPhotoLibrarySeamPhotoCancelExportResult *AstryxPhotoCancelRecord(NS
     [answer addEntriesFromDictionary:empty];
     return answer;
   };
-  if (self.isProject) return resolve(failure(@"not-allowed", @"A Preview project may not read the photo library"));
+  if (self.isProject) return resolve(failure(@"not-allowed", @"A namespaced runtime may not read the photo library"));
   double pageSize = request.pageSize;
   if (!(pageSize >= 1 && pageSize == floor(pageSize) && pageSize <= (double)NSIntegerMax)) return resolve(failure(@"invalid-option", @"pageSize: a whole number from 1"));
   NSString *cursor = request.cursor ?: @"";
@@ -439,7 +439,7 @@ static AstryxPhotoLibrarySeamPhotoCancelExportResult *AstryxPhotoCancelRecord(NS
     answer[@"albums"] = @[];
     return answer;
   };
-  if (self.isProject) return resolve(failure(@"not-allowed", @"A Preview project may not read the photo library"));
+  if (self.isProject) return resolve(failure(@"not-allowed", @"A namespaced runtime may not read the photo library"));
   NSMutableSet<NSString *> *types = [NSMutableSet set];
   for (NSString *type in request.mediaTypes) {
     if (![type isEqualToString:@"image"] && ![type isEqualToString:@"video"]) return resolve(failure(@"invalid-option", [NSString stringWithFormat:@"mediaTypes: %@", type]));
@@ -484,7 +484,7 @@ static AstryxPhotoLibrarySeamPhotoCancelExportResult *AstryxPhotoCancelRecord(NS
     [answer addEntriesFromDictionary:@{@"id" : identifier, @"name" : @"", @"mimeType" : @"", @"size" : @(-1)}];
     return answer;
   };
-  if (self.isProject) return resolve(failure(@"not-allowed", @"A Preview project may not read the photo library"));
+  if (self.isProject) return resolve(failure(@"not-allowed", @"A namespaced runtime may not read the photo library"));
   if (identifier.length == 0) return resolve(failure(@"invalid-option", @"id: an asset id listAssets answered"));
   if (!AstryxPhotoCanRead()) return resolve(failure(@"denied", @"The app has no photo access"));
   dispatch_async(_listQueue, ^{
@@ -511,7 +511,7 @@ static AstryxPhotoLibrarySeamPhotoCancelExportResult *AstryxPhotoCancelRecord(NS
     answer[@"failures"] = @[];
     return answer;
   };
-  if (self.isProject) return resolve(failure(@"not-allowed", @"A Preview project may not read the photo library"));
+  if (self.isProject) return resolve(failure(@"not-allowed", @"A namespaced runtime may not read the photo library"));
   NSString *requestId = request.requestId ?: @"";
   NSString *format = request.format ?: @"";
   double maxPixels = request.maxPixels;

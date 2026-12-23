@@ -6,6 +6,8 @@
  * @input children, onClick, label; id/isHidden
  * @output iOS: expanded (above the bar), a 48 pt glass capsule spanning the bar's width; inline (TabBar minimized), a
  *   44 pt capsule between the bar's circles. The content lays itself out per placement (`useBottomAccessoryPlacement`).
+ *   Those heights (and Android's 56 dp card) are minimums: taller content (large text sizes) grows the surface, which
+ *   then keeps the default capsule's corner radius; the tab bar around it measures it.
  *   With the engine's GlassView the content sits inside the glass (interactive glass responds to its presses). Android:
  *   a Material 3 card above the navigation bar. With `onClick` the capsule is a button named by `label`; its own buttons
  *   stay separate elements.
@@ -26,7 +28,12 @@ import {useInspectable} from '../platform/inspect/InspectProvider';
 import {pressHandler} from '../internal/pressProps';
 import {Pressable} from '../platform/Pressable';
 import type {BottomAccessoryCoreProps} from './BottomAccessory.contract';
-import {useBottomAccessoryStyles} from './BottomAccessory.styles';
+import {
+  ACCESSORY_EXPANDED_HEIGHT,
+  ACCESSORY_INLINE_HEIGHT,
+  useBottomAccessoryStyles,
+  useGrowingAccessoryCorner,
+} from './BottomAccessory.styles';
 
 export type BottomAccessoryProps = BottomAccessoryCoreProps & RNBaseProps;
 
@@ -72,6 +79,11 @@ export function BottomAccessory({
   const paintState = useGlassPaint();
   const baseProps = baseTargetProps(base);
   const id = base.id;
+  const corner = useGrowingAccessoryCorner(
+    placement === 'inline'
+      ? ACCESSORY_INLINE_HEIGHT
+      : ACCESSORY_EXPANDED_HEIGHT,
+  );
   if (
     __DEV__ &&
     onClick !== undefined &&
@@ -105,9 +117,10 @@ export function BottomAccessory({
   return (
     <GlassSurface
       {...baseProps}
+      onLayout={corner.onLayout}
       paintState={paintState}
       isInteractive
-      cornerRadius="capsule"
+      cornerRadius={corner.cornerRadius}
       style={[
         s.root,
         placement === 'inline' ? s.inline : s.expanded,

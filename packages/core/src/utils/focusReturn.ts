@@ -530,7 +530,7 @@ const RECORDED_PLACES = 4;
 
 function tabStopsIn(container: Element): HTMLElement[] {
   return getFocusableElements(container as HTMLElement).filter(
-    element => element.tabIndex >= 0 && !element.matches(':disabled'),
+    element => element.tabIndex >= 0,
   );
 }
 
@@ -742,38 +742,6 @@ function isInsideClosingLayer(element: Element): boolean {
   return false;
 }
 
-function isRendered(element: Element): boolean {
-  const checkVisibility = (
-    element as Element & {
-      checkVisibility?: (options?: {visibilityProperty?: boolean}) => boolean;
-    }
-  ).checkVisibility;
-  if (typeof checkVisibility === 'function') {
-    return checkVisibility.call(element, {visibilityProperty: true});
-  }
-  const view = element.ownerDocument.defaultView;
-  for (
-    let current: Element | null = element;
-    current != null;
-    current = current.parentElement
-  ) {
-    if (current.hasAttribute('hidden')) {
-      return false;
-    }
-    // A popover's own display follows its open state, which an engine
-    // without `checkVisibility` may not reflect in computed style; an open
-    // layer that holds a candidate is not the reason to skip it.
-    const style = view?.getComputedStyle(current);
-    if (style?.display === 'none' && !current.hasAttribute('popover')) {
-      return false;
-    }
-    if (current === element && style?.visibility === 'hidden') {
-      return false;
-    }
-  }
-  return true;
-}
-
 /**
  * Whether an open modal dialog makes `element` inert: it is outside every
  * modal dialog while one is open. The browser sets no `inert` attribute for
@@ -804,8 +772,7 @@ function canTakeReturnedFocus(element: Element | null): element is HTMLElement {
     // the focus trap judges them.
     isVisiblyFocusable(element) &&
     !isInertUnderModalDialog(element) &&
-    !isInsideClosingLayer(element) &&
-    isRendered(element)
+    !isInsideClosingLayer(element)
   );
 }
 

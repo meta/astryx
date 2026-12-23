@@ -16,6 +16,7 @@ import {
   restoreControlsPackage,
 } from '../../test/nativeControls';
 import {themedElement} from '../../test/render';
+import {press} from '../../test/tree';
 import {ButtonGroup} from '../ButtonGroup/ButtonGroup';
 import {MediaTheme} from '../theme/MediaTheme';
 import {AstryxCapabilitiesProvider} from '../platform/capabilities/context';
@@ -24,6 +25,7 @@ import type {
   NativePresentationPreference,
 } from '../platform/presentation/controls';
 import {resetPresentationWarnings} from '../platform/presentation/usePresentation';
+import {DropdownMenu} from '../DropdownMenu/DropdownMenu';
 import {Button, type ButtonProps} from './Button';
 
 const mounted: ReactTestRenderer[] = [];
@@ -84,6 +86,59 @@ const button = (props: Partial<ButtonProps> = {}) => (
 );
 
 describe('Button native presentation', () => {
+  it('a native Button with aria-haspopup alone draws the Astryx button and says the menu word', () => {
+    const tree = mount(
+      <Button
+        id="share"
+        label="Share"
+        presentation="native"
+        aria-haspopup="menu"
+        onClick={() => {}}
+      />,
+    );
+    expect(nativeHosts(tree)).toHaveLength(0);
+    const node = tree.root.findAll(
+      n =>
+        typeof n.type === 'string' &&
+        n.props.testID === 'share' &&
+        n.props.accessibilityRole === 'button',
+    )[0]!;
+    expect(node.props.accessibilityHint).toBe('Menu');
+  });
+
+  it('a menu trigger given aria-expanded draws the Astryx button, which says the state', () => {
+    const tree = mount(
+      <DropdownMenu
+        id="m"
+        presentation="popover"
+        items={[{label: 'Name'}, {label: 'Date'}]}
+        renderTrigger={t => (
+          <Button id="sort" label="Sort" presentation="native" {...t} />
+        )}
+      />,
+    );
+    expect(nativeHosts(tree)).toHaveLength(0);
+    const pressable = () =>
+      tree.root.findAll(
+        node =>
+          typeof node.type === 'string' &&
+          node.props.testID === 'sort' &&
+          node.props.accessibilityRole === 'button',
+      )[0]!;
+    expect(pressable().props.accessibilityState.expanded).toBe(false);
+    expect(pressable().props.accessibilityHint).toBe('Menu');
+    press(pressable());
+    expect(pressable().props.accessibilityState.expanded).toBe(true);
+    expect(
+      nativeHosts(
+        mount(button({presentation: 'native', 'aria-expanded': false})),
+      ),
+    ).toHaveLength(0);
+    expect(nativeHosts(mount(button({presentation: 'native'})))).toHaveLength(
+      1,
+    );
+  });
+
   it('hands the engine accessibilityLabel and accessibilityHint in place of the label and the tooltip hint', () => {
     const props = host(
       mount(

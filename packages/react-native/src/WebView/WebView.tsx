@@ -31,6 +31,7 @@ import {useAstryx} from '../theme/useAstryx';
 import type {WebViewCoreProps} from './WebView.contract';
 import {webSource, WebFallback} from './internal/WebFallback';
 import {useWebViewStyles} from './WebView.styles';
+import {HandedOnContext, reportUnknownProps} from '../../platform/src/warnings';
 
 /** What a WebView's `ref` can do. */
 export interface WebViewHandle {
@@ -72,6 +73,17 @@ export function WebView({
   ...base
 }: WebViewProps): React.JSX.Element {
   useInspectable('WebView', base);
+  // Before the fallback, so an unknown name reports where no native view draws the page too.
+  if (__DEV__) {
+    reportUnknownProps('WebView', base);
+    // WebView checks the session on every render under its own name; the platform web view skips that session object.
+    reportUnknownProps('WebView session', session);
+  }
+  // The hand-off only skips a development check, so a release build hands on nothing.
+  const handedOn = React.useMemo(
+    () => (__DEV__ ? {inner: 'NativeWebView session', value: session} : null),
+    [session],
+  );
   const s = useWebViewStyles();
   const a = useAstryx();
   const NativeWebView = useNativeWebView();
@@ -157,26 +169,28 @@ export function WebView({
       {...baseProps}
       accessibilityLabel={label}
       style={[s.root, baseProps.style]}>
-      <NativeWebView
-        source={source}
-        allowedOrigins={allowedOrigins ?? NO_ORIGINS}
-        colorScheme={a.mode}
-        textScale={a.textScale}
-        isScrollEnabled={isScrollEnabled}
-        layerTypeAndroid={layerTypeAndroid}
-        {...(session !== undefined ? {session} : null)}
-        {...(applicationNameForUserAgent !== undefined
-          ? {applicationNameForUserAgent}
-          : null)}
-        {...(userAgent !== undefined ? {userAgent} : null)}
-        {...(externalNavigation !== undefined ? {externalNavigation} : null)}
-        {...(reloadsOnContentProcessEnd === false
-          ? {reloadsOnContentProcessEnd: false}
-          : null)}
-        ref={view}
-        style={s.view}
-        {...handlers}
-      />
+      <HandedOnContext.Provider value={handedOn}>
+        <NativeWebView
+          source={source}
+          allowedOrigins={allowedOrigins ?? NO_ORIGINS}
+          colorScheme={a.mode}
+          textScale={a.textScale}
+          isScrollEnabled={isScrollEnabled}
+          layerTypeAndroid={layerTypeAndroid}
+          {...(session !== undefined ? {session} : null)}
+          {...(applicationNameForUserAgent !== undefined
+            ? {applicationNameForUserAgent}
+            : null)}
+          {...(userAgent !== undefined ? {userAgent} : null)}
+          {...(externalNavigation !== undefined ? {externalNavigation} : null)}
+          {...(reloadsOnContentProcessEnd === false
+            ? {reloadsOnContentProcessEnd: false}
+            : null)}
+          ref={view}
+          style={s.view}
+          {...handlers}
+        />
+      </HandedOnContext.Provider>
     </View>
   );
 }

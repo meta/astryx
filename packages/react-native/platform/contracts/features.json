@@ -52,6 +52,12 @@
     },
     "view:AstryxStackScreen": {
       "features": {
+        "search-field-colors": {
+          "what": "headerSearchBarOptions textColor, placeholderColor, tintColor, fieldColor: the native search field's typed text, placeholder and magnifier, tint and fill",
+          "platforms": [
+            "ios"
+          ]
+        },
         "screen-appearance": {
           "what": "appearance: the screen's own light/dark; while it is on top its navigation bar, status (Android: and navigation) bar glyphs, background and presented surfaces are in it, switched inside the push/pop transition's own frames; on an interactive back the bars switch only once it commits, and the iOS status bar glyphs hand over during the gesture as UIKit's own do"
         }
@@ -62,6 +68,13 @@
           "typesHash": "sha256:8d89e575b2f3d014c9e45265855e333625ff08c8e8debdccb8ca694a3c102420",
           "adds": [
             "screen-appearance"
+          ]
+        },
+        {
+          "specHash": "sha256:2ae772abba1e97308d4113569e74793c508234fba4d7862c9d04897b2c4e14f4",
+          "typesHash": "sha256:961040c419811c77be90111eea888c50f8ca8ef0637e32fd2d5354ba28c847e6",
+          "adds": [
+            "search-field-colors"
           ]
         }
       ]
@@ -108,7 +121,7 @@
     "module:AstryxPermissions": {
       "features": {
         "microphone": {
-          "what": "the `microphone` permission: get and request with the camera's states (iOS AVCaptureDevice audio authorization, Android RECORD_AUDIO), not-declared without the app's microphone declaration, not-allowed in a Preview project's runtime"
+          "what": "the `microphone` permission: get and request with the camera's states (iOS AVCaptureDevice audio authorization, Android RECORD_AUDIO), not-declared without the app's microphone declaration, not-allowed in a namespaced runtime"
         }
       }
     },
@@ -179,7 +192,7 @@
           "what": "open's drmType / drmLicenseUri / drmCertificateUri / drmContentId / drmHeaders: FairPlay Streaming on iOS (AVContentKeySession), Widevine and ClearKey on Android (Media3's DRM session manager); a type the platform lacks fails the open with bad-source"
         },
         "cache": {
-          "what": "open's cache keeps the source's bytes in the app's media cache (iOS: progressive http(s) through a resource loader that fetches each byte once; Android: SimpleCache for progressive and HLS), preload fills it without a player, cacheInfo / clearCache / setCacheLimit (LRU, default 1 GiB); ignored in a Preview project"
+          "what": "open's cache keeps the source's bytes in the app's media cache (iOS: progressive http(s) through a resource loader that fetches each byte once; Android: SimpleCache for progressive and HLS), preload fills it without a player, cacheInfo / clearCache / setCacheLimit (LRU, default 1 GiB); ignored in a namespaced runtime"
         },
         "forward-buffer": {
           "what": "open's forwardBuffer: seconds buffered ahead (iOS preferredForwardBufferDuration, Android the load control's maximum buffer)"
@@ -287,6 +300,50 @@
           "specHash": "sha256:ce61bacf2f6dff46e53b98fefe90a2f5339683eb5d5b7cb2fd78aa7ff91583db",
           "typesHash": "sha256:1c1ffdd7958199fc102ecb8e9a8107597d3825b473c629bf79627331b9ef91ef",
           "noBehaviourChange": "braces on every control statement (lint rule `curly`); the same statements run in the same order"
+        }
+      ]
+    },
+    "view:AstryxDragSnap": {
+      "features": {
+        "dismiss-velocity": {
+          "what": "onDragDismiss carries the release velocity (dp/ms along the locked axis), so a component's exit continues at the finger's speed"
+        },
+        "step-flick": {
+          "what": "stepFlickVelocity / stepFlickMinTravel: a release that fast settles on the first detent beyond it in the fling's direction (a switch thrown toward on turns on)"
+        },
+        "timed-move": {
+          "what": "moveDuration / moveEasing: the view's own moves (snapTo, an idle restIndex change) run on a timed cubic-bezier curve instead of the spring or an anchor"
+        },
+        "nearest-tie": {
+          "what": "nearestTieHigher: a release exactly between two detents settles on the higher index instead of the lower (a switch's midpoint turns it on in both directions)"
+        },
+        "dismiss-hold": {
+          "what": "after a dismissal the view holds where it was let go: a prop change does not re-anchor it (nor send that frame) until the next drag or snapTo / placeAt, so the component's exit runs to its end"
+        }
+      },
+      "changes": [
+        {
+          "specHash": "sha256:0498c8d1900ef4589a6f5dd31db370c1d5b07f5d14b01d2a1914ea59d2abb2f5",
+          "typesHash": "sha256:d1a58d24ff764d4d490159fbf0a0fe940a78702df5d5f00ed19fcbe31d7ddd17",
+          "adds": [
+            "dismiss-velocity",
+            "dismiss-hold"
+          ]
+        },
+        {
+          "specHash": "sha256:22cf6bb2ec8d34c51db10020c75908649eb60e41279901ba4e0d458539b6934a",
+          "typesHash": "sha256:d222f52eb38185560fe94a698a32ea05e63ce9248d13adf964f8e10350fffce9",
+          "adds": [
+            "step-flick",
+            "timed-move"
+          ]
+        },
+        {
+          "specHash": "sha256:b8851fa5d0a6fab80d9fdee37a17e7940a95b8e46237e8f0aea0409eafafec56",
+          "typesHash": "sha256:595af364388d761c8f2fe04bd7bb7341e0004a9f734bbed384e5245723f1c11f",
+          "adds": [
+            "nearest-tie"
+          ]
         }
       ]
     }

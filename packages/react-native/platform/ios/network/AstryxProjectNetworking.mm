@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// AstryxProjectNetworking: cookies and credentials of one Preview project never reach another project or the app.
+// AstryxProjectNetworking: cookies and credentials of one namespaced runtime never reach another project or the app.
 //
 // - Jar: `app` keeps NSHTTPCookieStorage.sharedHTTPCookieStorage. A project namespace gets
 //   +[NSHTTPCookieStorage sharedCookieStorageForGroupContainerIdentifier:] with an identifier derived from it: a
@@ -8,7 +8,7 @@
 // - Sessions: a project's configuration carries that jar, its own URL cache (`Caches/AstryxHTTP/<namespace>`, the
 //   capacities of the shared cache) and no credential store, so a URL credential or HTTP auth the app saved is never
 //   offered for the project.
-// - fetch, XMLHttpRequest and remote images in a project go through RCTNetworking; the project host builds the
+// - fetch, XMLHttpRequest and remote images in a project go through RCTNetworking; the embedder builds the
 //   project's RCTNetworking with AstryxProjectHTTPRequestHandler in place of RCTHTTPRequestHandler. It mirrors React
 //   Native's handler (one session, delegate per task, progress, redirects) with the namespace's configuration, and
 //   copies cookies on a redirect from the namespace's jar (React Native's reads the shared jar there). It also replaces
@@ -581,11 +581,10 @@ static NSString *const kAstryxOriginHeader = @"X-Astryx-Origin";
 
 /**
  * The `Origin` a project's request carries (src/network/origin.ts): `self` the URL's own http(s) origin (ws → http,
- * wss → https; the port only when not the scheme's default), `project` the project's recorded trust origin (nil: none).
+ * wss → https; the port only when not the scheme's default); `project` and any other mode answer nil (no Origin).
  */
 NSString *_Nullable AstryxProjectRequestOrigin(NSURL *url, NSString *_Nullable mode, NSString *ns)
 {
-  if ([mode.lowercaseString isEqualToString:@"project"]) return AstryxPreviewTrustOriginForNamespace(ns);
   if (![mode.lowercaseString isEqualToString:@"self"]) return nil; // no Origin unless asked
   NSString *scheme = url.scheme.lowercaseString ?: @"";
   if ([scheme isEqualToString:@"ws"]) scheme = @"http";
@@ -647,7 +646,7 @@ static BOOL AstryxSafeAcrossOrigins(NSString *name, BOOL hasBody)
 
 @synthesize moduleRegistry = _moduleRegistry;
 
-// Not exported (no RCT_EXPORT_MODULE): the project host hands it to the project's RCTNetworking directly, and the app's
+// Not exported (no RCT_EXPORT_MODULE): the embedder hands it to the project's RCTNetworking directly, and the app's
 // runtime never sees it.
 + (NSString *)moduleName
 {
@@ -704,7 +703,7 @@ static BOOL AstryxSafeAcrossOrigins(NSString *name, BOOL hasBody)
 }
 
 /**
- * A request the Preview policy refuses (`network: 'block'`, W2b): a task that never runs (so React Native can cancel it)
+ * A request the project policy refuses (`network: 'block'`, W2b): a task that never runs (so React Native can cancel it)
  * and a completion with the refusal on the Networking queue — React Native reports it as a failed fetch or XHR.
  */
 static NSURLSessionDataTask *AstryxRefusedRequest(NSURLRequest *request, id<RCTURLRequestDelegate> delegate, dispatch_queue_t queue)
@@ -715,7 +714,7 @@ static NSURLSessionDataTask *AstryxRefusedRequest(NSURLRequest *request, id<RCTU
     never = [NSURLSession sessionWithConfiguration:NSURLSessionConfiguration.ephemeralSessionConfiguration];
   });
   NSURLSessionDataTask *task = [never dataTaskWithURL:request.URL ?: [NSURL URLWithString:@"about:blank"]];
-  NSError *error = [NSError errorWithDomain:@"AstryxPreview" code:1 userInfo:@{NSLocalizedDescriptionKey : @"not-allowed: the network is not allowed for this Preview project"}];
+  NSError *error = [NSError errorWithDomain:@"AstryxProject" code:1 userInfo:@{NSLocalizedDescriptionKey : @"not-allowed: the network is not allowed for this runtime"}];
   dispatch_async(queue ?: dispatch_get_main_queue(), ^{
     [delegate URLRequest:task didCompleteWithError:error];
   });

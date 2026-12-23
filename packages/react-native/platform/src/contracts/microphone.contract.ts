@@ -2,8 +2,8 @@
 
 /**
  * The `./microphone` contract: `AstryxAudioRecorder` has the capability shape, reading the permission never prompts and
- * answers a permission state (or `not-declared` in an app that never declared the microphone, `not-allowed` in a Preview
- * project, a common reason without the module), and a bad start option is `invalid-option` before anything crosses — each
+ * answers a permission state (or `not-declared` in an app that never declared the microphone, `not-allowed` in a namespaced
+ * runtime, a common reason without the module), and a bad start option is `invalid-option` before anything crosses — each
  * a result, never a rejection. Nothing here records or shows a prompt, so a device runner can run it.
  */
 import type {MicrophoneCapabilityModule} from '../capabilities';

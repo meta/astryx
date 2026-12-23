@@ -395,7 +395,7 @@
     "note": "In the library's presentation seam but with no platform view: the library draws them (Switch is React Native's own system switch, tinted from tokens by the library), so every token reaches as the library draws it and `native` falls back to the default with one development warning."
   },
   "contentViews": {
-    "views": ["CameraView", "PdfView", "NativeVideoView", "NativeWebView", "PreviewHostView"],
+    "views": ["CameraView", "PdfView", "NativeVideoView", "NativeWebView"],
     "note": "Content views carry no theme chrome of their own (a camera feed, pages, a player, a page, a project): not in this table."
   }
 }

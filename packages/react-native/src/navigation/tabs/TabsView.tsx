@@ -2,7 +2,8 @@
 /**
  * The drawn tabs view (`render="drawn"`): visited tabs as full-size layers, the focused one shown, and the app's
  * `tabBar` floating over their bottom edge (its height reaches each tab's `useScreenInsets()`). Unfocused visited tabs stay mounted, laid out and unhidden by
- * `<Activity>`, but are transparent, not touchable and out of the accessibility tree.
+ * `<Activity>`, so they keep their state. They are transparent and inert (platform/src/focus/InertView.tsx), as the
+ * web hides an inactive tab panel: no touch, no screen reader and no keyboard focus.
  *
  * The focused tab's `bottomAccessory` has one owner. A tab bar that draws it (the default drawn bar, or a custom `tabBar`
  * that renders the library's `TabBar` with a `bottomAccessory`) lays it out with the bar, above it as the system tab
@@ -15,8 +16,10 @@
  * options resolved in it (an options function of the theme, `themed(…)`, the option sets of `useNavigationOptions()`;
  * plain values are kept as given). They change as the stack's push or pop transition starts on screen
  * (core/topScreenAppearance) and in the commit of a tab switch.
+ *
+ * Android: the bar and a docked accessory leave while a docked IME covers them (`imeCoversBarAfter`).
  */
-import React, {useLayoutEffect, useMemo, useState} from 'react';
+import React, {useCallback, useLayoutEffect, useMemo, useState} from 'react';
 import {StyleSheet, View} from 'react-native';
 import {TabActions} from '../router/actions';
 import type {
@@ -28,13 +31,23 @@ import type {NavigatorCore} from '../core/useNavigator';
 import type {Descriptor} from '../core/types';
 import type {TabsOptions} from './options';
 import {ScreenInsetsProvider} from '../core/insets';
-import {FootBarReportContext} from '../../TabBar/internal/footBarReport';
+import {
+  FootBarAwayContext,
+  FootBarReportContext,
+} from '../../TabBar/internal/footBarReport';
 import {BottomAccessoryClaimContext} from '../../TabBar/internal/bottomAccessoryClaim';
 import {useAstryx} from '../../theme/useAstryx';
-import {isIOS} from '../../platform/constants';
 import {DrawnTabAccessory} from './DrawnTabAccessory';
 import {screenContentLaidOut} from '../core/performance';
 import {LAUNCH_CONTENT_NATIVE_ID} from '../../../platform/src/performance/launchHold';
+import {InertView} from '../../../platform/src/focus/InertView';
+import {
+  InternalKeyboardDockView,
+  isKeyboardDockFollowingAvailable,
+  type KeyboardDockChange,
+} from '../../../platform/src/keyboard/KeyboardDockView';
+import {useKeyboardInset} from '../../platform/keyboard';
+import {isAndroid} from '../../platform/constants';
 import {useRootContext} from '../core/useNavigator';
 import {
   ThemeValueScope,
@@ -75,6 +88,22 @@ export type TabsViewProps = {
   /** The tab bar draws the focused tab's `bottomAccessory` itself from its first frame (the default drawn bar). */
   barDrawsAccessory?: boolean;
 };
+
+/**
+ * Whether a docked on-screen IME covers the drawn bar after an Android keyboard dock's report (`change`). The bar goes
+ * once a show has SETTLED (the IME has risen over it) and comes back at a hide's START (before the IME uncovers it), so
+ * its own change is never seen. A report with no IME height (hidden, a hardware keyboard with no on-screen IME, a
+ * floating IME) uncovers it; the start of a show keeps the current state.
+ */
+export function imeCoversBarAfter(
+  current: boolean,
+  change: Pick<KeyboardDockChange, 'height' | 'settled'>,
+): boolean {
+  if (change.height <= 0) {
+    return false;
+  }
+  return change.settled ? true : current;
+}
 
 export function TabsView({
   state,
@@ -166,8 +195,21 @@ export function TabsView({
   // reports its own height: positioned absolutely, its wrapper measures 0. A bar in flow is measured by its wrapper.
   const [barHeight, setBarHeight] = useState(0);
   const [footReport, setFootReport] = useState<number | null>(null);
+  // Hide-on-scroll has slid the floating bar wholly away (Android): the insets keep its room.
+  const [barAway, setBarAway] = useState(false);
   const measured = footReport ?? barHeight;
   const showBar = tabBar !== undefined && options?.tabBarHidden !== true;
+  // The keyboard dock reports each IME animation's start and end. An older binary has no dock, so the shared keyboard
+  // frame decides.
+  const android = isAndroid();
+  const watchesIme = android && isKeyboardDockFollowingAvailable();
+  const [imeSettledOverBar, setImeSettledOverBar] = useState(false);
+  const imeOverBarByFrame = useKeyboardInset(android && !watchesIme) > 0;
+  const imeCoversBar = watchesIme ? imeSettledOverBar : imeOverBarByFrame;
+  const onImeChange = useCallback((change: KeyboardDockChange) => {
+    setImeSettledOverBar(current => imeCoversBarAfter(current, change));
+  }, []);
+  const barOnScreen = showBar && !imeCoversBar;
   // The focused tab's bottom accessory: a bar that draws it claims it (BottomAccessoryClaimContext); otherwise this view
   // docks it above the bar (the system host docks it natively).
   const accessory = options?.bottomAccessory;
@@ -178,12 +220,17 @@ export function TabsView({
   // The bar covers the screens' frames by its full height from the bottom edge (its foot over the home indicator
   // included; a bar that draws the accessory measures it too), a docked accessory above it: each tab screen's bottom
   // inset is at least that (a floor over its own).
-  const covered = (showBar ? measured : 0) + (docked ? accessoryHeight : 0);
+  const covered = imeCoversBar
+    ? 0
+    : (showBar ? measured : 0) + (docked ? accessoryHeight : 0);
   const drawnBars = useMemo(
     () => (covered > 0 ? {bottom: covered} : undefined),
     [covered],
   );
-  const ios = isIOS();
+  // The screens may take the bar's room only while nothing stays above it: an accessory this view docks over the bar
+  // keeps its place while the bar is away.
+  const onScreenWhileAway =
+    barAway && showBar && !imeCoversBar && !docked ? 0 : undefined;
   const accessoryPosition = useMemo(
     () => ({bottom: showBar ? measured : 0}),
     [showBar, measured],
@@ -205,23 +252,22 @@ export function TabsView({
             return null;
           }
           return (
-            <View
+            <InertView
               key={route.key}
+              inert={!focused}
               style={[StyleSheet.absoluteFill, !focused && styles.unfocused]}
-              pointerEvents={focused ? 'auto' : 'none'}
-              accessibilityElementsHidden={!focused}
-              importantForAccessibility={
-                focused ? 'auto' : 'no-hide-descendants'
-              }
               nativeID={LAUNCH_CONTENT_NATIVE_ID}
               onLayout={() => screenContentLaidOut(store, route, 'tabs')}>
-              <ScreenInsetsProvider drawnBars={drawnBars} isFocused={focused}>
+              <ScreenInsetsProvider
+                drawnBars={drawnBars}
+                bottomBarOnScreen={onScreenWhileAway}
+                isFocused={focused}>
                 <TopScreenAppearanceContext.Provider
                   value={slots.publisherFor(route.key)}>
                   {descriptor.render()}
                 </TopScreenAppearanceContext.Provider>
               </ScreenInsetsProvider>
-            </View>
+            </InertView>
           );
         })}
       </View>
@@ -232,15 +278,12 @@ export function TabsView({
             style={[
               styles.bar,
               accessoryPosition,
-              ios
-                ? {
-                    paddingHorizontal: a.tokens.space.s4,
-                    paddingBottom: a.tokens.space.s2,
-                  }
-                : {
-                    paddingHorizontal: a.tokens.space.s3,
-                    paddingBottom: a.tokens.space.s2,
-                  },
+              imeCoversBar && styles.imeHidden,
+              // The theme's `s4` space from the edges on both platforms (16 in most themes; 24 in Matcha and Y2K).
+              {
+                paddingHorizontal: a.tokens.space.s4,
+                paddingBottom: a.tokens.space.s2,
+              },
             ]}
             onLayout={event =>
               setAccessoryHeight(event.nativeEvent.layout.height)
@@ -253,16 +296,25 @@ export function TabsView({
         ) : null}
         {showBar && tabBar ? (
           <View
-            style={styles.bar}
+            style={[styles.bar, !barOnScreen && styles.imeHidden]}
             onLayout={event => setBarHeight(event.nativeEvent.layout.height)}>
             <BottomAccessoryClaimContext.Provider value={setClaimed}>
               <FootBarReportContext.Provider value={setFootReport}>
-                {tabBar({state, descriptors, navigation})}
+                <FootBarAwayContext.Provider value={setBarAway}>
+                  {tabBar({state, descriptors, navigation})}
+                </FootBarAwayContext.Provider>
               </FootBarReportContext.Provider>
             </BottomAccessoryClaimContext.Provider>
           </View>
         ) : null}
       </ThemeValueScope>
+      {watchesIme ? (
+        <InternalKeyboardDockView
+          pointerEvents="none"
+          style={styles.imeWatch}
+          onKeyboardDockChange={onImeChange}
+        />
+      ) : null}
     </View>
   );
 }
@@ -271,6 +323,11 @@ const styles = StyleSheet.create({
   container: {flex: 1},
   content: {flex: 1},
   unfocused: {opacity: 0},
+  // No native view, so no touch or keyboard focus reaches the bar; React keeps its state. A native wrapper does not
+  // work: a floating bar sits outside its zero-height wrapper, and Android drops such a child from the accessibility tree.
+  imeHidden: {display: 'none'},
+  // The zero-size keyboard dock that reports the IME's animations (it has no children to move).
+  imeWatch: {position: 'absolute', left: 0, bottom: 0, width: 0, height: 0},
   // The bar floats over the screens' bottom edge; screens clear it through their insets.
   bar: {position: 'absolute', left: 0, right: 0, bottom: 0},
 });

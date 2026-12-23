@@ -251,7 +251,7 @@ static AstryxDirections AstryxDirectionOf(CGPoint translation)
 
 /** Collects the back-swipe recognizers of every enclosing navigation controller (react-native-screens'
  * RNSNavigationController is a UINavigationController). Nothing is installed on them. The walk stops at a
- * view-controller boundary: an owner inside a Preview project never relates itself to the app's back swipes. */
+ * view-controller boundary: an owner inside a namespaced runtime never relates itself to the app's back swipes. */
 - (void)attachToNavigation
 {
   [self detachFromNavigation];

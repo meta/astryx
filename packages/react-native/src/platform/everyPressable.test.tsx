@@ -120,7 +120,7 @@ describe('every press target is controlled: source', () => {
  * belongs here, never a press target people use.
  */
 const RAW_PRESSABLE_ALLOWED: Readonly<Record<string, string>> = {
-  // The scheduling-order probe (a separate app, index.schedprobe.js; never in the doc app): it records React Native's
+  // The scheduling-order probe (a separate app, index.schedprobe.js; never in the example app): it records React Native's
   // own order for a tap (press handler, microtasks, timers, render, effects) on a device, the reference another
   // engine's scheduler is compared with line by line. The library's Pressable
   // would put the press controller between the device's events and the probe, and the recorded device order would no
@@ -129,7 +129,7 @@ const RAW_PRESSABLE_ALLOWED: Readonly<Record<string, string>> = {
     "measures React Native's raw press order (the engine's device-order probe)",
 };
 
-// The doc app's sources; a checkout of the package alone has no doc app.
+// The example app's sources; a checkout of the package alone has no example app.
 (fs.existsSync(APP_SRC) ? describe : describe.skip)(
   'every press target is controlled: the doc-site app’s sources',
   () => {
@@ -180,13 +180,19 @@ const RAW_PRESSABLE_ALLOWED: Readonly<Record<string, string>> = {
   },
 );
 
-/** Hosts carrying Pressability's handlers: Pressable's View, and a pressable Text. */
+/**
+ * Hosts carrying Pressability's handlers: Pressable's View, and a pressable Text. Pressability always sets its focus pair
+ * with its responder handlers and `onClick`; a drag frame that also answers a keyboard's click (the drawn Switch's
+ * track) has the responder handlers and `onClick` but no focus pair, and is no press target.
+ */
 function pressResponders(root: ReactTestInstance): ReactTestInstance[] {
   return root.findAll(
     node =>
       isHost(node) &&
       typeof node.props.onResponderGrant === 'function' &&
       typeof node.props.onClick === 'function' &&
+      typeof node.props.onFocus === 'function' &&
+      typeof node.props.onBlur === 'function' &&
       typeof node.props.onResponderTerminationRequest === 'function',
   );
 }

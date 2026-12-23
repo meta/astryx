@@ -11,7 +11,7 @@ import React from 'react';
 import {I18nManager, Platform, StyleSheet, View} from 'react-native';
 import type {StyleProp, ViewStyle} from 'react-native';
 import {AstryxPlatform} from '../platform';
-// The view's spec is imported here, beside its probe (isSafeAreaViewAvailable): the project host check keeps it optional.
+// The view's spec is imported here, beside its probe (isSafeAreaViewAvailable): the embedder check keeps it optional.
 import SafeAreaViewHost from '../specs/AstryxSafeAreaViewNativeComponent';
 import {SafeAreaInsetsContext} from './SafeAreaProvider';
 import type {

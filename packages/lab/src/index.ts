@@ -290,25 +290,6 @@ export {
   type LogStreamLevel,
 } from './LogStream';
 
-// DiffViewer — read-only file diff (unified/split) for code review surfaces
-export {
-  DiffViewer,
-  parseUnifiedDiff,
-  createDiffFile,
-  type DiffViewerProps,
-  type DiffViewerViewMode,
-  type CreateDiffFileOptions,
-  type DiffViewerChangeIndicator,
-  type DiffViewerInlineHighlight,
-  type DiffViewerFile,
-  type DiffViewerFileStatus,
-  type DiffViewerHunk,
-  type DiffViewerLine,
-  type DiffViewerLineKind,
-  type DiffViewerLineRef,
-  type DiffViewerSide,
-} from './DiffViewer';
-
 // Table tree data source: load the children of a tree row when it expands
 export {
   useTableTreeDataSource,
@@ -410,3 +391,6 @@ export {
   type TablePrefetchTrigger,
   type UseTablePrefetchOptions,
 } from './TablePrefetch/useTablePrefetch';
+
+// Rating - a star rating: a radio group to pick one, or an image to show one
+export {Rating, type RatingProps, type RatingSize} from './Rating';

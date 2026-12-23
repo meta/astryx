@@ -22,7 +22,7 @@ export type UpdateCheckReason = 'no-answer' | 'unavailable' | 'refused';
 /**
  * The reasons `AstryxUpdates` adds to a provider's: `no-provider` (nothing registered), `unsupported-url` (an
  * `installUrl` that is not https: the platform never offers or opens one), `no-offer` (`install()`, or the hook's
- * `dismiss()`, with nothing offered), `invalid-version` (`dismiss('')`). A Preview project's runtime answers the common
+ * `dismiss()`, with nothing offered), `invalid-version` (`dismiss('')`). A namespaced runtime answers the common
  * `not-allowed`.
  */
 export type UpdatesReason =

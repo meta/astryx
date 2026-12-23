@@ -6,6 +6,7 @@
 #import <math.h>
 
 #import "AstryxPlatformRegistry.h"
+#import "AstryxStorageNamespace.h"
 
 NSString *const AstryxTestProbeForceNamespaceArgument = @"astryxForceProjectNamespace";
 NSString *const AstryxTestProbeLeakArgument = @"astryxLeakProbe";
@@ -55,8 +56,8 @@ NSData *AstryxTestProbesSnapshotContent(double request, NSString *snapshotJSON)
 
 static void AstryxInstallForcedNamespace(NSString *ns)
 {
-  // A project namespace only (`preview-…`): the app's own namespace or another word would widen, not restrict.
-  if (![ns hasPrefix:@"preview-"] || ns.length <= @"preview-".length) return;
+  // A project namespace only (`ns-…`): the app's own namespace or another word would widen, not restrict.
+  if (![ns hasPrefix:AstryxProjectNamespacePrefix] || ns.length <= AstryxProjectNamespacePrefix.length) return;
   AstryxPlatformRegistry.shared.forcedNamespaceForAppViews = ns;
 }
 

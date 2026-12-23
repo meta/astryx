@@ -182,7 +182,7 @@ test('prebuild check: the Podfile and Gradle lines the plugin writes reach the p
   };
   const prebuild = (app, libraryDir) => {
     const plugin = require(path.join(path.dirname(libraryDir), `${path.basename(libraryDir)}-expo`, 'app.plugin.js'));
-    plugin({_internal: {projectRoot: app}, ios: {bundleIdentifier: 'com.example.app'}, android: {package: 'com.example.app'}}, {capabilities: ['controls']});
+    plugin({_internal: {projectRoot: app}, ios: {bundleIdentifier: 'com.example.app'}, android: {package: 'com.example.app'}}, {capabilities: ['pdf']});
     const {mods} = require(path.join(app, 'node_modules', '@expo', 'config-plugins'));
     const ios = mods.find(([kind, , platform]) => kind === 'dangerous' && platform === 'ios');
     return Promise.resolve(ios[1]({modRequest: {platformProjectRoot: path.join(app, 'ios'), projectRoot: app}})).then(() => {
@@ -220,14 +220,14 @@ test('prebuild check: the Podfile and Gradle lines the plugin writes reach the p
       const line = podfile.split('\n').find(text => text.includes('astryx_platform') && text.startsWith('require'));
       assert.ok(line, `${label}: the Podfile has the helper require`);
       if (expectLine) assert.equal(line, expectLine, label);
-      assert.match(podfile, /astryx_capabilities\(%w\[controls\]\) # /, label);
+      assert.match(podfile, /astryx_capabilities\(%w\[pdf\]\) # /, label);
       const helper = resolveRequire(app, line);
       assert.ok(fs.existsSync(helper), `${label}: ${line} reaches ${helper}`);
       assert.equal(fs.realpathSync(helper), fs.realpathSync(path.join(installed, 'platform', 'scripts', 'podfile', 'astryx_platform.rb')), label);
       // A second prebuild leaves the Podfile as it is.
       assert.equal((await prebuild(app, installed)).podfile, podfile, `${label}: idempotent`);
       // Gradle: the capability property, and the autolinking paths under the installed folder.
-      assert.deepEqual(gradle.find(entry => entry.key === 'astryxCapabilities'), {type: 'property', key: 'astryxCapabilities', value: 'controls'}, label);
+      assert.deepEqual(gradle.find(entry => entry.key === 'astryxCapabilities'), {type: 'property', key: 'astryxCapabilities', value: 'pdf'}, label);
       const android = require(path.join(installed, 'react-native.config.js')).dependency.platforms.android;
       assert.ok(fs.existsSync(path.join(installed, android.sourceDir, 'build.gradle')), `${label}: Gradle module`);
       assert.ok(fs.existsSync(path.join(installed, android.sourceDir, android.cmakeListsPath)), `${label}: CMake list`);
@@ -279,8 +279,9 @@ test('bare plugin line: options from package.json astryx; the shell block fills 
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'astryx-bare-plugin-'));
   try {
     const shell = {name: 'Fixture', displayName: 'Fixture App', ios: {bundleIdentifier: 'org.example.fixture', entitlements: {'com.apple.developer.associated-domains': ['applinks:example.org']}}, android: {applicationId: 'org.example.fixture'}};
-    fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({name: 'fixture', astryx: {capabilities: ['controls'], shell, preview: {}}}));
-    assert.deepEqual(packageOptions(root), {capabilities: ['controls']});
+    const astryx = {capabilities: ['pdf'], shell};
+    fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({name: 'fixture', astryx}));
+    assert.deepEqual(packageOptions(root), {capabilities: ['pdf']});
     assert.equal(packageOptions(path.join(root, 'nope')), null);
     const stub = path.join(root, 'node_modules', '@expo', 'config-plugins');
     fs.mkdirSync(stub, {recursive: true});
@@ -294,7 +295,7 @@ test('bare plugin line: options from package.json astryx; the shell block fills 
     assert.equal(config.android.package, 'com.example.host', 'set by the app: kept');
     assert.ok(config.ios.privacyManifests.NSPrivacyAccessedAPITypes.length > 0, 'the capabilities\' required reasons reach Expo\'s privacy manifest');
     const gradle = mods.find(([kind]) => kind === 'withGradleProperties')[1]({modResults: []}).modResults;
-    assert.deepEqual(gradle.find(entry => entry.key === 'astryxCapabilities'), {type: 'property', key: 'astryxCapabilities', value: 'controls'}, 'capabilities from package.json');
+    assert.deepEqual(gradle.find(entry => entry.key === 'astryxCapabilities'), {type: 'property', key: 'astryxCapabilities', value: 'pdf'}, 'capabilities from package.json');
     for (const kind of ['withXcodeProject', 'withAppBuildGradle', 'withEntitlementsPlist', 'withStringsXml']) assert.ok(mods.some(([name]) => name === kind), kind);
     assert.deepEqual(mods.filter(([kind]) => kind === 'withDangerousMod').map(([, , platform]) => platform).sort(), ['android', 'ios', 'ios']);
     const strings = mods.find(([kind]) => kind === 'withStringsXml')[1]({modResults: {resources: {string: [{$: {name: 'app_name'}, _: 'Fixture'}]}}}).modResults;
@@ -320,7 +321,7 @@ test('ASTRYX_SHELL_PROFILE: the plugin applies the block\'s profile at prebuild;
   const saved = process.env.ASTRYX_SHELL_PROFILE;
   try {
     const shell = {name: 'Fixture', entry: 'index.app', ios: {bundleIdentifier: 'org.example.fixture'}, android: {applicationId: 'org.example.fixture'}, profiles: {testing: {entry: 'index.testing', launchModules: ['FixtureMock'], launchArgumentAliases: ['FixtureModule']}}};
-    fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({name: 'fixture', astryx: {capabilities: ['controls'], shell}}));
+    fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({name: 'fixture', astryx: {capabilities: ['pdf'], shell}}));
     const stub = path.join(root, 'node_modules', '@expo', 'config-plugins');
     fs.mkdirSync(stub, {recursive: true});
     fs.writeFileSync(path.join(stub, 'package.json'), JSON.stringify({name: '@expo/config-plugins', main: 'index.js'}));

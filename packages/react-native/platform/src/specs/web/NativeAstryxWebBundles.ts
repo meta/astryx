@@ -120,7 +120,7 @@ export type WebBundlePrewarmRequest = {
 };
 
 export type WebBundlePrewarmResult = {
-  /** `ok` or `error` (`invalid-config`, `not-found`; `not-allowed` in any runtime but the app's: a Preview project keeps no warm pages). */
+  /** `ok` or `error` (`invalid-config`, `not-found`; `not-allowed` in any runtime but the app's: a namespaced runtime keeps no warm pages). */
   status: string;
   /** The pool's id, for `releaseWarm` (a later `prewarm` of the same bundle and path answers a new one). */
   poolId: string;

@@ -3,7 +3,7 @@
 /**
  * The `./photos` contract: the thumbnail view's probe is a boolean and the view is a component (its behaviour is a view
  * test's); `AstryxPhotoLibrary` has the capability shape, `canPresentLimitedPicker()` is a boolean, `getAccess()` answers
- * one of the five access states without asking (`not-allowed` in a Preview project), a bad option is `invalid-option`
+ * one of the five access states without asking (`not-allowed` in a namespaced runtime), a bad option is `invalid-option`
  * before anything crosses, an aborted signal is `cancelled`, and a change listener can be removed — each a result,
  * never a rejection. Nothing here asks the person for access or opens a picker (the device runner runs it unattended).
  */
@@ -35,7 +35,7 @@ export function describeContract(
     expect(typeof AstryxPhotoLibrary.canPresentLimitedPicker()).toBe('boolean');
   });
 
-  test('photo library: getAccess answers an access state without asking (not-allowed in a Preview project)', async () => {
+  test('photo library: getAccess answers an access state without asking (not-allowed in a namespaced runtime)', async () => {
     const result = await AstryxPhotoLibrary.getAccess();
     if (!AstryxPhotoLibrary.isAvailable()) {
       return expectCommonFailure(harness, result);

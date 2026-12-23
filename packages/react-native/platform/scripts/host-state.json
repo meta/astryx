@@ -1,5 +1,5 @@
 {
-  "rule": "H1 (scripts/check-host-state.mjs): every process-wide mutable declaration in the natives is listed here with the scope that keeps two React Native hosts (the host app's runtime and a Preview project's) apart. Scopes: per-namespace, per-host, one-slot, process, once, test-only. An entry names the file (platform-relative), the symbol, the scope and why; `occurrences` when one file declares the symbol more than once.",
+  "rule": "H1 (scripts/check-host-state.mjs): every process-wide mutable declaration in the natives is listed here with the scope that keeps two React Native hosts (the app's runtime and a namespaced runtime's) apart. Scopes: per-namespace, per-host, one-slot, process, once, test-only. An entry names the file (platform-relative), the symbol, the scope and why; `occurrences` when one file declares the symbol more than once.",
   "entries": [
     {
       "file": "ios/controls/AstryxNativeButtonView.mm",
@@ -29,7 +29,7 @@
       "file": "ios/AstryxStatusBarForwarding.mm",
       "symbol": "controllers",
       "scope": "process",
-      "reason": "Weakly held navigation and tab controllers that may decide the window's status bar and home indicator (looked up per window). A project's controllers are kept out by the Preview view-controller boundary (pending); today a project is served no navigation view."
+      "reason": "Weakly held navigation and tab controllers that may decide the window's status bar and home indicator (looked up per window). A project's controllers are kept out by the embedder's view-controller boundary (pending); today a project is served no navigation view."
     },
     {
       "file": "ios/icons/AstryxIconCache.mm",
@@ -165,12 +165,6 @@
       "occurrences": 2
     },
     {
-      "file": "ios/storage/AstryxStorageNamespace.mm",
-      "symbol": "origins",
-      "scope": "per-namespace",
-      "reason": "Each project namespace's trust origin, keyed by namespace."
-    },
-    {
       "file": "ios/web/AstryxWebSessionsService.mm",
       "symbol": "table",
       "scope": "per-namespace",
@@ -235,7 +229,7 @@
       "file": "ios/web/AstryxWebWarmPool.mm",
       "symbol": "entries",
       "scope": "per-namespace",
-      "reason": "The warm-page pools, keyed `<namespace>|<bundle>|<path>`, each holding the record of the bundle its runtime registered. Only the app's runtime makes pools (prewarm answers not-allowed in a Preview project's namespace), a page is taken only by a view of the same namespace and bundle folder, and a runtime's pools go when its module is invalidated. Main thread."
+      "reason": "The warm-page pools, keyed `<namespace>|<bundle>|<path>`, each holding the record of the bundle its runtime registered. Only the app's runtime makes pools (prewarm answers not-allowed in a namespaced runtime's namespace), a page is taken only by a view of the same namespace and bundle folder, and a runtime's pools go when its module is invalidated. Main thread."
     },
     {
       "file": "ios/web/AstryxWebWarmPool.mm",
@@ -265,7 +259,7 @@
       "file": "ios/images/AstryxImagePipeline.mm",
       "symbol": "+shared",
       "scope": "process",
-      "reason": "The app runtime's image caches (decoded pictures in memory, downloaded bytes on disk) and its one request per URL. Only the app's runtime reads or fills them: AstryxImageView refuses a view a Preview project's runtime mounted (not-allowed) before it asks, so a project is never served the app's pictures and never adds its own."
+      "reason": "The app runtime's image caches (decoded pictures in memory, downloaded bytes on disk) and its one request per URL. Only the app's runtime reads or fills them: AstryxImageView refuses a view a namespaced runtime mounted (not-allowed) before it asks, so a project is never served the app's pictures and never adds its own."
     },
     {
       "file": "android/src/main/java/org/astryx/platform/AstryxActivities.kt",
@@ -274,22 +268,40 @@
       "reason": "The app's activities as they are created and resumed (Application.registerActivityLifecycleCallbacks): the window stack both hosts live in. No runtime data."
     },
     {
+      "file": "android/src/main/java/org/astryx/platform/focus/AstryxFocusReveal.kt",
+      "symbol": "installed",
+      "scope": "process",
+      "reason": "The window roots whose focus changes it follows (weakly held), so a window gets its one listener once. The listener reads only the views of the window the focus moved in. No runtime data."
+    },
+    {
+      "file": "android/src/main/java/org/astryx/platform/focus/ContextMenuKey.kt",
+      "symbol": "openMenus",
+      "scope": "process",
+      "reason": "The open key-opened menu of each window (window roots weakly held as keys), from the menu's first row until it closes, when its entry goes. Keyed per window, not per host: a window shows one host's views at a time, and the key handler reads only the entry of the window the key reached. The entry holds its hand-off weakly (the hand-off holds the menu's views). No runtime data."
+    },
+    {
+      "file": "android/src/main/java/org/astryx/platform/focus/ForwardFocusOrder.kt",
+      "symbol": "installed",
+      "scope": "process",
+      "reason": "The window roots with the key listener on (weakly held keys; the listener reads the root it is called with, and no entry holds a view), each with the stack screens that asked for it (weakly held), so a window gets one listener and loses it, with its entry, when its last screen uninstalls it. No runtime data."
+    },
+    {
       "file": "android/src/main/java/org/astryx/platform/AstryxBackOrder.kt",
       "symbol": "inner",
       "scope": "process",
-      "reason": "The inner back owners (a running Preview project's host), held weakly: re-asserted after an outer runtime's back callback re-adds itself, so a project's back reaches its own runtime first. Holds no runtime data; each owner's callbacks receive the owner and capture nothing."
+      "reason": "The inner back owners (a running namespaced runtime's host), held weakly: re-asserted after an outer runtime's back callback re-adds itself, so a project's back reaches its own runtime first. Holds no runtime data; each owner's callbacks receive the owner and capture nothing."
     },
     {
       "file": "android/src/main/java/org/astryx/platform/AstryxBackOrder.kt",
       "symbol": "outer",
       "scope": "process",
-      "reason": "The outer back owners (each attached stack host), held weakly in registration order: a project host re-asserting itself on resume has its own runtime's stacks re-add after it. No runtime data; callbacks receive the owner."
+      "reason": "The outer back owners (each attached stack host), held weakly in registration order: an embedder re-asserting itself on resume has its own runtime's stacks re-add after it. No runtime data; callbacks receive the owner."
     },
     {
       "file": "android/src/main/java/org/astryx/platform/AstryxBackOrder.kt",
       "symbol": "dispatching",
       "scope": "process",
-      "reason": "True while one back-order pass runs on the main thread (set and released in finally): a re-add that pass causes and that reports back is ignored, so two project hosts of different runtimes cannot answer each other without end. No runtime data."
+      "reason": "True while one back-order pass runs on the main thread (set and released in finally): a re-add that pass causes and that reports back is ignored, so two embedders of different runtimes cannot answer each other without end. No runtime data."
     },
     {
       "file": "android/src/main/java/org/astryx/platform/AstryxBackOrder.kt",
@@ -313,7 +325,7 @@
       "file": "android/src/main/java/org/astryx/platform/AstryxFragmentHosts.kt",
       "symbol": "hosts",
       "scope": "per-namespace",
-      "reason": "Each Preview project's fragment host by its runtime namespace (the owner held weakly; only that owner's unregister removes it): where the project's root stacks keep their fragments. No runtime data; the app's namespace never registers."
+      "reason": "Each namespaced runtime's fragment host by its runtime namespace (the owner held weakly; only that owner's unregister removes it): where the project's root stacks keep their fragments. No runtime data; the app's namespace never registers."
     },
     {
       "file": "android/src/main/java/org/astryx/platform/AstryxFilePickerWork.kt",
@@ -556,12 +568,6 @@
       "reason": "Whether the activity lifecycle callbacks are registered (once per process)."
     },
     {
-      "file": "android/src/main/java/org/astryx/platform/AstryxCoreRegistrations.kt",
-      "symbol": "done",
-      "scope": "once",
-      "reason": "Whether core's registrations with the registry ran (once per process)."
-    },
-    {
       "file": "android/src/main/java/org/astryx/platform/network/AstryxAppClientFactory.kt",
       "symbol": "cleartextRule",
       "scope": "once",
@@ -634,10 +640,16 @@
       "reason": "An associated-object key (its address is the key): a constant, no host's data."
     },
     {
+      "file": "ios/navigation/AstryxStackScreenChrome.mm",
+      "symbol": "AstryxChromeSearchFillWrittenKey",
+      "scope": "process",
+      "reason": "An associated-object key (its address is the key): a constant, no host's data. The mark it keys sits on each search field."
+    },
+    {
       "file": "android/src/navigation/java/org/astryx/platform/navigation/NavigationIcons.kt",
       "symbol": "refusalLogged",
       "scope": "process",
-      "reason": "Log once per process that a Preview project's bar icon named a mask it may not read (remote, or a file outside the project); a diagnostic flag only. The refusal itself is decided per host from the view's own runtime namespace (AstryxIconSource.mayLoad), never from this flag, and it carries no host's data."
+      "reason": "Log once per process that a namespaced runtime's bar icon named a mask it may not read (remote, or a file outside the project); a diagnostic flag only. The refusal itself is decided per host from the view's own runtime namespace (AstryxIconSource.mayLoad), never from this flag, and it carries no host's data."
     },
     {
       "file": "android/src/navigation/java/org/astryx/platform/navigation/NavigationIcons.kt",
@@ -835,7 +847,7 @@
       "file": "ios/AstryxViewControllerBoundary.mm",
       "symbol": "AstryxBoundaryPresentedKey",
       "scope": "process",
-      "reason": "The associated-object key of a boundary's weak list of the controllers presented for it. The list lives on that boundary (one Preview container per project host), never shared between hosts."
+      "reason": "The associated-object key of a boundary's weak list of the controllers presented for it. The list lives on that boundary (one embedder container per embedder), never shared between hosts."
     },
     {
       "file": "ios/navigation/AstryxStackScreenSurfaceView.mm",
@@ -901,19 +913,19 @@
       "file": "android/src/main/java/org/astryx/platform/network/AstryxAppCaches.kt",
       "symbol": "shared",
       "scope": "process",
-      "reason": "The ONE OkHttp cache over the app's `<cacheDir>/http-cache` (two caches over one directory is OkHttp's documented misuse): the app's clients from every app-runtime host share the directory as React Native's own clients did, and a Preview project's clients never use it (they carry the project's own cache)."
+      "reason": "The ONE OkHttp cache over the app's `<cacheDir>/http-cache` (two caches over one directory is OkHttp's documented misuse): the app's clients from every app-runtime host share the directory as React Native's own clients did, and a namespaced runtime's clients never use it (they carry the project's own cache)."
     },
     {
       "file": "ios/network/AstryxProjectNetworking.mm",
       "symbol": "gAstryxAppCacheGeneration",
       "scope": "process",
-      "reason": "The generation of the app runtime's one HTTP cache (AstryxAppHTTPCache, one per process): every app-runtime host's requests store into that cache, and a clear from any of them must keep every request in flight out of it. A Preview project's caches are its own and never gated by it (docs/architecture/http-cache-policy.md)."
+      "reason": "The generation of the app runtime's one HTTP cache (AstryxAppHTTPCache, one per process): every app-runtime host's requests store into that cache, and a clear from any of them must keep every request in flight out of it. A namespaced runtime's caches are its own and never gated by it (docs/architecture/http-cache-policy.md)."
     },
     {
       "file": "ios/network/AstryxProjectNetworking.mm",
       "symbol": "gAstryxAppHTTPCache",
       "scope": "process",
-      "reason": "The app runtime's HTTP cache (AstryxAppHTTPCache): one per process, shared by every app-runtime host's requests as the shared cache was before. A Preview project's sessions carry their own per-namespace caches and never this one. Made once on first use; only XCTest replaces it (AstryxSetAppHTTPCacheForTesting)."
+      "reason": "The app runtime's HTTP cache (AstryxAppHTTPCache): one per process, shared by every app-runtime host's requests as the shared cache was before. A namespaced runtime's sessions carry their own per-namespace caches and never this one. Made once on first use; only XCTest replaces it (AstryxSetAppHTTPCacheForTesting)."
     },
     {
       "file": "ios/network/AstryxProjectNetworking.mm",
@@ -931,7 +943,7 @@
       "file": "android/src/main/java/org/astryx/platform/network/AstryxAppCaches.kt",
       "symbol": "generation",
       "scope": "process",
-      "reason": "The generation of the app's one shared OkHttp cache (`shared`): the app clients of every app-runtime host write that cache through the write gate, and a clear from any of them must keep every request in flight out of it. Preview projects' clients carry their own caches and no gate."
+      "reason": "The generation of the app's one shared OkHttp cache (`shared`): the app clients of every app-runtime host write that cache through the write gate, and a clear from any of them must keep every request in flight out of it. Namespaced runtimes' clients carry their own caches and no gate."
     },
     {
       "file": "android/src/main/java/org/astryx/platform/network/AstryxAppCaches.kt",
@@ -949,7 +961,7 @@
       "file": "ios/appearance/AstryxAppearanceService.mm",
       "symbol": "gAstryxAppearanceRunOverride",
       "scope": "process",
-      "reason": "The app's run-only appearance override (setOverride with persist: false, the persist-false feature; or the opted-in launch link's): the style the app's own windows are in for this process, which a window opened later in the run starts in (AstryxAppearanceApplySaved). The app's windows are one per process by nature; only the app's runtime may set it (a Preview project's runtime is answered not-allowed, and project windows never take it), it holds one word and no runtime data, and it is never saved."
+      "reason": "The app's run-only appearance override (setOverride with persist: false, the persist-false feature; or the opted-in launch link's): the style the app's own windows are in for this process, which a window opened later in the run starts in (AstryxAppearanceApplySaved). The app's windows are one per process by nature; only the app's runtime may set it (a namespaced runtime is answered not-allowed, and project windows never take it), it holds one word and no runtime data, and it is never saved."
     },
     {
       "file": "ios/appearance/AstryxAppearanceService.mm",
@@ -1069,7 +1081,7 @@
       "file": "android/src/main/java/org/astryx/platform/appearance/AstryxAppearanceStore.kt",
       "symbol": "override",
       "scope": "process",
-      "reason": "AstryxAppearanceRun.override: the app's run-only appearance override (setOverride with persist: false, the persist-false feature), which AppCompat's process-wide default night mode already carries; kept so the app-lifecycle host's per-activity reapply keeps it instead of the saved choice. Only the app's runtime may set it (a Preview project's runtime is answered not-allowed); one word, no runtime data, never saved, gone with the process."
+      "reason": "AstryxAppearanceRun.override: the app's run-only appearance override (setOverride with persist: false, the persist-false feature), which AppCompat's process-wide default night mode already carries; kept so the app-lifecycle host's per-activity reapply keeps it instead of the saved choice. Only the app's runtime may set it (a namespaced runtime is answered not-allowed); one word, no runtime data, never saved, gone with the process."
     },
     {
       "file": "android/src/main/java/org/astryx/platform/appearance/AstryxNightMode.kt",
@@ -1087,14 +1099,14 @@
       "file": "ios/photos/AstryxPhotoAssets.mm",
       "symbol": "cache",
       "scope": "process",
-      "reason": "The photo library's decoded thumbnails and PHAsset records for every thumbnail view, one memory cache for the process (keyed by asset id and pixel size) instead of one per view. Only the app's own runtime reads them: the module and the view answer a Preview project `not-allowed` before any lookup, and the person's photo library is the app's alone; a library change or a memory warning drops both. The third is each asset's latest decoded picture at any size (the stand-in a cell draws while its picture at a new size decodes), keyed by asset id and fit, bounded and dropped the same way.",
+      "reason": "The photo library's decoded thumbnails and PHAsset records for every thumbnail view, one memory cache for the process (keyed by asset id and pixel size) instead of one per view. Only the app's own runtime reads them: the module and the view answer a namespaced runtime `not-allowed` before any lookup, and the person's photo library is the app's alone; a library change or a memory warning drops both. The third is each asset's latest decoded picture at any size (the stand-in a cell draws while its picture at a new size decodes), keyed by asset id and fit, bounded and dropped the same way.",
       "occurrences": 3
     },
     {
       "file": "ios/photos/AstryxPhotoAssets.mm",
       "symbol": "table",
       "scope": "process",
-      "reason": "Each asset's latest final thumbnail that is still alive somewhere (a view shows it, a cache holds it), by asset id and fit, with weak values: it keeps no picture alive itself. Only the app's own runtime reads it (a Preview project is answered not-allowed before any lookup); emptied on a library change and a memory warning."
+      "reason": "Each asset's latest final thumbnail that is still alive somewhere (a view shows it, a cache holds it), by asset id and fit, with weak values: it keeps no picture alive itself. Only the app's own runtime reads it (a namespaced runtime is answered not-allowed before any lookup); emptied on a library change and a memory warning."
     },
     {
       "file": "ios/photos/AstryxPhotoAssets.mm",
@@ -1130,7 +1142,7 @@
       "file": "ios/photos/AstryxPhotoAssets.mm",
       "symbol": "+shared",
       "scope": "process",
-      "reason": "The thumbnail loader every thumbnail view shares: one PHCachingImageManager for the process (PhotoKit's own cache works across requests only through one manager) and the queue of requests waiting for its few decode slots, so the cells on screen decode first across every view. It holds no host's data beyond the decoded pictures above and the requests of views that only the app's runtime mounts (a Preview project is answered not-allowed before any request)."
+      "reason": "The thumbnail loader every thumbnail view shares: one PHCachingImageManager for the process (PhotoKit's own cache works across requests only through one manager) and the queue of requests waiting for its few decode slots, so the cells on screen decode first across every view. It holds no host's data beyond the decoded pictures above and the requests of views that only the app's runtime mounts (a namespaced runtime is answered not-allowed before any request)."
     },
     {
       "file": "android/src/photos/java/org/astryx/platform/photos/AstryxPhotoThumbnailView.kt",
@@ -1142,13 +1154,13 @@
       "file": "android/src/photos/java/org/astryx/platform/photos/AstryxPhotoThumbnailView.kt",
       "symbol": "latest",
       "scope": "process",
-      "reason": "Each asset's latest decoded thumbnail at any size, keyed by asset id and fit: the stand-in a view draws while its thumbnail at a new size decodes, beside the size-keyed cache (mostly the same bitmaps). Only the app's own runtime reads it (a Preview project is answered not-allowed before any lookup); bounded to a thirty-second of the heap, dropped on a library change and on memory trims."
+      "reason": "Each asset's latest decoded thumbnail at any size, keyed by asset id and fit: the stand-in a view draws while its thumbnail at a new size decodes, beside the size-keyed cache (mostly the same bitmaps). Only the app's own runtime reads it (a namespaced runtime is answered not-allowed before any lookup); bounded to a thirty-second of the heap, dropped on a library change and on memory trims."
     },
     {
       "file": "android/src/photos/java/org/astryx/platform/photos/AstryxPhotoThumbnailView.kt",
       "symbol": "live",
       "scope": "process",
-      "reason": "Each asset's latest thumbnail still alive somewhere (weak references; it keeps none alive itself) and the thumbnails views let go of during the current frame (held until it ends), by asset id and fit, so a view given an asset another view dropped in the same mount draws it. Only the app's own runtime reads it (a Preview project is answered not-allowed before any lookup); emptied on a library change and on memory trims."
+      "reason": "Each asset's latest thumbnail still alive somewhere (weak references; it keeps none alive itself) and the thumbnails views let go of during the current frame (held until it ends), by asset id and fit, so a view given an asset another view dropped in the same mount draws it. Only the app's own runtime reads it (a namespaced runtime is answered not-allowed before any lookup); emptied on a library change and on memory trims."
     },
     {
       "file": "android/src/photos/java/org/astryx/platform/photos/AstryxPhotoThumbnailView.kt",
@@ -1166,7 +1178,7 @@
       "file": "ios/navigation/AstryxNavigationWarmUp.mm",
       "symbol": "gSeen",
       "scope": "process",
-      "reason": "The chrome kinds (tabs, stack, search, large title) the hosts used during the launch window, written to the next launch's record. Flags only, no host's data; a Preview project's host noted in the window would only widen what the next launch warms."
+      "reason": "The chrome kinds (tabs, stack, search, large title) the hosts used during the launch window, written to the next launch's record. Flags only, no host's data; a namespaced runtime's host noted in the window would only widen what the next launch warms."
     },
     {
       "file": "ios/navigation/AstryxNavigationWarmUp.mm",
@@ -1178,7 +1190,7 @@
       "file": "ios/navigation/AstryxNavigationWarmUp.mm",
       "symbol": "gWarmSearch",
       "scope": "process",
-      "reason": "The launch warm-up's pooled search controller, in its initial state (no results controller, delegates or text), taken once by the first search chrome. It holds no host's data: a Preview project's screen that takes it gets what it would have created."
+      "reason": "The launch warm-up's pooled search controller, in its initial state (no results controller, delegates or text), taken once by the first search chrome. It holds no host's data: a namespaced runtime's screen that takes it gets what it would have created."
     },
     {
       "file": "ios/navigation/AstryxNavigationWarmUp.mm",
@@ -1196,7 +1208,7 @@
       "file": "ios/navigation/AstryxStackHostSurfaceView.mm",
       "symbol": "gWarmNavigationControllers",
       "scope": "process",
-      "reason": "The launch warm-up's pooled navigation controllers (at most two), each in the state initWithFrame: creates (view loaded, large titles preferred, no delegate or controllers), taken by the first stack hosts. No host's data: a Preview project's host that takes one gets what it would have created."
+      "reason": "The launch warm-up's pooled navigation controllers (at most two), each in the state initWithFrame: creates (view loaded, large titles preferred, no delegate or controllers), taken by the first stack hosts. No host's data: a namespaced runtime's host that takes one gets what it would have created."
     },
     {
       "file": "ios/navigation/AstryxNavigationWarmUp.mm",
@@ -1208,7 +1220,7 @@
       "file": "android/src/main/java/org/astryx/platform/app/AstryxShellHooks.kt",
       "symbol": "targets",
       "scope": "process",
-      "reason": "The root back gate's registry (AstryxRootBack): weak activity keys to the app's back callback setter, written by the generated shell's activity or the app-lifecycle host. Only the app runtime's AstryxBack applies through it (a Preview project's runtime returns before reaching it), and an activity that goes away is forgotten: nothing of a runtime is stored."
+      "reason": "The root back gate's registry (AstryxRootBack): weak activity keys to the app's back callback setter, written by the generated shell's activity or the app-lifecycle host. Only the app runtime's AstryxBack applies through it (a namespaced runtime returns before reaching it), and an activity that goes away is forgotten: nothing of a runtime is stored."
     },
     {
       "file": "android/src/main/java/org/astryx/platform/app/AstryxAppLifecycleHost.kt",
@@ -1244,13 +1256,13 @@
       "file": "android/src/main/java/org/astryx/platform/app/AstryxLaunchHold.kt",
       "symbol": "state",
       "scope": "process",
-      "reason": "The launch hold (LaunchHoldState): whether content has shown in this process, the one hold running and JavaScript's word that it will report its first content (holdUntilFirstContent, the app runtime's only), for the system's launch window, which is the process's (one cold launch per process). Written on the main thread by the shell activity / app-lifecycle host and by the app runtime's AstryxLaunch.firstContent (a Preview project's runtime returns before reaching it); it holds a weak activity reference and a release callback, no runtime data, and a hold ends within its 2.5 s bound."
+      "reason": "The launch hold (LaunchHoldState): whether content has shown in this process, the one hold running and JavaScript's word that it will report its first content (holdUntilFirstContent, the app runtime's only), for the system's launch window, which is the process's (one cold launch per process). Written on the main thread by the shell activity / app-lifecycle host and by the app runtime's AstryxLaunch.firstContent (a namespaced runtime returns before reaching it); it holds a weak activity reference and a release callback, no runtime data, and a hold ends within its 2.5 s bound."
     },
     {
       "file": "android/src/main/java/org/astryx/platform/app/AstryxLaunchHold.kt",
       "symbol": "url",
       "scope": "process",
-      "reason": "The launch URL (AstryxLaunchUrl): the newest shell activity's launch intent data (VIEW / NDEF_DISCOVERED), what React Native's Linking.getInitialURL() reads from the same intent. Written by the shell activity / app-lifecycle host in onCreate; read only by the app runtime's AstryxLaunch.initialURL (a Preview project's runtime answers null without reading it), so no project sees the app's launch link."
+      "reason": "The launch URL (AstryxLaunchUrl): the newest shell activity's launch intent data (VIEW / NDEF_DISCOVERED), what React Native's Linking.getInitialURL() reads from the same intent. Written by the shell activity / app-lifecycle host in onCreate; read only by the app runtime's AstryxLaunch.initialURL (a namespaced runtime answers null without reading it), so no project sees the app's launch link."
     },
     {
       "file": "ios/app/AstryxForeignShellHooks.mm",
@@ -1262,7 +1274,7 @@
       "file": "ios/app/AstryxForeignShellHooks.mm",
       "symbol": "sInstalled",
       "scope": "once",
-      "reason": "Whether the hooks were installed (NO under the platform's own shell). Written once at install; the window observers it guards key their work per window and touch only the app's own windows (AstryxAppearanceAppliesToWindow), never a Preview project's."
+      "reason": "Whether the hooks were installed (NO under the platform's own shell). Written once at install; the window observers it guards key their work per window and touch only the app's own windows (AstryxAppearanceAppliesToWindow), never a namespaced runtime's."
     },
     {
       "file": "android/src/main/java/org/astryx/platform/appearance/AstryxModalWindowBars.kt",
@@ -1304,7 +1316,7 @@
       "file": "ios/media/AstryxAudioWork.mm",
       "symbol": "gAstryxAudioMode",
       "scope": "process",
-      "reason": "The process's audio policy (AstryxAudio audio-mode): the audio session (iOS) and the media focus policy (Android) are the process's, so there is one policy and the last call wins. Only the app's own runtime writes it: a Preview project's setAudioMode answers not-allowed, so a project never changes how the app's sound meets other apps'."
+      "reason": "The process's audio policy (AstryxAudio audio-mode): the audio session (iOS) and the media focus policy (Android) are the process's, so there is one policy and the last call wins. Only the app's own runtime writes it: a namespaced runtime's setAudioMode answers not-allowed, so a project never changes how the app's sound meets other apps'."
     },
     {
       "file": "ios/media/AstryxAudioWork.mm",
@@ -1316,25 +1328,37 @@
       "file": "android/src/media/java/org/astryx/platform/media/AstryxAudioWork.kt",
       "symbol": "mode",
       "scope": "process",
-      "reason": "The process's audio policy (AstryxAudio audio-mode): the audio session (iOS) and the media focus policy (Android) are the process's, so there is one policy and the last call wins. Only the app's own runtime writes it: a Preview project's setAudioMode answers not-allowed, so a project never changes how the app's sound meets other apps'."
+      "reason": "The process's audio policy (AstryxAudio audio-mode): the audio session (iOS) and the media focus policy (Android) are the process's, so there is one policy and the last call wins. Only the app's own runtime writes it: a namespaced runtime's setAudioMode answers not-allowed, so a project never changes how the app's sound meets other apps'."
     },
     {
       "file": "ios/media/AstryxMediaCache.mm",
       "symbol": "+shared",
       "scope": "process",
-      "reason": "The app's media cache (feature `cache`), one per process like the app's Caches folder: only the app runtime reads or fills it (a Preview project's `cache` is ignored and its preload / clear / limit calls are refused or skipped in AstryxAudio), so no project's bytes or URLs reach it."
+      "reason": "The app's media cache (feature `cache`), one per process like the app's Caches folder: only the app runtime reads or fills it (a namespaced runtime's `cache` is ignored and its preload / clear / limit calls are refused or skipped in AstryxAudio), so no project's bytes or URLs reach it."
     },
     {
       "file": "android/src/media/java/org/astryx/platform/media/MediaCache.kt",
       "symbol": "cache",
       "scope": "process",
-      "reason": "The app's media cache (feature `cache`), one per process like the app's Caches folder: only the app runtime reads or fills it (a Preview project's `cache` is ignored and its preload / clear / limit calls are refused or skipped in AstryxAudio), so no project's bytes or URLs reach it."
+      "reason": "The app's media cache (feature `cache`), one per process like the app's Caches folder: only the app runtime reads or fills it (a namespaced runtime's `cache` is ignored and its preload / clear / limit calls are refused or skipped in AstryxAudio), so no project's bytes or URLs reach it."
     },
     {
       "file": "android/src/media/java/org/astryx/platform/media/MediaCache.kt",
       "symbol": "evictor",
       "scope": "process",
       "reason": "The media cache's eviction state (see cache): the spans the one cache holds and its limit."
+    },
+    {
+      "file": "ios/scrollView/AstryxScrollOffsetSync.mm",
+      "symbol": "AstryxHandledTransaction",
+      "scope": "process",
+      "reason": "The mount transaction being delivered to its observers right now, by address, surface id and number, so that the stack and tabs hosts that all observe one transaction re-report a stale scroll offset once. It holds no runtime data and is compared on all three fields, so a transaction of another host (another runtime's surface) never matches it."
+    },
+    {
+      "file": "ios/scrollView/AstryxScrollOffsetSync.mm",
+      "symbol": "AstryxScrollOffsetScreens",
+      "scope": "process",
+      "reason": "Every stack and tab screen view of every host, held weakly and only read to find, by tag and the very props object its runtime gave it, a scroll view a mount transaction inserted, or updated to a state that is no newer than the one it replaced or keeps its offset, in a tree no window holds yet. It holds no runtime data, and the props match means another runtime's scroll view with the same tag is never reported."
     }
   ]
 }

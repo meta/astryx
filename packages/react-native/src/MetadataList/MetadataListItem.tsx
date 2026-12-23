@@ -24,6 +24,7 @@ import type {MetadataListItemCoreProps} from './MetadataListItem.contract';
 import {useMetadataListItemStyles} from './MetadataListItem.styles';
 import {useInspectable} from '../platform/inspect/InspectProvider';
 import {useStackAtLargeText} from '../platform/useSystemSettings';
+import {screenReaderElementProps} from '../internal/screenReaderElement';
 
 export type MetadataListItemProps = MetadataListItemCoreProps & RNBaseProps;
 
@@ -85,7 +86,7 @@ export function MetadataListItem({
       {...baseProps}
       {...(isWords
         ? {
-            accessible: true,
+            ...screenReaderElementProps(),
             accessibilityLabel: composeLabel(strings, [
               label,
               String(children),

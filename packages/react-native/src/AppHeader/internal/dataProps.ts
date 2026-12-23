@@ -16,10 +16,8 @@ import type {HeaderSearchData} from './search';
 
 export type AppHeaderInternalProps = Omit<
   AppHeaderProps,
-  'search' | 'controls' | 'variant'
+  'search' | 'controls'
 > & {
-  /** Also `large` / `inline`: the router's drawn header names the title display mode this way. */
-  variant?: NonNullable<AppHeaderProps['variant']> | 'large' | 'inline';
   leading?: BarButtonItem[];
   trailing?: BarButtonItem[];
   controls?: React.ReactNode | BarButtonItem[];

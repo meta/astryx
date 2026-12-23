@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// The `metro()` function of every Metro config file a verb writes into a project (`preview bundle --single-file`'s,
-// the Watchman-off config of `preview` and `run`): Metro as the project's `react-native` CLI runs it. Looked up from
+// The `metro()` function of every Metro config file a verb writes into a project (the Watchman-off
+// config of `run`): Metro as the project's `react-native` CLI runs it. Looked up from
 // React Native's own folder first: the project declares react-native, while the CLI plugin and Metro are its
 // dependencies, which pnpm keeps out of the project's node_modules (npm and yarn hoist them there). check:app-imports
 // (scripts/check-app-imports.mjs) holds both config files to that.

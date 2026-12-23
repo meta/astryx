@@ -602,7 +602,7 @@ describe('Calendar', () => {
           Number(flattenedStyle(node).height) === floor,
       );
       expect(discs.length).toBeGreaterThan(0);
-      // Touching days: hit slop pads vertically only (fddad654), once the cell has measured itself.
+      // Touching days: hit slop pads vertically only, once the cell has measured itself.
       act(() =>
         saturday.props.onLayout?.({
           nativeEvent: {layout: {x: 0, y: 0, width: floor, height: 44}},

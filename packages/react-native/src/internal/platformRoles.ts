@@ -26,6 +26,7 @@ import {Platform} from 'react-native';
 import type {AccessibilityRole, AccessibilityValue} from 'react-native';
 import type {Position} from './composition';
 import {formatNumber} from '../i18n/numbers';
+import {isIOS} from '../platform/constants';
 
 /** The role a tab exposes: the button trait on iOS (the same for every tab; only `selected` differs), `tab` on Android. */
 export function tabRole(): AccessibilityRole {
@@ -119,4 +120,33 @@ export function toggleButtonAccessibility({
       accessibilityValue: {text: isPressed ? '' : strings.notSelected},
     },
   });
+}
+
+/** What `withExpandedState` reads: the open state of the menu or popover a control opens, and the words. */
+export interface ExpandedStateOptions {
+  /** Whether the menu or popover is showing (`aria-expanded`); undefined says no expanded state. */
+  readonly expanded: boolean | undefined;
+  readonly strings: {readonly collapsed: string};
+}
+
+/**
+ * The accessibility value of a control that opens a menu or popover. React Native's iOS view says "expanded" for
+ * `accessibilityState.expanded` true and nothing for false, so on iOS a closed control adds "collapsed" after its own
+ * value words; Android's view says both states itself, so the value is unchanged there.
+ */
+export function withExpandedState(
+  value: AccessibilityValue | undefined,
+  {expanded, strings}: ExpandedStateOptions,
+): AccessibilityValue | undefined {
+  if (expanded !== false || !isIOS()) {
+    return value;
+  }
+  const own = value?.text;
+  return {
+    ...value,
+    text:
+      own !== undefined && own !== ''
+        ? `${own}, ${strings.collapsed}`
+        : strings.collapsed,
+  };
 }

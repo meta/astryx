@@ -14,6 +14,7 @@ import type {Occurrence} from '../data';
 import {shownTime, spokenRepeat, useLocale} from '../hooks';
 import {useCalendarNav} from '../routes';
 import {calendarColors, useCalendarAppStyles} from '../styles';
+import {FULL_WIDTH_ROW} from '../../../shared/rows';
 
 /** `withDate`: the occurrence's date leads the time (search results, which span days). */
 export function EventRow({
@@ -36,6 +37,7 @@ export function EventRow({
     : shownTime(occurrence, locale);
   return (
     <Item
+      {...FULL_WIDTH_ROW}
       id={testID ?? `calendar-row-${event.id}-${occurrence.day}`}
       label={event.title}
       description={event.location ? `${time} · ${event.location}` : time}

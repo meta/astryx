@@ -617,6 +617,25 @@ describe("a comment's run, which reports on main's head, never turns it red for 
     expect(gates(older).at(-1)).toMatchObject({state: 'pending'});
   });
 
+  it("fails the gate above the limit on an engineering owner's request for changes at the head", async () => {
+    const rejected = await runSignal({
+      eventName: 'issue_comment',
+      reviews: [{...ownerApproval[0], state: 'CHANGES_REQUESTED'}],
+      ...huge,
+    });
+    expect(gates(rejected).at(-1)).toMatchObject({
+      sha: HEAD,
+      state: 'failure',
+      description: 'Changes requested by @engineer at this version.',
+    });
+    // The marker comment names the failure, not a wait.
+    const marker = rejected.mutations.createComment.mock.calls[0][0].body;
+    expect(marker).toContain(
+      '`review-required` fails: @engineer requested changes',
+    );
+    expect(marker).not.toContain('stays pending');
+  });
+
   it("clears an engineering owner's own pull request, and gives the review app no effect above the limit", async () => {
     const own = await runSignal({
       eventName: 'issue_comment',
@@ -903,7 +922,7 @@ describe('a pull request the review app opens waits for a trainer pass (spec:AST
     });
   });
 
-  it("keeps it pending when the trainer's approval is for an older head, or was withdrawn", async () => {
+  it("keeps it pending when the trainer's approval is for an older head, and fails it on a request for changes at the head", async () => {
     expect(
       (await gate({reviews: [review('engineer', 'APPROVED', OLD_BASE)]})).last
         .state,
@@ -914,6 +933,19 @@ describe('a pull request the review app opens waits for a trainer pass (spec:AST
           reviews: [
             review('engineer', 'APPROVED'),
             review('engineer', 'CHANGES_REQUESTED'),
+          ],
+        })
+      ).last,
+    ).toMatchObject({
+      state: 'failure',
+      description: 'Changes requested by @engineer at this version.',
+    });
+    expect(
+      (
+        await gate({
+          reviews: [
+            review('engineer', 'CHANGES_REQUESTED'),
+            review('engineer', 'DISMISSED'),
           ],
         })
       ).last.state,
@@ -982,10 +1014,26 @@ describe('review-signal review-app approval for write-access authors', () => {
     ]);
   });
 
-  it('keeps the gate pending when the latest exact-head app verdict requests changes', async () => {
+  it('fails the gate when the latest exact-head app verdict requests changes', async () => {
     const {mutations} = await runSignal({
       eventName: 'pull_request_target',
       reviews: [appReview('APPROVED'), appReview('CHANGES_REQUESTED')],
+      reviewApp: APP,
+    });
+
+    expect(gateStatus(mutations)).toEqual([
+      expect.objectContaining({
+        state: 'failure',
+        description: 'Changes requested by the review app at this version.',
+      }),
+    ]);
+  });
+
+  it('leaves a new head waiting when the request for changes named the earlier head', async () => {
+    const OLD_HEAD = '4'.repeat(40);
+    const {mutations} = await runSignal({
+      eventName: 'pull_request_target',
+      reviews: [appReview('CHANGES_REQUESTED', OLD_HEAD)],
       reviewApp: APP,
     });
 
@@ -1504,5 +1552,73 @@ describe('review-signal reads the event head, not the live pull request', () => 
     expect(h.github.rest.pulls.listFiles).toHaveBeenCalled();
     expect(h.github.request).not.toHaveBeenCalled();
     expect(h.mutations.createCommitStatus).toHaveBeenCalled();
+  });
+});
+
+describe('review-signal: tests, fixtures, stories and examples in Core are not a core change', () => {
+  const descriptions = mutations =>
+    mutations.createCommitStatus.mock.calls
+      .filter(([input]) => input.context === 'review-required')
+      .map(([input]) => input.description);
+  const theme = {
+    filename: 'packages/themes/neutral/src/neutralTheme.ts',
+    status: 'modified',
+  };
+
+  it.each([
+    'packages/core/src/Item/__tests__/NeutralSelectedLabels.a11y.chromium.spec.ts',
+    'packages/core/src/Item/Item.a11y.chromium.spec.ts',
+    'packages/core/src/Chat/__tests__/useChatStreamScroll.fixture.tsx',
+    'packages/core/src/Item/__tests__/Item.a11y.states.ts',
+    'packages/core/src/Item/Item.test.tsx',
+    'packages/core/src/Item/Item.stories.tsx',
+    'packages/core/src/Item/examples/Basic.tsx',
+    'packages/core/src/Item/Item.doc.mjs',
+    'packages/core/src/Item/Item.md',
+    'packages/core/src/Field/fieldInputFamily.render-testing.tsx',
+    'packages/core/src/Field/fieldInputFamily.testing.ts',
+    'packages/core/src/Markdown/Markdown.fr23.bench.ts',
+    'packages/core/src/Item/__snapshots__/Item.ts',
+  ])("lets a design owner's theme change with %s self-serve", async file => {
+    const {mutations} = await runSignal({
+      eventName: 'pull_request_target',
+      author: {login: 'designer', type: 'User'},
+      changedFiles: 2,
+      files: [theme, {filename: file, status: 'added'}],
+    });
+    const gate = descriptions(mutations);
+    expect(gate.length).toBeGreaterThan(0);
+    for (const description of gate) {
+      expect(description).not.toMatch(/core (?:visual )?change/);
+    }
+  });
+
+  it('still gates a Core runtime file', async () => {
+    const {mutations} = await runSignal({
+      eventName: 'pull_request_target',
+      author: {login: 'designer', type: 'User'},
+      changedFiles: 2,
+      files: [
+        theme,
+        {
+          filename: 'packages/core/src/DateRangeInput/DateRangePresetList.tsx',
+          status: 'modified',
+        },
+      ],
+    });
+    expect(descriptions(mutations).at(-1)).toMatch(/core (?:visual )?change/);
+  });
+
+  it('still gates a Core runtime file in a folder whose name has .test-', async () => {
+    const {mutations} = await runSignal({
+      eventName: 'pull_request_target',
+      author: {login: 'designer', type: 'User'},
+      changedFiles: 2,
+      files: [
+        theme,
+        {filename: 'packages/core/src/Foo.test-utils/Bar.tsx', status: 'added'},
+      ],
+    });
+    expect(descriptions(mutations).at(-1)).toMatch(/core (?:visual )?change/);
   });
 });

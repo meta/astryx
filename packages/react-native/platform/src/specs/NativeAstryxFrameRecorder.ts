@@ -12,7 +12,7 @@
  * Debug builds only: a Release binary has no such module (the whole class is inside `#if DEBUG`), so the handle below
  * is null there. `isRecordingAvailable` is for an emulator that has the module but cannot record (it answers `start` with
  * `error`/`unavailable`). A recording stops itself after 60 s (a caller that never calls `stop`); `stop` then
- * answers `error`/`timed-out`. The window measured is the key window (a Preview project's, while it is key). Never served to a Preview project (the Preview policy's module table does not list it).
+ * answers `error`/`timed-out`. The window measured is the key window (a namespaced runtime's, while it is key). Never served to a namespaced runtime (the project policy's module table does not list it).
  *
  * Owner: @astryxdesign/react-native. Platforms: iOS (Android: none yet; a Choreographer twin when a case needs it).
  * Since: 2026-11-11. Stability: dev-only.

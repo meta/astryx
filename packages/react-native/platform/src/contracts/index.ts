@@ -2,7 +2,7 @@
 
 /**
  * Every contract suite by entry (contracts/types.ts): what a runner iterates — the Jest runner (`contracts.test.ts`)
- * against the doubles, the doc app's runner against the device's modules.
+ * against the doubles, the example app's runner against the device's modules.
  */
 import {describeContract as describeCameraContract} from './camera.contract';
 import {describeContract as describeControlsContract} from './controls.contract';

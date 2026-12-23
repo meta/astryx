@@ -30,7 +30,7 @@ BOOL AstryxContentPopCanBegin(UIView *view, UITouch *_Nullable touch)
 {
 #if defined(__IPHONE_26_0) && __IPHONE_OS_VERSION_MAX_ALLOWED >= __IPHONE_26_0
   if (@available(iOS 26.0, *)) {
-    // A view-controller boundary (a Preview project's edge) ends the walk: content inside never yields to a back
+    // A view-controller boundary (a namespaced runtime's edge) ends the walk: content inside never yields to a back
     // swipe outside it (the boundary's own shield decides between the project's pops and the app's).
     for (UIResponder *responder = view.nextResponder; responder; responder = responder.nextResponder) {
       if (AstryxResponderIsViewControllerBoundary(responder)) break;

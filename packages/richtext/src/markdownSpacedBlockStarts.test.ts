@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 import {describe, expect, it} from 'vitest';
-import {createHeadlessEditor} from '@lexical/headless';
+import {createEditor} from 'lexical';
 import {
   $createLineBreakNode,
   $createParagraphNode,
@@ -37,7 +37,7 @@ function coreTypes(markdown: string): string[] {
 
 /** A one-paragraph document of `lines`, written by the editor. */
 function exportParagraph(lines: ReadonlyArray<string>): string {
-  const editor = createHeadlessEditor({
+  const editor = createEditor({
     nodes: [...DEFAULT_NODES],
     onError(error) {
       throw error;

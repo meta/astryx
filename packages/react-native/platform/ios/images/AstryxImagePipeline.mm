@@ -19,7 +19,7 @@
 // - Decode: ImageIO off the main queue, at the size the view needs (CGImageSourceCreateThumbnailAtIndex: downsampled,
 //   EXIF orientation applied, decoded before it reaches the main queue). GIF, APNG, animated WebP and HEICS with more
 //   than one frame keep their bytes for playback; their first frame is the still picture.
-// - Only the app's runtime loads here: AstryxImageView refuses a Preview project's runtime before it asks.
+// - Only the app's runtime loads here: AstryxImageView refuses a namespaced runtime before it asks.
 #import "AstryxImagePipeline.h"
 
 #import "../AstryxLogRedaction.h"
@@ -229,7 +229,9 @@ typedef void (^AstryxFetchCompletion)(NSData *_Nullable data, NSString *_Nullabl
 @implementation AstryxImageFetch
 @end
 
-/** Answers a client-certificate challenge with the app runtime's certificate for the host the load asked for. */
+/**
+ * The image session's challenge handler: a challenge gets the system's default handling.
+ */
 @interface AstryxImageSessionDelegate : NSObject <NSURLSessionTaskDelegate>
 @end
 

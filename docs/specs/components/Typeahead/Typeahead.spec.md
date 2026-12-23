@@ -22,7 +22,13 @@ verified_by:
     scripts/check-knowledge.mjs,
   ]
 modules: []
-families: [family:input-fields, family:overlay-dismissal]
+families:
+  [
+    family:input-fields,
+    family:input-fields/FR7,
+    family:input-fields/FR10,
+    family:overlay-dismissal,
+  ]
 design_specs: []
 architecture:
   [
@@ -31,7 +37,15 @@ architecture:
     architecture:public-component-api,
   ]
 contributing: []
-system_specs: [spec:AST-085]
+system_specs:
+  [
+    spec:AST-020/FR9,
+    spec:AST-056/FR1,
+    spec:AST-085,
+    spec:AST-085/FR1,
+    spec:AST-086/FR8,
+    spec:AST-092/FR4,
+  ]
 ---
 
 # Typeahead component contract
@@ -78,6 +92,11 @@ Consumer migration instructions belong in consumer docs and release notes.
 - The stable outer Result row and its `typeahead-option` target, which carries
   the row's size and its `highlighted` and `selected` states (FR13).
 - The Result group heading, which has no Typeahead target.
+- Marking its frame for the touch press check. Typeahead writes the private
+  attribute `data-astryx-field-frame` only through its owner module,
+  `packages/core/src/privateAttributes/fieldFrame.stylex.ts`
+  (`architecture:public-component-api` INV23). The press check reads the mark
+  and measures the frame as the entry's visible box (`spec:AST-094` FR42).
 
 **Does not own / non-goals**
 

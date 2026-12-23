@@ -326,7 +326,7 @@ export function BottomSheetSwitcher({
   const isHydrating = useIsHydrating();
   const activeSheet = isHostOpen && !isHydrating ? activeSheetProp : null;
   // The step active on the server opens settled, with no entry motion. The
-  // first change of step animates (AST-013 FR13). It latches on the flow's
+  // first change of step animates. It latches on the flow's
   // own request, because a hydrating host sheet reads as closed.
   const [settledSheet, releaseSettledSheet] = useSettledOpen(
     activeSheetProp,

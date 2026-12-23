@@ -349,7 +349,7 @@ function CommentRow({comment}: {comment: Comment}): React.JSX.Element {
         onPress={() => nav.openPerson(who.id)}
         radius={a.tokens.radius.full}
         accessibilityLabel={who.name}>
-        <Avatar name={who.name} size={32} tooltip={false} />
+        <Avatar name={who.name} alt="" size={32} tooltip={false} />
       </PressableArea>
       <View style={s.commentWords}>
         <Text type="supporting" color="secondary">
@@ -411,7 +411,7 @@ export function NoteAuthorTitle({
       onPress={() => nav.openPerson(who.id)}
       accessibilityLabel={formatMessage(STRINGS.author, {name: who.name})}
       testID="notes-note-author">
-      <Avatar name={who.name} size={32} tooltip={false} />
+      <Avatar name={who.name} alt="" size={32} tooltip={false} />
       <Text weight="semibold" maxLines={1}>
         {who.name}
       </Text>
