@@ -38,6 +38,10 @@ import {plausibleHostInsets} from './insetRules';
 import {SafeAreaInsetsContext} from '../../../platform/src/safeArea/SafeAreaProvider';
 import {useBarsRegistry} from '../../platform/barsRegistry';
 import {BottomBarAwayContext} from '../../internal/bottomBarAway';
+import {
+  HeaderCollapseReportContext,
+  TopChromeAwayContext,
+} from '../../internal/headerCollapse';
 import type {BarsRegistry} from '../../platform/barsRegistry';
 import {isIOS} from '../../platform/constants';
 import {
@@ -75,10 +79,11 @@ type ScreenInsetsValue = {
   /** What the host reported for the screen (or the seed), before any reported drawn chrome. */
   base: Insets4;
   /**
-   * The part of the bottom inset that is a slid-away drawn bar with nothing drawn above it (0 while the bar is on
-   * screen, and wherever bottom chrome sits above the bar's room). Nested screens inherit it.
+   * Per edge, the part of the inset that scrolling has taken off screen with nothing drawn over its room: a slid-away
+   * drawn tab bar at the bottom (0 wherever bottom chrome sits above the bar's room), a collapsed large title at the top
+   * (0 when other top chrome is reported). Nested screens inherit it.
    */
-  bottomBarAway: number;
+  chromeAway: {readonly top: number; readonly bottom: number};
   /** The screen's insets: host-reported (or seeded) plus reported drawn chrome. */
   insets: Insets4;
   /** The part of the insets beyond the window's that native bars draw (host-reported), per edge. */
@@ -296,7 +301,28 @@ export function ScreenInsetsProvider({
       ? Math.max(0, drawn.bottom - bottomBarOnScreen)
       : isPresented || (drawnBars?.bottom ?? 0) > 0
         ? 0
-        : (parent?.bottomBarAway ?? 0);
+        : (parent?.chromeAway.bottom ?? 0);
+  // The drawn header's collapsed part (its report stays at the expanded height). It counts only while the header is
+  // the screen's one top report: other top chrome (a drawn search row) may rest in the room. A screen with top chrome
+  // of its own starts from it; a presented route covers what is around it.
+  const [headerAway, setHeaderAway] = useState(0);
+  const topReports = useMemo(
+    () =>
+      [...reported.values()].filter(
+        entry => entry.edge === 'top' && entry.height > 0,
+      ),
+    [reported],
+  );
+  const topAway =
+    topReports.length === 1
+      ? Math.min(headerAway, topReports[0]!.height)
+      : topReports.length > 1 || isPresented || (drawnBars?.top ?? 0) > 0
+        ? 0
+        : (parent?.chromeAway.top ?? 0);
+  const chromeAway = useMemo(
+    () => ({top: topAway, bottom: barAway}),
+    [topAway, barAway],
+  );
   const insets = useMemo<Insets4>(() => {
     const sum = {...baseInsets};
     for (const {edge, height} of reported.values()) {
@@ -517,7 +543,7 @@ export function ScreenInsetsProvider({
       contentWindow,
       frameWidth,
       base: contentBase,
-      bottomBarAway: barAway,
+      chromeAway,
       insets: contentInsets,
       native,
       nativeOverContent,
@@ -536,7 +562,7 @@ export function ScreenInsetsProvider({
       contentWindow,
       frameWidth,
       contentBase,
-      barAway,
+      chromeAway,
       contentInsets,
       native,
       nativeOverContent,
@@ -599,14 +625,18 @@ export function ScreenInsetsProvider({
       <ChromeInsetReportProvider report={report}>
         <InsetsProvider insets={contentWindow} chrome={contentChrome}>
           <BottomBarAwayContext.Provider value={barAway}>
-            {/* Always this element (null when there is no SafeAreaProvider, as the default): toggling it would remount the content. */}
-            <SafeAreaInsetsContext.Provider value={contentSafeArea}>
-              <WindowInsetsProvider value={windowSnapshot}>
-                <ScrollContentBottomProvider value={scrollContentBottom}>
-                  {children}
-                </ScrollContentBottomProvider>
-              </WindowInsetsProvider>
-            </SafeAreaInsetsContext.Provider>
+            <TopChromeAwayContext.Provider value={topAway}>
+              <HeaderCollapseReportContext.Provider value={setHeaderAway}>
+                {/* Always this element (null when there is no SafeAreaProvider, as the default): toggling it would remount the content. */}
+                <SafeAreaInsetsContext.Provider value={contentSafeArea}>
+                  <WindowInsetsProvider value={windowSnapshot}>
+                    <ScrollContentBottomProvider value={scrollContentBottom}>
+                      {children}
+                    </ScrollContentBottomProvider>
+                  </WindowInsetsProvider>
+                </SafeAreaInsetsContext.Provider>
+              </HeaderCollapseReportContext.Provider>
+            </TopChromeAwayContext.Provider>
           </BottomBarAwayContext.Provider>
         </InsetsProvider>
       </ChromeInsetReportProvider>
@@ -756,6 +786,6 @@ export function useTabBarHeight(): number {
   }
   return Math.max(
     0,
-    value.insets.bottom - value.contentWindow.bottom - value.bottomBarAway,
+    value.insets.bottom - value.contentWindow.bottom - value.chromeAway.bottom,
   );
 }
