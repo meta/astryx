@@ -2,7 +2,13 @@
 
 'use client';
 
-import {useCallback, useImperativeHandle, useRef, useState} from 'react';
+import {
+  type FocusEvent,
+  useCallback,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {useAnnounce} from '../hooks/useAnnounce';
 import {useDevWarning} from '../hooks/useDevWarning';
@@ -170,10 +176,19 @@ export function WidthAdaptivePowerSearch({ref, ...props}: Props) {
     getFocusTarget: primaryTarget,
     includesOwnedFocus: true,
   });
+  const isSwapFocusRef = useRef(false);
   const didAutoFocusRef = useRef(false);
   const attachControlsRef = useCallback(
     (node: HTMLDivElement | null) => {
-      const cleanup = controlRef(node);
+      // Focus moved by the swap continues the same visit to the field. Keep
+      // initial autofocus below outside this guard so it still reports entry.
+      isSwapFocusRef.current = true;
+      let cleanup;
+      try {
+        cleanup = controlRef(node);
+      } finally {
+        isSwapFocusRef.current = false;
+      }
       if (
         node == null ||
         allocation == null ||
@@ -203,9 +218,18 @@ export function WidthAdaptivePowerSearch({ref, ...props}: Props) {
     timezoneID,
     resultCount,
     endContent,
+    onFocus,
     'data-testid': testId,
     ...remaining
   } = props;
+  const handleFieldFocus = useCallback(
+    (event: FocusEvent) => {
+      if (!isSwapFocusRef.current) {
+        onFocus?.(event);
+      }
+    },
+    [onFocus],
+  );
   const dataAttributes = pickDataAttributes(remaining);
   const label = props.label ?? t('@astryx.powersearch.label');
   const canEdit = !props.isDisabled && !props.isReadOnly;
@@ -286,6 +310,7 @@ export function WidthAdaptivePowerSearch({ref, ...props}: Props) {
           <div key="compact" ref={attachControlsRef}>
             <PowerSearchCompact
               {...props}
+              onFocus={handleFieldFocus}
               triggerRef={triggerRef}
               label={label}
               isLabelHidden={props.isLabelHidden ?? true}
@@ -347,6 +372,7 @@ export function WidthAdaptivePowerSearch({ref, ...props}: Props) {
                   ([key]) => !key.startsWith('data-'),
                 ),
               )}
+              onFocus={handleFieldFocus}
               handleRef={inlineRef}
               hasAutoFocus={false}
               endContent={undefined}

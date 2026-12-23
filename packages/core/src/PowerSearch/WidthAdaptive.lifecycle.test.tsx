@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-import {act, render} from '@testing-library/react';
+import {act, render, screen} from '@testing-library/react';
 import {expect, it, vi} from 'vitest';
 import type * as PopoverModule from '../Popover/usePopover';
 import {WidthAdaptivePowerSearch} from './WidthAdaptive';
@@ -46,5 +46,73 @@ it('cancels a pending compact close frame on unmount and does not schedule anoth
     clientWidth.mockRestore();
     request.mockRestore();
     cancel.mockRestore();
+  }
+});
+
+it('keeps one focus visit across both width swaps and reports actual exits and entries', () => {
+  let notifyResize: ((entries: ResizeObserverEntry[]) => void) | undefined;
+  class ResizeObserverMock {
+    constructor(callback: ResizeObserverCallback) {
+      notifyResize = entries => callback(entries, this);
+    }
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
+  vi.stubGlobal('ResizeObserver', ResizeObserverMock);
+  const clientWidth = vi
+    .spyOn(HTMLElement.prototype, 'clientWidth', 'get')
+    .mockReturnValue(860);
+  const onFocus = vi.fn();
+  const onBlur = vi.fn();
+  try {
+    const {getByTestId, unmount} = render(
+      <>
+        <button type="button">Outside</button>
+        <WidthAdaptivePowerSearch
+          label="Find records"
+          config={{name: 'Records', fields: []}}
+          filters={[]}
+          onChange={() => {}}
+          onFocus={onFocus}
+          onBlur={onBlur}
+          data-testid="adaptive"
+        />
+      </>,
+    );
+    try {
+      const target = getByTestId('adaptive').firstElementChild;
+      const resize = (inlineSize: number) => {
+        const entry = {target, contentBoxSize: [{inlineSize, blockSize: 40}]};
+        act(() => notifyResize?.([entry as ResizeObserverEntry]));
+      };
+      const inline = () => screen.getByRole('combobox', {name: 'Find records'});
+      const compact = () =>
+        screen.getByRole('button', {name: 'Find records Filters'});
+      const outside = screen.getByRole('button', {name: 'Outside'});
+      act(() => inline().focus());
+      expect(onFocus).toHaveBeenCalledTimes(1);
+      resize(390);
+      expect(compact()).toHaveFocus();
+      expect(onFocus).toHaveBeenCalledTimes(1);
+      expect(onBlur).not.toHaveBeenCalled();
+      act(() => outside.focus());
+      expect(onBlur).toHaveBeenCalledTimes(1);
+      act(() => compact().focus());
+      expect(onFocus).toHaveBeenCalledTimes(2);
+      resize(860);
+      expect(inline()).toHaveFocus();
+      expect(onFocus).toHaveBeenCalledTimes(2);
+      expect(onBlur).toHaveBeenCalledTimes(1);
+      act(() => outside.focus());
+      act(() => inline().focus());
+      expect(onBlur).toHaveBeenCalledTimes(2);
+      expect(onFocus).toHaveBeenCalledTimes(3);
+    } finally {
+      unmount();
+    }
+  } finally {
+    clientWidth.mockRestore();
+    vi.unstubAllGlobals();
   }
 });
