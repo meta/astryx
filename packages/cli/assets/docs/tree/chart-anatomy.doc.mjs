@@ -332,7 +332,7 @@ export const docs = {
           style: 'dont',
           items: [
             "Use a second data series to draw a target. It's context, not data.",
-            'Let a label overlap the marks it explains; move it.',
+            'Let a label hide the marks under it; give it a backing, as "Annotations" under "Chart styling" in {@link generic:chart-color-guidance} says.',
             'Use color alone to say what an annotation means.',
           ],
         },
