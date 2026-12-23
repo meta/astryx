@@ -274,6 +274,72 @@ describe('analyze-pr shallow-clone recovery', () => {
   }, 60_000);
 });
 
+describe('analyze-pr with the exact merge base', () => {
+  it('diffs from a merge base fetched alone, without fetching more history', () => {
+    const {base, branchPoint} = buildFixture();
+    try {
+      // As build-storybook does when the merge base is beyond the head's
+      // history: fetch that one commit, then lose the remote, so any further
+      // fetch fails.
+      // The head's history stops at its tip, so it does not hold the merge
+      // base: the case where three-dot fails.
+      const head = path.join(base, 'head-only');
+      git(null, [
+        'clone',
+        '-q',
+        '--depth=1',
+        '--single-branch',
+        '--branch=feature',
+        `file://${path.join(base, 'upstream')}`,
+        head,
+      ]);
+      git(head, [
+        '-c',
+        'protocol.version=2',
+        'fetch',
+        '-q',
+        '--depth=1',
+        'origin',
+        branchPoint,
+      ]);
+      git(head, ['remote', 'set-url', 'origin', 'file:///nonexistent']);
+      expect(gitTry(head, ['merge-base', 'HEAD', branchPoint]).status).not.toBe(
+        0,
+      );
+
+      const run = spawnSync(
+        process.execPath,
+        [
+          SCRIPT,
+          '--base',
+          branchPoint,
+          '--head',
+          'HEAD',
+          '--exact-base',
+          '--output',
+          'analysis.json',
+        ],
+        {cwd: head, encoding: 'utf8'},
+      );
+      expect(run.status, run.stderr).toBe(0);
+      expect(run.stderr).not.toContain('::warning::');
+      const analysis = JSON.parse(
+        fs.readFileSync(path.join(head, 'analysis.json'), 'utf8'),
+      );
+      expect(analysis.diffMode).toBe('three-dot');
+      expect(analysis.modifiedComponentOwners).toEqual([
+        'core/Card',
+        'richtext/RichTextEditor',
+        'richtext/RichTextEditorAutoLinkPlugin',
+        'richtext/RichTextView',
+        'vega/VegaChart',
+      ]);
+    } finally {
+      fs.rmSync(base, {recursive: true, force: true});
+    }
+  }, 60_000);
+});
+
 describe('analyze-pr component ownership', () => {
   it('resolves a folder whose doc names the components it is built from', () => {
     const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'astryx-analyze-owner-'));
@@ -355,10 +421,11 @@ describe('analyze-pr Storybook pages', () => {
   const {storybookLink} = createRequire(import.meta.url)('./lib/pr-status.js');
 
   /**
-   * Run analyze-pr on a fixture where Chart, ChartTooltip, Core Button and a
-   * Lab ChartBar change, and return each one's stories flag and docs link.
-   * `extraStories` adds story entries: a path maps to a title, or to
-   * `{symlinkTo}` for a story that cannot be read.
+   * Run analyze-pr on a fixture where Chart, ChartTooltip, Core Button and
+   * Switcher, and Lab ChartBar, Schedule and PageControl change, and return
+   * each one's stories flag and Storybook link. `extraStories` adds story
+   * entries: a path maps to a title, or to `{symlinkTo}` for a story that
+   * cannot be read.
    */
   function storyPages(extraStories = {}) {
     const repo = fs.mkdtempSync(
@@ -368,7 +435,8 @@ describe('analyze-pr Storybook pages', () => {
       fs.mkdirSync(path.dirname(path.join(repo, file)), {recursive: true});
       fs.writeFileSync(path.join(repo, file), content);
     };
-    const story = title => `export default {\n  title: '${title}',\n};\n`;
+    const story = title =>
+      `export default {\n  title: '${title}',\n  tags: ['autodocs'],\n};\nexport const Default = {};\n`;
     const stories = {
       // The Charts pages live in a nested folder. A top-level Lab page has
       // the same file name as the Charts Chart page.
@@ -379,13 +447,41 @@ describe('analyze-pr Storybook pages', () => {
       'ButtonA11y.stories.tsx': 'A11y/Button',
       // A Lab file name without the Chart prefix documents no Lab ChartBar.
       'Bar.stories.tsx': 'Lab/Bar',
+      // A data row's title comes before the meta's.
+      'Schedule.stories.tsx': [
+        "const events = [{title: 'Company all hands'}];",
+        "const meta = {title: 'Lab/Schedule', tags: ['autodocs']};",
+        'export default meta;',
+        'export const Monthly = {};',
+      ].join('\n'),
+      // No autodocs tag: Storybook builds no docs page, only the stories.
+      'PageControl.stories.tsx': [
+        "export default {title: 'Lab/PageControl'};",
+        'export const ManyPages = {};',
+        'export const Default = {};',
+      ].join('\n'),
+      // The meta's own id, not its title's, names the page.
+      'Switcher.stories.tsx': [
+        'export default {',
+        "  title: 'Core/Switcher (deprecated)',",
+        "  id: 'core-switcher',",
+        "  tags: ['autodocs'],",
+        '};',
+        'export const Default = {};',
+      ].join('\n'),
       ...extraStories,
     };
+    const nested = [
+      ['core', 'Button'],
+      ['core', 'Switcher'],
+      ['lab', 'ChartBar'],
+      ['lab', 'Schedule'],
+      ['lab', 'PageControl'],
+    ];
     const changed = [
       'packages/charts/src/Chart.tsx',
       'packages/charts/src/ChartTooltip.tsx',
-      'packages/core/src/Button/Button.tsx',
-      'packages/lab/src/ChartBar/ChartBar.tsx',
+      ...nested.map(([pkg, name]) => `packages/${pkg}/src/${name}/${name}.tsx`),
     ];
     try {
       write('package.json', '{}');
@@ -393,12 +489,17 @@ describe('analyze-pr Storybook pages', () => {
         'packages/charts/src/index.ts',
         "export {Chart} from './Chart';\nexport {ChartTooltip} from './ChartTooltip';\n",
       );
-      for (const [pkg, name] of [
-        ['core', 'Button'],
-        ['lab', 'ChartBar'],
-      ]) {
+      for (const pkg of ['core', 'lab']) {
+        write(
+          `packages/${pkg}/src/index.ts`,
+          nested
+            .filter(([owner]) => owner === pkg)
+            .map(([, name]) => `export {${name}} from './${name}';\n`)
+            .join(''),
+        );
+      }
+      for (const [pkg, name] of nested) {
         const dir = `packages/${pkg}/src`;
-        write(`${dir}/index.ts`, `export {${name}} from './${name}';\n`);
         write(
           `${dir}/${name}/index.ts`,
           `export {${name}} from './${name}';\n`,
@@ -414,7 +515,10 @@ describe('analyze-pr Storybook pages', () => {
       for (const [file, entry] of Object.entries(stories)) {
         const target = path.join(repo, 'apps/storybook/stories', file);
         if (typeof entry === 'string') {
-          write(path.relative(repo, target), story(entry));
+          write(
+            path.relative(repo, target),
+            entry.includes('\n') ? entry : story(entry),
+          );
         } else {
           fs.mkdirSync(path.dirname(target), {recursive: true});
           fs.symlinkSync(entry.symlinkTo, target);
@@ -448,20 +552,27 @@ describe('analyze-pr Storybook pages', () => {
         {cwd: repo, encoding: 'utf8'},
       );
       expect(run.status, run.stderr).toBe(0);
-      const {componentStats} = JSON.parse(
+      const {componentStats, storyPages} = JSON.parse(
         fs.readFileSync(path.join(repo, 'analysis.json'), 'utf8'),
       );
+      const keys = [
+        'charts/Chart',
+        'charts/ChartTooltip',
+        ...nested.map(([pkg, name]) => `${pkg}/${name}`),
+      ];
       const pages = Object.fromEntries(
-        ['Chart', 'ChartTooltip', 'Button', 'ChartBar'].map(name => [
-          name,
-          {
-            hasStories: componentStats[name].hasStories,
-            link: storybookLink(
-              'https://preview.test',
-              componentStats[name].storyTitle,
-            ),
-          },
-        ]),
+        keys.map(key => {
+          const name = key.slice(key.indexOf('/') + 1);
+          return [
+            name,
+            {
+              hasStories: componentStats[name].hasStories,
+              link: storybookLink('https://preview.test', {
+                storyPage: storyPages[key],
+              }),
+            },
+          ];
+        }),
       );
       return {pages, stderr: run.stderr};
     } finally {
@@ -469,18 +580,23 @@ describe('analyze-pr Storybook pages', () => {
     }
   }
 
-  const docs = id => ({
+  const page = storyPath => ({
     hasStories: true,
-    link: `https://preview.test/storybook/?path=/docs/${id}--docs`,
+    link: `https://preview.test/storybook/?path=/${storyPath}`,
   });
+  const docs = id => page(`docs/${id}--docs`);
   const expectedPages = {
     Chart: docs('charts-chart'),
     ChartTooltip: docs('charts-chrome-tooltip'),
     Button: docs('core-button'),
+    Switcher: docs('core-switcher'),
     ChartBar: {hasStories: false, link: null},
+    Schedule: docs('lab-schedule'),
+    // Its first story, as Storybook names it.
+    PageControl: page('story/lab-pagecontrol--many-pages'),
   };
 
-  it('links each changed component to the page in its own package, nested story folders included', () => {
+  it("links each changed component to a page Storybook builds: the meta's docs page, or its first story", () => {
     expect(storyPages().pages).toEqual(expectedPages);
   });
 
@@ -537,6 +653,7 @@ describe('analyze-pr base and head sizes', () => {
       write('packages/core/src/Badge/Badge.tsx', 'export function Badge() {}\n');
       write('packages/core/src/Badge/Badge.doc.mjs', "export const docs = {\n  name: 'Badge',\n};\n");
       write('packages/core/src/hooks/useHold.ts', 'export function useHold() { return 1; }\n');
+      write('apps/storybook/stories/Card.stories.tsx', "export default {title: 'Core/Card', tags: ['autodocs']};\nexport const Default = {};\n");
       git(repo, ['init', '-q', '-b', 'main']);
       git(repo, ['config', 'user.email', 'test@test.co']);
       git(repo, ['config', 'user.name', 'Test']);
@@ -558,6 +675,10 @@ describe('analyze-pr base and head sizes', () => {
       // RTL audits run it, PR accessibility stays with changed owners.
       expect(analysis.modifiedComponentOwners).toEqual([]);
       expect(analysis.dependentComponentOwners).toEqual(['core/Card']);
+      // The report lists the reached Card by its size, so it gets Card's
+      // Storybook page, though Card's own folder did not change.
+      expect(analysis.componentStats).toEqual({});
+      expect(analysis.storyPages).toEqual({'core/Card': 'docs/core-card--docs'});
       // The shared folder stays listed (PR accessibility finds no component
       // documented in it); its reach decided it, so no full audit.
       expect(analysis.unresolvedComponentSources).toEqual(['core/hooks']);

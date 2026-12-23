@@ -93,7 +93,15 @@ import {themes, defaultThemeSlug} from './astryx-themes';`,
 @import "@astryxdesign/core/astryx.css";
 @import "@astryxdesign/theme-neutral/theme.css";
 
+/* reset.css makes the page follow the OS light/dark setting. */
+:where(html:not([data-theme])) { color-scheme: light; } /* drop if the app's own colors follow the OS */
+.dark { color-scheme: dark; } /* keep if the app puts a .dark class on <html> */
+
 /* The app's own @theme and :root rules stay below, unchanged. */`,
+        },
+        {
+          type: 'prose',
+          text: "`reset.css` makes the page follow the OS light or dark setting, which suits a new app built on Astryx tokens. An existing app whose own colors don't follow the OS keeps the two `color-scheme` lines above; a `Theme` doesn't change the app's own colors.",
         },
         {
           type: 'prose',

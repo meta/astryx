@@ -28,6 +28,7 @@ const execute = new Function(
   'core',
   'process',
   'Buffer',
+  'exec',
   `return (async () => {\n${script}\n})();`,
 );
 
@@ -91,6 +92,11 @@ function harness(
     // The pull request's changed files; an Error makes the list read fail.
     files = [{filename: 'README.md', status: 'modified'}],
     changedFiles = files instanceof Error ? 1 : files.length,
+    // The head's names as `git diff --name-status -z` prints them, for a pull
+    // request whose list GitHub cannot give in full; null makes git fail.
+    gitNameStatus = null,
+    // The pull request's comments.
+    comments = [],
   } = {},
 ) {
   const calls = [];
@@ -127,14 +133,22 @@ function harness(
           return {data: files};
         },
         listReviews: methods.listReviews,
+        dismissReview: async input => calls.push({type: 'dismiss', input}),
       },
       repos: {
         getCommit: async () => ({
           data: {commit: {committer: {date: '2026-11-19T08:00:00Z'}}},
         }),
+        compareCommitsWithBasehead: async () => ({
+          data: {merge_base_commit: {sha: oldBaseSha}},
+        }),
         getContent: async ({ref, path: filePath}) => {
-          // The shared rate-limit wait, read before anything else.
-          if (filePath === '.github/scripts/lib/rate-limit-backoff.cjs') {
+          // The shared rate-limit wait, read before anything else, and the
+          // shared changed-files reader.
+          if (
+            filePath === '.github/scripts/lib/rate-limit-backoff.cjs' ||
+            filePath === '.github/scripts/review-signal-files.cjs'
+          ) {
             return {
               data: {
                 type: 'file',
@@ -170,6 +184,9 @@ function harness(
       issues: {
         addLabels: async input => calls.push({type: 'add-label', input}),
         removeLabel: async input => calls.push({type: 'remove-label', input}),
+        listComments: async () => ({data: comments}),
+        deleteComment: async input =>
+          calls.push({type: 'delete-comment', input}),
       },
       checks: {
         listSuitesForRef: async () => ({
@@ -195,13 +212,27 @@ function harness(
     warning: message => calls.push(`warning:${message}`),
   };
   const processValue = {
-    env: {ENG_OWNERS: '@engineer', REVIEW_APP: reviewApp},
+    env: {
+      ENG_OWNERS: '@engineer',
+      REVIEW_APP: reviewApp,
+      RUNNER_TEMP: '/tmp',
+    },
   };
-  return {calls, context, core, github, processValue};
+  const exec = {
+    getExecOutput: async (command, args) => {
+      if (args.includes('diff')) {
+        calls.push('git-diff');
+        if (gitNameStatus === null) throw new Error('git diff failed');
+        return {stdout: gitNameStatus, stderr: '', exitCode: 0};
+      }
+      return {stdout: '', stderr: '', exitCode: 0};
+    },
+  };
+  return {calls, context, core, exec, github, processValue};
 }
 
 async function run(h) {
-  await execute(h.github, h.context, h.core, h.processValue, Buffer);
+  await execute(h.github, h.context, h.core, h.processValue, Buffer, h.exec);
 }
 
 function mutations(calls) {
@@ -211,6 +242,9 @@ function mutations(calls) {
 }
 
 describe('review-clear exact-head workflow', () => {
+  const statusesOf = calls =>
+    calls.filter(call => call?.type === 'status').map(call => call.input);
+
   it('does not let an H1 approval mutate the H2 gate', async () => {
     const h = harness([review('APPROVED', head1)]);
 
@@ -298,7 +332,7 @@ describe('review-clear exact-head workflow', () => {
     });
   });
 
-  it('restores a previously green owned gate after exact-head changes requested', async () => {
+  it('fails a previously green owned gate after an exact-head request for changes', async () => {
     const h = harness([review('APPROVED'), review('CHANGES_REQUESTED')], {
       labels: [],
       statuses: [clearedGate],
@@ -306,12 +340,12 @@ describe('review-clear exact-head workflow', () => {
 
     await run(h);
 
-    const pendingIndex = h.calls.findIndex(
-      call => call?.type === 'status' && call.input.state === 'pending',
+    const failureIndex = h.calls.findIndex(
+      call => call?.type === 'status' && call.input.state === 'failure',
     );
     const labelIndex = h.calls.findIndex(call => call?.type === 'add-label');
-    expect(pendingIndex).toBeGreaterThan(-1);
-    expect(labelIndex).toBeGreaterThan(pendingIndex);
+    expect(failureIndex).toBeGreaterThan(-1);
+    expect(labelIndex).toBeGreaterThan(failureIndex);
     expect(h.calls).toContainEqual(
       expect.objectContaining({type: 'add-label'}),
     );
@@ -320,10 +354,56 @@ describe('review-clear exact-head workflow', () => {
       input: expect.objectContaining({
         sha: head2,
         context: 'review-required',
+        state: 'failure',
+        description: 'Changes requested by @engineer at this version.',
+      }),
+    });
+  });
+
+  it('fails a waiting gate on an exact-head request for changes with no approval before it', async () => {
+    const h = harness([review('CHANGES_REQUESTED')]);
+
+    await run(h);
+
+    expect(statusesOf(h.calls)).toEqual([
+      expect.objectContaining({
+        state: 'failure',
+        description: 'Changes requested by @engineer at this version.',
+      }),
+    ]);
+  });
+
+  it('keeps the gate waiting, not failing, when the request for changes is dismissed', async () => {
+    const h = harness([review('CHANGES_REQUESTED'), review('DISMISSED')]);
+
+    await run(h);
+
+    expect(statusesOf(h.calls)).toEqual([
+      expect.objectContaining({
         state: 'pending',
         description: 'Waiting on code review after approval withdrawal.',
       }),
+    ]);
+  });
+
+  it('clears a failed gate when that owner later approves the same head', async () => {
+    const h = harness([review('CHANGES_REQUESTED'), review('APPROVED')], {
+      statuses: [
+        gateStatus(
+          'failure',
+          'Changes requested by @engineer at this version.',
+        ),
+      ],
     });
+
+    await run(h);
+
+    expect(statusesOf(h.calls)).toEqual([
+      expect.objectContaining({
+        state: 'success',
+        description: 'Cleared by code-owner approval.',
+      }),
+    ]);
   });
 
   it('restores a gate cleared under a spec wait and then spec-approved, on changes requested', async () => {
@@ -352,13 +432,13 @@ describe('review-clear exact-head workflow', () => {
     expect(h.calls).toContainEqual({
       type: 'status',
       input: expect.objectContaining({
-        state: 'pending',
-        description: 'Waiting on code review after approval withdrawal.',
+        state: 'failure',
+        description: 'Changes requested by @engineer at this version.',
       }),
     });
   });
 
-  it('does not mutate the label when the pending status persistently fails', async () => {
+  it('does not mutate the label when the failing status persistently fails', async () => {
     const h = harness([review('APPROVED'), review('CHANGES_REQUESTED')], {
       labels: [],
       statusFailure: true,
@@ -370,7 +450,7 @@ describe('review-clear exact-head workflow', () => {
     expect(h.calls).toContainEqual(
       expect.objectContaining({
         type: 'status-attempt',
-        input: expect.objectContaining({state: 'pending'}),
+        input: expect.objectContaining({state: 'failure'}),
       }),
     );
     expect(h.calls.some(call => call?.type === 'status')).toBe(false);
@@ -466,8 +546,8 @@ describe('review-clear review-app approval for write-access authors', () => {
 
     expect(statusesOf(h.calls)).toEqual([
       expect.objectContaining({
-        state: 'pending',
-        description: 'Waiting on code review after approval withdrawal.',
+        state: 'failure',
+        description: 'Changes requested by the review app at this version.',
       }),
     ]);
     expect(h.calls).toContainEqual(
@@ -580,8 +660,75 @@ describe('review-clear review-app approval for write-access authors', () => {
     await run(h);
 
     expect(statusesOf(h.calls)).toEqual([
-      expect.objectContaining({state: 'pending'}),
+      expect.objectContaining({
+        state: 'failure',
+        description: 'Changes requested by @engineer at this version.',
+      }),
     ]);
+  });
+});
+
+describe("review-clear dismisses the review app's requests for changes after an engineering owner's exact-head approval", () => {
+  const LATER = '2026-11-20T12:00:00Z';
+  const dismissals = calls => calls.filter(call => call?.type === 'dismiss');
+
+  it("dismisses the app's requests for changes, and clears the gate on the owner's approval", async () => {
+    const h = harness(
+      [
+        {id: 41, ...appReview('CHANGES_REQUESTED', head1)},
+        {id: 42, ...appReview('CHANGES_REQUESTED')},
+        {id: 43, ...review('APPROVED'), submitted_at: LATER},
+      ],
+      {reviewApp: APP},
+    );
+
+    await run(h);
+
+    expect(dismissals(h.calls).map(call => call.input)).toEqual(
+      [41, 42].map(review_id => ({
+        owner: 'meta',
+        repo: 'astryx',
+        pull_number: 17,
+        review_id,
+        message: 'Dismissed: an engineering owner approved this version.',
+      })),
+    );
+    expect(h.calls).toContainEqual({
+      type: 'status',
+      input: expect.objectContaining({
+        context: 'review-required',
+        state: 'success',
+      }),
+    });
+  });
+
+  it("dismisses nothing while the owner's newer request for changes stands", async () => {
+    const h = harness(
+      [
+        {id: 41, ...appReview('CHANGES_REQUESTED')},
+        {id: 43, ...review('APPROVED')},
+        {id: 44, ...review('CHANGES_REQUESTED'), submitted_at: LATER},
+      ],
+      {reviewApp: APP},
+    );
+
+    await run(h);
+
+    expect(dismissals(h.calls)).toEqual([]);
+  });
+
+  it('dismisses nothing once the head moves', async () => {
+    const h = harness(
+      [
+        {id: 41, ...appReview('CHANGES_REQUESTED')},
+        {id: 43, ...review('APPROVED'), submitted_at: LATER},
+      ],
+      {reviewApp: APP, moveAfterFirstRead: true},
+    );
+
+    await run(h);
+
+    expect(dismissals(h.calls)).toEqual([]);
   });
 });
 
@@ -663,7 +810,7 @@ describe('review-clear: only an engineering owner clears a change in React Nativ
     );
   });
 
-  it('fails closed when GitHub returns only part of the file list', async () => {
+  it('fails closed when GitHub returns only part of the file list and git cannot name the rest', async () => {
     const h = harness([appReview('APPROVED')], {
       reviewApp: APP,
       changedFiles: 2,
@@ -671,9 +818,88 @@ describe('review-clear: only an engineering owner clears a change in React Nativ
 
     await run(h);
 
+    expect(h.calls).toContain('git-diff');
     expect(mutations(h.calls)).toEqual([]);
     expect(h.calls).toContainEqual(
-      expect.stringContaining('GitHub returned 1 of 2 changed files'),
+      expect.stringContaining('warning:Could not read the changed files'),
+    );
+  });
+
+  const nameStatus = paths => paths.map(name => `M\0${name}\0`).join('');
+  const manyOutside = count =>
+    Array.from({length: count}, (_, i) => `docs/page-${i}.md`);
+
+  it("reads a pull request over GitHub's 3,000-file list from git, and the app's approval counts outside React Native lab", async () => {
+    const paths = manyOutside(3001);
+    const h = harness([appReview('APPROVED')], {
+      reviewApp: APP,
+      changedFiles: paths.length,
+      gitNameStatus: nameStatus(paths),
+    });
+
+    await run(h);
+
+    expect(h.calls).not.toContain('files');
+    expect(h.calls).toContain('git-diff');
+    expect(statusesOf(h.calls)).toEqual([
+      expect.objectContaining({state: 'success', description: APP_CLEARED}),
+    ]);
+  });
+
+  it("removes review-signal's not-classified marker when it clears a held gate", async () => {
+    const paths = manyOutside(3001);
+    const marker = '<!-- review-signal:above-file-limit -->\nNot classified.';
+    const h = harness([appReview('APPROVED')], {
+      reviewApp: APP,
+      changedFiles: paths.length,
+      gitNameStatus: nameStatus(paths),
+      comments: [
+        {
+          id: 7,
+          user: {login: 'github-actions[bot]', type: 'Bot'},
+          body: marker,
+        },
+        {id: 8, user: {login: 'someone', type: 'User'}, body: marker},
+      ],
+    });
+
+    await run(h);
+
+    expect(statusesOf(h.calls)).toEqual([
+      expect.objectContaining({state: 'success', description: APP_CLEARED}),
+    ]);
+    expect(h.calls.filter(call => call?.type === 'delete-comment')).toEqual([
+      {type: 'delete-comment', input: expect.objectContaining({comment_id: 7})},
+    ]);
+  });
+
+  it("does not count the app's approval on a pull request over 3,000 files that changes React Native lab", async () => {
+    const paths = [...manyOutside(3000), nativeFile.filename];
+    const h = harness([appReview('APPROVED')], {
+      reviewApp: APP,
+      changedFiles: paths.length,
+      gitNameStatus: nameStatus(paths),
+    });
+
+    await run(h);
+
+    expect(h.calls).toContain('git-diff');
+    expect(mutations(h.calls)).toEqual([]);
+  });
+
+  it('fails closed when git names a different number of files than the pull request', async () => {
+    const paths = manyOutside(3001);
+    const h = harness([appReview('APPROVED')], {
+      reviewApp: APP,
+      changedFiles: paths.length + 1,
+      gitNameStatus: nameStatus(paths),
+    });
+
+    await run(h);
+
+    expect(mutations(h.calls)).toEqual([]);
+    expect(h.calls).toContainEqual(
+      expect.stringContaining('git named 3001 of 3002 changed files'),
     );
   });
 
@@ -698,7 +924,7 @@ describe("review-clear re-gates a trainer pass on the review app's own pull requ
     ['a request for changes', 'CHANGES_REQUESTED'],
     ['a dismissal', 'DISMISSED'],
   ])(
-    'sets review-required pending again after %s of the trainer pass',
+    'gates review-required again after %s of the trainer pass',
     async (_name, state) => {
       const h = harness([review('APPROVED'), review(state)], {
         labels: [],
@@ -709,13 +935,22 @@ describe("review-clear re-gates a trainer pass on the review app's own pull requ
 
       await run(h);
 
+      // A request for changes fails the gate; a dismissal leaves it waiting.
       expect(h.calls).toContainEqual({
         type: 'status',
         input: expect.objectContaining({
           sha: head2,
           context: 'review-required',
-          state: 'pending',
-          description: 'Waiting on code review after approval withdrawal.',
+          ...(state === 'CHANGES_REQUESTED'
+            ? {
+                state: 'failure',
+                description: 'Changes requested by @engineer at this version.',
+              }
+            : {
+                state: 'pending',
+                description:
+                  'Waiting on code review after approval withdrawal.',
+              }),
         }),
       });
     },

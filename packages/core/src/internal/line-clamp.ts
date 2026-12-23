@@ -5,11 +5,13 @@
  * @output `@astryxdesign/core/internal/line-clamp`: FOCUSABLE_SELECTOR,
  *   observeMutations, flushMutations, TruncationTooltip and
  *   useTruncationTooltipInterest, re-exported by name for Lab's LineClamp
+ *   and Charts' axis titles
  * @position An internal entry reserved for Astryx's own packages:
  *   undocumented, outside the public API and its compatibility promise,
- *   versioned in lockstep with Core, and allowed only in Core and Lab by the
- *   `@astryx/no-core-internal-import` lint rule. Core components import the
- *   same modules by relative path. Named re-exports only.
+ *   versioned in lockstep with Core, and allowed only in Core, Lab and
+ *   Charts by the `@astryx/no-core-internal-import` lint rule. Core
+ *   components import the same modules by relative path. Named re-exports
+ *   only.
  *
  * SYNC: When modified, update scripts/sync-exports.js.
  */

@@ -162,7 +162,7 @@ describe('pull-request CI gate (spec:AST-030 FR17)', () => {
         const condition = String(job.if ?? '');
         if (REQUIRED[name]?.includes(id)) {
           // Skips only a draft. For an unlabelled fork it starts even when every
-          // job it needs skipped, and its first step fails with the reason.
+          // job it needs skipped.
           expect(condition, `${name}/${id}`).toMatch(
             startsWithGate(PR_REPORT_GATE),
           );
@@ -182,10 +182,18 @@ describe('pull-request CI gate (spec:AST-030 FR17)', () => {
               false,
             );
           }
+          // An unlabelled fork's run reports the job under its waiting
+          // name, and its first step says why, failing nothing.
+          expect(String(job.env?.WITHHELD), `${name}/${id}`).toContain(
+            `${PR_HELD} && 'Waiting for a maintainer''s ci:run label`,
+          );
+          expect(String(job.name), `${name}/${id}`).toContain(
+            `${PR_HELD} && '${id} (waiting for the ci:run label)'`,
+          );
           expect(job.steps[0], `${name}/${id}`).toMatchObject({
-            if: `\${{ ${PR_HELD} }}`,
+            if: "env.WITHHELD != ''",
           });
-          expect(job.steps[0].run).toContain('exit 1');
+          expect(job.steps[0].run).not.toContain('exit 1');
           continue;
         }
         // A job that needs others is skipped with them, unless it asks to run

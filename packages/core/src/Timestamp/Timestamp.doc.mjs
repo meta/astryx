@@ -284,10 +284,12 @@ export const docsZh = {
     size: '\u663e\u5f0f\u5b57\u4f53\u5927\u5c0f\u8986\u76d6\u3002',
     color: '\u6587\u5b57\u989c\u8272\u3002',
     weight: '\u5b57\u4f53\u7c97\u7ec6\u8986\u76d6\u3002',
-    timezoneID: "绝对时间格式使用的 IANA 时区，如 'UTC' 或 'America/Los_Angeles'。省略（或传入 'local'）时使用查看者所在时区。显式时区在服务端和客户端渲染一致，可避免水合不匹配；相对格式的可见文本忽略它，但已配置的 tooltipEntries 行仍遵循它。未知标识符在开发环境警告一次并回退到查看者时区。",
+    timezoneID:
+      "绝对时间格式使用的 IANA 时区，如 'UTC' 或 'America/Los_Angeles'。省略（或传入 'local'）时使用查看者所在时区。显式时区在服务端和客户端渲染一致，可避免水合不匹配；相对格式的可见文本忽略它，但已配置的 tooltipEntries 行仍遵循它。未知标识符在开发环境警告一次并回退到查看者时区。",
     href: '设置后时间戳成为指向该地址的链接，如评论的永久链接。链接通过共享链接组件渲染（`as`，否则 LinkProvider 组件，否则 `<a>`），保留时间戳颜色，并在支持悬停的指针上悬停时显示下划线。Tab 焦点落在链接而非 `<time>` 上；时间戳有悬停卡片时，链接是卡片的触发器。事件属性（包括 onClick）仍在 `<time>` 元素上。共享导航规则拒绝的地址不渲染链接。',
     as: '设置 `href` 时使用的自定义链接组件（如 `next/link`），覆盖 LinkProvider 的默认值。仅在 `href` 被接受时生效。该组件必须渲染锚点，并把 `ref`、`className` 和 `style` 传给它。',
-    target: "链接 target 属性。仅在设置 `href` 时生效。'_blank' 会像 Link 一样在 rel 中添加 `noopener noreferrer`。",
+    target:
+      "链接 target 属性。仅在设置 `href` 时生效。'_blank' 会像 Link 一样在 rel 中添加 `noopener noreferrer`。",
     rel: '链接 rel 属性。仅在设置 `href` 时生效。',
   },
   usage: {
@@ -333,6 +335,11 @@ export const docsZh = {
         guidance: true,
         description:
           'Reach for tooltipEntries when readers need to grab an exact value: an incident log or deploy record where someone pastes the UTC time or Unix seconds elsewhere; configure tooltipEntries and set isCopyable: true on the rows readers should copy.',
+      },
+      {
+        guidance: true,
+        description:
+          '时间指向它所标注的内容时（如信息流中评论的永久链接），传入 href。不要把 Timestamp 包在你自己的链接里：那样它的悬停卡片需要在链接内再占一个 Tab 焦点。',
       },
       {
         guidance: false,
@@ -431,6 +438,16 @@ export const docsDense = {
           'tooltipEntries when readers must grab an exact value: an incident log or deploy record where someone pastes the UTC time or Unix seconds; set isCopyable: true on the rows to copy.',
       },
       {
+        guidance: true,
+        description:
+          'timezoneID when an absolute time must read the same for every viewer and on the server; without it the server markup depends on the server zone.',
+      },
+      {
+        guidance: true,
+        description:
+          "href when the time opens what it dates, like a comment permalink; don't wrap a Timestamp in your own link, or its hover card needs a second tab stop.",
+      },
+      {
         guidance: false,
         description:
           "Don't show raw Unix timestamps or ISO strings; always use Timestamp.",
@@ -478,6 +495,7 @@ export const docsDense = {
     as: 'custom link component for href (e.g. Next Link); must pass ref to its element. Only with href.',
     target: "link target; '_blank' adds noopener noreferrer. Only with href.",
     rel: 'link rel. Only with href.',
-    timezoneID: "IANA zone for absolute formats (e.g. 'UTC'); omit/'local' = viewer's zone; explicit zone renders the same on server and client; relative text ignores it; unknown id warns once, falls back",
+    timezoneID:
+      "IANA zone for absolute formats (e.g. 'UTC'); omit/'local' = viewer's zone; explicit zone renders the same on server and client; relative text ignores it; unknown id warns once, falls back",
   },
 };

@@ -29,6 +29,11 @@ export const docs = {
       {
         guidance: true,
         description:
+          'Name what each axis measures with bottomAxisTitle and leftAxisTitle, units included, such as "Revenue (USD)". Keep each title short enough to fit at phone width: a title that ends in an ellipsis shows in full only on hover or tap, and a keyboard cannot open that tooltip.',
+      },
+      {
+        guidance: true,
+        description:
           'Use the same series array for Chart and any directly composed ChartTooltip so labels, colors, and resolved points stay aligned.',
       },
       {
@@ -253,6 +258,18 @@ export const docs = {
       type: 'string',
       description:
         'Visible supporting text that also describes the chart image.',
+    },
+    {
+      name: 'bottomAxisTitle',
+      type: 'string',
+      description:
+        'What the bottom axis measures, such as "Month". It draws centered below the plot, in one line of room the chart adds outside the bottom inset, and the chart image description reads it in full after the subtitle. The chart estimates its width: a title longer than the plot ends in an ellipsis and shows in full in a tooltip on hover or tap, which a keyboard cannot open, and a plot too small for one character draws no title text.',
+    },
+    {
+      name: 'leftAxisTitle',
+      type: 'string',
+      description:
+        'What the left axis measures, such as "Revenue (USD)". It draws rotated to read bottom to top, beside the plot, in one line of room the chart adds outside the left inset, and the chart image description reads it in full after the bottom title. The chart estimates its width: a title longer than the plot ends in an ellipsis and shows in full in a tooltip on hover or tap, which a keyboard cannot open, and a plot too small for one character draws no title text.',
     },
     {
       name: 'ref',

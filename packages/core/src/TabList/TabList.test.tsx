@@ -830,6 +830,29 @@ describe('Tab polymorphic link', () => {
 });
 
 describe('TabMenu', () => {
+  it('keeps its selection line mounted and reflects selection on it, so a selection change can fade it', () => {
+    function Controlled() {
+      const [value, setValue] = useState('analytics');
+      return (
+        <TabList value={value} onChange={setValue}>
+          <Tab value="home" label="Home" />
+          <TabMenu
+            label="More"
+            options={[{value: 'analytics', label: 'Analytics'}]}
+          />
+        </TabList>
+      );
+    }
+    const {container} = render(<Controlled />);
+    const line = () =>
+      container.querySelector('.astryx-tab-menu .astryx-tab-indicator');
+    const selectedLine = line();
+    expect(selectedLine).toHaveAttribute('data-selected', 'selected');
+    fireEvent.click(screen.getByRole('button', {name: 'Home'}));
+    expect(line()).toBe(selectedLine);
+    expect(line()).not.toHaveAttribute('data-selected');
+  });
+
   const menuOptions = [
     {value: 'analytics', label: 'Analytics'},
     {value: 'reports', label: 'Reports'},
@@ -2005,6 +2028,34 @@ describe('TabList ARIA pattern — role="tablist"', () => {
 
     expect(warn).toHaveBeenCalledWith(
       expect.stringContaining('TabList: role="tablist" owns only tabs'),
+    );
+    warn.mockRestore();
+  });
+
+  it('warns about a stranger a child adds to the strip after mount, with no TabList render', async () => {
+    const warn = warnSpy();
+    let showStranger: () => void = () => {};
+    function LateStranger() {
+      const [isShown, setIsShown] = useState(false);
+      showStranger = () => setIsShown(true);
+      return isShown ? <div>Not a tab</div> : null;
+    }
+    render(
+      <TabList value="a" onChange={() => {}} role="tablist">
+        <Tab value="a" label="Alpha" panelId="panel-a" />
+        <LateStranger />
+      </TabList>,
+    );
+    expect(warn).not.toHaveBeenCalled();
+
+    act(() => {
+      showStranger();
+    });
+
+    await waitFor(() =>
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining('TabList: role="tablist" owns only tabs'),
+      ),
     );
     warn.mockRestore();
   });

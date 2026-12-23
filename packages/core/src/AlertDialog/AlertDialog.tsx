@@ -48,7 +48,10 @@ import {
   useComponentTranslator,
 } from '../i18n/useComponentTranslator';
 import english from '../i18n/generated-english/AlertDialog/AlertDialog.generated';
-import {useActionGroupTracking} from '../hooks/useActionGroupTracking';
+import {
+  resolveNearestAction,
+  useActionGroupTracking,
+} from '../hooks/useActionGroupTracking';
 import {PressGroupContext} from '../hooks/pressGroupContext';
 import {GROUP_PRESS_POINTERS} from '../hooks/useGroupPressTracking';
 import {alertController} from '../motion/uikit/alert';
@@ -249,6 +252,9 @@ export function AlertDialog({
     highlightExpansion: alertController.actions.highlightExpansion,
     // A mouse press acts as a native button's under any presentation.
     pointerTypes: GROUP_PRESS_POINTERS,
+    // A finger or a pen picks the nearest action whose grown target holds it,
+    // so a tap on an action's band runs that action.
+    resolveTarget: resolveNearestAction,
     isEnabled: isTracking,
   });
 

@@ -520,10 +520,10 @@ test('with zoom off, a tap on the dark area around the photo closes the viewer o
   await expect(dialog).toBeHidden();
 });
 
-test('under Reduce Motion a keyboard zoom with a fine pointer completes at once', async ({
+test('under Reduce Motion a keyboard zoom with a fine pointer cross-fades, with no travel', async ({
   browser,
 }) => {
-  // design:reduced-motion DR3: on any pointer but a coarse one, at once.
+  // design:reduced-motion DR2: a cross-fade on every pointer.
   const context = await browser.newContext({
     viewport: {width: 1280, height: 800},
     hasTouch: false,
@@ -546,14 +546,60 @@ test('under Reduce Motion a keyboard zoom with a fine pointer completes at once'
     await decoded(img);
     await frames(page, 2);
     await dialog.getByRole('button', {name: 'Zoom'}).focus();
+    // The fade lasts about 200 ms, and a slow runner can read after it ends.
+    // So the page reads the photo's animations itself, in the first frame
+    // after the key.
+    await img.evaluate(el => {
+      document.addEventListener(
+        'keydown',
+        () => {
+          requestAnimationFrame(() => {
+            el.dataset.zoomAnimated = el
+              .getAnimations()
+              .flatMap(animation =>
+                (animation.effect as KeyframeEffect)
+                  .getKeyframes()
+                  .flatMap(frame => Object.keys(frame)),
+              )
+              .filter(
+                key =>
+                  !['offset', 'computedOffset', 'easing', 'composite'].includes(
+                    key,
+                  ),
+              )
+              .join(',');
+          });
+        },
+        {capture: true, once: true},
+      );
+    });
     await page.keyboard.press('+');
-    await frames(page, 1);
+    await expect(img).toHaveAttribute('data-zoom-animated');
+    // An opacity fade runs, and nothing else: the zoom never scales into place.
+    const animated = ((await img.getAttribute('data-zoom-animated')) ?? '')
+      .split(',')
+      .filter(Boolean);
+    expect(animated, String(animated)).toContain('opacity');
+    expect(
+      animated.every(key => key === 'opacity'),
+      String(animated),
+    ).toBe(true);
+    // The fade is two animations, a dip then a rise. Between them none may
+    // be running while the photo is still dim, so the wait is for no
+    // animation at all and the photo back at full opacity.
+    await expect
+      .poll(async () =>
+        img.evaluate(
+          el =>
+            el.getAnimations().length === 0 &&
+            getComputedStyle(el).opacity === '1',
+        ),
+      )
+      .toBe(true);
     const now = await img.evaluate(el => ({
-      running: el.getAnimations().filter(a => a.playState === 'running').length,
       scale: parseFloat(getComputedStyle(el).scale),
       opacity: parseFloat(getComputedStyle(el).opacity),
     }));
-    expect(now.running).toBe(0);
     expect(now.scale).toBeGreaterThan(1.5);
     expect(now.opacity).toBe(1);
   } finally {
