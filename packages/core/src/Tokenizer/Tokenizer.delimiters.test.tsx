@@ -4,8 +4,7 @@
  * @file Tokenizer.delimiters.test.tsx
  * @input Uses vitest, @testing-library/react, user-event, Tokenizer
  * @output Tests for Tokenizer's `delimiters`: typed and pasted splits
- * @position Testing; validates Tokenizer.tsx and BaseTypeahead's internal
- *   query rewrite
+ * @position Testing; validates Tokenizer.tsx's typed and pasted splits
  */
 
 import {describe, it, expect, vi, beforeAll, afterEach} from 'vitest';
