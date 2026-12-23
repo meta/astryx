@@ -1,0 +1,868 @@
+{
+  "schemaVersion": 2,
+  "version": "0.7.34",
+  "branch": "release/v0.7.34",
+  "cutSha": "451e6df8ff6cb5f3d0a2627bbdf8fb2922cde01b",
+  "changesets": [
+    {
+      "path": ".changeset/action-group-band-pen.md",
+      "sha256": "3266d3a5bdc58f88cedb65018fda9f0225173d52df61d9fc0b6def73ab0171ef",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "On a phone or tablet, a pen's tap just past a ButtonGroup or ToggleButtonGroup member, and a finger's or a pen's tap just past an AlertDialog action, now presses that member or action, inside its 44 px touch target. Before, such a tap ran nothing: a group left a pen's press on its band to the group root, and the dialog took the press and hit-tested only the actions' own boxes.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/appshell-hidden-regions.md",
+      "sha256": "eeac1c9f0eeac31a3d0ee3ee0e272410d6aa99a6e0de4813e4d9af9f13aef2c5",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "feat",
+      "headline": "AppShell takes `hiddenRegions?: ReadonlyArray<'topNav' | 'sideNav'>` to hide its top nav or side nav, for example for a focus mode, while they stay mounted. A hidden region takes no space, its contents are inert and keep their state, and focus inside it moves to the main content. The region slides out by its edge as the content takes its space, in one motion. On a phone, the drawer leaves out each hidden region, and its menu button goes when nothing is left to show. A region that hides while the drawer is open closes it, and revealing the region does not reopen it. MobileNav moves focus to main when the button that opened it had focus and is now hidden, inside a shadow root too, or cannot take focus, such as a disabled one (a button inside a frame counts as its frame); inside AppShell, when hidden regions leave the drawer empty and no visible opener is left, focus goes to main.",
+      "contributors": [
+        "AKnassa",
+        "humbertovirtudes",
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/button-pressed-theme-state.md",
+      "sha256": "c2f66dbd226d9420d41811b0dc8dcfff246743f63bc65003bd15ebb7deeaaec3",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "feat",
+      "headline": "Button and IconButton: a caller's `aria-pressed` now reaches themes. The `button` theme target reflects it as `data-is-pressed` (`true`, `false`, or `mixed`), so a theme can style an icon toggle's on state per variant, for example with a `'variant:ghost+isPressed:true'` entry. No prop is added, and a Button without `aria-pressed` renders no new attribute.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/chat-scroll-button-empty-label.md",
+      "sha256": "06025f68aef7b18af80eec4b2ac42a2c03a7fb6cf9263c12031055bceba12b74",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "`ChatLayoutScrollButton` with an empty `label` keeps its default accessible name (\"Scroll to bottom\") and renders icon-only, so a screen reader no longer announces an unnamed button.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/compact-message-format-build-comment.md",
+      "sha256": "2c67b52db90a23c0195b5f2178180b48e1c42b87a50ffa69dd1552c9b75387e6",
+      "packages": [
+        {
+          "name": "@astryxdesign/build",
+          "bump": "patch"
+        }
+      ],
+      "category": "docs",
+      "headline": "The Next.js plugin's source comment on pnpm's isolated layout no longer names `intl-messageformat`, which Core no longer depends on.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/compact-message-format.md",
+      "sha256": "22e68ef527c88a8cf74f118bd60134c5f98989f79ca9d9165902909df0662327",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "perf",
+      "headline": "Core formats its translated messages with a small built-in ICU MessageFormat formatter instead of `intl-messageformat`, so a page that uses Core's translated components loads about 6.5 KB (gzip) less JavaScript. Messages format the same: the shipped catalogs of all 31 locales give identical output. For messages an app supplies, Core supports a stated subset of ICU MessageFormat 1, which formats as `intl-messageformat` does for string, number and bigint values (and `Date` values in `date` and `time` arguments) and a valid BCP 47 locale: simple arguments, `number` with no style, `integer`, `percent` and the common skeleton tokens, `date` and `time` with no style or a named style, `plural`, `selectordinal` and `select`, `#`, `offset:`, tags and apostrophe quoting. Two things change for every message: a tag function's result, and a simple argument that is not a string or number, come back as text (`null`, `undefined` and `false` as empty text, a tag's array joined with no separator, anything else as its `String()` text), so a tag function that returns a React element now gives `[object Object]` where `intl-messageformat` returned the element; a value `String()` cannot convert, such as an object with no prototype, throws a `TypeError`. One exception to that match: `date` and `time` arguments use the Gregorian calendar whatever the locale's calendar, as Core's own date components do, where `intl-messageformat` follows the locale's calendar. The message syntax itself (names, keys, white space, offsets, tags and quoting) reads as `intl-messageformat` reads it. Outside the subset, other number skeleton tokens and date and time skeletons may format differently; an unread skeleton token is left out and warns once in development. Core's own catalogs use only simple, `number`, `plural`, `select`, `#` and apostrophe quoting.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/dateinput-touch-box-opens.md",
+      "sha256": "c8cbb28b758b39fbb669cbe417866fd027fbf4256f9a8956e03ef088e8c2bb4a",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "DateInput: with the bottom-sheet presentation, a tap anywhere on the closed field opens the sheet, its border and padding included. On an iPhone, taps near the field's corners opened nothing, because only the text and the calendar icon took the tap. The clear button still only clears, and a disabled field still opens nothing.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/dialog-header-direct-single-inset.md",
+      "sha256": "8601f11d3a3f107a37072f1b86bb2bc216e9f44826b7c43cc434e6d1f5b05c8c",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "DialogHeader: placed directly in a Dialog, or in a Section inside one, the header now sits where it sits in a Layout header slot. Its title was 32 px from the dialog's edge and its close action 24 px (the dialog's padding plus the header's own inset); they are now 16 px and 8 px, as in the slot.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/hit-area-checked-at-press.md",
+      "sha256": "6c1cf7a0af4e103cceb8d6cfbfe690b6cd001ecfac337370d03df6b0b5c4b71a",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "perf",
+      "headline": "Under a finger, touch hit areas no longer watch the page. Each control's invisible band grows toward 44 px in CSS, and a group's members share the gap between them at its middle. Nothing measures before a press. At a tap, another control's visible box under the finger, inside the pressed control's own container (a link, button, form field, media player with controls, editable region, or element with an interactive role or a `tabindex`, HTML or SVG, that the browser hit-tests in the same document, outside any shadow root that does not hold the band's control) wins over a band; a tap a band hands on to the field under the finger does not place the caret at the tap point. A tap on the visible box of a natively disabled control (such as a disabled button) does nothing, as it does without the band. A control styled `pointer-events: none` (such as a disabled Link), one in an `inert` subtree, or one inside a shadow root that does not hold the band, or inside an iframe, is not seen, so a neighbouring band can take a tap on it. In empty space where bands overlap, the control whose box is nearest the finger, among the controls inside the pressed control's own container, takes the tap. A control in a list row's end slot grows no taller, so the row takes the taps above and below it. A page with many touch controls reads no layout and starts no observer for them while it loads or scrolls.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/layer-scroll-stop-style-only.md",
+      "sha256": "4b694ff417d0cd99a18fa17f853fd1ad5fe38769440007be02c6fce89ff5f585",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "Anchored layers (Popover, DropdownMenu, Selector, Tooltip, and other `useLayer` surfaces in anchor mode) are placed by CSS anchor positioning, with one style-only re-resolve when scrolling stops. An open layer no longer reads layout to place itself when scrolling stops, and nothing watches whether its trigger is in view. A layer keeps the gutter while any part of its trigger is in view, and one whose trigger scrolls fully out of view goes with it. In Chrome 144 and later, a layer that a scroll carries past the viewport edge returns inside the gutter once scrolling stops; Chrome 134 to 143 leave it there until it reopens. A layer that flipped to its other side keeps that side while it fits.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/list-input-start-handle-touch-room.md",
+      "sha256": "2e5d121e17df7b6169a0ecd0652ac90e6ab7ae46baab0f8073861a96fd7a0457",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "`ListInput` leaves room for the full width of a start reorder handle's touch target. The first field can sit slightly farther from the handle on touch screens, so it no longer covers the edge of the target.",
+      "contributors": [
+        "astracat-bot"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/list-link-row-mouse-click.md",
+      "sha256": "59bcd23d74dbf426b418b611a322a444143c15642dbb9a4886ab39070759fb19",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "On a device whose primary pointer is fine, such as a desktop or a touch-screen laptop, a List link row (`ListItem` with `href`) follows its link on a mouse, pen or finger click in its padding or on non-interactive end content, instead of only from its label, and inside a clickable card that click follows the row's link instead of activating the card. Under a coarse primary pointer, such as a phone or tablet, every pointer's click there already did. A control in the row keeps its own click.",
+      "contributors": [
+        "duytbp"
+      ],
+      "body": "Reported by:"
+    },
+    {
+      "path": ".changeset/media-surface-dark-page-prop.md",
+      "sha256": "51ed3ac362426861d3d65f6c675c9e2e47247b5b1121746ebe3eb95780d4f850",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "perf",
+      "headline": "A Toast page loads a little less JavaScript: the toast's card names the side it takes on a dark page directly on its internal media surface, without a context provider. Toasts look and behave as before.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/media-theme-static-surface.md",
+      "sha256": "8dc7951c55e681710473998898679cefdf04606a82a95791ddd1b3455d6688c5",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "perf",
+      "headline": "`MediaTheme` applies its side through an internal surface that measures nothing, and `Toast` renders that surface with the side it resolves for its card, so a Toast page loads about 80 B gzip less JavaScript than with `MediaTheme`. `MediaTheme` behaves as before.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/menu-popover-sheet-loads-at-intent.md",
+      "sha256": "a668287e7bf8203dd9c69d986a0d70ca8c5f93e0822c3b3c33baa543a149479f",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "perf",
+      "headline": "A DropdownMenu, or a Popover whose trigger is a child element or an `anchorRef`, shown as a bottom sheet no longer downloads its sheet when the page renders. The sheet loads at the trigger's first intent: a mouse or pen entering it, any pointer down, focus, or an open. On a compact touch screen it also loads once the page has loaded and gone idle, so a first tap opens the sheet as fast as before. A Popover with a render-function trigger still loads its sheet at render.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/menus-held-opening-key-repeat.md",
+      "sha256": "281a52578bbdccb0ab2a139f82cedb034f0f01e7a4e433609dc871d143932b8e",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "TabMenu, TopNavMenu, the BreadcrumbItem menu and NavHeadingMenu ignore an auto-repeated Enter or Space on an item that runs an action, picks an option or follows a link, as DropdownMenu and ContextMenu items do. Holding the key that opened the menu no longer activates such a first item.",
+      "contributors": [
+        "dante01yoon"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/neutral-date-selection.md",
+      "sha256": "d43be43fb0cd1048afdf04235e322bb4af9427623851f9c9a1996a696c777165",
+      "packages": [
+        {
+          "name": "@astryxdesign/theme-neutral",
+          "bump": "patch"
+        },
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "feat",
+      "headline": "In Neutral, enabled Calendar dates in a selected range, and a single selected date in a single-date Calendar or DateInput, use semibold instead of regular text. Enabled dates outside the selection use secondary instead of primary text at rest. With a hover-capable primary pointer, enabled non-endpoint dates use semibold primary text on hover. Enabled date presets gain text emphasis when selected or hovered without changing label width; hovered presets use primary text. Disabled controls, the Calendar band, and the endpoint circles keep their previous treatment.",
+      "contributors": [
+        "rubyycheung"
+      ],
+      "body": "To retain the old look, use a custom theme based on the previous Neutral styles for Calendar days and date presets."
+    },
+    {
+      "path": ".changeset/page-shortcuts-modal-layers.md",
+      "sha256": "009b62ff3c9dcb6bbac7a6db625350fb7c37fca5cf53fef6b365f7592d8fdb7a",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "A keyboard shortcut an app registers with `useHotkeys`, such as `mod+k` for a command palette, no longer fires behind an open modal layer: a Dialog, a Drawer or BottomSheet with a scrim, a Lightbox or MobileNav, or a menu or popover shown as a bottom sheet. People pressing it while a dialog is open stay in the dialog instead of opening something they cannot reach. Shortcuts registered inside the topmost modal layer still fire. Menus and popovers in their anchored presentation, tooltips and hover cards don't hold page shortcuts, so nothing changes for them. Apps that passed `isDisabled: isModalOpen` to get this can drop it.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/picker-readonly-close-comment.md",
+      "sha256": "fd4ea29deeaed36c2fa94d8d15a91f883f1bc81e8211d640c2cdd3afd444ad1d",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "docs",
+      "headline": "Selector and MultiSelector: a source comment now names what the read-only close keeps in step, the layer's open state and the browser's top layer. No behavior change.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/radiolist-entry-after-visit.md",
+      "sha256": "50eac7ba2139135b941ae011a039ccd3fc6a96d0e59975af827a92500cc6f46c",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "RadioList with an empty `value`: in Chromium, Tab into the group lands on the first radio and Shift+Tab on the last, also after an earlier visit left focus on the other end.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/reduced-motion-one-fade-cli.md",
+      "sha256": "0591f4e55eb63fe0a8670a837eb2c0245a1ec5814d78b1daf11ec3519200f11b",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "docs",
+      "headline": "The motion guide (`astryx docs motion`) says that with the Reduce Motion setting on, Astryx components cross-fade instead of moving under every pointer, and its CSS example fades the panel in its final place both ways under Reduce Motion on any pointer, instead of changing at once with a mouse or trackpad.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/reduced-motion-one-fade.md",
+      "sha256": "3a50db2c73987d6fbf002c7d4f31e753dc9bfdd5a7254884a62c7604cc5bd58f",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "Reduced motion: with the Reduce Motion setting on, a change that cross-fades under a finger now cross-fades the same way under a mouse, a trackpad or a pen, instead of changing at once: popover, menu and tooltip entrances, Dialog's entrance, BottomSheet, SegmentedControl's selection, the card overlays, the pager, the date wheels, the side nav rail and animated layout. Toast's card now fades in and out where it is on every pointer, and a pinned Table column's edge shadow keeps its short fade with a mouse too. Values that change in place, such as a progress fill, and hover and selection colors still apply at once. A dialog's close, and with a mouse the close of a popover, a dropdown or context menu, a tooltip, a hover card, or the menu of a Selector, ComplexSelector, MultiSelector or Tokenizer, Switch's thumb after a click or a key, a TreeList's expand and collapse without an `animatedLayout` handle, Lightbox's page change from Previous, Next or an arrow key, and a List's reorder-mode move or a row still settling when a drag is cancelled still change at once.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/remove-comments-in-core-s-bottomsheet-dateinput--1j9h.md",
+      "sha256": "d48b9a90dedf32892ee4ba2f0bbd8178c4c1ec73feedb05afc939d0d88f183c6",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "chore",
+      "headline": "Remove comments in Core's BottomSheet, DateInput and Layer that restate the code. No behavior change.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/reorderable-attach-plain-elements.md",
+      "sha256": "5c57942ad58013dc11886c64a8ee9b73b52e0ff2a7ca0caac73b4d3ecfafe48c",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "feat",
+      "headline": "`createReorderable` objects have an `attach(container, {items})` method that reorders plain elements you render, without a collection component. `items()` returns each item's `key`, `element` and `handle` in order. As of the latest `items()` read, while the container is not inside a shadow root, the handle of each item with a key that `isReorderable` accepts, unless it is disabled, marked `aria-disabled`, a field that takes typing (a text input, a text area, or editable content), or outside its item or the container, becomes a reorder mode toggle named for its item: Space or Enter turns the mode on, Up and Down move the item, Escape ends it, and screen readers hear each move. The document body is not supported as a container. A move you do not apply by the end of the task is refused and announced. `start(key)` reaches attached items whose handle is wired, and `detach()` removes everything `attach` added, except the page's shared live regions, which other components announce through too, and a dialog live region that another component's message is in or waiting for. Attached items move up and down; dragging an attached handle with a pointer or a finger comes in a later release.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/richtext-history-plugin-key.md",
+      "sha256": "7de8129036c2331ef8649fb319a4c3e0b8e3acacb532af2c5879b1da68d5c015",
+      "packages": [
+        {
+          "name": "@astryxdesign/richtext",
+          "bump": "patch"
+        }
+      ],
+      "category": "feat",
+      "headline": "RichTextEditor and RichTextView: `plugins` also takes an object of named plugins. An entry keyed `history`, `list`, `link`, `markdownShortcuts`, `table` or `tabIndentation` replaces that built-in plugin in RichTextEditor (only a React element is an entry, so an absent, `null`, `false` or other value keeps it, and an empty fragment (`<></>`) entry leaves it out; a `markdownShortcuts` entry also replaces the list-item shortcuts), and a `table` entry replaces the built-in table plugin in RichTextView, so a product can bring Lexical's `HistoryPlugin` with its own settings. The new `RichTextEditorTablePlugin` is the built-in table plugin; pass it with `hasCellMerge` to keep merged cells while keeping RichText's table layout. Other entries render after the built-in plugins, in the object's key order. Plugin JSX still works and now renders after every built-in plugin, including the character counter. When the plugin in the `history` slot changes to another component or key, the toolbar's Undo and Redo turn off until the new history announces steps, which Lexical's `HistoryPlugin` does when it records an edit. `hasMarkdownShortcuts` is deprecated: shortcuts stay on by default, `plugins={{markdownShortcuts: <></>}}` turns them off, and the prop keeps working as released.",
+      "contributors": [
+        "ernestt",
+        "emilyhorsman",
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/richtext-loaded-link-targets.md",
+      "sha256": "42f49c6a6edf3002ec9703936f8723a2c24a878df33686b294af2be09d0f4f2c",
+      "packages": [
+        {
+          "name": "@astryxdesign/richtext",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "RichTextEditor and RichTextView render a link whose destination Markdown would not link as plain text however it enters the document: a paste or drop, the Markdown link shortcut, an auto-link match, an editor `defaultValue`, or a view `value`, a caller's own `LinkNode` subclass included. Such an auto-link renders as text: it stays in the document unlinked and without its destination, or becomes plain text when `RichTextEditorAutoLinkPlugin` no longer recognizes it. A typed link like that stays as the typed text, as a Markdown load keeps its source. The editor and the view then show the same links. Applying an address from the toolbar's link form to any unlinked auto-link, one a person unlinked included, now makes it a link to that address; before, the address was saved and the text stayed plain.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/richtext-markdown-helpers-no-lexical-headless.md",
+      "sha256": "1d7bbe21a15a2998e60baac8bcd0c3d849569842e79a3d3d38221258d42b5718",
+      "packages": [
+        {
+          "name": "@astryxdesign/richtext",
+          "bump": "patch"
+        }
+      ],
+      "category": "chore",
+      "headline": "The Markdown helpers (`markdownToEditorStateJSON`, `editorStateJSONToMarkdown`) no longer need `@lexical/headless`, and it is no longer a peer dependency, so installing RichText's peers for these helpers no longer brings in `happy-dom`. The helpers return the same output as before, and an app that keeps `@lexical/headless` installed is not affected.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/selector-overlay-aligns-through-layer.md",
+      "sha256": "250e9086c0053df4c424faee271bf51adc27b9cea5eb76a7a56266c43a2d54a5",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "Selector's list, opened over its selected option, now stays on screen after a vertical page scroll: the layer holds it at the viewport's top or bottom gutter in Chrome 144 and later (Chrome 134 to 143 can leave it cut off until it reopens). Unlike other anchored layers, it does not follow a trigger that scrolls fully out of view above or below, and it does not flip to the other side: it slides up or down inside the room the viewport leaves. Sideways it follows its trigger, as other anchored layers do. `useSelectedItemOffset` is unchanged.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/selector-trigger-press-no-scale.md",
+      "sha256": "f1e05caf913a22614cd33a5eb08c3a6c097c652114d3ef659d030310bb8219d6",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "A press on a ghost or secondary `Selector`, `MultiSelector` or `ComplexSelector` trigger no longer shrinks it. The press shows as the shared pressed tint, the same for a finger, a mouse and a pen.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/skeleton-block-span.md",
+      "sha256": "8cc2a5c3ba48bc78950850ffb3cec59370896ce0eec011057d7a3e1a6752b1aa",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "Skeleton renders a `span` that lays out as a block, so a placeholder inside a line of text no longer breaks the paragraph around it in server-rendered pages. Its size, paint, and pulse are unchanged, and themes still target it as `skeleton`. CSS written against the `div` element itself no longer matches it, and CSS written against `span` elements now does. `SkeletonProps` and its `ref` are now typed for the `span` it renders (`HTMLSpanElement`), so code that spreads them onto a `div` needs its type updated.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/slider-fractional-step-thumb-gap.md",
+      "sha256": "414ecfca2034dba6f5ed84f79e43bf7480a85857b68eba3a434ba04ea0a6505d",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "A range Slider with a decimal `step` and `minStepsBetweenThumbs` rounds the limit that gap sets to the larger of the other thumb's decimals and the step's plus `minStepsBetweenThumbs`'s, when that is 20 or fewer. With `step={0.1}` and a two-step gap below `0.7`, `onChange`, `onChangeEnd` and `aria-valuemax` now get `0.5`, not `0.49999999999999994`.",
+      "contributors": [
+        "dante01yoon"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/stack-center-padded-edge-ends-inset.md",
+      "sha256": "0b97fdc394fccb71d98fe75fcd0ea1f16c85f662c802802787d68d00ad91d9ff",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "Stack, Center: a full-bleed child inside a padded Stack or Center (such as a full-bleed Divider) now stops at its container's content edge. It no longer pulls by an outer Card's or Section's padding and reaches into the Stack's or Center's padding. Inside a padded Stack or Center, a Table's edge cells keep their density padding, as outside a container.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/statusdot-stack-doc-accuracy.md",
+      "sha256": "02194338c8ad5d6a81d642040945984a8aaa68c85fd2af387b11b66eabe5905b",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "docs",
+      "headline": "StatusDot's usage guidance no longer says a dot must always sit next to a visible text label: a different `icon` per status, or the surrounding UI, also gives the status a non-color mark.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/table-fallback-keeps-box.md",
+      "sha256": "29be84a21b4c9414f62ad5116ed987f70fd3c1d05f565f75ba01250d0994ee5c",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "A Table given `useTableRowsVirtualization`, alone or beside `useTableColumnsVirtualization`, keeps the height its parent gives it when its rows fall back to full rendering, for example for wrapped text. The fallback still renders every row, now in the Table's own scroll area inside that height. Before, the fallback sized the Table to all of its rows, so a sized parent had to scroll the whole Table or let it grow past. A columns capability alone, an invalid virtualization list, a caller-provided scroll wrapper and children mode are unchanged.",
+      "contributors": [
+        "humbertovirtudes"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/table-hover-only-with-hover.md",
+      "sha256": "bda2c27a3ca1d468b35f6e063bdc0d58e511e0907e242092eade1ea6f49fe3e7",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "On a phone or tablet, a tap no longer leaves a hover style behind on a Table header's unsorted Sort or inactive Filter button, or a grouped, tree or expandable row's toggle. These hover styles now apply only where the primary input can hover, as Core's other hover styles do. With a mouse or trackpad, hover looks as before.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/table-unbounded-parent-warning.md",
+      "sha256": "3f048166121bc90177db8f7732dbdfa5e997269121374aa5f5a2658b77b69dc6",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "A Table given `useTableRowsVirtualization` warns once in development when its parent gives it no height and it has more rows than its first window, so its scroll area grows as tall as all of its rows and every row mounts. Give the Table's parent a height so windowing can bound the rows. A sized parent that leaves at least a pixel of the scroll area below its content, inside any horizontal scrollbar, does not warn, and rendering is unchanged.",
+      "contributors": [
+        "humbertovirtudes"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/tablist-scroll-arrows-every-device.md",
+      "sha256": "61e0e4008e49344e30d81c949bc9b626d0bd8d5de3876d502623c5319f70ae98",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "TabList: a scrolling strip shows its scroll arrows on every device, touch screens included. Before, only a pointer that could hover saw them, so a person on a phone or tablet could reach hidden tabs only by swiping the strip.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/tablist-strip-check-watch.md",
+      "sha256": "920e827a35c73d81089ad2d319baf2921fc1b8414175566609006135661f5cb7",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "feat",
+      "headline": "TabList's development-only check that a `role=\"tablist\"` strip holds only tabs now also warns when something other than a tab reaches the strip without a TabList render, from a child or other code, and is still there a microtask later, for example a child that renders a non-tab on its own or changes its role. The check runs from the strip's ref callback, in place of an Effect.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/text-docs-tooltip-tap-display.md",
+      "sha256": "045467f0bf54aa68085fada6fb2dc2df9d9c6e4b88ed323659741bd5086bcf1d",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "docs",
+      "headline": "Text's docs say that truncated text shows its full text in a tooltip on hover or tap unless `hasTruncateTooltip` is `false`, that `hasCapsize` renders `block` and otherwise `maxLines` above 1 renders a line-clamp box and `maxLines={1}` renders `block`, and they list the `ref` prop, so `astryx component Text` and the docsite match what Text renders.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/the-generated-theme-copies-neutral-palette-refs--1tp8.md",
+      "sha256": "e3fdcaad415eedd7e4769c5aef1026340959a1fd17ce3df556fc18f9e4c29f16",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "chore",
+      "headline": "Internal: The CLI's swatch table and its copy of the palette engine are built at install and pack instead of committed; the packed files are unchanged.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/theme-hover-hover-capable.md",
+      "sha256": "498e7f220e224be1b78f33ee678e9060117e838423a6f7a4d3910f55b01a46b5",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        },
+        {
+          "name": "@astryxdesign/theme-butter",
+          "bump": "patch"
+        },
+        {
+          "name": "@astryxdesign/theme-gothic",
+          "bump": "patch"
+        },
+        {
+          "name": "@astryxdesign/theme-stone",
+          "bump": "patch"
+        },
+        {
+          "name": "@astryxdesign/theme-y2k",
+          "bump": "patch"
+        },
+        {
+          "name": "@astryxdesign/theme-neutral",
+          "bump": "patch"
+        },
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "A theme's `:hover` styles now apply only where the primary input can hover, the same way a theme's `:active` styles already follow the press model. Where the primary input cannot hover, such as on phones and most tablets, a theme's hover style no longer stays on the last control a finger tapped, and a mouse, trackpad or pen attached to such a device no longer shows theme hover. Where the primary input can hover, theme hover is unchanged. Every theme rule whose key contains `:hover`, such as `:focus-visible:hover`, compiles inside `@media (hover: hover)`. `astryx theme build --family` shares a rule inside the hover query between family members, as it shares other rules. To keep a style on touch screens, put it on the resting style or another state instead of `:hover`.",
+      "contributors": [
+        "rubyycheung"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/theme-sets-page-scheme.md",
+      "sha256": "ced9bea530e20013ba0286e1a1aa4cf47ebc7ca81a545b95b45a0ccbd311533e",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        },
+        {
+          "name": "@astryxdesign/theme-butter",
+          "bump": "patch"
+        },
+        {
+          "name": "@astryxdesign/theme-chocolate",
+          "bump": "patch"
+        },
+        {
+          "name": "@astryxdesign/theme-gothic",
+          "bump": "patch"
+        },
+        {
+          "name": "@astryxdesign/theme-matcha",
+          "bump": "patch"
+        },
+        {
+          "name": "@astryxdesign/theme-neutral",
+          "bump": "patch"
+        },
+        {
+          "name": "@astryxdesign/theme-stone",
+          "bump": "patch"
+        },
+        {
+          "name": "@astryxdesign/theme-y2k",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "Theme CSS sets the page's color scheme again, to the modes the theme supports: `light dark` for a two-mode theme, as through 0.7.16, and the one mode for a light-only or dark-only theme such as Gothic. Apps that load a theme without `reset.css` get their menus, tooltips and cards back where their bundler lowers `light-dark()`. Who changes on upgrade: apps that load `reset.css` with a two-mode theme see no change. A page that draws light around Astryx and sets no scheme of its own now follows the reader's device; add `:where(html:not([data-theme])) { color-scheme: light; }` to keep it light. Hosts that set their scheme only with `<meta name=\"color-scheme\" content=\"light\">` follow the device too; the same line keeps them light. To follow the device on purpose, add `html { color-scheme: light dark }` or load `reset.css`. Gothic pages are now dark. A server-rendered page with a one-mode theme sets `data-astryx-theme` on `<html>` to start in its mode.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/thumbnail-remove-press-paints-button-only.md",
+      "sha256": "4596ece565ff46d7a9cca03d755334a836a3d52afb4ee4c73f16b321e9666176",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "Thumbnail: pressing the Remove button no longer lights up the whole thumbnail with a mouse or a pen. Only the button shows its press, as on cards and rows. A press on the image, which opens it, still lights up the thumbnail.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/toast-onhide-doc.md",
+      "sha256": "d1527c2a8ca952906286fa525104663143201185a8461ed04f26aa960d180ace",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "docs",
+      "headline": "Toast: the `onHide` option's description says it runs once when the toast is dismissed, with the reason, and that a toast a `uniqueID` overwrite replaces reports nothing. It said the callback runs when the toast is removed.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/tooltip-first-load-no-layout-dom.md",
+      "sha256": "f14376bf0c63965c59b50e017752ad046e16a40c1bc4efb14d0d661e730b88b5",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "Tooltip: the first hover or keyboard focus on a tooltip's trigger no longer throws in a DOM without layout, such as the jsdom that an app's unit tests run in. Since tooltips load their layer at the first intent, that first interaction called `document.elementFromPoint`, which jsdom does not have, and a window with no animation frames lacked `requestAnimationFrame` too. The trigger now skips both where they are missing.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/tooltip-layer-on-first-intent.md",
+      "sha256": "1a31c5f0479d146f729b8dceb78ba4b51a49400b88ac0bfa79683e703406be48",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "perf",
+      "headline": "Tooltip: a tooltip's layer code now loads at the trigger's first hover, focus, tap or open request instead of with the page. The trigger keeps its ids and its hidden description from the first render, so assistive technology reads the description on the first focus as before, and the loaded layer answers the interaction that loaded it. Pages that only render Button, IconButton or Link load about 17–20 KB gzip less JavaScript at first. Nothing changes in the `Tooltip` or `useTooltip` API.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/unfolded-duo-top-inset.md",
+      "sha256": "041e6ff1cc9b8fe386942029ca59ed565aa00073b880a154522072abfba8ea02",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "On an unfolded iPhone Duo in Safari, the AppShell header, the sidenav-only phone top bar, a fullscreen Dialog, an anchored layer's top gutter and the toast viewport no longer clear Safari's compact top bar twice. In that state Safari reports a top safe-area inset although the page already starts below its bar, and Core no longer adds it there. Other devices, the folded Duo, and a page with Safari's full bar keep their top inset. No action is needed.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/unpainted-theme-variant-baseline.md",
+      "sha256": "2929883c1150f7c524f121bc6d28b8804b654c87436ea4d0afac0a42639cf875",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "A theme-added `StatusDot` variant that the active theme does not paint now draws as the `neutral` dot, and a theme-added `Divider` variant as the `subtle` line, instead of an invisible dot or line. The requested value is still reflected, so a theme rule for it keeps its paint. For a `StatusDot`, a tone whose theme paints only its plate now takes `neutral`'s ink.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/use-announce-rendered-text-without-a-document.md",
+      "sha256": "27e1d7b03b884a5efee63cb0e4ff682806f5c0a6eaf5990419bb9a65cb4183e0",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "`useAnnounceRenderedText` no longer reads `document` while rendering, so components that use it, such as Selector, Typeahead, ChatComposer and Spinner, no longer throw from it where there is no `document`, such as react-test-renderer or another non-DOM client renderer. A render with no document counts as part of the page's first load.",
+      "contributors": [
+        "light-merlin-dark"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/use-theme-local-tokens-docs.md",
+      "sha256": "98b4ea5812387e14ec12e94ec4ebb57c9ce09012e0bc9d197572ca5be09de27b",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "docs",
+      "headline": "`useTheme`'s `token(name)` and `tokens`, and `resolveThemeTokens`, now say that a theme's `localTokens` are left out of what they return: a local token resolves the references that use it, but app code reads no value for it.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    }
+  ]
+}
