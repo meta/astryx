@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **On Android, Space or Enter on a keyboard-focused `Switch` toggles it.** The drawn switch's track took keyboard focus
+  but did not answer the keyboard's confirm keys: Space scrolled the page and Enter did nothing. The track is now
+  `focusable`, so Space, Enter, numpad Enter and DPAD centre toggle it once each, as on the web and the system switch. A
+  touch and a screen reader's activate toggle it as before. No app change is needed.
 - **On iOS, a fast drag across the `Switch` thumb toggles it every time.** UIKit can begin a fast pan only after the
   finger has lifted; `DragSnapView` then counted no travel for the drag and the thumb settled back, so about one fast
   drag in seven did not toggle. The view now keeps the touch-down point past the lift, so such a drag lands where it was
