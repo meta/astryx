@@ -108,6 +108,9 @@ const lineStyles = stylex.create({
 
 const labelStyles = stylex.create({
   label: {
+    // The root's paint inherits. Stop it here, so a Divider in the label
+    // draws its own line.
+    '--_divider-root-paint': 'initial',
     flexShrink: 0,
     paddingInline: spacingVars['--spacing-3'],
     // Small secondary text styling

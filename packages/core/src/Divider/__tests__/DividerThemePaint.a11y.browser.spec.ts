@@ -8,7 +8,8 @@
  *   variant's line paints the same screen pixels as the `subtle` line while
  *   no theme paints its root (at device scale 1 and 2, light and dark, on a
  *   white and a dark background), and draws nothing over a root the theme
- *   paints with a color, a translucent color or a gradient.
+ *   paints with a color, a translucent color or a gradient. A plain line in
+ *   the label of a painted divider still draws.
  * @position jsdom paints nothing, so Divider.test.tsx only asserts the
  *   declarations.
  */
@@ -50,7 +51,7 @@ async function openStory(page: Page, mode: 'light' | 'dark') {
   await page.goto(
     `${storybook.origin}/iframe.html?id=core-divider--unpainted-theme-variant&viewMode=story&globals=colorMode:${mode};astryxTheme:neutral;direction:ltr`,
   );
-  await expect(page.locator('[data-variant="hairline"]')).toBeVisible();
+  await expect(page.locator('[data-variant="hairline"]').first()).toBeVisible();
 }
 
 /** The colors of one line's middle device-pixel row, as painted. */
@@ -143,4 +144,28 @@ test('a theme-added line draws nothing over a root the theme paints', async ({
     expect(painted[name].line, name).toBe('rgba(0, 0, 0, 0)');
   }
   expect(painted.glass.root).toBe('rgba(200, 0, 0, 0.4)');
+});
+
+test("a theme-added line in a painted divider's label draws its line", async ({
+  page,
+}) => {
+  await openStory(page, 'light');
+  await page.addStyleTag({content: THEME_CSS});
+  const lines = await page.evaluate(() => {
+    const lineOf = (selector: string) => {
+      const root = document.querySelector(selector);
+      if (!root?.firstElementChild) {
+        throw new Error(`The story lost ${selector}.`);
+      }
+      return getComputedStyle(root.firstElementChild).backgroundColor;
+    };
+    return {
+      outer: lineOf('[data-variant="solid"]'),
+      inLabel: lineOf('[data-testid="label-hairline"]'),
+      plain: lineOf('[data-variant="hairline"]'),
+    };
+  });
+  expect(lines.outer).toBe('rgba(0, 0, 0, 0)');
+  expect(lines.inLabel).not.toBe('rgba(0, 0, 0, 0)');
+  expect(lines.inLabel).toBe(lines.plain);
 });
