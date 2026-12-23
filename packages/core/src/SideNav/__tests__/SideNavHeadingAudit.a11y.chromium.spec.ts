@@ -17,13 +17,13 @@ import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import AxeBuilder from '@axe-core/playwright';
 import {
   expect,
   test,
   type Locator,
   type Page,
 } from '@astryxdesign/a11y-spec/playwright';
+import {checkAxe, type CheckAxeOptions} from '@astryxdesign/a11y-spec/axe';
 import {holdMotionStill} from '@astryxdesign/a11y-spec/chromium';
 import {
   DEFAULT_STORYBOOK_DIR,
@@ -99,6 +99,25 @@ const KNOWN: {
   },
 ];
 
+/** axe options: a KNOWN failure of `story` is excused with its reason. */
+function axeOptions(page: Page, story: string): CheckAxeOptions {
+  return {
+    except: async ({rule, target}) => {
+      const known = KNOWN.find(
+        item => item.story === story && item.rule === rule,
+      );
+      const isKnown =
+        known != null &&
+        (await page.evaluate(
+          ([selector, within]) =>
+            document.querySelector(selector)?.closest(within) != null,
+          [target, known.within] as const,
+        ));
+      return isKnown ? known.reason : false;
+    },
+  };
+}
+
 test.describe.configure({retries: 0});
 
 let OUTPUT = EVIDENCE;
@@ -159,40 +178,6 @@ async function pageSensors(page: Page) {
       storybookError: document.body.classList.contains('sb-show-errordisplay'),
     };
   });
-}
-
-async function checkAxe(page: Page, check: Check, story: string) {
-  const results = await new AxeBuilder({page})
-    .include('body')
-    .exclude('#storybook-docs')
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-    .analyze();
-  const violations: string[] = [];
-  const excepted: string[] = [];
-  for (const violation of results.violations) {
-    for (const node of violation.nodes) {
-      const target = node.target.join(' ');
-      const line = `${violation.id} ${target}: ${node.failureSummary}`;
-      const known = KNOWN.find(
-        item => item.story === story && item.rule === violation.id,
-      );
-      const isKnown =
-        known != null &&
-        (await page.evaluate(
-          ([selector, within]) =>
-            document.querySelector(selector)?.closest(within) != null,
-          [target, known.within] as const,
-        ));
-      if (isKnown) {
-        excepted.push(`${line} (${known.reason})`);
-      } else {
-        violations.push(line);
-      }
-    }
-  }
-  check(violations.length === 0, `axe: ${violations.join(' | ')}`);
-  check(results.passes.length > 0, 'axe checked nothing');
-  return {violations, excepted, passes: results.passes.length};
 }
 
 /** The heading block: its target count, interactive parts and geometry. */
@@ -542,7 +527,7 @@ for (const mode of ['light', 'dark'] as const) {
         await page.mouse.up();
         await page.locator('body').focus();
         const ring = await checkFocusRing(page, check, link, 'heading link');
-        const axe = await checkAxe(page, check, LINK_STORY);
+        const axe = await checkAxe(page, check, axeOptions(page, LINK_STORY));
         await frame('focus-visible', {heading, ring, axe});
       },
     });
@@ -562,7 +547,11 @@ for (const mode of ['light', 'dark'] as const) {
           partNamed(heading, 'a', /My App/).length === 1,
           'heading link missing',
         );
-        const axe = await checkAxe(page, check, END_CONTENT_STORY);
+        const axe = await checkAxe(
+          page,
+          check,
+          axeOptions(page, END_CONTENT_STORY),
+        );
         await frame('rest', {heading, axe});
       },
     });
@@ -613,7 +602,11 @@ for (const mode of ['light', 'dark'] as const) {
             chevrons.length === 1,
             `chevron name must contain the heading: ${JSON.stringify(heading.parts)}`,
           );
-          const axe = await checkAxe(page, check, LINKS_MENU_STORY);
+          const axe = await checkAxe(
+            page,
+            check,
+            axeOptions(page, LINKS_MENU_STORY),
+          );
           const targetSpacing = await checkTargetSpacing(page, check, theme);
           await frame('rest', {heading, axe, targetSpacing});
 
@@ -628,7 +621,11 @@ for (const mode of ['light', 'dark'] as const) {
           check(menu.open, 'Enter on the chevron does not open the menu');
           check(!menu.dialog, 'menu is wrapped in a dialog');
           check(menu.menuName === 'Product Name', `menu name ${menu.menuName}`);
-          const openAxe = await checkAxe(page, check, LINKS_MENU_STORY);
+          const openAxe = await checkAxe(
+            page,
+            check,
+            axeOptions(page, LINKS_MENU_STORY),
+          );
           await frame('open', {menu, axe: openAxe});
           await page.keyboard.press('Escape');
           await settle(page);
@@ -657,7 +654,7 @@ for (const mode of ['light', 'dark'] as const) {
           .locator(TARGET)
           .getByRole('button', {name: /Product Name/});
         check((await chevron.count()) === 1, 'named chevron missing');
-        const axe = await checkAxe(page, check, MENU_STORY);
+        const axe = await checkAxe(page, check, axeOptions(page, MENU_STORY));
         await frame('rest', {heading, axe});
 
         const ring = await checkFocusRing(page, check, chevron, 'chevron');
@@ -690,7 +687,11 @@ for (const mode of ['light', 'dark'] as const) {
             menu.box.top < heading.box.bottom,
           'expanded menu does not overlap the block',
         );
-        const openAxe = await checkAxe(page, check, MENU_STORY);
+        const openAxe = await checkAxe(
+          page,
+          check,
+          axeOptions(page, MENU_STORY),
+        );
         await frame('open', {menu, ring, axe: openAxe});
         await page.keyboard.press('Escape');
         await settle(page);
@@ -720,7 +721,11 @@ for (const mode of ['light', 'dark'] as const) {
           `collapsed heading ${JSON.stringify(heading)}`,
         );
         check(heading.text === '', `collapsed link shows "${heading.text}"`);
-        const axe = await checkAxe(page, check, COLLAPSIBLE_STORY);
+        const axe = await checkAxe(
+          page,
+          check,
+          axeOptions(page, COLLAPSIBLE_STORY),
+        );
         await frame('collapsed', {heading, axe, midFade});
       },
     });
@@ -738,7 +743,11 @@ for (const mode of ['light', 'dark'] as const) {
           `collapsed trigger ${JSON.stringify(heading)}`,
         );
         check(heading.text === '', `collapsed trigger shows "${heading.text}"`);
-        const axe = await checkAxe(page, check, COLLAPSED_MENU_STORY);
+        const axe = await checkAxe(
+          page,
+          check,
+          axeOptions(page, COLLAPSED_MENU_STORY),
+        );
         await frame('rest', {heading, axe});
 
         const trigger = page.locator(TARGET);
@@ -783,7 +792,11 @@ for (const mode of ['light', 'dark'] as const) {
           menu.focused?.role === 'menuitem',
           `focus after Enter ${JSON.stringify(menu.focused)}`,
         );
-        const openAxe = await checkAxe(page, check, COLLAPSED_MENU_STORY);
+        const openAxe = await checkAxe(
+          page,
+          check,
+          axeOptions(page, COLLAPSED_MENU_STORY),
+        );
         await frame('open', {menu, axe: openAxe});
         await page.keyboard.press('Enter');
         await settle(page);
