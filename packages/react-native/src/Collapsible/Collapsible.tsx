@@ -12,7 +12,13 @@
  *   chevron position from the group's context.
  */
 import React from 'react';
-import {Animated, LayoutAnimation, Text as RNText, View} from 'react-native';
+import {
+  Animated,
+  LayoutAnimation,
+  Text as RNText,
+  View,
+  useAnimatedValue,
+} from 'react-native';
 import {Pressable} from '../platform/Pressable';
 import type {HostInstance} from 'react-native';
 import type {RNBaseProps} from '../contract/base';
@@ -93,7 +99,7 @@ export function Collapsible({
   };
 
   // The chevron turns with the same motion; under Reduce Motion it snaps.
-  const turn = React.useRef(new Animated.Value(open ? 1 : 0)).current;
+  const turn = useAnimatedValue(open ? 1 : 0);
   const shown = React.useRef(open);
   React.useEffect(() => {
     if (shown.current === open) {

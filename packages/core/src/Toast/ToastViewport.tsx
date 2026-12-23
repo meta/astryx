@@ -31,6 +31,7 @@ import {useCommittedRefInto} from '../hooks/useCommittedRef';
 import type {ReactNode} from 'react';
 import {createPortal} from 'react-dom';
 import * as stylex from '@stylexjs/stylex';
+import {unfoldedDuoInset} from '../Layer/unfoldedDuoInset.stylex';
 import {spacingVars, durationVars, easeVars} from '../theme/tokens.stylex';
 import {mergeProps} from '../utils/mergeProps';
 import {getNodeText} from '../utils/getNodeText';
@@ -75,7 +76,7 @@ registerEnglishFallback(english);
 
 const SAFE_AREA_INLINE_START = `max(${spacingVars['--spacing-4']}, env(safe-area-inset-left, 0px))`;
 const SAFE_AREA_INLINE_END = `max(${spacingVars['--spacing-4']}, env(safe-area-inset-right, 0px))`;
-const SAFE_AREA_BLOCK_START = `max(${spacingVars['--spacing-4']}, env(safe-area-inset-top, 0px))`;
+const SAFE_AREA_BLOCK_START = `max(${spacingVars['--spacing-4']}, ${unfoldedDuoInset.topInset})`;
 // On an iPhone, a downward swipe that starts in the bottom inset can pull the
 // whole screen down. Keep the toast clear of that inset.
 const SAFE_AREA_BLOCK_END = `calc(${spacingVars['--spacing-4']} + env(safe-area-inset-bottom, 0px))`;
@@ -96,6 +97,10 @@ const styles = stylex.create({
     display: 'flex',
     boxSizing: 'border-box',
     flexDirection: 'column',
+    '--_is-unfolded-duo': {
+      default: null,
+      [unfoldedDuoInset.query]: '1',
+    },
     paddingBlockStart: SAFE_AREA_BLOCK_START,
     paddingBlockEnd: {
       default: SAFE_AREA_BLOCK_END,
@@ -206,6 +211,12 @@ const styles = stylex.create({
   toastWrapperExiting: {
     gridTemplateRows: '0fr',
     paddingBlockEnd: 0,
+    // Under reduced motion the row collapses at once, after the card's
+    // 200 ms fade, so the fade shows before the card unmounts.
+    transitionDelay: {
+      default: null,
+      '@media (prefers-reduced-motion: reduce)': '200ms',
+    },
   },
   toastWrapperInner: {
     width: '100%',

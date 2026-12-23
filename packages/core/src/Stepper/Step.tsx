@@ -41,6 +41,8 @@
 import {useId, useLayoutEffect, type ReactNode} from 'react';
 import {createPortal} from 'react-dom';
 import * as stylex from '@stylexjs/stylex';
+import {InteractiveHostContext} from '../internal/interactiveHost';
+import {StaticInteractiveHost} from '../internal/StaticInteractiveHost';
 
 import {
   colorVars,
@@ -1297,7 +1299,7 @@ export function Step({
             }),
             stylex.props(styles.icon, iconColorStyle),
           )}>
-          {iconContent}
+          <StaticInteractiveHost>{iconContent}</StaticInteractiveHost>
         </div>
       );
     }
@@ -1428,9 +1430,10 @@ export function Step({
   ) : null;
 
   // The step paints nothing of its own when disabled, so it carries no
-  // `disabled` selector. The current step is also `selected`, the state that
-  // marks the chosen item of tabs, navigation items and other selection
-  // controls.
+  // `disabled` selector. The progress bar owns its painted disabled state in
+  // the separated layout, where there is no indicator node on the bar. The
+  // current step is also `selected`, the state that marks the chosen item of
+  // tabs, navigation items and other selection controls.
   const stepThemeProps = themeProps('step', {
     progress,
     status: status ?? undefined,
@@ -1689,7 +1692,9 @@ export function Step({
                 styles.otRowPadV(densitySpace),
                 focusOutlineStyles.focusVisible,
               )}>
-              {inner}
+              <InteractiveHostContext value={true}>
+                {inner}
+              </InteractiveHostContext>
             </button>
           ) : (
             <div
@@ -1786,7 +1791,9 @@ export function Step({
               styles.otPadBlock(densitySpace),
               focusOutlineStyles.focusVisible,
             )}>
-            {innerH}
+            <InteractiveHostContext value={true}>
+              {innerH}
+            </InteractiveHostContext>
           </button>
         ) : (
           <div
@@ -1822,7 +1829,9 @@ export function Step({
         {/* 4px progress bar */}
         <div
           {...mergeProps(
-            themeProps('step-bar'),
+            themeProps('step-bar', {
+              disabled: isDisabled ? 'disabled' : null,
+            }),
             stylex.props(
               styles.verticalBar,
               styles.connectorTrack,
@@ -1853,8 +1862,10 @@ export function Step({
                 density === 'spacious' && styles.densitySpacious,
                 styles.densityInline(separatedDensityInline),
               )}>
-              {iconLabelNode}
-              {descriptionNode}
+              <InteractiveHostContext value={true}>
+                {iconLabelNode}
+                {descriptionNode}
+              </InteractiveHostContext>
             </button>
           ) : (
             <div
@@ -1891,7 +1902,9 @@ export function Step({
       {/* 4px progress bar segment for this step */}
       <div
         {...mergeProps(
-          themeProps('step-bar'),
+          themeProps('step-bar', {
+            disabled: isDisabled ? 'disabled' : null,
+          }),
           stylex.props(
             styles.horizontalBar,
             styles.connectorTrack,
@@ -1926,8 +1939,10 @@ export function Step({
             density === 'spacious' && styles.densitySpacious,
             styles.densityInline(separatedDensityInline),
           )}>
-          {iconLabelNode}
-          {descriptionNode}
+          <InteractiveHostContext value={true}>
+            {iconLabelNode}
+            {descriptionNode}
+          </InteractiveHostContext>
         </button>
       ) : (
         <div

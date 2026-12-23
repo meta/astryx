@@ -20,6 +20,7 @@
  */
 
 import {useEffect, useRef, useState, useSyncExternalStore} from 'react';
+import type {PointerEvent as ReactPointerEvent} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {Text} from '../Text';
 import type {TextType, TextSize, TextColor, TextWeight} from '../theme/types';
@@ -46,6 +47,7 @@ import type {
 
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import {useLinkComponent} from '../Link/useLinkComponent';
+import {useTapRecognizer} from '../Layer/gestureCounter';
 import {computeTargetAndRel} from '../Link/computeTargetAndRel';
 import type {LinkComponentType} from '../Link/types';
 import {isSafeDestination} from '../utils/safeUrl';
@@ -387,6 +389,12 @@ export function Timestamp({
   const mergedTimeRef = useMergedRefs(ref, timeRef);
   const LinkComponent = useLinkComponent(as);
   const linkRef = useRef<HTMLElement>(null);
+  // A tap on the link can focus it before the card loads. The card then
+  // attaches to a focused link, but a tap on a link opens no card. The
+  // decision is made at focus: a focus while a touch or pen press waits for
+  // its tap is that tap's focus.
+  const linkTap = useTapRecognizer();
+  const isLinkTapRef = useRef(false);
   // A rejected destination renders no link. The time then keeps its own tab
   // stop, so the card stays reachable from the keyboard.
   const isLinked = href != null && isSafeDestination(href);
@@ -662,7 +670,18 @@ export function Timestamp({
       href={href}
       {...computeTargetAndRel(target, rel)}
       {...focusOutlineProps.focusVisible(styles.link)}
-      {...(isCardUnavailable ? {onFocus: retryCard} : null)}
+      onPointerDown={(event: ReactPointerEvent<HTMLElement>) => {
+        linkTap.press(event.nativeEvent, event.currentTarget, () => {});
+      }}
+      onFocus={() => {
+        isLinkTapRef.current = linkTap.isTouchPressCurrent();
+        if (isCardUnavailable) {
+          retryCard();
+        }
+      }}
+      onBlur={() => {
+        isLinkTapRef.current = false;
+      }}
       {...(showTooltip
         ? labelledTriggerAttributes(
             LINK_TRIGGER,
@@ -699,6 +718,7 @@ export function Timestamp({
             label={t('@astryx.timestamp.detailsLabel')}
             triggerRef={isLinked ? linkRef : timeRef}
             onCardOpenChange={setOpenCardId}
+            isLinkTapRef={isLinkTapRef}
           />
         </LazySurfaceBoundary>
       )}

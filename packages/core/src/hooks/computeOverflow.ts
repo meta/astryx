@@ -215,14 +215,11 @@ function computeMultiRowFit(
     return {count: 0, rows: 0};
   }
 
-  // If everything fits within maxRows without reserving indicator space, there
-  // is no overflow and no indicator is needed.
   const packAll = packRows(orderedWidths, gap, availableWidth, 0, maxRows);
   if (packAll.placed === n) {
     return {count: n, rows: packAll.rows};
   }
 
-  // Overflow → reserve indicator space on the final row and re-pack.
   const packWithIndicator = packRows(
     orderedWidths,
     gap,

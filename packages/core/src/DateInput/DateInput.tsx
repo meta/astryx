@@ -26,6 +26,10 @@ import {
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {inputRowSizeStyles} from '../Field/inputStyles.stylex';
+import {
+  fieldBoxProps,
+  fieldEditorProps,
+} from '../privateAttributes/focusOwner.stylex';
 import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
 import {useEntryErrorBehavior} from '../Field/useEntryErrorBehavior';
 import type {EntryErrorBehavior} from '../FormLayout/FormLayoutContext';
@@ -190,8 +194,6 @@ export type DateInputFormat = Extract<
   TimestampFormat,
   'date' | 'date_long' | 'date_weekday' | 'system_date'
 >;
-
-// Re-export shared types for convenience
 
 export type {
   InputStatus as DateInputStatus,
@@ -700,7 +702,6 @@ function PointerDateField({
     isEnabled: showsDisabledMessage,
   });
 
-  // Constraint checking for text input validation (reuses calendar logic)
   const {isDateDisabled} = useCalendarConstraints({min, max, dateConstraints});
 
   const fireChange = useCallback(
@@ -856,7 +857,6 @@ function PointerDateField({
     }
   }, [isEffectivelyDisabled, popover]);
 
-  // Handle clear button click
   const handleClear = useCallback(
     (e?: React.MouseEvent<HTMLButtonElement>) => {
       fireChange(undefined);
@@ -873,7 +873,6 @@ function PointerDateField({
     [fireChange],
   );
 
-  // Handle date selection from calendar
   const handleDateSelect = useCallback(
     (selectedDate: ISODateString) => {
       // An already-open calendar can outlive an enabled owner. Reject the
@@ -915,7 +914,6 @@ function PointerDateField({
     [popover],
   );
 
-  // Handle keyboard events on input
   const handleInputKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
       // An in-progress IME composition uses Enter to commit the candidate and
@@ -952,6 +950,7 @@ function PointerDateField({
 
   const inputWrapper = (
     <div
+      {...fieldBoxProps}
       ref={el => {
         fieldElementRef.current = el;
         popover.triggerRef(el);
@@ -1024,6 +1023,7 @@ function PointerDateField({
         />
       </button>
       <input
+        {...fieldEditorProps}
         {...controlProps}
         name={hiddenFormValue === null ? formControl.name : undefined}
         ref={useMergedRefs(ref, inputRef)}

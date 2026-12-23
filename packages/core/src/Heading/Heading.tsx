@@ -50,14 +50,17 @@ import {
   useTruncationTooltipInterest,
 } from '../Text/TruncationTooltip';
 import {composeEventHandlers} from '../utils/composeEventHandlers';
-import {resolveStyleColor} from '../Text/Text';
+import {
+  cutLabelDirection,
+  cutLabelStyles,
+  resolveStyleColor,
+} from '../Text/Text';
 import type {LayerPlacement} from '../Layer';
 import {mergeProps} from '../utils/mergeProps';
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import {useDevWarning} from '../hooks/useDevWarning';
 import type {BaseProps} from '../BaseProps';
 import {themeProps} from '../utils/themeProps';
-import {cutLabelDirection, cutLabelStyles} from '../utils/cutLabelDirection';
 import type {HeadingTypeMap} from './index';
 
 /**

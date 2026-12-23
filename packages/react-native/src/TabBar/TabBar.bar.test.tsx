@@ -748,6 +748,74 @@ describe('TabBar', () => {
     }
   });
 
+  it('Android: a screen reader turning on while the bar is wholly scrolled away brings it back on screen, reachable (it no longer hides)', () => {
+    const original = Platform.OS;
+    Object.defineProperty(Platform, 'OS', {
+      value: 'android',
+      configurable: true,
+    });
+    try {
+      const source = createChromeScroll();
+      const element = () => (
+        <AstryxCapabilitiesProvider
+          isPlatformEnabled={false}
+          isHapticsEnabled={false}>
+          <InsetsProvider insets={{top: 59, right: 0, bottom: 34, left: 0}}>
+            <TabBar
+              id="bar"
+              label="Tabs"
+              value="library"
+              onChange={() => undefined}
+              scrollSource={source}
+              minimize="onScrollDown">
+              {tabChildren(ITEMS)}
+            </TabBar>
+          </InsetsProvider>
+        </AstryxCapabilitiesProvider>
+      );
+      const tree = renderWithTheme(element());
+      act(() =>
+        findByTestID(tree.root, 'bar').props.onLayout({
+          nativeEvent: {layout: {x: 0, y: 0, width: 412, height: 160}},
+        }),
+      );
+      // Where the bar is and whether its tabs are reachable. A render reads the animated values as they are now.
+      const state = () => {
+        act(() => tree.update(themedElement(element())));
+        const root = flattenedStyle(findByTestID(tree.root, 'bar'));
+        return {
+          shift: Object.assign(
+            {},
+            ...((root.transform ?? []) as Array<Record<string, number>>),
+          ).translateY as number,
+          tabs: inertHolderOf(tree.root, 'bar-tabs'),
+        };
+      };
+      act(() => source.scrollY.setValue(400));
+      expect(state()).toEqual({
+        shift: 160,
+        tabs: {inert: true, pointerEvents: 'none'},
+      });
+      act(() => fakeAccessibilityInfo.set('screenReader', true));
+      expect(state()).toEqual({
+        shift: 0,
+        tabs: {inert: false, pointerEvents: 'box-none'},
+      });
+      // It stays on screen while the screen reader runs, however far the content scrolls.
+      act(() => source.scrollY.setValue(900));
+      expect(state()).toEqual({
+        shift: 0,
+        tabs: {inert: false, pointerEvents: 'box-none'},
+      });
+    } finally {
+      act(() => fakeAccessibilityInfo.set('screenReader', false));
+      Object.defineProperty(Platform, 'OS', {
+        value: original,
+        configurable: true,
+      });
+    }
+  });
+
   it('Android: with the bar wholly scrolled away the floating action button, whose lane stays on screen, keeps its touch and keyboard focus while the tabs are inert', () => {
     const original = Platform.OS;
     Object.defineProperty(Platform, 'OS', {

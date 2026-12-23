@@ -779,6 +779,11 @@
     "dims": []
   },
   {
+    "component": "richtext/RichTextEditorTablePlugin",
+    "storyId": "richtext-richtexteditor--with-table",
+    "dims": []
+  },
+  {
     "component": "richtext/RichTextEditorToolbar",
     "storyId": "richtext-richtexteditor--with-toolbar",
     "dims": ["D2"],
@@ -1075,6 +1080,16 @@
     "selectors": {
       "overlay": ".astryx-thumbnail .astryx-button",
       "overlayRoot": ".astryx-thumbnail"
+    }
+  },
+  {
+    "component": "Timestamp",
+    "storyId": "core-timestamp--copyable-hover-card",
+    "dims": ["D2"],
+    "setup": {"click": "#storybook-root time >> nth=0"},
+    "selectors": {
+      "prev": "[role=\"dialog\"] dt >> nth=0",
+      "next": "[role=\"dialog\"] dd >> nth=0"
     }
   },
   {

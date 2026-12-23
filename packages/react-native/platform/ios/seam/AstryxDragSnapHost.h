@@ -86,6 +86,18 @@ NS_INLINE AstryxDragSnapSeamDragAxis AstryxDragSnapSeamDragAxisFromWire(NSString
 @property (nonatomic) double springDamping;
 /** `springMass`. Default: 1. */
 @property (nonatomic) double springMass;
+/** `stepFlickVelocity`. Default: 0. */
+@property (nonatomic) double stepFlickVelocity;
+/** `stepFlickMinTravel`. Default: 0. */
+@property (nonatomic) double stepFlickMinTravel;
+/** `moveDuration`. Default: 0. */
+@property (nonatomic) double moveDuration;
+/** `moveEasing`. Elements are Double values. */
+@property (nonatomic, copy) NSArray<NSNumber *> * moveEasing;
+/** `moveSettles`. Default: false. */
+@property (nonatomic) BOOL moveSettles;
+/** `nearestTieHigher`. Default: false. */
+@property (nonatomic) BOOL nearestTieHigher;
 /** Where the view sends its events; the engine sets it before the first prop. */
 @property (nonatomic, weak, nullable) id<AstryxDragSnapEvents> eventSink;
 /** Command `snapTo`. */
@@ -102,7 +114,7 @@ NS_INLINE AstryxDragSnapSeamDragAxis AstryxDragSnapSeamDragAxisFromWire(NSString
 - (void)onDragFrame:(double)x y:(double)y progress:(double)progress;
 - (void)onDragStateChange:(NSString *)state axis:(NSString *)axis;
 - (void)onDragSnap:(int32_t)index chosen:(BOOL)chosen;
-- (void)onDragDismiss:(NSString *)axis direction:(int32_t)direction;
+- (void)onDragDismiss:(NSString *)axis direction:(int32_t)direction velocity:(double)velocity;
 - (void)onDragDismissAttempt;
 - (void)onDragThreshold:(int32_t)target axis:(NSString *)axis;
 @end
@@ -136,6 +148,12 @@ NS_INLINE void AstryxDragSnapHostSetRubberCoefficient(id<AstryxDragSnapHost> hos
 NS_INLINE void AstryxDragSnapHostSetSpringStiffness(id<AstryxDragSnapHost> host, double value) { host.springStiffness = value; }
 NS_INLINE void AstryxDragSnapHostSetSpringDamping(id<AstryxDragSnapHost> host, double value) { host.springDamping = value; }
 NS_INLINE void AstryxDragSnapHostSetSpringMass(id<AstryxDragSnapHost> host, double value) { host.springMass = value; }
+NS_INLINE void AstryxDragSnapHostSetStepFlickVelocity(id<AstryxDragSnapHost> host, double value) { host.stepFlickVelocity = value; }
+NS_INLINE void AstryxDragSnapHostSetStepFlickMinTravel(id<AstryxDragSnapHost> host, double value) { host.stepFlickMinTravel = value; }
+NS_INLINE void AstryxDragSnapHostSetMoveDuration(id<AstryxDragSnapHost> host, double value) { host.moveDuration = value; }
+NS_INLINE void AstryxDragSnapHostSetMoveEasing(id<AstryxDragSnapHost> host, NSArray<NSNumber *> * value) { host.moveEasing = value; }
+NS_INLINE void AstryxDragSnapHostSetMoveSettles(id<AstryxDragSnapHost> host, BOOL value) { host.moveSettles = value; }
+NS_INLINE void AstryxDragSnapHostSetNearestTieHigher(id<AstryxDragSnapHost> host, BOOL value) { host.nearestTieHigher = value; }
 NS_INLINE void AstryxDragSnapHostSnapTo(id<AstryxDragSnapHost> host, int32_t index, BOOL animated) { [host snapTo:index animated:animated]; }
 NS_INLINE void AstryxDragSnapHostPlaceAt(id<AstryxDragSnapHost> host, double position, int32_t index) { [host placeAt:position index:index]; }
 

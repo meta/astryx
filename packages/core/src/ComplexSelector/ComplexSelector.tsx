@@ -27,6 +27,7 @@ import React, {
   type ReactNode,
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
+import {InteractiveHostContext} from '../internal/interactiveHost';
 import type {StyleXStyles} from '@stylexjs/stylex';
 import {
   useFieldInputStyling,
@@ -191,17 +192,11 @@ const styles = stylex.create({
         '@media (pointer: coarse)': 'scale(1)',
         // Under reduced motion a press never scales the trigger, as with
         // Button. The overlay alone shows the press.
-        '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
-          'scale(1)',
-        '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-          'scale(1)',
+        '@media (prefers-reduced-motion: reduce)': 'scale(1)',
       },
       [`[data-astryx-press="on"]:not(${LAYER_OPEN})`]: {
         default: reducedMotionTransform.pressScale,
-        '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
-          'scale(1)',
-        '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-          'scale(1)',
+        '@media (prefers-reduced-motion: reduce)': 'scale(1)',
       },
     },
   },
@@ -232,17 +227,11 @@ const styles = stylex.create({
         '@media (pointer: coarse)': 'scale(1)',
         // Under reduced motion a press never scales the trigger, as with
         // Button. The overlay alone shows the press.
-        '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
-          'scale(1)',
-        '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-          'scale(1)',
+        '@media (prefers-reduced-motion: reduce)': 'scale(1)',
       },
       [`[data-astryx-press="on"]:not(${LAYER_OPEN})`]: {
         default: reducedMotionTransform.pressScale,
-        '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
-          'scale(1)',
-        '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-          'scale(1)',
+        '@media (prefers-reduced-motion: reduce)': 'scale(1)',
       },
     },
   },
@@ -1040,7 +1029,11 @@ export function ComplexSelector<Value>({
           onClick={isDisabled ? swallowDisabledPress : handleTriggerButtonClick}
           onKeyDown={handleTriggerButtonKeyDown}
           {...stylex.props(styles.trigger)}>
-          <span {...stylex.props(styles.triggerText)}>{triggerContent}</span>
+          <span {...stylex.props(styles.triggerText)}>
+            <InteractiveHostContext value={true}>
+              {triggerContent}
+            </InteractiveHostContext>
+          </span>
         </button>
         {isBusy && <Spinner size="sm" aria-hidden="true" />}
         {isRenderable(statusTip) &&

@@ -37,6 +37,7 @@ import {useAstryx, type Astryx} from '../theme/useAstryx';
 import {ChatMessage} from './ChatMessage';
 import {ChatMessageBubble} from './ChatMessageBubble';
 import {ChatMessageList} from './ChatMessageList';
+import {MeasuredCell} from './internal/rowMetrics';
 import {classifyRows, isAtEnd} from './internal/listRules';
 import {CHAT_MESSAGE_LIST_CONTRACT} from './ChatMessageList.contract';
 import {examples} from './ChatMessageList.examples';
@@ -48,6 +49,11 @@ import {
   type ChatListHandle,
 } from './internal/context';
 import {RowGap} from './internal/rowGap';
+import {
+  AnchorSettleContext,
+  useAnchorSettle,
+  useAnchorSettleSource,
+} from '../internal/anchorSettle';
 import {
   CHAT_LIST_FITS_REVEAL_CAP_MS,
   CHAT_LIST_FRAME_SETTLE_MS,
@@ -177,6 +183,34 @@ const opacityOf = (list: renderer.ReactTestInstance): number => {
   };
   const value = style.opacity;
   return typeof value === 'number' ? value : (value?.__getValue?.() ?? 1);
+};
+
+/** Keyboard focus moves into a row's cell (the focus event a view inside it bubbles), by the cell's position. */
+const focusCell = (tree: renderer.ReactTestRenderer, at: 'newest' | number) => {
+  const cells = tree.root.findAll(node => node.type === MeasuredCell);
+  const cell = at === 'newest' ? cells[cells.length - 1]! : cells[at]!;
+  const host = cell.find(
+    node =>
+      typeof node.type === 'string' && typeof node.props.onFocus === 'function',
+  );
+  act(() => host.props.onFocus({nativeEvent: {}}));
+};
+
+/** Each cell reports its laid-out height (the row metrics' offsets come from these). */
+const sizeCells = (tree: renderer.ReactTestRenderer, heights: number[]) => {
+  const cells = tree.root.findAll(node => node.type === MeasuredCell);
+  cells.forEach((cell, i) => {
+    const host = cell.find(
+      node =>
+        typeof node.type === 'string' &&
+        typeof node.props.onLayout === 'function',
+    );
+    act(() =>
+      host.props.onLayout({
+        nativeEvent: {layout: {x: 0, y: 0, width: 300, height: heights[i]}},
+      }),
+    );
+  });
 };
 
 describe('ChatMessageList', () => {
@@ -364,6 +398,44 @@ describe('ChatMessageList', () => {
     contentSized(list(), 1300);
     expect(calls.slice(afterDrag)).toEqual([]);
     timing.mockRestore();
+  });
+
+  it("sends one settle notice to anchored surfaces on its rows once a scroll comes to rest (a wheel scroll has no drag or momentum end), and passes an outer container's notices through", () => {
+    const settled = jest.fn();
+    function Anchored() {
+      useAnchorSettle(true, settled);
+      return null;
+    }
+    let outerNotify = () => {};
+    function Outer({children}: {children: React.ReactNode}) {
+      const settle = useAnchorSettleSource();
+      outerNotify = settle.notify;
+      return (
+        <AnchorSettleContext.Provider value={settle.source}>
+          {children}
+        </AnchorSettleContext.Provider>
+      );
+    }
+    const {list} = mountList(
+      <Outer>
+        <ChatMessageList>
+          <Row key="a" id="a" text="x" />
+          <Anchored key="b" />
+        </ChatMessageList>
+      </Outer>,
+    );
+    reveal(list);
+    settled.mockClear();
+    // Wheel steps a frame apart: no notice while they come.
+    for (const y of [480, 440, 400, 360]) {
+      ownScroll(list(), y);
+      act(() => jest.advanceTimersByTime(16));
+    }
+    expect(settled).not.toHaveBeenCalled();
+    act(() => jest.advanceTimersByTime(CHAT_LIST_REST_QUIET_MS + 1));
+    expect(settled).toHaveBeenCalledTimes(1);
+    act(() => outerNotify());
+    expect(settled).toHaveBeenCalledTimes(2);
   });
 
   it("a short thread never scrolls and is shown once UIKit's rest is known (the adjustment's scroll event sizes the container to the visible height) or at the short cap; a thread whose end no scroll event confirms is shown at the cap", () => {
@@ -626,6 +698,608 @@ describe('ChatMessageList', () => {
     act(() => list().props.onFocus({nativeEvent: {}}));
     act(() => list().props.onScroll(event(100, 1000, 400)));
     act(() => tree.update(themedElement(view(['a', 'b', 'c']))));
+    contentSized(list(), 1100);
+    act(() => jest.runOnlyPendingTimers());
+    expect(calls).toEqual([]);
+  });
+
+  it('keyboard focus walked up the thread and back down to the newest row follows again, though the focus scroll stops short of the end', () => {
+    const view = (texts: string[]) => (
+      <ChatMessageList>
+        {texts.map((text, i) => (
+          <Row key={i} id={String(i)} text={text} />
+        ))}
+      </ChatMessageList>
+    );
+    const {tree, list, calls} = mountList(view(['a', 'b', 'c']));
+    reveal(list);
+    ownScroll(list(), 500);
+    // Shift+Tab up the thread: the focus scrolls take the list away from the end; following stops.
+    act(() => list().props.onFocus({nativeEvent: {}}));
+    focusCell(tree, 0);
+    ownScroll(list(), 100);
+    // Tab back down: the scroll view scrolls the newest row into view first (400 px short of the end), then the row's
+    // focus event comes.
+    focusCell(tree, 1);
+    ownScroll(list(), 100);
+    focusCell(tree, 'newest');
+    // Focus moves on to the composer (out of the list), then a message is sent: followed.
+    act(() => list().props.onBlur({nativeEvent: {}}));
+    calls.length = 0;
+    act(() => tree.update(themedElement(view(['a', 'b', 'c', 'd']))));
+    contentSized(list(), 1100);
+    expect(calls).toEqual([{offset: 600, animated: true}]);
+  });
+
+  it('keyboard focus entering an older row near the end, its focus scroll landing just before the focus event: following stops (the button shows), a re-measure does not pin that row back, and a walk back to the newest row follows again', () => {
+    const scrolls: boolean[] = [];
+    const layout: ChatLayoutValue = {
+      density: 'balanced',
+      registerList: () => undefined,
+      reportScroll: atLatest => scrolls.push(atLatest),
+      reportAdded: () => undefined,
+    };
+    const view = (texts: string[]) => (
+      <ChatLayoutContext.Provider value={layout}>
+        <ChatMessageList>
+          {texts.map((text, i) => (
+            <Row key={i} id={String(i)} text={text} />
+          ))}
+        </ChatMessageList>
+      </ChatLayoutContext.Provider>
+    );
+    const {tree, list, calls} = mountList(view(['a', 'b', 'c']));
+    reveal(list);
+    ownScroll(list(), 500);
+    // Tab into the list onto an older row: the focus scroll (on Android, the focus reveal clearing the header) moves
+    // the list 11 pt up, within the at-the-latest distance, before the focus event comes.
+    ownScroll(list(), 489);
+    focusCell(tree, 0);
+    act(() => list().props.onFocus({nativeEvent: {}}));
+    expect(scrolls[scrolls.length - 1]).toBe(false);
+    // A row re-measures 76 pt taller: not followed, so the focused row stays where the focus scroll put it.
+    calls.length = 0;
+    contentSized(list(), 1076);
+    act(() => jest.runOnlyPendingTimers());
+    expect(calls).toEqual([]);
+    // Tab back down to the newest row (its focus scroll stops short of the end): following again.
+    ownScroll(list(), 560, 1076);
+    focusCell(tree, 'newest');
+    expect(scrolls[scrolls.length - 1]).toBe(true);
+  });
+
+  it('keyboard focus entering an older row while a new message is being followed (before its first scroll event): following stays on and the follow finishes', () => {
+    const scrolls: boolean[] = [];
+    const layout: ChatLayoutValue = {
+      density: 'balanced',
+      registerList: () => undefined,
+      reportScroll: atLatest => scrolls.push(atLatest),
+      reportAdded: () => undefined,
+    };
+    const view = (texts: string[]) => (
+      <ChatLayoutContext.Provider value={layout}>
+        <ChatMessageList>
+          {texts.map((text, i) => (
+            <Row key={i} id={String(i)} text={text} />
+          ))}
+        </ChatMessageList>
+      </ChatLayoutContext.Provider>
+    );
+    const {tree, list, calls} = mountList(view(['a', 'b', 'c']));
+    reveal(list);
+    ownScroll(list(), 500);
+    // A new message: the animated follow to 600 starts; keyboard focus lands on an older row before its first frame.
+    calls.length = 0;
+    act(() => tree.update(themedElement(view(['a', 'b', 'c', 'd']))));
+    contentSized(list(), 1100);
+    expect(calls).toEqual([{offset: 600, animated: true}]);
+    focusCell(tree, 0);
+    act(() => list().props.onFocus({nativeEvent: {}}));
+    // The follow's frames: short of the end, then at it.
+    ownScroll(list(), 550, 1100);
+    ownScroll(list(), 600, 1100);
+    expect(scrolls).not.toContain(false);
+  });
+
+  it("a drag that stops a new message's follow short of the end, then keyboard focus on an older row: following stops and a re-measure does not move that row", () => {
+    const scrolls: boolean[] = [];
+    const layout: ChatLayoutValue = {
+      density: 'balanced',
+      registerList: () => undefined,
+      reportScroll: atLatest => scrolls.push(atLatest),
+      reportAdded: () => undefined,
+    };
+    const view = (texts: string[]) => (
+      <ChatLayoutContext.Provider value={layout}>
+        <ChatMessageList>
+          {texts.map((text, i) => (
+            <Row key={i} id={String(i)} text={text} />
+          ))}
+        </ChatMessageList>
+      </ChatLayoutContext.Provider>
+    );
+    const {tree, list, calls} = mountList(view(['a', 'b', 'c']));
+    reveal(list);
+    ownScroll(list(), 500);
+    // A new message: the follow to 600 starts; one frame lands at 520.
+    act(() => tree.update(themedElement(view(['a', 'b', 'c', 'd']))));
+    contentSized(list(), 1100);
+    ownScroll(list(), 520, 1100);
+    // The reader's finger takes the list and lets go at 590 (10 pt short of the end, within the at-the-latest
+    // distance: still following).
+    act(() => list().props.onScrollBeginDrag(event(560, 1100)));
+    act(() => list().props.onScroll(event(590, 1100)));
+    act(() => list().props.onScrollEndDrag(event(590, 1100)));
+    act(() => jest.advanceTimersByTime(2000));
+    // Tab onto an older row, with no scroll: judged on the last scroll, short of the very end.
+    focusCell(tree, 0);
+    act(() => list().props.onFocus({nativeEvent: {}}));
+    expect(scrolls[scrolls.length - 1]).toBe(false);
+    calls.length = 0;
+    contentSized(list(), 1176);
+    act(() => jest.runOnlyPendingTimers());
+    expect(calls).toEqual([]);
+  });
+
+  it('keyboard focus entering an older row during a fling that rests short of the end, or during a held drag released there: following stops and a re-measure does not move that row', () => {
+    for (const withFling of [true, false]) {
+      const scrolls: boolean[] = [];
+      const layout: ChatLayoutValue = {
+        density: 'balanced',
+        registerList: () => undefined,
+        reportScroll: atLatest => scrolls.push(atLatest),
+        reportAdded: () => undefined,
+      };
+      const view = (texts: string[]) => (
+        <ChatLayoutContext.Provider value={layout}>
+          <ChatMessageList>
+            {texts.map((text, i) => (
+              <Row key={i} id={String(i)} text={text} />
+            ))}
+          </ChatMessageList>
+        </ChatLayoutContext.Provider>
+      );
+      const {tree, list, calls} = mountList(view(['a', 'b', 'c']));
+      reveal(list);
+      ownScroll(list(), 500);
+      act(() => list().props.onScrollBeginDrag(event(500)));
+      act(() => list().props.onScroll(event(470)));
+      if (withFling) {
+        act(() => list().props.onMomentumScrollBegin(event(470)));
+        act(() => list().props.onScrollEndDrag(event(470)));
+      }
+      // Tab onto an older row while the reader's scroll still moves the list.
+      focusCell(tree, 0);
+      act(() => list().props.onFocus({nativeEvent: {}}));
+      act(() => list().props.onScroll(event(490)));
+      // The scroll rests 10 pt short of the end (within the drag's at-the-latest distance).
+      if (withFling) {
+        act(() => list().props.onMomentumScrollEnd(event(490)));
+      } else {
+        act(() => list().props.onScrollEndDrag(event(490)));
+      }
+      act(() => jest.runOnlyPendingTimers());
+      expect(scrolls[scrolls.length - 1]).toBe(false);
+      calls.length = 0;
+      contentSized(list(), 1076);
+      act(() => jest.runOnlyPendingTimers());
+      expect(calls).toEqual([]);
+      act(() => tree.unmount());
+    }
+  });
+
+  it("the layout's scroll-to-latest button with keyboard focus on an older row: its own scroll reports nothing on the way", () => {
+    const scrolls: boolean[] = [];
+    let handle: ChatListHandle | null = null;
+    const layout: ChatLayoutValue = {
+      density: 'balanced',
+      registerList: h => {
+        handle = h;
+      },
+      reportScroll: atLatest => scrolls.push(atLatest),
+      reportAdded: () => undefined,
+    };
+    const {tree, list} = mountList(
+      <ChatLayoutContext.Provider value={layout}>
+        <ChatMessageList>
+          {['a', 'b', 'c'].map((text, i) => (
+            <Row key={i} id={String(i)} text={text} />
+          ))}
+        </ChatMessageList>
+      </ChatLayoutContext.Provider>,
+    );
+    reveal(list);
+    ownScroll(list(), 500);
+    drag(list(), 200);
+    focusCell(tree, 0);
+    act(() => list().props.onFocus({nativeEvent: {}}));
+    scrolls.length = 0;
+    act(() => handle!.scrollToLatest());
+    ownScroll(list(), 350);
+    ownScroll(list(), 500);
+    expect(scrolls).toEqual([true]);
+  });
+
+  it('keyboard focus on an older row, a drag or fling back toward the end that rests short: the scroll-to-latest state does not change on the way (the button does not hide and show again)', () => {
+    for (const withFling of [false, true]) {
+      const scrolls: boolean[] = [];
+      const layout: ChatLayoutValue = {
+        density: 'balanced',
+        registerList: () => undefined,
+        reportScroll: atLatest => scrolls.push(atLatest),
+        reportAdded: () => undefined,
+      };
+      const {tree, list} = mountList(
+        <ChatLayoutContext.Provider value={layout}>
+          <ChatMessageList>
+            {['a', 'b', 'c'].map((text, i) => (
+              <Row key={i} id={String(i)} text={text} />
+            ))}
+          </ChatMessageList>
+        </ChatLayoutContext.Provider>,
+      );
+      reveal(list);
+      ownScroll(list(), 500);
+      focusCell(tree, 0);
+      act(() => list().props.onFocus({nativeEvent: {}}));
+      drag(list(), 300);
+      expect(scrolls).toEqual([false]);
+      // Back toward the end: frames 450, 490 (inside the 24 pt distance), resting at 490.
+      act(() => list().props.onScrollBeginDrag(event(300)));
+      act(() => list().props.onScroll(event(450)));
+      act(() => list().props.onScroll(event(490)));
+      if (withFling) {
+        act(() => list().props.onMomentumScrollBegin(event(490)));
+        act(() => list().props.onScrollEndDrag(event(490)));
+        act(() => list().props.onScroll(event(492)));
+        act(() => list().props.onMomentumScrollEnd(event(492)));
+      } else {
+        act(() => list().props.onScrollEndDrag(event(490)));
+      }
+      act(() => jest.runOnlyPendingTimers());
+      expect(scrolls).toEqual([false]);
+      act(() => tree.unmount());
+    }
+  });
+
+  it('keyboard focus on an older row, a message arrives during a drag or fling away from the end: the scroll-to-latest button gets its New messages label when the scroll rests', () => {
+    for (const withFling of [false, true]) {
+      const scrolls: boolean[] = [];
+      let added = 0;
+      const layout: ChatLayoutValue = {
+        density: 'balanced',
+        registerList: () => undefined,
+        reportScroll: atLatest => scrolls.push(atLatest),
+        reportAdded: () => {
+          added += 1;
+        },
+      };
+      const view = (texts: string[]) => (
+        <ChatLayoutContext.Provider value={layout}>
+          <ChatMessageList>
+            {texts.map((text, i) => (
+              <Row key={i} id={String(i)} text={text} />
+            ))}
+          </ChatMessageList>
+        </ChatLayoutContext.Provider>
+      );
+      const {tree, list} = mountList(view(['a', 'b', 'c']));
+      reveal(list);
+      ownScroll(list(), 500);
+      focusCell(tree, 0);
+      act(() => list().props.onFocus({nativeEvent: {}}));
+      // Away from the end; a new message arrives while the reader's scroll moves.
+      act(() => list().props.onScrollBeginDrag(event(500)));
+      act(() => list().props.onScroll(event(400)));
+      act(() => tree.update(themedElement(view(['a', 'b', 'c', 'd']))));
+      contentSized(list(), 1100);
+      act(() => list().props.onScroll(event(300, 1100)));
+      if (withFling) {
+        act(() => list().props.onMomentumScrollBegin(event(300, 1100)));
+        act(() => list().props.onScrollEndDrag(event(300, 1100)));
+        act(() => list().props.onScroll(event(250, 1100)));
+        act(() => list().props.onMomentumScrollEnd(event(250, 1100)));
+      } else {
+        act(() => list().props.onScrollEndDrag(event(300, 1100)));
+      }
+      act(() => jest.runOnlyPendingTimers());
+      expect(scrolls).toEqual([false]);
+      expect(added).toBe(1);
+      act(() => tree.unmount());
+    }
+  });
+
+  // The focus × scroll case table (the pull request's description lists the same cells): what starts the scroll, when
+  // keyboard focus lands (before it starts, while it moves, after it rests), on the newest or an older row. Each cell
+  // ends with a 76 pt re-measure: a pin means the list is still following.
+  type FocusRow = 'newest' | 'older';
+  const FOCUS_CELLS: ReadonlyArray<{
+    scroll: string;
+    when: string;
+    following: Record<FocusRow, boolean>;
+    play: (s: FocusMatrix, row: FocusRow) => void;
+  }> = [
+    {
+      scroll: 'own follow (an append)',
+      when: 'before',
+      following: {newest: true, older: true},
+      play: (s, row) => {
+        s.focus(row);
+        s.append();
+        s.frame(550, 1100);
+        s.frame(600, 1100);
+      },
+    },
+    {
+      scroll: 'own follow (an append)',
+      when: 'during',
+      following: {newest: true, older: true},
+      play: (s, row) => {
+        s.append();
+        s.focus(row);
+        s.frame(550, 1100);
+        s.frame(600, 1100);
+      },
+    },
+    {
+      scroll: 'own follow (an append)',
+      when: 'after',
+      following: {newest: true, older: true},
+      play: (s, row) => {
+        s.append();
+        s.frame(550, 1100);
+        s.frame(600, 1100);
+        s.focus(row);
+      },
+    },
+    {
+      scroll: 'reader drag',
+      when: 'before',
+      following: {newest: true, older: false},
+      play: (s, row) => {
+        s.focus(row);
+        s.dragTo(490);
+      },
+    },
+    {
+      scroll: 'reader drag',
+      when: 'during',
+      following: {newest: true, older: false},
+      play: (s, row) => {
+        s.dragTo(490, () => s.focus(row));
+      },
+    },
+    {
+      scroll: 'reader drag',
+      when: 'after',
+      following: {newest: true, older: false},
+      play: (s, row) => {
+        s.dragTo(490);
+        s.focus(row);
+      },
+    },
+    {
+      scroll: 'fling',
+      when: 'before',
+      following: {newest: true, older: false},
+      play: (s, row) => {
+        s.focus(row);
+        s.flingTo(490);
+      },
+    },
+    {
+      scroll: 'fling',
+      when: 'during',
+      following: {newest: true, older: false},
+      play: (s, row) => {
+        s.flingTo(490, () => s.focus(row));
+      },
+    },
+    {
+      scroll: 'fling',
+      when: 'after',
+      following: {newest: true, older: false},
+      play: (s, row) => {
+        s.flingTo(490);
+        s.focus(row);
+      },
+    },
+    {
+      scroll: "the layout's scroll-to-latest button",
+      when: 'before',
+      following: {newest: true, older: true},
+      play: (s, row) => {
+        s.dragTo(200);
+        s.focus(row);
+        s.button();
+        s.frame(350);
+        s.frame(500);
+      },
+    },
+    {
+      scroll: "the layout's scroll-to-latest button",
+      when: 'during',
+      following: {newest: true, older: true},
+      play: (s, row) => {
+        s.dragTo(200);
+        s.button();
+        s.frame(350);
+        s.focus(row);
+        s.frame(500);
+      },
+    },
+    {
+      scroll: "the layout's scroll-to-latest button",
+      when: 'after',
+      following: {newest: true, older: true},
+      play: (s, row) => {
+        s.dragTo(200);
+        s.button();
+        s.frame(350);
+        s.frame(500);
+        s.focus(row);
+      },
+    },
+    {
+      scroll: 'the focus scroll',
+      when: 'after the focus event',
+      following: {newest: true, older: false},
+      play: (s, row) => {
+        s.focus(row);
+        s.frame(489);
+      },
+    },
+    {
+      scroll: 'the focus scroll',
+      when: 'before the focus event',
+      following: {newest: true, older: false},
+      play: (s, row) => {
+        s.frame(489);
+        s.focus(row);
+      },
+    },
+  ];
+  type FocusMatrix = {
+    focus: (row: FocusRow) => void;
+    append: () => void;
+    frame: (y: number, content?: number) => void;
+    dragTo: (y: number, midway?: () => void) => void;
+    flingTo: (y: number, midway?: () => void) => void;
+    button: () => void;
+  };
+  for (const cell of FOCUS_CELLS) {
+    for (const row of ['newest', 'older'] as const) {
+      it(`focus × scroll: ${cell.scroll}, focus ${cell.when}, on the ${row} row: ${cell.following[row] ? 'keeps following' : 'stops following'}`, () => {
+        let handle: ChatListHandle | null = null;
+        const layout: ChatLayoutValue = {
+          density: 'balanced',
+          registerList: h => {
+            handle = h;
+          },
+          reportScroll: () => undefined,
+          reportAdded: () => undefined,
+        };
+        const view = (texts: string[]) => (
+          <ChatLayoutContext.Provider value={layout}>
+            <ChatMessageList>
+              {texts.map((text, i) => (
+                <Row key={i} id={String(i)} text={text} />
+              ))}
+            </ChatMessageList>
+          </ChatLayoutContext.Provider>
+        );
+        const {tree, list, calls} = mountList(view(['a', 'b', 'c']));
+        reveal(list);
+        ownScroll(list(), 500);
+        let content = 1000;
+        const s: FocusMatrix = {
+          focus: r => {
+            focusCell(tree, r === 'newest' ? 'newest' : 0);
+            act(() => list().props.onFocus({nativeEvent: {}}));
+          },
+          append: () => {
+            act(() => tree.update(themedElement(view(['a', 'b', 'c', 'd']))));
+            content = 1100;
+            contentSized(list(), 1100);
+          },
+          frame: (y, c = content) => ownScroll(list(), y, c),
+          dragTo: (y, midway) => {
+            act(() => list().props.onScrollBeginDrag(event(500, content)));
+            act(() => list().props.onScroll(event(470, content)));
+            midway?.();
+            act(() => list().props.onScroll(event(y, content)));
+            act(() => list().props.onScrollEndDrag(event(y, content)));
+            act(() => jest.runOnlyPendingTimers());
+          },
+          flingTo: (y, midway) => {
+            act(() => list().props.onScrollBeginDrag(event(500, content)));
+            act(() => list().props.onScroll(event(470, content)));
+            act(() => list().props.onMomentumScrollBegin(event(470, content)));
+            act(() => list().props.onScrollEndDrag(event(470, content)));
+            midway?.();
+            act(() => list().props.onScroll(event(y, content)));
+            act(() => list().props.onMomentumScrollEnd(event(y, content)));
+            act(() => jest.runOnlyPendingTimers());
+          },
+          button: () => act(() => handle!.scrollToLatest()),
+        };
+        cell.play(s, row);
+        calls.length = 0;
+        contentSized(list(), content + 76);
+        act(() => jest.runOnlyPendingTimers());
+        expect(calls.length > 0).toBe(cell.following[row]);
+        act(() => tree.unmount());
+      });
+    }
+  }
+
+  it('keyboard focus resting on the newest row: a scroll up with no drag that takes the row off screen stops following', () => {
+    const view = (texts: string[]) => (
+      <ChatMessageList>
+        {texts.map((text, i) => (
+          <Row key={i} id={String(i)} text={text} />
+        ))}
+      </ChatMessageList>
+    );
+    const {tree, list, calls} = mountList(view(['a', 'b', 'c']));
+    reveal(list);
+    // The rows fill the 1,000 pt content: the newest row's top is at 800.
+    sizeCells(tree, [400, 400, 200]);
+    ownScroll(list(), 500);
+    act(() => list().props.onFocus({nativeEvent: {}}));
+    focusCell(tree, 'newest');
+    // Scrolled up by 400 with no drag: the newest row (its top at 800, below 100 + 500) is off screen.
+    ownScroll(list(), 300);
+    ownScroll(list(), 100);
+    calls.length = 0;
+    act(() => tree.update(themedElement(view(['a', 'b', 'c', 'd']))));
+    contentSized(list(), 1100);
+    act(() => jest.runOnlyPendingTimers());
+    expect(calls).toEqual([]);
+  });
+
+  it('keyboard focus resting on a tall newest row: a scroll with no drag that leaves part of the row on screen (its top above the frame) keeps following', () => {
+    const view = (texts: string[]) => (
+      <ChatMessageList>
+        {texts.map((text, i) => (
+          <Row key={i} id={String(i)} text={text} />
+        ))}
+      </ChatMessageList>
+    );
+    const {tree, list, calls} = mountList(view(['a', 'b', 'c']));
+    reveal(list);
+    // The newest row is 700 pt tall: its top at 300, taller than the 500 pt frame.
+    sizeCells(tree, [200, 100, 700]);
+    ownScroll(list(), 500);
+    act(() => list().props.onFocus({nativeEvent: {}}));
+    focusCell(tree, 'newest');
+    // Up by 150 with no drag: the frame shows 350 to 850, the row's top is above it, the row is still on screen.
+    ownScroll(list(), 350);
+    calls.length = 0;
+    act(() => tree.update(themedElement(view(['a', 'b', 'c', 'd']))));
+    contentSized(list(), 1100);
+    expect(calls).toEqual([{offset: 600, animated: true}]);
+  });
+
+  it('keyboard focus on a row that is not the newest, after a walk up, keeps following off', () => {
+    const view = (texts: string[]) => (
+      <ChatMessageList>
+        {texts.map((text, i) => (
+          <Row key={i} id={String(i)} text={text} />
+        ))}
+      </ChatMessageList>
+    );
+    const {tree, list, calls} = mountList(view(['a', 'b', 'c']));
+    reveal(list);
+    ownScroll(list(), 500);
+    act(() => list().props.onFocus({nativeEvent: {}}));
+    focusCell(tree, 0);
+    ownScroll(list(), 100);
+    ownScroll(list(), 300);
+    focusCell(tree, 1);
+    act(() => list().props.onBlur({nativeEvent: {}}));
+    calls.length = 0;
+    act(() => tree.update(themedElement(view(['a', 'b', 'c', 'd']))));
     contentSized(list(), 1100);
     act(() => jest.runOnlyPendingTimers());
     expect(calls).toEqual([]);

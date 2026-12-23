@@ -34,6 +34,7 @@ import {Icon} from '../Icon';
 import {mergeProps} from '../utils/mergeProps';
 import {isRenderable} from '../utils/isRenderable';
 import {useLinkComponent} from '../Link/useLinkComponent';
+import {InteractiveHostContext} from '../internal/interactiveHost';
 import {useInteractiveRole} from '../hooks/useInteractiveRole';
 import {TokenLink} from './TokenLink';
 import type {BaseProps} from '../BaseProps';
@@ -43,6 +44,7 @@ import {
   focusOwnerProps,
   focusWithinOwner,
 } from '../privateAttributes/focusOwner.stylex';
+import {pressOwnActionProps} from '../privateAttributes/pressOwnAction.stylex';
 import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
 import {usePressFeedback} from '../hooks/usePressFeedback';
 import {
@@ -473,7 +475,7 @@ export function Token({
         {...labellingProps}
         {...disabledInteractionProps(rest.onKeyDown)}
         {...sharedProps}>
-        {content}
+        <InteractiveHostContext value={true}>{content}</InteractiveHostContext>
       </DisabledAnchor>,
     );
   }
@@ -508,7 +510,9 @@ export function Token({
           {...labellingProps}
           {...(isDisabled ? {'aria-disabled': true} : {})}
           {...sharedProps}>
-          {content}
+          <InteractiveHostContext value={true}>
+            {content}
+          </InteractiveHostContext>
         </LinkComponent>,
       );
     }
@@ -543,7 +547,9 @@ export function Token({
               labelDirection.dir != null && truncatedTextStyles.pageAlign,
               isLabelHidden && styles.labelHidden,
             )}>
-            {label}
+            <InteractiveHostContext value={true}>
+              {label}
+            </InteractiveHostContext>
           </Label>
         }
         {...mergeProps(
@@ -641,6 +647,7 @@ export function Token({
           aria-disabled={isDisabled || undefined}
           {...(isDisabled ? disabledInteractionProps() : null)}
           {...focusOwnerProps}
+          {...pressOwnActionProps}
           {...stylex.props(styles.invisibleButton)}>
           <Label
             {...labelDirection}
@@ -649,7 +656,9 @@ export function Token({
               labelDirection.dir != null && truncatedTextStyles.pageAlign,
               isLabelHidden && styles.labelHidden,
             )}>
-            {label}
+            <InteractiveHostContext value={true}>
+              {label}
+            </InteractiveHostContext>
           </Label>
         </button>
         {endSlot}

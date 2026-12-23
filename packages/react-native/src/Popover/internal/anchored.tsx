@@ -28,7 +28,7 @@
  *   it appears at once, unscaled (useMotion).
  */
 import React from 'react';
-import {Animated, StyleSheet, View} from 'react-native';
+import {Animated, StyleSheet, View, useAnimatedValue} from 'react-native';
 import type {
   HostInstance,
   LayoutChangeEvent,
@@ -52,7 +52,7 @@ import {
   type TooltipAlignment,
   type TooltipPlacement,
 } from '../../Tooltip/internal/place';
-import {fitPanel} from './fit';
+import {fitPanel, type VerticalSide} from './fit';
 import {hangFromAnchor} from './hang';
 import {
   AstryxContext,
@@ -77,6 +77,15 @@ export function useFloatingMaxHeight(): number | undefined {
   return React.useContext(FloatingMaxHeightContext);
 }
 
+/**
+ * The view that a Popover inside this provider anchors to in a layer, instead of its own trigger. A date field uses it
+ * to open the calendar below the whole field, never over its text. In place (no LayerProvider) the trigger stays the
+ * anchor.
+ */
+export const PopoverAnchorContext =
+  React.createContext<React.RefObject<HostInstance | null> | null>(null);
+PopoverAnchorContext.displayName = 'AstryxPopoverAnchorContext';
+
 export type SurfaceA11y = Pick<
   ViewProps,
   | 'role'
@@ -99,6 +108,8 @@ export interface FloatingSurfaceProps {
   a11y: SurfaceA11y;
   onTouchStart: () => void;
   testID?: string | undefined;
+  /** The native view id of the surface (a menu's surfaces carry the menu's id: DropdownMenu/internal/menuLayerOwner). */
+  nativeID?: string | undefined;
   /** Called once the surface has measured itself and is drawn in place (it is invisible while measuring). */
   onPlaced?: (() => void) | undefined;
   /**
@@ -135,6 +146,12 @@ export interface FloatingSurfaceProps {
    * mega menu leave it off.
    */
   material?: boolean | undefined;
+  /**
+   * With `capsContent`: the surface keeps the side of its first placement while it stays open. Content that grows past
+   * the room there is capped and scrolls instead of jumping across the anchor. Popover keeps its side; the pickers fit
+   * their lists again each time.
+   */
+  keepsSide?: boolean | undefined;
   children: React.ReactNode;
 }
 
@@ -148,6 +165,7 @@ export function FloatingSurface({
   a11y,
   onTouchStart,
   testID,
+  nativeID,
   onPlaced,
   onLaidOut,
   appear,
@@ -156,6 +174,7 @@ export function FloatingSurface({
   hangsFromAnchor,
   isHeld = false,
   material = false,
+  keepsSide = false,
   children,
 }: FloatingSurfaceProps): React.JSX.Element | null {
   const styles = usePopoverStyles();
@@ -165,7 +184,7 @@ export function FloatingSurface({
   const paintStyle = useOverlayPaintStyle(paint);
   const motion = useMotion();
   const animates = appear !== undefined && !motion.reduced;
-  const progress = React.useRef(new Animated.Value(animates ? 0 : 1)).current;
+  const progress = useAnimatedValue(animates ? 0 : 1);
   const frame = useLayerFrame();
   const [size, setSize] = React.useState<{
     width: number;
@@ -173,6 +192,8 @@ export function FloatingSurface({
   } | null>(null);
   // The height cap in force, read by onLayout: a capped surface measures the cap, not its natural height.
   const capRef = React.useRef<number | undefined>(undefined);
+  // keepsSide: the side of the first placement, held for this opening (the surface mounts once per opening).
+  const keptSide = React.useRef<VerticalSide | undefined>(undefined);
   // Laid out at its position: armed once the placed commit's effect ran, reported once (layout or next frame).
   const laidOut = React.useRef<'idle' | 'armed' | 'reported'>('idle');
   const laidOutCallback = React.useRef(onLaidOut);
@@ -284,11 +305,15 @@ export function FloatingSurface({
           anchor: local,
           height: size.height,
           bounds,
-          preferred: placement,
+          preferred: keptSide.current ?? placement,
+          keepsPreferred: keptSide.current !== undefined,
           gap,
           margin,
         })
       : null;
+  if (keepsSide && capsContent && fitted && keptSide.current === undefined) {
+    keptSide.current = fitted.side;
+  }
   // A cap only where the content can scroll inside it; otherwise the clamped placement (whole content, may cover the anchor).
   const fit =
     fitted && (fitted.maxHeight === undefined || capsContent) ? fitted : null;
@@ -423,6 +448,7 @@ export function FloatingSurface({
       <Animated.View
         {...a11y}
         {...(testID !== undefined ? {testID} : null)}
+        {...(nativeID !== undefined ? {nativeID} : null)}
         onLayout={onLayout}
         onTouchStart={onTouchStart}
         style={[...style, grow, isHeld ? HELD : null]}>
@@ -434,6 +460,7 @@ export function FloatingSurface({
     <View
       {...a11y}
       {...(testID !== undefined ? {testID} : null)}
+      {...(nativeID !== undefined ? {nativeID} : null)}
       onLayout={onLayout}
       onTouchStart={onTouchStart}
       style={[...style, isHeld ? HELD : null]}>
@@ -483,6 +510,8 @@ export function surfacePosition(input: {
 export function useAnchor(
   isOpen: boolean,
   layer: LayerContextValue | null,
+  /** Measured in the window instead of the trigger (PopoverAnchorContext); the trigger keeps its local box. */
+  target?: React.RefObject<HostInstance | null> | null,
 ): {
   ref: React.RefObject<HostInstance | null>;
   windowAnchor: Rect | null;
@@ -495,7 +524,7 @@ export function useAnchor(
   const [windowAnchor, setWindowAnchor] = React.useState<Rect | null>(null);
   const [localSize, setLocalSize] = React.useState({width: 0, height: 0});
   const measure = React.useCallback(() => {
-    ref.current?.measureInWindow((x, y, width, height) =>
+    (target?.current ?? ref.current)?.measureInWindow((x, y, width, height) =>
       setWindowAnchor(previous =>
         previous &&
         previous.x === x &&
@@ -506,7 +535,7 @@ export function useAnchor(
           : {x, y, width, height},
       ),
     );
-  }, []);
+  }, [target]);
   React.useEffect(() => {
     if (isOpen && layer) {
       measure();
