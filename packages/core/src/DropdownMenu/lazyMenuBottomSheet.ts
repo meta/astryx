@@ -16,10 +16,11 @@
  * of pages whose menus only open as anchored popovers. Each wrapper keeps
  * the wrapped component's props and renders nothing until its module loads.
  *
- * The action list preloads at rest, and the preload's result says whether it
+ * A sheet menu preloads the action list (DropdownMenu at its trigger's first
+ * intent, ContextMenu at rest), and the preload's result says whether it
  * loaded. A failed load is not kept, so the next preload or open asks the
- * module loader again (a loader that retries then loads it; a browser does not
- * fetch a native module again once its import failed).
+ * module loader again (a loader that retries then loads it; a browser does
+ * not fetch a native module again once its import failed).
  *
  * A failed import of the sheet keeps the page and closes an open sheet, so its
  * trigger works again; the next open imports it again.
@@ -59,11 +60,12 @@ export type ActionListPreload =
   | {readonly isLoaded: false; readonly error: unknown};
 
 /**
- * Starts loading the action list; a sheet menu calls it at rest. Its result
- * says whether the list loaded: a failure (a dropped connection) is that
- * result, with the loader's error, and never a rejection. The failed load is
- * not kept, so the first open asks the module loader again, and a load that
- * fails there shows no rows.
+ * Starts loading the action list; DropdownMenu calls it at its trigger's
+ * first intent, and ContextMenu at rest. Its result says whether the list
+ * loaded: a failure (a dropped connection) is that result, with the loader's
+ * error, and never a rejection. The failed load is not kept, so the first
+ * open asks the module loader again, and a load that fails there shows no
+ * rows.
  */
 export async function preloadMenuBottomSheetActionList(): Promise<ActionListPreload> {
   try {

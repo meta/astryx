@@ -349,8 +349,7 @@ var(--text-body-leading)` for its own theme (`component:Theme` FR1), so text
   surfaces take different sides in the two page modes. Toast is the first
   user: its card's fill is `--color-background-inverted` or
   `--color-background-error-inverted`, and its attribute's owner is
-  `privateAttributes/mediaDarkPage.ts`, which MediaTheme writes beside its
-  own side when `theme/MediaDarkPage` gives it one.
+  `privateAttributes/mediaDarkPage.ts`, which `theme/MediaThemeSurface` writes beside its own side when `theme/MediaDarkPage` gives it one.
 - **INV22 — Theme generation gives the control edge the theme's border.** When a
   theme sets `--color-border` and does not set `--color-border-control`, the web
   compiler derives `--color-border-control` as the theme's `--color-border` in

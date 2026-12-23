@@ -3,13 +3,25 @@
 /**
  * @file ChartHeatmapGL.tsx
  * @output WebGL heatmap — 2D grid, canvas mounted outside SVG; a row whose
- *   value is missing or non-finite draws no cell
+ *   value is missing or non-finite draws no cell. Shares its cells with Chart
+ *   (hover tint) and ChartTooltip (cell content).
  * @position Child of Chart; manages its own y band scale for rows
  */
 
-import {useRef, useEffect, useMemo} from 'react';
-import {scaleBand} from 'd3-scale';
+import {useRef, useEffect, useMemo, useCallback} from 'react';
+import {scaleBand, type ScaleBand} from 'd3-scale';
 import {useChart} from './ChartContext';
+import {
+  isSamePair,
+  useChartCells,
+  type ChartCellPair,
+  type ChartCellSource,
+} from './ChartCellContext';
+import {
+  createPointerGestureState,
+  pointerGestureHandlers,
+  type PointerGestureState,
+} from './pointerGesture';
 import {isBandScale} from './utils';
 import {
   hexToGL,
@@ -49,6 +61,36 @@ const FRAG = `
   }
 `;
 
+interface AxisSteps {
+  categories: string[];
+  indexOf: Map<string, number>;
+  /** Start of the first category's step, centered on its band */
+  start: number;
+  step: number;
+  bandwidth: number;
+}
+
+/** A band scale's steps, read once so a pointer lookup copies nothing. */
+function axisSteps(scale: ScaleBand<string>): AxisSteps {
+  const categories = scale.domain();
+  const step = scale.step();
+  const bandwidth = scale.bandwidth();
+  const first = categories.length > 0 ? scale(categories[0]) : undefined;
+  return {
+    categories,
+    indexOf: new Map(categories.map((c, i) => [c, i])),
+    start: (first ?? 0) + bandwidth / 2 - step / 2,
+    step,
+    bandwidth,
+  };
+}
+
+/** The index of the step that contains the position, or -1. */
+function stepAt(axis: AxisSteps, position: number): number {
+  const index = Math.floor((position - axis.start) / axis.step);
+  return index >= 0 && index < axis.categories.length ? index : -1;
+}
+
 function sampleRamp(
   ramp: [number, number, number][],
   t: number,
@@ -77,6 +119,15 @@ export function ChartHeatmapGL({
   cellGap = 1,
 }: ChartHeatmapGLProps) {
   const {data, xScale, width, height} = useChart();
+  const cells = useChartCells();
+  const setCellSource = cells?.setSource;
+  const setHoveredCell = cells?.setHoveredCell;
+  const tooltipCountRef = cells?.tooltipCountRef;
+  const claimScrub = cells?.claimSidewaysScrub;
+  // A touch or pen gesture outlives a data or layout change, which attaches
+  // the marker again; ChartTooltip keeps its gesture the same way.
+  const gestureRef = useRef<PointerGestureState>(createPointerGestureState());
+  const selectedRef = useRef<ChartCellPair | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const glRef = useRef<WebGLRenderingContext | null>(null);
   const programRef = useRef<WebGLProgram | null>(null);
@@ -108,6 +159,170 @@ export function ChartHeatmapGL({
     }
     return [min, max];
   }, [data, valueKey, domainProp]);
+
+  const cellSource = useMemo((): ChartCellSource | null => {
+    if (!isBandScale(xScale)) {
+      return null;
+    }
+    const columns = axisSteps(xScale);
+    const rows = axisSteps(yBandScale);
+    const filled = new Map<string, number>();
+    data.forEach((d, index) => {
+      const v = d[valueKey];
+      if (typeof v === 'number' && Number.isFinite(v)) {
+        filled.set(`${String(d[xKey])}\u0000${String(d[yKey])}`, index);
+      }
+    });
+    const cellFor = (column: string, row: string) => {
+      if (!columns.indexOf.has(column) || !rows.indexOf.has(row)) {
+        return null;
+      }
+      const index = filled.get(`${column}\u0000${row}`) ?? -1;
+      return {
+        column,
+        row,
+        columnKey: xKey,
+        rowKey: yKey,
+        valueKey,
+        datum: index >= 0 ? data[index] : null,
+        index,
+      };
+    };
+    return {
+      cellFor,
+      cellAt(px, py) {
+        const c = stepAt(columns, px);
+        const r = stepAt(rows, py);
+        return c < 0 || r < 0
+          ? null
+          : cellFor(columns.categories[c], rows.categories[r]);
+      },
+      boxFor(column, row) {
+        const c = columns.indexOf.get(column);
+        const r = rows.indexOf.get(row);
+        if (c == null || r == null) {
+          return null;
+        }
+        return {
+          x0: columns.start + c * columns.step + cellGap / 2,
+          y0: rows.start + r * rows.step + cellGap / 2,
+          width: columns.step - cellGap,
+          height: rows.step - cellGap,
+        };
+      },
+    };
+  }, [data, xKey, yKey, valueKey, xScale, yBandScale, cellGap]);
+
+  // Without a ChartTooltip, the marker tracks the hovered pair with the
+  // shared pointer rules. With one mounted, the tooltip sets it.
+  const attachMarker = useCallback(
+    (marker: SVGGElement | null) => {
+      markerRef.current = marker;
+      const svg = marker?.ownerSVGElement;
+      if (
+        !marker ||
+        !svg ||
+        !setCellSource ||
+        !setHoveredCell ||
+        !tooltipCountRef ||
+        !cellSource
+      ) {
+        return;
+      }
+      setCellSource(() => cellSource);
+      // The chart applies only translate and scale, so e/f/a/d map client
+      // space to plot space.
+      const toPlot = (e: PointerEvent) => {
+        const ctm = marker.getScreenCTM();
+        return ctm && ctm.a !== 0 && ctm.d !== 0
+          ? {px: (e.clientX - ctm.e) / ctm.a, py: (e.clientY - ctm.f) / ctm.d}
+          : null;
+      };
+      const tooltipOwnsHover = () => tooltipCountRef.current > 0;
+      const hover = (e: PointerEvent) => {
+        const p = toPlot(e);
+        if (!p) {
+          return;
+        }
+        const cell = cellSource.cellAt(p.px, p.py);
+        const pair: ChartCellPair | null = cell && {
+          column: cell.column,
+          row: cell.row,
+        };
+        selectedRef.current = pair;
+        setHoveredCell(prev => (isSamePair(prev, pair) ? prev : pair));
+      };
+      const clear = () => {
+        selectedRef.current = null;
+        setHoveredCell(() => null);
+      };
+      const gesture = pointerGestureHandlers<PointerEvent>(gestureRef.current, {
+        select: hover,
+        clear,
+        canStart: e => {
+          const p = toPlot(e);
+          return (
+            p != null &&
+            p.px >= 0 &&
+            p.px <= width &&
+            p.py >= 0 &&
+            p.py <= height
+          );
+        },
+      });
+      const onDown = (e: PointerEvent) => {
+        if (!tooltipOwnsHover()) {
+          gesture.down(e);
+        }
+      };
+      const onMove = (e: PointerEvent) => {
+        if (!tooltipOwnsHover()) {
+          gesture.move(e);
+        }
+      };
+      const onUp = gesture.up;
+      const onLeave = () => {
+        if (!tooltipOwnsHover()) {
+          gesture.leave();
+        }
+      };
+      svg.addEventListener('pointerdown', onDown);
+      svg.addEventListener('pointermove', onMove);
+      svg.addEventListener('pointerup', onUp);
+      svg.addEventListener('pointercancel', onUp);
+      svg.addEventListener('pointerleave', onLeave);
+      // A data change can replace the marker callback while a finger is
+      // still down; the gesture's cell comes back with it.
+      if (gestureRef.current.active && selectedRef.current) {
+        const held = selectedRef.current;
+        setHoveredCell(() => held);
+      }
+      const releaseScrub = claimScrub?.() ?? (() => {});
+      return () => {
+        releaseScrub();
+        // A heatmap that leaves the chart takes its tint with it.
+        if (gestureRef.current.active) {
+          setHoveredCell(() => null);
+        }
+        svg.removeEventListener('pointerdown', onDown);
+        svg.removeEventListener('pointermove', onMove);
+        svg.removeEventListener('pointerup', onUp);
+        svg.removeEventListener('pointercancel', onUp);
+        svg.removeEventListener('pointerleave', onLeave);
+        setCellSource(prev => (prev === cellSource ? null : prev));
+        markerRef.current = null;
+      };
+    },
+    [
+      setCellSource,
+      setHoveredCell,
+      tooltipCountRef,
+      claimScrub,
+      cellSource,
+      width,
+      height,
+    ],
+  );
 
   // Mount canvas
   useEffect(() => {
@@ -229,5 +444,5 @@ export function ChartHeatmapGL({
   if (width <= 0 || height <= 0) {
     return null;
   }
-  return <g ref={markerRef} />;
+  return <g ref={attachMarker} />;
 }
