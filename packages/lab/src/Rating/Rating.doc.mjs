@@ -25,7 +25,7 @@ export const docs = {
       name: 'onChange',
       type: '(value: number | null) => void',
       description:
-        'Called with the star the user chose, from 1 to max. With allowClear it is called with null when the user chooses the current rating again.',
+        'Called with the star the user chose, from 1 to max. With isClearable it is called with null when a click, a tap, or Space chooses the current rating again.',
     },
     {
       name: 'max',
@@ -48,9 +48,10 @@ export const docs = {
       default: 'false',
     },
     {
-      name: 'allowClear',
+      name: 'isClearable',
       type: 'boolean',
-      description: 'Lets a second choice of the current star clear the rating.',
+      description:
+        'Lets a click, a tap, or Space on the checked star clear the rating. Arrow keys, Home, End and Enter never clear.',
       default: 'false',
     },
     {

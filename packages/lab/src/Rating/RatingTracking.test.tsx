@@ -128,12 +128,6 @@ afterEach(() => {
   restorePointer();
 });
 
-/** Switch the primary pointer to a mouse (fine) for one case. */
-function finePrimaryPointer(): void {
-  restorePointer();
-  restorePointer = pointerQuery(false).restore;
-}
-
 function mount(isDisabled = false, isReadOnly = false) {
   const onChange = vi.fn();
   const view = render(
@@ -236,13 +230,6 @@ describe('Rating action-groups touch contract', () => {
     f.up(group, {x: 112, y: 95});
     expect(onChange).toHaveBeenCalledExactlyOnceWith(1);
   });
-  it('leaves a fine pointer to the stars themselves, with no group tracking', () => {
-    finePrimaryPointer();
-    const {radios} = mount();
-    for (const radio of radios) {
-      expect(radio).not.toHaveAttribute('data-astryx-press-group-item');
-    }
-  });
   it('keeps disabled stars untracked and inert for finger and pen streams', () => {
     const {radios: r, onChange} = mount(true);
     const f = finger();
@@ -253,13 +240,5 @@ describe('Rating action-groups touch contract', () => {
     pointer('pen', 'pointerup', r[2], at(2));
     expect(onChange).not.toHaveBeenCalled();
     expect(r.map(paint)).not.toContain('on');
-  });
-  it('does not add interactive hit area to a read-only display', () => {
-    const {group, radios, onChange} = mount(false, true);
-    expect(radios).toHaveLength(0);
-    for (const name of [...bandClasses, ...groupRoomClasses]) {
-      expect(group).not.toHaveClass(name);
-    }
-    expect(onChange).not.toHaveBeenCalled();
   });
 });

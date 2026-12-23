@@ -172,8 +172,9 @@ export type RatingProps = Omit<
    */
   value: number | null;
   /**
-   * Called with the star the user chose, from 1 to `max`. With `allowClear`
-   * it is called with `null` when the user chooses the current rating again.
+   * Called with the star the user chose, from 1 to `max`. With `isClearable`
+   * it is called with `null` when a click, a tap, or Space chooses the
+   * current rating again.
    */
   onChange?: (value: number | null) => void;
   /**
@@ -189,10 +190,11 @@ export type RatingProps = Omit<
   /** Stops changes. The group stays focusable and announces disabled. */
   isDisabled?: boolean;
   /**
-   * Lets a second choice of the current star clear the rating.
+   * Lets a click, a tap, or Space on the checked star clear the rating.
+   * Arrow keys, Home, End and Enter never clear.
    * @default false
    */
-  allowClear?: boolean;
+  isClearable?: boolean;
   /**
    * The size of the stars.
    * @default 'md'
@@ -238,7 +240,7 @@ export function Rating({
   max = 5,
   isReadOnly = false,
   isDisabled = false,
-  allowClear = false,
+  isClearable = false,
   size = 'md',
   getStarLabel,
   onKeyDown: onKeyDownProp,
@@ -288,7 +290,7 @@ export function Rating({
     }
     if (star !== rating) {
       onChange?.(star);
-    } else if (allowClear) {
+    } else if (isClearable) {
       onChange?.(null);
     }
   };
@@ -339,17 +341,29 @@ export function Rating({
       aria-disabled={isDisabled || undefined}
       onKeyDown={event => {
         onKeyDownProp?.(event);
-        if (
-          event.defaultPrevented ||
-          !isEditable ||
-          event.altKey ||
-          event.ctrlKey ||
-          event.metaKey
-        ) {
+        if (event.defaultPrevented || !isEditable) {
+          return;
+        }
+        const isPress = event.key === ' ' || event.key === 'Enter';
+        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+          // A modified key does nothing, so a modified Space or Enter does
+          // not press the star either.
+          if (isPress) {
+            event.preventDefault();
+          }
           return;
         }
         if (CHOICE_KEYS.has(event.key)) {
           setPreviewsHover(false);
+        }
+        if (
+          event.key === 'Enter' &&
+          event.target instanceof Element &&
+          event.target.getAttribute('aria-checked') === 'true'
+        ) {
+          // Enter never clears, so on the checked star it presses nothing.
+          event.preventDefault();
+          return;
         }
         isNavigating.current = true;
         try {
@@ -444,7 +458,6 @@ Rating.displayName = 'Rating';
 
 // A fractional star fills from the inline start.
 // The :dir(rtl) clip mirrors it in CSS.
-// The size style comes from Rating, which reflects `size` to themes.
 function StarGlyph({
   sizeStyle,
   fill,

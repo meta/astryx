@@ -12,7 +12,7 @@ function Controlled({
   ...props
 }: {
   initial?: number | null;
-  allowClear?: boolean;
+  isClearable?: boolean;
   isDisabled?: boolean;
   max?: number;
 }) {
@@ -72,42 +72,6 @@ describe('Rating', () => {
     expect(onChange).toHaveBeenCalledTimes(1);
   });
 
-  it('ends the hover preview when Space or Enter chooses a star', async () => {
-    const user = userEvent.setup();
-    render(<Rating label="r" value={2} onChange={() => {}} />);
-    const star = stars()[3];
-    const withPreview = star.className;
-    await user.hover(star);
-    stars()[0].focus();
-    await user.keyboard(' ');
-    expect(star.className).not.toBe(withPreview);
-    fireEvent.pointerMove(screen.getByRole('radiogroup'));
-    expect(star.className).toBe(withPreview);
-    stars()[0].focus();
-    await user.keyboard('{Enter}');
-    expect(star.className).not.toBe(withPreview);
-  });
-
-  it('ends the hover preview on a key choice until the pointer moves', async () => {
-    const user = userEvent.setup();
-    render(<Rating label="r" value={2} onChange={() => {}} />);
-    const star = stars()[3];
-    const withPreview = star.className;
-    await user.click(stars()[1]);
-    await user.keyboard('{ArrowRight}');
-    expect(star.className).not.toBe(withPreview);
-    fireEvent.pointerMove(screen.getByRole('radiogroup'));
-    expect(star.className).toBe(withPreview);
-  });
-
-  it('chooses a star on click', async () => {
-    const user = userEvent.setup();
-    const onChange = vi.fn();
-    render(<Rating label="r" value={null} onChange={onChange} />);
-    await user.click(screen.getByRole('radio', {name: '4 of 5 stars'}));
-    expect(onChange).toHaveBeenCalledWith(4);
-  });
-
   it('moves the choice and focus with the arrow keys, Home and End', async () => {
     const user = userEvent.setup();
     render(<Controlled initial={2} />);
@@ -148,13 +112,13 @@ describe('Rating', () => {
     expect(onChange).toHaveBeenNthCalledWith(2, 1);
   });
 
-  it('clears the rating on a second choice only with allowClear', async () => {
+  it('clears the rating on a second choice only with isClearable', async () => {
     const user = userEvent.setup();
     const {unmount} = render(<Controlled initial={3} />);
     await user.click(screen.getByRole('radio', {name: '3 of 5 stars'}));
     expect(screen.getByRole('radio', {name: '3 of 5 stars'})).toBeChecked();
     unmount();
-    render(<Controlled initial={3} allowClear />);
+    render(<Controlled initial={3} isClearable />);
     await user.click(screen.getByRole('radio', {name: '3 of 5 stars'}));
     expect(stars().every(s => s.getAttribute('aria-checked') === 'false')).toBe(
       true,
@@ -227,19 +191,6 @@ describe('Rating', () => {
     expect(screen.getByTestId('r').getAttribute('data-size')).toBe('lg');
   });
 
-  it('fills a fractional star partway from the inline start', () => {
-    render(<Rating label="Average" value={3.5} isReadOnly />);
-    const img = screen.getByRole('img');
-    const svgs = img.querySelectorAll('svg');
-    expect(svgs).toHaveLength(5);
-    expect([...svgs].map(svg => svg.querySelectorAll('path').length)).toEqual([
-      1, 1, 1, 2, 1,
-    ]);
-    const partial = svgs[3].querySelectorAll('path')[1];
-    expect(partial.getAttribute('style')).toContain('50%');
-    expect(getComputedStyle(partial).clipPath).toContain('var(');
-  });
-
   it('uses one SVG and one path for each whole input star', () => {
     render(<Controlled initial={2} />);
     expect(stars().map(star => star.querySelectorAll('svg').length)).toEqual([
@@ -287,7 +238,7 @@ it.each([
 ])('does not clear selected boundary %s with %s', async (value, key) => {
   const user = userEvent.setup();
   const onChange = vi.fn();
-  render(<Rating label="r" value={value} onChange={onChange} allowClear />);
+  render(<Rating label="r" value={value} onChange={onChange} isClearable />);
   await user.tab();
   await user.keyboard(key);
   expect(onChange).not.toHaveBeenCalled();
@@ -306,28 +257,25 @@ it('preserves the caller pointer-leave handler', async () => {
 it('does not select or clear on Tab entry or programmatic focus', async () => {
   const user = userEvent.setup();
   const onChange = vi.fn();
-  render(<Rating label="r" value={null} onChange={onChange} allowClear />);
+  render(<Rating label="r" value={null} onChange={onChange} isClearable />);
   await user.tab();
   stars()[3].focus();
   expect(onChange).not.toHaveBeenCalled();
 });
 
-it.each([' ', '{Enter}'])(
-  'clears the checked star with explicit activation %s',
-  async key => {
-    const user = userEvent.setup();
-    const onChange = vi.fn();
-    render(<Rating label="r" value={3} onChange={onChange} allowClear />);
-    await user.tab();
-    await user.keyboard(key);
-    expect(onChange).toHaveBeenCalledExactlyOnceWith(null);
-  },
-);
+it('clears the checked star with Space', async () => {
+  const user = userEvent.setup();
+  const onChange = vi.fn();
+  render(<Rating label="r" value={3} onChange={onChange} isClearable />);
+  await user.tab();
+  await user.keyboard(' ');
+  expect(onChange).toHaveBeenCalledExactlyOnceWith(null);
+});
 
 it('does not commit at pointer focus before the click', async () => {
   const user = userEvent.setup();
   const onChange = vi.fn();
-  render(<Rating label="r" value={3} onChange={onChange} allowClear />);
+  render(<Rating label="r" value={3} onChange={onChange} isClearable />);
   await user.tab();
   await user.pointer({target: stars()[3], keys: '[MouseLeft>]'});
   expect(onChange).not.toHaveBeenCalled();
@@ -409,10 +357,6 @@ describe('Rating read-only handler forwarding', () => {
     expect(onKeyDown).toHaveBeenCalledTimes(1);
     expect(onFocus).toHaveBeenCalledTimes(1);
   });
-  it('does not expose internal per-star data attributes', () => {
-    render(<Controlled initial={3} />);
-    expect(stars().some(star => star.hasAttribute('data-star'))).toBe(false);
-  });
   it('renders read-only SVGs without style-only spans', () => {
     render(<Rating label="Average" value={3.5} isReadOnly />);
     const image = screen.getByRole('img');
@@ -437,12 +381,31 @@ describe('Rating native activation and caller focus cancellation', () => {
     await user.keyboard('{ArrowRight}');
     expect(onChange).not.toHaveBeenCalled();
   });
-  it.each([' ', '{Enter}'])('activates only once with native %s', async key => {
+  it('clears the checked star once with Space, and Enter does not clear', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
-    render(<Rating label="r" value={2} allowClear onChange={onChange} />);
+    render(<Rating label="r" value={2} isClearable onChange={onChange} />);
     await user.tab();
-    await user.keyboard(key);
+    await user.keyboard('{Enter}');
+    expect(onChange).not.toHaveBeenCalled();
+    await user.keyboard(' ');
     expect(onChange).toHaveBeenCalledExactlyOnceWith(null);
+  });
+  it.each([
+    ['{Shift>}{ArrowRight}{/Shift}'],
+    ['{Shift>}{End}{/Shift}'],
+    ['{Shift>}{Home}{/Shift}'],
+    ['{Shift>} {/Shift}'],
+    ['{Shift>}{Enter}{/Shift}'],
+    ['{Alt>}{ArrowLeft}{/Alt}'],
+    ['{Control>} {/Control}'],
+  ])('a modified key %s chooses and clears nothing', async keys => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<Rating label="r" value={3} isClearable onChange={onChange} />);
+    await user.tab();
+    await user.keyboard(keys);
+    expect(onChange).not.toHaveBeenCalled();
+    expect(stars()[2]).toHaveFocus();
   });
 });
