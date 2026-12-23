@@ -39,6 +39,33 @@ import {__focusTakeoverCallersForTest} from '../keyboard/keyboardHeight';
 import {__resetRevealsAtReportForTest} from '../keyboard/useMobileKeyboard';
 import {getKeyboardLayoutGuide} from '../keyboard/keyboardLayoutGuide';
 import {animatorFor} from '../motion/animator';
+import type * as SharedResizeObserver from '../utils/sharedResizeObserver';
+
+// Captures the shared observer's registration for each touch sheet's
+// `100svh` probe, so a test reports the small viewport it wants.
+const smallViewportProbes = vi.hoisted(
+  () => new Map<Element, (entry: ResizeObserverEntry | null) => void>(),
+);
+vi.mock('../utils/sharedResizeObserver', async importOriginal => {
+  const actual = await importOriginal<typeof SharedResizeObserver>();
+  const {isSmallViewportProbe: isProbe} =
+    await import('../privateAttributes/smallViewportProbe.stylex');
+  return {
+    ...actual,
+    observeResizeAfterLayout: (
+      element: Element,
+      onResize: (entry: ResizeObserverEntry | null) => void,
+    ) => {
+      if (!isProbe(element)) {
+        return actual.observeResizeAfterLayout(element, onResize);
+      }
+      smallViewportProbes.set(element, onResize);
+      return () => {
+        smallViewportProbes.delete(element);
+      };
+    },
+  };
+});
 
 // A press that starts and ends on the scrim: the browser targets the dialog
 // element with the pointer events and with the click.
@@ -2234,14 +2261,8 @@ describe('BottomSheet', () => {
       if (probe == null) {
         throw new Error('small viewport probe not found');
       }
-      const probeObserver = observers.find(instance =>
-        instance.observed.has(probe),
-      );
       const reportSmallViewport = (height: number) =>
-        probeObserver?.callback(
-          [resizeEntry(height)],
-          probeObserver as unknown as ResizeObserver,
-        );
+        smallViewportProbes.get(probe)?.(resizeEntry(height));
       vi.spyOn(sheet, 'getBoundingClientRect').mockImplementation(() =>
         rect({
           top: 0,
@@ -2309,14 +2330,8 @@ describe('BottomSheet', () => {
       if (probe == null) {
         throw new Error('small viewport probe not found');
       }
-      const probeObserver = observers.find(instance =>
-        instance.observed.has(probe),
-      );
       const reportSmallViewport = (height: number) =>
-        probeObserver?.callback(
-          [resizeEntry(height)],
-          probeObserver as unknown as ResizeObserver,
-        );
+        smallViewportProbes.get(probe)?.(resizeEntry(height));
       vi.spyOn(sheet, 'getBoundingClientRect').mockImplementation(() =>
         rect({
           top: 0,

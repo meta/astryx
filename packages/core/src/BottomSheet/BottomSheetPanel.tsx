@@ -84,6 +84,7 @@ import {
 import {useReducesMotion} from '../privateAttributes/reducedMotion.stylex';
 import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
 import {smallViewportProbeProps} from '../privateAttributes/smallViewportProbe.stylex';
+import {observeResizeAfterLayout} from '../utils/sharedResizeObserver';
 
 const HEIGHT_BUDGETS = {
   hug: '92svh',
@@ -893,28 +894,29 @@ export function BottomSheetPanel({
   const hasTouchPointer = useMediaQuery('(any-pointer: coarse)');
   const tracksViewport = isPresented && hasTouchPointer && !isSizedByCaller;
   // Under a touch pointer, an open sheet renders a hidden `100svh` probe and
-  // keeps the height it last measured; 0 means not measured yet. The probe is
-  // observed after layout, so a plain window resize reads nothing, and its
-  // layout size ignores the recede transform of a sheet stacked above. The
-  // browser toolbar changes the layout viewport, not the small one, so it
-  // leaves the reserve and fractional detents alone; a real change re-renders
-  // the sheet, which re-resolves both.
+  // keeps the height Core's shared resize observer last reported for it; 0
+  // means not measured yet. The observer reports after layout, so a plain
+  // window resize reads nothing, and the probe's layout size ignores the
+  // recede transform of a sheet stacked above. The browser toolbar changes
+  // the layout viewport, not the small one, so it leaves the reserve and
+  // fractional detents alone; a real change re-renders the sheet, which
+  // re-resolves both.
   const measuresSmallViewport = isPresented && hasTouchPointer;
   const [smallViewportHeight, setSmallViewportHeight] = useState(0);
   const attachSmallViewportProbe = useCallback(
     (probe: HTMLDivElement | null) => {
-      if (probe == null || typeof ResizeObserver === 'undefined') {
+      if (probe == null) {
         return;
       }
-      const observer = new ResizeObserver(entries => {
-        const height = entries.at(-1)?.borderBoxSize?.[0]?.blockSize ?? 0;
+      const stop = observeResizeAfterLayout(probe, entry => {
+        const height =
+          entry?.borderBoxSize?.[0]?.blockSize ?? probe.offsetHeight;
         if (height > 0) {
           setSmallViewportHeight(height);
         }
       });
-      observer.observe(probe);
       return () => {
-        observer.disconnect();
+        stop?.();
         setSmallViewportHeight(0);
       };
     },

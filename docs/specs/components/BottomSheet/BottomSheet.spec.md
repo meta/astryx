@@ -343,7 +343,7 @@ it. Consumer props and usage remain documented in `BottomSheet.doc.mjs`.
 - Under a touch pointer, each open sheet holds one hidden, `aria-hidden`
   element sized to the small viewport (`100svh`) and placed above its box. Its
   one job is to measure the viewport that the named height budgets and
-  fractional detents use; it exists only while that sheet is open.
+  fractional detents use; it exists only while that sheet is presented.
 - Elements a presenting component adds beyond this frame are its own to
   justify.
 - Asking before a close (FR21–FR24) loads with the sheet, as the rest of

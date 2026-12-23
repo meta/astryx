@@ -8,7 +8,6 @@
  * @position Internal presentation tests shared by standalone and switcher modes
  */
 
-import {isSmallViewportProbe} from '../privateAttributes/smallViewportProbe.stylex';
 import * as stylex from '@stylexjs/stylex';
 import {act, fireEvent, render, screen} from '@testing-library/react';
 import {Suspense, use, useLayoutEffect} from 'react';
@@ -19,6 +18,45 @@ import {
   type BottomSheetPanelMotion,
   type BottomSheetPanelState,
 } from './BottomSheetPanel';
+import type * as SharedResizeObserver from '../utils/sharedResizeObserver';
+
+function probeEntry(target: Element, height: number): ResizeObserverEntry {
+  const entry: Partial<ResizeObserverEntry> = {
+    target,
+    borderBoxSize: [{blockSize: height, inlineSize: 0}],
+  };
+  return entry as ResizeObserverEntry;
+}
+
+// Captures the shared observer's registration for each touch sheet's
+// `100svh` probe; `height`, when set, is reported at once on registration.
+const smallViewport = vi.hoisted(() => ({
+  height: 0,
+  probes: new Map<Element, (entry: ResizeObserverEntry | null) => void>(),
+}));
+vi.mock('../utils/sharedResizeObserver', async importOriginal => {
+  const actual = await importOriginal<typeof SharedResizeObserver>();
+  const {isSmallViewportProbe: isProbe} =
+    await import('../privateAttributes/smallViewportProbe.stylex');
+  return {
+    ...actual,
+    observeResizeAfterLayout: (
+      element: Element,
+      onResize: (entry: ResizeObserverEntry | null) => void,
+    ) => {
+      if (!isProbe(element)) {
+        return actual.observeResizeAfterLayout(element, onResize);
+      }
+      smallViewport.probes.set(element, onResize);
+      if (smallViewport.height > 0) {
+        onResize(probeEntry(element, smallViewport.height));
+      }
+      return () => {
+        smallViewport.probes.delete(element);
+      };
+    },
+  };
+});
 
 const panelTransitionStyle = {
   transitionProperty: 'transform, opacity',
@@ -136,50 +174,20 @@ function countViewportHeightReads() {
   return reads;
 }
 
-// Stands in for the ResizeObserver that watches each touch sheet's hidden
-// `100svh` probe: it reports `height` when the probe is observed and on each
+// Stands in for Core's shared resize observer on each touch sheet's hidden
+// `100svh` probe: it reports `height` when the probe is registered and on each
 // `set`, the way a real small-viewport change does.
 function mockSmallViewportHeight(initialHeight: number) {
-  let height = initialHeight;
-  const original = globalThis.ResizeObserver;
-  const probes = new Map<Element, ResizeObserverCallback>();
-  const entryFor = (target: Element) =>
-    ({
-      target,
-      borderBoxSize: [{blockSize: height, inlineSize: 0}],
-    }) as unknown as ResizeObserverEntry;
-  class ProbeResizeObserver {
-    callback: ResizeObserverCallback;
-    constructor(callback: ResizeObserverCallback) {
-      this.callback = callback;
-    }
-    observe(target: Element) {
-      if (isSmallViewportProbe(target)) {
-        probes.set(target, this.callback);
-        this.callback([entryFor(target)], this);
-      }
-    }
-    unobserve(target: Element) {
-      probes.delete(target);
-    }
-    disconnect() {
-      for (const [target, callback] of probes) {
-        if (callback === this.callback) {
-          probes.delete(target);
-        }
-      }
-    }
-  }
-  vi.stubGlobal('ResizeObserver', ProbeResizeObserver);
+  smallViewport.height = initialHeight;
   return {
     set(nextHeight: number) {
-      height = nextHeight;
-      for (const [target, callback] of probes) {
-        callback([entryFor(target)], {} as ResizeObserver);
+      smallViewport.height = nextHeight;
+      for (const [probe, onResize] of smallViewport.probes) {
+        onResize(probeEntry(probe, nextHeight));
       }
     },
     restore() {
-      vi.stubGlobal('ResizeObserver', original);
+      smallViewport.height = 0;
     },
   };
 }

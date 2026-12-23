@@ -123,17 +123,23 @@ function layOut(
   sheet: HTMLElement,
   height: number,
 ) {
-  const observer = observers.find(instance => instance.observed.has(sheet));
+  // Core's shared observer may watch the sheet too, so every observer of the
+  // sheet gets the entry, with its target.
   act(() => {
-    observer?.callback(
-      [
-        {
-          borderBoxSize: [{blockSize: height, inlineSize: 400}],
-          contentRect: rect(height),
-        } as unknown as ResizeObserverEntry,
-      ],
-      observer as unknown as ResizeObserver,
-    );
+    for (const observer of observers.filter(instance =>
+      instance.observed.has(sheet),
+    )) {
+      observer.callback(
+        [
+          {
+            target: sheet,
+            borderBoxSize: [{blockSize: height, inlineSize: 400}],
+            contentRect: rect(height),
+          } as unknown as ResizeObserverEntry,
+        ],
+        observer as unknown as ResizeObserver,
+      );
+    }
   });
 }
 
