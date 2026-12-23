@@ -22,10 +22,10 @@ import {SelectableCard} from '@astryxdesign/core/SelectableCard';
 import {Selector} from '@astryxdesign/core/Selector';
 import {ThemeShowcaseStore} from '../../../../packages/cli/assets/templates/pages/theme-showcase/page';
 import {getThemeShowcaseContent} from './themeShowcaseContent';
+import {warmThemeShowcasePhotos} from './themeShowcaseWarmup';
 import {buildPlaygroundHref} from './playgroundLink';
-import {packages} from '../generated/packageRegistry';
 import {themeObjects} from '../generated/themeRegistry';
-import {templates} from '../generated/templateRegistry';
+import type {ThemeExplorerPackage} from './themeExplorerData';
 import {trackCopy, trackOpenPlayground, trackToggle} from '../lib/analytics';
 import {useThemeMode} from '../app/providers';
 import {ThemeHeading} from './ThemeHeading';
@@ -43,28 +43,8 @@ import {
   ThemeExplorerSidebarSurface,
 } from './ThemeExplorerLayout';
 
-// Raw source of the theme-showcase page template (embedded as a string in
-// the generated template registry). Used to prepopulate the playground's
-// code editor when the user clicks "Open in Playground" from a theme.
-const THEME_SHOWCASE_SOURCE =
-  templates.find(t => t.slug === 'theme-showcase')?.source ?? '';
-
 // Per-theme picker banners are self-hosted under the docsite's /public/images
 // dir (same location as the showcase product photos).
-
-// Gallery order — themes are listed in the same canonical visual-
-// closeness order used elsewhere (most restrained → most expressive).
-// Lives here so the sidebar's theme list reads in the same order as
-// /themes (Neutral → Stone → Gothic → Matcha → Y2K → Butter). Any
-// theme not in this list falls to the end alphabetically.
-const THEME_ORDER: ReadonlyArray<string> = [
-  '@astryxdesign/theme-neutral',
-  '@astryxdesign/theme-stone',
-  '@astryxdesign/theme-gothic',
-  '@astryxdesign/theme-matcha',
-  '@astryxdesign/theme-y2k',
-  '@astryxdesign/theme-butter',
-];
 
 // The package whose selection corresponds to the canonical bare
 // `/themes` URL (no `?theme=` query string). Must agree with the
@@ -75,14 +55,19 @@ const THEME_ORDER: ReadonlyArray<string> = [
 // server then strips on reload, etc.).
 const DEFAULT_THEME_PACKAGE = '@astryxdesign/theme-neutral';
 
-// The CLI command that copies a theme into the consumer's project as
-// editable source (see `astryx theme add`). The destination defaults to
-// `src/themes/<slug>/`. We invoke the scoped package (`@astryxdesign/cli`)
-// rather than the bare `astryx` bin so the copy-paste command works even when
-// the CLI isn't installed yet — bare `npx astryx` would resolve to an
-// unrelated package on the npm registry.
-function themeScaffoldCommand(slug: string): string {
-  return `npx @astryxdesign/cli theme add ${slug}`;
+// The commands that wire a theme into the consumer's app: install the theme
+// package, then `astryx theme add` records its built theme in the app's
+// generated themes module. `theme add` needs the package installed and writes
+// no editable source; `theme eject` forks the source. We invoke the scoped
+// package (`@astryxdesign/cli`) rather than the bare `astryx` bin so the
+// copy-paste command works even when the CLI isn't installed yet — bare
+// `npx astryx` would resolve to an unrelated package on the npm registry.
+function themeUseCommand(pkgName: string, slug: string): string {
+  return `npm install ${pkgName}\nnpx @astryxdesign/cli theme add ${slug}`;
+}
+
+function themeEjectCommand(slug: string): string {
+  return `npx @astryxdesign/cli theme eject ${slug}`;
 }
 
 // Strip "Theme: " prefix and " Theme" suffix from the registered
@@ -361,12 +346,13 @@ interface ThemeActionsProps {
 
 // Shared action cluster for the desktop sidebar and the mobile context
 // block. The primary action ("Use this theme") opens a popover with the
-// CLI command that copies the theme into the consumer's project; "Try in
+// commands that install the theme and add it to the consumer's app, and the
+// command that forks its source; "Try in
 // Playground" is secondary. The preview mode toggle lives beside the page
 // title (ThemeHeading), not here.
 function ThemeActions({selectedPkgName, customizeHref}: ThemeActionsProps) {
   const slug = packageNameToSlug(selectedPkgName);
-  const command = themeScaffoldCommand(slug);
+  const command = themeUseCommand(selectedPkgName, slug);
   // Capitalize the slug for the popover copy — some theme packages have no
   // registered displayName, so the slug is lowercase (e.g. "matcha").
   const displayName = slug.charAt(0).toUpperCase() + slug.slice(1);
@@ -379,11 +365,31 @@ function ThemeActions({selectedPkgName, customizeHref}: ThemeActionsProps) {
         content={
           <VStack gap={2}>
             <Text type="body">
-              Run this in a terminal in your project to add {displayName} as a
-              theme file you can edit.
+              Run these in a terminal in your project to install {displayName}{' '}
+              and add it to your app&apos;s themes.
             </Text>
             <CodeBlock
               code={command}
+              language="bash"
+              size="sm"
+              container="section"
+              width="100%"
+              isWrapped
+              hasLanguageLabel={false}
+              xstyle={styles.commandBlock}
+              onCopy={() => {
+                trackCopy({
+                  page: 'themes',
+                  target: 'cli_command',
+                  item: selectedPkgName,
+                });
+              }}
+            />
+            <Text type="body">
+              For a theme file you can edit, fork its source after the install:
+            </Text>
+            <CodeBlock
+              code={themeEjectCommand(slug)}
               language="bash"
               size="sm"
               container="section"
@@ -436,9 +442,18 @@ interface ThemePackagePageProps {
   /** Full npm package name — seeds the initial selected theme. */
   packageName: string;
   theme: DefinedTheme;
+  /** Theme packages in gallery order. They feed the sidebar and the mobile carousel. */
+  themePackages: ThemeExplorerPackage[];
+  /** Theme-showcase template source that seeds the playground code editor. */
+  showcaseSource: string;
 }
 
-export function ThemePackagePage({packageName, theme}: ThemePackagePageProps) {
+export function ThemePackagePage({
+  packageName,
+  theme,
+  themePackages,
+  showcaseSource,
+}: ThemePackagePageProps) {
   // Preview color mode. `siteMode` is the docsite's already-resolved concrete
   // light/dark — the provider maps its default `system` to the OS preference
   // (falling back to light on the first paint), so the preview never sees
@@ -463,6 +478,19 @@ export function ThemePackagePage({packageName, theme}: ThemePackagePageProps) {
   const [selectedPkgName, setSelectedPkgName] = useState<string>(packageName);
   const router = useRouter();
   const pathname = usePathname();
+
+  // Syncs the browser's image cache with the showcase photos of every theme,
+  // so a theme switch shows them at once. The ref holds the images while
+  // this page is mounted: a held image needs no second request.
+  const warmedPhotos = useRef<HTMLImageElement[]>([]);
+  useEffect(() => {
+    const {images, cancel} = warmThemeShowcasePhotos();
+    warmedPhotos.current = images;
+    return () => {
+      cancel();
+      warmedPhotos.current = [];
+    };
+  }, []);
 
   // Ref for the mobile theme carousel — observed by IntersectionObserver
   // to toggle the floating toolbar visibility.
@@ -515,27 +543,6 @@ export function ThemePackagePage({packageName, theme}: ThemePackagePageProps) {
     },
     [router, pathname],
   );
-
-  // Sorted list of all theme packages — feeds the sidebar list and
-  // the mobile dropdown. Order matches the /themes overview gallery.
-  const themePackages = useMemo(() => {
-    return packages
-      .filter(p => p.name.startsWith('@astryxdesign/theme-'))
-      .sort((a, b) => {
-        const ai = THEME_ORDER.indexOf(a.name);
-        const bi = THEME_ORDER.indexOf(b.name);
-        if (ai === -1 && bi === -1) {
-          return a.name.localeCompare(b.name);
-        }
-        if (ai === -1) {
-          return 1;
-        }
-        if (bi === -1) {
-          return -1;
-        }
-        return ai - bi;
-      });
-  }, []);
 
   // Resolve the currently-selected theme object. Falls back to the
   // SSR-seeded prop if the lookup ever misses (shouldn't happen —
@@ -591,7 +598,7 @@ export function ThemePackagePage({packageName, theme}: ThemePackagePageProps) {
   // the query string), which runs after the navigation has committed the
   // new URL, so the hash is reliably present when it's read.
   const customizeHref = buildPlaygroundHref(
-    THEME_SHOWCASE_SOURCE,
+    showcaseSource,
     packageNameToSlug(selectedPkgName),
   );
 
@@ -730,7 +737,7 @@ export function ThemePackagePage({packageName, theme}: ThemePackagePageProps) {
               gap={3}
               hasButtons={false}
               hasSnap
-              aria-label="Themes"
+              label="Themes"
               xstyle={mobileCarouselStyle}>
               {themePackages.map(pkg => {
                 const cardTheme = themeObjects[pkg.name];

@@ -29,7 +29,7 @@
  *
  * Each family's vocabulary is the one the accessibility layer already uses, so
  * a component passing state down says the same word its ARIA attribute says.
- * Sharing one enum across families was measured and rejected (#4831): it
+ * Sharing one enum across families was measured and rejected: it
  * produced call sites reading `aria-expanded={isOpen}` beside
  * `state={isOpen ? 'on' : 'off'}`.
  */
@@ -56,6 +56,10 @@ export interface IndicatorFamilyMap {
   singleSelection: 'unchecked' | 'checked';
   /** Which of these are chosen? Checkboxes, including the partial state. */
   multiSelection: 'unchecked' | 'checked' | 'indeterminate';
+  /** Is work in progress? A busy indicator has one state. */
+  activity: 'busy';
+  /** Is this branch open? The `aria-expanded` words. */
+  disclosure: 'collapsed' | 'expanded';
 }
 
 export type IndicatorFamily = keyof IndicatorFamilyMap & string;
@@ -88,7 +92,7 @@ export type IndicatorPosition = 'start' | 'end';
  *
  * The a11y props are omitted from this interface rather than left to
  * convention: un-hiding an indicator has it announced next to the control that
- * owns the accessible name — the same thing said twice (#4918). A replacement
+ * owns the accessible name — the same thing said twice. A replacement
  * that genuinely needs announcing is not an indicator; name the owning control.
  *
  * `tabIndex` is omitted for the same reason, one step on: the element is
@@ -176,6 +180,16 @@ export interface IndicatorMap {
   radio: 'singleSelection';
   /** The box of a checkbox control, including its partial state. */
   checkbox: 'multiSelection';
+  /**
+   * The picture a Spinner turns. No built-in: with no theme entry, Spinner
+   * draws its own ring.
+   */
+  spinner: 'activity';
+  /**
+   * The open/closed mark of a TreeList branch. No built-in: with no theme
+   * entry, the row draws its rotating chevron.
+   */
+  'tree-disclosure': 'disclosure';
 }
 
 export type IndicatorName = keyof IndicatorMap & string;

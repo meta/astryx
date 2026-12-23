@@ -20,6 +20,7 @@
  */
 
 import {useCallback, useMemo, useRef} from 'react';
+import {useIsomorphicLayoutEffect} from '../../../hooks/useIsomorphicLayoutEffect';
 import type {ColumnSettingsOption} from './useTableColumnSettings';
 
 // =============================================================================
@@ -169,18 +170,19 @@ export interface UseTableColumnSettingsStateReturn<
  * <Table data={data} columns={allColumns} plugins={{ columnSettings: plugin }} />
  * ```
  */
-export function useTableColumnSettingsState<
-  TColumnKey extends string = string,
->(
+export function useTableColumnSettingsState<TColumnKey extends string = string>(
   config: UseTableColumnSettingsStateConfig<TColumnKey>,
 ): UseTableColumnSettingsStateReturn<TColumnKey> {
   const {columns, activeColumnKeys} = config;
 
   // Keep config in a ref so callbacks always read the latest version.
   const configRef = useRef(config);
-  configRef.current = config;
+  // Syncs configRef with the committed render. A render that React discards,
+  // as a suspended transition does, must not leave its config behind.
+  useIsomorphicLayoutEffect(() => {
+    configRef.current = config;
+  });
 
-  // Build lookup sets for fast checks
   const activeSet = useMemo(
     () => new Set(activeColumnKeys),
     [activeColumnKeys],
@@ -190,8 +192,6 @@ export function useTableColumnSettingsState<
     () => new Set(columns.filter(c => c.isAlwaysVisible).map(c => c.key)),
     [columns],
   );
-
-  // --- Column operations ---
 
   const toggleColumn = useCallback((key: TColumnKey) => {
     const cfg = configRef.current;
@@ -240,7 +240,6 @@ export function useTableColumnSettingsState<
     const avSet = new Set(
       cfg.columns.filter(c => c.isAlwaysVisible).map(c => c.key),
     );
-    // Ensure always-visible columns remain in the set
     const valueSet = new Set(value);
     for (const key of avSet) {
       valueSet.add(key);

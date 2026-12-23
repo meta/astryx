@@ -4,7 +4,8 @@
 
 /**
  * @file TextArea.tsx
- * @input Uses React, useId, ChangeEvent, ClipboardEvent, FocusEvent, Field, Icon, Spinner
+ * @input Uses React, useId, ChangeEvent, ClipboardEvent, FocusEvent, Field, Icon, Spinner,
+ *   textEntryTraits (the touch-keyboard trait props)
  * @output Exports TextArea component, TextAreaProps, TextAreaStatus, TextAreaStatusType
  * @position Core implementation; consumed by index.ts, tested by TextArea.test.tsx
  *
@@ -23,6 +24,7 @@ import {
   useRef,
   useCallback,
   useMemo,
+  use,
   type ChangeEvent,
   type ClipboardEvent,
   type FocusEvent,
@@ -41,13 +43,18 @@ import {
   inputStatusBorderStyles,
   inputStatusHoverShadowStyles,
   inputStatusFocusWithinStyles,
-  type FieldStatusVariant,
 } from '../Field';
 import {Icon, renderIconSlot, type IconType} from '../Icon';
+import {
+  fieldBoxProps,
+  fieldEditorProps,
+} from '../privateAttributes/focusOwner.stylex';
+import {isRenderable} from '../utils/isRenderable';
+import {withholdCallerHandlers} from '../utils/disabledInteraction';
 import {Spinner} from '../Spinner';
 import {useTooltip} from '../Tooltip';
 import {mergeProps} from '../utils';
-import type {BaseProps} from '../BaseProps';
+import {joinAriaIDs} from '../utils/inputAria';
 import {
   type FieldInputBaseProps,
   useFieldInputStyling,
@@ -61,10 +68,30 @@ import {useResolvedRequired} from '../hooks/useResolvedRequired';
 import {useSize} from '../SizeContext/SizeContext';
 import {themeProps} from '../utils/themeProps';
 import {characterCount} from '../utils/characters';
-import {useTranslator} from '../i18n';
+import {
+  textEntryTraitAttributes,
+  type TextEntryTraitProps,
+} from '../Field/textEntryTraits';
 
 import {useMergedRefs} from '../hooks/useMergedRefs';
+import {
+  LabelFieldHostContext,
+  labelFieldControlProps,
+  labelFieldStyles,
+} from '../SelectableCard/labelFieldHost';
 import {useBusyAnnouncement} from '../hooks/useBusyAnnouncement';
+import type {FieldStatusPlacement} from '../Field/fieldStatusPlacement';
+import {useMobileKeyboard} from '../keyboard/useMobileKeyboard';
+import {
+  registerEnglishFallback,
+  useComponentTranslator,
+} from '../i18n/useComponentTranslator';
+import english from '../i18n/generated-english/TextArea/TextArea.generated';
+import {fieldFrameProps} from '../privateAttributes/fieldFrame.stylex';
+import {VisuallyHidden} from '../VisuallyHidden/VisuallyHidden';
+import {useDevWarning} from '../hooks/useDevWarning';
+
+registerEnglishFallback(english);
 const COUNTER_WARNING_THRESHOLD = 0.8;
 
 const styles = stylex.create({
@@ -72,7 +99,7 @@ const styles = stylex.create({
   // container and carries its own internal padding; icons, status/spinner, and
   // the character counter are absolutely-positioned overlays anchored to the
   // container corners. This keeps the native resize grip in the true
-  // bottom-right corner and lets the scrollbar represent the full input area.
+  // bottom end corner and lets the scrollbar represent the full input area.
   wrapper: {
     zIndex: 1,
     display: 'block',
@@ -157,8 +184,9 @@ const styles = stylex.create({
     alignItems: 'center',
     gap: spacingVars['--spacing-2'],
   },
-  // Character counter lives inside the input container, anchored bottom-right
-  // underneath the textarea, aligned to the same inline inset as the text.
+  // Character counter lives inside the input container, anchored at the
+  // bottom end underneath the textarea, aligned to the same inline inset as
+  // the text.
   counter: {
     position: 'absolute',
     bottom: spacingVars['--spacing-1'],
@@ -200,10 +228,10 @@ export interface TextAreaStatus {
   message?: string;
 }
 
-export interface TextAreaProps extends Omit<
-  FieldInputBaseProps,
-  'onChange' | 'defaultValue'
-> {
+export interface TextAreaProps
+  extends
+    Omit<FieldInputBaseProps, 'onChange' | 'defaultValue'>,
+    TextEntryTraitProps {
   /** Ref forwarded to the root element */
   ref?: React.Ref<HTMLTextAreaElement>;
   /**
@@ -303,7 +331,7 @@ export interface TextAreaProps extends Omit<
    * - 'tooltip': no message box; the status icon becomes a focusable info-tip button that reveals the message on hover, keyboard focus, or tap
    * @default 'attached'
    */
-  statusVariant?: FieldStatusVariant;
+  statusVariant?: FieldStatusPlacement;
   /**
    * Width of the field. Numbers are treated as pixels, strings are used as-is
    * (e.g. `'100%'`). Sizes the whole field (label, control, and status) so they
@@ -339,6 +367,15 @@ export interface TextAreaProps extends Omit<
    */
   maxLength?: number;
   /**
+   * The native `maxlength` attribute of the textarea. The browser stops typing
+   * past this many UTF-16 code units. An emoji can take two or more code
+   * units. This limit is separate from `maxLength`, which counts
+   * user-perceived characters. Set either one, or both. TextArea adds no
+   * truncation or validation of its own. A longer `value` stays as the caller
+   * sets it.
+   */
+  htmlMaxLength?: number;
+  /**
    * Whether to automatically focus the textarea on mount.
    * @default false
    */
@@ -371,6 +408,13 @@ export interface TextAreaProps extends Omit<
   autoComplete?: React.TextareaHTMLAttributes<HTMLTextAreaElement>['autoComplete'];
 }
 
+// Bundlers replace this value at build time. The declaration lets a product
+// without Node's types type-check this file.
+declare const process: {readonly env: {readonly NODE_ENV?: string}};
+
+const WARN_MESSAGELESS_ERROR =
+  'an error status has no message, so only colour and an icon show the error. Give status.message the text that says what is wrong.';
+
 /**
  * A multi-line text input component for collecting longer user input.
  *
@@ -392,16 +436,21 @@ export function TextArea({
   value,
   placeholder,
   rows = 3,
-  isDisabled = false,
+  isDisabled: isDisabledProp = false,
   isReadOnly = false,
   disabledMessage,
-  status,
-  statusVariant = 'attached',
+  status: statusProp,
+  statusVariant,
   labelTooltip,
   startIcon,
   hasSpellCheck = true,
+  enterKeyHint,
+  inputMode,
+  autoCapitalize,
+  hasAutoCorrect,
   onPaste,
-  maxLength,
+  maxLength: maxLengthProp,
+  htmlMaxLength,
   hasAutoFocus = false,
   size: sizeProp,
   htmlName,
@@ -417,19 +466,31 @@ export function TextArea({
   ref,
   id: idProp,
   'aria-describedby': ariaDescribedByProp,
+  'aria-labelledby': ariaLabelledByProp,
   ...restProps
 }: TextAreaProps) {
+  const labelFieldHost = use(LabelFieldHostContext);
+  // Inside a labelField the field shows no status; the group shows it.
+  const status = labelFieldHost ? undefined : statusProp;
+  const isDisabled = isDisabledProp || !!labelFieldHost?.isDisabled;
+  // Inside a labelField the field shows no counter and no over-limit state.
+  const maxLength = labelFieldHost ? undefined : maxLengthProp;
   const {rest, container} = useFieldInputStyling('TextArea', restProps, {
     containerXstyle,
     containerClassName,
     containerStyle,
   });
   const size = useSize(sizeProp, 'md');
-  const t = useTranslator();
+  // One presence check for the start icon's slot and its padding, on the value
+  // the caller passed: an icon component counts as present, as any non-empty
+  // value does.
+  const hasStartIcon = isRenderable(startIcon as ReactNode);
+  const t = useComponentTranslator();
   const isEffectivelyRequired = useResolvedRequired({isRequired, isOptional});
   const announce = useAnnounce();
   const generatedID = useId();
   const id = idProp ?? generatedID;
+  const fieldLabelID = useId();
   const descriptionID = useId();
   const statusMessageID = useId();
   const counterID = useId();
@@ -442,8 +503,7 @@ export function TextArea({
   const [, startTransition] = useTransition();
   const [optimisticValue, setOptimisticValue] = useOptimistic(value);
   const isBusy = isLoading || optimisticValue !== value;
-  // The busy Spinner is decorative; this control announces its busy start
-  // (spec:AST-086 FR8).
+  // The busy Spinner is decorative; this control announces its busy start.
   useBusyAnnouncement(isBusy, t('@astryx.spinner.loading'), containerRef);
 
   // Disabled-reason tooltip. The tooltip listeners attach to the textarea container (which already exists)
@@ -451,15 +511,9 @@ export function TextArea({
   // disabled attribute. The field is made read-only so it can't be typed into,
   // and value mutation is blocked by the isDisabled guard in handleChange.
   const showsDisabledMessage = isDisabled && !!disabledMessage;
-  // A disabled field keeps its tab stop but, like a natively disabled one,
-  // runs no caller event handler other than focus and blur (`spec:AST-085` FR2).
-  const fieldProps = isDisabled
-    ? Object.fromEntries(
-        Object.entries(rest).filter(
-          ([key]) => !/^on[A-Z]/.test(key) || /^on(Focus|Blur)/.test(key),
-        ),
-      )
-    : rest;
+  // A disabled field keeps its tab stop but, like a natively disabled one, runs
+  // no caller event handler other than focus and blur.
+  const fieldProps = withholdCallerHandlers(rest, isDisabled);
   const disabledMessageTooltip = useTooltip({
     placement: 'above',
     // The container div is not naturally focusable; focusin bubbles up from
@@ -474,10 +528,30 @@ export function TextArea({
       statusVariant,
     });
 
+  // An error without a message gets hidden translated text in its place, so
+  // assistive technology hears the error (WCAG 2.2 3.3.1).
+  const hasMessagelessError = status?.type === 'error' && !status.message;
+  // Inside a labelField the status is ignored, so the two never meet. The
+  // labelField check runs only in development.
+  useDevWarning(
+    'TextArea',
+    hasMessagelessError || process.env.NODE_ENV === 'production'
+      ? WARN_MESSAGELESS_ERROR
+      : `${statusProp != null ? 'status' : 'statusVariant'} is ignored inside a labelField; the choice's group shows a status.`,
+    process.env.NODE_ENV === 'production'
+      ? hasMessagelessError
+      : hasMessagelessError ||
+          (labelFieldHost != null &&
+            (statusProp != null || statusVariant != null)),
+  );
+
   const ariaDescribedBy =
     [
-      description ? descriptionID : null,
-      statusVariant !== 'tooltip' && status?.message ? statusMessageID : null,
+      // A labelField renders no Field, so no description to reference.
+      description && !labelFieldHost ? descriptionID : null,
+      (statusVariant !== 'tooltip' && status?.message) || hasMessagelessError
+        ? statusMessageID
+        : null,
       // The tooltip variant renders no message box; describe the input by the
       // tooltip's content instead so the status is still announced.
       statusTooltipDescribedBy,
@@ -556,6 +630,13 @@ export function TextArea({
   );
 
   const effectivelyDisabled = isDisabled || isBusy;
+  // The container takes a first tap only while its own click focuses the
+  // field: not while disabled or busy. The tap reads this when it arrives,
+  // so a busy change does not restart the keyboard path of a focused field.
+  useMobileKeyboard(textareaRef, {
+    tapAreaRef: containerRef,
+    isTapAreaEnabled: () => !effectivelyDisabled,
+  });
 
   // Focus textarea when clicking anywhere on the wrapper (icons, padding, etc.)
   const {onClick: handleWrapperClick, onMouseUp: handleWrapperMouseUp} =
@@ -565,6 +646,162 @@ export function TextArea({
       disabled: effectivelyDisabled,
     });
 
+  const control = (
+    <div
+      {...fieldBoxProps}
+      ref={el => {
+        containerRef.current = el;
+        // Anchor + hover/focus listeners for the disabled-message tooltip.
+        // Handlers are gated internally by isEnabled, and anchor names
+        // compose, so attaching unconditionally is safe.
+        disabledMessageTooltip.ref(el);
+      }}
+      onClick={handleWrapperClick}
+      onMouseUp={handleWrapperMouseUp}
+      {...fieldFrameProps}
+      {...mergeProps(
+        themeProps('text-area', {
+          size,
+          status: status?.type ?? null,
+          disabled: isDisabled ? 'disabled' : null,
+          readonly: isReadOnly ? 'readonly' : null,
+        }),
+        stylex.props(
+          inputWrapperStyles.base,
+          inputWrapperStyles.textField,
+          styles.wrapper,
+          isDisabled && inputWrapperStyles.disabled,
+          isDisabled && inputDisabledFocusStyles.ring,
+          status && inputStatusBorderStyles[status.type],
+          status && !isDisabled && inputStatusHoverShadowStyles[status.type],
+          status && inputStatusFocusWithinStyles[status.type],
+          labelFieldHost != null && labelFieldStyles.box,
+          controlXstyle,
+        ),
+        controlClassName,
+        controlStyle,
+      )}>
+      {hasStartIcon && (
+        <span {...stylex.props(styles.startIcon)}>
+          {renderIconSlot(startIcon, {size: 'sm', color: 'secondary'})}
+        </span>
+      )}
+      <textarea
+        {...fieldEditorProps}
+        {...fieldProps}
+        ref={useMergedRefs(ref, textareaRef)}
+        id={id}
+        name={isDisabled ? undefined : htmlName}
+        value={optimisticValue}
+        onChange={handleChange}
+        onPaste={isDisabled ? undefined : onPaste}
+        onFocus={onFocus}
+        onBlur={onBlur}
+        placeholder={placeholder}
+        rows={rows}
+        maxLength={htmlMaxLength}
+        {...textEntryTraitAttributes({
+          enterKeyHint,
+          inputMode,
+          autoCapitalize,
+          hasAutoCorrect,
+        })}
+        // A disabled textarea keeps its tab stop. readOnly and the
+        // handleChange guard keep its value fixed.
+        aria-disabled={isDisabled ? 'true' : undefined}
+        readOnly={isReadOnly || isDisabled || undefined}
+        spellCheck={hasSpellCheck}
+        autoFocus={hasAutoFocus}
+        data-autofocus={hasAutoFocus || undefined}
+        // A caller aria-labelledby names the textarea together with the
+        // field's own label, which it would otherwise replace.
+        aria-labelledby={
+          ariaLabelledByProp != null
+            ? joinAriaIDs(fieldLabelID, ariaLabelledByProp)
+            : undefined
+        }
+        aria-describedby={
+          [ariaDescribedByProp, ariaDescribedBy].filter(Boolean).join(' ') ||
+          undefined
+        }
+        aria-required={isEffectivelyRequired ? 'true' : undefined}
+        aria-invalid={
+          status?.type === 'error' ||
+          (maxLength != null && valueLength > maxLength)
+            ? 'true'
+            : undefined
+        }
+        aria-busy={isBusy || undefined}
+        {...mergeProps(
+          themeProps('text-area-control'),
+          stylex.props(
+            styles.textarea,
+            textareaSizeStyles[size],
+            isDisabled && styles.textareaDisabled,
+            hasStartIcon && styles.textareaWithStartIcon,
+            // Reserve trailing space only when the end slot actually renders
+            // something (spinner or on-field status icon). The `detached`
+            // status variant suppresses the on-field icon — its glyph lives
+            // in the message box below — so reserving here would inset the
+            // text for an icon that never appears.
+            (isBusy || statusIcon != null) && styles.textareaWithStatus,
+            isBusy && statusIcon != null && styles.textareaWithBusyStatus,
+            maxLength != null && styles.textareaWithCounter,
+          ),
+        )}
+        {...(labelFieldHost &&
+          labelFieldControlProps(
+            labelFieldHost,
+            onFocus,
+            fieldProps.onKeyDown,
+            ariaLabelledByProp,
+          ))}
+      />
+      {(isBusy || statusIcon) && (
+        <span {...stylex.props(styles.endSlot)}>
+          {isBusy && <Spinner size="sm" aria-hidden="true" />}
+          {statusIcon}
+        </span>
+      )}
+      {/* eslint-disable-next-line @astryx/no-nullish-jsx-guard -- `maxLength` is a number; 0 still shows its counter */}
+      {maxLength != null && (
+        <div
+          id={counterID}
+          {...mergeProps(
+            themeProps('text-area-counter'),
+            stylex.props(
+              styles.counter,
+              valueLength > maxLength && styles.counterError,
+            ),
+          )}>
+          {valueLength > maxLength && (
+            // Non-color cue so the over-limit state isn't conveyed by the red
+            // color alone (WCAG 1.4.1). Decorative — the count text and the
+            // live-region announcement carry the meaning.
+            <Icon icon="warning" size="sm" />
+          )}
+          {t('@astryx.textArea.counter', {
+            count: valueLength,
+            limit: maxLength,
+          })}
+        </div>
+      )}
+    </div>
+  );
+
+  if (labelFieldHost) {
+    return (
+      <>
+        {control}
+        <span id={labelFieldHost.textID} hidden>
+          {optimisticValue}
+        </span>
+        {showsDisabledMessage &&
+          disabledMessageTooltip.renderTooltip(disabledMessage)}
+      </>
+    );
+  }
+
   return (
     <Field
       {...container}
@@ -572,6 +809,7 @@ export function TextArea({
       isLabelHidden={isLabelHidden}
       description={description}
       inputID={id}
+      labelID={ariaLabelledByProp != null ? fieldLabelID : undefined}
       descriptionID={description ? descriptionID : undefined}
       isOptional={isOptional}
       isRequired={isRequired}
@@ -588,118 +826,12 @@ export function TextArea({
       statusVariant={statusVariant}
       labelTooltip={labelTooltip}
       width={width}>
-      <div
-        ref={el => {
-          containerRef.current = el;
-          // Anchor + hover/focus listeners for the disabled-message tooltip.
-          // Handlers are gated internally by isEnabled, and anchor names
-          // compose, so attaching unconditionally is safe.
-          disabledMessageTooltip.ref(el);
-        }}
-        onClick={handleWrapperClick}
-        onMouseUp={handleWrapperMouseUp}
-        {...mergeProps(
-          themeProps('text-area', {
-            size,
-            status: status?.type ?? null,
-            disabled: isDisabled ? 'disabled' : null,
-            readonly: isReadOnly ? 'readonly' : null,
-          }),
-          stylex.props(
-            inputWrapperStyles.base,
-            styles.wrapper,
-            isDisabled && inputWrapperStyles.disabled,
-            isDisabled && inputDisabledFocusStyles.ring,
-            status && inputStatusBorderStyles[status.type],
-            status && !isDisabled && inputStatusHoverShadowStyles[status.type],
-            status && inputStatusFocusWithinStyles[status.type],
-            controlXstyle,
-          ),
-          controlClassName,
-          controlStyle,
-        )}>
-        {startIcon && (
-          <span {...stylex.props(styles.startIcon)}>
-            {renderIconSlot(startIcon, {size: 'sm', color: 'secondary'})}
-          </span>
-        )}
-        <textarea
-          {...fieldProps}
-          ref={useMergedRefs(ref, textareaRef)}
-          id={id}
-          name={isDisabled ? undefined : htmlName}
-          value={optimisticValue}
-          onChange={handleChange}
-          onPaste={isDisabled ? undefined : onPaste}
-          onFocus={onFocus}
-          onBlur={onBlur}
-          placeholder={placeholder}
-          rows={rows}
-          // A disabled textarea keeps its place in the tab order
-          // (spec:AST-085): aria-disabled instead of the native attribute,
-          // with readOnly + the handleChange guard keeping the value from
-          // changing.
-          aria-disabled={isDisabled ? 'true' : undefined}
-          readOnly={isReadOnly || isDisabled || undefined}
-          spellCheck={hasSpellCheck}
-          autoFocus={hasAutoFocus}
-          data-autofocus={hasAutoFocus || undefined}
-          aria-describedby={
-            [ariaDescribedByProp, ariaDescribedBy].filter(Boolean).join(' ') ||
-            undefined
-          }
-          aria-required={isEffectivelyRequired ? 'true' : undefined}
-          aria-invalid={
-            status?.type === 'error' ||
-            (maxLength != null && valueLength > maxLength)
-              ? 'true'
-              : undefined
-          }
-          aria-busy={isBusy || undefined}
-          {...mergeProps(
-            themeProps('text-area-control'),
-            stylex.props(
-              styles.textarea,
-              textareaSizeStyles[size],
-              isDisabled && styles.textareaDisabled,
-              Boolean(startIcon) && styles.textareaWithStartIcon,
-              // Reserve trailing space only when the end slot actually renders
-              // something (spinner or on-field status icon). The `detached`
-              // status variant suppresses the on-field icon — its glyph lives
-              // in the message box below — so reserving here would inset the
-              // text for an icon that never appears.
-              (isBusy || statusIcon != null) && styles.textareaWithStatus,
-              isBusy && statusIcon != null && styles.textareaWithBusyStatus,
-              maxLength != null && styles.textareaWithCounter,
-            ),
-          )}
-        />
-        {(isBusy || statusIcon) && (
-          <span {...stylex.props(styles.endSlot)}>
-            {isBusy && <Spinner size="sm" aria-hidden="true" />}
-            {statusIcon}
-          </span>
-        )}
-        {maxLength != null && (
-          <div
-            id={counterID}
-            {...mergeProps(
-              themeProps('text-area-counter'),
-              stylex.props(
-                styles.counter,
-                valueLength > maxLength && styles.counterError,
-              ),
-            )}>
-            {valueLength > maxLength && (
-              // Non-color cue so the over-limit state isn't conveyed by the red
-              // color alone (WCAG 1.4.1). Decorative — the count text and the
-              // live-region announcement carry the meaning.
-              <Icon icon="warning" size="sm" />
-            )}
-            {valueLength}/{maxLength}
-          </div>
-        )}
-      </div>
+      {control}
+      {hasMessagelessError && (
+        <VisuallyHidden id={statusMessageID}>
+          {t('@astryx.field.errorFallback')}
+        </VisuallyHidden>
+      )}
       {showsDisabledMessage &&
         disabledMessageTooltip.renderTooltip(disabledMessage)}
     </Field>

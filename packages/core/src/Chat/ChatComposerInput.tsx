@@ -20,7 +20,7 @@
  * SYNC: When modified, update:
  * - /packages/core/src/Chat/ChatComposerInput.test.tsx
  * - /packages/core/src/Chat/ChatComposerInput.doc.mjs
- * - /packages/core/src/Chat/ChatComposerInput.spec.md
+ * - /docs/specs/components/Chat/ChatComposerInput.spec.md
  * - /apps/storybook/stories/ChatComposerInput.stories.tsx
  * - /packages/core/src/Chat/index.ts
  * - /apps/storybook/stories/ChatComposer.stories.tsx
@@ -28,6 +28,7 @@
  */
 
 import {
+  use,
   useRef,
   useState,
   useCallback,
@@ -39,6 +40,8 @@ import {
   type DragEvent,
 } from 'react';
 import {createPortal} from 'react-dom';
+import {useCommittedRefInto} from '../hooks/useCommittedRef';
+import {useMergedRefs} from '../hooks/useMergedRefs';
 import type {BaseProps} from '../BaseProps';
 import type {SearchableItem, SearchSource} from '../Typeahead/types';
 import * as stylex from '@stylexjs/stylex';
@@ -50,7 +53,10 @@ import {
 } from '../theme/tokens.stylex';
 import {mergeProps, isImeKeyEvent} from '../utils';
 import {useTriggerMenu} from './useTriggerMenu';
-import {useChatComposerTokens, isCustomToken} from './useChatComposerTokens';
+import {
+  useChatComposerTokensInternal,
+  isCustomToken,
+} from './useChatComposerTokens';
 import {
   ensureCaretInside,
   insertTextAtCursor,
@@ -67,8 +73,21 @@ import {
 } from './useChatPasteAsToken';
 import {Badge, type BadgeProps} from '../Badge';
 import {useChatComposerContext} from './ChatContext';
+import {
+  KeyboardSurfaceContext,
+  focusInKeyboardSurface,
+} from './keyboardSurface';
 import {themeProps} from '../utils/themeProps';
-import {useTranslator} from '../i18n';
+import {withholdCallerHandlers} from '../utils/disabledInteraction';
+import {observeContent} from '../utils/sharedMutationObserver';
+import type {EnterKeyHint} from '../Field/textEntryTraits';
+import {
+  registerEnglishFallback,
+  useComponentTranslator,
+} from '../i18n/useComponentTranslator';
+import english from '../i18n/generated-english/Chat/ChatComposerInput.generated';
+
+registerEnglishFallback(english);
 
 // =============================================================================
 // Types
@@ -158,7 +177,7 @@ export type ChatComposerTrigger = {
    */
   deserialize?: (value: string) => ChatComposerToken | null;
   /**
-   * Content shown when the query matched nothing (`spec:AST-056` FR1).
+   * Content shown when the query matched nothing.
    * Takes a `ReactNode`, so a dead end can carry a link or a create row.
    *
    * `null` means "not given", exactly as `undefined` does, so it falls
@@ -241,6 +260,14 @@ export interface ChatComposerInputProps extends Omit<
    * never submits while a composition is in progress.
    */
   onKeyDown?: (event: KeyboardEvent<HTMLDivElement>) => void;
+  /**
+   * What the Return key of a touch keyboard says (the native
+   * `enterkeyhint`). Enter sends the message, so the key says so: iOS shows
+   * its Send key. When `onKeyDown` makes Enter insert a line break on touch
+   * keyboards, pass `'enter'` so the key shows Return again.
+   * @default 'send'
+   */
+  enterKeyHint?: EnterKeyHint;
 }
 
 // =============================================================================
@@ -257,9 +284,15 @@ const styles = stylex.create({
     minHeight: `${LINE_HEIGHT_PX}px`,
   },
   editable: {
+    // The editable is a flex item that scrolls, so its automatic minimum
+    // height is 0. An empty one can then lay out at 0px after a restyle,
+    // and a click on the input no longer reaches it.
+    minHeight: `${LINE_HEIGHT_PX}px`,
     outline: 'none',
     whiteSpace: 'pre-wrap',
-    wordBreak: 'break-word',
+    wordBreak: 'normal',
+    overflowWrap: 'anywhere',
+    '--_astryx-text-overflow-wrap': 'anywhere',
     overflowY: 'auto',
     // The 16px floor is iOS-only: iOS Safari zooms the page when a focused
     // control sits under 16px, and only iOS WebKit implements
@@ -341,12 +374,20 @@ function serialize(node: Node): string {
   return result;
 }
 
+function draftKey(editable: HTMLDivElement): string {
+  const hasTokens =
+    editable.querySelector(
+      '[data-astryx-token], [data-astryx-dictation-interim]',
+    ) != null;
+  return `${hasTokens ? '1' : '0'}:${serialize(editable)}`;
+}
+
 // =============================================================================
 // Component
 // =============================================================================
 
 export function ChatComposerInput(props: ChatComposerInputProps) {
-  const t = useTranslator();
+  const t = useComponentTranslator();
   const composerCtx = useChatComposerContext();
   const hasControlledValueProp = props.value !== undefined;
 
@@ -367,6 +408,7 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
     onFiles,
     onSubmit = composerCtx?.onSubmit,
     onKeyDown: onKeyDownProp,
+    enterKeyHint = 'send',
     xstyle,
     className,
     style,
@@ -374,13 +416,7 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
   } = props;
   // Keep focus/blur observation available, but do not forward activation or
   // editing callbacks from the disabled root (including capture handlers).
-  const rootProps = isDisabled
-    ? Object.fromEntries(
-        Object.entries(rest).filter(
-          ([key]) => !/^on[A-Z]/.test(key) || /^on(Focus|Blur)/.test(key),
-        ),
-      )
-    : rest;
+  const rootProps = withholdCallerHandlers(rest, isDisabled);
   const label = labelFromProps ?? t('@astryx.chat.composerInput.label');
   const placeholder =
     placeholderFromProps ??
@@ -408,16 +444,32 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
   const historyRef = useRef<string[]>([]);
   const historyIndexRef = useRef(-1);
   const currentDraftRef = useRef('');
-  // One-shot marker: when set, holds the value we expect the parent
-  // to echo back as `controlledValue` after our latest `onChange`
-  // emission. We use it to skip a single `useEffect` resync, because
-  // resyncing would (a) collapse the caret to offset 0 and (b)
-  // discard any characters the user typed between the emit and the
-  // resulting commit. Cleared on consumption — either when the echo
-  // arrives or when a non-echoing external update overwrites it — so
-  // a later external set back to the same string is never
-  // incorrectly skipped.
-  const pendingEchoValueRef = useRef<string | undefined>(undefined);
+  // Emitted values that the parent has not committed yet, oldest first.
+  // A parent commits them in order, so a value equal to the oldest one is
+  // its echo, also after newer keystrokes. A resync then would move the
+  // caret and drop the newer text. Only the oldest one matches, because a
+  // parent can also set a later one on purpose, such as an empty draft.
+  const pendingEchoesRef = useRef<string[]>([]);
+  const controlledValueRef = useRef<string | undefined>(undefined);
+  const queueEcho = useCallback((value: string) => {
+    const committedValue = controlledValueRef.current;
+    // Only a controlled parent echoes; an uncontrolled input keeps no queue.
+    if (committedValue === undefined) {
+      return;
+    }
+    const pendingEchoes = pendingEchoesRef.current;
+    // A value equal to the one before it brings the parent no new render,
+    // so it brings no echo.
+    const valueBefore =
+      pendingEchoes.length > 0
+        ? pendingEchoes[pendingEchoes.length - 1]
+        : committedValue;
+    if (value !== valueBefore) {
+      pendingEchoes.push(value);
+    }
+  }, []);
+  // Trigger identity changes must not resync the DOM before a controlled echo.
+  const restoreValueRef = useRef<(value: string) => void>(() => {});
 
   // Stable refs for imperative handle callbacks (avoid re-creating handle on every render)
   const insertTokenRef = useRef<
@@ -425,6 +477,10 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
   >(() => undefined);
   const insertTextRef = useRef<(text: string) => void>(() => {});
   const expandTokenRef = useRef<(id: string) => void>(() => {});
+
+  // Inside ChatLayout's keyboard surface, every touch route into the text
+  // skips the browser's reveal. Elsewhere the browser's own focus applies.
+  const isKeyboardSurface = use(KeyboardSurfaceContext);
 
   // A single handle object shared between the forwarded ref (via
   // `useImperativeHandle`) and `selfRef` (used by internal consumers
@@ -463,13 +519,13 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
     // Read before focusing: `focus()` itself creates the offset-0 caret, so
     // asking afterwards cannot tell the user's own caret from the engine's.
     const existing = getSelectionRangeInside(editable);
-    editable.focus();
+    focusInKeyboardSurface(editable, isKeyboardSurface);
     if (existing) {
       restoreSelectionRange(existing);
       return;
     }
     placeCaretAtEnd(editable);
-  }, []);
+  }, [isKeyboardSurface]);
 
   /**
    * Focus the editable and put the caret after the draft, whatever the
@@ -484,9 +540,9 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
     if (!editable) {
       return;
     }
-    editable.focus();
+    focusInKeyboardSurface(editable, isKeyboardSurface);
     placeCaretAtEnd(editable);
-  }, []);
+  }, [isKeyboardSurface]);
 
   const handle: ChatComposerInputHandle = {
     insertToken: (token: ChatComposerToken) => insertTokenRef.current(token),
@@ -513,47 +569,86 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
     };
   }, [inputControlRef, focusEditableAtEnd]);
 
-  useEffect(() => {
-    if (controlledValue === undefined || !editableRef.current) {
-      return;
-    }
-    // Skip exactly one echo of our most recent `onChange` emission:
-    // the DOM is already authoritative for that value, and the user
-    // may have typed more characters between the emit and this
-    // effect running. Consume the marker so a later external set to
-    // the same string is still applied.
-    if (controlledValue === pendingEchoValueRef.current) {
-      pendingEchoValueRef.current = undefined;
-      return;
-    }
-    const editable = editableRef.current;
-    if (serialize(editable) !== controlledValue) {
-      // Genuine external override — invalidate any stale pending
-      // echo before we rewrite the DOM.
-      pendingEchoValueRef.current = undefined;
-      const wasFocused = document.activeElement === editable;
-      editable.textContent = controlledValue;
-      // Setting `textContent` tears down the existing text node,
-      // which collapses any Selection inside this editable to
-      // offset 0. If the user was focused (e.g. a programmatic
-      // insert from a slash-menu pick), restore the caret to the
-      // end of the new content so the next keystroke appends rather
-      // than prepends.
-      if (wasFocused) {
-        const selection = window.getSelection();
-        if (selection) {
-          const range = document.createRange();
-          range.selectNodeContents(editable);
-          range.collapse(false);
-          selection.removeAllRanges();
-          selection.addRange(range);
+  // Syncs the contentEditable DOM with the controlled `value`. The callback
+  // changes with the value, so React calls it at each commit that changes the
+  // value, before paint. The text and the empty state then change in the same
+  // frame, and the placeholder never shows over the text.
+  // React attaches the same node with the same callback again on a Suspense
+  // or Activity reveal and in a StrictMode replay. Nothing changed then. A
+  // sync would write the old value over an uncommitted draft.
+  const lastDraftRef = useRef('0:');
+  const emitChangeRef = useRef<() => void>(() => {});
+  const lastSyncRef = useRef<{
+    editable: HTMLDivElement | null;
+    callback: unknown;
+  }>({editable: null, callback: null});
+  const editableCallbackRef = useCallback(
+    (editable: HTMLDivElement | null) => {
+      editableRef.current = editable;
+      if (editable == null) {
+        return;
+      }
+      const lastSync = lastSyncRef.current;
+      if (
+        lastSync.editable !== editable ||
+        lastSync.callback !== editableCallbackRef
+      ) {
+        const isNewEditable = lastSync.editable !== editable;
+        lastSyncRef.current = {editable, callback: editableCallbackRef};
+        if (controlledValue !== undefined) {
+          const pendingEchoes = pendingEchoesRef.current;
+          if (pendingEchoes[0] === controlledValue) {
+            pendingEchoes.shift();
+          } else if (serialize(editable) !== controlledValue) {
+            pendingEchoes.length = 0;
+            const wasFocused = document.activeElement === editable;
+            restoreValueRef.current(controlledValue);
+            // Replacing the children moves any caret in the editable to offset 0.
+            // If the editable had focus, put the caret at the end.
+            // The next keystroke then appends.
+            if (wasFocused) {
+              placeCaretAtEnd(editable);
+            }
+            setIsEmpty(controlledValue.length === 0);
+            lastDraftRef.current = draftKey(editable);
+          } else {
+            pendingEchoes.length = 0;
+            lastDraftRef.current = draftKey(editable);
+          }
+        } else if (isNewEditable) {
+          lastDraftRef.current = draftKey(editable);
         }
       }
-      setIsEmpty(controlledValue.length === 0);
-    } else {
-      pendingEchoValueRef.current = undefined;
-    }
-  }, [controlledValue]);
+
+      return () => {
+        editableRef.current = null;
+      };
+    },
+    [controlledValue],
+  );
+
+  // The content observer is its own ref callback, keyed on `isDisabled`: a
+  // disabled toggle releases the subscription without touching the
+  // controlled-value sync in `editableCallbackRef` above. `useMergedRefs`
+  // re-invokes that callback with the same node and callback identity, so its
+  // `lastSyncRef` guard skips the sync.
+  const contentObserverRef = useCallback(
+    (editable: HTMLDivElement | null) => {
+      if (editable == null || isDisabled) {
+        return;
+      }
+      return observeContent(editable, () => {
+        if (draftKey(editable) !== lastDraftRef.current) {
+          emitChangeRef.current();
+        }
+      });
+    },
+    [isDisabled],
+  );
+  const mergedEditableRef = useMergedRefs(
+    editableCallbackRef,
+    contentObserverRef,
+  );
 
   const cleanupPortalsRef = useRef<(() => void) | null>(null);
   const emitChangeVersionRef = useRef(0);
@@ -562,28 +657,33 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
     if (isDisabled || !editableRef.current) {
       return;
     }
-    const text = serialize(editableRef.current);
+    const key = draftKey(editableRef.current);
+    const hasTokens = key.startsWith('1');
+    const text = key.slice(2);
+    lastDraftRef.current = key;
     // Browsers may leave a trailing <br> when all content is deleted,
     // which serializes to "\n". Treat whitespace-only as empty.
-    const hasTokens =
-      editableRef.current.querySelector(
-        '[data-astryx-token], [data-astryx-dictation-interim]',
-      ) != null;
     const trimmedEmpty = text.trim().length === 0 && !hasTokens;
     const nextValue = trimmedEmpty ? '' : text;
-    pendingEchoValueRef.current = nextValue;
+    queueEcho(nextValue);
     setIsEmpty(trimmedEmpty);
     emitChangeVersionRef.current += 1;
     onChange?.(nextValue);
     cleanupPortalsRef.current?.();
-  }, [isDisabled, onChange]);
+  }, [isDisabled, onChange, queueEcho]);
 
   // --- Token management (via hook) ---
-  const tokens = useChatComposerTokens({
+  const tokens = useChatComposerTokensInternal({
     editableRef,
     onEmitChange: emitChange,
   });
   cleanupPortalsRef.current = tokens.cleanupPortals;
+  const handleTokenKeyDown = tokens.handleKeyDown;
+  useCommittedRefInto(controlledValueRef, controlledValue);
+  useCommittedRefInto(emitChangeRef, emitChange);
+  useCommittedRefInto(restoreValueRef, (value: string) =>
+    tokens.restoreValue(value, triggers),
+  );
 
   // --- Paste-as-token (internal default) ---
   const defaultPasteAsToken = useChatPasteAsToken({inputRef: selfRef});
@@ -608,9 +708,21 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
     [emitChange, insertTextWithoutEmit],
   );
 
+  const insertTokenWithoutEmit = tokens.insertToken;
+  const insertToken = useCallback(
+    (token: ChatComposerToken) => {
+      const id = insertTokenWithoutEmit(token);
+      if (id != null) {
+        emitChange();
+      }
+      return id;
+    },
+    [emitChange, insertTokenWithoutEmit],
+  );
+
   // A caller may retain a handle across renders. Resolve mutation permission
   // through the latest callbacks rather than the render that created it.
-  insertTokenRef.current = isDisabled ? () => undefined : tokens.insertToken;
+  insertTokenRef.current = isDisabled ? () => undefined : insertToken;
   insertTextRef.current = isDisabled ? () => {} : insertText;
   expandTokenRef.current = isDisabled ? () => {} : tokens.expandToken;
 
@@ -634,6 +746,7 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
         }
       : triggerMenu.ariaProps;
 
+  // Syncs the trigger menu's pending searches with `isDisabled`.
   useEffect(() => {
     if (isDisabled && triggerMenu.state.isActive) {
       // Reset also cancels pending searches, so late results cannot reopen
@@ -646,9 +759,22 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
     if (isDisabled) {
       return;
     }
-    emitChange();
+    if (
+      editableRef.current &&
+      draftKey(editableRef.current) !== lastDraftRef.current
+    ) {
+      emitChange();
+    }
     triggerMenu.handleInput();
   }, [isDisabled, emitChange, triggerMenu]);
+
+  // A click inside the editor keeps the menu open, but it can move the caret
+  // out of the query; the trigger is checked again at the new caret.
+  const handleEditorClick = useCallback(() => {
+    if (!isDisabled && triggerMenu.state.isActive) {
+      triggerMenu.handleInput();
+    }
+  }, [isDisabled, triggerMenu]);
 
   const handleKeyDown = useCallback(
     (e: KeyboardEvent<HTMLDivElement>) => {
@@ -671,45 +797,8 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
         return;
       }
 
-      // Handle Backspace near tokens — prevent browser from creating
-      // stray <br> elements or moving the cursor unexpectedly.
-      if (e.key === 'Backspace') {
-        const selection = window.getSelection();
-        if (selection && selection.isCollapsed && selection.rangeCount > 0) {
-          const range = selection.getRangeAt(0);
-          const {startContainer, startOffset} = range;
-
-          // Case 1: Cursor is in a text node right after a token.
-          // If the text node is just the trailing NBSP, remove it
-          // and place cursor after the token.
-          if (
-            startContainer.nodeType === Node.TEXT_NODE &&
-            startOffset === 0 &&
-            startContainer.previousSibling instanceof HTMLElement &&
-            startContainer.previousSibling.hasAttribute('data-astryx-token')
-          ) {
-            // Cursor is at start of text node right after a token — let
-            // the browser handle it normally (it will select/delete the token)
-          } else if (
-            startContainer.nodeType === Node.TEXT_NODE &&
-            startContainer.textContent === ' ' &&
-            startOffset <= 1 &&
-            startContainer.previousSibling instanceof HTMLElement &&
-            startContainer.previousSibling.hasAttribute('data-astryx-token')
-          ) {
-            // Cursor is in or after the trailing NBSP — remove the NBSP
-            // and the token in one action
-            e.preventDefault();
-            const tokenSpan = startContainer.previousSibling;
-            const parent = startContainer.parentNode;
-            if (parent) {
-              parent.removeChild(startContainer);
-              parent.removeChild(tokenSpan);
-            }
-            emitChange();
-            return;
-          }
-        }
+      if (handleTokenKeyDown(e)) {
+        return;
       }
 
       if (e.key === 'Enter' && !e.shiftKey) {
@@ -739,8 +828,12 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
         // message.
         triggerMenu.reset();
         onSubmit?.(text);
-        editableRef.current.textContent = '';
+        restoreValueRef.current('');
+        if (editableRef.current) {
+          lastDraftRef.current = draftKey(editableRef.current);
+        }
         setIsEmpty(true);
+        queueEcho('');
         onChange?.('');
         return;
       }
@@ -790,7 +883,7 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
               ? history.length - 1
               : Math.max(0, historyIndexRef.current - 1);
           historyIndexRef.current = nextIndex;
-          editableRef.current.textContent = history[nextIndex];
+          restoreValueRef.current(history[nextIndex]);
           selectAll(editableRef.current);
           emitChange();
           e.preventDefault();
@@ -798,13 +891,13 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
           const nextIndex = historyIndexRef.current + 1;
           if (nextIndex >= history.length) {
             historyIndexRef.current = -1;
-            editableRef.current.textContent = currentDraftRef.current;
+            restoreValueRef.current(currentDraftRef.current);
             if (currentDraftRef.current) {
               selectAll(editableRef.current);
             }
           } else {
             historyIndexRef.current = nextIndex;
-            editableRef.current.textContent = history[nextIndex];
+            restoreValueRef.current(history[nextIndex]);
             selectAll(editableRef.current);
           }
           emitChange();
@@ -818,8 +911,10 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
       onSubmit,
       onChange,
       emitChange,
+      queueEcho,
       triggerMenu,
       onKeyDownProp,
+      handleTokenKeyDown,
     ],
   );
 
@@ -867,9 +962,13 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
         return;
       }
 
-      // Paste-as-token: convert long pastes to token chips.
+      // Paste-as-token: convert long pastes to token chips. The default
+      // converter inserts through the handle, which publishes the change.
+      const versionBeforeToken = emitChangeVersionRef.current;
       if (pasteAsToken?.onPaste(e, text)) {
-        emitChange();
+        if (emitChangeVersionRef.current === versionBeforeToken) {
+          emitChange();
+        }
         return;
       }
 
@@ -921,14 +1020,16 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
         </div>
       )}
       <div
-        ref={editableRef}
+        ref={mergedEditableRef}
         aria-label={label}
         aria-describedby={rest['aria-describedby']}
         // Explicit in both states: losing editability must not lose focus.
         tabIndex={0}
         contentEditable={!isDisabled}
+        enterKeyHint={enterKeyHint}
         suppressContentEditableWarning
         onInput={handleInput}
+        onClick={handleEditorClick}
         onKeyDown={handleKeyDown}
         onPaste={handlePaste}
         onDragOver={handleDragOver}

@@ -16,13 +16,14 @@
  */
 
 import {detailView} from '../../../foundation/doc-compiler/lenses.mjs';
-import {isExperimentalTreeNode} from '../../../foundation/doc-compiler/tree.mjs';
 import {
+  childIdentity,
   compileTopic,
   guideEntry,
   nodeContent,
   placeLinks,
   resolveDocsArgument,
+  stabilityOf,
   unknownTopicError,
 } from '../_adapter.mjs';
 
@@ -41,6 +42,8 @@ import {
  * @property {number} depth
  * @property {'brief' | 'compact' | 'full'} detail
  * @property {string | null} lang
+ * @property {boolean} [images] keep the guides' images, with site paths
+ * @property {boolean} [swatches] keep the guides' swatch tags as written
  */
 
 /**
@@ -50,10 +53,17 @@ import {
  * @param {DocsTree} tree
  * @param {TreeNode} node
  * @param {DepthRead} [read] how far down to go, and how much of each doc below
+ * @param {boolean} [swatches] keep the node's own swatch tags as written
  * @returns {Promise<import('../docs.type.mjs').DocsNode>}
  */
-export async function nodeView(catalog, tree, node, read) {
-  const {content} = await nodeContent(catalog, tree, node);
+export async function nodeView(
+  catalog,
+  tree,
+  node,
+  read,
+  swatches = read?.swatches === true,
+) {
+  const {content} = await nodeContent(catalog, tree, node, {swatches});
   const slots = node.slots.filter(slot => slot.children.length > 0);
   /** @type {import('../docs.type.mjs').DocsNode} */
   const view = {
@@ -85,45 +95,6 @@ export async function nodeView(catalog, tree, node, read) {
     view.childCount = countChildren(slots);
   }
   return view;
-}
-
-/**
- * `stability: 'experimental'` for a node whose doc is marked experimental, or
- * that sits under an experimental namespace (spec:AST-017 FR27), the way help
- * marks an experimental command; nothing for a stable one, so stable entries
- * read as they always have.
- * @param {DocsTree} tree
- * @param {TreeNode} node
- * @returns {{stability?: 'experimental'}}
- */
-function stabilityOf(tree, node) {
-  return isExperimentalTreeNode(tree, node) ? {stability: 'experimental'} : {};
-}
-
-/**
- * The fields every child carries: what it is, and the route that opens it.
- * @param {DocsTree} tree
- * @param {TreeNode} child
- * @returns {import('../docs.type.mjs').DocsNodeChild}
- */
-function childIdentity(tree, child) {
-  return {
-    route: child.route,
-    name: child.route.slice(child.route.lastIndexOf('/') + 1),
-    package: child.guideOverlay?.replacement?.package ?? child.provider,
-    // A guide an integration's doc took the place of names whose it was.
-    ...(child.guideOverlay?.replacement
-      ? {
-          replaces: child.route,
-          replacedPackage:
-            child.guideOverlay.replacedPackage ?? child.provider,
-        }
-      : {}),
-    kind: child.kind,
-    title: child.title,
-    summary: child.summary,
-    ...stabilityOf(tree, child),
-  };
 }
 
 /**
@@ -177,7 +148,7 @@ async function slotsBelow(catalog, tree, slots, level, read) {
 async function childBelow(catalog, tree, child, level, read) {
   const view = childIdentity(tree, child);
   if (read.detail !== 'brief') {
-    Object.assign(view, await childText(catalog, tree, child, read.lang));
+    Object.assign(view, await childText(catalog, tree, child, read));
   }
   const slots = child.slots.filter(slot => slot.children.length > 0);
   if (slots.length > 0) {
@@ -196,10 +167,11 @@ async function childBelow(catalog, tree, child, level, read) {
  * @param {DocsCatalog} catalog
  * @param {DocsTree} tree
  * @param {TreeNode} child
- * @param {string | null} lang
+ * @param {DepthRead} read its language, and whether it keeps images and
+ *   swatch tags
  * @returns {Promise<{content?: any[], sections?: any[]}>}
  */
-async function childText(catalog, tree, child, lang) {
+async function childText(catalog, tree, child, read) {
   if (child.kind === 'generic') {
     const entry = child.ref?.topicFile
       ? guideEntry(child)
@@ -208,10 +180,15 @@ async function childText(catalog, tree, child, lang) {
         : null;
     if (!entry) return {};
     return {
-      sections: detailView(await compileTopic(catalog, entry, lang)).sections,
+      sections: detailView(await compileTopic(catalog, entry, read.lang), {
+        images: read.images === true,
+        swatches: read.swatches === true,
+      }).sections,
     };
   }
-  const {content} = await nodeContent(catalog, tree, child);
+  const {content} = await nodeContent(catalog, tree, child, {
+    swatches: read.swatches === true,
+  });
   return {content};
 }
 
@@ -311,7 +288,9 @@ export function typedEdges(tree, node) {
       }
       if (found.length === 1) routes.push(/** @type {string} */ (found[0]));
       else if (found.length === 0) {
-        unresolved.push(`${field} "${name}" names no ${kinds.join(' or ')} doc`);
+        unresolved.push(
+          `${field} "${name}" names no ${kinds.join(' or ')} doc`,
+        );
       } else {
         unresolved.push(
           `${field} "${name}" names more than one doc (${found.join(', ')})`,
@@ -327,17 +306,23 @@ export function typedEdges(tree, node) {
 
 /**
  * @param {string} route
- * @param {{cwd?: string}} [options]
+ * @param {{cwd?: string, swatches?: boolean}} [options]
  * @returns {Promise<import('../docs.type.mjs').DocsNodeResponse>}
  */
 export async function node(route, options = {}) {
   const found = await resolveDocsArgument(route, options);
   if (found.kind !== 'node')
-    throw await unknownTopicError(route, found.catalog);
+    throw await unknownTopicError(route, found.catalog, options);
   return {
     type: 'docs.node',
     // The docs tree names each node's npm package as its provider.
     package: found.node.provider,
-    data: await nodeView(found.catalog, found.tree, found.node),
+    data: await nodeView(
+      found.catalog,
+      found.tree,
+      found.node,
+      undefined,
+      options.swatches === true,
+    ),
   };
 }

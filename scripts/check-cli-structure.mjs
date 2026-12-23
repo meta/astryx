@@ -484,8 +484,6 @@ const INV21_KNOWN_GAPS = new Map([
   ['integration/validate-integration.mjs', new Set(['fs', 'discovery'])],
   // remove with the layout command
   ['layout/expand/expand.mjs', new Set(['fs'])],
-  // imported by a leaf (copy), not only by the adapter
-  ['swizzle/_github.mjs', new Set(['child_process'])],
   ['swizzle/copy/copy.mjs', new Set(['fs', 'project', 'discovery'])],
   ['template/cdn/cdn.mjs', new Set(['fs'])],
   ['template/copy/copy.mjs', new Set(['fs', 'discovery'])],
@@ -559,7 +557,7 @@ const TEXT_LAYOUT_PATTERNS = [
 /** @type {Map<string, Set<string>>} known gaps recorded in AST-042;
  *  remove an entry when the file is fixed; do not add entries */
 const INV23_KNOWN_GAPS = new Map([
-  ['docs.mjs', new Set(['padEnd', 'repeat'])],
+  ['docs.mjs', new Set(['repeat'])],
 ]);
 
 let inv23Count = 0;
@@ -875,7 +873,11 @@ export async function checkCommandLayout(cliRoot) {
 }
 
 // Run as a script; stay importable for the tests.
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (
+  process.argv[1] &&
+  fs.existsSync(process.argv[1]) &&
+  fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
+) {
   const layout = await checkCommandLayout(CLI);
   errors.push(...layout.errors);
   if (layout.commands === 0) {

@@ -10,7 +10,33 @@ const meta: Meta<typeof Text> = {
   argTypes: {
     type: {
       control: 'select',
-      options: ['body', 'large', 'label', 'supporting', 'code'],
+      options: [
+        'body',
+        'large',
+        'label',
+        'supporting',
+        'code',
+        'display-1',
+        'display-2',
+        'display-3',
+        'inherit',
+      ],
+      // A named enum lets a story URL set the type; the inferred union type
+      // drops it.
+      type: {
+        name: 'enum',
+        value: [
+          'body',
+          'large',
+          'label',
+          'supporting',
+          'code',
+          'display-1',
+          'display-2',
+          'display-3',
+          'inherit',
+        ],
+      },
       description: 'Semantic text type',
     },
     size: {
@@ -78,9 +104,23 @@ const meta: Meta<typeof Text> = {
       control: 'boolean',
       description: 'Enable optical alignment (text-box-trim)',
     },
+    hasTruncateTooltip: {
+      control: 'select',
+      options: [true, false, 'above', 'below', 'start', 'end'],
+      type: {
+        name: 'other',
+        value: "boolean | 'above' | 'below' | 'start' | 'end'",
+      },
+      description: 'Truncation tooltip: on, off, or a placement',
+    },
+    justify: {
+      control: 'select',
+      options: ['start', 'center', 'end'],
+      description: 'Text alignment, in logical values',
+    },
     as: {
       control: 'select',
-      options: ['span', 'p', 'div', 'label'],
+      options: ['span', 'p', 'div', 'label', 'h1', 'h2', 'h3'],
       description: 'HTML element to render',
     },
   },
@@ -141,6 +181,9 @@ export const AllTypes: Story = {
       <Text type="label">Label: Form/chart labels (14px medium)</Text>
       <Text type="supporting">Supporting: Helper text (12px secondary)</Text>
       <Text type="code">Code: const x = 1; (14px monospace)</Text>
+      <Text type="display-1">Display 1: Hero numbers</Text>
+      <Text type="display-2">Display 2: Metrics</Text>
+      <Text type="display-3">Display 3: Callouts</Text>
     </div>
   ),
 };
@@ -240,6 +283,25 @@ export const SingleLineTruncation: Story = {
         This is a very long text that will be truncated to a single line. Hover
         over it to see the full content in a tooltip.
       </Text>
+    </div>
+  ),
+};
+
+const MANY_ROWS = Array.from(
+  {length: 500},
+  (_, index) =>
+    `Row ${index + 1}: a cell label far wider than the column it has been given`,
+);
+
+/** A long list of truncated cells, as in a table, for checking load cost. */
+export const ManyTruncatedRows: Story = {
+  render: () => (
+    <div style={{width: '240px'}}>
+      {MANY_ROWS.map(label => (
+        <Text key={label} type="body" maxLines={1}>
+          {label}
+        </Text>
+      ))}
     </div>
   ),
 };
@@ -391,7 +453,7 @@ export const WordBreakVariants: Story = {
     <div style={{display: 'flex', gap: '16px', maxWidth: '600px'}}>
       <div style={{flex: 1}}>
         <Text type="label" display="block">
-          break-word (default for multi-line):
+          break-word (default for truncation):
         </Text>
         <div style={{width: '150px', border: '1px solid #ccc', padding: '8px'}}>
           <Text type="body" maxLines={2} wordBreak="break-word">
@@ -401,7 +463,7 @@ export const WordBreakVariants: Story = {
       </div>
       <div style={{flex: 1}}>
         <Text type="label" display="block">
-          break-all (default for single-line):
+          break-all (explicit opt-in):
         </Text>
         <div style={{width: '150px', border: '1px solid #ccc', padding: '8px'}}>
           <Text type="body" maxLines={2} wordBreak="break-all">

@@ -28,6 +28,33 @@ export const docs = {
         'Logical scroll intent, fixed or automatic keyboard owner, overscroll policy, and fitting Sticky containment.',
       required: true,
     },
+    {
+      name: 'options.axis',
+      type: "'inline' | 'block' | 'both'",
+      description: 'Logical axis or axes where native scrolling is allowed.',
+      required: true,
+    },
+    {
+      name: 'options.keyboardAccess',
+      type: "{owner: 'content'} | {owner: 'viewport' | 'contentOrViewport'; label: string; role?: 'group' | 'region'}",
+      description:
+        "Where keyboard scrolling is reached. 'content': your content holds the focusable elements. 'viewport': the viewport joins the tab order while it scrolls, named by the required label. 'contentOrViewport': a named viewport that passes forward Tab entry into its content. role sets the named viewport's role.",
+      required: true,
+    },
+    {
+      name: 'options.overscroll',
+      type: "'allow' | 'contain'",
+      description: "Whether a scrolling axis passes scroll gestures to its ancestors at an edge. 'contain' stops scroll chaining.",
+      default: "'allow'",
+      required: false,
+    },
+    {
+      name: 'options.stickyContainment',
+      type: "'whenScrollable' | 'always'",
+      description: "When the viewport is a Sticky containing boundary. 'always' keeps it one while its content fits.",
+      default: "'whenScrollable'",
+      required: false,
+    },
   ],
   returns: [
     {
@@ -40,7 +67,7 @@ export const docs = {
       name: 'getContentProps',
       type: '<E extends HTMLElement>(props?: ScrollableElementProps<E>) => ScrollableElementProps<E>',
       description:
-        'Composes caller content-box props and refs with content observation.',
+        'Composes caller content-box props, xstyle, and refs with content observation.',
     },
     {
       name: 'state',
@@ -79,9 +106,19 @@ export const docs = {
           'Pass caller `xstyle` through `getViewportProps`; the getter composes it with fitting clip, active overflow, and Sticky containment.',
       },
       {
+        guidance: true,
+        description:
+          'Give a viewport-owned tab stop a visible focus indicator; compose `focusOutlineStyles.focusVisible` (or an equivalent) into the viewport `xstyle`, as ScrollableArea does.',
+      },
+      {
         guidance: false,
         description:
           'Attach only the viewport getter. A real observed content box is required for live overflow changes.',
+      },
+      {
+        guidance: false,
+        description:
+          'Declare overflow through caller props on the viewport; the getter owns overflow declarations and strips conflicting inline values.',
       },
     ],
   },
@@ -98,11 +135,16 @@ export const docsDense = {
   paramDescriptions: {
     options:
       'axis, fixed/automatic keyboard owner, allow/contain overscroll policy, and fitting Sticky containment.',
+    'options.axis': "'inline' | 'block' | 'both'; required.",
+    'options.keyboardAccess':
+      "required. {owner:'content'} | {owner:'viewport'|'contentOrViewport', label (required), role?:'group'|'region'}; named viewport joins tab order while scrollable; contentOrViewport passes forward Tab into content.",
+    'options.overscroll': "'allow' (default) | 'contain' (stops scroll chaining at edges).",
+    'options.stickyContainment': "'whenScrollable' (default) | 'always' (Sticky boundary even while fitting).",
   },
   returnDescriptions: {
     getViewportProps:
       'safe viewport prop/ref/xstyle composition with behavior-owned overflow, accessibility, and chaining.',
-    getContentProps: 'safe observed content-box prop/ref composition.',
+    getContentProps: 'safe observed content-box prop/ref/xstyle composition.',
     state: 'inline/block isScrollable, atStart, and atEnd state.',
   },
   usage: {

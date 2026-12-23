@@ -5,7 +5,7 @@
 /**
  * @file useDrawerDialogPresence.ts
  * @input Controlled open state, modal mode, dialog ref, and rendered-state setter
- * @output Coordinates native top-layer presence, exit timing, focus restoration, and unmount cleanup
+ * @output Coordinates native top-layer presence, the touch entrance's input hold, exit timing, focus restoration, and unmount cleanup, including focus return after removal while open
  * @position Drawer-internal hook; consumed only by Drawer.tsx
  *
  * The drawer has two independent notions of presence:
@@ -21,6 +21,7 @@
  *
  * SYNC: When modified, update:
  * - /packages/core/src/Drawer/Drawer.test.tsx
+ * - /packages/core/src/Drawer/__tests__/DrawerTouchEntrance.interaction.browser.spec.ts
  * - /.github/scripts/modal-close-visibility.js
  */
 
@@ -32,6 +33,23 @@ import {
   type SetStateAction,
 } from 'react';
 import {flushSync} from 'react-dom';
+import {holdEntranceInput} from '../Layer/holdEntranceInput';
+import {notifyTopLayerEntry} from '../Layer/modalOutlet';
+import {runPopoverOperation} from '../Layer/popoverOperations';
+import {
+  isLayerFocusStranded,
+  ownsFocus,
+  prepareFocusReturnOnRemoval,
+  trackLayerFocus,
+  type LayerFocusRecord,
+} from '../utils/focusReturn';
+import {
+  ancestorsAbove,
+  focusedOutsideFrames,
+  framesHolding,
+  isFocusStrandedByHiding,
+  strandsFocusOnRemoval,
+} from './drawerFrameFocus';
 
 /** Slack past the computed transition before the backstop gives up waiting. */
 const EXIT_BACKSTOP_BUFFER_MS = 50;
@@ -70,7 +88,13 @@ function showDrawerHost(dialog: HTMLDialogElement, isModal: boolean): void {
   if (isModal) {
     dialog.showModal();
   } else if (typeof dialog.showPopover === 'function') {
-    dialog.showPopover();
+    // The dialog's show focuses its first control. A tooltip on that control
+    // then asks to show. The browser refuses a show inside another show.
+    // Counting this show makes the tooltip wait until it ends.
+    runPopoverOperation(dialog.ownerDocument, () => dialog.showPopover());
+    // The drawer is now the newest top-layer entry: global hosts shown before
+    // it (the toast viewport) re-enter above it, as they do above a modal.
+    notifyTopLayerEntry();
   } else {
     // Reduced fallback for browsers below the Popover API support floor.
     dialog.show();
@@ -110,9 +134,11 @@ function hideDrawerHost(dialog: HTMLDialogElement, isModal: boolean): boolean {
  * and honours the component's `data-autofocus` contract. Closing waits for the
  * actual transform transition (with a computed-duration backstop), then leaves
  * the native host and synchronously hides the panel before the browser can paint
- * it outside the top layer, restores focus to the captured trigger, and only
- * then dispatches the popover host's synthetic `close`. Unmount cleanup closes
- * a host left open by React Activity or a removed subtree.
+ * it outside the top layer, returns focus to the captured trigger when the
+ * close strands focus, gives focus back to a control on a page that holds the
+ * drawer's frame when a modal close took it, and only then dispatches the
+ * popover host's synthetic `close`. Unmount cleanup closes a host left open
+ * by React Activity or a removed subtree.
  */
 export function useDrawerDialogPresence({
   dialogRef,
@@ -120,9 +146,14 @@ export function useDrawerDialogPresence({
   isModal,
   setIsRendered,
 }: UseDrawerDialogPresenceOptions): void {
-  // Element focused when the drawer opened — restored on close.
+  // Element focused when the drawer opened. A close that strands focus
+  // returns focus to it.
   const triggerElementRef = useRef<HTMLElement | null>(null);
+  // Whether focus entered the drawer during this open cycle.
+  const focusRecordRef = useRef<LayerFocusRecord | null>(null);
 
+  // Syncs the drawer's native host with `isOpen`. It shows or hides the
+  // top-layer host, keeps the opener, waits for the exit, and returns focus.
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) {
@@ -133,13 +164,26 @@ export function useDrawerDialogPresence({
       if (!isDrawerHostOpen(dialog, isModal)) {
         triggerElementRef.current =
           document.activeElement as HTMLElement | null;
+        focusRecordRef.current?.stopListening();
+        focusRecordRef.current = trackLayerFocus({
+          getLayer: () => dialog,
+          opener: triggerElementRef.current,
+          doc: dialog.ownerDocument,
+          isFocusMovedInOnOpen: isModal,
+          isStandalone: true,
+        });
         showDrawerHost(dialog, isModal);
         // React's autoFocus calls .focus() during commit, before the native host
         // is visible, so it silently fails — honour data-autofocus instead (same
         // contract as Dialog).
         dialog.querySelector<HTMLElement>('[data-autofocus]')?.focus();
       }
-      return;
+      // Under a coarse primary pointer, a tap or a drag during the slide-in
+      // reaches nothing. A non-modal drawer holds only its panel, so its page
+      // stays live. Keys and assistive technology stay live. The hold ends
+      // with the slide-in, or with this effect's cleanup on a close or
+      // unmount.
+      return holdEntranceInput(dialog, {isModal}) ?? undefined;
     }
 
     if (!isDrawerHostOpen(dialog, isModal)) {
@@ -147,6 +191,14 @@ export function useDrawerDialogPresence({
     }
 
     return waitForDrawerExit(dialog, () => {
+      // A modal close moves focus to the opener, also from a control on a
+      // page that holds the drawer's frame. That control gets focus back
+      // after the close.
+      const frames = framesHolding(dialog.ownerDocument);
+      const ancestors = ancestorsAbove(dialog.ownerDocument, frames);
+      const focusedOutside = isModal
+        ? focusedOutsideFrames(frames, ancestors)
+        : null;
       const owesCloseEvent = hideDrawerHost(dialog, isModal);
       // flushSync, not a plain setState: React's default scheduling can land
       // the commit after the next paint, and that one frame is exactly the
@@ -158,7 +210,17 @@ export function useDrawerDialogPresence({
       });
       // Return focus after leaving the native host: a modal dialog makes the
       // rest of the document inert, so focusing earlier silently fails.
-      triggerElementRef.current?.focus();
+      const record = focusRecordRef.current;
+      focusRecordRef.current = null;
+      record?.stopListening();
+      if (
+        record != null &&
+        isLayerFocusStranded(record, {isStranded: isFocusStrandedByHiding})
+      ) {
+        triggerElementRef.current?.focus();
+      } else if (focusedOutside != null && !ownsFocus(focusedOutside)) {
+        focusedOutside.focus({preventScroll: true});
+      }
       triggerElementRef.current = null;
       // The synthetic popover close fires after the focus restore above,
       // mirroring the task-queued native event: a consumer close listener
@@ -177,14 +239,25 @@ export function useDrawerDialogPresence({
   // that cleanup would cut off every delayed slide-out.
   useEffect(() => {
     const dialog = dialogRef.current;
+    const returnFocusOnRemoval =
+      dialog == null
+        ? null
+        : prepareFocusReturnOnRemoval(dialog, {
+            isStranded: strandsFocusOnRemoval(dialog),
+          });
     return () => {
+      focusRecordRef.current?.stopListening();
+      focusRecordRef.current = null;
       if (dialog && isDrawerHostOpen(dialog, isModal)) {
         if (hideDrawerHost(dialog, isModal)) {
-          // No focus restore on this path — the drawer is being torn down, so
-          // the owed synthetic close fires immediately (still exactly once).
+          // The drawer is being torn down, so the owed synthetic close fires
+          // immediately (still exactly once).
           dispatchDialogClose(dialog);
         }
       }
+      // Removal already hid a popover host, so this runs outside the check
+      // above. The trigger is null outside an open cycle.
+      returnFocusOnRemoval?.(triggerElementRef.current);
     };
   }, [dialogRef, isModal]);
 }

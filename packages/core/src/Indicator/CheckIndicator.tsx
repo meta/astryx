@@ -22,8 +22,7 @@
  *
  *   - It renders `<Icon>` directly rather than wrapping one, so the class the
  *     host passes (`selector-check`, say) lands on the same element as
- *     `astryx-icon` — one element carrying the mark and its theme target, per
- *     the wrapper reduction in #4838/#4846.
+ *     `astryx-icon` — one element carrying the mark and its theme target.
  *   - It adds NO theme target of its own. `astryx-checkbox-indicator` and
  *     `astryx-radio-indicator` exist because those indicators draw chrome that
  *     needs styling; a check is an icon, and `astryx-icon` plus the host's
@@ -34,7 +33,8 @@ import * as stylex from '@stylexjs/stylex';
 import type {SVGProps} from 'react';
 import {Icon} from '../Icon/Icon';
 import {colorVars} from '../theme/tokens.stylex';
-import {isRenderable, mergeProps} from '../utils';
+import {isRenderable} from '../utils/isRenderable';
+import {mergeProps} from '../utils/mergeProps';
 import type {IndicatorProps} from './types';
 
 /** The check glyph matches the control sizes the indicator families share. */
@@ -104,7 +104,7 @@ export function CheckIndicator({
   // `isRenderable`, not `children != null`: the idiom a host actually writes is
   // `children={isBusy && <Spinner/>}`, which passes `false` when it is not
   // busy. `false` is non-null, so a null check takes this branch, renders
-  // nothing inside it, and DELETES the mark on a chosen row (#4893).
+  // nothing inside it, and DELETES the mark on a chosen row.
   //
   // There is no glyph to hang the caller's props on in this branch, so they go
   // on a span — every one of them, so a `data-testid`, an `id`, a handler or

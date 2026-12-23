@@ -4,7 +4,8 @@
  * @file markdownCharacterReferences.ts
  * @input Uses lexical, @lexical/link, @lexical/code, and core Markdown's
  *   decodeMarkdownCharacterReferences.
- * @output Exports protectRefusedLinks, protectBackslashEscapes,
+ * @output Exports refusedLinksExtension (see its JSDoc), and
+ *   protectRefusedLinks, protectBackslashEscapes,
  *   protectLinkDestinationParentheses, and protectCharacterReferences, which
  *   swap every link core refuses, every backslash escape, every parenthesis
  *   inside a link destination, and every character reference in Markdown
@@ -28,13 +29,19 @@
  */
 
 import {$isCodeNode} from '@lexical/code';
-import {$isLinkNode} from '@lexical/link';
+import {$isAutoLinkNode, $isLinkNode, LinkNode} from '@lexical/link';
 import {$isTableCellNode} from '@lexical/table';
 import {$dfs, $findMatchingParent} from '@lexical/utils';
 import {
+  $getState,
   $isElementNode,
   $isTextNode,
+  $setState,
+  createState,
+  defineExtension,
+  type AnyLexicalExtensionArgument,
   type ElementNode,
+  type Klass,
   type LexicalNode,
 } from 'lexical';
 import {
@@ -386,7 +393,7 @@ function angleDestinationEnd(
  * source: its own parser decides, so both surfaces refuse the same
  * destinations by one policy.
  */
-function coreRefusesDestination(destination: string): boolean {
+export function coreRefusesDestination(destination: string): boolean {
   const probe = `[x](${destination})`;
   const [only, ...rest] = parseInlineAst(probe);
   return rest.length === 0 && only?.type === 'text' && only.value === probe;
@@ -487,6 +494,138 @@ export function protectRefusedLinks(markdown: string): ProtectedMarkdown {
 }
 
 /**
+ * Marks text that holds one image's Markdown source. Export writes it
+ * unescaped, so it stays an image.
+ */
+const imageSourceState = createState('astryxMdImage', {
+  parse: (value: unknown): boolean => value === true,
+});
+
+/** Whether `node` is text that holds an image's Markdown source. */
+export function $isImageSource(node: LexicalNode): boolean {
+  return $isTextNode(node) && $getState(node, imageSourceState);
+}
+
+/**
+ * Returns `markdown` with every image outside code replaced by a private-use
+ * stand-in, and the source each stand-in replaced. An image starts with a `!`
+ * that is not escaped and the paired brackets of its text. An inline image
+ * (`![a](b)`) ends with the destination and title that close it, read whole
+ * by core's inline parser. A reference image (`![a][b]`, `![a][]`, `![a]`)
+ * ends with its label; its definition can sit in another block, so it is kept
+ * whether or not one exists. A link around an image keeps its own brackets,
+ * so the image stays inside the link's text.
+ */
+export function protectImages(markdown: string): {
+  readonly markdown: string;
+  readonly images: ReadonlyMap<string, string>;
+} {
+  const images = new Map<string, string>();
+  if (!markdown.includes('![')) {
+    return {markdown, images};
+  }
+  const pair = pairedDelimiters(markdown, codeRanges(markdown));
+  const found: Array<{readonly start: number; readonly end: number}> = [];
+  for (
+    let start = markdown.indexOf('![');
+    start !== -1;
+    start = markdown.indexOf('![', start + 1)
+  ) {
+    const open = start + 1;
+    const textClose = pair[open];
+    if (textClose === -1 || textClose < open) {
+      continue;
+    }
+    // An image inside another image's text belongs to the outer one.
+    if (found.length > 0 && start < found[found.length - 1].end) {
+      continue;
+    }
+    let backslashes = 0;
+    while (markdown[start - 1 - backslashes] === '\\') {
+      backslashes++;
+    }
+    if (backslashes % 2 === 1) {
+      continue;
+    }
+    const after = markdown[textClose + 1];
+    if (after === '(') {
+      const angleClose = angleDestinationEnd(markdown, textClose + 1);
+      const close =
+        typeof angleClose === 'number' ? angleClose : pair[textClose + 1];
+      if (close === -1 || angleClose === 'refused') {
+        continue;
+      }
+      const [only, ...rest] = parseInlineAst(markdown.slice(start, close + 1));
+      if (rest.length > 0 || only?.type !== 'image') {
+        continue;
+      }
+      found.push({start, end: close + 1});
+    } else if (after === '[' && pair[textClose + 1] > textClose + 1) {
+      found.push({start, end: pair[textClose + 1] + 1});
+    } else {
+      found.push({start, end: textClose + 1});
+    }
+  }
+  if (found.length === 0) {
+    return {markdown, images};
+  }
+  const available = absentCharacters(markdown);
+  let output = '';
+  let copied = 0;
+  for (const {start, end} of found) {
+    const next = available.next();
+    if (next.done === true) {
+      break;
+    }
+    images.set(next.value, markdown.slice(start, end));
+    output += markdown.slice(copied, start) + next.value;
+    copied = end;
+  }
+  return {markdown: output + markdown.slice(copied), images};
+}
+
+/**
+ * Puts each image's source back where its stand-in sits under `node`, as
+ * text marked as an image's source. The text is a token: a person deletes it
+ * whole, and autolinking leaves its URL alone. ImageSourceCaretPlugin keeps
+ * the caret out of it, so typing never replaces it.
+ */
+export function $restoreImages(
+  node: ElementNode,
+  images: ReadonlyMap<string, string>,
+): void {
+  if (images.size === 0) {
+    return;
+  }
+  for (const text of node.getAllTextNodes()) {
+    const content = text.getTextContent();
+    const offsets: number[] = [];
+    let offset = 0;
+    for (const character of content) {
+      if (images.has(character)) {
+        offsets.push(offset, offset + character.length);
+      }
+      offset += character.length;
+    }
+    if (offsets.length === 0) {
+      continue;
+    }
+    const pieces = text.splitText(
+      ...offsets.filter(point => point > 0 && point < content.length),
+    );
+    for (const piece of pieces) {
+      const source = images.get(piece.getTextContent());
+      if (source == null) {
+        continue;
+      }
+      piece.setTextContent(source);
+      piece.setMode('token');
+      $setState(piece, imageSourceState, true);
+    }
+  }
+}
+
+/**
  * Takes every link under `node` whose URL core Markdown refuses out of its
  * link, leaving its text in place, so no form of link text or destination
  * the source pass did not find can store or draw an unsafe URL.
@@ -500,6 +639,64 @@ export function $unwrapRefusedLinks(node: ElementNode): void {
       descendant.remove();
     }
   }
+}
+
+/**
+ * Returns an extension that makes every link whose URL core Markdown refuses
+ * render as text, however it got there: a loaded or synced state, a paste, a
+ * typed shortcut, an auto-link match or a script. It registers a transform on
+ * each link class in `nodes` (LinkNode and its subclasses, a caller's own
+ * included). A link becomes its own children. An auto-link is marked
+ * unlinked and loses its URL instead. A plugin that links a refused target
+ * would link the same text again. It renders as plain text, and no reader of
+ * the node gets the refused URL.
+ * RichTextEditor and RichTextView both pass the node list they give the
+ * editor, so the editor and the view show the same links.
+ */
+export function refusedLinksExtension(
+  nodes: ReadonlyArray<Klass<LexicalNode>>,
+): AnyLexicalExtensionArgument {
+  const linkClasses = nodes.filter(
+    (klass): klass is Klass<LinkNode> =>
+      typeof klass === 'function' &&
+      (klass === LinkNode || klass.prototype instanceof LinkNode),
+  );
+  return defineExtension({
+    name: '@astryxdesign/richtext/RefusedLinks',
+    register(editor) {
+      const unregister = linkClasses.map(klass =>
+        editor.registerNodeTransform(klass, link => {
+          // An auto-link with no URL is one this transform cleared: it
+          // stays unlinked, also after the auto-link plugin toggles it.
+          const isClearedAutoLink =
+            $isAutoLinkNode(link) && link.getURL() === '';
+          if (!isClearedAutoLink && !coreRefusesUrl(link.getURL())) {
+            return;
+          }
+          if ($isAutoLinkNode(link)) {
+            // Write only on a change, so the transform does not mark the
+            // node dirty again and run forever.
+            if (!link.getIsUnlinked()) {
+              link.setIsUnlinked(true);
+            }
+            if (link.getURL() !== '') {
+              link.setURL('');
+            }
+            return;
+          }
+          for (const child of link.getChildren()) {
+            link.insertBefore(child);
+          }
+          link.remove();
+        }),
+      );
+      return () => {
+        for (const stop of unregister) {
+          stop();
+        }
+      };
+    },
+  });
 }
 
 /**
@@ -612,8 +809,20 @@ function hasUnescapedPipe(text: string): boolean {
   return false;
 }
 
-/** A GFM table's delimiter row: cells of hyphens with optional colons. */
-const TABLE_DELIMITER_ROW = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
+/**
+ * Test each cell on its own. One regex over the whole row backtracks in
+ * quadratic time on a long run of spaces.
+ */
+function isTableDelimiterRow(line: string): boolean {
+  let body = line.trim();
+  if (body.startsWith('|')) {
+    body = body.slice(1);
+  }
+  if (body.endsWith('|')) {
+    body = body.slice(0, -1);
+  }
+  return body.split('|').every(cell => /^:?-+:?$/.test(cell.trim()));
+}
 
 /**
  * The ranges of `markdown` a code span must not start in: inline link
@@ -660,7 +869,7 @@ function tableRowRanges(markdown: string): Array<readonly [number, number]> {
     const line = lines[index];
     if (
       line.includes('|') &&
-      TABLE_DELIMITER_ROW.test(line) &&
+      isTableDelimiterRow(line) &&
       lines[index - 1].includes('|')
     ) {
       let end = index + 1;

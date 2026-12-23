@@ -13,7 +13,10 @@ import * as path from 'node:path';
 import * as p from './term-log.mjs';
 import {humanLog} from '../../foundation/response/json.mjs';
 import {runCodeCodemod, runConfigCodemod} from './run-codemod.mjs';
-import {createFileProtectionResolver} from '../../foundation/fs/file-protection.mjs';
+import {
+  createFileProtectionResolver,
+  describeProtections,
+} from '../../foundation/fs/file-protection.mjs';
 
 // Known corruption patterns that indicate a broken transform.
 // Each entry: [regex, human-readable description]
@@ -293,7 +296,7 @@ export function validateOutput(result, source, j, {parse = true} = {}) {
  * with the same `(file, api) => string | null | undefined` contract used by a
  * `type: 'config'` codemod.
  *
- * @param {{name: string, transform: import('../../authoring/codemod/type').CodemodTransform, meta: {title: string, description?: string, fileExtensions?: string[], codemodType?: string}, optional?: boolean}} transformEntry
+ * @param {{name: string, transform: import('../../authoring/codemod/type').CodemodTransform, meta: {title: string, description?: string, fileExtensions?: string[], codemodType?: string, mentions?: string[]}, optional?: boolean}} transformEntry
  * @param {string} version
  * @returns {import('../../authoring/codemod/type').CodemodEntry}
  */
@@ -308,6 +311,7 @@ function toUnifiedEntry(transformEntry, version) {
       transform,
       fileExtensions: meta.fileExtensions,
       isOptional: !!optional,
+      ...(meta.mentions ? {mentions: meta.mentions} : {}),
     },
     package: 'core',
     version,
@@ -451,9 +455,7 @@ async function runProjectCodemod(
       ...(item.command ? {command: item.command} : {}),
     }));
     protectedFiles.push(...rows);
-    log.warn(
-      `    ! ${rel(file)} — protected by ${rows.map(item => item.declaration).join('; ')}`,
-    );
+    log.warn(`    ! ${rel(file)} — ${describeProtections(rows)}`);
   }
 
   const writes = plan.writes.filter(write => !blocked.has(write.path));
@@ -495,10 +497,22 @@ async function runProjectCodemod(
   };
 }
 
+/** The line a run prints when its codemods changed and found nothing. */
+export const UP_TO_DATE =
+  'No changes needed — your code is already up to date!';
+
+/**
+ * Print the up-to-date line, unless the run is silent.
+ * @param {{silent?: boolean}} [options]
+ */
+export function logUpToDate({silent = false} = {}) {
+  if (!silent) p.log.success(UP_TO_DATE);
+}
+
 /**
  * Run codemods against source files.
  *
- * @param {Array<{version: string, transforms: Array<{name: string, transform: import('../../authoring/codemod/type').CodemodTransform, meta: {title: string, description?: string, fileExtensions?: string[], codemodType?: string}, optional?: boolean}>}>} versionManifests
+ * @param {Array<{version: string, transforms: Array<{name: string, transform: import('../../authoring/codemod/type').CodemodTransform, meta: {title: string, description?: string, fileExtensions?: string[], codemodType?: string, mentions?: string[]}, optional?: boolean}>}>} versionManifests
  * @param {object} options
  * @param {boolean} options.apply - Write changes to disk
  * @param {string} options.path - Source directory to scan
@@ -509,7 +523,9 @@ async function runProjectCodemod(
  * @param {{root: string, classify: (file: string) => import('../../foundation/fs/file-protection.mjs').FileProtection[]}} [options.protection] - Preloaded protection resolver
  * @param {boolean} [options.coversTarget] - False when these codemods stop before the installed target (the CLI is older than Core), so a run with no changes does not say the code is up to date. Default true.
  * @param {unknown[]} [options.outcomes] - Findings the transforms reported instead of changing a file (manual migrations, files to regenerate), filled while the run goes. A run with any does not say the code is up to date; the caller lists them.
- * @returns {Promise<{totalFilesChanged: number, totalTransformsApplied: number, totalValidationBlocked: number, changedFiles: string[], writtenFiles: string[], stagedContents: Map<string, string>, protectedFiles: import('../../authoring/codemod/type').CodemodRunResult['protectedFiles'], declinedCandidates: NonNullable<import('../../authoring/codemod/type').CodemodRunResult['declinedCandidates']>, errors: Array<{file: string, codemod: string, error: string}>, skippedOptional: Array<{name: string, meta: {title: string, description?: string, fileExtensions?: string[], codemodType?: string}, version: string}>} | {ok: false, reason: string, resolvedPath: string}>}
+ * @param {(name: string) => string} [options.optionalCommand] - The command that runs one skipped optional codemod. The summary prints it below that codemod; without it, the summary names the codemod only.
+ * @param {boolean} [options.reportsUpToDate] - False when the caller runs more codemods after these, or can still abort; the caller then says the code is up to date itself. Default true.
+ * @returns {Promise<{totalFilesChanged: number, totalTransformsApplied: number, totalValidationBlocked: number, changedFiles: string[], writtenFiles: string[], stagedContents: Map<string, string>, protectedFiles: import('../../authoring/codemod/type').CodemodRunResult['protectedFiles'], declinedCandidates: NonNullable<import('../../authoring/codemod/type').CodemodRunResult['declinedCandidates']>, errors: Array<{file: string, codemod: string, error: string}>, skippedOptional: Array<{name: string, meta: {title: string, description?: string, fileExtensions?: string[], codemodType?: string, mentions?: string[]}, version: string}>} | {ok: false, reason: string, resolvedPath: string}>}
  */
 export async function runCodemods(
   versionManifests,
@@ -523,6 +539,8 @@ export async function runCodemods(
     protection: providedProtection,
     coversTarget = true,
     outcomes,
+    optionalCommand,
+    reportsUpToDate = true,
   },
 ) {
   // No-op stub object so silent mode skips log output entirely without
@@ -574,10 +592,7 @@ export async function runCodemods(
   }
 
   // Dynamically import jscodeshift
-  const jscodeshift =
-    /** @type {import('../../authoring/codemod/type').JscodeshiftFactory} */ (
-      (await import('jscodeshift')).default
-    );
+  const jscodeshift = (await import('jscodeshift')).default;
 
   let totalTransformsApplied = 0;
   let totalValidationBlocked = 0;
@@ -593,7 +608,7 @@ export async function runCodemods(
   const protectedFiles = [];
   /** @type {NonNullable<import('../../authoring/codemod/type').CodemodRunResult['declinedCandidates']>} */
   const declinedCandidates = [];
-  /** @type {Array<{name: string, meta: {title: string, description?: string, fileExtensions?: string[], codemodType?: string}, version: string}>} */
+  /** @type {Array<{name: string, meta: {title: string, description?: string, fileExtensions?: string[], codemodType?: string, mentions?: string[]}, version: string}>} */
   const skippedOptional = [];
   for (const {version, transforms} of versionManifests) {
     log.step(`Applying v${version} codemods...`);
@@ -752,8 +767,8 @@ export async function runCodemods(
   ) {
     // Codemods that stop before the installed target cannot vouch for the
     // code; the caller says what is missing.
-    if (coversTarget && !(outcomes && outcomes.length > 0)) {
-      log.success('No changes needed — your code is already up to date!');
+    if (reportsUpToDate && coversTarget && !(outcomes && outcomes.length > 0)) {
+      log.success(UP_TO_DATE);
     }
   } else if (apply && (protectedFiles.length > 0 || pendingRegeneration)) {
     log.warn(
@@ -785,9 +800,7 @@ export async function runCodemods(
       if (meta.description) {
         log.info(`    ${meta.description}`);
       }
-      log.info(
-        `    Run: astryx upgrade --codemod ${name} --path <dir> --apply`,
-      );
+      if (optionalCommand) log.info(`    Run: ${optionalCommand(name)}`);
     }
   }
 

@@ -23,12 +23,14 @@ import {
   shadowVars,
 } from '../theme/tokens.stylex';
 import {container} from '../Layout/container.stylex';
+import {containerCornerStyles} from '../Layout/containerCorners.stylex';
 import type {SpacingToken} from '../Layout/container.stylex';
 import {spacingStepToToken} from '../Layout/padding.stylex';
 import type {Elevation, SizeValue, SpacingStep} from '../utils/types';
 import {mergeProps} from '../utils';
 import type {BaseProps} from '../BaseProps';
 import {themeProps} from '../utils/themeProps';
+import {LayoutContainerScope} from '../Layout/LayoutContainerScope';
 import type {CardVariantMap} from './index';
 
 // =============================================================================
@@ -90,6 +92,10 @@ const styles = stylex.create({
     paddingInlineEnd: `calc(var(--container-padding-inline-end) - ${borderVars['--border-width']})`,
     paddingBlockStart: `calc(var(--container-padding-block-start) - ${borderVars['--border-width']})`,
     paddingBlockEnd: `calc(var(--container-padding-block-end) - ${borderVars['--border-width']})`,
+  },
+  // A full-bleed child reaches under the border, so it takes the outer radius.
+  corners: {
+    '--_container-radius': 'var(--_card-radius)',
   },
   // Fixed-height cards scroll content; overflow: auto also clips to border-radius
   scrollable: {
@@ -287,6 +293,8 @@ export function Card({
 }: CardProps) {
   // Only enable scrolling when card has a fixed height (not null/undefined and not "auto")
   const hasFixedHeight = height != null && height !== 'auto';
+  const isSized =
+    width != null || height != null || maxWidth != null || minHeight != null;
 
   // When no explicit padding prop, use theme default (set via container tokens)
   const useThemeDefault = padding == null;
@@ -306,12 +314,15 @@ export function Card({
           variantStyles[variant],
           elevationStyles[elevation],
           hasFixedHeight && styles.scrollable,
-          dynamicStyles.sizing(
-            width ?? null,
-            height ?? null,
-            maxWidth ?? null,
-            minHeight ?? null,
-          ),
+          // A dynamic style is a new object on each call. That object misses
+          // StyleX's identity cache, and so does every style before it.
+          isSized &&
+            dynamicStyles.sizing(
+              width ?? null,
+              height ?? null,
+              maxWidth ?? null,
+              minHeight ?? null,
+            ),
           ...container(
             paddingToken == null
               ? {useThemeDefault: 'card'}
@@ -322,6 +333,10 @@ export function Card({
                   paddingOuterY: paddingToken,
                 },
           ),
+          styles.corners,
+          containerCornerStyles.ownRadius,
+          containerCornerStyles.fromHostRadius,
+          containerCornerStyles.publish,
           // Applied after the container padding so the border-inset calc wins;
           // it reads the --container-padding-* vars set above.
           variant === 'default' && styles.withBorder,
@@ -331,7 +346,7 @@ export function Card({
         style,
       )}
       {...props}>
-      {children}
+      <LayoutContainerScope container="card">{children}</LayoutContainerScope>
     </div>
   );
 }

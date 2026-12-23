@@ -12,13 +12,13 @@ const anatomy = [
     name: 'Grip pill',
     required: false,
     description:
-      'Default visible grip indicator; custom handle content can replace it.',
+      'Default visible grip indicator; dragging it resizes, wherever it sits. Custom handle content can replace it.',
   },
   {
     name: 'Grab zone',
     required: true,
     description:
-      'Invisible enlarged pointer region aligned with the grip or divider.',
+      'Invisible enlarged pointer region centred on the divider. An inline zone takes at most half of a pane shorter than it; an overlay handle takes at most half of its pane.',
   },
 ];
 
@@ -45,7 +45,7 @@ export const docs = {
     description:
       'Hook-based resizable panel system. useResizable() manages size state ' +
       'and ResizeHandle provides the interactive pill-grip separator. ' +
-      'Pass resize props to existing layout components via their resizable prop.',
+      "Pass the hook's output to existing layout components via their resizable prop.",
     bestPractices: [
       {
         guidance: true,
@@ -56,7 +56,7 @@ export const docs = {
         guidance: true,
         description:
           'Use useResizable() with existing Astryx layout components. ' +
-          'Pass the returned props to the resizable prop on LayoutPanel or SideNav.',
+          'Pass its output to the resizable prop on LayoutPanel, ResizeHandle or SideNav; any other element can use its size.',
       },
       {
         guidance: true,
@@ -88,7 +88,7 @@ export const docs = {
       examples: [
         {
           label: 'Structured fixed pixels',
-          code: `const region = useResizable({
+          code: `const resizable = useResizable({
   defaultSize: pixel(333),
   containerRef,
 });`,
@@ -101,16 +101,44 @@ import {percent, pixel} from '@astryxdesign/core/Resizable/utils';
 
 const containerRef = useRef<HTMLDivElement>(null);
 
-const region = useResizable({
+const resizable = useResizable({
   defaultSize: percent(40, {min: pixel(333)}),
   containerRef,
 });
 
-<ResizeHandle direction="horizontal" resizable={region.props} />;`,
+<ResizeHandle direction="horizontal" resizable={resizable} />;`,
+        },
+        {
+          label: 'Any element, sized by the hook',
+          code: `'use client';
+
+import * as stylex from '@stylexjs/stylex';
+import {Card} from '@astryxdesign/core/Card';
+import {ResizeHandle, useResizable} from '@astryxdesign/core/Resizable';
+import {Stack} from '@astryxdesign/core/Stack';
+import {Text} from '@astryxdesign/core/Text';
+
+const styles = stylex.create({
+  // The hook's size as a dynamic style; the card keeps it in the row.
+  preview: (width: number) => ({width, flexShrink: 0}),
+});
+
+export default function InvoicePreviewSplit() {
+  const resizable = useResizable({defaultSize: 320, minSize: 240, maxSize: 480});
+  return (
+    <Stack direction="horizontal">
+      <Card xstyle={styles.preview(resizable.size)}>
+        <Text>Invoice INV-2041, $1,280.00, due Nov 18</Text>
+      </Card>
+      <ResizeHandle resizable={resizable} label="Resize invoice preview" />
+      <Text>Line items, payments and notes for the selected invoice.</Text>
+    </Stack>
+  );
+}`,
         },
         {
           label: 'Live percentage floor',
-          code: `const region = useResizable({
+          code: `const resizable = useResizable({
   defaultSize: 0,
   minSize: percent(40, {min: pixel(333)}),
   containerRef,
@@ -118,7 +146,7 @@ const region = useResizable({
         },
         {
           label: 'Live percentage ceiling',
-          code: `const region = useResizable({
+          code: `const resizable = useResizable({
   defaultSize: 500,
   maxSize: percent(10, {max: pixel(400)}),
   containerRef,
@@ -156,13 +184,14 @@ const region = useResizable({
         {
           name: 'collapsedSize',
           type: 'number',
-          description: 'Pixel threshold that triggers collapse during drag.',
+          description:
+            'Pixel threshold under which a lift or a key step collapses the region.',
           default: '40',
         },
         {
           name: 'snaps',
           type: 'number[]',
-          description: 'Pixel values to snap to during resize.',
+          description: 'Pixel sizes the region rests at. defaultSize, a restored size, a drag\'s release, a key step and resize() settle on the nearest snap; a snap beyond minSize or maxSize counts as that bound. So defaultSize 250 with snaps [200, 400] renders at 200. A drag moves from snap to snap, except after it catches a pane that is sliding shut: then the edge follows the pointer to the next snap.',
         },
         {
           name: 'shrinkOrder',
@@ -175,14 +204,64 @@ const region = useResizable({
           description:
             'Key for persisting sizes and collapse state to localStorage.',
         },
+        {
+          name: 'containerRef',
+          type: 'RefObject<HTMLElement | null>',
+          description:
+            'The element a percentage size is a share of. Omit it to use the viewport.',
+        },
+        {
+          name: 'direction',
+          type: "'horizontal' | 'vertical'",
+          description:
+            "Axis the region resizes along. Must match the ResizeHandle's direction.",
+          default: "'horizontal'",
+        },
+        {
+          name: 'defaultIsCollapsed',
+          type: 'boolean',
+          description:
+            'Initial collapse state (uncontrolled). A persisted entry wins over it.',
+          default: 'false',
+        },
+        {
+          name: 'isCollapsed',
+          type: 'boolean',
+          description:
+            'Controlled collapse state. Collapse and expand requests then report through onCollapseChange.',
+        },
+        {
+          name: 'onCollapseChange',
+          type: '(isCollapsed: boolean) => void',
+          description: 'Called once per collapse state change.',
+        },
+        {
+          name: 'onSizeChange',
+          type: '(size: number) => void',
+          description: 'Called with the new pixel size on every move of a drag and when its release moves the size again (a snap, a collapse or a reopen), on a key step, and on collapse(), expand() or resize(). Initialization and the re-clamp after a container or viewport resize do not call it.',
+        },
+        {
+          name: 'regions',
+          type: 'Record<string, ResizableRegionConfig>',
+          description:
+            'Multi-region form: one sizing config per key. The hook then returns one region per key; direction, containerRef and autoSaveId are shared.',
+        },
       ],
     },
     {
       name: 'ResizeHandle',
       displayName: 'Resize Handle',
       description:
-        'Draggable separator between panels. Pill-grip design: invisible at rest, ' +
-        'visible on hover (0.6 opacity), fully opaque during drag (1.0). Keyboard-accessible.',
+        'Draggable separator between panels. Pill grip: shown at rest unless `isAlwaysVisible` is false; ' +
+        'then shown only on hover, keyboard focus and drag. Keyboard-accessible.',
+      examples: [
+        {
+          label: 'Handle beside a panel',
+          code: `const resizable = useResizable({defaultSize: 320});
+
+<ResizeHandle resizable={resizable} label="Resize sidebar" />`,
+        },
+      ],
       props: [
         {
           name: 'direction',
@@ -190,6 +269,13 @@ const region = useResizable({
           description:
             'Layout direction: determines cursor and indicator orientation.',
           default: "'horizontal'",
+        },
+        {
+          name: 'position',
+          type: "'inline' | 'overlay'",
+          description:
+            "Positioning mode. 'inline' puts the handle in the flex flow between siblings. 'overlay' positions it absolutely inside the parent panel's bounds, for a parent with overflow: clip. hasDivider is ignored in overlay mode.",
+          default: "'inline'",
         },
         {
           name: 'isReversed',
@@ -215,7 +301,7 @@ const region = useResizable({
           name: 'isAlwaysVisible',
           type: 'boolean',
           description:
-            'Show the pill grip at rest instead of only on hover. Use when discoverability is important.',
+            'Show the pill grip at rest. When false, the pill shows only on hover, keyboard focus and drag. Use true when discoverability is important.',
           default: 'true',
         },
         {
@@ -223,8 +309,9 @@ const region = useResizable({
           type: "'start' | 'end' | 'center' | 'auto'",
           description:
             'Which side of the divider the pill sits on. ' +
-            'auto = content side (derived from isReversed), flips when collapsed. ' +
-            'start = left/top, end = right/bottom, center = centered on divider.',
+            'auto = the panel side (derived from isReversed), and the other side while the panel is collapsed. ' +
+            'start = left/top, end = right/bottom, center = centered on divider. ' +
+            'It moves only the pill, which a drag can still take wherever it sits; the grab zone stays centred on the divider.',
           default: "'auto'",
         },
         {
@@ -235,10 +322,9 @@ const region = useResizable({
         },
         {
           name: 'resizable',
-          type: 'ResizableProps',
+          type: 'ResizableRegion | ResizableProps',
           description:
-            "Resize props from useResizable: connects handle to panel. Carries the region's axis ('horizontal' | 'vertical'), which must match this handle's direction.",
-          required: true,
+            "The output of useResizable, or its props; without it, the handle resizes nothing. It connects the handle to a panel and carries the region's axis ('horizontal' | 'vertical'), which must match this handle's direction.",
         },
         {
           name: 'children',
@@ -264,12 +350,12 @@ export const docsDense = {
   usage: {
     anatomy,
     description:
-      'Hook-based resizable panel system. useResizable() manages size state; ResizeHandle provides interactive pill-grip separator. Pass resize props to existing layout components via their resizable prop.',
+      'Hook-based resizable panel system. useResizable() manages size state; ResizeHandle provides interactive pill-grip separator. Pass the hook output to existing layout components via their resizable prop.',
     bestPractices: [
       {
         guidance: true,
         description:
-          'Use useResizable() w/ existing Astryx layout components. Pass returned props to resizable prop on LayoutPanel or SideNav.',
+          'Use useResizable() w/ existing Astryx layout components. Pass its output to resizable prop on LayoutPanel, ResizeHandle or SideNav.',
       },
       {
         guidance: true,
@@ -296,30 +382,40 @@ export const docsDense = {
         maxSize:
           'live maximum: pixels, exact N%, or percent(value, {min: pixel(value)}) / percent(value, {max: pixel(value)})',
         collapsible: 'region can collapse to size 0?',
-        collapsedSize: 'px threshold triggering collapse during drag',
-        snaps: 'px values to snap to during resize',
+        collapsedSize: 'px threshold under which a lift or key step collapses',
+        snaps: 'px sizes the region rests at; defaultSize, a restored size, a drag\'s release, key steps and resize() settle on the nearest snap (one beyond min/max counts as that bound); a drag moves snap to snap, except after it catches a closing pane, when the edge follows the pointer to the next snap',
         shrinkOrder: 'cascade priority: lower number shrinks first',
         autoSaveId: 'key for persisting sizes + collapse state to localStorage',
+        containerRef: 'element a percentage is a share of; omitted = viewport',
+        direction: "axis; must match ResizeHandle direction. Default 'horizontal'",
+        defaultIsCollapsed: 'initial collapse state (uncontrolled); persisted entry wins',
+        isCollapsed: 'controlled collapse state; requests report via onCollapseChange',
+        onCollapseChange: 'called once per collapse state change',
+        onSizeChange: 'called w/ new px size on each drag move + when release moves it again (snap/collapse/reopen), key step, collapse(), expand(), resize(); not on init or re-clamp',
+        regions: 'multi-region form: per-key sizing configs → one region per key',
       },
     },
     {
       name: 'ResizeHandle',
       description:
-        'Draggable separator between panels. Pill-grip: invisible at rest, visible on hover (0.6 opacity), fully opaque during drag (1.0). Keyboard-accessible.',
+        'Draggable separator between panels. Pill grip: shown at rest unless `isAlwaysVisible` is false; then shown only on hover, keyboard focus and drag. Keyboard-accessible.',
       propDescriptions: {
         direction:
           'layout direction: determines cursor + indicator orientation',
+        position:
+          "'inline' (default, flex flow) | 'overlay' (absolute inside parent panel, for overflow: clip; ignores hasDivider)",
         isReversed:
           'reverse drag direction. Use when handle controls panel on end/right/bottom side',
         isDisabled: 'handle interactive?',
         hasDivider:
           'show full-length 1px divider line through handle. Use when adjacent panels share same background',
         isAlwaysVisible:
-          'show pill grip at rest instead of only on hover. Use when discoverability important',
+          'show pill grip at rest; false shows it only on hover, keyboard focus and drag. Use when discoverability important',
         pillPlacement:
-          'which side of divider pill sits on. auto = content side (derived from isReversed), flips when collapsed; start = left/top, end = right/bottom, center = centered on divider',
+          'which side of divider pill sits on. auto = panel side (derived from isReversed), other side while collapsed; start = left/top, end = right/bottom, center = centered on divider. Moves only the pill (still draggable); grab zone stays on the divider',
         label: 'accessible label for separator',
-        resizable: 'resize props from useResizable: connects handle to panel',
+        resizable: 'useResizable output or its props: connects handle to panel; omitted = resizes nothing',
+        children: 'custom handle content; replaces the default pill + divider',
       },
     },
   ],

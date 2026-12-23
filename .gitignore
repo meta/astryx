@@ -53,7 +53,15 @@ internal/vibe-tests/results/
 internal/vibe-tests/.fixture-runs/
 
 # Astryx agent docs and test scratch directories (generated)
-.astryx-*/
+# A test that makes a scratch folder inside the repository lists it here:
+# the Playwright spec search skips what this file lists. A leading **/
+# makes Playwright match at any depth.
+**/.astryx-*/
+.tmp-theme-app-types-*/
+tmp-swizzle-*-test/
+packages/cli/.tmp-component-icons-*/
+packages/themes/*/.tmp-media-lowered-*/
+packages/themes/*/.tmp-media-accent-*/
 apps/sandbox/.next/
 apps/sandbox/out/
 apps/sandbox/next-env.d.ts
@@ -86,9 +94,10 @@ mise.toml
 # Generated shadcn Registry output (rebuilt by the docsite generate step)
 apps/docsite/public/shadcn/
 
-# Generated i18n artifacts (rebuilt from en.json and translated catalogs)
+# Generated i18n artifacts (rebuilt from en.json, translated catalogs, and the keys Core modules name)
 packages/core/locales/pseudo.json
 packages/core/src/i18n/generated-locales/
+packages/core/src/i18n/generated-english/
 
 # Generated lab readiness report (rebuild with `pnpm lab:readiness`).
 # Deliberately not committed: a checked-in snapshot goes stale the moment the
@@ -101,3 +110,12 @@ apps/storybook/.storybook/lab-readiness/
 # PR browser accessibility runner output (pnpm test:a11y-contract:pr)
 /pr-a11y-evidence/
 /pr-a11y-output/
+
+# Generated from their sources at install (prepare), build and pack; never committed.
+packages/cli/foundation/doc-compiler/swatch-colors.generated.mjs
+packages/cli/api/theme/palette/generate/color.mjs
+packages/cli/api/theme/palette/generate/derive-look.mjs
+packages/cli/api/theme/palette/generate/editor-look.mjs
+packages/cli/api/theme/palette/generate/generator.mjs
+packages/cli/api/theme/palette/generate/mapping.mjs
+packages/cli/api/theme/palette/generate/types.mjs

@@ -4,7 +4,8 @@
 
 /**
  * @file ToggleButtonGroup.tsx
- * @input Layer-scoped React context, ToggleButton children
+ * @input ToggleButtonGroupContext, ToggleButton children, and the shared
+ *   group press tracking (hooks/useGroupPressTracking)
  * @output Exports ToggleButtonGroup component and types
  * @position Groups toggle buttons for single or multi-select behavior
  *
@@ -18,54 +19,42 @@
  * - /packages/cli/assets/templates/blocks/components/ToggleButton/ (showcase blocks)
  */
 
-import {useCallback, use, useMemo, type ReactNode} from 'react';
-import {createLayerScopedContext as createContext} from '../Layer/layerScopedContext';
+import {useCallback, useMemo, useRef, type ReactNode, type Ref} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {spacingVars} from '../theme/tokens.stylex';
 import type {ButtonSize} from '../Button';
+import type {BaseProps} from '../BaseProps';
+import {
+  HitAreaGroupContext,
+  PressGroupContext,
+} from '../hooks/pressGroupContext';
+import {useTouchPresentation} from '../utils/touchPresentation';
+import {useGroupPressTracking} from '../hooks/useGroupPressTracking';
+import {useMergedRefs} from '../hooks/useMergedRefs';
+import {touchHitAreaStyles} from '../internal/touchHitArea.stylex';
 import {mergeProps} from '../utils';
 import type {StyleXStyles} from '@stylexjs/stylex';
 import {themeProps} from '../utils/themeProps';
-
-// =============================================================================
-// Context
-// =============================================================================
-
-interface ToggleButtonGroupContextValue {
-  /** Currently selected value(s). */
-  selectedValues: Set<string>;
-  /** Toggle a value on/off. */
-  toggle: (value: string) => void;
-  /** Group size default — individual buttons can override. */
-  size?: ButtonSize;
-  /** Group disabled state. */
-  isDisabled?: boolean;
-}
-
-const ToggleButtonGroupContext =
-  createContext<ToggleButtonGroupContextValue | null>(null);
-ToggleButtonGroupContext.displayName = 'ToggleButtonGroupContext';
-
-/**
- * Hook for ToggleButton to read group context.
- * Returns null when used outside a group.
- */
-export function useToggleButtonGroup(): ToggleButtonGroupContextValue | null {
-  return use(ToggleButtonGroupContext);
-}
+import {ToggleButtonGroupContext} from './ToggleButtonGroupContext';
 
 // =============================================================================
 // Styles
 // =============================================================================
 
 const styles = stylex.create({
+  // Members wrap onto more rows, so each label keeps its full width.
+  // Each member keeps its own surface, so each row draws its own ends.
+  // A single member wider than the container truncates.
   group: {
     display: 'inline-flex',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: spacingVars['--spacing-1'],
+    maxWidth: '100%',
   },
   vertical: {
     flexDirection: 'column',
+    flexWrap: 'nowrap',
     alignItems: 'stretch',
   },
 });
@@ -74,7 +63,15 @@ const styles = stylex.create({
 // Props — Discriminated Union
 // =============================================================================
 
-interface ToggleButtonGroupBaseProps {
+/**
+ * Host props reach the group element: `className`, `style`, `id`, `aria-*`,
+ * `data-*` and handlers. The group keeps its own `role`, `aria-label` and theme
+ * target.
+ */
+interface ToggleButtonGroupBaseProps extends Omit<
+  BaseProps<HTMLDivElement>,
+  'onChange' | 'defaultValue' | 'role' | 'aria-label'
+> {
   /** Toggle button children. */
   children: ReactNode;
 
@@ -184,7 +181,14 @@ export function ToggleButtonGroup(props: ToggleButtonGroupProps): ReactNode {
     size,
     isDisabled = false,
     xstyle,
+    className,
+    style,
     'data-testid': testId,
+    // Read through `props` below, where the union narrows them by `type`.
+    type: _type,
+    value: _value,
+    onChange: _onChange,
+    ...hostProps
   } = props;
 
   const isMultiple = props.type === 'multiple';
@@ -217,14 +221,28 @@ export function ToggleButtonGroup(props: ToggleButtonGroupProps): ReactNode {
     [isMultiple, props.value, props.onChange],
   );
 
+  // Only under the touch presentation does a press slide across the toggles.
+  // A desktop press stays the native toggle's.
+  const {isTouch} = useTouchPresentation();
+  const tracksPress = !isDisabled && isTouch;
   const contextValue = useMemo(
-    () => ({selectedValues, toggle, size, isDisabled}),
-    [selectedValues, toggle, size, isDisabled],
+    () => ({selectedValues, toggle, size, isDisabled, tracksPress}),
+    [selectedValues, toggle, size, isDisabled, tracksPress],
   );
+  const groupRef = useRef<HTMLDivElement>(null);
+  useGroupPressTracking(groupRef, tracksPress);
+  // A caller's `ref` reaches the root, like the other host props. The
+  // group's own refs join it.
+  const callerRef = (
+    props as ToggleButtonGroupProps & {ref?: Ref<HTMLDivElement>}
+  ).ref;
+  const mergedRef = useMergedRefs(callerRef, groupRef);
 
   return (
     <ToggleButtonGroupContext value={contextValue}>
       <div
+        {...hostProps}
+        ref={mergedRef}
         role="group"
         aria-label={label}
         data-testid={testId}
@@ -233,10 +251,20 @@ export function ToggleButtonGroup(props: ToggleButtonGroupProps): ReactNode {
           stylex.props(
             styles.group,
             orientation === 'vertical' && styles.vertical,
+            // Half the gap is each toggle's touch room toward the next.
+            orientation === 'vertical'
+              ? touchHitAreaStyles.blockGroupSpacing1
+              : touchHitAreaStyles.inlineGroupSpacing1,
             xstyle,
           ),
+          className,
+          style,
         )}>
-        {children}
+        {/* Only a ToggleButton with a value joins the tracking (ToggleButton
+            reads the group). Any other child keeps its own press. */}
+        <PressGroupContext value={null}>
+          <HitAreaGroupContext value>{children}</HitAreaGroupContext>
+        </PressGroupContext>
       </div>
     </ToggleButtonGroupContext>
   );

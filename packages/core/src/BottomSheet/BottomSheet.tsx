@@ -4,59 +4,11 @@
 
 /**
  * @file BottomSheet.tsx
- * @input Uses React, StyleX, core hooks, shared layer dismissal, the modal outlet registry, the shared interaction modality, named BottomSheetPanel, BottomSheetSwitcherContext, BottomSheetHostContext, the private bottom-sheet stack registry
+ * @input React, StyleX, core hooks, shared layer dismissal, the modal outlet
+ *   registry, interaction modality, BottomSheetPanel, the switcher and host
+ *   contexts, and the private bottom-sheet stack registry
  * @output Exports BottomSheet component and BottomSheetProps
  * @position Public BottomSheet router plus private standalone/switcher hosts
- *
- * BottomSheet selects one of two focused hosts. A standalone host owns its
- * native dialog lifecycle and joins the shared layer dismissal stack; a
- * switcher item owns a native dialog of its own too, but hands its lifecycle
- * to the parent's transition state machine, scrim ownership, and dismissal
- * registration. Both render the same BottomSheetPanel, which owns sheet
- * presentation, content padding, gestures, mobile-keyboard accommodation,
- * and motion completion.
- *
- * Every sheet dialog is native first. A scrim-backed sheet is presented with
- * showModal(): the browser makes the page inert and keeps focus inside the
- * dialog, delivers Escape and the platform close as `cancel`, paints the
- * scrim as `::backdrop`, and returns focus to the opener on close(). Page
- * scroll is locked by the shared useScrollLock hook, as for Dialog: a
- * standalone sheet holds it while presented, a switcher holds one for the
- * whole modal flow. The remaining script is what no single dialog can
- * decide: gating `cancel` by `purpose` and the shared dismissal stack, the
- * stack of sheets below, and, in a switcher, handing one scrim between two
- * dialogs and keeping focus in the active sheet when a retained dialog
- * closes.
- *
- * A standalone sheet also joins the private bottom-sheet stack
- * (bottomSheetStack.ts) while it is presented. The stack is behaviour, not
- * API: a modal sheet opened while another modal sheet is open stacks on top
- * of it, the covered sheet recedes and is blocked, one scrim stays visible,
- * and the native top layer is kept in open order even when several sheets
- * open in one commit. A sheet rendered in another sheet's content leaves
- * with its host and returns with it while its own `isOpen` is still true;
- * its state is never written for it. A modal sheet on its own never
- * notices the stack; when every sheet of a stack closes in one update, the
- * registry returns focus once, to the bottom sheet's target, after the last
- * dialog has closed.
- *
- * A standalone sheet closing in the same update as another standalone sheet
- * opens, at the same level and from a control inside the closing sheet, is
- * replaced by it: the two run the handoff a BottomSheetSwitcher runs between
- * its steps (entering sheet above, retained sheet aligning down then fading,
- * one steady scrim, focus into the new sheet and back to the flow's opener
- * on close). The registry pairs them and drives the handoff; this host
- * renders the retained panel state it reports, and reports its panel's
- * motions back. Non-modal sheets (`hasScrim={false}`) are hosted as manual
- * popovers so the top layer orders them, with `show()` below the Popover API
- * floor; they never stack, but they replace each other the same way, and
- * return focus to their opener on close only while the person is still in
- * them.
- *
- * Every open standalone modal sheet supplies its dialog as an outlet for
- * app-global surfaces (toasts) (Layer/modalOutlet.ts); the latest outlet,
- * the one they render into, follows the sheet stack's order, so toasts land
- * in the top sheet and return to the sheet beneath when it closes.
  *
  * SYNC: When modified, update these files to stay in sync:
  * - /packages/core/src/BottomSheet/BottomSheetPanel.tsx
@@ -77,20 +29,48 @@
  * - /packages/cli/assets/templates/blocks/components/BottomSheet/BottomSheetShowcase.tsx
  */
 
+// BottomSheet picks one of two hosts. A standalone host owns its native
+// dialog and joins the shared layer dismissal stack. A switcher item also
+// owns a native dialog, but its parent switcher owns the lifecycle, the scrim
+// and dismissal. Both render BottomSheetPanel, which owns presentation,
+// padding, gestures, the mobile keyboard and motion.
+//
+// A scrim sheet uses showModal(), so the browser makes the page inert, keeps
+// focus in the dialog, sends Escape as `cancel`, paints `::backdrop`, and
+// returns focus on close(). Script does only what one dialog cannot: it gates
+// `cancel` by `purpose`, orders the stack of sheets, and hands one scrim
+// between dialogs.
+//
+// A standalone sheet joins the private sheet stack (bottomSheetStack.ts)
+// while it is presented. A modal sheet opened over another stacks on top, and
+// the covered sheet recedes. The stack keeps the top layer in open order,
+// also when several sheets open in one commit. A sheet that closes as another
+// opens, from a control inside it, is replaced with the switcher's handoff.
+// Non-modal sheets (`hasScrim={false}`) are manual popovers. They never
+// stack, but they replace each other. Each open modal sheet is an outlet for
+// toasts (Layer/modalOutlet.ts), in stack order.
+
 import {
   use,
   useCallback,
   useEffect,
+  useInsertionEffect,
   useLayoutEffect,
   useRef,
   useState,
   type RefObject,
   type ReactNode,
 } from 'react';
+import {useCommittedRef} from '../hooks/useCommittedRef';
+import {useIsHydrating} from '../hooks/useIsHydrating';
+import {useSettledOpen} from '../hooks/useSettledOpen';
 import * as stylex from '@stylexjs/stylex';
 import type {BaseProps} from '../BaseProps';
 import type {DialogPurpose} from '../Dialog';
 import type {SpacingStep} from '../utils/types';
+import {isHTMLElement, isNode} from '../utils/nodeType';
+import {subscribeInput} from '../utils/inputStream';
+import {isFocusDetached} from '../utils/isFocusDetached';
 import {
   colorVars,
   durationVars,
@@ -99,17 +79,24 @@ import {
 } from '../theme/tokens.stylex';
 import {useDevWarning} from '../hooks/useDevWarning';
 import {useScrollLock} from '../hooks/useScrollLock';
-import {mergeProps} from '../utils';
+import {useMergedRefs} from '../hooks/useMergedRefs';
+import {holdInput} from '../Layer/inputHold';
+import {mergeProps} from '../utils/mergeProps';
 import {LayerDepthProvider} from '../Layer/LayerDepthContext';
 import {ModalAnnounceProvider} from '../hooks/ModalAnnounceProvider';
 import {useModalOutlet} from '../Layer/modalOutlet';
 import {useLayerDismissal} from '../Layer/useLayerDismissal';
-import {focusForLastInput} from '../utils/focusReturn';
+import {useFocusRegionContainment} from '../hooks/useFocusTrap';
+import {
+  prepareFocusRepairOnRemoval,
+  returnFocusForLastInput,
+} from '../utils/focusReturn';
 import {useInteractionModalityTracking} from '../utils/interactionModality';
 import {
   BottomSheetPanel,
   type BottomSheetPanelMotion,
   type BottomSheetPanelState,
+  type ScrimFade,
 } from './BottomSheetPanel';
 import {BottomSheetEdgeTint} from './BottomSheetEdgeTint';
 import {
@@ -147,6 +134,9 @@ import {
 export type {BottomSheetHeight, BottomSheetSnapPoint} from './BottomSheetPanel';
 import type {BottomSheetHeight, BottomSheetSnapPoint} from './BottomSheetPanel';
 import {BottomSheetEscapeContext} from './bottomSheetEscape';
+import {layerClickBoundary} from '../Layer/layerClickBoundary';
+import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
+import {useBackdropPress} from '../Layer/useBackdropPress';
 
 const styles = stylex.create({
   dialog: {
@@ -168,21 +158,23 @@ const styles = stylex.create({
   dialogOpen: {
     display: 'block',
   },
-  // An open standalone dialog is its panel's positioner: the panel sits at its
-  // block end, centred, with no wrapper between them
-  // (architecture:component-style-authoring INV7). A tap beside a narrower
-  // panel lands on the dialog itself, which light dismiss reads. The stack's
-  // recede (stackPositionerStyles) is applied to this dialog too, so a
-  // covered standalone sheet shrinks and lifts as one, panel and all.
+  // An open standalone dialog positions its panel: the panel sits at its
+  // block end, centred, with no wrapper. A tap beside a narrower panel lands
+  // on the dialog, which light dismiss reads. A flex row, not a grid: WebKit
+  // lays a grid host out again on each render inside the sheet, which makes
+  // each update slower. Not a column: WebKit then drops the content's
+  // block-end padding from the scroll range. In a row the panel's height is
+  // its own cross size, so a sheet taller than the viewport runs past the top
+  // edge, as in a grid. The stack's recede applies to this dialog too, so a
+  // covered sheet shrinks and lifts as one.
   dialogPanelHost: {
-    display: 'grid',
-    alignContent: 'end',
-    justifyItems: 'center',
+    display: 'flex',
+    justifyContent: 'center',
+    alignItems: 'flex-end',
   },
-  // A non-modal sheet is hosted in the top layer (manual popover), so it
-  // carries no page-level z-index (spec:AST-027). Below the Popover API
-  // floor `show()` leaves it in page stacking order as a reduced fallback:
-  // usable, but with no promise over later page content.
+  // A non-modal sheet is in the top layer as a manual popover, so it has no
+  // page z-index. Below the Popover API floor, `show()` leaves it
+  // in page stacking order as a reduced fallback.
   dialogNonModal: {
     pointerEvents: 'none',
     width: '100%',
@@ -215,18 +207,23 @@ const styles = stylex.create({
       },
     },
   },
+  // A sheet present on page load dims at once, with the
+  // reduced-motion collapse, so the transition still ends.
+  scrimSettled: {
+    '::backdrop': {
+      transitionDuration: '0.01s',
+    },
+  },
   /**
-   * The dim leaves with the sheet, on a curve that matches.
-   *
-   * A fade covers no distance, so the decelerate token front-loads its
-   * progress and simply ends it early: `--ease-standard` puts the scrim at 90%
-   * faded in 163ms of a 410ms close, leaving an undimmed page under a sheet
-   * that is still sliding across it. `linear` spends the duration it is given.
-   * Same reasoning the touch date picker's surface swap already carries.
+   * The dim leaves with the sheet, on a matching curve. A fade covers no
+   * distance, so `--ease-standard` would end it early: 90% faded after 163ms
+   * of a 410ms close, under a sheet that is still sliding. `linear` uses the
+   * whole duration. A touch drag's close writes its spring's progress as the
+   * easing instead, so the dim clears as the sheet slides out.
    */
   scrimClosing: {
     '::backdrop': {
-      transitionTimingFunction: 'linear',
+      transitionTimingFunction: 'var(--_sheet-scrim-easing, linear)',
     },
   },
   positioner: {
@@ -250,7 +247,7 @@ const styles = stylex.create({
   positionerStackMotion: {
     transformOrigin: '50% 0',
     transitionProperty: 'transform',
-    transitionDuration: durationVars['--duration-medium'],
+    transitionDuration: `calc(${durationVars['--duration-medium']} * ${reducedMotionTransform.factor} + ${reducedMotionTransform.settle})`,
     transitionTimingFunction: easeVars['--ease-standard'],
     '@media (prefers-reduced-motion: reduce)': {
       transitionDuration: '0.01s',
@@ -295,6 +292,39 @@ function scrimOpacityForView(view: BottomSheetStackView): '0' | '1' {
   return view.isStacked && !view.ownsScrim ? '0' : '1';
 }
 
+/**
+ * Writes the fade a touch drag's close paces on `dialog`'s scrim, or clears
+ * it when `fade` is null. `written` keeps the duration the host wrote, so a
+ * clear removes only that fade.
+ */
+function writeScrimFade(
+  dialog: HTMLDialogElement | null,
+  fade: ScrimFade | null,
+  written: {current: string | null},
+): void {
+  if (dialog == null) {
+    return;
+  }
+  const current = dialog.style.getPropertyValue('--_sheet-scrim-duration');
+  if (fade == null) {
+    // Remove only the fade this host wrote. A stack's 0s pin written since
+    // then stays.
+    if (written.current != null && current === written.current) {
+      dialog.style.removeProperty('--_sheet-scrim-duration');
+      dialog.style.removeProperty('--_sheet-scrim-easing');
+    }
+    written.current = null;
+    return;
+  }
+  // A stack's 0s pin hands the scrim over with no fade; it stays.
+  if (current === '0s') {
+    return;
+  }
+  written.current = `${fade.durationMs}ms`;
+  dialog.style.setProperty('--_sheet-scrim-duration', written.current);
+  dialog.style.setProperty('--_sheet-scrim-easing', fade.easing);
+}
+
 interface BottomSheetSharedProps extends BaseProps<HTMLDivElement> {
   /** Ref forwarded to the visual sheet panel <div>. */
   ref?: React.Ref<HTMLDivElement>;
@@ -312,7 +342,9 @@ interface BottomSheetSharedProps extends BaseProps<HTMLDivElement> {
    * unless the theme sets `padding` on `bottom-sheet`), matching Dialog. The
    * content box is a container: a Section that is its only child escapes the
    * padding, and bleed children such as Table and Divider compensate against
-   * it. Pass `0` for content that supplies its own inset.
+   * it. Pass `0` for content that supplies its own inset. Whatever the padding,
+   * the block-start inset is never less than the grab bar's height
+   * (`--spacing-6`), so resting content starts below the bar.
    */
   padding?: SpacingStep;
 
@@ -410,19 +442,56 @@ function StandaloneBottomSheet({
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLElement | null>(null);
+  // A field with `autoFocus` takes focus while React commits it, before the
+  // sheet is shown. The focus event it fires names the element that lost
+  // focus, which is the opener.
+  const autoFocusOpenerRef = useRef<Element | null>(null);
   // Whether focus was inside this sheet when its close began. A non-modal
   // sheet leaves the page interactive, so it returns focus to its opener
   // only if the person was still in the sheet; a modal sheet always does.
   const hadFocusAtCloseRef = useRef(false);
-  const finalFocusRefRef = useRef(finalFocusRef);
-  finalFocusRefRef.current = finalFocusRef;
+  // The element in this sheet that last had focus, until focus moves out.
+  // Content that closes with the sheet is removed before the close's layout
+  // effect runs, and its focus falls to the page body. This element shows
+  // that the focus was in the sheet.
+  const focusedInSheetRef = useRef<Node | null>(null);
+  // While the note is held, focus landing on the page clears it, also after
+  // its element was removed, when the element fires no blur.
+  const stopFocusWatchRef = useRef<(() => void) | null>(null);
+  const forgetFocusInSheet = useCallback(() => {
+    focusedInSheetRef.current = null;
+    stopFocusWatchRef.current?.();
+    stopFocusWatchRef.current = null;
+  }, []);
+  // The committed `finalFocusRef`. The stack reads it when it closes the
+  // sheet, which can happen in a layout effect.
+  const finalFocusRefRef = useCommittedRef(finalFocusRef);
   // A sheet rendered in another sheet's content is presented only while that
   // sheet is open: it leaves with its host and, if its own state is still
   // open, comes back when the host does (see BottomSheetHostContext). Its
   // state stays the consumer's; nothing here writes it.
   const host = use(BottomSheetHostContext);
   const isHostOpen = host?.isOpen ?? true;
-  const isOpen = isOpenProp && isHostOpen;
+  // A sheet open on the server renders closed until hydration. It opens in
+  // the next render, the first one that can enter its native host. A
+  // <dialog> painted open with aria-modal before it is modal claims a state
+  // it does not have.
+  const isHydrating = useIsHydrating();
+  const isOpen = isOpenProp && isHostOpen && !isHydrating;
+  // A sheet open on the server opens settled, with no rise or fade-in. Later
+  // opens and closes animate. It latches on its own request, not its host's
+  // state, because a hydrating host reads as closed. The latch ends when the
+  // settled entry's transition ends, so a later drag settle glides.
+  const [settledOpen, releaseSettledOpen] = useSettledOpen(
+    isOpenProp,
+    isOpen,
+    false,
+  );
+  const isEntrySettled = settledOpen && isOpen;
+  // Only a modal sheet contains Tab; a non-modal one leaves the page's focus
+  // order alone. A closing sheet stops containing as soon as it starts to
+  // leave.
+  useFocusRegionContainment(dialogRef, isOpen && hasScrim);
   // Presentation outlives the controlled prop: a closing sheet stays mounted
   // and in its native host through its exit, and only its motion completion
   // (or a replace finishing) clears it. The open flip is derived during
@@ -441,18 +510,22 @@ function StandaloneBottomSheet({
     BOTTOM_SHEET_STACK_DEFAULT_VIEW,
   );
   const isOpenRef = useRef(isOpen);
-  isOpenRef.current = isOpen;
+  // Written at commit: a render React discards, as a suspended transition
+  // does, must not change the scrim. The insertion effect runs before any
+  // layout effect, so a nested sheet's registry call in the same commit sees
+  // the new state too.
+  useInsertionEffect(() => {
+    isOpenRef.current = isOpen;
+  }, [isOpen]);
   // Closed and being replaced by the sheet that opened in the same update:
   // the panel is retained (stays, aligns, fades) instead of sliding out.
   const isReplaced = !isOpen && isPresented && stackView.replacedMotion != null;
-  // Whether a replace pairs this close is known only once every sheet of the
-  // commit has reported to the registry, in the layout phase. Until the
-  // registry has answered (a synchronous re-render later, before paint) the
-  // panel holds its open pose: an exit pose rendered first and read back by
-  // the panel's own style query would start the exit transition, and the
-  // reversal into the retained pose would then snap the panel to rest. The
-  // flag is keyed to the close it settles: every change of `isOpen` starts
-  // it over, during render, and the layout effect below settles a close.
+  // Only the layout phase knows if a replace pairs this close. Until the
+  // registry answers (a synchronous re-render before paint), the panel holds
+  // its open pose. An exit pose rendered first would start the exit
+  // transition, and the reversal would snap the panel to rest. Each change of
+  // `isOpen` restarts the flag during render, and the layout effect below
+  // settles a close.
   const [isCloseSettled, setIsCloseSettled] = useState(false);
   const [settledIsOpen, setSettledIsOpen] = useState(isOpen);
   if (settledIsOpen !== isOpen) {
@@ -491,9 +564,11 @@ function StandaloneBottomSheet({
     },
     [],
   );
+  // The stack's view for the handlers. The registry's `onView` writes it with
+  // each view it reports, together with the state.
   const stackViewRef = useRef(stackView);
-  stackViewRef.current = stackView;
   const scrimWriteRef = useRef<BottomSheetScrimWrite>({frame: null});
+  // Releases the pending scrim write frame on unmount.
   useEffect(() => () => cancelScrimWrite(scrimWriteRef.current), []);
   const writeScrim = useCallback(
     (opacity: '0' | '1') =>
@@ -512,6 +587,18 @@ function StandaloneBottomSheet({
       String(opacity),
     );
   }, []);
+  // The fade duration a touch drag's close wrote, until that close ends.
+  const scrimFadeRef = useRef<string | null>(null);
+  const handleScrimFade = useCallback(
+    (panel: HTMLElement, fade: ScrimFade | null) => {
+      const view = stackViewRef.current;
+      if (view.isStacked && !view.ownsScrim) {
+        return;
+      }
+      writeScrimFade(panel.closest('dialog'), fade, scrimFadeRef);
+    },
+    [],
+  );
 
   // A sheet joins the registry for as long as it is presented. For a modal
   // sheet the registry shows the dialog (in open order, repairing same-commit
@@ -524,7 +611,18 @@ function StandaloneBottomSheet({
       return;
     }
     const key = stackKeyRef.current;
-    return registerBottomSheet(
+    const dialog = dialogRef.current;
+    // Removing an open dialog runs no close, so focus would drop to the page.
+    // After the commit, the repair sends focus where a close would, if the
+    // removal lost focus.
+    const repairOnRemoval =
+      dialog == null
+        ? null
+        : prepareFocusRepairOnRemoval(dialog, {keepRestingFocus: true});
+    // Where focus returns when the sheet leaves, read when it leaves.
+    const getReturnTarget = () =>
+      finalFocusRefRef.current?.current ?? triggerRef.current;
+    const leave = registerBottomSheet(
       {
         key,
         getElement: () => dialogRef.current,
@@ -534,8 +632,16 @@ function StandaloneBottomSheet({
             return;
           }
           if (triggerRef.current == null) {
-            triggerRef.current = document.activeElement as HTMLElement | null;
+            const focused = document.activeElement as HTMLElement | null;
+            const opener = autoFocusOpenerRef.current;
+            triggerRef.current =
+              focused != null &&
+              dialog.contains(focused) &&
+              isHTMLElement(opener)
+                ? opener
+                : focused;
           }
+          autoFocusOpenerRef.current = null;
           if (!hasScrim) {
             showSheetHostNonModal(dialog, panelRef.current);
             return;
@@ -548,8 +654,7 @@ function StandaloneBottomSheet({
         },
         hide: () => closeDialogKeepingFocus(dialogRef.current),
         focus: reason => focusSheetPanel(panelRef.current, reason, hasScrim),
-        getReturnTarget: () =>
-          finalFocusRefRef.current?.current ?? triggerRef.current,
+        getReturnTarget,
         onView: view => {
           stackViewRef.current = view;
           setStackView(view);
@@ -582,15 +687,56 @@ function StandaloneBottomSheet({
       isOpenRef.current,
       hasScrim,
     );
-  }, [hasScrim, shouldPresent, writeScrim]);
+    return () => {
+      forgetFocusInSheet();
+      // Read before the registry lets go of the sheet beneath. Focus the
+      // person had already moved out of the sheet to the page body stays
+      // there: the removal did not lose it.
+      if (repairOnRemoval != null && isSheetHostPresented(dialog)) {
+        const returnTarget = getReturnTarget();
+        const revealed = hasScrim ? getBottomSheetBeneath(key) : null;
+        repairOnRemoval(() => {
+          // The sheet beneath left too. Its own repair returns focus for the
+          // stack.
+          if (revealed != null && !revealed.element.isConnected) {
+            return;
+          }
+          if (
+            revealed != null &&
+            (returnTarget == null || !revealed.element.contains(returnTarget))
+          ) {
+            revealed.focus();
+          } else if (returnTarget != null && returnTarget.isConnected) {
+            returnFocusForLastInput(returnTarget);
+          }
+        });
+      }
+      leave();
+    };
+  }, [
+    finalFocusRefRef,
+    forgetFocusInSheet,
+    hasScrim,
+    shouldPresent,
+    writeScrim,
+  ]);
   useLayoutEffect(() => {
     if (!isOpen) {
-      // Read before the browser's focus fixup for the exiting sheet's
-      // `inert` runs (at the next rendering opportunity), so this is where
-      // focus was when the person closed the sheet.
+      // Where focus was when the person closed the sheet. The closing sheet
+      // is not inert yet, so focus has not moved.
       const dialog = dialogRef.current;
-      hadFocusAtCloseRef.current =
-        dialog != null && dialog.contains(dialog.ownerDocument.activeElement);
+      const focusedInSheet = focusedInSheetRef.current;
+      forgetFocusInSheet();
+      if (dialog == null) {
+        hadFocusAtCloseRef.current = false;
+      } else {
+        const doc = dialog.ownerDocument;
+        hadFocusAtCloseRef.current =
+          dialog.contains(doc.activeElement) ||
+          (focusedInSheet != null &&
+            !focusedInSheet.isConnected &&
+            isFocusDetached(doc));
+      }
     }
     if (shouldPresent) {
       setBottomSheetOpen(stackKeyRef.current, isOpen);
@@ -601,20 +747,15 @@ function StandaloneBottomSheet({
       // eslint-disable-next-line @eslint-react/set-state-in-effect -- settles the close once the registry has answered
       setIsCloseSettled(true);
     }
-  }, [hasScrim, isOpen, shouldPresent]);
+  }, [forgetFocusInSheet, hasScrim, isOpen, shouldPresent]);
 
-  // Host app-global surfaces (toasts) inside this sheet while it is an open
-  // modal, so they stay visible and operable above it. Every open scrim sheet
-  // supplies an outlet (each is an active native modal); the latest outlet —
-  // the one global hosts render into — follows the sheet stack's order among
-  // sheets rather than the order the sheets were supplied in, so a toast lands
-  // in the top sheet, and when that sheet closes the sheet it reveals becomes
-  // the latest sheet again and takes the toasts back; a Dialog opened from a
-  // sheet is supplied later and stays above every sheet. A closing sheet stays modal through its
-  // exit animation, but inert and hidden, so it stops supplying as soon as it
-  // starts closing. The registry reports a lone open sheet as the top one.
-  // Passive: it runs after the layout effects that present.
-  useModalOutlet(
+  // An open modal sheet hosts app-global surfaces (toasts), so they stay
+  // visible above it. The latest outlet follows the sheet stack's order, so a
+  // toast lands in the top sheet and goes back to the revealed sheet when the
+  // top one closes. A Dialog opened from a sheet stays above every sheet. A
+  // closing sheet stops supplying when it starts to close. Passive: it runs
+  // after the layout effects that present.
+  const outletRef = useModalOutlet(
     dialogRef,
     isOpen && hasScrim,
     stackView.isTop,
@@ -679,19 +820,15 @@ function StandaloneBottomSheet({
         hideSheetHost(dialog);
       }
       setIsPresented(false);
-      // The returned focus shows the focus-visible ring only after keyboard
-      // input (`architecture:interaction-modality` INV1). The native close
-      // may already have restored focus to the target with a ring; the helper
-      // clears it first.
+      // The native close can show a focus ring on the target. Clear it. The
+      // ring shows only after keyboard input.
       //
-      // With a sheet still open beneath this one, focus returns into that
-      // sheet: to the opener when it is there, else to the sheet's panel.
+      // If a sheet is open below, focus goes to this sheet's opener when it is
+      // in that sheet, else to that sheet's panel.
       //
-      // An explicit `finalFocusRef` always receives focus, as released. The
-      // recorded opener of a non-modal sheet does so only if the person was
-      // still in the sheet when it closed (`hidePopover()` never moves
-      // focus, and the page behind it was live, so focus the person took
-      // elsewhere stays there).
+      // A non-modal sheet returns focus to its opener only if focus was still
+      // in the sheet. The page behind it stays live, so the person can move
+      // focus away first.
       const revealed = hasScrim
         ? getBottomSheetBeneath(stackKeyRef.current)
         : null;
@@ -704,14 +841,15 @@ function StandaloneBottomSheet({
       ) {
         revealed.focus();
       } else if (returnTarget != null) {
-        focusForLastInput(returnTarget);
+        returnFocusForLastInput(returnTarget);
       }
       triggerRef.current = null;
     },
     [finalFocusRef, hasScrim, isOpen],
   );
 
-  useInteractionModalityTracking();
+  const {ref: modalityRef} = useInteractionModalityTracking();
+  const dialogComposedRef = useMergedRefs(dialogRef, modalityRef);
   useScrollLock(shouldPresent && hasScrim);
   useDevWarning(
     'BottomSheet',
@@ -766,13 +904,14 @@ function StandaloneBottomSheet({
     },
     [dismissOnEscape, shouldDismissOnCloseRequest],
   );
-  const handleClick = useCallback(
-    (event: React.MouseEvent<HTMLDialogElement>) => {
-      if (hasScrim && event.target === event.currentTarget) {
-        dismissOnLightInteraction();
-      }
-    },
-    [dismissOnLightInteraction, hasScrim],
+  // A press on the ::backdrop targets the <dialog> itself. The press must
+  // start and end there.
+  const handleBackdropPress = useCallback(() => {
+    dismissOnLightInteraction();
+  }, [dismissOnLightInteraction]);
+  const backdropPress = useBackdropPress(
+    handleBackdropPress,
+    hasScrim && isOpen && purpose === 'info',
   );
 
   const isExiting = !isOpen && isPresented;
@@ -780,8 +919,26 @@ function StandaloneBottomSheet({
   // makes everything outside it inert, this dialog included. A covered sheet
   // that contains no presented sheet is marked inert and hidden as well, so
   // the state is explicit; one that does contain the top sheet is left alone,
-  // because inert on it would reach the top sheet too.
-  const isInert = isExiting || stackView.isBlocked;
+  // because inert on it would reach the top sheet too. A replaced sheet is
+  // inert through its handoff. A sheet that exits otherwise is held by the
+  // layer runtime's input hold below.
+  const isInert = (isExiting && isReplaced) || stackView.isBlocked;
+  const isExitHeld = isExiting && !isReplaced && isCloseSettled;
+
+  // Syncs the exit with the layer runtime's input hold. Until the close
+  // settles, no closing sheet is held, so the first commit of a close never
+  // hides focus.
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current;
+    if (!isExitHeld || dialog == null) {
+      return;
+    }
+    return holdInput(dialog, {
+      until: new Promise<never>(() => {}),
+      scope: 'layer',
+      focus: 'kept-inside',
+    });
+  }, [isExitHeld]);
 
   return (
     <dialog
@@ -794,10 +951,11 @@ function StandaloneBottomSheet({
         // one. The backdrop is not a descendant and stays put.
         ...stackPositionerStyles(stackView),
         hasScrim && styles.scrim,
+        hasScrim && isEntrySettled && styles.scrimSettled,
         hasScrim && isExiting && styles.scrimClosing,
         !hasScrim && styles.dialogNonModal,
       )}
-      ref={dialogRef}
+      ref={dialogComposedRef}
       // A non-modal sheet is hosted in the top layer as a manual popover
       // (no light dismiss, no backdrop), so sheets order by presentation
       // without a page-level z-index. Below the Popover API floor the
@@ -816,11 +974,77 @@ function StandaloneBottomSheet({
         hasScrim && stackView.depth > 0 ? stackView.depth : undefined
       }
       onCancel={handleCancel}
-      onClick={handleClick}>
+      onFocusCapture={event => {
+        // Only a no-scrim close reads the note; a modal sheet always returns
+        // focus.
+        const view = event.currentTarget.ownerDocument.defaultView;
+        if (!hasScrim) {
+          focusedInSheetRef.current = event.target;
+          if (stopFocusWatchRef.current == null && view != null) {
+            stopFocusWatchRef.current = subscribeInput(
+              view,
+              'focusin',
+              page => {
+                const dialog = dialogRef.current;
+                if (
+                  dialog != null &&
+                  isNode(page.target) &&
+                  !dialog.contains(page.target)
+                ) {
+                  forgetFocusInSheet();
+                }
+              },
+            );
+          }
+        }
+        const from = event.relatedTarget;
+        if (
+          isOpenRef.current &&
+          !isSheetHostPresented(event.currentTarget) &&
+          autoFocusOpenerRef.current == null &&
+          !(isNode(from) && event.currentTarget.contains(from))
+        ) {
+          autoFocusOpenerRef.current = from;
+        }
+      }}
+      onBlurCapture={event => {
+        const to = event.relatedTarget;
+        if (isNode(to) && event.currentTarget.contains(to)) {
+          return;
+        }
+        const from = event.target;
+        if (to != null) {
+          if (focusedInSheetRef.current === from) {
+            forgetFocusInSheet();
+          }
+          return;
+        }
+        // Focus went to the page body. An element that is still in the page
+        // lost focus to a press on the page; a removed element did not. A tab
+        // or app switch also blurs it, but the page then has no focus and the
+        // person has not left the sheet.
+        queueMicrotask(() => {
+          if (
+            from.isConnected &&
+            from.ownerDocument.hasFocus() &&
+            focusedInSheetRef.current === from
+          ) {
+            forgetFocusInSheet();
+          }
+        });
+      }}
+      // Presses inside the sheet do not reach handlers around where it is
+      // written. The dialog, not the panel, is the root, as in a switcher.
+      {...layerClickBoundary({onClick: backdropPress.onClick})}
+      onPointerDownCapture={backdropPress.onPointerDownCapture}
+      onPointerUpCapture={backdropPress.onPointerUpCapture}
+      onPointerCancelCapture={backdropPress.onPointerCancelCapture}>
       <BottomSheetPanel
         {...props}
         ref={ref}
         state={panelState}
+        isEntrySettled={isEntrySettled}
+        onEntrySettled={releaseSettledOpen}
         isOpenRequested={isOpen}
         height={height}
         label={label}
@@ -830,7 +1054,9 @@ function StandaloneBottomSheet({
         xstyle={xstyle}
         onDismiss={dismissOnLightInteraction}
         onScrimOpacity={handleScrimOpacity}
+        onScrimFade={handleScrimFade}
         onElementChange={handlePanelElementChange}
+        handleRef={outletRef}
         onMotionStart={handleMotionStart}
         onMotionComplete={handleMotionComplete}>
         <ModalAnnounceProvider
@@ -886,6 +1112,7 @@ function SwitcherBottomSheetItem({
     registerSheetDialog,
     registerSheetPurpose,
     onBeforeSheetPresent,
+    onBeforeSheetShow,
     isCoveredInTopLayer,
     onSheetEnterStart,
     onSheetTransitionComplete,
@@ -895,6 +1122,11 @@ function SwitcherBottomSheetItem({
     onDialogCancel,
     onDialogClick,
     onDialogKeyDown,
+    onDialogPointerDownCapture,
+    onDialogPointerUpCapture,
+    onDialogPointerCancelCapture,
+    settledSheet,
+    releaseSettledSheet,
   } = switcher;
   const hasValidSheetId = typeof sheetId === 'string' && sheetId.length > 0;
   const phase = hasValidSheetId ? getSheetPhase(sheetId) : 'hidden';
@@ -909,6 +1141,9 @@ function SwitcherBottomSheetItem({
     phase === 'fading' ||
     phase === 'exiting';
   const isPresented = phase !== 'hidden';
+  // The step open on the server opens settled.
+  const isEntrySettled =
+    hasValidSheetId && isPresented && settledSheet === sheetId;
   const isTopSheet = phase === 'active' || phase === 'entering';
   const ownsScrim = hasValidSheetId && isScrimOwner(sheetId);
   // The flow is one level of the bottom-sheet stack; a sheet outside the flow
@@ -974,6 +1209,16 @@ function SwitcherBottomSheetItem({
     },
     [hasValidSheetId, onSheetScrimOpacityChange, sheetId],
   );
+  // The fade a touch drag's close wrote on this step's dialog, until that
+  // close ends. The step a drag closes becomes the flow's retained step, so
+  // its backdrop is the flow's scrim.
+  const scrimFadeRef = useRef<string | null>(null);
+  const handleScrimFade = useCallback(
+    (panel: HTMLElement, fade: ScrimFade | null) => {
+      writeScrimFade(panel.closest('dialog'), fade, scrimFadeRef);
+    },
+    [],
+  );
 
   useLayoutEffect(() => {
     if (!hasValidSheetId) {
@@ -1035,6 +1280,7 @@ function SwitcherBottomSheetItem({
           presentWithClearScrim(dialog);
         }
       } else {
+        onBeforeSheetShow();
         dialog.show();
       }
     }
@@ -1046,6 +1292,7 @@ function SwitcherBottomSheetItem({
     isInteractive,
     isPresented,
     onBeforeSheetPresent,
+    onBeforeSheetShow,
     ownsScrim,
     sheetId,
   ]);
@@ -1106,6 +1353,7 @@ function SwitcherBottomSheetItem({
       styles.dialog,
       isPresented && styles.dialogOpen,
       hasScrim && styles.scrim,
+      hasScrim && isEntrySettled && styles.scrimSettled,
       hasScrim && ownsScrim && isFlowClosing && styles.scrimClosing,
       !hasScrim && styles.dialogNonModalItem,
       !hasScrim && isTopSheet && styles.dialogNonModalItemTop,
@@ -1142,8 +1390,17 @@ function SwitcherBottomSheetItem({
       }
       role={purpose === 'required' ? 'alertdialog' : switcherDialogProps.role}
       onCancel={onDialogCancel}
-      onClick={onDialogClick}
-      onKeyDown={onDialogKeyDown}>
+      onKeyDown={onDialogKeyDown}
+      // Presses inside the sheet do not reach handlers around where it is
+      // written. The step's dialog, not the panel, is the root, because the
+      // switcher's handlers sit here and must still run.
+      {...layerClickBoundary({
+        ...switcherDialogProps,
+        onClick: onDialogClick,
+      })}
+      onPointerDownCapture={onDialogPointerDownCapture}
+      onPointerUpCapture={onDialogPointerUpCapture}
+      onPointerCancelCapture={onDialogPointerCancelCapture}>
       <div
         {...stylex.props(
           styles.positioner,
@@ -1158,6 +1415,8 @@ function SwitcherBottomSheetItem({
           {...props}
           ref={ref}
           state={panelState}
+          isEntrySettled={isEntrySettled}
+          onEntrySettled={releaseSettledSheet}
           isOpenRequested={hasValidSheetId && activeSheet === sheetId}
           height={height}
           label={label}
@@ -1167,6 +1426,7 @@ function SwitcherBottomSheetItem({
           xstyle={xstyle}
           onDismiss={dismissOnSwipe}
           onScrimOpacity={handleScrimOpacity}
+          onScrimFade={handleScrimFade}
           onElementChange={handlePanelElementChange}
           onMotionStart={handleMotionStart}
           onMotionComplete={handleMotionComplete}>

@@ -29,7 +29,15 @@ export const SWIFT_IOS_STRINGS_DIR = path.join(
 export const SWIFT_IOS_STRING_KEYS = [
   '@astryx.avatar.nameWithStatus',
   '@astryx.button.loading',
+  '@astryx.field.optional',
+  '@astryx.field.required',
+  '@astryx.input.readOnly',
+  '@astryx.input.statusButton.error',
+  '@astryx.input.statusButton.success',
+  '@astryx.input.statusButton.warning',
+  '@astryx.inputClearButton.tooltip',
   '@astryx.spinner.loading',
+  '@astryx.textInput.clearLabel',
   '@astryx.thumbnail.fallbackName',
   '@astryx.thumbnail.open',
   '@astryx.thumbnail.remove',
@@ -51,16 +59,23 @@ function localesDir() {
   return path.dirname(require.resolve('@astryxdesign/core/locales/en.json'));
 }
 
+/** One of core's locale catalogs, parsed, by its file name without `.json`. */
+export function readCoreCatalog(locale) {
+  return JSON.parse(
+    fs.readFileSync(path.join(localesDir(), `${locale}.json`), 'utf8'),
+  );
+}
+
 function quote(text) {
   return `"${text.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n')}"`;
 }
 
 /**
  * The generated `.strings` files, keyed by their path under
- * `core/Resources/`. Core's pseudo-locale is left out.
+ * `core/Resources/`. Core's pseudo-locale is left out. `dir` defaults to
+ * core's published catalogs.
  */
-export function renderSwiftIOSStrings() {
-  const dir = localesDir();
+export function renderSwiftIOSStrings(dir = localesDir()) {
   const locales = fs
     .readdirSync(dir)
     .filter(file => file.endsWith('.json') && file !== 'pseudo.json')
@@ -80,7 +95,12 @@ export function renderSwiftIOSStrings() {
     ];
     for (const key of SWIFT_IOS_STRING_KEYS) {
       const entry = catalog[key];
-      if (!entry) throw new Error(`${file} has no ${key}`);
+      // A catalog without a message falls back to English, as core does at
+      // run time; English itself must have every message.
+      if (!entry && locale.startsWith('en')) {
+        throw new Error(`${file} has no ${key}`);
+      }
+      if (!entry) continue;
       lines.push('', `/* ${entry.description.replace(/\*\//g, '* /')} */`);
       lines.push(`${quote(key)} = ${quote(entry.defaultMessage)};`);
     }

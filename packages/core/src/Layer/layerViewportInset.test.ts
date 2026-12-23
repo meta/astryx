@@ -11,14 +11,21 @@ import {readdirSync, readFileSync, statSync} from 'node:fs';
 import {join} from 'node:path';
 import {describe, expect, it} from 'vitest';
 import {layerViewportInset} from './layerViewportInset.stylex';
+import {unfoldedDuoInset} from './unfoldedDuoInset.stylex';
 import {clampInlineSize, isIntrinsicInlineSize} from './clampInlineSize';
 
 const EDGES = ['block-start', 'block-end', 'inline-start', 'inline-end'];
 
 // Surfaces that keep the same gutter by convention but are not anchor-mode
-// layers (spec:AST-059 non-goals), plus the module itself.
+// layers (spec:AST-059 non-goals), plus the module itself. AppShell reads the
+// device's insets for the page shell itself (its header and the end of its
+// content), not as a layer gutter. Lightbox's caption band reads the bottom
+// inset of its full-screen viewer.
 const GUTTER_OWNERS = new Set([
   'Layer/layerViewportInset.stylex.ts',
+  'Layer/unfoldedDuoInset.stylex.ts',
+  'AppShell/AppShell.tsx',
+  'Lightbox/Lightbox.tsx',
   'Dialog/Dialog.tsx',
   'Toast/ToastViewport.tsx',
   'BottomSheet/BottomSheetPanel.tsx',
@@ -43,7 +50,7 @@ function sourceFiles(dir: string): string[] {
 describe('layerViewportInset (spec:AST-059)', () => {
   it('reads the spacing step, the safe-area inset, and the app-declared inset for every edge (FR1, FR6)', () => {
     expect(layerViewportInset.gutterBlockStart).toBe(
-      'calc(max(var(--spacing-4), env(safe-area-inset-top, 0px)) + var(--astryx-layer-inset-block-start, 0px))',
+      'calc(max(var(--spacing-4), calc(env(safe-area-inset-top, 0px) * (1 - var(--_is-unfolded-duo, 0)))) + var(--astryx-layer-inset-block-start, 0px))',
     );
     expect(layerViewportInset.gutterBlockEnd).toBe(
       'calc(max(var(--spacing-4), env(safe-area-inset-bottom, 0px)) + var(--astryx-layer-inset-block-end, 0px))',
@@ -61,11 +68,22 @@ describe('layerViewportInset (spec:AST-059)', () => {
     }
   });
 
+  it('caps the block axis to the room the software keyboard leaves while it caps the layer (FR9)', () => {
+    expect(layerViewportInset.maxBlockSize).toContain(
+      'var(--_layer-keyboard-max-block-size, 100dvb)',
+    );
+    expect(layerViewportInset.maxBlockSizeFallback).toContain(
+      'var(--_layer-keyboard-max-block-size, 100vh)',
+    );
+  });
+
   it('caps both axes to the viewport minus both gutters, with env()-less fallbacks (FR2, FR3)', () => {
     expect(layerViewportInset.maxInlineSize).toMatch(/^calc\(100vi - /);
-    expect(layerViewportInset.maxBlockSize).toMatch(/^calc\(100dvb - /);
+    expect(layerViewportInset.maxBlockSize).toMatch(/^min\(calc\(100dvb - /);
     expect(layerViewportInset.maxInlineSizeFallback).toMatch(/^calc\(100vw - /);
-    expect(layerViewportInset.maxBlockSizeFallback).toMatch(/^calc\(100vh - /);
+    expect(layerViewportInset.maxBlockSizeFallback).toMatch(
+      /^min\(calc\(100vh - /,
+    );
     for (const value of [
       layerViewportInset.maxInlineSizeFallback,
       layerViewportInset.maxBlockSizeFallback,
@@ -80,6 +98,15 @@ describe('layerViewportInset (spec:AST-059)', () => {
     for (const value of Object.values(layerViewportInset)) {
       expect(value).not.toContain('100%');
     }
+  });
+
+  // defineConsts admits only static values, so the gutter repeats the
+  // corrected top inset instead of importing it.
+  it('repeats the unfolded-Duo top inset in the top gutter', () => {
+    expect(layerViewportInset.gutterBlockStart).toContain(
+      unfoldedDuoInset.topInset,
+    );
+    expect(layerViewportInset.gutterBlock).toContain(unfoldedDuoInset.topInset);
   });
 
   it('is the only gutter definition among anchor-mode layers (FR1, FR7)', () => {

@@ -29,7 +29,7 @@ const anatomy = [
     name: 'Code block',
     required: false,
     description:
-      'Fenced code block; long lines wrap rather than scroll sideways. A custom code renderer replaces the default part.',
+      'Fenced code block; long lines wrap rather than scroll sideways. A fence that shows a language label and has 10 or more lines gets a collapse toggle in its header; it starts expanded. A custom code renderer replaces the default part.',
   },
   {
     name: 'Blockquote',
@@ -53,7 +53,7 @@ const anatomy = [
     name: 'Image',
     required: false,
     description:
-      'Block image or unsafe-URL fallback; a custom image renderer replaces a safe default image.',
+      'Block image, or its alternative text in brackets when the image URL is empty; a custom image renderer replaces a default image that has a URL. An unsafe URL renders as the source text instead.',
   },
 ];
 
@@ -112,7 +112,7 @@ export const docs = {
       name: 'onLinkClick',
       type: '(href: string, event: MouseEvent) => void | false',
       description:
-        'Handler for link clicks. Return false to prevent the default navigation behavior. Link destinations in the markdown follow the shared navigation rule described on the Link `href` prop: a blocked destination renders as plain text and never reaches this handler or a custom link renderer. Image URLs use a separate, stricter policy (every data: URL is rejected).',
+        'Handler for link clicks. Return false to prevent the default navigation behavior. Link destinations in the markdown follow the shared navigation rule described on the Link `href` prop, and Markdown also rejects every data: URL in a link or an image: a rejected destination renders as plain text and never reaches this handler or a custom link renderer. A custom link renderer replaces the default link and does not receive this handler.',
     },
     {
       name: 'sources',
@@ -167,7 +167,7 @@ export const docs = {
     },
     {
       name: 'components',
-      type: 'MarkdownComponents',
+      type: 'Partial<MarkdownComponents>',
       description:
         'Custom React component overrides for rendered Markdown elements (code, inlineCode, math, link, heading, paragraph, image, blockquote, hr, citation). Providing math enables `$…$` inline and `$$…$$` display parsing and receives `{value, display}`; omit it when dollar text should stay literal.',
     },
@@ -238,6 +238,18 @@ export const docs = {
       },
     ],
   },
+  components: [
+    {
+      name: "MarkdownPluginNodeRenderer",
+      displayName: "Markdown Plugin Node Renderer",
+      description:
+        "Renders one parsed extension node exactly as Markdown renders it, with no element of its own; import it from `@astryxdesign/core/Markdown/plugin-renderer`. When no plugin renders the node, it shows the node source, or its plugin text for a node with no source.",
+      props: [
+        {name: "plugins", type: "ReadonlyArray<MarkdownPluginEntry>", description: "The plugins the node was parsed with, as passed to Markdown.", required: true},
+        {name: "node", type: "MarkdownExtensionNode", description: "One extension node from a parse with those plugins.", required: true},
+      ],
+    },
+  ],
   usage: {
     anatomy,
     description:
@@ -343,6 +355,16 @@ export const docs = {
         description:
           'Use Markdown for hand-authored layouts; use Text and Heading directly when you control the content.',
       },
+      {
+        guidance: false,
+        description:
+          'Do not pass plugins from a Server Component into Markdown: function-bearing plugin entries cannot cross the client boundary. Create them in client code. parseMarkdownAst can run plugins on the server, but it returns a parsed tree, and Markdown renders only a source string.',
+      },
+      {
+        guidance: false,
+        description:
+          'Do not rely on Markdown to sanitize what a custom renderer, a plugin renderer, or components.math returns. Markdown passes them inert text and parsed nodes; each renderer owns its own output and its accessible semantics.',
+      },
     ],
   },
   examples: [
@@ -380,7 +402,7 @@ const headingLinks = createMarkdownHeadingLinks({
 });
 const plugins = [headingLinks];
 
-function Guide({source}) {
+function Guide({source}: {source: string}) {
   const items = useOutlineFromMarkdown(source, {plugins});
   return (
     <>
@@ -543,11 +565,13 @@ import {createMarkdownPlugin} from '@astryxdesign/core/Markdown/plugins';
 import {createMarkdownRemarkTransform} from '@astryxdesign/core/Markdown/remark';
 
 // A synchronous transform-only Remark plugin in the usual attacher shape.
+type TreeNode = {type: string; value?: string; children?: TreeNode[]};
+
 const remarkRename =
-  ({from, to}) =>
-  tree => {
-    const rename = node => {
-      if (node.type === 'text') {
+  ({from, to}: {from: string; to: string}) =>
+  (tree: TreeNode) => {
+    const rename = (node: TreeNode) => {
+      if (node.type === 'text' && node.value != null) {
         node.value = node.value.split(from).join(to);
       }
       node.children?.forEach(rename);
@@ -575,7 +599,7 @@ import {Link} from '@astryxdesign/core/Link';
 const entityPlugins = [
   {
     pattern: /\\b([A-Z][A-Z0-9]+-\\d+)\\b/g,
-    render: (match, key) => (
+    render: (match: RegExpMatchArray, key: string) => (
       <Link key={key} href={\`/entities/\${match[1]}\`}>
         {match[0]}
       </Link>
@@ -593,7 +617,13 @@ const entityPlugins = [
       code: `
 import {BlockMath, InlineMath} from 'react-katex';
 
-function MathExpression({value, display}) {
+function MathExpression({
+  value,
+  display,
+}: {
+  value: string;
+  display: 'inline' | 'block';
+}) {
   const Component = display === 'block' ? BlockMath : InlineMath;
   return <Component math={value} />;
 }
@@ -645,7 +675,8 @@ export const docsZh = {
     {
       name: 'onLinkClick',
       type: '(href: string, event: MouseEvent) => void | false',
-      description: '链接点击处理器。返回 false 可阻止默认导航行为。',
+      description:
+        '链接点击处理器。返回 false 可阻止默认导航行为。自定义 link 渲染器会替换默认链接，且不会收到此处理器。',
     },
     {
       name: 'sources',
@@ -700,7 +731,7 @@ export const docsZh = {
     },
     {
       name: 'components',
-      type: 'MarkdownComponents',
+      type: 'Partial<MarkdownComponents>',
       description:
         '用于覆盖 Markdown 渲染元素的自定义 React 组件（code、inlineCode、math、link、heading、paragraph、image、blockquote、hr、citation）。提供 math 会启用 `$…$` 行内数学和 `$$…$$` 块级数学解析，并接收 `{value, display}`；不提供时美元符号保持原样。',
     },
@@ -881,8 +912,30 @@ export const docsZh = {
         description:
           'Use Markdown for hand-authored layouts; use Text and Heading directly when you control the content.',
       },
+      {
+        guidance: false,
+        description:
+          'Do not pass plugins from a Server Component into Markdown: function-bearing plugin entries cannot cross the client boundary. Create them in client code. parseMarkdownAst can run plugins on the server, but it returns a parsed tree, and Markdown renders only a source string.',
+      },
+      {
+        guidance: false,
+        description:
+          'Do not rely on Markdown to sanitize what a custom renderer, a plugin renderer, or components.math returns. Markdown passes them inert text and parsed nodes; each renderer owns its own output and its accessible semantics.',
+      },
     ],
   },
+  components: [
+    {
+      name: 'MarkdownPluginNodeRenderer',
+      displayName: 'Markdown Plugin Node Renderer',
+      description:
+        '按 Markdown 的方式渲染一个已解析的扩展节点，自身不渲染元素；从 `@astryxdesign/core/Markdown/plugin-renderer` 导入。没有插件渲染该节点时，显示节点源文本；节点没有源文本时显示其插件文本。',
+      props: [
+        {name: 'plugins', type: 'ReadonlyArray<MarkdownPluginEntry>', description: '解析该节点时使用的插件，与传给 Markdown 的相同。', required: true},
+        {name: 'node', type: 'MarkdownExtensionNode', description: '用这些插件解析得到的一个扩展节点。', required: true},
+      ],
+    },
+  ],
 };
 
 export const docsDense = {
@@ -976,12 +1029,22 @@ export const docsDense = {
       {
         guidance: true,
         description:
-          'Install createMarkdownHeadingLinks() through plugins to add all-depth stable IDs and inline trailing # copy buttons to built-in headings. useContainerReveal keeps each button hidden at fine-pointer rest and keyboard/touch reachable. Unmodified activation copies the canonical URL without navigation, hash mutation, or scrolling and shows a 1.5-second check; failures stay silent. Pass the same plugin entry to Markdown-derived Outline; use headingIdPrefix for multiple instances.',
+          'Install createMarkdownHeadingLinks() through plugins to add all-depth stable IDs and inline trailing # copy buttons to built-in headings. useContainerReveal keeps each button hidden at fine-pointer rest and keyboard/touch reachable. Unmodified activation copies the canonical URL without navigation, hash mutation, or scrolling and shows a 1.5-second check; a failed copy shows a cross and the name "Failed to copy value to clipboard." for the same time and announces it once. Pass the same plugin entry to Markdown-derived Outline; use headingIdPrefix for multiple instances.',
       },
       {
         guidance: false,
         description:
           'Use Markdown for hand-authored layouts; use Text and Heading directly when you control the content.',
+      },
+      {
+        guidance: false,
+        description:
+          'Do not pass plugins from a Server Component into Markdown; function-bearing entries cannot cross the client boundary. Create them in client code.',
+      },
+      {
+        guidance: false,
+        description:
+          'Do not rely on Markdown to sanitize custom, plugin, or math renderer output; each renderer owns its output and semantics.',
       },
     ],
   },
@@ -993,13 +1056,13 @@ export const docsDense = {
     isStreaming:
       'Incremental parse + fade-in for streamed chunks. Default: false.',
     onLinkClick:
-      '(href, event) => void|false. Return false prevents navigation. Link destinations follow the shared navigation rule (see Link href); blocked ones render as text. Image URLs: separate stricter policy.',
+      '(href, event) => void|false. Return false prevents navigation. Link destinations follow the shared navigation rule (see Link href), and every data: link or image URL is also dropped; rejected ones render as text. A custom link renderer does not receive it.',
     sources:
       'Record<string, MarkdownSource>. Citation sources by ID. [id]/【id】 markers render as chips.',
     citationStyle:
       "'label'|'number'. label=chip w/ title+icon, number=compact badge. Default: 'label'.",
     contentWidth:
-      'number|string. Max width for prose (headings, paragraphs, lists). Tables/code unconstrained.',
+      'number|string. Max width for prose (headings, paragraphs, lists). Tables/code unconstrained. Default: 680.',
     contentAlign:
       "'start'|'center'. Prose alignment when contentWidth < container. Default: 'start'.",
     plugins:
@@ -1014,5 +1077,18 @@ export const docsDense = {
     className: 'CSS class. Prefer xstyle.',
     style: 'Inline styles. Prefer xstyle.',
     'data-testid': 'Test selector.',
+    display: "display type; default block; 'inline' for markdown spans inside text",
+    codeLanguages: 'CodeBlock languages a fence may name (imported one by one or from createCodeLanguage); listed one wins over a built-in, later entry wins; pass the same list to RichTextEditor/RichTextView',
   },
+  components: [
+    {
+      name: 'MarkdownPluginNodeRenderer',
+      description:
+        'renders one parsed extension node as Markdown does, no element of its own; import from @astryxdesign/core/Markdown/plugin-renderer; unrendered node shows its source (or plugin text)',
+      propDescriptions: {
+        plugins: 'the plugins the node was parsed with, as passed to Markdown',
+        node: 'one extension node from a parse with those plugins',
+      },
+    },
+  ],
 };

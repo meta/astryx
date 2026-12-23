@@ -9,9 +9,10 @@
  * SYNC: When CodeEditor.tsx changes, update tests to match new behavior
  */
 
-import {describe, it, expect, vi} from 'vitest';
-import {render, screen, fireEvent} from '@testing-library/react';
+import {describe, it, expect, vi, afterEach} from 'vitest';
+import {render, screen, fireEvent, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import {SYNC_TOKENIZE_THRESHOLD} from '@astryxdesign/core/CodeBlock';
 import {CodeEditor} from './CodeEditor';
 
 /** Place a collapsed caret at a character offset inside the editor. */
@@ -51,6 +52,33 @@ function renderEditor(value = '', props: {escapeHint?: string} = {}) {
 }
 
 describe('CodeEditor', () => {
+  it('keeps the code left-to-right inside a right-to-left page', () => {
+    render(
+      <div dir="rtl">
+        <CodeEditor label="Code" value="const a = 1;" onChange={() => {}} />
+      </div>,
+    );
+    const editor = screen.getByRole('textbox', {name: 'Code'});
+    expect(editor.closest('[dir]')).toHaveAttribute('dir', 'ltr');
+  });
+
+  it('lets the placeholder take its own text direction', () => {
+    render(
+      <div dir="rtl">
+        <CodeEditor
+          label="Code"
+          value=""
+          onChange={() => {}}
+          placeholder="اكتب الكود هنا..."
+        />
+      </div>,
+    );
+    expect(screen.getByText('اكتب الكود هنا...')).toHaveAttribute(
+      'dir',
+      'auto',
+    );
+  });
+
   it('uses the label prop as the accessible name', () => {
     render(
       <CodeEditor
@@ -223,5 +251,48 @@ describe('CodeEditor', () => {
       'tabindex',
       '0',
     );
+  });
+
+  describe('custom tokenizer', () => {
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    // jsdom has no CSS Custom Highlight API, so the editor skips highlighting
+    // unless the test provides it.
+    function stubHighlightAPI() {
+      vi.stubGlobal('CSS', {highlights: new Map()});
+      vi.stubGlobal('Highlight', class extends Set<Range> {});
+    }
+
+    function renderWithTokenizer(value: string) {
+      const tokenizer = vi.fn(() => []);
+      render(
+        <CodeEditor
+          value={value}
+          onChange={() => {}}
+          language="typescript"
+          label="Edit snippet"
+          tokenizer={tokenizer}
+        />,
+      );
+      return tokenizer;
+    }
+
+    it('tokenizes a short value with the custom tokenizer', () => {
+      stubHighlightAPI();
+      const value = 'const a = 1;';
+      const tokenizer = renderWithTokenizer(value);
+      expect(tokenizer).toHaveBeenCalledWith(value, 'typescript');
+    });
+
+    it('tokenizes a value at the async threshold with the custom tokenizer', async () => {
+      stubHighlightAPI();
+      const value = 'x'.repeat(SYNC_TOKENIZE_THRESHOLD + 500);
+      const tokenizer = renderWithTokenizer(value);
+      await waitFor(() => {
+        expect(tokenizer).toHaveBeenCalledWith(value, 'typescript');
+      });
+    });
   });
 });

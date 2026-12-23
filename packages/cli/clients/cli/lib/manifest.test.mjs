@@ -18,10 +18,25 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
-import {describe, it, expect} from 'vitest';
-import {program, JSON_SUPPORTED} from '../index.mjs';
+import {afterAll, beforeAll, describe, it, expect} from 'vitest';
+import {JSON_SUPPORTED} from '../index.mjs';
+import {program} from '../program.mjs';
 import {buildManifest} from './manifest.mjs';
 import {runCli} from '../../../test-utils/run-cli.mjs';
+import {compareText} from '../../../foundation/text/compare-text.mjs';
+
+/**
+ * Every temporary folder these tests make lives here, removed once they
+ * finish. It is made in beforeAll, not when the module loads: Vitest skips
+ * both hooks when a run filters out every test here.
+ */
+let TEMP_ROOT = '';
+beforeAll(() => {
+  TEMP_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), 'astryx-manifest-test-'));
+});
+afterAll(() => {
+  fs.rmSync(TEMP_ROOT, {recursive: true, force: true});
+});
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
@@ -52,6 +67,11 @@ const CLI_LAYER_TYPES = {
   manifest: ['manifest'],
   'theme build': ['theme.build.batch'],
   'theme add': ['theme.list'],
+  'experimental icon add': ['icon.search'],
+  'experimental icon map': ['icon.search'],
+  'experimental icon use': ['icon.search'],
+  'experimental icon new-set': ['icon.search'],
+  'experimental icon new-definition': ['icon.search'],
 };
 
 const manifest = buildManifest(program, {jsonSupported: JSON_SUPPORTED, version: '0.0.0-test'});
@@ -144,7 +164,7 @@ describe('manifest: drift guards', () => {
   });
 
   it('lists upgrade.registry, which `upgrade --registry --json` emits', async () => {
-    const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'astryx-manifest-'));
+    const cwd = fs.mkdtempSync(path.join(TEMP_ROOT, 'astryx-manifest-'));
     fs.writeFileSync(path.join(cwd, 'package.json'), '{"name":"app","version":"1.0.0"}');
     const {status, stdout} = await runCli(['--json', 'upgrade', '--registry'], {cwd});
     expect(status).toBe(0);
@@ -153,7 +173,7 @@ describe('manifest: drift guards', () => {
   });
 
   it('lists theme.list for theme add, which lists themes when given no slug', async () => {
-    const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'astryx-manifest-'));
+    const cwd = fs.mkdtempSync(path.join(TEMP_ROOT, 'astryx-manifest-'));
     fs.writeFileSync(path.join(cwd, 'package.json'), '{"name":"app","version":"1.0.0"}');
     const {status, stdout} = await runCli(['--json', 'theme', 'add'], {cwd});
     expect(status).toBe(0);
@@ -206,7 +226,7 @@ describe('manifest: drift guards', () => {
       if (!entry.subcommands) continue;
       const names = entry.subcommands.map((s) => s.name);
       expect(names, `subcommands of "${entry.name}" are not sorted`).toEqual(
-        [...names].sort((a, b) => a.localeCompare(b)),
+        [...names].sort(compareText),
       );
     }
   });
@@ -244,7 +264,18 @@ describe('manifest: shape', () => {
     const detail = manifest.globalOptions.find((o) => o.flag.includes('--detail'));
     expect(detail.type).toBe('enum');
     expect(detail.choices).toEqual(['full', 'compact', 'brief']);
-    expect(detail.default).toBe('full');
+    expect(allEntries.flatMap((c) => c.options).some((o) => o.default != null)).toBe(true);
+  });
+
+  it('names no single --detail default, since each read picks its own', async () => {
+    const detail = manifest.globalOptions.find((o) => o.flag.includes('--detail'));
+    expect(detail).not.toHaveProperty('default');
+    const help = await runCli(['help']);
+    const line = help.stdout.split('\n').find((l) => l.includes('--detail <level>'));
+    expect(line).toContain(
+      'Lists default to brief, a component read to compact, and a hook or docs read to full',
+    );
+    expect(line).not.toContain('default: "full"');
   });
 
   it('each command entry carries the required fields', () => {

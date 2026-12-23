@@ -51,6 +51,9 @@ export const RadioListGroupSelectedVertical = storyFor(
 export const RadioListGroupNoneSelected = storyFor(
   'radio-list-group-none-selected',
 );
+export const RadioListGroupClearableNone = storyFor(
+  'radio-list-group-clearable-none',
+);
 export const RadioListGroupRequiredInvalidDescribed = storyFor(
   'radio-list-group-required-invalid-described',
 );
@@ -95,6 +98,10 @@ export const SegmentedOptionGroupDisabled = storyFor(
 export const SegmentedOptionGroupDisabledWithMessage = storyFor(
   'segmented-option-group-disabled-with-message',
 );
+
+export const PaginationDotsGroup = storyFor('pagination-dots-group');
+export const PaginationDotUnselected = storyFor('pagination-dot-unselected');
+export const PaginationDotSelected = storyFor('pagination-dot-selected');
 
 export const MenuGroupSelected = storyFor('menu-group-selected');
 export const MenuGroupNoneSelected = storyFor('menu-group-none-selected');

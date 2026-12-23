@@ -7,7 +7,7 @@ export const doc = {
   name: 'CheckboxInput',
   displayName: 'Checkbox Input',
   description:
-    'Interactive checkboxes showing checked, unchecked, and indeterminate states with descriptions.',
+    'A checked and an unchecked interactive checkbox.',
   isReady: true,
   isShowcase: true,
   aspectRatio: 16 / 9,

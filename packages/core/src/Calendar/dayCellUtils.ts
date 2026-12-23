@@ -26,7 +26,8 @@ export interface DayCellStateInput {
   rangeEnd: PlainDate | null;
   previewStart: PlainDate | null;
   previewEnd: PlainDate | null;
-  today: PlainDate;
+  /** Today, or `null` on the server and while hydrating. */
+  today: PlainDate | null;
   isDisabled: boolean;
   isOutside: boolean;
 }
@@ -37,7 +38,7 @@ export interface DayCellStateInput {
  * Outside (adjacent-month) days never receive selection, range, or preview
  * state: in the two-month layout the same date renders in both panes, and
  * highlighting the spillover copy would duplicate the selection onto the wrong
- * month's pane (#2715).
+ * month's pane.
  */
 export function computeDayCellState(input: DayCellStateInput): DayCellState {
   const {
@@ -56,7 +57,7 @@ export function computeDayCellState(input: DayCellStateInput): DayCellState {
 
   return {
     effectivelyDisabled: isDisabled || isOutside,
-    isToday: !isOutside && plainDateIsEqual(date, today),
+    isToday: !isOutside && today != null && plainDateIsEqual(date, today),
     isSelected: !!(
       !isOutside &&
       mode === 'single' &&
@@ -108,7 +109,7 @@ export function computeDayCellState(input: DayCellStateInput): DayCellState {
  *
  * Rounds at the run's endpoints and the grid row edges, and also caps the
  * highlight where the run meets a break in continuity — a neighbouring cell
- * that is disabled or an adjacent-month (outside) day (#2715).
+ * that is disabled or an adjacent-month (outside) day.
  */
 function computeHighlightRounding(input: {
   isStart: boolean;

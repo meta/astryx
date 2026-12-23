@@ -12,6 +12,7 @@ export const docs = {
   title: 'Quick Start',
   category: 'guide',
   keywords: [
+    'authoring',
     'make a package',
     'make an integration',
     'first integration',
@@ -69,7 +70,7 @@ export const docs = {
         {
           type: 'code',
           lang: 'text',
-          code: 'component contribution added\n\n[ok] AcmeCarousel\n\nDeclare component root ./components in astryx.integration.mjs.\n\n- components/AcmeCarousel.doc.mjs\n- components/AcmeCarousel.tsx\n- package.json\n- astryx.integration.mjs',
+          code: 'component contribution added\n\n[ok] AcmeCarousel\n\nDeclared component root ./components in astryx.integration.mjs.\n\n- components/AcmeCarousel.doc.mjs\n- components/AcmeCarousel.tsx\n- package.json\n- astryx.integration.mjs',
         },
         {
           type: 'prose',

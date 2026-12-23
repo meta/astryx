@@ -29,6 +29,12 @@ export const docs = {
       required: true,
     },
     {
+      name: 'getRowLabel',
+      type: '(item: T) => string',
+      description:
+        'Derive a human-readable row identity for the chevron accessible name. Astryx combines it with localized expand/collapse wording. Omit it, or return blank text, to keep the generic "Expand row" and "Collapse row" labels.',
+    },
+    {
       name: 'renderExpanded',
       type: '(item: T) => ReactNode',
       description:
@@ -59,14 +65,20 @@ export const docs = {
       name: 'animatedLayout',
       type: 'AnimatedLayout',
       description:
-        "A handle from useAnimatedLayout. With it, opening or closing a panel glides the rows after it (and the content after the table) to their new places instead of jumping, the opening panel plays in on the same motion, and each row's divider moves with it. Under Reduce Motion the rows fade in place on a touch screen and change at once with a mouse; in a table with column lines (dividers columns or grid, which do not move yet) they change at once. Without it, rows jump.",
+        "A handle from useAnimatedLayout. With it, opening or closing a panel glides the rows after it (and the content after the table) to their new places instead of jumping, the opening panel plays in on the same motion, and each row's divider moves with it. Under Reduce Motion the rows fade in place on every pointer; in a table with column lines (dividers columns or grid, which do not move yet) they change at once. Without it, rows jump.",
     },
   ],
   examples: [
     {
       label: 'Master-detail order rows',
-      code: `const [expandedKeys, setExpandedKeys] = useState(new Set());
-const expansion = useTableRowExpansion({
+      code: `interface Order extends Record<string, unknown> {
+  id: string;
+  name: string;
+}
+
+const [expandedKeys, setExpandedKeys] = useState(() => new Set<string>());
+// Pass the row type: TypeScript cannot infer it from the config.
+const expansion = useTableRowExpansion<Order>({
   expandedKeys,
   onToggle: key =>
     setExpandedKeys(prev => {
@@ -75,39 +87,27 @@ const expansion = useTableRowExpansion({
       return next;
     }),
   getRowKey: item => item.id,
+  getRowLabel: item => item.name,
   renderExpanded: item => <OrderDetails order={item} />,
 });
 
 <Table data={orders} columns={columns} idKey="id" plugins={{expansion}} />;`,
     },
     {
-      label: 'Migrating from tree rows to the tree plugin',
-      code: `// useTableRowExpansion is now for DETAIL PANELS, not tree rows. If you used
-// it to render nested child rows that reuse the parent columns, move to
-// useTableTreeData + useTableTreeState.
-
-// BEFORE (tree rows via useTableRowExpansion + useTableRowExpansionState):
-const {data, expansionConfig} = useTableRowExpansionState({
-  baseData: tree,
-  getChildren: item => item.children ?? [],
-  getRowKey: item => item.id,
-  expandedKeys,
-  setExpandedKeys,
-});
-const expansion = useTableRowExpansion(expansionConfig);
-<Table data={data} columns={columns} idKey="id" plugins={{expansion}} />;
-
-// AFTER (tree rows via the tree plugin):
+      label: 'Tree rows: use the tree plugin',
+      code: `// useTableRowExpansion renders DETAIL PANELS, not tree rows. For nested
+// child rows that reuse the parent columns, use useTableTreeState +
+// useTableTreeData.
 const {visibleData, treeConfig} = useTableTreeState({
-  data: tree,                   // nested data
+  data: fileTree,               // nested data
   idKey: 'id',                  // or a function: idKey={item => item.id}
   childrenKey: 'children',      // replaces getChildren
   defaultExpandedIds: ['root'], // or controlled: expandedIds + onExpandedIdsChange
 });
 const tree = useTableTreeData({
   ...treeConfig,
-  hasExpandAllControl: true,    // was isAllExpanded + onToggleExpandAll
-  hasRowClickExpansion: true,   // same prop name
+  hasExpandAllControl: true,    // expand-all / collapse-all toggle in the header
+  hasRowClickExpansion: true,   // a row click toggles its children
 });
 <Table data={visibleData} columns={columns} idKey="id" plugins={{tree}} />;`,
     },
@@ -122,6 +122,8 @@ export const docsDense = {
     expandedKeys: 'Set of currently-expanded row keys. Consumer-owned.',
     onToggle: 'Called with a row key when its expansion is toggled.',
     getRowKey: 'Derive a stable unique key from a row item.',
+    getRowLabel:
+      'Derive a row identity for the localized expand/collapse control label. Blank or omitted values keep the generic row label.',
     renderExpanded:
       'Render the full-width detail panel below an expanded row. Receives the row item.',
     getIsItemExpandable:
@@ -131,6 +133,6 @@ export const docsDense = {
     hasRowClickExpansion:
       'Toggle a row by clicking anywhere on it, not just the chevron; pointer-only, skips interactive cell content and text selections. Defaults to false.',
     animatedLayout:
-      'Handle from useAnimatedLayout: opening or closing a panel glides the rows after it instead of jumping them. Under Reduce Motion they fade in place on touch and change at once with a mouse; with column lines they change at once.',
+      'Handle from useAnimatedLayout: opening or closing a panel glides the rows after it instead of jumping them. Under Reduce Motion they fade in place; with column lines they change at once.',
   },
 };

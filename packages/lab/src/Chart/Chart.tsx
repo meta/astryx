@@ -2,7 +2,8 @@
 
 /**
  * @file Chart.tsx
- * @output Root chart container — sets up SVG, scales, and context
+ * @output Root chart container — sets up SVG, scales, and context; tints the
+ *   hovered heatmap cell above any WebGL canvas
  * @position Parent component; all chart marks/axes/interactions are children
  *
  * Handles the d3 margin convention: outer SVG at full size, inner <g> translated
@@ -22,12 +23,40 @@ import {
   useCallback,
   useLayoutEffect,
 } from 'react';
+import * as stylex from '@stylexjs/stylex';
 import {scaleLinear, scaleBand} from 'd3-scale';
 import type {ScaleLinear} from 'd3-scale';
 import {VisuallyHidden} from '@astryxdesign/core/VisuallyHidden';
+import {colorVars} from '@astryxdesign/core/theme/tokens.stylex';
 import {isBandScale} from './utils';
 import {ChartProvider} from './ChartContext';
+import {
+  ChartCellProvider,
+  type ChartCellContextValue,
+  type ChartCellPair,
+  type ChartCellSource,
+} from './ChartCellContext';
 import type {ChartMargin, ChartScale} from './types';
+
+const styles = stylex.create({
+  // Positive zIndex keeps the tint above a WebGL canvas that a mark mounts
+  // into the same container, whatever their DOM order. The container
+  // isolates it, so it never paints over the page.
+  cellTint: {
+    position: 'absolute',
+    zIndex: 1,
+    pointerEvents: 'none',
+    // Matches the charts bar hover band in Neutral.
+    backgroundColor: colorVars['--color-tint-hover'],
+    opacity: 0.06,
+  },
+  cellBox: (left: number, top: number, width: number, height: number) => ({
+    left,
+    top,
+    width,
+    height,
+  }),
+});
 
 /**
  * Controls how the y-axis domain is computed:
@@ -132,20 +161,40 @@ export function Chart({
 }: ChartProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
+  const [cellSource, setCellSource] = useState<ChartCellSource | null>(null);
+  const [hoveredCell, setHoveredCell] = useState<ChartCellPair | null>(null);
+  const tooltipCountRef = useRef(0);
+  const [scrubClaims, setScrubClaims] = useState(0);
+  const claimSidewaysScrub = useCallback(() => {
+    setScrubClaims(n => n + 1);
+    return () => setScrubClaims(n => n - 1);
+  }, []);
+  const cellCtx = useMemo<ChartCellContextValue>(
+    () => ({
+      source: cellSource,
+      hoveredCell,
+      tooltipCountRef,
+      setSource: setCellSource,
+      setHoveredCell,
+      claimSidewaysScrub,
+    }),
+    [cellSource, hoveredCell, claimSidewaysScrub],
+  );
   const [containerWidth, setContainerWidth] = useState(0);
 
-  useLayoutEffect(() => {
-    if (!containerRef.current) {
-      return;
-    }
+  const attachContainer = useCallback((container: HTMLDivElement) => {
+    containerRef.current = container;
     const observer = new ResizeObserver(entries => {
       const entry = entries[0];
       if (entry) {
         setContainerWidth(entry.contentRect.width);
       }
     });
-    observer.observe(containerRef.current);
-    return () => observer.disconnect();
+    observer.observe(container);
+    return () => {
+      observer.disconnect();
+      containerRef.current = null;
+    };
   }, []);
 
   // Block scroll/zoom on the container when interactive.
@@ -310,9 +359,18 @@ export function Chart({
 
   const containerStyle: CSSProperties = {
     width: '100%',
+    // WebGL marks position their canvases against the container. A canvas
+    // mark that unmounts must not take the positioning context with it.
+    position: 'relative',
+    isolation: 'isolate',
     touchAction: interactive ? 'none' : undefined,
     userSelect: interactive ? 'none' : undefined,
   };
+
+  const hoveredBox =
+    cellSource && hoveredCell
+      ? cellSource.boxFor(hoveredCell.column, hoveredCell.row)
+      : null;
 
   const accessibleLabel = label ?? `Chart of ${yKeys.join(', ')} by ${xKey}`;
   const showDataTable =
@@ -320,7 +378,7 @@ export function Chart({
     data.length * Math.max(yKeys.length, 1) <= MAX_TABLE_POINTS;
 
   return (
-    <div ref={containerRef} style={containerStyle}>
+    <div ref={attachContainer} style={containerStyle}>
       {containerWidth > 0 && (
         <svg
           ref={svgRef}
@@ -328,16 +386,37 @@ export function Chart({
           aria-label={accessibleLabel}
           width={containerWidth}
           height={height}
-          style={interactive ? {touchAction: 'none'} : undefined}>
+          style={
+            interactive
+              ? {touchAction: 'none'}
+              : scrubClaims > 0
+                ? {touchAction: 'pan-y pinch-zoom'}
+                : undefined
+          }>
           <defs>
             <clipPath id="astryx-chart-plot">
               <rect x={0} y={0} width={innerWidth} height={innerHeight} />
             </clipPath>
           </defs>
           <g transform={`translate(${margin.left},${margin.top})`}>
-            <ChartProvider value={ctx}>{children}</ChartProvider>
+            <ChartProvider value={ctx}>
+              <ChartCellProvider value={cellCtx}>{children}</ChartCellProvider>
+            </ChartProvider>
           </g>
         </svg>
+      )}
+      {hoveredBox && (
+        <div
+          {...stylex.props(
+            styles.cellTint,
+            styles.cellBox(
+              margin.left + hoveredBox.x0,
+              margin.top + hoveredBox.y0,
+              hoveredBox.width,
+              hoveredBox.height,
+            ),
+          )}
+        />
       )}
       {showDataTable && (
         <VisuallyHidden as="div">

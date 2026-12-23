@@ -10,7 +10,12 @@
  * the story's router component records, and new tabs the page opens.
  */
 
-import {expect, test, type CDPSession, type Page} from '@playwright/test';
+import {
+  expect,
+  test,
+  type CDPSession,
+  type Page,
+} from '@astryxdesign/a11y-spec/playwright';
 import {
   LINK_PATTERN,
   blockingResults,
@@ -32,7 +37,6 @@ import {
 import {LINK_A11Y_STATES, type LinkA11yRow} from './Link.a11y.states';
 
 const SUBJECT_SELECTOR = '[data-a11y-link]';
-const NEW_TAB_SETTLE_MS = 500;
 let storybook: StaticServer;
 
 interface NavigationWindow extends Window {
@@ -53,11 +57,17 @@ function storyUrl(id: string): string {
 
 async function countNavigations(
   page: Page,
-  opensNewTab: boolean,
+  cdp: CDPSession,
 ): Promise<() => Promise<number>> {
+  // The page reports each new tab as it opens one (`Page.windowOpen`), on
+  // this DevTools session. The tab's own page reaches the test later, once it
+  // starts, which can be seconds on a loaded runner: it is only closed.
   let newTabs = 0;
-  page.context().on('page', opened => {
+  await cdp.send('Page.enable');
+  cdp.on('Page.windowOpen', () => {
     newTabs += 1;
+  });
+  page.context().on('page', opened => {
     void opened.close();
   });
   await page.evaluate(() => {
@@ -71,16 +81,14 @@ async function countNavigations(
     });
   });
   return async () => {
-    // A new tab reaches the test through the browser's target events, after
-    // the click or key that opened it has returned. Give it time to arrive so
-    // a later reading cannot miss a navigation an earlier one started.
-    if (opensNewTab) {
-      await page.waitForTimeout(NEW_TAB_SETTLE_MS);
-    }
-    const inPage = await page.evaluate(
-      () => (window as NavigationWindow).__a11yLinkNavigations ?? 0,
-    );
-    return inPage + newTabs;
+    // Read on the same session as the tab reports. The session delivers each
+    // report before this reading's answer, so the count holds every tab that
+    // an earlier click or key opened.
+    const {result} = (await cdp.send('Runtime.evaluate', {
+      expression: 'window.__a11yLinkNavigations ?? 0',
+      returnByValue: true,
+    })) as {result: {value?: number}};
+    return (result.value ?? 0) + newTabs;
   };
 }
 
@@ -103,27 +111,34 @@ async function runState(
       const subject = page.locator(SUBJECT_SELECTOR);
       await subject.waitFor({state: 'visible'});
       await expect(subject).toHaveCount(1);
-      navigations = await countNavigations(
-        page,
-        state.id === 'external-new-tab',
-      );
+      navigations = await countNavigations(page, cdp);
       return createChromiumHarness({page, cdp, subject});
     },
     activations: async () => navigations(),
   });
 }
 
-test('every Link expectation is exercised by at least one Link state', async ({
-  page,
-}) => {
-  // Mounts every state in one test, so it gets every state's time budget.
-  test.setTimeout(30_000 * LINK_A11Y_STATES.length);
-  const cdp = await page.context().newCDPSession(page);
+// Checking coverage runs every state again, which on a loaded runner nears
+// the per-test timeout as one test. It runs as one serial part per state,
+// sharing their results, then one check over all of them.
+test.describe('every Link expectation is exercised by at least one Link state', () => {
+  test.describe.configure({mode: 'serial'});
   const results: BindingResult[] = [];
+
   for (const state of LINK_A11Y_STATES) {
-    results.push(await runState(page, cdp, state));
+    test(`runs ${state.id}`, async ({page}) => {
+      const cdp = await page.context().newCDPSession(page);
+      results.push(await runState(page, cdp, state));
+    });
   }
-  expect(neverExercised(results)).toEqual([]);
+
+  test('no expectation is left unexercised', () => {
+    // Every part ran in this worker; this test alone proves nothing.
+    expect(results.map(result => result.state).sort()).toEqual(
+      LINK_A11Y_STATES.map(state => state.id).sort(),
+    );
+    expect(neverExercised(results)).toEqual([]);
+  });
 });
 
 for (const state of LINK_A11Y_STATES) {
@@ -140,4 +155,59 @@ for (const state of LINK_A11Y_STATES) {
     expect(report.unrunLayers).toEqual([]);
     expect(report.counts.unexpectedPass).toBe(0);
   });
+}
+
+test('a focused native Link keeps focus when disabled and when enabled again', async ({
+  page,
+}) => {
+  const storyId = 'core-link--default';
+  await page.goto(storyUrl(storyId));
+  const link = page.getByRole('link', {name: 'Documentation'});
+  await expect(link).toHaveAttribute('href', '/docs');
+  await holdMotionStill(page);
+  await page.keyboard.press('Tab');
+  await expect(link).toBeFocused();
+
+  await setDisabled(page, storyId, true);
+
+  await expect(link).toHaveAttribute('aria-disabled', 'true');
+  await expect(link).toBeFocused();
+  await expect(link).toMatchAriaSnapshot('- link "Documentation" [disabled]');
+  await expect(link).not.toHaveCSS('outline-style', 'none');
+  await expect(link).not.toHaveCSS('outline-width', '0px');
+  const navigations = await countNavigations(
+    page,
+    await page.context().newCDPSession(page),
+  );
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Space');
+  await link.dispatchEvent('click');
+  expect(await navigations()).toBe(0);
+  await page.keyboard.press('Tab');
+  await expect(link).not.toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(link).toBeFocused();
+
+  await setDisabled(page, storyId, false);
+  await expect(link).toHaveAttribute('href', '/docs');
+  await expect(link).toBeFocused();
+});
+
+async function setDisabled(page: Page, storyId: string, isDisabled: boolean) {
+  await page.evaluate(
+    ([id, disabled]) => {
+      const channel = (
+        window as unknown as {
+          __STORYBOOK_ADDONS_CHANNEL__: {
+            emit: (event: string, payload: unknown) => void;
+          };
+        }
+      ).__STORYBOOK_ADDONS_CHANNEL__;
+      channel.emit('updateStoryArgs', {
+        storyId: id,
+        updatedArgs: {isDisabled: disabled},
+      });
+    },
+    [storyId, isDisabled] as const,
+  );
 }

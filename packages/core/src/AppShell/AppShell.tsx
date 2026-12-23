@@ -23,6 +23,7 @@ import React from 'react';
 import {
   isValidElement,
   useCallback,
+  useDeferredValue,
   useEffect,
   useId,
   useMemo,
@@ -31,68 +32,115 @@ import {
   type ReactNode,
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
+import {unfoldedDuoInset} from '../Layer/unfoldedDuoInset.stylex';
 import {
   colorVars,
+  focusVars,
   fontWeightVars,
   radiusVars,
   spacingVars,
   typeScaleVars,
 } from '../theme/tokens.stylex';
+import {isModifiedClick} from '../DropdownMenu/menuItemRoles';
 import {Layout} from '../Layout/Layout';
 import {LayoutHeader} from '../Layout/LayoutHeader';
 import {LayoutPanel} from '../Layout/LayoutPanel';
 import {LayoutContent} from '../Layout/LayoutContent';
-import {MobileNavToggle} from '../MobileNav/MobileNavToggle';
-import {MAX_CLOSE_DELAY_MS as MOBILE_NAV_MAX_CLOSE_DELAY_MS} from '../MobileNav/MobileNav';
+import {LayoutAreaContext} from '../Layout/LayoutAreaContext';
+import {LayoutContainerContext} from '../Layout/LayoutContainerContext';
+import {LayoutDividerContext} from '../Layout/LayoutDividerContext';
+import {
+  DEFAULT_LAYOUT_SLOTS,
+  LayoutSlotsContext,
+} from '../Layout/LayoutSlotsContext';
+import {layoutReset} from '../Layout/layoutReset';
+import {
+  MobileNavDrawerLoad,
+  MobileNavToggle,
+} from '../MobileNav/MobileNavToggle';
 import {SideNavRenderContext} from '../SideNav/SideNavRenderContext';
 import {SideNavShellContext, type SideNavShell} from '../SideNav/railMotion';
-import {useAnimatedLayout} from '../hooks/useAnimatedLayout';
+import {LayoutChangeSnapshot} from '../motion/LayoutChangeSnapshot';
 import {
+  moveFocusLeftBehind,
+  noteFocusWithin,
+  type FocusWithin,
+} from '../utils/focusReturn';
+import {useFocusLeavingChange} from '../utils/useFocusLeavingChange';
+import {useCommittedRef} from '../hooks/useCommittedRef';
+import {warnOnce} from '../utils/devWarning';
+import {
+  AppShellDrawerFocusContext,
+  type AppShellDrawerFocus,
+} from './appShellDrawerFocus';
+import {topNavHasDrawerItems} from '../TopNav/topNavDrawerItems';
+import {useInteractionModalityTracking} from '../utils/interactionModality';
+import {
+  createAnimatedLayout,
   holdLayoutSwap,
   landLayoutGlide,
   layoutMotionFor,
+  layoutStartFor,
+  layoutStartReaderFor,
   playLayoutFrames,
   playLayoutSwap,
   reportLayoutChange,
+  reportLayoutEdge,
   type LayoutChange,
   type LayoutSwap,
 } from '../motion/animatedLayout';
-import {TopNavRenderContext} from '../TopNav/TopNavRenderContext';
+import {
+  TopNavRenderContext,
+  TopNavUnreadRegionContext,
+} from '../TopNav/TopNavRenderContext';
 import {TopNavMobileContentContext} from '../TopNav/TopNavMobileContentContext';
-import {AppShellMobileContext} from './AppShellMobileContext';
+import {
+  AppShellMobileContext,
+  MAX_CLOSE_DELAY_MS as MOBILE_NAV_MAX_CLOSE_DELAY_MS,
+} from './AppShellMobileContext';
+import {UNREAD_STYLES, unreadWidthPoint} from './unreadWidthPoint';
+import {AppShellNestingContext, useAppShellMainId} from './useAppShellMainId';
 import type {AppShellMobileContextValue} from './AppShellMobileContext';
 import type {SpacingStep} from '../utils/types';
 import type {BaseProps} from '../BaseProps';
 import {mergeProps, isRenderable} from '../utils';
-import {focusOutlineProps} from '../utils/focusOutline.stylex';
+import {
+  focusOutlineProps,
+  focusOutlineStyles,
+} from '../utils/focusOutline.stylex';
+import {useIsHydrating} from '../hooks/useIsHydrating';
 import {useMediaQuery} from '../hooks/useMediaQuery';
 import {observeResize} from '../utils/sharedResizeObserver';
 import {themeProps} from '../utils/themeProps';
-import {useTranslator} from '../i18n';
 import {useThemeDefinition} from '../theme/useTheme';
 import {
   DEFAULT_WIDTH_BREAKPOINTS,
   type WidthBreakpointName,
-} from '../theme/themeAdaptations';
+  widthBelowFeature,
+} from '../theme/breakpoints';
 import type {AppShellVariantMap} from './index';
 
 import {useMergedRefs} from '../hooks/useMergedRefs';
-const HasActivity = typeof React.Activity !== 'undefined';
-const ActivityWrapper = HasActivity
-  ? ({
-      mode,
-      children,
-    }: {
-      mode: 'visible' | 'hidden';
-      children: React.ReactNode;
-    }) => <React.Activity mode={mode}>{children}</React.Activity>
-  : ({children}: {mode: string; children: React.ReactNode}) => <>{children}</>;
+import {attachScrollKeyboardDelegation} from '../hooks/scrollKeyboardDelegation';
+import {observeMainOverflow} from './observeMainOverflow';
+import {
+  registerEnglishFallback,
+  useComponentTranslator,
+} from '../i18n/useComponentTranslator';
+import english from '../i18n/generated-english/AppShell/AppShell.generated';
+import {ActivityWrapper, HasActivity} from './appShellActivity';
+import {useHiddenRegionMotion} from './useHiddenRegionMotion';
+import {readScrollOffsets, type ScrollOffsets} from '../motion/scrollOffsets';
+import {useReducesMotion} from '../privateAttributes/reducedMotion.stylex';
+
+// Bundlers replace this value at build time.
+declare const process: {readonly env: {readonly NODE_ENV?: string}};
+
+registerEnglishFallback(english);
 
 // =============================================================================
 // Constants
 // =============================================================================
-
-const MAIN_CONTENT_ID = 'astryx-app-shell-main';
 
 /**
  * Extra time, on top of MobileNav's own worst-case close delay, that
@@ -102,7 +150,7 @@ const MAIN_CONTENT_ID = 'astryx-app-shell-main';
  * synchronously in the same commit as the mode flip, and re-runs the
  * cleanup of every effect inside it — which would otherwise clear
  * MobileNav's own scheduled `dialog.close()` before it fires, or cut off
- * its slide-out CSS transition before it plays (#5701). Waiting strictly
+ * its slide-out CSS transition before it plays. Waiting strictly
  * longer than MobileNav's own cap, rather than the same duration, means
  * this never turns into a race decided by browser timer-firing order.
  */
@@ -173,9 +221,13 @@ export interface MobileNavConfig {
 
   /**
    * SSR hint: whether the initial render should assume mobile layout.
-   * Seeds the breakpoint state so the server-rendered HTML matches
-   * the client on mobile devices, avoiding a layout flash. Ignored when
-   * `breakpoint` is `none`, which is always non-mobile.
+   * Seeds the breakpoint state so the server-rendered HTML is the phone
+   * layout, menu toggle included. Without it, when the theme keeps the
+   * standard width points, the server-rendered wide layout still paints
+   * without its inline side nav, and with only the top nav's heading and end
+   * content, below the breakpoint, and the toggle arrives when the page's
+   * script runs. Ignored when `breakpoint` is
+   * `none`, which is always non-mobile.
    *
    * Derive from the User-Agent header or a device-detection cookie
    * in a server component, then pass down.
@@ -205,7 +257,8 @@ export interface AppShellProps extends BaseProps<HTMLDivElement> {
   banner?: ReactNode;
 
   /**
-   * Main content area (rendered as `<main>`).
+   * Main content area, rendered in the main landmark: a div with
+   * `role="main"`, not a `<main>` element.
    */
   children: ReactNode;
 
@@ -284,6 +337,28 @@ export interface AppShellProps extends BaseProps<HTMLDivElement> {
    * Same contract as `sideNav` — pass `undefined` when there's no top nav.
    */
   topNav?: ReactNode;
+
+  /**
+   * The navigation regions to hide while they stay mounted. A hidden region
+   * takes no space, its contents are inert and keep their state, and focus
+   * inside it moves to the main content when it hides. The region slides out
+   * by its edge as the content takes its space, in one motion. On a phone,
+   * the drawer leaves out each hidden region, and its menu button goes when
+   * nothing is left to show. Only the top nav and the side nav can be
+   * hidden. The state is yours: render your own
+   * control to show the regions again.
+   *
+   * @example
+   * ```
+   * <AppShell
+   *   topNav={topNav}
+   *   sideNav={sideNav}
+   *   hiddenRegions={isFocusMode ? ['topNav', 'sideNav'] : undefined}>
+   *   <Button label="Exit focus mode" onClick={() => setIsFocusMode(false)} />
+   * </AppShell>
+   * ```
+   */
+  hiddenRegions?: ReadonlyArray<'topNav' | 'sideNav'>;
 }
 
 // =============================================================================
@@ -291,6 +366,27 @@ export interface AppShellProps extends BaseProps<HTMLDivElement> {
 // =============================================================================
 
 const styles = stylex.create({
+  // A region `hiddenRegions` hides: it stays mounted and takes no space. The
+  // side nav's panel drops its divider with it.
+  regionHiddenInline: {
+    width: 0,
+    minWidth: 0,
+    overflow: 'clip',
+    borderInlineEndWidth: 0,
+  },
+  drawerContent: {
+    display: 'contents',
+  },
+  drawerContentHidden: {
+    display: 'none',
+  },
+  regionHiddenBlock: {
+    height: 0,
+    minHeight: 0,
+    overflow: 'clip',
+    paddingBlockStart: 0,
+    paddingBlockEnd: 0,
+  },
   root: {
     display: 'flex',
     flexDirection: 'column',
@@ -369,14 +465,33 @@ const styles = stylex.create({
     textDecoration: 'none',
     fontWeight: fontWeightVars['--font-weight-semibold'],
     fontSize: typeScaleVars['--text-body-size'],
+    lineHeight: typeScaleVars['--text-body-leading'],
   },
-  // Programmatic focus target for the skip link. The main container is only
+  // Programmatic focus target for the skip link. While main fits, it is only
   // focusable via tabIndex={-1} (never tabbable), so a focus ring around the
   // entire content area would be noise rather than guidance — suppress it.
   mainFocusTarget: {
     outline: {
       default: null,
       ':focus': 'none',
+    },
+  },
+  // While main's focus ring shows, main follows the elevated surface's
+  // rounded top-start corner, so the ring keeps the surface's shape instead of
+  // drawing a square corner. Otherwise main keeps its corner and clips nothing.
+  mainElevatedCorner: {
+    borderStartStartRadius: {
+      default: null,
+      ':focus-visible': radiusVars['--radius-page'],
+    },
+  },
+  // While main scrolls its overflowing content it is a keyboard stop, and
+  // keyboard focus on it draws the standard ring, inset so the shell's own
+  // clipping cannot hide it.
+  mainScrollRegionInset: {
+    outlineOffset: {
+      default: '0',
+      ':focus-visible': `calc(-1 * ${focusVars['--focus-outline-width']})`,
     },
   },
 
@@ -427,12 +542,52 @@ const styles = stylex.create({
   },
   // Sticky header for auto height mode. The header stays at its local
   // stacking level — Field-owned input surfaces contain their own local
-  // z-index layers (AST-027), so no escalated page-level value is needed
+  // z-index layers, so no escalated page-level value is needed
   // for the header to paint above scrolled content.
   headerSticky: {
     position: 'sticky',
     top: 0,
     zIndex: 1,
+  },
+  // The insets are zero unless the page sets `viewport-fit=cover`. The header
+  // background goes under the status bar and to the screen sides, as a UIKit
+  // bar does.
+  headerSafeAreaTop: {
+    paddingBlockStart: unfoldedDuoInset.topInset,
+    '--_is-unfolded-duo': {
+      default: null,
+      [unfoldedDuoInset.query]: '1',
+    },
+  },
+  // The insets are physical sides, so a right-to-left context swaps them on
+  // the inline sides.
+  headerSafeAreaSides: {
+    paddingInlineStart: {
+      default: 'env(safe-area-inset-left, 0px)',
+      ':is([dir="rtl"] *)': 'env(safe-area-inset-right, 0px)',
+    },
+    paddingInlineEnd: {
+      default: 'env(safe-area-inset-right, 0px)',
+      ':is([dir="rtl"] *)': 'env(safe-area-inset-left, 0px)',
+    },
+  },
+  // In `auto`, the banner's wrapper and the phone top bar both stick. Below a
+  // banner, the bar sticks under the top inset, so its items stay clear of the
+  // status bar.
+  headerStickyBelowTopInset: {
+    top: unfoldedDuoInset.topInset,
+    '--_is-unfolded-duo': {
+      default: null,
+      [unfoldedDuoInset.query]: '1',
+    },
+  },
+  // Main adds the bottom inset to the padding that LayoutContent publishes for
+  // `contentPadding`. The published value excludes the inset, so a bleed child
+  // subtracts only `contentPadding`. Main is border-box, so a child that fills
+  // it ends above the inset.
+  mainSafeAreaEnd: {
+    paddingBlockEnd:
+      'calc(var(--container-padding-block-end, 0px) + env(safe-area-inset-bottom, 0px))',
   },
   // Sticky sideNav for auto height mode — sticks within the wrapper.
   // This div replaces the panel as the direct flex child of the middle
@@ -507,13 +662,14 @@ export function AppShell({
   mobileNav,
   sideNav,
   topNav,
+  hiddenRegions,
   xstyle,
   className,
   style,
   ref,
   ...rest
 }: AppShellProps) {
-  const t = useTranslator();
+  const t = useComponentTranslator();
   const activeTheme = useThemeDefinition();
   // =========================================================================
   // Parse mobileNav prop — normalize to config, custom element, or disabled
@@ -551,24 +707,109 @@ export function AppShell({
   // Mobile nav open state (controlled + uncontrolled)
   // =========================================================================
   const activeWidthBreakpoints = activeTheme?.__adaptations?.widthBreakpoints;
-  const breakpointQuery =
+  const breakpointWidth =
     sideNavBreakpoint === 'none'
-      ? '(width < 0px)'
-      : `(width < ${
-          activeWidthBreakpoints?.[sideNavBreakpoint] ??
-          DEFAULT_WIDTH_BREAKPOINTS[sideNavBreakpoint]
-        }px)`;
-  const isBelowBreakpoint = useMediaQuery(
-    breakpointQuery,
-    sideNavBreakpoint === 'none' ? false : mobileNavConfig?.defaultIsMobile,
+      ? null
+      : (activeWidthBreakpoints?.[sideNavBreakpoint] ??
+        DEFAULT_WIDTH_BREAKPOINTS[sideNavBreakpoint]);
+  const breakpointQuery = widthBelowFeature(breakpointWidth ?? 0);
+  const isMobileOnServer =
+    breakpointWidth != null && mobileNavConfig?.defaultIsMobile === true;
+  const isBelowBreakpointNow = useMediaQuery(breakpointQuery, isMobileOnServer);
+  const hasReadWindow = !useIsHydrating();
+  // The client's first answer can differ from the server's. That correction
+  // is an urgent update, and it changes the mobile context above the page.
+  // React answers an urgent update above content it has not hydrated by
+  // rendering that content again in place of its server HTML. A deferred
+  // value takes the client's answer in a transition, which waits for that
+  // content to hydrate.
+  const layoutWidth = useDeferredValue(
+    !hasReadWindow ? 'unread' : isBelowBreakpointNow ? 'mobile' : 'wide',
   );
+  const isBelowBreakpoint =
+    layoutWidth === 'unread' ? isMobileOnServer : layoutWidth === 'mobile';
+  const hasBanner = isRenderable(banner);
+  const hasTopNav = isRenderable(topNav);
+  const hasSideNav = isRenderable(sideNav);
+  // The message exists only in development, so production carries no text.
+  if (process.env.NODE_ENV !== 'production') {
+    hiddenRegions?.forEach(region => {
+      if (region !== 'topNav' && region !== 'sideNav') {
+        warnOnce(
+          `AppShell.hiddenRegions.${String(region)}`,
+          'AppShell',
+          `hiddenRegions ignores "${String(region)}": only 'topNav' and 'sideNav' can be hidden.`,
+        );
+      }
+    });
+  }
+  const isTopNavHidden =
+    hasTopNav && hiddenRegions?.includes('topNav') === true;
+  const isSideNavHidden =
+    hasSideNav && hiddenRegions?.includes('sideNav') === true;
+  const showsTopNav = hasTopNav && !isTopNavHidden;
+  const showsSideNav = hasSideNav && !isSideNavHidden;
+  // A hidden region's content pauses in Activity once its edge motion ends,
+  // so its effects stop. It shows again in the commit that reveals it, before
+  // the reveal plays.
+  const [isTopNavPaused, setIsTopNavPaused] = useState(isTopNavHidden);
+  // Each ref keeps the scroll offsets inside its hidden region. AppShell
+  // reads them before the hide commit, which can resize the region and clamp
+  // them. It puts them back when the region shows. While the region pauses,
+  // Activity's display: none drops them.
+  const topNavScrollRef = useRef<ScrollOffsets>([]);
+  const sideNavScrollRef = useRef<ScrollOffsets>([]);
+  const [isSideNavPaused, setIsSideNavPaused] = useState(isSideNavHidden);
+  if (!isTopNavHidden && isTopNavPaused) {
+    setIsTopNavPaused(false);
+  }
+  if (!isSideNavHidden && isSideNavPaused) {
+    setIsSideNavPaused(false);
+  }
+  const topNavActivityMode =
+    isTopNavHidden && isTopNavPaused ? 'hidden' : 'visible';
+  const sideNavActivityMode =
+    isSideNavHidden && isSideNavPaused ? 'hidden' : 'visible';
+  // While a region is hidden, the drawer shows what is left: the side nav,
+  // the top nav's own items, or the app's own drawer content. With nothing
+  // left, it reads as closed and disabled. The app's own open state is kept,
+  // and hiding never writes it.
+  const drawerHasContent =
+    !(isTopNavHidden || isSideNavHidden) ||
+    mobileNavConfig?.content != null ||
+    showsSideNav ||
+    (showsTopNav && topNavHasDrawerItems(topNav));
+
   const [uncontrolledMobileOpen, setUncontrolledMobileOpen] = useState(false);
-  const isMobileNavOpen = mobileNavConfig?.isOpen ?? uncontrolledMobileOpen;
+  const isMobileNavOpenRequested =
+    mobileNavConfig?.isOpen ?? uncontrolledMobileOpen;
+  // A region that hides while the drawer is open closes the drawer.
+  // The drawer stays shut until the app opens it again. Revealing the
+  // region does not reopen it. Hiding never writes the app's open state.
+  const [isDrawerHeldShut, setIsDrawerHeldShut] = useState(false);
+  // One bit per hidden region: 1 for the top nav, 2 for the side nav.
+  const hiddenBits = (isTopNavHidden ? 1 : 0) | (isSideNavHidden ? 2 : 0);
+  const [seenHiddenBits, setSeenHiddenBits] = useState(hiddenBits);
+  if (hiddenBits !== seenHiddenBits) {
+    setSeenHiddenBits(hiddenBits);
+    const isNewlyHidden = (hiddenBits & ~seenHiddenBits) !== 0;
+    if (isNewlyHidden && isMobileNavOpenRequested && !isDrawerHeldShut) {
+      setIsDrawerHeldShut(true);
+    }
+  }
+  if (isMobileNavOpenRequested && !drawerHasContent && !isDrawerHeldShut) {
+    setIsDrawerHeldShut(true);
+  }
+  if (!isMobileNavOpenRequested && isDrawerHeldShut) {
+    setIsDrawerHeldShut(false);
+  }
+  const isMobileNavOpen =
+    isMobileNavOpenRequested && drawerHasContent && !isDrawerHeldShut;
 
   // Holds the mobile nav's `Activity` boundary visible for a beat after a
   // close, so MobileNav's own close effect gets a real chance to run its
   // slide-out transition and schedule its delayed `dialog.close()` before
-  // Activity hides the subtree (#5701). Only the CLOSE is deferred: opening
+  // Activity hides the subtree. Only the CLOSE is deferred: opening
   // reads `isMobileNavOpen` directly below, so a controlled open is visible in
   // the commit that carries it instead of one effect later.
   const [isMobileNavCloseHeld, setIsMobileNavCloseHeld] =
@@ -578,24 +819,32 @@ export function AppShell({
   if (isMobileNavOpen && !isMobileNavCloseHeld) {
     setIsMobileNavCloseHeld(true);
   }
+  // Under reduced motion (the setting, or a theme's reducedMotion: 'always')
+  // the drawer closes at once, so the hold ends at once.
+  const reducedMotion = useReducesMotion();
+  // Syncs the mobile-nav close hold with a timer. The hold ends after the
+  // slide-out delay.
   useEffect(() => {
     if (!HasActivity || isMobileNavOpen) {
       return;
     }
-    const delayMs = window.matchMedia('(prefers-reduced-motion: reduce)')
-      .matches
+    const delayMs = reducedMotion
       ? 0
       : MOBILE_NAV_MAX_CLOSE_DELAY_MS + ACTIVITY_HIDE_BUFFER_MS;
     const timeout = setTimeout(() => {
       setIsMobileNavCloseHeld(false);
     }, delayMs);
     return () => clearTimeout(timeout);
-  }, [isMobileNavOpen]);
+  }, [isMobileNavOpen, reducedMotion]);
   const isMobileNavActivityVisible = isMobileNavOpen || isMobileNavCloseHeld;
 
   const mobileNavOnOpenChange = mobileNavConfig?.onOpenChange;
   const setMobileNavOpen = useCallback(
     (open: boolean) => {
+      // The app asks for the drawer again: the hold after a hide ends.
+      if (open) {
+        setIsDrawerHeldShut(false);
+      }
       if (!mobileNavIsControlled) {
         setUncontrolledMobileOpen(open);
       }
@@ -608,23 +857,118 @@ export function AppShell({
     [mobileNavIsControlled, mobileNavOnOpenChange],
   );
 
-  // Move focus to the main content container when the skip link is activated.
-  // Hash navigation alone doesn't reliably move focus in every browser, so
-  // focus the target explicitly (it's focusable via tabIndex={-1}).
-  const handleSkipLinkClick = useCallback(() => {
-    document.getElementById(MAIN_CONTENT_ID)?.focus();
-  }, []);
+  const mainContentId = useAppShellMainId();
+  // Hash navigation alone does not move focus in every browser, so the skip
+  // link focuses main itself (main has tabIndex={-1}). A plain activation
+  // does not follow the href: a hash router reads the new hash as a route
+  // and leaves the page. The href stays for a page without script.
+  const handleSkipLinkClick = useCallback(
+    (event: React.MouseEvent<HTMLAnchorElement>) => {
+      if (!isModifiedClick(event)) {
+        event.preventDefault();
+      }
+      document.getElementById(mainContentId)?.focus();
+    },
+    [mainContentId],
+  );
+
+  // Main draws its focus ring only for focus a Tab press moved onto it, and
+  // keeps it for as long as that focus stays, even once the content fits.
+  // Programmatic focus (the skip link, a script's focus() on a route change)
+  // draws none (FR4), even after keyboard input, where :focus-visible alone
+  // would match. See the effect below for how a Tab move is told apart.
+  const [isTabFocus, setIsTabFocus] = useState(false);
+  // A window or tab switch blurs main without moving focus off it: main stays
+  // the document's active element, and focus comes back to it with no Tab
+  // press. The ring holds across that round trip; any real focus move ends it.
+  const isMainAwayRef = useRef(false);
+  const handleMainBlur = useCallback(
+    (event: React.FocusEvent<HTMLDivElement>) => {
+      if (event.target !== event.currentTarget) {
+        return;
+      }
+      if (document.activeElement === event.currentTarget) {
+        isMainAwayRef.current = true;
+        return;
+      }
+      isMainAwayRef.current = false;
+      setIsTabFocus(false);
+    },
+    [],
+  );
 
   const isFill = height === 'fill';
   const isAuto = height === 'auto';
 
+  // With `fill`, main is the page's scroller. While its content overflows it
+  // must be reachable from the keyboard even when nothing inside it is
+  // focusable (AST-025 FR12): it joins the tab order, and Tab entry moves on
+  // to its first link or button when it has one. Only `fill` observes main
+  // (PR1); LayoutContent keeps owning main's overflow and styles.
+  const [isMainOverflowing, setIsMainOverflowing] = useState(false);
+  const isMainScrollRegion = isFill && isMainOverflowing;
+  // Main's node is owned through a ref, never React state. Under `fill` its
+  // overflow is observed while the node is attached, and while main is a
+  // scroll region the keyboard delegation is attached to it. The ref callback
+  // changes with `fill`, so switching modes detaches and re-attaches main in
+  // the same commit; a detached or replaced node releases both before the new
+  // node takes over.
+  const mainNodeRef = useRef<HTMLDivElement | null>(null);
+  const mainOverflowRef = useRef<{
+    node: HTMLDivElement;
+    stop: () => void;
+  } | null>(null);
+  const mainDelegationRef = useRef<{
+    node: HTMLDivElement;
+    release: () => void;
+  } | null>(null);
+  const isMainScrollRegionRef = useRef(isMainScrollRegion);
+  const syncMainDelegation = useCallback(() => {
+    const node = isMainScrollRegionRef.current ? mainNodeRef.current : null;
+    const current = mainDelegationRef.current;
+    if (current?.node === node) {
+      return;
+    }
+    current?.release();
+    mainDelegationRef.current =
+      node == null
+        ? null
+        : {node, release: attachScrollKeyboardDelegation(node, node)};
+  }, []);
+  const setMainNode = useCallback(
+    (node: HTMLDivElement | null) => {
+      mainNodeRef.current = node;
+      const observed = isFill ? node : null;
+      const current = mainOverflowRef.current;
+      if (current?.node !== observed) {
+        current?.stop();
+        mainOverflowRef.current =
+          observed == null
+            ? null
+            : {
+                node: observed,
+                stop: observeMainOverflow(observed, setIsMainOverflowing),
+              };
+        if (observed == null) {
+          setIsMainOverflowing(false);
+        }
+      }
+      syncMainDelegation();
+    },
+    [isFill, syncMainDelegation],
+  );
+  useEffect(() => {
+    isMainScrollRegionRef.current = isMainScrollRegion;
+    syncMainDelegation();
+  }, [isMainScrollRegion, syncMainDelegation]);
+
   // Nav style derived values
-  const hasBanner = isRenderable(banner);
-  const hasTopNav = isRenderable(topNav);
-  const hasSideNav = isRenderable(sideNav);
   const hasNavContent = hasTopNav || hasSideNav;
   const mobileNavEnabled =
-    !mobileNavDisabled && hasNavContent && mobileNavReactNode == null;
+    !mobileNavDisabled &&
+    hasNavContent &&
+    drawerHasContent &&
+    mobileNavReactNode == null;
   const navHasDividers = variant === 'section';
   const isElevated = variant === 'elevated';
   const navAreaStyle =
@@ -641,7 +985,10 @@ export function AppShell({
   const contentAreaStyle =
     variant === 'wash'
       ? styles.contentBgWash
-      : variant === 'elevated' && hasTopNav && hasSideNav && !isBelowBreakpoint
+      : variant === 'elevated' &&
+          showsTopNav &&
+          showsSideNav &&
+          !isBelowBreakpoint
         ? styles.contentBgTransparent
         : variant === 'surface' || variant === 'elevated'
           ? styles.contentBgSurface
@@ -657,7 +1004,13 @@ export function AppShell({
   // =========================================================================
   const headerRef = useRef<HTMLDivElement>(null);
   const shellRef = useRef<HTMLDivElement>(null);
+  // The regions `hiddenRegions` hides: the top nav's row in the header, and
+  // on a phone with no top nav, the side nav's top bar.
+  const topNavRegionRef = useRef<HTMLDivElement>(null);
+  const mobileBarRef = useRef<HTMLDivElement>(null);
 
+  // Syncs the header-height CSS variable with a ResizeObserver while the height
+  // is automatic.
   useEffect(() => {
     if (!isAuto || !headerRef.current || !shellRef.current) {
       return;
@@ -678,6 +1031,19 @@ export function AppShell({
   // Determine if sideNav should show as overlay (mobile) or inline
   // =========================================================================
   const showSideNavInline = hasSideNav && !isBelowBreakpoint;
+  // Until the shell reads the window, a phone can be showing the server's wide
+  // layout. CSS then hides the inline side nav and flattens the elevated
+  // corner below the breakpoint. A theme that moves the point has no compiled
+  // rule, so its shell keeps the server's layout until it reads the window.
+  const unreadPoint = unreadWidthPoint(
+    layoutWidth === 'unread',
+    sideNavBreakpoint,
+    breakpointWidth,
+  );
+  const unreadStyles =
+    showSideNavInline && unreadPoint != null
+      ? UNREAD_STYLES[unreadPoint]
+      : undefined;
 
   // Mobile nav rendering modes:
   // 1. ReactNode shorthand — user provided <MobileNav> directly
@@ -726,36 +1092,92 @@ export function AppShell({
   // in the drawer and shows the toggle even without its own collapsible items.
   const mobileContentValue =
     hasSideNav && mobileNavHasToggle ? (
-      // eslint-disable-next-line @eslint-react/no-unstable-context-value -- context transports ReactNode; instability is inherent
       <SideNavRenderContext value="drawer-content">
         {sideNav}
       </SideNavRenderContext>
     ) : null;
 
+  // A hidden side nav stays mounted in the drawer, keeping its state.
   const drawerMobileContentValue = hasSideNav ? (
-    // eslint-disable-next-line @eslint-react/no-unstable-context-value -- context transports ReactNode; instability is inherent
-    <SideNavRenderContext value="drawer-content">
-      {sideNav}
-    </SideNavRenderContext>
+    <div
+      {...stylex.props(
+        isSideNavHidden ? styles.drawerContentHidden : styles.drawerContent,
+      )}
+      inert={isSideNavHidden || undefined}>
+      <ActivityWrapper mode={sideNavActivityMode}>
+        <SideNavRenderContext value="drawer-content">
+          {sideNav}
+        </SideNavRenderContext>
+      </ActivityWrapper>
+    </div>
   ) : null;
+  const drawerHasContentRef = useCommittedRef(drawerHasContent);
+  const drawerFocus = useMemo<AppShellDrawerFocus>(
+    () => ({
+      main: () => mainNodeRef.current,
+      isDrawerEmpty: () => !drawerHasContentRef.current,
+    }),
+    [drawerHasContentRef],
+  );
+  // Hidden regions never empty an app's own mobileNav drawer. Its value gives
+  // MobileNav only this shell's main, for a hidden opener.
+  const ownDrawerFocus = useMemo<AppShellDrawerFocus>(
+    () => ({main: drawerFocus.main, isDrawerEmpty: () => false}),
+    [drawerFocus],
+  );
+  // eslint-disable-next-line @eslint-react/no-unstable-context-value -- context transports ReactNode; instability is inherent
+  const barMobileContent = {
+    content: mobileContentValue,
+    isOwnContentHidden: isTopNavHidden,
+    isContentHidden: isSideNavHidden,
+  };
+  // eslint-disable-next-line @eslint-react/no-unstable-context-value -- context transports ReactNode; instability is inherent
+  const drawerMobileContent = {
+    content: drawerMobileContentValue,
+    isOwnContentHidden: isTopNavHidden,
+    isContentHidden: isSideNavHidden,
+  };
 
+  const topNavTakesMobileBar = !mobileNavDisabled && mobileNavReactNode == null;
+  // Until the shell reads the window, the server's full bar can be showing on
+  // a phone. The full bar then hides its start and center content below the
+  // breakpoint, as the mobile bar does. The toggle arrives when the shell
+  // reads the window. A theme that moves the point has no compiled rule, so
+  // its bar keeps the server's layout until then.
+  const unreadTopNavRegion =
+    !isBelowBreakpoint && topNavTakesMobileBar && unreadPoint != null
+      ? UNREAD_STYLES[unreadPoint].topNavRegion
+      : null;
   const topNavContent = hasTopNav ? (
-    isBelowBreakpoint && !mobileNavDisabled && mobileNavReactNode == null ? (
-      <TopNavMobileContentContext value={mobileContentValue}>
+    isBelowBreakpoint && topNavTakesMobileBar ? (
+      <TopNavMobileContentContext value={barMobileContent}>
         <TopNavRenderContext value="mobile-bar">{topNav}</TopNavRenderContext>
       </TopNavMobileContentContext>
     ) : (
-      topNav
+      // Always present on this branch, so reading the window keeps the bar
+      // mounted.
+      <TopNavUnreadRegionContext value={unreadTopNavRegion}>
+        {topNav}
+      </TopNavUnreadRegionContext>
     )
   ) : null;
 
   const headerInner =
     hasTopNav || hasBanner ? (
-      <LayoutHeader padding={0} hasDivider={navHasDividers && hasTopNav}>
+      <LayoutHeader padding={0} hasDivider={navHasDividers && showsTopNav}>
         {hasBanner && (
           <div {...stylex.props(styles.banner, navAreaStyle)}>{banner}</div>
         )}
-        {hasTopNav && topNavContent}
+        {hasTopNav && (
+          <div
+            ref={topNavRegionRef}
+            {...stylex.props(isTopNavHidden && styles.regionHiddenBlock)}
+            inert={isTopNavHidden || undefined}>
+            <ActivityWrapper mode={topNavActivityMode}>
+              {topNavContent}
+            </ActivityWrapper>
+          </div>
+        )}
       </LayoutHeader>
     ) : undefined;
 
@@ -764,10 +1186,16 @@ export function AppShell({
       ref={headerRef}
       // Top-level banner landmark for the header region (topNav + banner).
       // Safe here: the wrapper is never nested inside main/nav/other landmarks.
-      role="banner"
+      // With every header slot hidden, the header region is not shown.
+      role={showsTopNav || hasBanner ? 'banner' : undefined}
       {...mergeProps(
         themeProps('app-shell-header', {variant}),
-        stylex.props(headerAreaStyle, isAuto && styles.headerSticky),
+        stylex.props(
+          headerAreaStyle,
+          isAuto && styles.headerSticky,
+          styles.headerSafeAreaTop,
+          styles.headerSafeAreaSides,
+        ),
       )}>
       {headerInner}
     </div>
@@ -781,8 +1209,15 @@ export function AppShell({
   // (`component:SideNav` FR6).
   const railRef = useRef<HTMLDivElement>(null);
   const mainRef = useRef<HTMLDivElement>(null);
+  // Main's node goes to the glide above and to the overflow observation
+  // that, under `fill`, makes main a keyboard stop.
+  const mainRefs = useMergedRefs(mainRef, setMainNode);
   const backdropRef = useRef<HTMLDivElement>(null);
-  const contentLayout = useAnimatedLayout({containerRef: shellRef});
+  // The shell's own handle carries no List calls. No List receives it.
+  const contentLayout = useMemo(
+    () => createAnimatedLayout(() => shellRef.current),
+    [],
+  );
   const pendingContentRef = useRef<{
     /** The column's glide, reported only for a spring motion. */
     change: LayoutChange | null;
@@ -794,8 +1229,10 @@ export function AppShell({
   } | null>(null);
   // The running swap: when it started and its wraps' starting opacities, so a
   // change made during it starts its cross-fade from what the content shows.
+  // Its start can still move after the swap is made (layoutStartReaderFor),
+  // so it is read when needed.
   const lastSwapRef = useRef<{
-    startedAt: number;
+    startedAt: () => number;
     held: number;
     entering: number;
   } | null>(null);
@@ -818,10 +1255,10 @@ export function AppShell({
           return;
         }
         const motion = layoutMotionFor(main);
-        // Only a spring glides the column; under Reduce Motion the two wraps
-        // cross-fade over a steady surface (`design:reduced-motion` DR2).
+        // Only a glide moves the column; under Reduce Motion the two wraps
+        // cross-fade over a steady surface.
         let change: LayoutChange | null = null;
-        if (motion.kind === 'spring') {
+        if (motion.kind === 'glide') {
           change = reportLayoutChange(contentLayout, railRef);
           change.measureBefore();
         }
@@ -831,10 +1268,14 @@ export function AppShell({
         let held = 1;
         let entering = 0;
         const last = lastSwapRef.current;
-        if (last != null && motion.kind === 'spring') {
-          const elapsed =
-            Number(main.ownerDocument.timeline?.currentTime ?? 0) -
-            last.startedAt;
+        if (last != null && motion.kind === 'glide') {
+          // Read at the change's own start, where the glide it retargets
+          // carries on. After a block, that is later than the frame the
+          // timeline still reads.
+          const elapsed = Math.max(
+            0,
+            layoutStartFor(main.ownerDocument) - last.startedAt(),
+          );
           if (elapsed < motion.progress.durationMs) {
             const p = 1 - motion.progress.remaining(elapsed);
             held = last.entering + (1 - last.entering) * p;
@@ -874,7 +1315,7 @@ export function AppShell({
         const surface = backdropRef.current ?? main;
         const color = getComputedStyle(surface).backgroundColor;
         const isPainted = !/^rgba\(.*,\s*0\)$|^transparent$/.test(color);
-        const glides = layoutMotionFor(main).kind === 'spring';
+        const glides = layoutMotionFor(main).kind === 'glide';
         if ((isRtl ? travel > 0 : travel < 0) && glides && isPainted) {
           cover.push({
             element: surface,
@@ -888,13 +1329,13 @@ export function AppShell({
         }
         // Under Reduce Motion nothing glides: the old wrap's copy paints the
         // surface it sat on, so that surface fades out with it where it was
-        // (`design:reduced-motion` DR2) instead of leaving a bare strip.
+        // instead of leaving a bare strip.
         if (!glides && isPainted) {
           pending.swap.copy.style.backgroundColor = color;
         }
         const {held, entering} = pending;
         lastSwapRef.current = {
-          startedAt: Number(main.ownerDocument.timeline?.currentTime ?? 0),
+          startedAt: layoutStartReaderFor(main.ownerDocument),
           held,
           entering,
         };
@@ -915,6 +1356,103 @@ export function AppShell({
     [contentLayout],
   );
 
+  // =========================================================================
+  // Hidden regions (`hiddenRegions`). A hidden region stays mounted, takes no
+  // space and goes inert. Its edge and the content's change in space play as
+  // one motion. Each report measures the region and the content beside it
+  // before the commit. After the commit, it plays both on one clock.
+  // Focus inside a region that hides moves to main.
+  // =========================================================================
+  const topNavEdge = useMemo(
+    () =>
+      reportLayoutEdge(contentLayout, () => topNavRegionRef.current, {
+        edge: 'block-end',
+      }),
+    [contentLayout],
+  );
+  const sideNavEdge = useMemo(
+    () =>
+      reportLayoutEdge(contentLayout, () => railRef.current, {
+        edge: 'inline-end',
+      }),
+    [contentLayout],
+  );
+  const mobileBarEdge = useMemo(
+    () =>
+      reportLayoutEdge(contentLayout, () => mobileBarRef.current, {
+        edge: 'block-end',
+      }),
+    [contentLayout],
+  );
+  // `moveFocusLeftBehind` reads the last input. Keep modality tracking on.
+  useInteractionModalityTracking();
+  const noteTopNavFocus = useFocusLeavingChange(
+    isTopNavHidden,
+    (wasHidden: boolean): FocusWithin | null =>
+      wasHidden ? null : noteFocusWithin(topNavRegionRef.current),
+    (focus: FocusWithin, isHidden: boolean) => {
+      if (isHidden) {
+        moveFocusLeftBehind(
+          focus,
+          mainNodeRef.current,
+          topNavRegionRef.current,
+        );
+      }
+    },
+  );
+  const noteSideNavFocus = useFocusLeavingChange(
+    isSideNavHidden,
+    (wasHidden: boolean): FocusWithin | null =>
+      wasHidden
+        ? null
+        : (noteFocusWithin(railRef.current) ??
+          noteFocusWithin(mobileBarRef.current)),
+    (focus: FocusWithin, isHidden: boolean) => {
+      if (isHidden) {
+        moveFocusLeftBehind(focus, mainNodeRef.current, focus.container);
+      }
+    },
+  );
+  const beforeTopNavChange = useCallback(
+    (wasHidden: boolean) => {
+      noteTopNavFocus(wasHidden);
+      if (!wasHidden && topNavRegionRef.current != null) {
+        topNavScrollRef.current = readScrollOffsets(topNavRegionRef.current);
+      }
+      topNavEdge.measureBefore();
+    },
+    [noteTopNavFocus, topNavEdge],
+  );
+  const beforeSideNavChange = useCallback(
+    (wasHidden: boolean) => {
+      noteSideNavFocus(wasHidden);
+      if (!wasHidden) {
+        sideNavScrollRef.current = [railRef.current, mobileBarRef.current]
+          .filter(element => element != null)
+          .flatMap(element => readScrollOffsets(element));
+      }
+      sideNavEdge.measureBefore();
+      mobileBarEdge.measureBefore();
+    },
+    [noteSideNavFocus, sideNavEdge, mobileBarEdge],
+  );
+  useHiddenRegionMotion(
+    [
+      isTopNavHidden,
+      topNavScrollRef,
+      setIsTopNavPaused,
+      [topNavEdge],
+      [topNavRegionRef],
+    ],
+    [
+      isSideNavHidden,
+      sideNavScrollRef,
+      setIsSideNavPaused,
+      [sideNavEdge, mobileBarEdge],
+      [railRef, mobileBarRef],
+    ],
+  );
+
   // Build sideNav content
   //
   // In auto mode, the sideNav panel is not internally scrollable (the page
@@ -929,12 +1467,17 @@ export function AppShell({
       hasDivider={navHasDividers}
       isScrollable={isFill}
       {...themeProps('app-shell-sidenav', {variant})}
+      inert={isSideNavHidden || undefined}
       xstyle={[
         navAreaStyle,
         isAuto && stickyBgStyle,
         isAuto && styles.panelAutoFill,
+        unreadStyles?.sideNav,
+        isSideNavHidden && styles.regionHiddenInline,
       ]}>
-      <SideNavShellContext value={sideNavShell}>{sideNav}</SideNavShellContext>
+      <SideNavShellContext value={sideNavShell}>
+        <ActivityWrapper mode={sideNavActivityMode}>{sideNav}</ActivityWrapper>
+      </SideNavShellContext>
     </LayoutPanel>
   ) : undefined;
 
@@ -948,20 +1491,119 @@ export function AppShell({
   // =========================================================================
   // Build main content
   // =========================================================================
-  const shouldElevateWithCorner = isElevated && hasTopNav && showSideNavInline;
+  const shouldElevateWithCorner =
+    isElevated && showsTopNav && showSideNavInline && !isSideNavHidden;
+  // While main is a keyboard stop, a Tab keydown anywhere in the document
+  // (capture, so Shift+Tab from the page start counts too) marks the next
+  // focus move, and so does the window's focus event for keyboard focus that
+  // enters the document from outside (Tab or Shift+Tab from the page
+  // embedding this one), where the browser's own `:focus-visible` then tells
+  // a key from a pointer. A mark counts only once its event's dispatch has
+  // finished uncancelled (`eventPhase === 0`): the browser's own focus move
+  // follows that dispatch in the same task, while a focus() a page's handler
+  // calls during it is programmatic and draws no ring. The marks expire
+  // on a zero-delay timer, so a cancelled Tab, a Tab out of the document or a
+  // window focus with nothing focused leaves nothing for a later focus().
+  useEffect(() => {
+    if (!isMainScrollRegion) {
+      return;
+    }
+    let tabKeydown: KeyboardEvent | null = null;
+    let windowFocus: FocusEvent | null = null;
+    let expiry: ReturnType<typeof setTimeout> | undefined;
+    const expireMarks = () => {
+      clearTimeout(expiry);
+      expiry = setTimeout(() => {
+        tabKeydown = null;
+        windowFocus = null;
+      }, 0);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      tabKeydown = event.key === 'Tab' ? event : null;
+      windowFocus = null;
+      expireMarks();
+    };
+    const onPointerDown = () => {
+      tabKeydown = null;
+      windowFocus = null;
+    };
+    const onWindowFocus = (event: FocusEvent) => {
+      windowFocus = event;
+      expireMarks();
+    };
+    const onFocusIn = (event: FocusEvent) => {
+      // Still dispatching: this focus move is a handler's focus(), so it
+      // reads no mark and leaves the mark for the browser's own move.
+      const tabDone = tabKeydown != null && tabKeydown.eventPhase === 0;
+      const focusDone = windowFocus != null && windowFocus.eventPhase === 0;
+      const arrivedByTab = tabDone && tabKeydown?.defaultPrevented === false;
+      const enteredDocument = focusDone;
+      if (tabDone) {
+        tabKeydown = null;
+      }
+      if (focusDone) {
+        windowFocus = null;
+      }
+      const main = mainNodeRef.current;
+      const isMain = event.target != null && event.target === main;
+      if (isMainAwayRef.current) {
+        // Focus comes back after a window or tab switch (main keeps the ring
+        // it had), or lands elsewhere (main's ring is over).
+        isMainAwayRef.current = false;
+        if (isMain && !arrivedByTab) {
+          return;
+        }
+        if (!isMain) {
+          setIsTabFocus(false);
+          return;
+        }
+      }
+      if (isMain) {
+        setIsTabFocus(
+          arrivedByTab || (enteredDocument && main.matches(':focus-visible')),
+        );
+      }
+    };
+    document.addEventListener('keydown', onKeyDown, true);
+    document.addEventListener('pointerdown', onPointerDown, true);
+    document.addEventListener('focusin', onFocusIn, true);
+    window.addEventListener('focus', onWindowFocus);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown, true);
+      document.removeEventListener('pointerdown', onPointerDown, true);
+      document.removeEventListener('focusin', onFocusIn, true);
+      window.removeEventListener('focus', onWindowFocus);
+      clearTimeout(expiry);
+    };
+  }, [isMainScrollRegion]);
+
+  // Tab focus on main draws the ring until main loses focus; programmatic
+  // focus never does (FR4).
+  const drawsMainFocusRing = isTabFocus;
 
   const mainInner = (
     <LayoutContent
-      ref={mainRef}
+      ref={mainRefs}
       padding={contentPadding ?? 0}
       role="main"
-      id={MAIN_CONTENT_ID}
+      id={mainContentId}
       // Focusable skip-link target (WCAG 2.4.1) — without tabIndex, several
       // browsers won't move focus to the div when the skip link is activated.
-      tabIndex={-1}
+      // A keyboard stop only while it scrolls overflowing content.
+      tabIndex={isMainScrollRegion ? 0 : -1}
       isScrollable={isFill}
-      xstyle={[contentAreaStyle, styles.mainFocusTarget]}>
-      {children}
+      onBlur={handleMainBlur}
+      xstyle={[
+        contentAreaStyle,
+        drawsMainFocusRing &&
+          shouldElevateWithCorner &&
+          styles.mainElevatedCorner,
+        drawsMainFocusRing
+          ? [focusOutlineStyles.focusVisible, styles.mainScrollRegionInset]
+          : styles.mainFocusTarget,
+        styles.mainSafeAreaEnd,
+      ]}>
+      <AppShellNestingContext value={true}>{children}</AppShellNestingContext>
     </LayoutContent>
   );
 
@@ -975,7 +1617,10 @@ export function AppShell({
           : styles.contentWrapper,
       )}>
       {shouldElevateWithCorner && (
-        <div ref={backdropRef} {...stylex.props(styles.elevatedBackdrop)} />
+        <div
+          ref={backdropRef}
+          {...stylex.props(styles.elevatedBackdrop, unreadStyles?.corner)}
+        />
       )}
       {mainInner}
     </div>
@@ -995,27 +1640,43 @@ export function AppShell({
     !mobileNavDisabled && mobileNavHasToggle && isBelowBreakpoint;
 
   // For sidenav-only layouts with no TopNav, render the sideNav in topbar
-  // mode — it shows heading + footer icons horizontally, with the hamburger
+  // mode — it shows heading + footer icons horizontally, with the hamburger.
+  // A hidden top nav leaves this bar to hold the drawer's toggle.
   const autoMobileTopBar =
-    shouldShowAutoToggle && !hasTopNav && hasSideNav ? (
+    shouldShowAutoToggle && !showsTopNav && hasSideNav ? (
       <div
+        ref={mobileBarRef}
+        inert={isSideNavHidden || undefined}
         // Banner landmark for the mobile top bar, so the sidenav-only layout
         // exposes the same landmark structure as the topNav one. Only when
         // there is no headerContent: a banner slot with no topNav renders both,
         // and two sibling banner regions is worse than the one this restores.
-        role={headerContent == null ? 'banner' : undefined}
+        role={
+          !showsTopNav && !hasBanner && !isSideNavHidden ? 'banner' : undefined
+        }
         {...mergeProps(
           themeProps('app-shell-header', {variant}),
-          stylex.props(headerAreaStyle, isAuto && styles.headerSticky),
+          stylex.props(
+            headerAreaStyle,
+            isAuto && styles.headerSticky,
+            styles.headerSafeAreaSides,
+            // Under a banner, the banner's wrapper pads the top inset. This top
+            // bar takes only the side insets.
+            headerContent == null && styles.headerSafeAreaTop,
+            isAuto && headerContent != null && styles.headerStickyBelowTopInset,
+            isSideNavHidden && styles.regionHiddenBlock,
+          ),
         )}>
         <LayoutHeader padding={0} hasDivider={navHasDividers}>
           <div
             {...stylex.props(styles.autoMobileTopBar)}
             role="navigation"
             aria-label={t('@astryx.appShell.mobileNavigation')}>
-            <SideNavRenderContext value="topbar">
-              {sideNav}
-            </SideNavRenderContext>
+            <ActivityWrapper mode={sideNavActivityMode}>
+              <SideNavRenderContext value="topbar">
+                {sideNav}
+              </SideNavRenderContext>
+            </ActivityWrapper>
             <MobileNavToggle />
           </div>
         </LayoutHeader>
@@ -1024,77 +1685,107 @@ export function AppShell({
 
   return (
     <AppShellMobileContext value={mobileContextValue}>
-      <div
-        {...rest}
-        ref={useMergedRefs(ref, shellRef)}
-        data-testid={dataTestId}
-        {...mergeProps(
-          themeProps('app-shell', {variant}),
-          stylex.props(
-            styles.root,
-            variant === 'wash'
-              ? styles.variantWash
-              : variant === 'surface'
-                ? styles.variantSurface
-                : variant === 'section'
-                  ? styles.variantSection
-                  : styles.variantElevated,
-            isFill ? styles.rootFill : styles.rootAuto,
-            xstyle,
-          ),
-          className,
-          style,
-        )}>
-        {/* Skip-to-content link */}
-        <a
-          href={`#${MAIN_CONTENT_ID}`}
-          onClick={handleSkipLinkClick}
-          {...focusOutlineProps.focusVisible(styles.skipLink)}
-          data-testid="skip-to-content">
-          {t('@astryx.appShell.skipToContent')}
-        </a>
+      <MobileNavDrawerLoad>
+        <div
+          {...rest}
+          ref={useMergedRefs(ref, shellRef)}
+          data-testid={dataTestId}
+          {...mergeProps(
+            themeProps('app-shell', {variant}),
+            stylex.props(
+              styles.root,
+              // A layout root (FR18): nothing an ancestor Layout, Card or
+              // Section publishes reaches the shell (component:Layout FR8).
+              layoutReset,
+              variant === 'wash'
+                ? styles.variantWash
+                : variant === 'surface'
+                  ? styles.variantSurface
+                  : variant === 'section'
+                    ? styles.variantSection
+                    : styles.variantElevated,
+              isFill ? styles.rootFill : styles.rootAuto,
+              xstyle,
+            ),
+            className,
+            style,
+          )}>
+          {/* The Layout area, slot and divider defaults an ancestor Layout
+            provides stop at the root too, for every child (FR18). */}
+          <LayoutAreaContext value={null}>
+            <LayoutSlotsContext value={DEFAULT_LAYOUT_SLOTS}>
+              <LayoutDividerContext value={null}>
+                <LayoutContainerContext value={null}>
+                  <LayoutChangeSnapshot
+                    value={isTopNavHidden}
+                    onBeforeChange={beforeTopNavChange}
+                  />
+                  <LayoutChangeSnapshot
+                    value={isSideNavHidden}
+                    onBeforeChange={beforeSideNavChange}
+                  />
+                  {/* Skip-to-content link */}
+                  <a
+                    href={`#${mainContentId}`}
+                    onClick={handleSkipLinkClick}
+                    {...focusOutlineProps.focusVisible(styles.skipLink)}
+                    data-testid="skip-to-content">
+                    {t('@astryx.appShell.skipToContent')}
+                  </a>
 
-        <Layout
-          height={height}
-          padding={0}
-          header={
-            <>
-              {headerContent}
-              {autoMobileTopBar}
-            </>
-          }
-          start={sideNavContent}
-          content={mainContent}
-        />
+                  <Layout
+                    height={height}
+                    padding={0}
+                    header={
+                      <>
+                        {headerContent}
+                        {autoMobileTopBar}
+                      </>
+                    }
+                    start={sideNavContent}
+                    content={mainContent}
+                  />
 
-        {/* Mobile nav — always mounted below breakpoint via Activity so DOM
+                  {/* Mobile nav — always mounted below breakpoint via Activity so DOM
             presence detection works. Hidden until the drawer opens. */}
-        {shouldRenderMobileNavReactNode && mobileNavReactNode}
-        {shouldRenderConfigContent && mobileNavConfigContent}
-        {isBelowBreakpoint &&
-          !mobileNavDisabled &&
-          mobileNavReactNode == null &&
-          !mobileNavConfigContent && (
-            <ActivityWrapper
-              mode={isMobileNavActivityVisible ? 'visible' : 'hidden'}>
-              {/* SideNav drawer — always mounted so presence detection works.
+                  <AppShellDrawerFocusContext value={ownDrawerFocus}>
+                    {shouldRenderMobileNavReactNode && mobileNavReactNode}
+                  </AppShellDrawerFocusContext>
+                  <AppShellDrawerFocusContext value={drawerFocus}>
+                    {shouldRenderConfigContent && mobileNavConfigContent}
+                    {isBelowBreakpoint &&
+                      !mobileNavDisabled &&
+                      mobileNavReactNode == null &&
+                      !mobileNavConfigContent && (
+                        <ActivityWrapper
+                          mode={
+                            isMobileNavActivityVisible ? 'visible' : 'hidden'
+                          }>
+                          {/* SideNav drawer — always mounted so presence detection works.
                 Hidden when TopNav owns the drawer (combined mode passes
                 sideNav via TopNav's mobile content context instead). */}
-              {hasSideNav && !hasTopNav && (
-                <SideNavRenderContext value="drawer">
-                  {sideNav}
-                </SideNavRenderContext>
-              )}
-              {hasTopNav && (
-                <TopNavMobileContentContext value={drawerMobileContentValue}>
-                  <TopNavRenderContext value="drawer">
-                    {topNav}
-                  </TopNavRenderContext>
-                </TopNavMobileContentContext>
-              )}
-            </ActivityWrapper>
-          )}
-      </div>
+                          {hasSideNav && !hasTopNav && (
+                            <SideNavRenderContext value="drawer">
+                              {sideNav}
+                            </SideNavRenderContext>
+                          )}
+                          {hasTopNav && (
+                            <TopNavMobileContentContext
+                              value={drawerMobileContent}>
+                              <TopNavRenderContext value="drawer">
+                                {topNav}
+                              </TopNavRenderContext>
+                            </TopNavMobileContentContext>
+                          )}
+                        </ActivityWrapper>
+                      )}
+                  </AppShellDrawerFocusContext>
+                </LayoutContainerContext>
+              </LayoutDividerContext>
+            </LayoutSlotsContext>
+          </LayoutAreaContext>
+        </div>
+      </MobileNavDrawerLoad>
     </AppShellMobileContext>
   );
 }

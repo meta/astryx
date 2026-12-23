@@ -21,15 +21,19 @@
  * - /packages/cli/assets/templates/blocks/components/ToggleButton/ (showcase blocks)
  */
 
-import React, {useOptimistic, type ReactNode} from 'react';
+import React, {use, useOptimistic, type ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {colorVars, fontWeightVars} from '../theme/tokens.stylex';
 
 import {Button, type ButtonSize} from '../Button';
+import {
+  GROUP_PRESS_POINTERS,
+  PressGroupContext,
+} from '../hooks/pressGroupContext';
 import type {Elevation} from '../utils/types';
-import {useToggleButtonGroup} from './ToggleButtonGroup';
+import {useToggleButtonGroup} from './ToggleButtonGroupContext';
 import type {BaseProps} from '../BaseProps';
-import {themeProps} from '../utils/themeProps';
+import {themeDataAttributes, themeProps} from '../utils/themeProps';
 import {mergeProps} from '../utils/mergeProps';
 
 // =============================================================================
@@ -71,11 +75,23 @@ const labelStyles = stylex.create({
     flexDirection: 'column',
     alignItems: 'center',
     justifyContent: 'center',
+    // Shrinks with the Button's label box, so a label too long for the row
+    // is cut on the visible line below with an ellipsis.
+    maxWidth: '100%',
+  },
+  visible: {
+    maxWidth: '100%',
+    overflow: 'clip',
+    // Glyph edges that paint outside the text box (the foot of an "A") stay
+    // visible, so a label that fits looks as it did.
+    overflowClipMargin: 2,
+    textOverflow: 'ellipsis',
   },
   pressed: {
     fontWeight: fontWeightVars['--font-weight-semibold'],
   },
   widthReservation: {
+    maxWidth: '100%',
     display: 'block',
     fontWeight: fontWeightVars['--font-weight-semibold'],
     height: 0,
@@ -273,8 +289,7 @@ export function ToggleButton({
   // the group always supplies a boolean (its own prop defaults to false), so the
   // fallback never ran and an enabled group handed a member that had disabled
   // itself its availability back. A group still disables everything it contains
-  // — that is the half `??` got right — but it cannot re-enable a member
-  // (family:buttons FR3).
+  // — that is the half `??` got right — but it cannot re-enable a member.
   const isDisabled = (group?.isDisabled ?? false) || isDisabledProp;
 
   const [optimisticPressed, setOptimisticPressed] =
@@ -290,7 +305,7 @@ export function ToggleButton({
       return;
     }
     // A caller onClick (a trigger wrapper often supplies one) runs first and
-    // never replaces the toggle's own request (family:buttons FR5, FR11).
+    // never replaces the toggle's own request.
     const wasPrevented = event.defaultPrevented;
     onClickProp?.(event);
     if (group && value != null) {
@@ -319,9 +334,14 @@ export function ToggleButton({
 
   // isIconOnly prop is the source of truth for icon-only rendering.
   const labelContent =
+    // eslint-disable-next-line @astryx/no-nullish-jsx-guard -- switching to isRenderable would show `label` for children of '', false or true, a visible change that needs a decision
     children != null ? (
       <span {...stylex.props(labelStyles.wrapper)}>
-        <span {...stylex.props(isPressed && labelStyles.pressed)}>
+        <span
+          {...stylex.props(
+            labelStyles.visible,
+            isPressed && labelStyles.pressed,
+          )}>
           {children}
         </span>
         <span
@@ -332,7 +352,13 @@ export function ToggleButton({
       </span>
     ) : !isIconOnly ? (
       <span {...stylex.props(labelStyles.wrapper)}>
-        <span {...stylex.props(isPressed && labelStyles.pressed)}>{label}</span>
+        <span
+          {...stylex.props(
+            labelStyles.visible,
+            isPressed && labelStyles.pressed,
+          )}>
+          {label}
+        </span>
         <span
           {...stylex.props(labelStyles.widthReservation)}
           aria-hidden="true">
@@ -341,34 +367,53 @@ export function ToggleButton({
       </span>
     ) : undefined;
 
+  // In a group, the group tracks only a toggle with a value. A toggle without
+  // one keeps its own press. Outside a group, the toggle follows its parent.
+  const parentPointers = use(PressGroupContext);
+  const groupPointers =
+    group == null
+      ? parentPointers
+      : group.tracksPress === true && value != null
+        ? GROUP_PRESS_POINTERS
+        : null;
+
   return (
-    <Button
-      ref={ref}
-      label={label}
-      variant="ghost"
-      size={size}
-      elevation={elevation}
-      isDisabled={isDisabled}
-      isLoading={isLoading}
-      isInterruptible
-      isIconOnly={isIconOnly}
-      aria-pressed={isPressed}
-      icon={resolvedIcon}
-      tooltip={tooltip}
-      {...mergeProps(
-        themeProps('toggle-button', {
+    <PressGroupContext value={groupPointers}>
+      <Button
+        ref={ref}
+        label={label}
+        variant="ghost"
+        size={size}
+        elevation={elevation}
+        isDisabled={isDisabled}
+        isLoading={isLoading}
+        isInterruptible
+        isIconOnly={isIconOnly}
+        icon={resolvedIcon}
+        tooltip={tooltip}
+        {...mergeProps(
+          themeProps('toggle-button', {
+            isPressed: isPressed ? 'true' : 'false',
+            elevation,
+            grouped: group != null ? 'grouped' : null,
+          }),
+          className,
+        )}
+        xstyle={[isPressed ? pressedStyles.background : undefined, xstyle]}
+        style={style}
+        onClick={handleClick}
+        clickAction={clickAction}
+        {...props}
+        // The pressed state this component owns wins over a caller's
+        // same-named attributes.
+        aria-pressed={isPressed}
+        {...themeDataAttributes({
           isPressed: isPressed ? 'true' : 'false',
           elevation,
-        }),
-        className,
-      )}
-      xstyle={[isPressed ? pressedStyles.background : undefined, xstyle]}
-      style={style}
-      onClick={handleClick}
-      clickAction={clickAction}
-      {...props}>
-      {labelContent}
-    </Button>
+        })}>
+        {labelContent}
+      </Button>
+    </PressGroupContext>
   );
 }
 
