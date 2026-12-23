@@ -149,7 +149,9 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 - **ORD1 — Item availability.** Group disabled or item disabled; either keeps
   the radio focusable. A disabled radio does not make the group required, and
-  while the checked option is disabled every radio leaves the form.
+  while the checked option is disabled every radio leaves the form after
+  hydration; before it, only the checked option has left
+  (`component:RadioListItem` FR6 gap).
 - **ORD2 — Required.** Effective required on the radiogroup; explicit required
   on each radio.
 
