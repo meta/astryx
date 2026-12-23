@@ -193,7 +193,7 @@ Consumer migration instructions belong in consumer docs and release notes.
   the HTML interactive-content rule holds.
 - **AR2 — Names.** In the clickable and link-and-remove structures the inner
   button or link takes its name from the Label, or, in the clickable structure,
-  from a caller `aria-labelledby` or `aria-label` (FR10). In the link structure the link
+  from a caller `aria-labelledby` or `aria-label`, which should contain the visible label (FR10). In the link structure the link
   is the root and takes its name from all of its content, including End content
   (a label "Inbox" with a count reads "Inbox 12"). The
   Remove button is named by the translated "Remove {label}" string. Inside
