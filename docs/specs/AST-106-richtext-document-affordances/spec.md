@@ -113,9 +113,9 @@ Link cards, the selection format bar, and block moves also hold these:
   and acted on by keyboard as a link is, and its preview text is exposed to
   assistive technology (FR7).
 - **Selection format bar.** `RichTextEditorSelectionToolbar`, passed through
-  `plugins`, shows a bar beside a non-empty selection in an editable, focused
-  editor: above a one-line or upward selection, below a downward one, flipping
-  for room. It never takes focus when it appears. Alt+F10 moves focus into it,
+  `plugins`, shows a bar beside a selection with visible text in an editable,
+  focused editor: above a one-line or upward selection, below a downward one,
+  flipping for room. It never takes focus when it appears. Alt+F10 moves focus into it,
   arrow keys move between its controls, and Escape returns focus to the text
   with the selection kept. It holds the format buttons and Link. Link is always
   on; in a table cell selection it shows the format buttons without Link.
