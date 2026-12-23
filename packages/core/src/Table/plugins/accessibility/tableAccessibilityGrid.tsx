@@ -50,10 +50,7 @@ import {
   noteFocusWithin,
   type FocusWithin,
 } from '../../../utils/focusReturn';
-import {
-  isTabNavigation,
-  trackInteractionModalityIn,
-} from '../../../utils/interactionModality';
+import {trackInteractionModalityIn} from '../../../utils/interactionModality';
 import {isElement} from '../../../utils/nodeType';
 import {registerCountIndependentPlugin} from '../../tableRowContextUsage';
 import {} from '../../tableAccessibility';
@@ -304,17 +301,6 @@ function createGridController() {
     return true;
   }
 
-  /** The control's own value when the grid manages it. */
-  function managedValue(node: EventTarget | null): string | null | undefined {
-    if (!isElement(node)) {
-      return undefined;
-    }
-    const controls = rows.get(rowOf(node) as HTMLTableRowElement)?.controls;
-    return controls?.has(node as HTMLElement)
-      ? controls.get(node as HTMLElement)
-      : undefined;
-  }
-
   /**
    * The row's cell controls that can take focus now, in DOM order, the ones
    * this grid manages included. Read at key time, so a control CSS hides is
@@ -433,12 +419,6 @@ function createGridController() {
       } else if (original !== '-1') {
         writeTabIndex(element, '-1');
       }
-    }
-  }
-
-  function manageAllControls() {
-    for (const row of rows.keys()) {
-      manageControls(row);
     }
   }
 
@@ -844,11 +824,6 @@ function createGridController() {
     ) {
       return;
     }
-    if (event.key === 'Tab') {
-      // Before the browser moves focus: a cell widget can attach a shadow
-      // root after mount, and no observer reports that.
-      manageAllControls();
-    }
     const isRtl = isRtlElement(row.closest('table') ?? row);
     const inlineEnd = isRtl ? 'ArrowLeft' : 'ArrowRight';
     const inlineStart = isRtl ? 'ArrowRight' : 'ArrowLeft';
@@ -871,30 +846,6 @@ function createGridController() {
     const row = event.currentTarget;
     if (!rows.has(row)) {
       return;
-    }
-    const from = event.relatedTarget;
-    if (from == null || rowOf(from) == null) {
-      // Focus enters the grid: find shadow roots attached since the last scan.
-      const target = event.nativeEvent.composedPath?.()[0] ?? event.target;
-      // A control a commit has just mounted is not unseen.
-      flushRecords();
-      const wasManaged = managedValue(target) !== undefined;
-      manageAllControls();
-      const value = managedValue(target);
-      // Tab or Shift+Tab landed on a stop the grid had not seen. The stop row
-      // takes that focus; any other key or a pointer press keeps it.
-      if (
-        !wasManaged &&
-        value !== undefined &&
-        isTabStopValue(value) &&
-        isTabNavigation(row)
-      ) {
-        const order = rowOrder();
-        const stop =
-          order.find(other => rows.get(other)?.key === stopKey) ?? row;
-        focusRow(stop, order);
-        return;
-      }
     }
     if (row.getAttribute('tabindex') !== '0') {
       setStop(row);

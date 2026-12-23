@@ -905,42 +905,6 @@ describe('tableAccessibilityGrid: widgets that move their own stop (FR7, FR8)', 
     },
   ];
 
-  it('finds a shadow root attached after mount when focus enters the grid, and before Tab moves focus', async () => {
-    const user = userEvent.setup();
-    render(<Page isOn columns={lateColumns} />);
-    const bob = attachLateShadow(screen.getByTestId('late-b'), 'Share Bob');
-    expect(bob).not.toHaveAttribute('tabindex');
-
-    act(() => screen.getByRole('button', {name: 'Before'}).focus());
-    await user.tab();
-    expect(rowNamed('Alice')).toHaveFocus();
-    expect(bob).toHaveAttribute('tabindex', '-1');
-
-    const carol = attachLateShadow(screen.getByTestId('late-c'), 'Share Carol');
-    await user.tab();
-    expect(carol).toHaveAttribute('tabindex', '-1');
-    expect(screen.getByRole('button', {name: 'After'})).toHaveFocus();
-  });
-
-  it('moves Tab entry onto a late shadow root control to the stop row, and keeps pointer entry', async () => {
-    render(<Page isOn columns={lateColumns} />);
-    const dan = attachLateShadow(screen.getByTestId('late-d'), 'Share Dan');
-    const after = screen.getByRole('button', {name: 'After'});
-    act(() => after.focus());
-    // What Shift+Tab from After does in a browser; jsdom's Tab skips shadow roots.
-    fireEvent.keyDown(after, {key: 'Tab', shiftKey: true});
-    act(() => dan.focus());
-    expect(rowNamed('Alice')).toHaveFocus();
-    expect(dan).toHaveAttribute('tabindex', '-1');
-
-    const carolHost = screen.getByTestId('late-c');
-    const carol = attachLateShadow(carolHost, 'Share Carol');
-    act(() => after.focus());
-    fireEvent.pointerDown(carolHost);
-    act(() => carol.focus());
-    expect(carolHost.shadowRoot?.activeElement).toBe(carol);
-  });
-
   function wrappedShadowColumns(
     wrapper: 'inert' | 'display: none',
   ): TableColumn<Person>[] {
