@@ -8,8 +8,8 @@
  * @output Browser evidence that each of a row's hover fills (hover only,
  *   striped, a windowed striped row, children mode), a pinned cell's copy of
  *   it (its `::before`) and the expansion toggle's color change at once under
- *   reduced motion; that the pinned edge shadow (its `::after`) changes at
- *   once on a fine pointer and keeps its short fade on touch; and that all
+ *   reduced motion; that the pinned edge shadow (its `::after`) keeps its
+ *   short fade on a fine and a touch pointer; and that all
  *   keep their fade without reduced motion
  * @position Real-engine proof for design:reduced-motion DR2 and DR3 on the
  *   Table family; jsdom does not evaluate media queries
@@ -45,14 +45,14 @@ const motions: Record<
       hasTouch?: boolean;
       isMobile?: boolean;
     };
-    // The edge shadow is not a hover color: on a coarse pointer it keeps
-    // its short cross-fade (design:reduced-motion DR2).
+    // The edge shadow is not a hover color: it keeps its short cross-fade
+    // on every pointer (design:reduced-motion DR2, DR3).
     shadow: string;
   }
 > = {
   'reduced motion, fine pointer': {
     options: {contextOptions: {reducedMotion: 'reduce'}},
-    shadow: '0s',
+    shadow: '0.15s',
   },
   'reduced motion, touch pointer': {
     options: {
@@ -127,7 +127,7 @@ async function durations(page: Page) {
 for (const [name, {options, shadow}] of Object.entries(motions)) {
   test.describe(name, () => {
     test.use(options);
-    test('row fills, pinned cells and the expansion toggle change at once, and the edge shadow follows the pointer', async ({
+    test('row fills, pinned cells and the expansion toggle change at once, and the edge shadow keeps its short fade', async ({
       page,
     }) => {
       expect(await durations(page)).toEqual({

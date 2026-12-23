@@ -61,7 +61,7 @@ system_specs: [spec:AST-085, spec:AST-086, spec:AST-086/FR8, spec:AST-085/FR2]
 | Behavior                | Typing calls `onChange`, then an optional `changeAction` with an optimistic value and one busy Spinner. `maxLength` adds a visual character counter that warns but never blocks typing.                                                                                                                                                                                                              |
 | End-user impact         | People write longer text with a live count that is announced only when they near or pass the limit. Keyboard and screen-reader users can reach a disabled field and its reason. An error without a message shows sighted users only color and an icon; screen readers hear a translated fallback.                                                                                                    |
 | Builder impact          | Callers can choose the touch keyboard, its Return key label, capitalization, and correction (FR13); an unset prop leaves the field as it is.                                                                                                                                                                                                                                                         |
-| Compatibility/readiness | The touch-keyboard props are additive, a patch `[feat]` (`spec:AST-017` FR5, FR7). Otherwise the record states shipped behavior, except FR1's and AR1's `labelField` shape (`spec:AST-144` FR7). Attached status on a tall surface, dropped grouped container props, text under the counter, an error without text, and a color-only `detached` status are listed under Current-state impact.        |
+| Compatibility/readiness | The touch-keyboard props are additive, a patch `[feat]` (`spec:AST-017` FR5, FR7). Otherwise the record states shipped behavior. Attached status on a tall surface, dropped grouped container props, text under the counter, an error without text, and a color-only `detached` status are listed under Current-state impact.                                                                        |
 | Review checks           | Reject a counter that truncates input or counts code units, an announcement on every keystroke, text that runs under the icons or counter, a disabled field that leaves the tab order or submits, or root styling props.                                                                                                                                                                             |
 | Governing rules         | `family:input-fields` FR4–FR6, FR8–FR10, AV3; `spec:AST-085` FR1–FR3, FR6; `spec:AST-086` FR8; `architecture:component-theming-surface`; `component:TextInput` FR16, DEC-1; `architecture:public-component-api` INV2, INV3, INV25.                                                                                                                                                                   |
 
@@ -100,6 +100,11 @@ Consumer migration instructions belong in consumer docs and release notes.
   the text padding that keeps text clear of them.
 - Disabled, disabled-reason, and read-only behavior.
 - The touch-keyboard attributes of the native textarea (FR13).
+- Marking its frame for the touch press check. TextArea writes the private
+  attribute `data-astryx-field-frame` only through its owner module,
+  `packages/core/src/privateAttributes/fieldFrame.stylex.ts`
+  (`architecture:public-component-api` INV23). The press check reads the mark
+  and measures the frame as the entry's visible box (`spec:AST-094` FR42).
 
 **Does not own / non-goals**
 
