@@ -408,6 +408,10 @@ export interface TextAreaProps
   autoComplete?: React.TextareaHTMLAttributes<HTMLTextAreaElement>['autoComplete'];
 }
 
+// Bundlers replace this value at build time. The declaration lets a product
+// without Node's types type-check this file.
+declare const process: {readonly env: {readonly NODE_ENV?: string}};
+
 const WARN_MESSAGELESS_ERROR =
   'an error status has no message, so only colour and an icon show the error. Give status.message the text that says what is wrong.';
 
@@ -527,14 +531,18 @@ export function TextArea({
   // An error without a message gets hidden translated text in its place, so
   // assistive technology hears the error (WCAG 2.2 3.3.1).
   const hasMessagelessError = status?.type === 'error' && !status.message;
-  // Inside a labelField the status is ignored, so the two never meet.
+  // Inside a labelField the status is ignored, so the two never meet. The
+  // labelField check runs only in development.
   useDevWarning(
     'TextArea',
-    hasMessagelessError
+    hasMessagelessError || process.env.NODE_ENV === 'production'
       ? WARN_MESSAGELESS_ERROR
       : `${statusProp != null ? 'status' : 'statusVariant'} is ignored inside a labelField; the choice's group shows a status.`,
-    hasMessagelessError ||
-      (labelFieldHost != null && (statusProp != null || statusVariant != null)),
+    process.env.NODE_ENV === 'production'
+      ? hasMessagelessError
+      : hasMessagelessError ||
+          (labelFieldHost != null &&
+            (statusProp != null || statusVariant != null)),
   );
 
   const ariaDescribedBy =
