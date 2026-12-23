@@ -16,7 +16,7 @@ import {afterEach, beforeAll, describe, expect, it, vi} from 'vitest';
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import {useEffect, type ReactNode} from 'react';
 import {useLexicalComposerContext} from '@lexical/react/LexicalComposerContext';
-import {$isLinkNode} from '@lexical/link';
+import {$createAutoLinkNode, $isLinkNode} from '@lexical/link';
 import {
   $createTableNodeWithDimensions,
   $createTableSelection,
@@ -411,6 +411,41 @@ describe('RichTextEditorSelectionToolbar', () => {
       expect(
         toolbar.querySelector('button[aria-label="Link"]'),
       ).toHaveAttribute('aria-expanded', 'true'),
+    );
+  });
+
+  it('shows Link as not pressed in an unlinked auto-link', async () => {
+    const editor = await renderEditor();
+    act(() => editor.getRootElement()?.focus());
+    await act(async () => {});
+    act(() => {
+      editor.update(
+        () => {
+          const words = $createTextNode('example.com/docs');
+          const autoLink = $createAutoLinkNode('https://example.com/docs', {
+            isUnlinked: true,
+          });
+          $getRoot()
+            .clear()
+            .append(
+              $createParagraphNode().append(
+                $createTextNode('See '),
+                autoLink.append(words),
+              ),
+            );
+          words.select(0, 7);
+        },
+        {discrete: true},
+      );
+    });
+    await act(async () => {});
+    const toolbar = await screen.findByRole('toolbar', {
+      name: 'Selected text',
+      ...h,
+    });
+    expect(toolbar.querySelector('button[aria-label="Link"]')).toHaveAttribute(
+      'aria-pressed',
+      'false',
     );
   });
 

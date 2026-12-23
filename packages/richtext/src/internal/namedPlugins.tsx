@@ -4,12 +4,15 @@
  * @file namedPlugins.tsx
  * @input React
  * @output `pickBuiltInPlugin`, `isBuiltInPluginOff` and `renderAddedPlugins`,
- *   which read the named-plugin form of the `plugins` prop
+ *   which read the named-plugin form of the `plugins` prop, and
+ *   `LinkPluginOnContext`, which tells the plugins RichTextEditor adds whether
+ *   its link plugin runs
  * @position @astryxdesign/richtext internal: shared by RichTextEditor and
  *   RichTextView, so both read named plugins the same way
  */
 
 import {
+  createContext,
   Fragment,
   isValidElement,
   type ReactElement,
@@ -61,6 +64,13 @@ export function isBuiltInPluginOff(
     entry.props.children == null
   );
 }
+
+/**
+ * Whether the editor's link plugin runs. RichTextEditor provides it around the
+ * plugins it adds.
+ */
+export const LinkPluginOnContext = createContext(true);
+LinkPluginOnContext.displayName = 'LinkPluginOnContext';
 
 /**
  * Plugin JSX as given, or every named entry whose key does not name a

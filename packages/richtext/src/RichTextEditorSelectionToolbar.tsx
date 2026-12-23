@@ -7,10 +7,11 @@
  * @input Uses React, @lexical/react (composer context), @lexical/link,
  *   @lexical/table, lexical, core Layer, Toolbar, ToggleButton,
  *   isImeKeyEvent, and useTranslator, plus the glyphs and inline formats
- *   RichTextEditorToolbar shares, the link popover in ToolbarLinkPopover, and
- *   the caret-line marker (internal/caretLineMarker).
- * @output Exports RichTextEditorSelectionToolbar, the toolbar a non-collapsed
- *   selection shows while the editor is editable, and its props.
+ *   RichTextEditorToolbar shares, the link popover in ToolbarLinkPopover,
+ *   useEditorFocusAndDrag, the link plugin context (internal/namedPlugins),
+ *   and the caret-line marker (internal/caretLineMarker).
+ * @output Exports RichTextEditorSelectionToolbar, the toolbar a selection with
+ *   visible text shows while the editor is editable, and its props.
  * @position @astryxdesign/richtext. Rendered in RichTextEditor's `plugins`
  *   slot, beside the editable text. Its surface is an anchored layer: a
  *   one-pixel anchor sits at the selection inside the positioned element
@@ -37,7 +38,6 @@ import {
   type Ref,
 } from 'react';
 import {useLexicalComposerContext} from '@lexical/react/LexicalComposerContext';
-import {$isLinkNode} from '@lexical/link';
 import {
   $isTableCellNode,
   $isTableSelection,
@@ -82,7 +82,8 @@ import {
   useToolbarLink,
 } from './internal/ToolbarLinkPopover';
 import {useEditorFocusAndDrag} from './useEditorFocusAndDrag';
-import {LinkPluginOnContext} from './internal/linkPluginOn';
+import {LinkPluginOnContext} from './internal/namedPlugins';
+import {$linkOf} from './linkEditing';
 import {
   CaretLineMarker,
   useCaretLineMarker,
@@ -152,7 +153,7 @@ function $readFacts(): SelectionFacts | null {
   return {
     key: `${anchor.key}:${anchor.offset}:${focus.key}:${focus.offset}`,
     isTable: false,
-    isLink: $isLinkNode(node) || $isLinkNode(node.getParent()),
+    isLink: $linkOf(node) != null,
     formats: $inlineFormatsOf(selection),
   };
 }
@@ -339,7 +340,7 @@ const styles = stylex.create({
 });
 
 /**
- * A toolbar beside a non-collapsed selection while the editor is editable:
+ * A toolbar beside a selection with visible text while the editor is editable:
  * bold, italic, underline, strikethrough, inline code, and Link, the
  * formatting `RichTextEditorToolbar` offers, with the same commands, glyphs,
  * and link popover. It never takes focus when
@@ -490,7 +491,8 @@ export function RichTextEditorSelectionToolbar({
   };
 
   const isTable = facts?.isTable === true;
-  // Link follows the editor's built-in link plugin, as the toolbar's does.
+  // Link shows only while the editor's link plugin runs, and never for table
+  // cells.
   const hasLink = isLinkOn && !isTable;
   return (
     <>

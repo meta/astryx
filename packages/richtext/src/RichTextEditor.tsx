@@ -82,10 +82,10 @@ import {refusedLinksExtension} from './markdownCharacterReferences';
 import {TableColumnFloorPlugin} from './internal/TableColumnFloorPlugin';
 import {
   isBuiltInPluginOff,
+  LinkPluginOnContext,
   pickBuiltInPlugin,
   renderAddedPlugins,
 } from './internal/namedPlugins';
-import {LinkPluginOnContext} from './internal/linkPluginOn';
 import {TablePastePlugin} from './internal/TablePastePlugin';
 import {CodeBackspacePlugin} from './internal/CodeBackspacePlugin';
 import {CodeBlockHeaderPlugin} from './internal/CodeBlockHeaderPlugin';

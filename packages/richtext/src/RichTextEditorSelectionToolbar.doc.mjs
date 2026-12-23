@@ -33,7 +33,7 @@ export const docs = {
   ],
   usage: {
     description:
-      'With a non-empty selection in an editable, focused editor, it shows a bar beside the selection: above a one-line or upward selection, below a downward one, flipping for room. The bar holds bold, italic, underline, strikethrough, inline code and Link; in a table cell selection, or while the editor’s built-in link plugin is turned off (a `link` entry of `<></>`), it shows the format buttons without Link. It never takes focus when it appears. Alt+F10 (Option+F10 on a Mac) moves focus into it, arrow keys move along it, and Escape returns focus to the text with the selection kept. Cmd/Ctrl+K opens its link popover when no top toolbar took the key. A read-only or disabled editor shows no bar.',
+      'With a selection with visible text in an editable, focused editor, it shows a bar beside the selection: above a one-line or upward selection, below a downward one, flipping for room. The bar holds bold, italic, underline, strikethrough, inline code and Link; in a table cell selection, or while the editor’s built-in link plugin is turned off (a `link` entry of `<></>`), it shows the format buttons without Link. It never takes focus when it appears. Alt+F10 (Option+F10 on a Mac) moves focus into it, arrow keys move along it, and Escape returns focus to the text with the selection kept. Cmd/Ctrl+K opens its link popover when no top toolbar took the key. A read-only or disabled editor shows no bar.',
     bestPractices: [
       {
         guidance: true,
