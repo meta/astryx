@@ -357,7 +357,7 @@ export const docsDense = {
         category: 'Semantics',
         requirement: 'AST-075 FR3',
         description:
-          'field = combobox + aria-autocomplete=list. listbox of options, aria-selected=true on active. you name field + listbox.',
+          'field = combobox + aria-autocomplete=list. listbox of options, aria-selected=true on active. you name field (visible label); label option names listbox (none without it).',
       },
       {
         name: 'Keys',
