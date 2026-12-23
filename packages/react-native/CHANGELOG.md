@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **On Android, a drawn popover mid-screen takes the room a slid-away tab bar left.** The drawn `TabBar`'s
+  hide-on-scroll (`minimize="onScrollDown"`) slides the bar away while the tab screens' insets keep its room, so the
+  content does not jump; `useTabBarHeight()` kept the bar's height too, and an app that builds its layer chrome from it
+  capped a date popover at the hidden bar's edge (four of a month's five week rows, a scroll indicator at rest). The bar
+  now reports when it is wholly away, the drawn tabs view passes that to its screens, and `useTabBarHeight()` returns 0
+  then; a layer host inside a screen takes that room too, while the screen's insets and inset chrome keep it. The room
+  counts as free only while nothing drawn stays above it: with an accessory docked above the bar, bottom chrome the
+  screen reports (a docked bar band) or an inner tab bar of its own, nothing changes. A popover already open re-fits
+  when the bar settles. With the bar
+  on screen, a popover that fits neither side opens on the roomier side and scrolls there, as before.
 - **On Android, Space or Enter on a keyboard-focused `Switch` toggles it.** The drawn switch's track took keyboard focus
   but did not answer the keyboard's confirm keys: Space scrolled the page and Enter did nothing. The track is now
   `focusable`, so Space, Enter, numpad Enter and DPAD centre toggle it once each, as on the web and the system switch. A

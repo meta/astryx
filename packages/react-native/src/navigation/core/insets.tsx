@@ -37,6 +37,7 @@ import {useWindowDimensions} from 'react-native';
 import {plausibleHostInsets} from './insetRules';
 import {SafeAreaInsetsContext} from '../../../platform/src/safeArea/SafeAreaProvider';
 import {useBarsRegistry} from '../../platform/barsRegistry';
+import {BottomBarAwayContext} from '../../internal/bottomBarAway';
 import type {BarsRegistry} from '../../platform/barsRegistry';
 import {isIOS} from '../../platform/constants';
 import {
@@ -73,6 +74,11 @@ type ScreenInsetsValue = {
   frameWidth: number;
   /** What the host reported for the screen (or the seed), before any reported drawn chrome. */
   base: Insets4;
+  /**
+   * The part of the bottom inset that is a slid-away drawn bar with nothing drawn above it (0 while the bar is on
+   * screen, and wherever bottom chrome sits above the bar's room). Nested screens inherit it.
+   */
+  bottomBarAway: number;
   /** The screen's insets: host-reported (or seeded) plus reported drawn chrome. */
   insets: Insets4;
   /** The part of the insets beyond the window's that native bars draw (host-reported), per edge. */
@@ -153,6 +159,7 @@ export function ScreenInsetsProvider({
   isFocused = true,
   isPresented = false,
   verticalBarEdge,
+  bottomBarOnScreen,
   children,
 }: {
   base?: Insets4 | undefined;
@@ -166,6 +173,7 @@ export function ScreenInsetsProvider({
   isFocused?: boolean;
   isPresented?: boolean;
   verticalBarEdge?: VerticalBarEdge | undefined;
+  bottomBarOnScreen?: number | undefined;
   children: React.ReactNode;
 }): React.JSX.Element {
   const parent = useContext(ScreenInsetsContext);
@@ -272,6 +280,23 @@ export function ScreenInsetsProvider({
     }),
     [rawBase, drawn],
   );
+  // The drawn bar's room that nothing covers while hide-on-scroll has slid the bar away (the insets keep the room). Bottom
+  // chrome reported in this screen (a docked bar band) sits above the bar's room, so a layer may not take it. A screen
+  // with drawn bars of its own (nested tabs) starts from its own report. A presented route covers the bar (a sheet).
+  const reportsBottom = useMemo(
+    () =>
+      [...reported.values()].some(
+        entry => entry.edge === 'bottom' && entry.height > 0,
+      ),
+    [reported],
+  );
+  const barAway = reportsBottom
+    ? 0
+    : bottomBarOnScreen !== undefined
+      ? Math.max(0, drawn.bottom - bottomBarOnScreen)
+      : isPresented || (drawnBars?.bottom ?? 0) > 0
+        ? 0
+        : (parent?.bottomBarAway ?? 0);
   const insets = useMemo<Insets4>(() => {
     const sum = {...baseInsets};
     for (const {edge, height} of reported.values()) {
@@ -492,6 +517,7 @@ export function ScreenInsetsProvider({
       contentWindow,
       frameWidth,
       base: contentBase,
+      bottomBarAway: barAway,
       insets: contentInsets,
       native,
       nativeOverContent,
@@ -510,6 +536,7 @@ export function ScreenInsetsProvider({
       contentWindow,
       frameWidth,
       contentBase,
+      barAway,
       contentInsets,
       native,
       nativeOverContent,
@@ -571,14 +598,16 @@ export function ScreenInsetsProvider({
     <ScreenInsetsContext.Provider value={value}>
       <ChromeInsetReportProvider report={report}>
         <InsetsProvider insets={contentWindow} chrome={contentChrome}>
-          {/* Always this element (null when there is no SafeAreaProvider, as the default): toggling it would remount the content. */}
-          <SafeAreaInsetsContext.Provider value={contentSafeArea}>
-            <WindowInsetsProvider value={windowSnapshot}>
-              <ScrollContentBottomProvider value={scrollContentBottom}>
-                {children}
-              </ScrollContentBottomProvider>
-            </WindowInsetsProvider>
-          </SafeAreaInsetsContext.Provider>
+          <BottomBarAwayContext.Provider value={barAway}>
+            {/* Always this element (null when there is no SafeAreaProvider, as the default): toggling it would remount the content. */}
+            <SafeAreaInsetsContext.Provider value={contentSafeArea}>
+              <WindowInsetsProvider value={windowSnapshot}>
+                <ScrollContentBottomProvider value={scrollContentBottom}>
+                  {children}
+                </ScrollContentBottomProvider>
+              </WindowInsetsProvider>
+            </SafeAreaInsetsContext.Provider>
+          </BottomBarAwayContext.Provider>
         </InsetsProvider>
       </ChromeInsetReportProvider>
     </ScreenInsetsContext.Provider>
@@ -715,10 +744,18 @@ export function useContentWidth(): number {
   return Math.max(0, value.frameWidth - value.insets.left - value.insets.right);
 }
 
-/** Migration alias: the screen's bottom inset beyond the window's (the tab bar's height). */
+/**
+ * Migration alias: the screen's bottom inset beyond the window's (the tab bar's height), limited to what the bar covers
+ * now: 0 while hide-on-scroll has slid the drawn tab bar away (Android; the insets keep its height, so the content does
+ * not jump).
+ */
 export function useTabBarHeight(): number {
   const value = useContext(ScreenInsetsContext);
-  return value
-    ? Math.max(0, value.insets.bottom - value.contentWindow.bottom)
-    : 0;
+  if (!value) {
+    return 0;
+  }
+  return Math.max(
+    0,
+    value.insets.bottom - value.contentWindow.bottom - value.bottomBarAway,
+  );
 }
