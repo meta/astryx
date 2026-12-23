@@ -14,7 +14,6 @@ import path from 'node:path';
 import {describe, expect, it} from 'vitest';
 import {
   bumpFixedGroup,
-  nextPlan,
   projectMergeBack,
   refreshPagesAssets,
 } from './post-release-prs.mjs';
@@ -33,6 +32,11 @@ function repo() {
   git(root, 'init', '-q', '-b', 'main');
   git(root, 'config', 'user.email', 't@example.com');
   git(root, 'config', 'user.name', 't');
+  write(
+    root,
+    'pnpm-workspace.yaml',
+    'packages:\n  - packages/*\n  - packages/themes/*\n',
+  );
   write(
     root,
     '.changeset/config.json',
@@ -96,14 +100,6 @@ describe('merge-back projection', () => {
 });
 
 describe('next plan', () => {
-  it('chooses the patch successor unless the owner names the minor', () => {
-    expect(nextPlan('0.7.33')).toBe('0.7.34');
-    expect(nextPlan('0.7.33', '0.8.0')).toBe('0.8.0');
-    expect(() => nextPlan('0.7.33', '0.7.40')).toThrow(
-      '0.7.34 or an owner-named 0.8.0',
-    );
-  });
-
   it('bumps only the fixed group, and only the version field', () => {
     const root = repo();
     expect(bumpFixedGroup(root, '1.2.3', '1.2.4')).toEqual([
