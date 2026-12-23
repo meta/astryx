@@ -12,7 +12,7 @@ import {Platform, Text} from 'react-native';
 import {act} from 'react-test-renderer';
 import type {ReactTestInstance} from 'react-test-renderer';
 import {renderWithTheme} from '../../test/render';
-import {findByTestID, findByText, press} from '../../test/tree';
+import {findByTestID, findByText, pointWithMouse, press} from '../../test/tree';
 import {AppShellContext} from '../AppShell/internal/context';
 import {Button} from '../Button/Button';
 import {DateInput} from '../DateInput/DateInput';
@@ -371,6 +371,7 @@ describe('iOS, no screen reader: inside a wrapper that opens from its child’s 
 
   it('DateInput and DateRangeInput popover calendars open', () => {
     withOS('ios', () => {
+      // Touch: the field itself opens the popover (its own press, no wrapper opener).
       const date = renderWithTheme(
         <DateInput
           label="Due"
@@ -379,9 +380,22 @@ describe('iOS, no screen reader: inside a wrapper that opens from its child’s 
           presentation="popover"
         />,
       );
-      assistiveActivate(byLabel(date.root, 'Choose date, Due'));
+      assistiveActivate(byLabel(date.root, 'Due'));
       expect(popoverOpen(date.root)).toBe(true);
       act(() => date.unmount());
+      // The typed field (a mouse or trackpad): its calendar button inside the popover's opener.
+      const typed = renderWithTheme(
+        <DateInput
+          label="Due"
+          value=""
+          onChange={() => undefined}
+          presentation="popover"
+        />,
+      );
+      pointWithMouse(typed.root);
+      assistiveActivate(byLabel(typed.root, 'Choose date, Due'));
+      expect(popoverOpen(typed.root)).toBe(true);
+      act(() => typed.unmount());
       const range = renderWithTheme(
         <DateRangeInput
           label="Stay"
