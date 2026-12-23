@@ -38,7 +38,6 @@ import {
   TooltipDescriptionIdContext,
   TooltipPresentInterestContext,
   type TooltipPresentInterestState,
-  registerTooltipTrigger,
 } from './tooltipPresentInterest';
 import {TooltipDescription} from './tooltipDescription';
 import {createTriggerFocusGate, isFocusOnTrigger} from '../utils/triggerFocus';
@@ -1081,24 +1080,6 @@ function useTooltip(
       }
       detachTriggerRef.current?.();
       const latest = () => handlersRef.current;
-      // A describing tooltip records its trigger. The cut-label check reads
-      // that record, because a tooltip that repeats the name sets no
-      // aria-describedby. It counts only while it can open on keyboard focus:
-      // not turned off, not `focusTrigger="never"`, and not held closed. A
-      // controlled tooltip that can ask to open (`onShow`) still counts.
-      const unregisterTrigger = describes
-        ? registerTooltipTrigger(
-            el,
-            () =>
-              handlersRef.current.isEnabled &&
-              handlersRef.current.focusTrigger !== 'never' &&
-              !(
-                latestRef.current.isOpen === false &&
-                latestRef.current.onShow == null
-              ),
-            descriptionId,
-          )
-        : null;
       // `pointerenter` runs before the synthesized `mouseenter` a tap produces,
       // which is what lets the hover path know it is looking at a finger.
       const onPointerEnter = (e: PointerEvent) =>
@@ -1163,7 +1144,6 @@ function useTooltip(
         if (detachTriggerRef.current === detach) {
           detachTriggerRef.current = null;
         }
-        unregisterTrigger?.();
         el.removeEventListener('pointerenter', onPointerEnter);
         el.removeEventListener('mouseenter', onMouseEnter);
         el.removeEventListener('pointermove', onPointerMove);
@@ -1189,15 +1169,7 @@ function useTooltip(
       detachTriggerRef.current = detach;
       return detach;
     },
-    [
-      handlersRef,
-      latestRef,
-      settleDetach,
-      syncMouseMoveHold,
-      answerPresentInterest,
-      describes,
-      descriptionId,
-    ],
+    [handlersRef, settleDetach, syncMouseMoveHold, answerPresentInterest],
   );
 
   // Combined ref - shorthand for calling both positionRef and interactionRef

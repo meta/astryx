@@ -16,7 +16,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {Button} from './Button';
 import {useRef, useState} from 'react';
 import {Tooltip} from '../Tooltip/Tooltip';
-import {useTooltip} from '../Tooltip/useTooltip';
+import {useTooltip} from '../Tooltip/tooltipTrigger';
 import {ToggleButton} from '../ToggleButton/ToggleButton';
 // Preload the measurement module so Vitest does not transform it during the focus wait.
 import '../Text/cutText';
