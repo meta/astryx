@@ -744,6 +744,21 @@ judged on its own.
 - `component:Table/DEC-14` — a field that takes only `data-*` keys for a part
   the component renders follows INV5, not INV18 (the INV18 carve-out).
 
+### DEC-17 — The Chart legend highlight is on by default
+
+**Reference:** `architecture:public-component-api/DEC-17`
+**Decider:** `marie-lucas`, `2026-12-23`
+
+Chart's legend config takes a new behavior prop, `highlightBehavior: 'series' |
+'none'`, and it defaults to `'series'`, not to the shipped behavior; `'none'`
+keeps the shipped behavior (`module:Chart/seriesHighlight` DEC-5). The Decider
+chose this default on the legend highlight's spec decision card, so readers of
+every multi-series chart get the highlight without a code change. It is an
+exception to INV3's rule that a new behavior prop defaults to the shipped
+behavior, and it covers this prop only.
+
+Rejected: `'none'` as the default with the docs setting `'series'`, because few charts would gain the highlight.
+
 ## Verification
 
 | Invariant               | Evidence                                                                                                                                                | Failure signal                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
@@ -810,6 +825,8 @@ Known verification gaps:
   `adaptive-bottom-sheet`, not the shipped Popover, and its one adaptive value
   keeps the `spec:AST-043` family name, not `'adaptive'`
   (`component:DateRangeInput` DEC-2).
+- INV3: Chart's legend `highlightBehavior` defaults to `'series'`, not the
+  shipped behavior (DEC-17, `module:Chart/seriesHighlight` DEC-5).
 - INV3: Carousel `hasSnap` takes `boolean | SnapPaging`. Omitted or `false` does
   not snap, `true` is native scroll snap, and a value from `useSnapPaging` is
   snap paging. It is a known deviation from three rules: an `is…` or `has…`
