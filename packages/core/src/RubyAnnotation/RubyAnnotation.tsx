@@ -1,20 +1,16 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-'use client';
-
 /**
  * @file RubyAnnotation.tsx
  * @input Uses React, StyleX, theme tokens
- * @output Exports RubyAnnotation component, RubySegment, RubyPosition, RubyAnnotationProps
+ * @output Exports RubyAnnotation component, RubySegment, RubyAnnotationProps, segmentsToText
  * @position Core implementation; text-family primitive for ruby annotation
- *
- * Credit: generalized from Jurmarcus Allen (@jurmarcus) Japanese-study
- * library (jisho) SimpleJapaneseText, gifted Christmas 2026.
  *
  * SYNC: When modified, update:
  * - /packages/core/src/RubyAnnotation/index.ts
  * - /packages/core/src/RubyAnnotation/RubyAnnotation.doc.mjs
  * - /apps/storybook/stories/RubyAnnotation.stories.tsx
+ * - /packages/cli/assets/templates/blocks/components/RubyAnnotation/
  */
 
 import type React from 'react';
@@ -25,6 +21,9 @@ import {themeProps} from '../utils/themeProps';
 import {typographyVars} from '../theme/tokens.stylex';
 import {colorStyles} from '../Text/text.stylex';
 
+// A browser without `round()` keeps the exact size.
+const ROUND = '@supports (width: round(1px, 1px))';
+
 const styles = stylex.create({
   root: {
     // Headroom for the annotation layer so ruby does not collide with
@@ -32,20 +31,25 @@ const styles = stylex.create({
     lineHeight: 2,
   },
   annotation: {
-    // Sizing policy, not a constant: the annotation is a ratio of the
-    // base size. Latin syllables (pinyin) and kana readings are wider
-    // than the character they annotate, so the default ratio is tuned
-    // down (0.55) to keep long readings from crowding. Surfaces and
-    // themes override per context via the CSS variable or the
-    // `annotationRatio` prop (e.g. 0.65 on dark/explorer surfaces).
-    fontSize: 'calc(1em * var(--astryx-ruby-annotation-ratio, 0.55))',
+    // Readings are often wider than the character below them, so the
+    // default size is close to half of the base text. Whole pixels keep
+    // text this small sharp.
+    fontSize: {
+      default: '0.55em',
+      [ROUND]: 'round(0.55em, 1px)',
+    },
     fontFamily: typographyVars['--font-family-body'],
     lineHeight: 1,
+    // Without this gap, adjacent long readings read as one word.
+    paddingInline: '0.15em',
     userSelect: 'none',
   },
-  interCharacter: {
-    rubyPosition: 'inter-character',
-  },
+  annotationSize: (ratio: number) => ({
+    fontSize: {
+      default: `${ratio}em`,
+      [ROUND]: `round(${ratio}em, 1px)`,
+    },
+  }),
 });
 
 /** One annotated span: base text plus its aligned reading, if any. */
@@ -61,37 +65,26 @@ export interface RubySegment {
   reading?: string | null;
 }
 
-export type RubyPosition = 'over' | 'inter-character';
-
 export interface RubyAnnotationProps extends BaseProps<HTMLSpanElement> {
   ref?: React.Ref<HTMLSpanElement>;
   /** Annotated segments. */
   segments: RubySegment[];
-  /** Plain-text fallback when segments is empty. */
-  surface?: string;
   /**
-   * Show readings. When false, renders plain base text.
+   * Whether readings show. When false, renders plain base text.
    * @default true
    */
-  showRuby?: boolean;
+  hasReadings?: boolean;
   /**
    * BCP-47 language of the annotation, set on <rt>
-   * (e.g. 'zh-Latn' pinyin, 'zh-Bopo' zhuyin, 'ja' furigana, 'ko').
+   * (e.g. 'zh-Latn' pinyin, 'zh-Bopo' zhuyin, 'ja' furigana).
    */
   annotationLang?: string;
   /** BCP-47 language of the base text, set on the root. */
   lang?: string;
   /**
-   * Annotation placement. 'inter-character' is the Taiwan zhuyin
-   * convention (reading to the right of each character).
-   * @default 'over'
-   */
-  position?: RubyPosition;
-  /**
-   * Annotation size as a ratio of the base font size — the sizing
-   * policy in the component contract. Overrides the theme/surface
-   * `--astryx-ruby-annotation-ratio` variable for this instance.
-   * @default 0.55 (via CSS variable fallback)
+   * Annotation size as a ratio of the base font size, rounded to a
+   * whole pixel.
+   * @default 0.55
    */
   annotationRatio?: number;
 }
@@ -102,7 +95,7 @@ export function segmentsToText(segments: RubySegment[]): string {
 }
 
 /**
- * Ruby annotation text: readings rendered above (or beside) base
+ * Ruby annotation text: readings rendered above base
  * characters as real <ruby>/<rt> markup. Script-agnostic — pinyin,
  * zhuyin, furigana.
  *
@@ -116,11 +109,9 @@ export function segmentsToText(segments: RubySegment[]): string {
  */
 export function RubyAnnotation({
   segments,
-  surface,
-  showRuby = true,
+  hasReadings = true,
   annotationLang,
   lang,
-  position = 'over',
   annotationRatio,
   ref,
   xstyle,
@@ -128,59 +119,43 @@ export function RubyAnnotation({
   style,
   ...rest
 }: RubyAnnotationProps) {
-  const ratioStyle =
-    annotationRatio != null
-      ? ({
-          '--astryx-ruby-annotation-ratio': String(annotationRatio),
-        } as React.CSSProperties)
-      : undefined;
-
   const rootProps = mergeProps(
-    themeProps('ruby-annotation', {position}),
-    stylex.props(showRuby && styles.root, xstyle),
+    themeProps('ruby-annotation'),
+    stylex.props(hasReadings && styles.root, xstyle),
     className,
-    {...ratioStyle, ...style},
+    style,
   );
-
-  if (!showRuby || segments.length === 0) {
-    return (
-      <span {...rest} ref={ref} lang={lang} {...rootProps}>
-        {segments.length > 0 ? segmentsToText(segments) : (surface ?? '')}
-      </span>
-    );
-  }
 
   return (
     <span {...rest} ref={ref} lang={lang} {...rootProps}>
-      {segments.map((segment, index) =>
-        segment.reading ? (
-          <ruby
-            key={index}
-            {...stylex.props(
-              position === 'inter-character' && styles.interCharacter,
-            )}>
-            {segment.text}
-            <rp>(</rp>
-            <rt
-              lang={annotationLang}
-              {...mergeProps(
-                themeProps('ruby-annotation-text'),
-                stylex.props(colorStyles.secondary, styles.annotation),
-              )}>
-              {segment.reading}
-            </rt>
-            <rp>)</rp>
-          </ruby>
-        ) : (
-          <span key={index}>{segment.text}</span>
-        ),
-      )}
+      {hasReadings
+        ? segments.map((segment, index) =>
+            segment.reading ? (
+              <ruby key={index}>
+                {segment.text}
+                <rp>(</rp>
+                <rt
+                  lang={annotationLang}
+                  {...mergeProps(
+                    themeProps('ruby-annotation-text'),
+                    stylex.props(
+                      colorStyles.secondary,
+                      styles.annotation,
+                      annotationRatio != null &&
+                        styles.annotationSize(annotationRatio),
+                    ),
+                  )}>
+                  {segment.reading}
+                </rt>
+                <rp>)</rp>
+              </ruby>
+            ) : (
+              <span key={index}>{segment.text}</span>
+            ),
+          )
+        : segmentsToText(segments)}
     </span>
   );
 }
 
 RubyAnnotation.displayName = 'RubyAnnotation';
-
-/** Alias under the name the component was gifted as. */
-export const RubyText = RubyAnnotation;
-export type RubyTextProps = RubyAnnotationProps;

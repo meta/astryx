@@ -74,7 +74,7 @@ export const Hidden: Story = {
   render: () => (
     <Text type="large">
       <RubyAnnotation
-        showRuby={false}
+        hasReadings={false}
         segments={[
           {text: '第', reading: 'dì'},
           {text: '一', reading: 'yī'},

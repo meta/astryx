@@ -37,36 +37,29 @@ describe('RubyAnnotation', () => {
     expect(container.textContent).toContain('。');
   });
 
-  it('showRuby=false renders plain base text', () => {
+  it('hasReadings=false renders plain base text', () => {
     const {container} = render(
-      <RubyAnnotation segments={pinyin} showRuby={false} />,
+      <RubyAnnotation segments={pinyin} hasReadings={false} />,
     );
     expect(container.querySelector('ruby')).toBeNull();
     expect(screen.getByText('第一回')).toBeInTheDocument();
   });
 
-  it('falls back to surface when segments is empty', () => {
-    render(<RubyAnnotation segments={[]} surface="第一回" />);
-    expect(screen.getByText('第一回')).toBeInTheDocument();
-  });
-
-  it('annotationRatio sets the sizing-policy CSS variable', () => {
+  it('annotationRatio sizes the readings', () => {
     const {container} = render(
       <RubyAnnotation segments={pinyin} annotationRatio={0.65} />,
     );
-    const root = container.firstChild as HTMLElement;
-    expect(root.style.getPropertyValue('--astryx-ruby-annotation-ratio')).toBe(
-      '0.65',
-    );
+    const rts = container.querySelectorAll('rt');
+    expect(rts).toHaveLength(3);
+    rts.forEach(rt => expect(rt.getAttribute('style')).toContain('0.65em'));
   });
 
-  it('reflects position for theme targeting', () => {
-    const {container} = render(
-      <RubyAnnotation segments={pinyin} position="inter-character" />,
-    );
-    const root = container.firstChild as HTMLElement;
-    expect(root.className).toContain('astryx-ruby-annotation');
-    expect(root).toHaveAttribute('data-position', 'inter-character');
+  it('carries the theme targets on the root and each reading', () => {
+    const {container} = render(<RubyAnnotation segments={pinyin} />);
+    expect(container.firstChild).toHaveClass('astryx-ruby-annotation');
+    container
+      .querySelectorAll('rt')
+      .forEach(rt => expect(rt).toHaveClass('astryx-ruby-annotation-text'));
   });
 
   it('segmentsToText concatenates base text', () => {

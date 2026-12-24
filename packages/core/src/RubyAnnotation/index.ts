@@ -7,10 +7,5 @@
  * @position Component entry point; re-exported by /packages/core/src/index.ts
  */
 
-export {RubyAnnotation, RubyText, segmentsToText} from './RubyAnnotation';
-export type {
-  RubyAnnotationProps,
-  RubyTextProps,
-  RubySegment,
-  RubyPosition,
-} from './RubyAnnotation';
+export {RubyAnnotation, segmentsToText} from './RubyAnnotation';
+export type {RubyAnnotationProps, RubySegment} from './RubyAnnotation';

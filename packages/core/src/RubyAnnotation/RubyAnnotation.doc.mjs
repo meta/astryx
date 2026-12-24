@@ -11,7 +11,7 @@ const anatomy = [
     name: 'Annotation',
     required: false,
     description:
-      'Reading (pinyin, zhuyin, furigana) rendered in <rt> above or beside its segment.',
+      'Reading (pinyin, zhuyin, furigana) rendered in <rt> above its segment.',
   },
 ];
 
@@ -40,15 +40,11 @@ export const docs = {
       required: true,
     },
     {
-      name: 'surface',
-      type: 'string',
-      description: 'Plain-text fallback when segments is empty.',
-    },
-    {
-      name: 'showRuby',
+      name: 'hasReadings',
       type: 'boolean',
+      default: 'true',
       description:
-        'Show readings; false renders plain base text. Default true.',
+        'Whether readings show. When false, renders plain base text.',
     },
     {
       name: 'annotationLang',
@@ -62,16 +58,11 @@ export const docs = {
       description: 'BCP-47 language of the base text, set on the root.',
     },
     {
-      name: 'position',
-      type: "'over' | 'inter-character'",
-      description:
-        "Annotation placement. 'inter-character' is the Taiwan zhuyin convention. Default 'over'.",
-    },
-    {
       name: 'annotationRatio',
       type: 'number',
+      default: '0.55',
       description:
-        'Annotation size as a ratio of base font size — the sizing policy. Overrides the --astryx-ruby-annotation-ratio theme/surface variable. Default 0.55; long readings (pinyin syllables, kana) are wider than one character, so tune down for dense text, up (e.g. 0.65) on dark/explorer surfaces.',
+        'Annotation size as a ratio of the base font size, rounded to a whole pixel. Long readings are wider than one character, so a lower ratio suits dense text.',
     },
     {
       name: 'xstyle',
@@ -99,7 +90,7 @@ export const docs = {
   usage: {
     anatomy,
     description:
-      'Ruby annotation (the common, non-branded name; also exported as RubyText). Annotation text uses secondary text styling and is themeable via the ruby-annotation / ruby-annotation-text component overrides. Renders ruby annotation — pinyin, zhuyin, or furigana readings aligned to base characters as real <ruby>/<rt> markup. Annotation sizing is a ratio policy (default 0.55em), overridable per surface or theme via --astryx-ruby-annotation-ratio.',
+      'Shows pinyin, zhuyin, or furigana readings above the characters they belong to, as real <ruby>/<rt> markup. Selecting and copying the text gives the base text without the readings.',
     bestPractices: [
       {
         guidance: true,
