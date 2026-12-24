@@ -43,8 +43,10 @@ import {
 import {
   ChartPointModeContext,
   ChartProvider,
+  ChartThemeCornerContext,
   ChartValueTextContext,
   type ChartPointerInput,
+  type ChartThemeCornerValue,
 } from './ChartContext';
 import {
   Text,
@@ -552,6 +554,16 @@ export function Chart({
     [series],
   );
 
+  // The state is the context value: `report` keeps its identity, and the
+  // value changes only when a bar series reads another radius.
+  const [themeCorner, setThemeCorner] = useState<ChartThemeCornerValue>(() => ({
+    corner: undefined,
+    report: (radius, corner) =>
+      setThemeCorner(current =>
+        current.radius === radius ? current : {...current, radius, corner},
+      ),
+  }));
+
   const handlePointerMove = useCallback(
     (e: React.PointerEvent<SVGRectElement>) => {
       const svg = svgRef.current;
@@ -814,29 +826,31 @@ export function Chart({
         <ChartLabelRoomContext.Provider value={labelRoomValue}>
           <ChartValueTextContext.Provider value={textContext}>
             <ChartPointModeContext.Provider value={pointModeValue}>
-              {legendConfig == null ? (
-                renderPlot()
-              ) : isLegendHorizontal ? (
-                <HStack gap={4}>
-                  {legendPosition === 'start' && legendElement}
-                  <div ref={chartAreaRef} {...stylex.props(styles.chartArea)}>
-                    {plotAreaWidth > 0 ? (
-                      renderPlot()
-                    ) : (
-                      <div
-                        {...stylex.props(styles.reservedHeight(safeHeight))}
-                      />
-                    )}
-                  </div>
-                  {legendPosition === 'end' && legendElement}
-                </HStack>
-              ) : (
-                <VStack gap={4}>
-                  {legendPosition === 'top' && legendElement}
-                  {renderPlot()}
-                  {legendPosition === 'bottom' && legendElement}
-                </VStack>
-              )}
+              <ChartThemeCornerContext.Provider value={themeCorner}>
+                {legendConfig == null ? (
+                  renderPlot()
+                ) : isLegendHorizontal ? (
+                  <HStack gap={4}>
+                    {legendPosition === 'start' && legendElement}
+                    <div ref={chartAreaRef} {...stylex.props(styles.chartArea)}>
+                      {plotAreaWidth > 0 ? (
+                        renderPlot()
+                      ) : (
+                        <div
+                          {...stylex.props(styles.reservedHeight(safeHeight))}
+                        />
+                      )}
+                    </div>
+                    {legendPosition === 'end' && legendElement}
+                  </HStack>
+                ) : (
+                  <VStack gap={4}>
+                    {legendPosition === 'top' && legendElement}
+                    {renderPlot()}
+                    {legendPosition === 'bottom' && legendElement}
+                  </VStack>
+                )}
+              </ChartThemeCornerContext.Provider>
             </ChartPointModeContext.Provider>
           </ChartValueTextContext.Provider>
         </ChartLabelRoomContext.Provider>
