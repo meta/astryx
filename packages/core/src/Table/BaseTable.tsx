@@ -1193,6 +1193,11 @@ function BaseTableInner<T extends Record<string, unknown>>({
           // An active module has no caller role, but `role={undefined}` in
           // `rest` would remove the module's role.
           role: tableRenderProps.htmlProps.role,
+          // A plugin whose rows allow more than one selection says so to the
+          // active module's widget.
+          ...(plugins.some(
+            plugin => plugin.accessibility?.multiselectable === true,
+          ) && {'aria-multiselectable': true}),
         })}
         {...(columnFocusProps && {
           onFocus: chainEventHandlers(
