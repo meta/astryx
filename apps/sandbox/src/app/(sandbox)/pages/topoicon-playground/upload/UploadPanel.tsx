@@ -75,6 +75,8 @@ function summary(progress: UploadProgress): string {
   }
   return [
     status === 'cancelled' ? `Cancelled. ${ready} ready.` : `${ready} ready.`,
+    progress.refused.length &&
+      `${count(progress.refused.length, 'drawing')} not converted.`,
     leftOut && `${count(leftOut, 'file')} past the limit of one upload.`,
     otherFiles && `${count(otherFiles, 'file')} not SVG.`,
   ]

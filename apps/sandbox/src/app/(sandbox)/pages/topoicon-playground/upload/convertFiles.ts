@@ -235,8 +235,7 @@ export async function convertFiles(
   if (modelFile) {
     total = Math.max(1, read.length);
   }
-  const usualWidth = usualWidthOf(read);
-  library = emptyLibrary(usualWidth);
+  library = emptyLibrary(usualWidthOf(read));
   done = total - read.length;
   let shownAt = -Infinity;
 
@@ -280,7 +279,7 @@ export async function convertFiles(
     }
     const path = icon.drawings.outline?.path ?? name;
     const shaped = resultOf(
-      await converter.shapes.run({name, drawings, strokeWidth, usualWidth}),
+      await converter.shapes.run({name, drawings, strokeWidth}),
       path,
     );
     if (!shaped) {

@@ -163,7 +163,7 @@ it('shows uploaded icons, moves their sliders and goes back to a library', async
   expect(LocalWorker.made).toBe(0);
   await choose(FILES);
   await settle(() => expect(text()).toContain('2 icons ready.'));
-  expect(text()).toContain('1 drawing not converted');
+  expect(text()).toContain('2 icons ready. 1 drawing not converted.');
   expect(text()).toContain('words.svg: it has text, which needs a font');
   // The model of the first library is all that the page asked a server for.
   expect(requests).toHaveLength(1);

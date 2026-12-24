@@ -19,6 +19,7 @@ import {
   type Settings,
 } from '../engine';
 import {RASTER, rasterize} from '../precompute';
+import {readModel} from './modelFile';
 import {limitMemory, outlineOf, strokeWidthIn} from './outline';
 import {readSvg, type SvgDrawing} from './readSvg';
 import {shapeIcon} from './shapeIcon';
@@ -45,7 +46,6 @@ function convert(outline: string, filled?: string) {
       ...(filled && {filled: outlineOf(kit, readSvg(filled)) ?? ''}),
     },
     strokeWidth: strokeWidthIn(drawing),
-    usualWidth: 2,
   });
   const library = emptyLibrary();
   if (icon) {
@@ -224,6 +224,27 @@ it('keeps hostile names away from the prototype', () => {
   }
   expect(Object.keys(library.model.icons)).toHaveLength(2);
   expect(({} as Record<string, unknown>).variants).toBeUndefined();
+});
+
+it.each([
+  [
+    'a stroke',
+    `<circle cx="12" cy="12" r="8" ${LINE.replace('"2"', '"1.37"')}/>`,
+  ],
+  [
+    'a stroke that is measured',
+    '<path fill-rule="evenodd" d="M4 4h16v16H4zM5.37 5.37h13.26v13.26H5.37z"/>',
+  ],
+  ['a solid', '<path d="M4 4H20V20H4ZM12 6L18 18H6Z"/>'],
+])('gives the same shapes again from a file, for %s', (_, body) => {
+  const {library} = convert(svg(body));
+  const [opened] = readModel(library.bytes!).icons;
+  const again = emptyLibrary();
+  addIcon(again, shapeIcon(opened).icon!);
+  const reopened = finishLibrary(again);
+  expect(reopened.bytes).toEqual(library.bytes);
+  expect(reopened.shapes).toEqual(library.shapes);
+  expect(reopened.strokeWidth).toBe(library.strokeWidth);
 });
 
 it('shows an icon whose strokes the graph cannot read', () => {
