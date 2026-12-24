@@ -220,7 +220,7 @@ lo, hi}`, as an own enumerable property of the mark's definition under the
   label meets 4.5:1 in light and dark mode against the paint under its box:
   the bare page or card where it covers no mark, its backing where it covers
   one (FR15). Its own vertical line or x range edge never crosses it (FR3,
-  FR7). Paint that FR15's limit leaves under an annotation label with no backing (an area fill, a candlestick body, any part of a utility mark, or `dotGLInteractive` dots under a label listed after them), and a WebGL mark painted above an annotation label (`dotGL`, `heatmapGL`, `streamGL`), are outside this requirement.
+  FR7). Paint that FR15's limit leaves under an annotation label with no backing (an area fill, a candlestick body, any part of a utility mark, or `dotGLInteractive` dots under a label listed after them), and any WebGL mark painted over an annotation label (`dotGL`, `heatmapGL` and `streamGL` always, `dotGLInteractive` when it comes later in `series`), are outside this requirement.
 
 ## Design relationships
 
