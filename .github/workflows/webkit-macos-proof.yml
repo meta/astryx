@@ -119,6 +119,12 @@ jobs:
       - name: Install Playwright WebKit
         run: npx playwright install webkit
 
+      # The macOS runner ships with keyboard navigation off, so Tab moves only
+      # between fields and skips buttons and links, as Safari does by default.
+      # The specs Tab to buttons and links, as a keyboard user who turned it on.
+      - name: Turn on macOS keyboard navigation
+        run: defaults write -g AppleKeyboardUIMode -int 2
+
       # Only the named specs, on the desktop WebKit project of
       # playwright.config.ts. A failure leaves this step red, and the report
       # still runs.
