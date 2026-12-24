@@ -1,4 +1,4 @@
-# Astryx Example: Next.js + StyleX (Dist)
+mnwA # Astryx Example: Next.js + StyleX (Dist)
 
 Reference application for consuming **@astryxdesign/core** as a pre-built dist package with **StyleX** for product-level styles.
 
