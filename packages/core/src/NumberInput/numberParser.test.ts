@@ -202,6 +202,16 @@ describe('formatEditableNumber', () => {
     expect(formatEditableNumber(value, locale)).toBe(expected);
   });
 
+  it('uses digit group sizes for supplementary-plane digits in ccp-BD', () => {
+    const locale = 'ccp-BD';
+    const formatted = new Intl.NumberFormat(locale).format(1234);
+
+    expect(formatted).toBe('𑄷,𑄸𑄹𑄺');
+    expect(parseLocaleNumber(formatted, locale)).toBe(1234);
+    expect(parseLocaleNumber('1,234567', locale)).toBeNull();
+    expect(parseLocaleNumber('1234', locale)).toBe(1234);
+  });
+
   it('round trips through the parser in every locale', () => {
     for (const locale of [
       'en-US',

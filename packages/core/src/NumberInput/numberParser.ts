@@ -66,10 +66,12 @@ function getLocaleNumberSymbols(locale: Locale | undefined) {
     }
     const parts = format.formatToParts(12345.6);
     // A probe long enough to expose a second grouping size where one exists.
+    // Count code points, not UTF-16 code units, so supplementary-plane digits
+    // (such as Chakma) yield digit group sizes rather than double-length widths.
     const groupSizes = format
       .formatToParts(11111111111)
       .filter(part => part.type === 'integer')
-      .map(part => part.value.length);
+      .map(part => [...part.value].length);
     const hasGrouping = groupSizes.length > 1;
     symbols = {
       // Normalized so the space-family separators compare equal to the plain
