@@ -104,7 +104,8 @@ export interface ChartTooltipProps {
    * Applies to the grouped (x-group) tooltip only. On a chart whose primary
    * series are all dot marks (dot, dotGL, dotGLInteractive), a hovering mouse
    * or pen gets the nearest eligible dot's tooltip, within its radius plus
-   * 8 px (point mode), and this prop draws nothing.
+   * 8 px (point mode), and this prop draws nothing. On a chart that holds a
+   * series the built-in `heatmapGL` made, it draws nothing.
    *
    * Default: `true`.
    */
@@ -112,7 +113,8 @@ export interface ChartTooltipProps {
   /**
    * Whether to draw the highlight rings at the hovered points: one ring at
    * each series' point at the hovered x (skipped for bars), or, in point
-   * mode, the one ring at the picked dot.
+   * mode, the one ring at the picked dot. On a chart that holds a series the
+   * built-in `heatmapGL` made, it draws nothing.
    * Default: `true`.
    */
   showHoverDots?: boolean;
@@ -327,8 +329,8 @@ export function ChartTooltip({
     () => pointModeContext != null && isPointModeChart(chartSeries),
     [pointModeContext, chartSeries],
   );
-  // A heatmap encodes no position along y, so a chart that holds one draws no
-  // crosshair, band or hover dot: they would mark a place it does not hold.
+  // A heatmap encodes no position along y. A crosshair, band or hover dot on
+  // its chart would mark a place it does not hold.
   const holdsHeatmap = useMemo(
     () => chartSeries.some(s => readHeatmapCells(s) != null),
     [chartSeries],

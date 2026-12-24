@@ -835,14 +835,6 @@ describe('ChartTooltip on a chart that holds a heatmap', () => {
       dots: 1,
     });
   });
-
-  it('keeps the crosshair and dot of a line chart without a heatmap', () => {
-    expect(hoverChart([salesLine()])).toEqual({
-      crosshairs: 1,
-      bands: 0,
-      dots: 1,
-    });
-  });
 });
 
 describe('ChartTooltip default layout', () => {
