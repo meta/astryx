@@ -1008,9 +1008,7 @@ export function ChartTooltip({
         const key = selectionKey();
         if (key == null) {
           // A press with nothing to select shows nothing.
-          if (touch.phase !== 'idle') {
-            endTouchSelection();
-          }
+          endTouchSelection();
           return;
         }
         // An active selection is not kept: release the page's kept slot and
