@@ -88,9 +88,11 @@ const hexOf = (channels: readonly number[]): string =>
     .map(v => Math.round(clamp(v, 255)).toString(16).padStart(2, '0'))
     .join('')}`;
 
-function rgbOf(parts: readonly string[]): string | null {
+/** With commas, all three are numbers or all three are percentages. */
+function rgbOf(parts: readonly string[], hasCommas: boolean): string | null {
   const values = parts.map(part => valueOf(part, ['', '%']));
-  return values.every(v => v !== null)
+  return values.every(v => v !== null) &&
+    !(hasCommas && new Set(values.map(v => v.unit)).size > 1)
     ? hexOf(values.map(v => (v.unit ? v.value * 2.55 : v.value)))
     : null;
 }
@@ -127,7 +129,7 @@ function functionOf(name: string, text: string): Color | null {
     return null;
   }
   const alpha = valueOf(last ?? afterSlash ?? '1', ['', '%']);
-  const hex = name === 'rgb' ? rgbOf(parts) : hslOf(parts);
+  const hex = name === 'rgb' ? rgbOf(parts, hasCommas) : hslOf(parts);
   return alpha && hex
     ? {hex, alpha: clamp(alpha.unit ? alpha.value / 100 : alpha.value, 1)}
     : null;

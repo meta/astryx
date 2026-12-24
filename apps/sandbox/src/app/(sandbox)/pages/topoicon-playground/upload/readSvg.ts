@@ -456,6 +456,14 @@ function pathOf(element: Element, read: Read): string | null {
   }
 }
 
+/** Browsers differ for a limit under 1, which is not valid. */
+function miterLimitOf(value: string): number {
+  const limit = Number(value);
+  return limit >= 1 && Number.isFinite(limit)
+    ? limit
+    : refuse(`${quoted('stroke-miterlimit', value)} is not known`);
+}
+
 function strokeOf(paint: Paint): Stroke | null {
   const width = lengthOf(paint['stroke-width'], 'stroke-width');
   if (width < 0) {
@@ -480,7 +488,7 @@ function strokeOf(paint: Paint): Stroke | null {
       'round',
       'bevel',
     ]),
-    miterLimit: Math.max(1, lengthOf(paint['stroke-miterlimit'], 'miterlimit')),
+    miterLimit: miterLimitOf(paint['stroke-miterlimit']),
   };
 }
 
@@ -507,8 +515,27 @@ function viewBoxOf(root: Element): Box {
     : refuse('its viewBox is not valid');
 }
 
-/** Whether a clip path is one plain rectangle around the whole view box. */
-function clipsNothing(root: Element, reference: string, box: Box): boolean {
+/** Attributes with which a clip rectangle can be another one than it says. */
+const CLIP_CHANGES = [
+  'clip-path',
+  'style',
+  'display',
+  'transform-origin',
+  'systemLanguage',
+  'requiredExtensions',
+];
+
+/**
+ * Whether a clip path is one plain rectangle around the whole view box.
+ * `matrix` goes from the element with the clip path to the frame, and `frame`
+ * is the view box there.
+ */
+function clipsNothing(
+  root: Element,
+  reference: string,
+  matrix: Matrix,
+  frame: Box,
+): boolean {
   const id = /^url\(\s*["']?#([^"')]+)["']?\s*\)$/.exec(reference)?.[1];
   const clip = Array.from(root.getElementsByTagName('clipPath')).find(
     element => element.id === id,
@@ -517,31 +544,52 @@ function clipsNothing(root: Element, reference: string, box: Box): boolean {
   if (
     clip?.children.length !== 1 ||
     rect?.localName !== 'rect' ||
-    clip.hasAttribute('clipPathUnits') ||
+    (clip.getAttribute('clipPathUnits') ?? 'userSpaceOnUse') !==
+      'userSpaceOnUse' ||
+    // A hidden parent hides the rectangle, which then clips everything.
+    rect.closest('[visibility], [style*="visibility" i]') ||
     [clip, rect].some(element =>
-      ['clip-path', 'style', 'display', 'visibility'].some(name =>
-        element.hasAttribute(name),
-      ),
+      CLIP_CHANGES.some(name => element.hasAttribute(name)),
     )
   ) {
     return false;
   }
   const number = (name: string): number =>
     lengthOf(rect.getAttribute(name) ?? '0', name);
-  const matrix = multiply(
-    transformOf(clip.getAttribute('transform') ?? ''),
-    transformOf(rect.getAttribute('transform') ?? ''),
+  const [a, b, c, d, e, f] = [clip, rect].reduce(
+    (around, element) =>
+      multiply(around, transformOf(element.getAttribute('transform') ?? '')),
+    matrix,
   );
-  const x = number('x') + matrix[4];
-  const y = number('y') + matrix[5];
+  const area = a * d - b * c;
+  const [x, y] = [number('x'), number('y')];
+  const [width, height] = [number('width'), number('height')];
+  // For the rounding of a turn and back.
+  const slack = 1e-6 * Math.max(width, height);
+  const isInside = (px: number, py: number): boolean => {
+    const u = (d * (px - e) - c * (py - f)) / area;
+    const v = (a * (py - f) - b * (px - e)) / area;
+    return (
+      u >= x - slack &&
+      u <= x + width + slack &&
+      v >= y - slack &&
+      v <= y + height + slack
+    );
+  };
+  const [left, top, right, bottom] = [
+    frame[0],
+    frame[1],
+    frame[0] + frame[2],
+    frame[1] + frame[3],
+  ];
   return (
-    matrix.slice(0, 4).every((v, i) => v === IDENTITY[i]) &&
+    area !== 0 &&
     !number('rx') &&
     !number('ry') &&
-    x <= box[0] &&
-    y <= box[1] &&
-    x + number('width') >= box[0] + box[2] &&
-    y + number('height') >= box[1] + box[3]
+    isInside(left, top) &&
+    isInside(right, top) &&
+    isInside(right, bottom) &&
+    isInside(left, bottom)
   );
 }
 
@@ -636,6 +684,7 @@ export function readSvg(text: string): SvgDrawing {
   const scale = FRAME / Math.max(box[2], box[3]);
   const [width, height] = [box[2] * scale, box[3] * scale];
   const [left, top] = [(FRAME - width) / 2, (FRAME - height) / 2];
+  const frame: Box = [left, top, width, height];
   const shapes: Shape[] = [];
   const colors = new Set<string>();
   let pathLength = 0;
@@ -695,10 +744,6 @@ export function readSvg(text: string): SvgDrawing {
     if (!isNone(read('filter'))) {
       refuse('it has a filter');
     }
-    const clip = read('clip-path');
-    if (!isNone(clip) && !clipsNothing(root, clip ?? '', box)) {
-      refuse('it has a clip path');
-    }
     if (
       read('transform-origin') ||
       (isRoot && element.hasAttribute('transform'))
@@ -710,6 +755,14 @@ export function readSvg(text: string): SvgDrawing {
       around,
       transformOf(element.getAttribute('transform') ?? ''),
     );
+    const clip = read('clip-path');
+    // On the root, a clip path has the units of the page and not of the view box.
+    if (
+      !isNone(clip) &&
+      (isRoot || !clipsNothing(root, clip ?? '', matrix, frame))
+    ) {
+      refuse('it has a clip path');
+    }
     if (isRoot || GROUPS.has(name)) {
       for (const child of element.children) {
         visit(child, paint, matrix, depth + 1);
@@ -804,7 +857,5 @@ export function readSvg(text: string): SvgDrawing {
     [scale, 0, 0, scale, left - box[0] * scale, top - box[1] * scale],
     0,
   );
-  return shapes.length
-    ? {frame: [left, top, width, height], shapes}
-    : refuse('it paints nothing');
+  return shapes.length ? {frame, shapes} : refuse('it paints nothing');
 }

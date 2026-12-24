@@ -11,6 +11,7 @@ import {LIMITS, readSvg} from './readSvg';
 
 const svg = (body: string, attributes = 'viewBox="0 0 24 24"'): string =>
   `<svg xmlns="http://www.w3.org/2000/svg" ${attributes}>${body}</svg>`;
+const SQUARE = 'width="24" height="24"';
 const PATH = '<path d="M0 0h9v9z"/>';
 const shapeOf = (body: string, attributes?: string) =>
   readSvg(svg(body, attributes)).shapes[0];
@@ -128,6 +129,47 @@ describe('readSvg: shapes', () => {
     }
   });
 
+  it('measures a clip path in the units of the element that has it', () => {
+    const clipped = (group: string, clip = '', rect = SQUARE): string =>
+      svg(`<g transform="translate(12 0)">
+          <g clip-path="url(#a)" ${group}><path d="M-12 0h24v24h-24z"/></g>
+        </g>
+        <clipPath id="a" ${clip}><rect ${rect}/></clipPath>`);
+    for (const [group, clip, rect] of [
+      ['transform="translate(-12 0)"'],
+      ['', 'transform="translate(-12)" clipPathUnits="userSpaceOnUse"'],
+      ['', '', `${SQUARE} x="-12"`],
+      ['', '', `${SQUARE} transform="translate(12 24) rotate(180)"`],
+      ['transform="scale(.5)"', '', 'x="-24" width="48" height="48"'],
+    ]) {
+      expect(readSvg(clipped(group, clip, rect)).shapes, group).toHaveLength(1);
+    }
+    for (const [group, clip, rect] of [
+      [''],
+      ['transform="translate(-12 0) rotate(1)"'],
+      ['transform="translate(-12 0) scale(0)"'],
+      ['transform="translate(-12 0) scale(.5)"'],
+      ['', 'transform="translate(-12)" clipPathUnits="objectBoundingBox"'],
+      ['', 'transform="translate(-12)" visibility="hidden"'],
+      ['', '', 'x="-12" width="23.9" height="24"'],
+    ]) {
+      expect(() => readSvg(clipped(group, clip, rect)), group).toThrow(
+        'a clip path',
+      );
+    }
+    const whole = `<clipPath id="a"><rect ${SQUARE}/></clipPath>${PATH}`;
+    expect(() =>
+      readSvg(svg(whole, 'viewBox="0 0 24 24" clip-path="url(#a)"')),
+    ).toThrow('a clip path');
+    expect(() =>
+      readSvg(
+        svg(
+          `<g visibility="hidden">${whole}</g><g clip-path="url(#a)">${PATH}</g>`,
+        ),
+      ),
+    ).toThrow('a clip path');
+  });
+
   it('takes an empty style sheet and the metadata of other programs', () => {
     const {shapes} = readSvg(
       `<svg xmlns="http://www.w3.org/2000/svg" xmlns:i="urn:i" viewBox="0 0 24 24">
@@ -192,6 +234,7 @@ describe('readSvg: shapes', () => {
       '#0f0',
       '#00ff00ff',
       'rgb(0 255 0)',
+      'rgb(0% 255 0)',
       'rgba(0%, 100%, 0%, 1)',
       'rgb(0 255 0 / 100%)',
       'hsl(120, 100%, 50%)',
@@ -258,6 +301,8 @@ describe('readSvg: refused', () => {
       'nnone',
       'rgb(1 2)',
       'rgb(0, 0, 0 / 1)',
+      'rgb(100%, 0, 0)',
+      'rgba(0, 0%, 0%, 1)',
       'hsl(0 0 0)',
       '#12345',
       'canvastext',
@@ -285,6 +330,10 @@ describe('readSvg: refused', () => {
     ['escaped', '<path d="M0 0h9" style="f\\69ll: none"/>'],
     ['has no unit', '<circle r="4" style="r: 8"/>'],
     ['plain number', '<path d="M0 0h9" stroke="red" stroke-width="1em"/>'],
+    ...['.5', '0', '-1', '4px'].map(limit => [
+      'miterlimit',
+      `<path d="M0 0h9" stroke="red" stroke-miterlimit="${limit}"/>`,
+    ]),
     ['below zero', '<path d="M0 0h9" stroke="red" stroke-width="-1"/>'],
     [
       'is not known',
