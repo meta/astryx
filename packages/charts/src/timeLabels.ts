@@ -35,6 +35,7 @@ import {
   fitText,
 } from './internal/textFit';
 import {
+  DATE_RANGE_LIMIT,
   coarserSteps,
   isOnStepBoundary,
   wallTime,
@@ -44,6 +45,11 @@ import {
 import type {ChartValueFormat} from './types';
 
 const ELLIPSIS = '\u2026';
+
+/** `kept` and one ellipsis, without a second one when `kept` ends in one. */
+function withOneEllipsis(kept: string): string {
+  return kept.endsWith(ELLIPSIS) ? kept : kept + ELLIPSIS;
+}
 const LINE_BREAKS = /\r\n|[\n\r\v\f\u0085\u2028\u2029]/g;
 
 type Granularity =
@@ -110,14 +116,17 @@ function fieldsFor(
   return options;
 }
 
-/** The Gregorian year and day of `instant`'s wall time in `zone`. */
+/**
+ * The Gregorian year, day count and wall time of `instant` in `zone`. The
+ * wall time stays a number: a Date of it would be cut at the Date range.
+ */
 function wallDate(instant: number, zone: TimeZoneID) {
-  const wall = new Date(wallTime(instant, zone));
-  const year = wall.getUTCFullYear();
+  const wall = wallTime(instant, zone);
+  const date = new Date(instant);
   return {
-    year,
-    day: Math.floor(wall.getTime() / 86_400_000),
-    wall: wall.getTime(),
+    year: zone === 'UTC' ? date.getUTCFullYear() : date.getFullYear(),
+    day: Math.floor(wall / 86_400_000),
+    wall,
   };
 }
 
@@ -301,7 +310,9 @@ export function planTimeLabels(input: TimeLabelInput): TimeLabel[] {
     const text = formatTick?.(new Date(instant), locale, calendar);
     return text == null ? null : text;
   });
-  const blank = custom.map(text => text != null && text.trim() === '');
+  const blank = custom.map(
+    text => text != null && text.replace(LINE_BREAKS, ' ').trim() === '',
+  );
   const display = instants
     .map((_, index) => index)
     .filter(index => !blank[index])
@@ -351,17 +362,18 @@ export function planTimeLabels(input: TimeLabelInput): TimeLabel[] {
         )
       : [];
     return retained.map((index, i) => {
-      const fullText = (custom[index] ?? defaults[i]).replace(LINE_BREAKS, ' ');
-      let text = fullText;
+      const fullText = custom[index] ?? defaults[i];
+      const drawn = fullText.replace(LINE_BREAKS, ' ');
+      let text = drawn;
       if (truncate) {
-        const kept = truncateCharacters(fullText, truncate, '');
-        text = kept === fullText ? fullText : kept + ELLIPSIS;
+        const kept = truncateCharacters(drawn, truncate, '');
+        text = kept === drawn ? drawn : withOneEllipsis(kept);
       }
       return {
         index,
         text,
         fullText,
-        shortened: text !== fullText,
+        shortened: text !== drawn,
         width: widthOf(text),
       };
     });
@@ -404,8 +416,9 @@ export function planTimeLabels(input: TimeLabelInput): TimeLabel[] {
   const first = display[0];
   const last = display[display.length - 1];
   const interior = display.filter(index => index !== first && index !== last);
-  const span = Math.abs(instants[last] - instants[first]);
-  const intervals = coarserSteps(step, span);
+  // Year steps longer than the window still count: a 5-year boundary can
+  // fall inside a 4-year window. A step with no interior boundary drops out.
+  const intervals = coarserSteps(step, 2 * DATE_RANGE_LIMIT);
 
   // Both ends first, then the first end that fits alone, then no end. Under
   // each, the finest coarser interval that fits wins; the ends alone follow.
@@ -445,6 +458,15 @@ export function planTimeLabels(input: TimeLabelInput): TimeLabel[] {
     return offsets[a] - offsets[b];
   }
 
+  /** Whether two labels keep the label gap between them. */
+  function clearOf(a: TimeLabel, b: TimeLabel): boolean {
+    const [left, right] = byOffset(a.index, b.index) <= 0 ? [a, b] : [b, a];
+    return (
+      offsets[right.index] - right.width / 2 >=
+      offsets[left.index] + left.width / 2 + LABEL_GAP
+    );
+  }
+
   /**
    * The ends and the interior ticks on `interval`'s boundaries. An interior
    * label that would collide with an end gives way to it; the interval needs
@@ -466,13 +488,13 @@ export function planTimeLabels(input: TimeLabelInput): TimeLabel[] {
         label,
       ]),
     );
+    // An interior label gives way only where it collides with an end. A
+    // label past the svg's edge makes the whole interval fail below.
     const clear = onBoundary.filter(index =>
       ends.every(end => {
-        const pair = [wording.get(end), wording.get(index)].filter(
-          (label): label is TimeLabel => label != null,
-        );
-        pair.sort((a, b) => byOffset(a.index, b.index));
-        return pair.length === 2 && fitsTogether(pair);
+        const a = wording.get(end);
+        const b = wording.get(index);
+        return a != null && b != null && clearOf(a, b);
       }),
     );
     if (clear.length === 0) {
@@ -499,18 +521,24 @@ export function planTimeLabels(input: TimeLabelInput): TimeLabel[] {
       return [];
     }
     const [whole] = labelsFor([best]);
-    const fullText = whole.fullText;
-    const fitted = fitText(fullText, bestRoom * 2, metrics.fontSize);
+    const fitted = fitText(whole.text, bestRoom * 2, metrics.fontSize);
     if (!fitted || !fitted.isShortened) {
       return [];
     }
+    // The kept characters must draw a glyph, so the label is never only an
+    // ellipsis.
+    const prefix = fitted.text.slice(0, -ELLIPSIS.length);
+    if (prefix.trim() === '') {
+      return [];
+    }
+    const text = withOneEllipsis(prefix);
     return [
       {
         index: best,
-        text: fitted.text,
-        fullText,
+        text,
+        fullText: whole.fullText,
         shortened: true,
-        width: fitted.width,
+        width: widthOf(text),
       },
     ];
   }

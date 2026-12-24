@@ -193,6 +193,37 @@ describe('defaultTimeTickTexts: hand-written en-US text', () => {
     ).toEqual(['Mar 10, 2024, 1:00 AM', '3:00 AM']);
   });
 
+  it('keeps the era at the lower end of the Date range in local time', () => {
+    useProcessTimeZone('America/Los_Angeles', 480);
+    expect(
+      texts(
+        [-8_640_000_000_000_000],
+        {unit: 'millisecond', count: 1},
+        'local',
+        'en-US',
+        'gregory',
+      ),
+    ).toEqual(['Apr 19, 271822 BC, 4:07:02.000 PM']);
+  });
+
+  it('shows no offset for distinct wall times at the upper end of the Date range', () => {
+    useProcessTimeZone('Asia/Kathmandu', -345);
+    const limit = 8_640_000_000_000_000;
+    expect(
+      texts(
+        [limit - 2, limit - 1, limit],
+        {unit: 'millisecond', count: 1},
+        'local',
+        'en-US',
+        'gregory',
+      ),
+    ).toEqual([
+      'Sep 13, 275760, 5:44:59.998 AM',
+      '5:44:59.999 AM',
+      '5:45:00.000 AM',
+    ]);
+  });
+
   it('shows no offset for the same wall time on two days', () => {
     expect(
       texts(
@@ -365,15 +396,44 @@ describe('planTimeLabels', () => {
     ]);
   });
 
-  it('adds context the thinned labels need', () => {
-    // Monthly ticks from November 2023 to March 2024; only quarters fit
-    // between the ends, and January gains its year.
-    const labels = planTimeLabels(evenInput(months(10, 5), MONTH, 150));
+  it('words thinned labels from the ticks that remain', () => {
+    // Daily ticks from 21 December 2024 to 17 January 2025 thin to Mondays.
+    // "Jan 6" gains its year only because 1 January is no longer shown.
+    const days = Array.from({length: 28}, (_, i) => Date.UTC(2024, 11, 21 + i));
+    const labels = planTimeLabels(
+      evenInput(days, DAY, 540, {insetStart: 50, insetEnd: 40}),
+    );
     expect(labels.map(label => label.text)).toEqual([
-      'Nov 2023',
-      'Jan 2024',
-      'Mar',
+      'Dec 21, 2024',
+      'Dec 30',
+      'Jan 6, 2025',
+      'Jan 13',
+      'Jan 17',
     ]);
+  });
+
+  it('thins to a year step longer than the window when it fits the cap', () => {
+    // 2003 to 2007: 2-year boundaries add two interior labels, too many for
+    // a cap of 3; the 5-year boundary 2005 adds one.
+    const years = [2003, 2004, 2005, 2006, 2007].map(year => Date.UTC(year, 0));
+    const labels = planTimeLabels(
+      evenInput(years, YEAR, 640, {insetStart: 40, insetEnd: 40, maxTicks: 3}),
+    );
+    expect(labels.map(label => label.text)).toEqual(['2003', '2005', '2007']);
+  });
+
+  it('fails an interval whose interior label crosses the svg edge', () => {
+    // January cannot fit at the left edge. April is far from August but
+    // crosses the left edge, so quarters fail and August stays alone.
+    const labels = planTimeLabels(
+      evenInput(months(12, 8), MONTH, 700, {
+        insetStart: 0,
+        insetEnd: 40,
+        formatTick: value =>
+          (value as Date).getUTCMonth() === 3 ? 'W'.repeat(54) : 'A',
+      }),
+    );
+    expect(labels.map(label => label.index)).toEqual([7]);
   });
 
   it('keeps the first end when the two ends fit alone but not together', () => {
@@ -472,6 +532,40 @@ describe('planTimeLabels', () => {
     expect(labels[1]).toMatchObject({text: 'Feb', shortened: false});
   });
 
+  it('adds no second ellipsis when the cut text ends in one', () => {
+    const labels = planTimeLabels(
+      evenInput(months(12, 1), MONTH, 600, {
+        truncate: 4,
+        formatTick: () => 'ABC\u2026 DEF',
+      }),
+    );
+    expect(labels.map(label => label.text)).toEqual(['ABC\u2026']);
+  });
+
+  it('keeps the original wording as the full text of a cut label', () => {
+    const labels = planTimeLabels(
+      evenInput(months(12, 1), MONTH, 600, {
+        truncate: 4,
+        formatTick: () => 'AB\nCD',
+      }),
+    );
+    expect(labels[0]).toMatchObject({
+      text: 'AB C\u2026',
+      fullText: 'AB\nCD',
+      shortened: true,
+    });
+  });
+
+  it('treats text that is only line breaks as blank', () => {
+    const labels = planTimeLabels(
+      evenInput(months(12, 2), MONTH, 600, {
+        formatTick: value =>
+          (value as Date).getUTCMonth() === 0 ? '\u0085' : 'Visible',
+      }),
+    );
+    expect(labels.map(label => label.index)).toEqual([1]);
+  });
+
   it('draws hard line breaks as spaces', () => {
     const labels = planTimeLabels(
       evenInput(months(12, 1), MONTH, 600, {formatTick: () => 'Q1\n2024'}),
@@ -506,6 +600,18 @@ describe('planTimeLabels', () => {
     expect(labels[0].index).toBe(1);
     expect(labels[0].fullText).toBe('Jan 2, 2024');
     expect(labels[0].width).toBeLessThanOrEqual(36);
+  });
+
+  it('shows no label when the kept characters are only spaces', () => {
+    expect(
+      planTimeLabels(
+        evenInput([Date.UTC(2024, 0, 1)], DAY, 24, {
+          insetStart: 0,
+          insetEnd: 0,
+          formatTick: () => '      Important',
+        }),
+      ),
+    ).toEqual([]);
   });
 
   it('shows no label when one character and the ellipsis do not fit', () => {
