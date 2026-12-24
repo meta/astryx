@@ -226,6 +226,36 @@ export function scrollTargetId(key: string): string {
  * A new chrome scroll source (most code wants `useChromeScroll()`). Keyed: its scroll view's `nativeID` is
  * `scrollTargetId(key)`; unkeyed: `astryx-chrome-scroll-<n>`, unique per source.
  */
+/**
+ * The offset a list last reported for itself: a FlatList's, SectionList's or VirtualizedList's own scroll metrics (it
+ * reads every scroll event in JavaScript), or null for another scroll view, or a list that has not laid out yet.
+ */
+function reportedListOffset(node: unknown): number | null {
+  if (node === null || typeof node !== 'object') {
+    return null;
+  }
+  type Metrics = {offset?: unknown; visibleLength?: unknown};
+  type List = {_scrollMetrics?: Metrics};
+  const n = node as List & {
+    _listRef?: List | null;
+    _wrapperListRef?: {getListRef?: () => List | null | undefined} | null;
+  };
+  const list = n._scrollMetrics
+    ? n
+    : (n._listRef ?? n._wrapperListRef?.getListRef?.() ?? null);
+  const metrics = list?._scrollMetrics;
+  if (
+    !metrics ||
+    typeof metrics.offset !== 'number' ||
+    !Number.isFinite(metrics.offset) ||
+    typeof metrics.visibleLength !== 'number' ||
+    metrics.visibleLength <= 0
+  ) {
+    return null;
+  }
+  return metrics.offset;
+}
+
 export function createChromeScroll(key: string | null = null): ChromeScroll {
   let nativeID: string;
   if (key !== null) {
@@ -437,12 +467,31 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
       // No measure: the caller keeps what it had.
     }
   };
+  // The offsets of scroll views that fed this source and left it, while a JavaScript reader kept the value exact (a scroll
+  // view that comes back, and is no list that reports its own offset, starts there).
+  const leftAt = new WeakMap<object, number>();
+  const valueIsExact = () =>
+    !USE_NATIVE_DRIVER ||
+    valueListener !== null ||
+    viewportValueListener !== null ||
+    restValueListener !== null;
+  const remember = (node: unknown) => {
+    if (node !== null && typeof node === 'object' && valueIsExact()) {
+      leftAt.set(node, readOffset());
+    }
+  };
   // Maps the host scroll view's native scroll event onto the value (or records the node without a mapping).
   const attach = (node: unknown) => {
-    // A new scroll view starts at its top, with no finger on it.
-    scrollY.setValue(0);
-    offset = 0;
-    seeded = false;
+    // The value starts at the scroll view's own offset: a list that comes back (the screen's scroll target moved back to
+    // it) is where it was, so the chrome and the screen's sticky headers match it at once; a new scroll view starts at
+    // its top. No finger is on it.
+    const reported = reportedListOffset(node);
+    const kept =
+      node !== null && typeof node === 'object' ? leftAt.get(node) : undefined;
+    const start = reported ?? kept ?? 0;
+    scrollY.setValue(start);
+    offset = start;
+    seeded = reported !== null || kept !== undefined;
     touching = false;
     dragging = false;
     coasting = false;
@@ -499,6 +548,9 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
     attach(node);
   };
   const scrollViewRef = (node: unknown) => {
+    if (attached !== null && attached.node !== node) {
+      remember(attached.node);
+    }
     recordRef(node);
     if (node === null || node === undefined) {
       attached?.detach();
@@ -519,6 +571,21 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
       return;
     }
     attach(node);
+  };
+  // scrollProps' ref: the Animated scroll view's own event maps the offset; a list that takes over the source starts the
+  // value at the offset it reported (another scroll view keeps the value until its first scroll event, as before).
+  const scrollPropsRef = (node: unknown) => {
+    const previous = current;
+    recordRef(node);
+    if (node === null || node === undefined || node === previous) {
+      return;
+    }
+    const reported = reportedListOffset(node);
+    if (reported !== null) {
+      scrollY.setValue(reported);
+      offset = reported;
+      seeded = true;
+    }
   };
   const boundsProps: ChromeScrollBoundsProps = {
     onLayout: event => {
@@ -641,7 +708,7 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
       onScroll,
       scrollEventThrottle: 16,
       nativeID,
-      ref: recordRef,
+      ref: scrollPropsRef,
       ...boundsProps,
     },
     getState: () => state,

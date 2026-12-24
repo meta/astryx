@@ -129,7 +129,7 @@ describe('bounds, attaching', () => {
     off();
   });
 
-  it('one scroll view feeds a source: a second one replaces the first with a development warning, and the offset starts at 0', () => {
+  it('one scroll view feeds a source: a second one replaces the first with a development warning, and a new one starts at 0', () => {
     const warn = jest
       .spyOn(console, 'warn')
       .mockImplementation(() => undefined);
@@ -145,6 +145,53 @@ describe('bounds, attaching', () => {
     ).toBe(0);
     source.scrollViewRef(second); // the same one again: nothing
     expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
+  });
+
+  it('a list that takes over the source starts the value at the offset it reported; one with no report (not laid out) starts at 0', () => {
+    const warn = jest
+      .spyOn(console, 'warn')
+      .mockImplementation(() => undefined);
+    const valueNow = (source: ReturnType<typeof createChromeScroll>) =>
+      (source.scrollY as unknown as {__getValue(): number}).__getValue();
+    const list = (offset: number, visibleLength = 700) => ({
+      _scrollMetrics: {offset, visibleLength},
+    });
+    const source = createChromeScroll();
+    // A VirtualizedList, a FlatList (its _listRef) and a SectionList (its wrapper's getListRef()).
+    source.scrollViewRef(list(3100));
+    expect(valueNow(source)).toBe(3100);
+    source.scrollViewRef({_listRef: list(-116)});
+    expect(valueNow(source)).toBe(-116);
+    source.scrollViewRef({_wrapperListRef: {getListRef: () => list(820)}});
+    expect(valueNow(source)).toBe(820);
+    source.scrollViewRef(list(500, 0));
+    expect(valueNow(source)).toBe(0);
+    // An Animated list fed through scrollProps' ref starts there too.
+    const animated = createChromeScroll();
+    animated.scrollProps.ref(list(2400));
+    expect(valueNow(animated)).toBe(2400);
+    warn.mockRestore();
+  });
+
+  it('a scroll view that is no list comes back at the offset it left at while a reader kept the value exact; else at 0', () => {
+    const warn = jest
+      .spyOn(console, 'warn')
+      .mockImplementation(() => undefined);
+    const valueNow = (source: ReturnType<typeof createChromeScroll>) =>
+      (source.scrollY as unknown as {__getValue(): number}).__getValue();
+    const source = createChromeScroll();
+    const off = source.subscribe(() => undefined);
+    const a = {a: true};
+    const b = {b: true};
+    source.scrollViewRef(a);
+    act(() => source.scrollY.setValue(900));
+    source.scrollViewRef(b);
+    expect(valueNow(source)).toBe(0);
+    source.scrollViewRef(a);
+    expect(valueNow(source)).toBe(900);
+    expect(source.getState().isAtTop).toBe(false);
+    off();
     warn.mockRestore();
   });
 });
