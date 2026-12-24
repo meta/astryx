@@ -224,8 +224,7 @@ export function createSegmentLiftTarget(
  * pointer each segment's box grown toward 44 px, as its touch band grows, so
  * a tap on a band selects its segment. Between segments the grown boxes
  * overlap inside the control's box, where `segmentTargetAt` splits the gap.
- * Under a fine pointer the segments sit inside the control's box. A track that
- * scrolls clips each band to its own box.
+ * Under a fine pointer the segments sit inside the control's box.
  */
 export function measureLiftArea(
   track: HTMLElement,
@@ -235,23 +234,12 @@ export function measureLiftArea(
   if (!isCoarsePointer(track.ownerDocument.defaultView)) {
     return [{left, top, right, bottom}];
   }
-  const bands = segments.map(({element}) =>
-    touchTargetRect(element.getBoundingClientRect()),
-  );
-  // A scrolling track counts a lift only on its visible part.
-  if (track.scrollWidth > track.clientWidth) {
-    return [
-      {left, top, right, bottom},
-      ...bands
-        .map(band => ({
-          ...band,
-          left: Math.max(band.left, left),
-          right: Math.min(band.right, right),
-        }))
-        .filter(band => band.right > band.left),
-    ];
-  }
-  return [{left, top, right, bottom}, ...bands];
+  return [
+    {left, top, right, bottom},
+    ...segments.map(({element}) =>
+      touchTargetRect(element.getBoundingClientRect()),
+    ),
+  ];
 }
 
 /**
@@ -280,6 +268,8 @@ export function useSegmentedTouchTracking(
 ): ClickWait {
   /** The horizontal pan began for this touch: it is a drag, not a tap. */
   const isDraggingRef = useRef(false);
+  /** No pan carries the lens, so the press itself moves the highlight. */
+  const isDriftingRef = useRef(false);
   /** The press began on the selected segment, so the lens shows it. */
   const isLensPressRef = useRef(false);
   /** Escape cancelled this press: the rest of it changes nothing. */
@@ -304,7 +294,7 @@ export function useSegmentedTouchTracking(
     // finger. Once a press from another segment drags, the tracker paints the
     // segment it would commit. A held lens shows the selected face instead.
     paintsHighlight: item =>
-      isDraggingRef.current &&
+      (isDraggingRef.current || isDriftingRef.current) &&
       !isLensPressRef.current &&
       item.getAttribute('aria-checked') !== 'true',
     onCancel: () => {
@@ -369,6 +359,7 @@ export function useSegmentedTouchTracking(
         case 'touchDown': {
           clickWait.end();
           isDraggingRef.current = false;
+          isDriftingRef.current = !isDraggable;
           isCancelledRef.current = false;
           segmentsRef.current = measureSegments(track);
           areaRef.current = measureLiftArea(track, segmentsRef.current);
@@ -437,7 +428,11 @@ export function useSegmentedTouchTracking(
         case 'touchDragOutside':
         case 'touchDragEnter':
         case 'touchDragExit':
-          // The horizontal pan carries the lens.
+          // The horizontal pan carries the lens. Without it, the press moves
+          // the highlight.
+          if (isDriftingRef.current && !isCancelledRef.current) {
+            tracker.move(touch.x, touch.y);
+          }
           break;
       }
     },

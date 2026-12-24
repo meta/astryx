@@ -38,13 +38,14 @@ async function readSelected(page: Page, row: string) {
       return {
         index,
         count: segments.length,
-        // Scroll offsets round to whole pixels; the layout does not.
-        atStart: fromStart < 1.5,
-        atEnd: max - fromStart < 1.5,
+        // Scroll offsets round to whole pixels, and an end can stop 1 px
+        // short; the layout does not round.
+        atStart: fromStart < 2.5,
+        atEnd: max - fromStart < 2.5,
         clear:
           s != null &&
-          s.left >= box.left + inset - 0.5 &&
-          s.right <= box.right - inset + 0.5,
+          s.left >= box.left + inset - 1.5 &&
+          s.right <= box.right - inset + 1.5,
       };
     });
 }
@@ -136,6 +137,9 @@ for (const direction of ['ltr', 'rtl'] as const) {
       await expect
         .poll(async () => (await readSelected(page, row)).index)
         .toBe(count - 1);
+      await expect
+        .poll(async () => (await readSelected(page, row)).clear)
+        .toBe(true);
       await expectRevealed(page, row);
       for (let i = count - 1; i > 0; i--) {
         await page.keyboard.press(
@@ -144,6 +148,10 @@ for (const direction of ['ltr', 'rtl'] as const) {
         await expect
           .poll(async () => (await readSelected(page, row)).index)
           .toBe(i - 1);
+        // The keyboard reveal runs a frame after the selection.
+        await expect
+          .poll(async () => (await readSelected(page, row)).clear)
+          .toBe(true);
         await expectRevealed(page, row);
       }
     }
