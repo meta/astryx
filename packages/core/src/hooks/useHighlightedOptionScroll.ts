@@ -16,6 +16,7 @@
  */
 
 import {useCallback, useEffect, useRef} from 'react';
+import {subscribeInput} from '../utils/inputStream';
 
 interface UseHighlightedOptionScrollOptions {
   isOpen: boolean;
@@ -124,12 +125,11 @@ export function useHighlightedOptionHover({
       }
       releaseHold();
     };
-    const options = {capture: true, passive: true} as const;
-    document.addEventListener('pointermove', onPointerMove, options);
-    document.addEventListener('pointerdown', releaseHold, options);
+    const stopMoves = subscribeInput(window, 'pointermove', onPointerMove);
+    const stopPresses = subscribeInput(window, 'pointerdown', releaseHold);
     removeHoldListenersRef.current = () => {
-      document.removeEventListener('pointermove', onPointerMove, options);
-      document.removeEventListener('pointerdown', releaseHold, options);
+      stopMoves();
+      stopPresses();
     };
   }, [releaseHold]);
 
@@ -146,16 +146,16 @@ export function useHighlightedOptionHover({
     [setHighlightedIndex],
   );
 
-  // Effect: keeps the hold's document listeners calling the current setter.
+  // Effect: keeps the hold's window listeners calling the current setter.
   useEffect(() => {
     setHighlightedIndexRef.current = setHighlightedIndex;
   }, [setHighlightedIndex]);
 
-  // Effect: removes the hold's document listeners on unmount.
+  // Effect: removes the hold's window listeners on unmount.
   useEffect(() => endHold, [endHold]);
 
   // Effect: scrolls the highlighted option into view in the document, and
-  // starts or ends the hold on its document listeners.
+  // starts or ends the hold on its window listeners.
   useEffect(() => {
     // Only a move to the hovered row came from the hover. A hover on the row
     // already highlighted changes nothing, so a later run for the same row
