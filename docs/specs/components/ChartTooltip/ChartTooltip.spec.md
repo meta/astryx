@@ -22,6 +22,7 @@ modules:
     module:ChartTooltip/cellMode,
     module:ChartTooltip/touchInput,
     module:ChartTooltip/hoverTint,
+    module:ChartTooltip/cardStyle,
   ]
 families: []
 design_specs: []

@@ -213,6 +213,9 @@ anchor. As with the INV5 gap, Firefox is in the full-support tier.
 INV21 gap: in Chromium, a trigger inside SVG `<foreignObject>` cannot be a
 CSS anchor, so an anchored surface for it opens at the viewport corner.
 
+Layer fallbacks in Chromium before 135 try no flip; `spec:AST-059` FR4 records
+that gap.
+
 #### Viewport inset
 
 `spec:AST-059` owns every observable viewport-inset rule of an anchor-mode

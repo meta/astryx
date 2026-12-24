@@ -3,14 +3,18 @@
 /**
  * @file namedPlugins.tsx
  * @input React
- * @output `pickBuiltInPlugin` and `renderAddedPlugins`, which read the
- *   named-plugin form of the `plugins` prop
+ * @output `pickBuiltInPlugin`, `isBuiltInPluginOff` and `renderAddedPlugins`,
+ *   which read the named-plugin form of the `plugins` prop, and
+ *   `LinkPluginOnContext`, which tells the plugins RichTextEditor adds whether
+ *   its link plugin runs
  * @position @astryxdesign/richtext internal: shared by RichTextEditor and
  *   RichTextView, so both read named plugins the same way
  */
 
 import {
+  createContext,
   Fragment,
+  type Context,
   isValidElement,
   type ReactElement,
   type ReactNode,
@@ -45,6 +49,43 @@ export function pickBuiltInPlugin<T extends ReactNode>(
   const entry = namedPluginsOf(plugins)?.[key];
   return isValidElement(entry) ? entry : builtIn;
 }
+
+/**
+ * Whether the caller's entry for a built-in plugin's key is an empty fragment,
+ * the element that turns the plugin off. Another element replaces it.
+ */
+export function isBuiltInPluginOff(
+  plugins: ReactNode | NamedPlugins,
+  key: string,
+): boolean {
+  const entry = namedPluginsOf(plugins)?.[key];
+  return (
+    isValidElement<{children?: ReactNode}>(entry) &&
+    entry.type === Fragment &&
+    entry.props.children == null
+  );
+}
+
+/**
+ * Whether the editor's link plugin runs. RichTextEditor provides it around the
+ * plugins it adds. The context lives under a versioned key in the realm, one
+ * per React, so a swizzled plugin with its own copy of this module reads the
+ * editor's value. Core's shared-context helper is not on a public Core entry.
+ */
+export const LinkPluginOnContext: Context<boolean> = (() => {
+  const realm = globalThis as typeof globalThis & {[key: symbol]: unknown};
+  const key = Symbol.for('@astryxdesign/richtext/context/LinkPluginOn/v1');
+  const existing = realm[key];
+  const byReact =
+    existing instanceof WeakMap
+      ? (existing as WeakMap<typeof createContext, Context<boolean>>)
+      : new WeakMap<typeof createContext, Context<boolean>>();
+  realm[key] ??= byReact;
+  const SharedContext = byReact.get(createContext) ?? createContext(true);
+  SharedContext.displayName = 'LinkPluginOnContext';
+  byReact.set(createContext, SharedContext);
+  return SharedContext;
+})();
 
 /**
  * Plugin JSX as given, or every named entry whose key does not name a

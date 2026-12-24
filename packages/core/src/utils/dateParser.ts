@@ -38,20 +38,15 @@ const LETTER_FREE = new RegExp('^[^\\p{L}]+$', 'u');
 const YEAR_FIRST = new RegExp('^\\d{4}[^\\p{L}\\d]', 'u');
 
 /**
- * Parses user input into a PlainDate.
+ * Reads the explicit date forms of `parseDateInput`.
  *
- * Supports ISO dates, English month names, and ASCII numeric dates with or
- * without a year. For ambiguous ASCII numeric input where both fields are at
- * most 12, `locale` selects month-first versus day-first order. It does not
- * localize month-name parsing, accept non-ASCII digits, or provide a general
- * locale-aware parser.
- *
- * @returns PlainDate if valid, null if unparseable
+ * @returns The date, null when the text is empty or a form matches but names no
+ *   real date, or undefined when no form matches
  */
-export function parseDateInput(
+export function parseKnownDateInput(
   input: string,
   locale: Locale = 'en',
-): PlainDate | null {
+): PlainDate | null | undefined {
   const trimmed = input.trim();
   if (!trimmed) {
     return null;
@@ -131,6 +126,30 @@ export function parseDateInput(
     const [, first, second] = numericNoYearMatch;
     return parseNumericDate(+first, +second, currentYear, locale);
   }
+
+  return undefined;
+}
+
+/**
+ * Parses user input into a PlainDate.
+ *
+ * Supports ISO dates, English month names, and ASCII numeric dates with or
+ * without a year. For ambiguous ASCII numeric input where both fields are at
+ * most 12, `locale` selects month-first versus day-first order. It does not
+ * localize month-name parsing, accept non-ASCII digits, or provide a general
+ * locale-aware parser.
+ *
+ * @returns PlainDate if valid, null if unparseable
+ */
+export function parseDateInput(
+  input: string,
+  locale: Locale = 'en',
+): PlainDate | null {
+  const known = parseKnownDateInput(input, locale);
+  if (known !== undefined) {
+    return known;
+  }
+  const trimmed = input.trim();
 
   // 6. Fall back to native Date parsing for other formats.
   //

@@ -346,6 +346,7 @@ export function Token({
   className,
   style,
   'data-testid': testId,
+  'aria-label': ariaLabel,
   'aria-labelledby': ariaLabelledBy,
   'aria-describedby': ariaDescribedBy,
   'aria-haspopup': ariaHasPopup,
@@ -425,6 +426,7 @@ export function Token({
   // Naming, popup and pressed inputs reach the element that owns the token's
   // action: the inner button of a clickable token, otherwise the root.
   const labellingProps = {
+    'aria-label': ariaLabel,
     'aria-labelledby': ariaLabelledBy,
     'aria-describedby': ariaDescribedBy,
     'aria-haspopup': ariaHasPopup,
@@ -642,8 +644,11 @@ export function Token({
         <button
           type="button"
           onClick={effectiveOnClick}
-          aria-label={ariaLabelledBy == null ? naming?.actionName : undefined}
           {...labellingProps}
+          aria-label={
+            ariaLabel ??
+            (ariaLabelledBy == null ? naming?.actionName : undefined)
+          }
           aria-disabled={isDisabled || undefined}
           {...(isDisabled ? disabledInteractionProps() : null)}
           {...focusOwnerProps}
