@@ -600,19 +600,20 @@ export function TouchDateTimeField({
   const [isWheelOpen, setIsWheelOpen] = useState(false);
   const {isTouch} = useTouchPresentation();
   const MonthGrid = isTouch ? MonthPager : MonthScroller;
-  // Done goes inert with the wheels, so keyboard focus on it moves to the
-  // title that toggles them before they close.
+  // Done and the wheels go inert together, so keyboard focus on either moves
+  // to the title that toggles them. Done is inside the wheels' surface.
   const wheelTitleRef = useRef<HTMLButtonElement | null>(null);
-  const closeWheelsFromDone = (event: React.MouseEvent<HTMLElement>) => {
-    const done = event.currentTarget;
-    const focusOnDone = noteFocusWithin(done);
-    if (focusOnDone == null) {
+  const wheelsSurfaceRef = useRef<HTMLDivElement | null>(null);
+  const closeWheelsFromDone = () => {
+    const wheels = wheelsSurfaceRef.current;
+    const focusInWheels = noteFocusWithin(wheels);
+    if (focusInWheels == null) {
       setIsWheelOpen(false);
       return;
     }
-    // eslint-disable-next-line @eslint-react/dom-no-flush-sync -- Done must be inert before its focus moves to the title
+    // eslint-disable-next-line @eslint-react/dom-no-flush-sync -- the wheels must be inert before their focus moves to the title
     flushSync(() => setIsWheelOpen(false));
-    moveFocusLeftBehind(focusOnDone, wheelTitleRef.current, done, {
+    moveFocusLeftBehind(focusInWheels, wheelTitleRef.current, wheels, {
       preventScroll: true,
     });
   };
@@ -1223,6 +1224,7 @@ export function TouchDateTimeField({
             </div>
 
             <div
+              ref={wheelsSurfaceRef}
               data-date-surface="wheels"
               aria-hidden={!isWheelOpen ? 'true' : undefined}
               inert={!isWheelOpen ? true : undefined}

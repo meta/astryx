@@ -410,6 +410,32 @@ describe('DateTimeInput touch surface', () => {
     expect(document.activeElement).toBe(title);
   });
 
+  it('Done hands a wheel\u2019s focus to the title', () => {
+    withMonthLayout(() => {
+      render(
+        <DateTimeInput
+          label="Meeting"
+          presentation="bottom-sheet"
+          value={'2026-06-14T09:30' as ISODateTimeString}
+          onChange={() => {}}
+        />,
+      );
+      openDateSheet();
+    });
+    const title = document.querySelector<HTMLElement>(
+      '[data-panel="date"] button[aria-expanded]',
+    )!;
+    fireEvent.click(title);
+    const wheels = document.querySelector<HTMLElement>(
+      '[data-date-surface="wheels"]',
+    )!;
+    const year = within(wheels).getByRole('listbox', {name: 'Year'});
+    act(() => year.focus());
+    fireEvent.click(within(wheels).getByRole('button', {name: 'Done'}));
+    expect(title).toHaveAttribute('aria-expanded', 'false');
+    expect(document.activeElement).toBe(title);
+  });
+
   it("reopens on the value's month after browsing away, the value unchanged", () => {
     withMonthLayout(() => {
       render(

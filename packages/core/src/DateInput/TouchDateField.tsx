@@ -636,6 +636,7 @@ export function TouchDateField({
   const previousArrowRef = useRef<HTMLButtonElement | null>(null);
   const nextArrowRef = useRef<HTMLButtonElement | null>(null);
   const monthYearButtonRef = useRef<HTMLButtonElement | null>(null);
+  const wheelsPanelRef = useRef<HTMLDivElement | null>(null);
   // Pending focus handoff from the clear button; see handleClear.
   const clearFocusTimerRef = useRef<number | null>(null);
   // Releases the focus timer on unmount.
@@ -1242,6 +1243,7 @@ export function TouchDateField({
           />
         </div>
         <div
+          ref={wheelsPanelRef}
           data-panel="wheels"
           inert={isWheelOpen ? undefined : true}
           {...stylex.props(
@@ -1325,21 +1327,20 @@ export function TouchDateField({
             onClick={event => {
               const done = event.currentTarget;
               const focusOnDone = noteFocusWithin(done);
-              if (focusOnDone == null) {
+              const focusInWheels = noteFocusWithin(wheelsPanelRef.current);
+              if (focusOnDone == null && focusInWheels == null) {
                 setIsWheelOpen(false);
                 return;
               }
-              // eslint-disable-next-line @eslint-react/dom-no-flush-sync -- Done must be inert before its focus moves to the title
+              // eslint-disable-next-line @eslint-react/dom-no-flush-sync -- Done and the wheels must be inert before their focus moves to the title
               flushSync(() => setIsWheelOpen(false));
-              // Done goes inert with the wheels, so its keyboard focus moves
-              // to the title that toggles them.
+              // Done and the wheels go inert together, so keyboard focus on
+              // either moves to the title that toggles them.
               moveFocusLeftBehind(
-                focusOnDone,
+                focusOnDone ?? focusInWheels,
                 monthYearButtonRef.current,
-                done,
-                {
-                  preventScroll: true,
-                },
+                focusOnDone != null ? done : wheelsPanelRef.current,
+                {preventScroll: true},
               );
             }}
           />

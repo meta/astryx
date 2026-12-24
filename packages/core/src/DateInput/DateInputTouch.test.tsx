@@ -2037,7 +2037,7 @@ describe('DateInput — month/year wheels', () => {
     expect(document.activeElement).toBe(title());
   });
 
-  it('Done leaves focus elsewhere where it is', () => {
+  it('Done hands a wheel\u2019s focus to the title before the wheels close', () => {
     renderAndOpen();
     openWheels();
     const done = within(panel('wheels').parentElement!.parentElement!)
@@ -2047,7 +2047,7 @@ describe('DateInput — month/year wheels', () => {
     act(() => year.focus());
     fireEvent.click(done);
     expect(title()).toHaveAttribute('aria-expanded', 'false');
-    expect(document.activeElement).not.toBe(title());
+    expect(document.activeElement).toBe(title());
   });
 
   /**
