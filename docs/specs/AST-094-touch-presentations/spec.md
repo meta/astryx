@@ -924,11 +924,13 @@ under a finger, and a mouse follows `module:DropdownMenu/useMenuPress` FR3 and
   row takes the taps above and below the control. Nothing reads layout for
   hit areas before a press. A visible box under the finger wins; the band
   only claims empty space. A target marked as a grown hit input, such as a
-  switch's, shows its parent's box. While the primary pointer is coarse, at
-  the click of a finger's, a pen's or a mouse's tap, a press-time check reads
-  the pressed control's box, and only when the finger landed on its band outside
-  that box, the elements under the finger within the control's container, in
-  one read. Where the finger is on another target's visible box, that target
+  switch's, shows its parent's box. While the primary pointer is coarse, when
+  a finger's, a pen's or a mouse's press begins, a press check reads the
+  pressed control's own box once. A finger that went down on that box keeps
+  the tap for the control, even when the control moves before the click. At
+  the click, only when the finger landed on the control's band outside its
+  box, the check reads the elements under the finger within the control's
+  container, in one read. Where the finger is on another target's visible box, that target
   takes the tap, as it does without the band. In empty space where bands
   overlap, the target whose box is nearest the finger takes the tap. A target
   that takes a tap this way takes it as a native tap does: it takes the
@@ -1803,6 +1805,13 @@ A tap that the band hands to a neighbor is a click on that neighbor: it
 cannot place the text cursor where the finger landed, and it cannot start a
 text selection or the long-press menu. The rule above holds in every other
 respect.
+
+**Amended:** `cixzhang`, `2026-12-23` (option A): the pressed control's own
+box is read when the press begins, and its neighbors' boxes at the click. So a
+control that moves between the press and the click, such as the Done button of
+List's reorder hint while the hint follows its moved row, keeps the tap the
+finger began on.
+The rule above holds in every other respect.
 
 ### DEC-34 — An owner pass is the last owner step, and no later merge voids it
 
