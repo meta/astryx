@@ -67,6 +67,7 @@ import {
 import * as stylex from '@stylexjs/stylex';
 import {inputRowSizeStyles} from '../Field/inputStyles.stylex';
 import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
+import type {StyleXStyles} from '@stylexjs/stylex';
 import {BottomSheet} from '../BottomSheet';
 import {Button} from '../Button';
 import {useCalendarConstraints} from '../Calendar';
@@ -107,8 +108,6 @@ import {
   fontWeightVars,
   typeScaleVars,
   typographyVars,
-  durationVars,
-  easeVars,
 } from '../theme/tokens.stylex';
 import {useTooltip} from '../Tooltip';
 import {VisuallyHidden} from '../VisuallyHidden';
@@ -137,6 +136,7 @@ import {normalizeDayOfWeek, type ISODateString} from '../utils/dateTypes';
 import {getWeekdayHeaders} from '../Calendar/getWeekdayHeaderNames';
 import {MonthPager} from './datePickerTouch';
 import {MonthScroller, type MonthScrollerHandle} from './MonthScroller';
+import {monthYearToggleStyles as toggleStyles} from './monthYearToggle.stylex';
 import {useTouchPresentation} from '../utils/touchPresentation';
 import {MonthYearWheels} from './MonthYearWheels';
 import {
@@ -152,7 +152,6 @@ import {
 } from '../i18n/useComponentTranslator';
 import english from '../i18n/generated-english/DateInput/TouchDateField.generated';
 import {fieldFrameProps} from '../privateAttributes/fieldFrame.stylex';
-import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
 
 // The month math needs a date before today is known (server render,
 // hydration). The sheet's content, which shows the month, waits for today.
@@ -165,25 +164,6 @@ registerEnglishFallback(english);
  * every target inside the sheet.
  */
 const TOUCH_TARGET = dateInputTouchSizes.daySize;
-
-/**
- * The whole surface swap, in one leg.
- *
- * It used to be two: the outgoing surface faded out, then the incoming one
- * faded in, 110ms each. The sequencing existed for one reason — the wheels'
- * panel was transparent, so overlapping the two put the wheels' translucent
- * selection band over the calendar grid and tinted a band-shaped strip of it,
- * which read as "the grey area animates differently from the content".
- *
- * Giving the wheels an opaque background removes the reason. Nothing shows
- * through them, so they can simply fade in ON TOP of a calendar that does not
- * move at all — no empty middle, no outgoing animation, and one duration
- * instead of a wait plus a fade.
- *
- * `--duration-fast` rather than a literal now that this is a whole duration
- * and not half of one.
- */
-const SWAP_DURATION = durationVars['--duration-fast'];
 
 const sizeStyles = stylex.create({
   sm: {
@@ -282,16 +262,6 @@ const styles = stylex.create({
     gap: spacingVars['--spacing-0-5'],
     // The pair is the trailing item; the title takes the space before it.
     marginInlineStart: 'auto',
-    // The plate starts below the header, so these two are the one part of the
-    // calendar the layer above cannot cover. They fade on its timing instead,
-    // both directions, so the change reads as one motion rather than chrome
-    // blinking out a beat before the grid is covered.
-    transitionProperty: 'opacity, visibility',
-    transitionDuration: SWAP_DURATION,
-    transitionTimingFunction: 'linear',
-    '@media (prefers-reduced-motion: reduce)': {
-      transitionDuration: '0.01s',
-    },
   },
   /**
    * Hidden while the wheels are up: they step the calendar, and the calendar
@@ -343,12 +313,6 @@ const styles = stylex.create({
   headerReset: {
     display: 'flex',
     alignItems: 'center',
-    transitionProperty: 'opacity, visibility',
-    transitionDuration: SWAP_DURATION,
-    transitionTimingFunction: 'linear',
-    '@media (prefers-reduced-motion: reduce)': {
-      transitionDuration: '0.01s',
-    },
   },
   headerResetHidden: {
     visibility: 'hidden',
@@ -402,33 +366,13 @@ const styles = stylex.create({
   titleChevron: {
     display: 'inline-flex',
     flexShrink: 0,
-    // The one part of the swap that keeps `--ease-standard`, because it is
-    // the one part that travels: a rotation has a distance to cover, and
-    // fast-out-slow-in is what that curve is for. Same duration as the
-    // surface it announces, so the two land together.
-    transitionProperty: 'transform',
-    transitionDuration: `calc(${SWAP_DURATION} * ${reducedMotionTransform.factor} + ${reducedMotionTransform.settle})`,
-    transitionTimingFunction: easeVars['--ease-standard'],
-    '@media (prefers-reduced-motion: reduce)': {
-      transitionDuration: '0.01s',
-    },
   },
-  titleChevronOpen: {
-    transform: 'rotate(180deg)',
-  },
+  titleChevronOpen: {},
   weekdays: {
     display: 'grid',
     gridTemplateColumns: 'repeat(7, 1fr)',
     blockSize: sizeVars['--size-element-sm'],
     alignItems: 'center',
-    // Same as the arrows: above the plate's reach, so it fades on the layer's
-    // timing rather than clearing on its own.
-    transitionProperty: 'opacity, visibility',
-    transitionDuration: SWAP_DURATION,
-    transitionTimingFunction: 'linear',
-    '@media (prefers-reduced-motion: reduce)': {
-      transitionDuration: '0.01s',
-    },
   },
   weekdaysHidden: {
     // Hidden, not unmounted: the row still owes the surface its height, or
@@ -474,13 +418,6 @@ const styles = stylex.create({
    * the wheels are up, so its scroll offset survives the round trip and the
    * wheels can steer it before it is shown again.
    */
-  panelBeneath: {
-    transitionProperty: 'visibility',
-    transitionDuration: SWAP_DURATION,
-    '@media (prefers-reduced-motion: reduce)': {
-      transitionDuration: '0.01s',
-    },
-  },
   panelBeneathHidden: {
     visibility: 'hidden',
     pointerEvents: 'none',
@@ -526,12 +463,6 @@ const styles = stylex.create({
   panelOverlay: {
     backgroundColor: colorVars['--color-background-surface'],
     isolation: 'isolate',
-    transitionProperty: 'opacity, visibility',
-    transitionDuration: SWAP_DURATION,
-    transitionTimingFunction: 'linear',
-    '@media (prefers-reduced-motion: reduce)': {
-      transitionDuration: '0.01s',
-    },
   },
   panelOverlayHidden: {
     visibility: 'hidden',
@@ -1171,10 +1102,15 @@ export function TouchDateField({
             color="secondary"
             // The transform rides on the Icon itself, not a wrapper span, so
             // the element a theme can target is the element that moves.
-            xstyle={[
-              styles.titleChevron,
-              isWheelOpen && styles.titleChevronOpen,
-            ]}
+            // StyleX's types do not model the touch key's nested RTL
+            // condition, so the styles are cast; they compile as written.
+            xstyle={
+              [
+                styles.titleChevron,
+                toggleStyles.chevron,
+                isWheelOpen && toggleStyles.chevronOpen,
+              ] as StyleXStyles
+            }
           />
         </button>
         {/* Both arrows at the trailing corner, as a pair — and only while the
@@ -1193,7 +1129,9 @@ export function TouchDateField({
           inert={isWheelOpen ? true : undefined}
           {...stylex.props(
             styles.monthArrows,
+            toggleStyles.fade,
             isWheelOpen && styles.monthArrowsHidden,
+            isWheelOpen && toggleStyles.fadeHidden,
           )}>
           <IconButton
             variant="ghost"
@@ -1239,7 +1177,9 @@ export function TouchDateField({
           inert={isWheelOpen ? true : undefined}
           {...stylex.props(
             styles.headerReset,
+            toggleStyles.fade,
             isWheelOpen && styles.headerResetHidden,
+            isWheelOpen && toggleStyles.fadeHidden,
           )}>
           <Button
             // ghost: a filled button up here would outrank the Save that
@@ -1260,7 +1200,9 @@ export function TouchDateField({
         aria-hidden="true"
         {...stylex.props(
           styles.weekdays,
+          toggleStyles.fade,
           isWheelOpen && styles.weekdaysHidden,
+          isWheelOpen && toggleStyles.fadeHidden,
         )}>
         {weekdayHeaders.map(({dayOfWeek, name}) => (
           <div key={dayOfWeek} {...stylex.props(styles.weekday)}>
@@ -1279,8 +1221,10 @@ export function TouchDateField({
           inert={isWheelOpen ? true : undefined}
           {...stylex.props(
             styles.panel,
-            styles.panelBeneath,
-            isWheelOpen && styles.panelBeneathHidden,
+            toggleStyles.visibilityFollow,
+            // Under a finger the calendar stays drawn beneath the opaque
+            // wheels; `inert` keeps it out of reach.
+            isWheelOpen && !isTouch && styles.panelBeneathHidden,
           )}>
           <MonthGrid
             key={`${minMonthIndex}:${maxMonthIndex}:${anchorMonthIndex}:${openCount}`}
@@ -1303,7 +1247,9 @@ export function TouchDateField({
           {...stylex.props(
             styles.panel,
             styles.panelOverlay,
+            toggleStyles.fade,
             !isWheelOpen && styles.panelOverlayHidden,
+            !isWheelOpen && toggleStyles.fadeHidden,
           )}>
           <MonthYearWheels
             monthModel={monthModel}
@@ -1345,7 +1291,7 @@ export function TouchDateField({
           inert={isWheelOpen ? true : undefined}
           {...stylex.props(
             styles.footerAction,
-            styles.panelBeneath,
+            toggleStyles.visibilityFollow,
             isWheelOpen && styles.panelBeneathHidden,
           )}>
           <Button
@@ -1364,7 +1310,9 @@ export function TouchDateField({
           {...stylex.props(
             styles.footerAction,
             styles.panelOverlay,
+            toggleStyles.fade,
             !isWheelOpen && styles.panelOverlayHidden,
+            !isWheelOpen && toggleStyles.fadeHidden,
           )}>
           <Button
             // secondary, not primary: this one does not finish the task, it
@@ -1374,7 +1322,26 @@ export function TouchDateField({
             size="md"
             width="100%"
             label={t('@astryx.dateInput.doneChoosingMonth')}
-            onClick={() => setIsWheelOpen(false)}
+            onClick={event => {
+              const done = event.currentTarget;
+              const focusOnDone = noteFocusWithin(done);
+              if (focusOnDone == null) {
+                setIsWheelOpen(false);
+                return;
+              }
+              // eslint-disable-next-line @eslint-react/dom-no-flush-sync -- Done must be inert before its focus moves to the title
+              flushSync(() => setIsWheelOpen(false));
+              // Done goes inert with the wheels, so its keyboard focus moves
+              // to the title that toggles them.
+              moveFocusLeftBehind(
+                focusOnDone,
+                monthYearButtonRef.current,
+                done,
+                {
+                  preventScroll: true,
+                },
+              );
+            }}
           />
         </div>
       </div>

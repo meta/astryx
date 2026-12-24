@@ -33,6 +33,7 @@ import {
   useState,
   useTransition,
 } from 'react';
+import {flushSync} from 'react-dom';
 import * as stylex from '@stylexjs/stylex';
 import {inputRowSizeStyles} from '../Field/inputStyles.stylex';
 import {
@@ -40,6 +41,7 @@ import {
   fieldEditorProps,
 } from '../privateAttributes/focusOwner.stylex';
 import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
+import type {StyleXStyles} from '@stylexjs/stylex';
 import {BottomSheet} from '../BottomSheet';
 import {Button} from '../Button';
 import {useCalendarConstraints, type ISODateString} from '../Calendar';
@@ -121,6 +123,8 @@ import {
   wheelBounds,
 } from '../TimeInput/timeWheelRules';
 import {useTouchPresentation} from '../utils/touchPresentation';
+import {moveFocusLeftBehind, noteFocusWithin} from '../utils/focusReturn';
+import {monthYearToggleStyles as toggleStyles} from '../DateInput/monthYearToggle.stylex';
 import {
   dateInputTouchGeometry,
   dateInputTouchSizes,
@@ -185,6 +189,15 @@ const sizeStyles = inputRowSizeStyles;
 
 const HORIZONTAL_SEGMENT_BASIS = 196;
 
+/**
+ * The month/year toggle under a finger, as in DateInput: the theme duration
+ * token nearest UIDatePicker's measured 0.25 s in the Storybook theme. A part
+ * that arrives eases on the entrance curve, and the hidden styles carry the
+ * exit curve. The chevron's turn takes the move curve. The toggle's fades play
+ * these tokens under a finger, and with a mouse the swap stays instant. Under
+ * Reduced Motion a touch screen gets the policy's cross-fade and a mouse the
+ * instant swap.
+ */
 const styles = stylex.create({
   iconButton: {
     display: 'flex',
@@ -360,6 +373,7 @@ const styles = stylex.create({
     display: 'grid',
     inlineSize: '100%',
     minInlineSize: 0,
+    position: 'relative',
   },
   touchDateSurface: {
     gridArea: '1 / 1',
@@ -373,6 +387,21 @@ const styles = stylex.create({
     visibility: 'hidden',
     opacity: 0,
     pointerEvents: 'none',
+  },
+  /**
+   * The wheels cover the calendar with an opaque plate in the sheet's color,
+   * so only they fade and the calendar beneath stays drawn. `isolation` keeps
+   * the calendar's text from painting through the plate at full opacity,
+   * where no stacking context forms.
+   */
+  touchWheelsSurface: {
+    backgroundColor: colorVars['--color-background-surface'],
+    isolation: 'isolate',
+  },
+  // The calendar never fades: the wheels' plate covers it. With a mouse it
+  // takes `hidden` when the wheels show.
+  touchCalendarSurfaceHidden: {
+    visibility: 'hidden',
   },
   touchWeekdays: {
     display: 'grid',
@@ -571,6 +600,22 @@ export function TouchDateTimeField({
   const [isWheelOpen, setIsWheelOpen] = useState(false);
   const {isTouch} = useTouchPresentation();
   const MonthGrid = isTouch ? MonthPager : MonthScroller;
+  // Done goes inert with the wheels, so keyboard focus on it moves to the
+  // title that toggles them before they close.
+  const wheelTitleRef = useRef<HTMLButtonElement | null>(null);
+  const closeWheelsFromDone = (event: React.MouseEvent<HTMLElement>) => {
+    const done = event.currentTarget;
+    const focusOnDone = noteFocusWithin(done);
+    if (focusOnDone == null) {
+      setIsWheelOpen(false);
+      return;
+    }
+    // eslint-disable-next-line @eslint-react/dom-no-flush-sync -- Done must be inert before its focus moves to the title
+    flushSync(() => setIsWheelOpen(false));
+    moveFocusLeftBehind(focusOnDone, wheelTitleRef.current, done, {
+      preventScroll: true,
+    });
+  };
   const [draftTime, setDraftTime] = useState<ISOTimeString | undefined>(() =>
     normalizeISOTime(splitDateTime(value).time, hasSeconds),
   );
@@ -1042,6 +1087,7 @@ export function TouchDateTimeField({
           )}>
           <div {...stylex.props(styles.touchHeader)}>
             <button
+              ref={wheelTitleRef}
               type="button"
               onClick={() => setIsWheelOpen(open => !open)}
               aria-expanded={isWheelOpen}
@@ -1055,13 +1101,27 @@ export function TouchDateTimeField({
               <span {...stylex.props(styles.touchTitleText)}>
                 {monthYearLabel}
               </span>
-              <Icon icon="chevronDown" size="sm" color="secondary" />
+              <Icon
+                icon="chevronDown"
+                size="sm"
+                color="secondary"
+                // StyleX's types do not model the touch key's nested RTL
+                // condition, so the styles are cast; they compile as written.
+                xstyle={
+                  [
+                    toggleStyles.chevronTouchOnly,
+                    isWheelOpen && toggleStyles.chevronTouchOnlyOpen,
+                  ] as StyleXStyles
+                }
+              />
             </button>
             <span
               inert={isWheelOpen ? true : undefined}
               {...stylex.props(
                 styles.touchHeaderActions,
+                toggleStyles.fadeTouchOnly,
                 isWheelOpen && styles.touchHeaderActionsHidden,
+                isWheelOpen && toggleStyles.fadeHidden,
               )}>
               <IconButton
                 variant="ghost"
@@ -1114,7 +1174,10 @@ export function TouchDateTimeField({
               inert={isWheelOpen ? true : undefined}
               {...stylex.props(
                 styles.touchDateSurface,
-                isWheelOpen && styles.touchDateSurfaceHidden,
+                toggleStyles.fadeTouchOnly,
+                // Under a finger the calendar stays drawn beneath the opaque
+                // wheels; `aria-hidden` and `inert` keep it out of reach.
+                isWheelOpen && !isTouch && styles.touchCalendarSurfaceHidden,
               )}>
               <div aria-hidden="true" {...stylex.props(styles.touchWeekdays)}>
                 {weekdayHeaders.map(({dayOfWeek, name}) => (
@@ -1165,7 +1228,10 @@ export function TouchDateTimeField({
               inert={!isWheelOpen ? true : undefined}
               {...stylex.props(
                 styles.touchDateSurface,
+                toggleStyles.fadeTouchOnly,
+                styles.touchWheelsSurface,
                 !isWheelOpen && styles.touchDateSurfaceHidden,
+                !isWheelOpen && toggleStyles.fadeHidden,
               )}>
               <div
                 aria-hidden="true"
@@ -1188,7 +1254,7 @@ export function TouchDateTimeField({
                   size="md"
                   width="100%"
                   label={t('@astryx.dateInput.doneChoosingMonth')}
-                  onClick={() => setIsWheelOpen(false)}
+                  onClick={closeWheelsFromDone}
                 />
               </div>
             </div>

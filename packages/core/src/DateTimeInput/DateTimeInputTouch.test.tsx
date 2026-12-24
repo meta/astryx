@@ -383,6 +383,33 @@ describe('DateTimeInput touch surface', () => {
     ).toHaveAttribute('aria-selected', 'true');
   });
 
+  // Done goes inert with the wheels; keyboard focus on it moves to the title.
+  it('Done hands its focus to the title before the wheels close', () => {
+    withMonthLayout(() => {
+      render(
+        <DateTimeInput
+          label="Meeting"
+          presentation="bottom-sheet"
+          value={'2026-06-14T09:30' as ISODateTimeString}
+          onChange={() => {}}
+        />,
+      );
+      openDateSheet();
+    });
+    const title = document.querySelector<HTMLElement>(
+      '[data-panel="date"] button[aria-expanded]',
+    )!;
+    fireEvent.click(title);
+    expect(title).toHaveAttribute('aria-expanded', 'true');
+    const done = within(
+      document.querySelector<HTMLElement>('[data-date-surface="wheels"]')!,
+    ).getByRole('button', {name: 'Done'});
+    act(() => done.focus());
+    fireEvent.click(done);
+    expect(title).toHaveAttribute('aria-expanded', 'false');
+    expect(document.activeElement).toBe(title);
+  });
+
   it("reopens on the value's month after browsing away, the value unchanged", () => {
     withMonthLayout(() => {
       render(

@@ -37,6 +37,7 @@ import {
   waitFor,
 } from '@testing-library/react';
 import {readFileSync} from 'node:fs';
+import {datePicker} from '../motion/uikit/datePicker';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {useState} from 'react';
@@ -2021,6 +2022,35 @@ describe('DateInput — month/year wheels', () => {
   });
 
   /**
+   * Done goes inert with the wheels. Keyboard focus on it moves to the title
+   * that toggles them, so it never drops to the page.
+   */
+  it('Done hands its focus to the title before the wheels close', () => {
+    renderAndOpen();
+    openWheels();
+    const done = within(panel('wheels').parentElement!.parentElement!)
+      .getAllByRole('button', {name: 'Done'})
+      .at(-1)!;
+    act(() => done.focus());
+    fireEvent.click(done);
+    expect(title()).toHaveAttribute('aria-expanded', 'false');
+    expect(document.activeElement).toBe(title());
+  });
+
+  it('Done leaves focus elsewhere where it is', () => {
+    renderAndOpen();
+    openWheels();
+    const done = within(panel('wheels').parentElement!.parentElement!)
+      .getAllByRole('button', {name: 'Done'})
+      .at(-1)!;
+    const year = screen.getByRole('listbox', {name: 'Year'});
+    act(() => year.focus());
+    fireEvent.click(done);
+    expect(title()).toHaveAttribute('aria-expanded', 'false');
+    expect(document.activeElement).not.toBe(title());
+  });
+
+  /**
    * The arrows step the calendar, and the calendar is not on screen. They
    * keep their layout box rather than unmounting: they are the tallest thing
    * in the header on a coarse pointer (44px against the title's 36), so
@@ -3747,13 +3777,19 @@ describe('DateInput — scroll CSS (definition-level)', () => {
    */
   it('fades the wheels in and out over a calendar that does not animate', () => {
     const source = read('TouchDateField.tsx');
+    const toggle = read('monthYearToggle.stylex.ts');
     const overlay = declarations(source, 'panelOverlay');
-    const beneath = declarations(source, 'panelBeneath');
 
     // The layer fades, both directions — the transition is on the shown
-    // state, so entering and leaving it both animate.
-    expect(overlay).toContain("transitionProperty: 'opacity, visibility'");
-    expect(overlay).toContain('transitionDuration: SWAP_DURATION');
+    // state, so entering and leaving it both animate. Both the wheels and
+    // Done take the shared fade.
+    expect(
+      source.match(/styles\.panelOverlay,\s+toggleStyles\.fade,/g),
+    ).toHaveLength(2);
+    expect(declarations(toggle, 'fade')).toContain(
+      "transitionProperty: 'opacity, visibility'",
+    );
+    expect(declarations(toggle, 'fade')).toContain('default: SWAP_DURATION');
     expect(declarations(source, 'panelOverlayHidden')).toContain('opacity: 0');
 
     // And it is opaque while it does, in the token the sheet paints itself
@@ -3764,6 +3800,8 @@ describe('DateInput — scroll CSS (definition-level)', () => {
 
     // The layer beneath moves nothing that can be SEEN moving: visibility
     // only, no opacity, so it is covered and uncovered rather than faded.
+    expect(source.match(/toggleStyles\.visibilityFollow,/g)).toHaveLength(2);
+    const beneath = declarations(toggle, 'visibilityFollow');
     expect(beneath).toContain("transitionProperty: 'visibility'");
     expect(beneath.some(d => d.startsWith('opacity'))).toBe(false);
     expect(
@@ -3771,13 +3809,6 @@ describe('DateInput — scroll CSS (definition-level)', () => {
         d.startsWith('opacity'),
       ),
     ).toBe(false);
-
-    // Two of each, and never the same one twice: the calendar panel and the
-    // calendar's footer actions are beneath, the wheels and their Done above.
-    const count = (name: string) =>
-      source.match(new RegExp(`styles\\.${name},`, 'g'))?.length ?? 0;
-    expect(count('panelBeneath')).toBe(2);
-    expect(count('panelOverlay')).toBe(2);
   });
 
   /**
@@ -3808,9 +3839,14 @@ describe('DateInput — scroll CSS (definition-level)', () => {
    */
   it('fades the uncovered chrome on the same timing as the layer', () => {
     const source = read('TouchDateField.tsx');
-    for (const name of ['weekdays', 'monthArrows']) {
-      expect(declarations(source, name)).toContain(
-        'transitionDuration: SWAP_DURATION',
+    for (const name of ['weekdays', 'monthArrows', 'headerReset']) {
+      expect(source).toMatch(
+        new RegExp(`styles\\.${name},\\s+toggleStyles\\.fade,`),
+      );
+      expect(source).toMatch(
+        new RegExp(
+          `isWheelOpen && styles\\.${name}Hidden,\\s+isWheelOpen && toggleStyles\\.fadeHidden,`,
+        ),
       );
       expect(declarations(source, `${name}Hidden`)).toContain('opacity: 0');
     }
@@ -3857,23 +3893,66 @@ describe('DateInput — scroll CSS (definition-level)', () => {
    * rotation is travel.
    */
   it('fades linearly, and eases only the thing that travels', () => {
-    const source = read('TouchDateField.tsx');
-    const styles = source.slice(
-      source.indexOf('const styles = stylex.create('),
-    );
-    const chevron = styles.slice(
-      styles.indexOf('  titleChevron: {'),
-      styles.indexOf('  titleChevronOpen: {'),
-    );
+    const toggle = read('monthYearToggle.stylex.ts');
+    const chevron = declarations(toggle, 'chevron');
     expect(chevron).toContain("transitionProperty: 'transform'");
-    expect(chevron).toContain(
-      "transitionTimingFunction: easeVars['--ease-standard']",
-    );
-    // The chevron is the only eased transition; every fade is linear.
+    expect(chevron).toContain("default: easeVars['--ease-standard']");
+    // The chevron is the only eased transition; every fade is linear with a
+    // mouse, in its shown and its hidden style.
     expect(
-      styles.match(/transitionTimingFunction: easeVars\['--ease-standard'\]/g),
+      toggle.match(/default: easeVars\['--ease-standard'\]/g),
     ).toHaveLength(1);
-    expect(styles.match(/transitionTimingFunction: 'linear'/g)).toHaveLength(4);
+    expect(toggle.match(/default: 'linear'/g)).toHaveLength(3);
+    // The fields keep no toggle timing of their own.
+    for (const file of [
+      'TouchDateField.tsx',
+      '../DateTimeInput/TouchDateTimeField.tsx',
+    ]) {
+      expect(read(file)).not.toContain('TOGGLE_');
+    }
+  });
+
+  /**
+   * Under a finger the title chevron is UIDatePicker's: it points along the
+   * reading direction for the calendar and turns a quarter turn down for the
+   * wheels, mirrored under right-to-left. With a mouse DateInput's flips over
+   * and DateTimeInput's stays put. Under Reduced Motion it lands at once.
+   */
+  it('turns the title chevron a quarter turn under a finger, mirrored right to left', () => {
+    const toggle = read('monthYearToggle.stylex.ts');
+    const turn = datePicker.calendar.monthYearToggle.chevronTurnDegrees;
+    expect(turn).toBe(90);
+    for (const [closed, open] of [
+      ['chevron', 'chevronOpen'],
+      ['chevronTouchOnly', 'chevronTouchOnlyOpen'],
+    ]) {
+      const shut = declarations(toggle, closed);
+      const shown = declarations(toggle, open);
+      expect(shut).toContain(`default: 'rotate(-${turn}deg)'`);
+      expect(shut).toContain(
+        `':is([dir="rtl"] *)': 'scaleX(-1) rotate(-${turn}deg)'`,
+      );
+      expect(shown).toContain("default: 'rotate(0deg)'");
+      expect(shown).toContain(
+        `':is([dir="rtl"] *)': 'scaleX(-1) rotate(0deg)'`,
+      );
+      expect(shut).toContain(
+        "'@media (prefers-reduced-motion: reduce) and (pointer: coarse)': '0s'",
+      );
+    }
+    expect(declarations(toggle, 'chevronOpen')).toContain(
+      "default: 'rotate(180deg)'",
+    );
+    expect(declarations(toggle, 'chevronTouchOnlyOpen')).toContain(
+      "default: 'none'",
+    );
+    // Each field applies its pair.
+    expect(read('TouchDateField.tsx')).toMatch(
+      /toggleStyles\.chevron,\s+isWheelOpen && toggleStyles\.chevronOpen,/,
+    );
+    expect(read('../DateTimeInput/TouchDateTimeField.tsx')).toMatch(
+      /toggleStyles\.chevronTouchOnly,\s+isWheelOpen && toggleStyles\.chevronTouchOnlyOpen,/,
+    );
   });
 
   /**
@@ -3887,24 +3966,68 @@ describe('DateInput — scroll CSS (definition-level)', () => {
    * 175ms, and the swap follows it without knowing.
    */
   it('runs the whole swap on one duration', () => {
-    const source = read('TouchDateField.tsx');
-    const styles = source.slice(
-      source.indexOf('const styles = stylex.create('),
-    );
-    // The arrows, Reset, the weekday row, the layer beneath, the layer
-    // above, and the chevron (whose turn also reads the reduced-motion
-    // factor).
+    const toggle = read('monthYearToggle.stylex.ts');
+    const styles = toggle.slice(toggle.indexOf('stylex.create('));
+    // With a mouse: DateInput's fade, the layer beneath, and the chevron
+    // (whose turn also reads the reduced-motion factor).
+    expect(
+      styles.match(/default: (?:SWAP_DURATION|`calc\(\$\{SWAP_DURATION\})/g),
+    ).toHaveLength(3);
+    // Under a finger: both fields' fades, the layer beneath and both chevrons.
     expect(
       styles.match(
-        /transitionDuration: (?:SWAP_DURATION|`calc\(\$\{SWAP_DURATION\})/g,
+        /'@media \(pointer: coarse\)': (?:TOGGLE_DURATION|`calc\(\$\{TOGGLE_DURATION\})/g,
       ),
-    ).toHaveLength(6);
+    ).toHaveLength(5);
     // And no leftover hand-rolled timing beside them.
-    expect(styles).not.toContain('PANEL_FADE_MS');
-    expect(source).toContain(
+    expect(read('TouchDateField.tsx')).not.toContain('PANEL_FADE_MS');
+    expect(toggle).toContain(
       "const SWAP_DURATION = durationVars['--duration-fast']",
     );
+    expect(toggle).toContain(
+      "const TOGGLE_DURATION = durationVars['--duration-medium-min']",
+    );
   });
+
+  /**
+   * The toggle leaves date picking as it was: a day's selection fades the
+   * same way whatever pointer presses it, in either presentation.
+   */
+  it.each([
+    ['the touch sheet', undefined],
+    ['the scroller sheet', 'scroller'],
+  ] as const)(
+    'in %s, a finger, a mouse and a pen press leave a day\u2019s selection fade as it is',
+    (_, presentation) => {
+      if (presentation === 'scroller') {
+        stubTouchscreenLaptop();
+        renderAndOpen(
+          <Controlled initial="2026-03-21" presentation="bottom-sheet" />,
+        );
+      } else {
+        renderAndOpen();
+      }
+      const day = pane('March 2026').querySelector<HTMLElement>(
+        '[data-date="2026-03-12"]',
+      );
+      const puck = day?.firstElementChild as HTMLElement | null;
+      if (day == null || puck == null) {
+        throw new Error('no day');
+      }
+      const resting = puck.className;
+      expect(getComputedStyle(puck).transitionProperty).toContain(
+        'background-color',
+      );
+      for (const pointerType of ['touch', 'mouse', 'pen', 'touch']) {
+        const event = new Event('pointerdown', {bubbles: true});
+        Object.assign(event, {pointerType});
+        act(() => {
+          day.dispatchEvent(event);
+        });
+        expect(puck.className, pointerType).toBe(resting);
+      }
+    },
+  );
 
   it('keeps the virtual keyboard down on the touch field', () => {
     const source = read('TouchDateField.tsx');
