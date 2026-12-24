@@ -14,8 +14,8 @@ import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import AxeBuilder from '@axe-core/playwright';
 import {expect, test, type Page} from '@astryxdesign/a11y-spec/playwright';
+import {checkAxe, type CheckAxeOptions} from '@astryxdesign/a11y-spec/axe';
 import {holdMotionStill} from '@astryxdesign/a11y-spec/chromium';
 import {
   DEFAULT_STORYBOOK_DIR,
@@ -23,6 +23,8 @@ import {
   type StaticServer,
 } from '@astryxdesign/a11y-spec/storybook';
 import {resetAuditEvidence} from '@astryxdesign/a11y-spec/evidence';
+
+const AXE_OPTIONS: CheckAxeOptions = {include: '#storybook-root'};
 
 const EVIDENCE = path.resolve('test-results/section-audit-evidence');
 const DIVIDERS_STORY = 'core-section--dividers';
@@ -91,22 +93,6 @@ async function pageSensors(page: Page) {
       storybookError: document.body.classList.contains('sb-show-errordisplay'),
     };
   });
-}
-
-async function checkAxe(page: Page, check: Check) {
-  const results = await new AxeBuilder({page})
-    .include('#storybook-root')
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-    .analyze();
-  const violations = results.violations.flatMap(violation =>
-    violation.nodes.map(
-      node =>
-        `${violation.id} ${node.target.join(' ')}: ${node.failureSummary}`,
-    ),
-  );
-  check(violations.length === 0, `axe: ${violations.join(' | ')}`);
-  check(results.passes.length > 0, 'axe checked nothing');
-  return {violations, passes: results.passes.length};
 }
 
 /** Wrapper and painted boxes, paint and borders for every Section on the page. */
@@ -212,7 +198,7 @@ for (const mode of ['light', 'dark'] as const) {
           end.background === 'rgba(0, 0, 0, 0)',
           `transparent paint ${end.background}`,
         );
-        const axe = await checkAxe(page, check);
+        const axe = await checkAxe(page, check, AXE_OPTIONS);
         await frame('rest', {sections, axe});
       },
     });
@@ -239,7 +225,7 @@ for (const mode of ['light', 'dark'] as const) {
           paint.muted !== 'rgba(0, 0, 0, 0)',
         `section ${paint.section} muted ${paint.muted}`,
       );
-      const axe = await checkAxe(page, check);
+      const axe = await checkAxe(page, check, AXE_OPTIONS);
       await frame('rest', {paint, axe});
     },
   });
@@ -277,7 +263,7 @@ for (const mode of ['light', 'dark'] as const) {
         insets.join(' ') === '24px 8px 8px',
         `nested content insets ${insets.join(' ')}`,
       );
-      const axe = await checkAxe(page, check);
+      const axe = await checkAxe(page, check, AXE_OPTIONS);
       await frame('rest', {nested, axe});
     },
   });
@@ -317,7 +303,7 @@ for (const direction of ['ltr', 'rtl'] as const) {
         JSON.stringify(paddings) === JSON.stringify(expected),
         `edge padding ${JSON.stringify(paddings)}`,
       );
-      const axe = await checkAxe(page, check);
+      const axe = await checkAxe(page, check, AXE_OPTIONS);
       await frame('rest', {paddings, axe});
     },
   });
@@ -334,7 +320,7 @@ for (const direction of ['ltr', 'rtl'] as const) {
         scroll.scrollWidth <= scroll.clientWidth,
         `sideways page scroll ${JSON.stringify(scroll)}`,
       );
-      const axe = await checkAxe(page, check);
+      const axe = await checkAxe(page, check, AXE_OPTIONS);
       await frame('rest', {scroll, axe});
     },
   });

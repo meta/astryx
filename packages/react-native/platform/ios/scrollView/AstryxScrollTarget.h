@@ -27,6 +27,19 @@ NS_ASSUME_NONNULL_BEGIN
  */
 + (nullable UIScrollView *)resolveNativeID:(nullable NSString *)nativeID fromView:(UIView *)view owner:(UIView *_Nullable *_Nullable)owner;
 
+/**
+ * Whether `scrollView`, found for the React view `owner` (the view that carried `nativeID`: the list itself, or a View
+ * with the id around it) when `owner` had the React tag `ownerTag`, is still that target: `owner` still carries the id,
+ * still holds `scrollView`, and has the same tag (a view the engine recycled for another list has a new one). No
+ * window check (AstryxScrollTarget's `isLive` adds it). A host that resolves its own target uses this to decide whether
+ * to look again.
+ */
++ (BOOL)isScrollView:(nullable UIScrollView *)scrollView heldForOwner:(nullable UIView *)owner nativeID:(NSString *)nativeID ownerTag:(NSInteger)ownerTag;
+
+/** Whether `found` (its React view's tag `tag`) is a change from the held `held` (`heldTag`): another scroll view, or the
+ *  same one recycled for another list. */
++ (BOOL)isChangeFrom:(nullable UIScrollView *)held heldTag:(NSInteger)heldTag to:(UIScrollView *)found tag:(NSInteger)tag;
+
 @end
 
 /**
@@ -58,7 +71,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, copy, nullable) NSString *nativeID;
 /** The scroll view held now (nil when none). */
 @property (nonatomic, readonly, weak, nullable) UIScrollView *scrollView;
-/** Whether the held scroll view is still in the host's window and (with an id) still carries the nativeID. */
+/** Whether the held scroll view is still in the host's window and (with an id) is still its target: the view that matched
+ *  still carries the nativeID, still holds the scroll view and has the same React tag. */
 @property (nonatomic, readonly) BOOL isLive;
 
 - (void)setNeedsResolve;

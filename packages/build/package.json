@@ -1,6 +1,6 @@
 {
   "name": "@astryxdesign/build",
-  "version": "0.7.34",
+  "version": "0.7.35",
   "description": "Build plugins for Astryx source builds — babel, PostCSS, and Vite integrations",
   "author": "Meta Open Source",
   "license": "MIT",
@@ -72,7 +72,7 @@
     "@stylexjs/stylex": "catalog:",
     "enhanced-resolve": "^5.21.6",
     "esbuild": "catalog:",
-    "next": "16.5.1",
+    "next": "16.5.2",
     "vite": "catalog:"
   },
   "peerDependenciesMeta": {

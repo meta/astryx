@@ -15,13 +15,13 @@ import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import AxeBuilder from '@axe-core/playwright';
 import {
   expect,
   test,
   type Locator,
   type Page,
 } from '@astryxdesign/a11y-spec/playwright';
+import {checkAxe} from '@astryxdesign/a11y-spec/axe';
 import {
   DEFAULT_STORYBOOK_DIR,
   serveStorybook,
@@ -107,36 +107,6 @@ async function pageSensors(page: Page) {
       storybookError: document.body.classList.contains('sb-show-errordisplay'),
     };
   });
-}
-
-async function checkAxe(page: Page, check: Check) {
-  // A value tooltip that is still fading in has half-blended colors, which
-  // axe reads as low contrast. Let finite animations end first.
-  await page.evaluate(async () => {
-    await Promise.allSettled(
-      document
-        .getAnimations()
-        .filter(
-          animation =>
-            animation.effect?.getComputedTiming().endTime !== Infinity,
-        )
-        .map(async animation => animation.finished),
-    );
-  });
-  const results = await new AxeBuilder({page})
-    .include('body')
-    .exclude('#storybook-docs')
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-    .analyze();
-  const violations = results.violations.flatMap(violation =>
-    violation.nodes.map(
-      node =>
-        `${violation.id} ${node.target.join(' ')}: ${node.failureSummary}`,
-    ),
-  );
-  check(violations.length === 0, `axe: ${violations.join(' | ')}`);
-  check(results.passes.length > 0, 'axe checked nothing');
-  return {violations, passes: results.passes.length};
 }
 
 /**
@@ -295,41 +265,6 @@ async function visibleTooltip(page: Page) {
     return tooltip == null
       ? null
       : {id: tooltip.id, text: (tooltip.textContent ?? '').trim()};
-  });
-}
-
-/**
- * Waits until a visible tooltip is fully opaque: it, its ancestors and its
- * subtree have opacity 1 and no running animation. axe reads a fading
- * tooltip's blended colors as low contrast.
- */
-async function waitForOpaqueTooltip(page: Page) {
-  await page.waitForFunction(() => {
-    const tooltip = Array.from(
-      document.querySelectorAll<HTMLElement>('[role="tooltip"]'),
-    ).find(node => {
-      const r = node.getBoundingClientRect();
-      return (
-        getComputedStyle(node).visibility !== 'hidden' &&
-        r.width > 0 &&
-        r.height > 0
-      );
-    });
-    if (tooltip == null) {
-      return false;
-    }
-    for (
-      let node: Element | null = tooltip;
-      node != null;
-      node = node.parentElement
-    ) {
-      if (getComputedStyle(node).opacity !== '1') {
-        return false;
-      }
-    }
-    return tooltip
-      .getAnimations({subtree: true})
-      .every(animation => animation.playState !== 'running');
   });
 }
 
@@ -528,10 +463,8 @@ add('vertical', async (page, check, frame) => {
   await page.keyboard.press('ArrowRight');
   const right = (await readThumb(thumb)).valueNow;
   check(up === '51' && right === '52', `ArrowUp ${up}, ArrowRight ${right}`);
-  // The value tooltip's layer can load after the key press, so its fade can
-  // start after any wait for running animations.
-  await waitForOpaqueTooltip(page);
-  const axe = await checkAxe(page, check);
+  // The thumb's focus opens the value tooltip, whose code may still load.
+  const axe = await checkAxe(page, check, {open: '[role="tooltip"]'});
   await frame('focus', {thumb: rest, up, right, axe});
 });
 

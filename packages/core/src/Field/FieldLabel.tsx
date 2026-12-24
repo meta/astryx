@@ -31,9 +31,11 @@ import {
 import {renderIconSlot} from '../Icon/Icon';
 import type {IconType} from '../Icon';
 import {InfoTip} from '../InfoTip/InfoTip';
+import {Text} from '../Text/Text';
 import {themeProps} from '../utils/themeProps';
 import {withTextDirection} from '../utils/textDirection';
 import {useInputContainer} from '../hooks/useInputContainer';
+import {PRESSABLE_CONTAINER_ATTRIBUTE} from '../hooks/useClickableContainer';
 import {useResolvedOptionality} from '../hooks/useResolvedRequired';
 import {
   registerEnglishFallback,
@@ -296,6 +298,18 @@ export function FieldLabel({
     inputRef: controlRef,
     disabled: !forwardsDescriptionClick,
   });
+  // Hiding the label swaps the description element. The hook marks only the
+  // element it finds at mount. Each element renders the marker itself, so a
+  // press on it stays out of an enclosing clickable container.
+  const descriptionProps = {
+    id: descriptionID,
+    ...(forwardsDescriptionClick && {
+      ref: descriptionRef,
+      [PRESSABLE_CONTAINER_ATTRIBUTE]: 'true',
+      ...descriptionClickProps,
+      ...fieldFrameProps,
+    }),
+  };
   // Plain text with no right-to-left letter keeps its written order on a
   // right-to-left page. The direction goes on an inner span, so the label's
   // alignment and its marker still follow the page. A hidden label has no
@@ -377,18 +391,26 @@ export function FieldLabel({
         isLabelHidden && styles.labelGroupHidden,
       )}>
       {labelWithHelp}
-      <span
-        ref={forwardsDescriptionClick ? descriptionRef : undefined}
-        id={descriptionID}
-        {...(forwardsDescriptionClick ? descriptionClickProps : undefined)}
-        {...(forwardsDescriptionClick ? fieldFrameProps : undefined)}
-        {...stylex.props(
-          styles.description,
-          forwardsDescriptionClick && styles.descriptionClickable,
-          isLabelHidden && styles.srOnly,
-        )}>
-        {descriptionText}
-      </span>
+      {isLabelHidden ? (
+        <span
+          {...descriptionProps}
+          {...stylex.props(
+            styles.description,
+            forwardsDescriptionClick && styles.descriptionClickable,
+            styles.srOnly,
+          )}>
+          {descriptionText}
+        </span>
+      ) : (
+        <Text
+          {...descriptionProps}
+          type="supporting"
+          xstyle={
+            forwardsDescriptionClick ? styles.descriptionClickable : undefined
+          }>
+          {descriptionText}
+        </Text>
+      )}
     </div>
   );
 }
