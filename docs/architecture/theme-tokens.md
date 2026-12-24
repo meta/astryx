@@ -246,8 +246,6 @@ then have contradictory winners.
   `--radius-full`, the theme's radius multiplier does not scale it. At its
   Core default, an 8 × 8 px key stays a rounded square at every multiplier.
   A theme may override the value through `tokens`.
-- INV15 gap: Core's radius defaults have no `--radius-data-key`; a theme cannot
-  set it through `tokens`.
 
 This record does not own:
 

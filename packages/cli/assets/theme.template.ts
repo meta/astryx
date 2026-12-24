@@ -194,8 +194,8 @@ export const myTheme = defineTheme({
 
   /**
    * Radius scale. `base` is the unit in px; `multiplier` scales every step
-   * (0 = square and brutalist, 2 = very soft). --radius-none and --radius-full
-   * are fixed and never scaled.
+   * (0 = square and brutalist, 2 = very soft). --radius-none, --radius-full
+   * and --radius-data-key are fixed and never scaled.
    *
    * Reference: `astryx docs shape`.
    */
@@ -251,7 +251,8 @@ export const myTheme = defineTheme({
   //   --focus-outline-* width · style · color · offset
   //   --border-width   hairline thickness shared by bordered surfaces
   //   --radius-*       none · inner · element · container · page · chat · full
-  //                    (chat defaults to container)
+  //                    · data-key (chat defaults to container; data-key is the
+  //                    fixed corner of a chart legend or tooltip key)
   //   --shadow-*       low/med/high + inset-{hover,selected,success,warning,error}
   //   --duration-*     {fast,medium,slow} × {-min, base, -max} · exit
   //                    (dismissal; defaults to fast)
