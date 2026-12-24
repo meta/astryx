@@ -8,7 +8,7 @@
  * @output The URL's tab and fragment, each tab's sections, the tabs that hold
  *   a section, a tab change that writes `?tab=` to the URL, and the tab list
  *   with a hidden panel for each inactive tab.
- * @position Used by FoundationsDocView and LayoutInteractionsDocView.
+ * @position Used by FoundationsDocView and GuidelinesImplementationDocView.
  */
 
 import {useSyncExternalStore} from 'react';

@@ -8,7 +8,7 @@
  * @output Proof that a docs page hands its view each section as authored, so
  *   a bare word that spells a component name stays text. Only a code span or
  *   an explicit link points at a component page. The tabbed pages (Styling,
- *   Layout & interactions) are rendered: on each tab, each code span whose
+ *   Layout & interactions, Chart types) are rendered: on each tab, each code span whose
  *   text is a component's name links once to its page, and nothing else
  *   links to a component page. Each cross-reference on the Data visualization
  *   pages opens the page, section and heading that the terminal docs name.
@@ -86,6 +86,10 @@ const TABBED_PAGES = [
   },
   {
     topic: 'visualization-layout-and-interactions',
+    tabs: ['guidelines', 'implementation'],
+  },
+  {
+    topic: 'visualization-chart-types',
     tabs: ['guidelines', 'implementation'],
   },
 ] as const;

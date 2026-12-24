@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * @file `astryx docs visualization/chart-types/common-chart-types`: when to use bar, line, area, and scatter charts and heatmaps, and how to combine marks on one chart.
+ * @file `astryx docs visualization/chart-types/common-chart-types`: when to use bar, line, area, scatter, and candlestick charts and heatmaps, how to combine marks on one chart, and their defaults.
  */
 
 /** @type {import('@astryxdesign/cli/authoring').ReferenceDoc} */
@@ -16,11 +16,12 @@ export const docs = {
   },
   category: 'guide',
   description:
-    'When to use bar, line, area, and scatter charts and heatmaps, how to combine marks on one chart, pointers to the Recharts, D3, and Vega-Lite recipes, and the mistakes to avoid with each.',
+    'When to use bar, line, area, scatter, and candlestick charts and heatmaps, how to combine marks on one chart, their defaults, the Recharts, D3, and Vega-Lite marks to use, and the mistakes to avoid with each.',
   keywords: [
     'bar chart',
     'stacked bar chart',
     'grouped bar chart',
+    'stacked bar separator',
     'line chart',
     'area chart',
     'stacked area chart',
@@ -30,6 +31,7 @@ export const docs = {
     'beeswarm',
     'heatmap',
     'diverging heatmap',
+    'candlestick chart',
   ],
   sections: [
     {
@@ -37,7 +39,7 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: 'Use a bar chart to compare values across categories. Bar charts should include zero in the y-axis range, so small differences don\'t look large. The **zero baseline guidance** (see "Accuracy" under "Data content" in {@link generic:layout-and-interactions-about}) covers line charts and log scales.',
+          text: 'Use a bar chart to compare values across categories. Bar charts should include zero in the value axis range, so small differences don\'t look large. The **zero baseline guidance** (see "Accuracy" under "Data content" in {@link generic:layout-and-interactions-about}) covers line charts and log scales.',
         },
         {
           type: 'prose',
@@ -45,19 +47,23 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'Follow the **bar styling guidance** (see "Chart marks" under "Chart styling" in {@link generic:chart-color-guidance}) for bar color and corners. Choose shades with enough contrast against the chart surface in both modes. When touching segments are hard to distinguish, add a clear boundary or show their values in text.',
+          text: 'Follow the **bar styling guidance** (see "Chart marks" under "Chart styling" in {@link generic:chart-color-guidance}) for bar color and corners. Choose shades with enough contrast against the chart surface in both modes. When touching segments are hard to distinguish, add a clear boundary, and give the exact values in an accessible tooltip and table.',
         },
         {
           type: 'prose',
-          text: 'In other libraries: In Recharts, use `Bar`: a shared `stackId` stacks series, and bars without one sit side by side. In D3, draw `rect` marks on a `scaleBand()` x scale, with `stack()` for stacks. In Vega-Lite, use `mark: \'bar\'`: a `color` field stacks by default, and `xOffset` groups. The recipes in "Recharts, D3, and Vega-Lite" in {@link generic:layout-and-interactions-about} add the name, keyboard, and tooltip.',
+          text: 'In other libraries: In Recharts, use `Bar`: a shared `stackId` stacks series, and bars without one sit side by side. In D3, draw `rect` marks on a `scaleBand()` x scale, with `stack()` for stacks. In Vega-Lite, use `mark: \'bar\'`: a `color` field stacks by default, and `xOffset` groups. The code in "Recharts, D3, and Vega-Lite" in {@link generic:layout-and-interactions-about} adds the name, keyboard, and tooltip.',
         },
         {
           type: 'prose',
-          text: '**Defaults by chart type** (see {@link generic:chart-defaults}) sets the orientation, value labels, and corners of each kind of bar chart.',
+          text: 'Use vertical bars by default. **Orientation** (see "Orientation" in {@link generic:chart-defaults}) says when to switch to horizontal bars and how to fit crowded labels.',
         },
         {
           type: 'prose',
-          text: 'Round the end away from the baseline with `--radius-inner`, within the corner limit in "Corner radius limits" under "Chart styling" in {@link generic:chart-color-guidance}. For Recharts, D3, and Vega-Lite code, see "Bar corners" under "Chart type recipes" in {@link generic:layout-and-interactions-about}.',
+          text: 'Round the end away from the baseline with `--radius-inner`, within the corner limit in "Corner radius limits" under "Chart styling" in {@link generic:chart-color-guidance}. For Recharts, D3, and Vega-Lite code, see "Bar corners" under "Chart type recipes" in {@link generic:chart-type-recipes}.',
+        },
+        {
+          type: 'prose',
+          text: 'Bar, line, area, combined, scatter, heatmap, and candlestick charts each have a defaults table in this guide. **Defaults for every chart** (see {@link generic:chart-defaults}) gives the frame, legend, and cues that every chart type shares.',
         },
         {
           type: 'prose',
@@ -68,6 +74,30 @@ export const docs = {
           lang: 'tsx',
           label: 'Orders by product',
           code: "'use client';\n\nimport {Chart, ChartAxis, ChartGrid, bar} from '@astryxdesign/charts';\n\nconst data = [\n  {product: 'Sneakers', orders: 94},\n  {product: 'Jackets', orders: 81},\n  {product: 'Bags', orders: 63},\n];\n\nexport default function BarChart() {\n  return (\n    <Chart\n      title=\"Orders by product\"\n      subtitle=\"Orders per week\"\n      data={data}\n      xKey=\"product\"\n      height={220}\n      yDomain={[0, 100]}\n      grid={<ChartGrid horizontal />}\n      axes={\n        <>\n          <ChartAxis position=\"left\" />\n          <ChartAxis position=\"bottom\" />\n        </>\n      }\n      tooltip\n      series={[bar('orders', {label: 'Orders'})]}\n    />\n  );\n}",
+        },
+        {
+          type: 'table',
+          headers: ['Default', 'Bar chart'],
+          rows: [
+            [
+              'Orientation',
+              "Vertical by default. Horizontal only when the category labels don't fit comfortably under the bars",
+            ],
+            ['Non-color cue', 'None needed: one series has one color'],
+            [
+              'Dots and value labels',
+              'No dots. Value labels off. Add them when readers need exact numbers without interacting, such as in a static report',
+            ],
+            ['Legend', 'None for one series'],
+            [
+              'Corners and separators',
+              'Round the end away from the baseline, with `--radius-inner`. No separators',
+            ],
+            [
+              'Data view',
+              '"Show data" below the chart, or a visible table next to it, as "Show data" in {@link generic:chart-defaults} says',
+            ],
+          ],
         },
         {
           type: 'heading',
@@ -86,7 +116,31 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'Separate the segments with a 1px line in the surface color behind the chart, and round only the outer end of each stack: its highest segment that has a value. Keep the segments in legend order, as "Non-color cues" in {@link generic:chart-defaults} says. Astryx Charts doesn\'t draw the separator yet. For Recharts, D3, and Vega-Lite code, see "Stacked bars" under "Chart type recipes" in {@link generic:layout-and-interactions-about}.',
+          text: 'Separate the segments with a 1px line in the surface color behind the chart, and round only the outer end of each stack: its highest segment that has a value. Keep the segments in legend order, as "Non-color cues" in {@link generic:chart-defaults} says. Astryx Charts doesn\'t draw the separator yet. For Recharts, D3, and Vega-Lite code, see "Stacked bars" under "Chart type recipes" in {@link generic:chart-type-recipes}.',
+        },
+        {
+          type: 'table',
+          headers: ['Default', 'Stacked bar chart'],
+          rows: [
+            ['Orientation', 'As for bar charts'],
+            [
+              'Non-color cue',
+              'The legend in stack order, with legend highlight, and a 1px separator between segments',
+            ],
+            [
+              'Dots and value labels',
+              'No dots. Value labels off. When added, prefer one total at the end of each stack',
+            ],
+            ['Legend', 'Bottom start, in stack order'],
+            [
+              'Corners and separators',
+              'Round the outer end of each stack only. 1px separators in the surface color',
+            ],
+            [
+              'Data view',
+              '"Show data" below the chart, or a visible table next to it, as "Show data" in {@link generic:chart-defaults} says',
+            ],
+          ],
         },
         {
           type: 'heading',
@@ -108,6 +162,27 @@ export const docs = {
           text: "Name each group under its bars, such as Last year and This year under each pair. Astryx Charts can't label the groups yet, so this example names them in the subtitle; use the subtitle only when your renderer can't label them.",
         },
         {
+          type: 'table',
+          headers: ['Default', 'Grouped bar chart'],
+          rows: [
+            ['Orientation', 'As for bar charts'],
+            [
+              'Non-color cue',
+              "The legend in series order, with legend highlight, the same series order in every group, and each group named under its bars. Name the groups in the subtitle only when the renderer can't label them",
+            ],
+            ['Dots and value labels', 'No dots. Value labels off, as for bars'],
+            ['Legend', 'Bottom start, in group order'],
+            [
+              'Corners and separators',
+              'Round the end away from the baseline, on each bar. No separators',
+            ],
+            [
+              'Data view',
+              '"Show data" below the chart, or a visible table next to it, as "Show data" in {@link generic:chart-defaults} says',
+            ],
+          ],
+        },
+        {
           type: 'heading',
           level: 3,
           text: 'Grouped and stacked bar chart',
@@ -125,6 +200,30 @@ export const docs = {
         {
           type: 'prose',
           text: "Give each segment one color in every group, such as Online in one color and In-store in another in both years, so readers compare a segment across groups. The legend lists each segment once. Name each group under its bars, and keep the segments in legend order, as for stacked bars. Astryx Charts can't label the groups yet, so this example names them in the subtitle.",
+        },
+        {
+          type: 'table',
+          headers: ['Default', 'Grouped and stacked bar chart'],
+          rows: [
+            ['Orientation', 'As for bar charts'],
+            [
+              'Non-color cue',
+              "Each segment in one color in every group, the cue for stacked bars, and each group named under its bars. Name the groups in the subtitle only when the renderer can't label them",
+            ],
+            [
+              'Dots and value labels',
+              'No dots. Value labels off. When added, prefer one total at the end of each stack',
+            ],
+            ['Legend', 'Bottom start, in stack order'],
+            [
+              'Corners and separators',
+              'Round the outer end of each stack only. 1px separators in the surface color',
+            ],
+            [
+              'Data view',
+              '"Show data" below the chart, or a visible table next to it, as "Show data" in {@link generic:chart-defaults} says',
+            ],
+          ],
         },
         {
           type: 'heading',
@@ -149,7 +248,7 @@ export const docs = {
           ],
         },
       ],
-      id: 'bar-charts',
+      id: 'guidelines-bar-charts',
     },
     {
       title: 'Line charts',
@@ -160,15 +259,15 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'Show **missing values as gaps** (see "Missing, zero, and estimated values" under "Data content" in {@link generic:layout-and-interactions-about}), not as zero. Use the dots that **Defaults by chart type** (see {@link generic:chart-defaults}) sets for lines.',
+          text: 'Show **missing values as gaps** (see "Missing, zero, and estimated values" under "Data content" in {@link generic:layout-and-interactions-about}), not as zero. Use the dots that **Defaults for every chart** (see {@link generic:chart-defaults}) sets for lines.',
         },
         {
           type: 'prose',
-          text: 'In other libraries: In Recharts, `Line` leaves a gap at a `null` value unless you set `connectNulls`. In D3, keep the gap with `line().defined(d => d.value != null)`. In Vega-Lite, `mark: \'line\'` breaks at a `null` value. The recipes in "Recharts, D3, and Vega-Lite" in {@link generic:layout-and-interactions-about} add the name, keyboard, and tooltip.',
+          text: 'In other libraries: In Recharts, `Line` leaves a gap at a `null` value unless you set `connectNulls`. In D3, keep the gap with `line().defined(d => d.value != null)`. In Vega-Lite, `mark: \'line\'` breaks at a `null` value. The code in "Recharts, D3, and Vega-Lite" in {@link generic:layout-and-interactions-about} adds the name, keyboard, and tooltip.',
         },
         {
           type: 'prose',
-          text: 'With several lines, inspect one x value at a time and read every series at it. For Recharts, D3, and Vega-Lite code, see "Keyboard for several lines" under "Line, legend, and data recipes" in {@link generic:layout-and-interactions-about}.',
+          text: 'With several lines, inspect one x value at a time and read every series at it. For Recharts, D3, and Vega-Lite code, see "Keyboard for several lines" under "Line, legend, and data recipes" in {@link generic:chart-type-recipes}.',
         },
         {
           type: 'prose',
@@ -183,6 +282,27 @@ export const docs = {
         {
           type: 'prose',
           text: 'June 22 appears as a single dot because the June 15 and June 29 reports are missing. The gaps do not mean zero orders.',
+        },
+        {
+          type: 'table',
+          headers: ['Default', 'Line chart'],
+          rows: [
+            ['Orientation', 'Time or the ordered x on the x-axis'],
+            [
+              'Non-color cue',
+              'The legend in series order, with legend highlight',
+            ],
+            [
+              'Dots and value labels',
+              'Dots off. A dot on hover, and at a reading with no neighbor. No value labels',
+            ],
+            ['Legend', 'Bottom start'],
+            ['Corners and separators', 'None'],
+            [
+              'Data view',
+              '"Show data" below the chart, or a visible table next to it, as "Show data" in {@link generic:chart-defaults} says',
+            ],
+          ],
         },
         {
           type: 'heading',
@@ -205,7 +325,7 @@ export const docs = {
           ],
         },
       ],
-      id: 'line-charts',
+      id: 'guidelines-line-charts',
     },
     {
       title: 'Area charts',
@@ -224,7 +344,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'In other libraries: In Recharts, use `Area` with `fillOpacity={0.3}`, and a shared `stackId` to stack. In D3, use `area()`, with `stack()` for stacked areas. In Vega-Lite, use `mark: \'area\'` with `opacity: 0.3`: a `color` field stacks by default. The recipes in "Recharts, D3, and Vega-Lite" in {@link generic:layout-and-interactions-about} add the name, keyboard, and tooltip.',
+          text: 'In other libraries: In Recharts, use `Area` with `fillOpacity={0.3}`, and a shared `stackId` to stack. In D3, use `area()`, with `stack()` for stacked areas. In Vega-Lite, use `mark: \'area\'` with `opacity: 0.3`: a `color` field stacks by default. The code in "Recharts, D3, and Vega-Lite" in {@link generic:layout-and-interactions-about} adds the name, keyboard, and tooltip.',
         },
         {
           type: 'prose',
@@ -237,10 +357,52 @@ export const docs = {
           code: "'use client';\n\nimport {Chart, ChartAxis, ChartGrid, area} from '@astryxdesign/charts';\n\nconst data = [\n  {week: 'Jun 1', online: 53},\n  {week: 'Jun 8', online: 56},\n  {week: 'Jun 15', online: 54},\n  {week: 'Jun 22', online: 39},\n  {week: 'Jun 29', online: 46},\n  {week: 'Jul 6', online: 76},\n  {week: 'Jul 13', online: 83},\n  {week: 'Jul 20', online: 80},\n  {week: 'Jul 27', online: 64},\n  {week: 'Aug 3', online: 67},\n];\n\nexport default function AreaChart() {\n  return (\n    <Chart\n      title=\"Online order volume\"\n      subtitle=\"Orders per week · Weeks of Jun 1–Aug 3\"\n      data={data}\n      xKey=\"week\"\n      height={220}\n      yDomain={[0, 100]}\n      grid={<ChartGrid horizontal />}\n      axes={\n        <>\n          <ChartAxis position=\"left\" />\n          <ChartAxis position=\"bottom\" />\n        </>\n      }\n      tooltip\n      series={[area('online', {label: 'Online orders'})]}\n    />\n  );\n}",
         },
         {
+          type: 'table',
+          headers: ['Default', 'Area chart'],
+          rows: [
+            ['Orientation', 'Time on the x-axis'],
+            ['Non-color cue', 'None needed: one series has one color'],
+            [
+              'Dots and value labels',
+              'Dots off. A dot on hover. No value labels',
+            ],
+            ['Legend', 'None for one series'],
+            ['Corners and separators', 'None'],
+            [
+              'Data view',
+              '"Show data" below the chart, or a visible table next to it, as "Show data" in {@link generic:chart-defaults} says',
+            ],
+          ],
+        },
+        {
           type: 'code',
           lang: 'tsx',
           label: 'Total order volume by channel',
           code: "'use client';\n\nimport {Chart, ChartAxis, ChartGrid, area} from '@astryxdesign/charts';\n\nconst data = [\n  {week: 'Jun 1', online: 53, store: 28},\n  {week: 'Jun 8', online: 56, store: 38},\n  {week: 'Jun 15', online: 54, store: 30},\n  {week: 'Jun 22', online: 39, store: 31},\n  {week: 'Jun 29', online: 46, store: 49},\n  {week: 'Jul 6', online: 76, store: 24},\n  {week: 'Jul 13', online: 83, store: 38},\n  {week: 'Jul 20', online: 80, store: 29},\n  {week: 'Jul 27', online: 64, store: 52},\n  {week: 'Aug 3', online: 67, store: 36},\n];\n\nexport default function StackedAreaChart() {\n  const series = [\n    area('online', {label: 'Online', stack: 'orders'}),\n    area('store', {label: 'In-store', stack: 'orders'}),\n  ];\n  return (\n    <Chart\n      title=\"Total order volume by channel\"\n      subtitle=\"Orders per week · Weeks of Jun 1–Aug 3\"\n      data={data}\n      xKey=\"week\"\n      height={220}\n      yDomain={[0, 140]}\n      grid={<ChartGrid horizontal />}\n      axes={\n        <>\n          <ChartAxis position=\"left\" />\n          <ChartAxis position=\"bottom\" />\n        </>\n      }\n      legend\n      tooltip\n      series={series}\n    />\n  );\n}",
+        },
+        {
+          type: 'table',
+          headers: ['Default', 'Stacked area chart'],
+          rows: [
+            ['Orientation', 'Time on the x-axis'],
+            [
+              'Non-color cue',
+              'The legend in stack order, with legend highlight, and a top edge on each band in its series color',
+            ],
+            [
+              'Dots and value labels',
+              'Dots off. A dot on hover. No value labels',
+            ],
+            ['Legend', 'Bottom start, in stack order'],
+            [
+              'Corners and separators',
+              'No corners. The top edge of each band separates it from the next',
+            ],
+            [
+              'Data view',
+              '"Show data" below the chart, or a visible table next to it, as "Show data" in {@link generic:chart-defaults} says',
+            ],
+          ],
         },
         {
           type: 'heading',
@@ -261,7 +423,7 @@ export const docs = {
           ],
         },
       ],
-      id: 'area-charts',
+      id: 'guidelines-area-charts',
     },
     {
       title: 'Combining marks',
@@ -272,7 +434,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'In other libraries: In Recharts, put `Bar` and `Line` in a `ComposedChart`, add `ErrorBar` inside a `Bar`, use an `Area` whose values are `[low, high]` for a band, and use `ReferenceLine` or `ReferenceArea` for a target. In D3, draw each mark in its own group, in the layer order of "Annotations" under "Chart styling" in {@link generic:chart-color-guidance}. In Vega-Lite, `layer` the marks, with `errorbar`, `errorband`, and a `rule` or `rect` for a target. The recipes in "Recharts, D3, and Vega-Lite" in {@link generic:layout-and-interactions-about} add the name, keyboard, and tooltip.',
+          text: 'In other libraries: In Recharts, put `Bar` and `Line` in a `ComposedChart`, add `ErrorBar` inside a `Bar`, use an `Area` whose values are `[low, high]` for a band, and use `ReferenceLine` or `ReferenceArea` for a target. In D3, draw each mark in its own group, in the layer order of "Annotations" under "Chart styling" in {@link generic:chart-color-guidance}. In Vega-Lite, `layer` the marks, with `errorbar`, `errorband`, and a `rule` or `rect` for a target. The code in "Recharts, D3, and Vega-Lite" in {@link generic:layout-and-interactions-about} adds the name, keyboard, and tooltip.',
         },
         {
           type: 'heading',
@@ -294,8 +456,32 @@ export const docs = {
           code: "'use client';\n\nimport {Chart, ChartAxis, ChartGrid, bar, line} from '@astryxdesign/charts';\n\nconst data = [\n  {week: 'Jun 1', placed: 67, shipped: 94},\n  {week: 'Jun 8', placed: 73, shipped: 101},\n  {week: 'Jun 15', placed: 69, shipped: 92},\n  {week: 'Jun 22', placed: 81, shipped: 108},\n  {week: 'Jun 29', placed: 76, shipped: 104},\n  {week: 'Jul 6', placed: 70, shipped: 102},\n  {week: 'Jul 13', placed: 77, shipped: 112},\n  {week: 'Jul 20', placed: 74, shipped: 109},\n  {week: 'Jul 27', placed: 66, shipped: 95},\n  {week: 'Aug 3', placed: 72, shipped: 98},\n];\n\nexport default function CombinedChart() {\n  const series = [\n    bar('placed', {label: 'Orders placed'}),\n    line('shipped', {label: 'Orders shipped'}),\n  ];\n  return (\n    <Chart\n      title=\"Orders placed and shipped\"\n      subtitle=\"Orders per week · Weeks of Jun 1–Aug 3\"\n      data={data}\n      xKey=\"week\"\n      height={220}\n      yDomain={[0, 130]}\n      grid={<ChartGrid horizontal />}\n      axes={\n        <>\n          <ChartAxis position=\"left\" />\n          <ChartAxis position=\"bottom\" />\n        </>\n      }\n      legend\n      tooltip\n      series={series}\n    />\n  );\n}",
         },
         {
+          type: 'table',
+          headers: ['Default', 'Bars and a line'],
+          rows: [
+            ['Orientation', 'Time or categories on the x-axis'],
+            [
+              'Non-color cue',
+              'The legend, with a square key for the bars and a line key for the line, and legend highlight',
+            ],
+            [
+              'Dots and value labels',
+              'Dots off. A dot on hover. Value labels off on the bars, as for bars',
+            ],
+            ['Legend', 'Bottom start'],
+            [
+              'Corners and separators',
+              'Round the end away from the baseline, on each bar. No separators',
+            ],
+            [
+              'Data view',
+              '"Show data" below the chart, or a visible table next to it, as "Show data" in {@link generic:chart-defaults} says',
+            ],
+          ],
+        },
+        {
           type: 'prose',
-          text: 'Give each series its own color, also when two aligned charts show them: assign colors by series, not by chart, so the second chart doesn\'t start again at the first color. Draw the bars first, with `--radius-inner` ends, and the line above them. For Recharts, D3, and Vega-Lite code, see "Bars and a line" under "Chart type recipes" in {@link generic:layout-and-interactions-about}.',
+          text: 'Give each series its own color, also when two aligned charts show them: assign colors by series, not by chart, so the second chart doesn\'t start again at the first color. Draw the bars first, with `--radius-inner` ends, and the line above them. For Recharts, D3, and Vega-Lite code, see "Bars and a line" under "Chart type recipes" in {@link generic:chart-type-recipes}.',
         },
         {
           type: 'heading',
@@ -354,7 +540,7 @@ export const docs = {
           text: 'The dashed line marks the 60-order target. The shaded band shows the near-target range of 55 to 65 orders.',
         },
       ],
-      id: 'combining-marks',
+      id: 'guidelines-combining-marks',
     },
     {
       title: 'Scatter charts',
@@ -369,7 +555,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'In other libraries: In Recharts, use `Scatter` in a `ScatterChart`. In D3, draw `circle` marks on two linear scales, and spread points sideways with `forceSimulation()` and `forceCollide()`. In Vega-Lite, use `mark: \'point\'`, and jitter points with an `xOffset` from a `random()` calculation. The recipes in "Recharts, D3, and Vega-Lite" in {@link generic:layout-and-interactions-about} add the name, keyboard, and tooltip.',
+          text: 'In other libraries: In Recharts, use `Scatter` in a `ScatterChart`. In D3, draw `circle` marks on two linear scales, and spread points sideways with `forceSimulation()` and `forceCollide()`. In Vega-Lite, use `mark: \'point\'`, and jitter points with an `xOffset` from a `random()` calculation. The code in "Recharts, D3, and Vega-Lite" in {@link generic:layout-and-interactions-about} adds the name, keyboard, and tooltip.',
         },
         {
           type: 'prose',
@@ -380,6 +566,26 @@ export const docs = {
           lang: 'tsx',
           label: 'Product views and orders',
           code: '\'use client\';\n\nimport {Chart, ChartAxis, ChartGrid, dot} from \'@astryxdesign/charts\';\n\nconst data = [\n  {views: 29, orders: 15},\n  {views: 36, orders: 20},\n  {views: 39, orders: 11},\n  {views: 45, orders: 27},\n  {views: 50, orders: 16},\n  {views: 53, orders: 31},\n  {views: 58, orders: 24},\n  {views: 64, orders: 39},\n  {views: 67, orders: 22},\n  {views: 73, orders: 35},\n  {views: 76, orders: 48},\n  {views: 84, orders: 32},\n  {views: 87, orders: 42},\n  {views: 95, orders: 52},\n  {views: 102, orders: 46},\n];\n\nexport default function ScatterChart() {\n  return (\n    <Chart\n      title="Product views and orders"\n      subtitle="Product views (hundreds) · Orders"\n      data={data}\n      xKey="views"\n      xDomain={[20, 110]}\n      height={220}\n      yDomain={[0, 60]}\n      grid={<ChartGrid horizontal />}\n      axes={\n        <>\n          <ChartAxis position="left" />\n          <ChartAxis position="bottom" />\n        </>\n      }\n      tooltip\n      series={[dot(\'orders\', {label: \'Orders\'})]}\n    />\n  );\n}',
+        },
+        {
+          type: 'table',
+          headers: ['Default', 'Scatter chart'],
+          rows: [
+            ['Orientation', 'Two measures, one on each axis'],
+            [
+              'Non-color cue',
+              'With several series: the legend in series order, with legend highlight',
+            ],
+            ['Dots and value labels', 'The points are the marks'],
+            [
+              'Legend',
+              'None for one series, unless color shows a measure: then a color-scale key. Bottom start for several',
+            ],
+            [
+              'Data view',
+              '"Show data" below the chart, or a visible table next to it, as "Show data" in {@link generic:chart-defaults} says',
+            ],
+          ],
         },
         {
           type: 'code',
@@ -415,7 +621,7 @@ export const docs = {
           ],
         },
       ],
-      id: 'scatter-charts',
+      id: 'guidelines-scatter-charts',
     },
     {
       title: 'Heatmaps',
@@ -438,7 +644,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'In other libraries: Recharts has no heatmap mark. In D3, draw `rect` marks on two `scaleBand()` scales. Color counts with `scaleSequential()`, or `scaleQuantize()` for stepped bands, and use `scaleDiverging()` only around a meaningful midpoint. In Vega-Lite, use `mark: \'rect\'` with a nominal `x` and `y` and a sequential color scale, and set `domainMid` only for a meaningful midpoint. The recipes in "Recharts, D3, and Vega-Lite" in {@link generic:layout-and-interactions-about} add the name, keyboard, and tooltip.',
+          text: 'In other libraries: Recharts has no heatmap mark. In D3, draw `rect` marks on two `scaleBand()` scales. Color counts with `scaleSequential()`, or `scaleQuantize()` for stepped bands, and use `scaleDiverging()` only around a meaningful midpoint. In Vega-Lite, use `mark: \'rect\'` with a nominal `x` and `y` and a sequential color scale, and set `domainMid` only for a meaningful midpoint. The code in "Recharts, D3, and Vega-Lite" in {@link generic:layout-and-interactions-about} adds the name, keyboard, and tooltip.',
         },
         {
           type: 'prose',
@@ -453,6 +659,27 @@ export const docs = {
         {
           type: 'prose',
           text: 'Blue cells show fewer people and red cells show more. A darker shade means a larger change, and 0 is the light neutral. Research started in Q2, so its Q1 cell has no fill, a dashed outline, and the label No data. Show data lists every value with its sign.',
+        },
+        {
+          type: 'table',
+          headers: ['Default', 'Heatmap'],
+          rows: [
+            ['Orientation', 'Rows and columns in a meaningful order'],
+            ['Non-color cue', 'Values in the tooltip and the table'],
+            [
+              'Dots and value labels',
+              'No dots. No value labels: print values only when they fit every cell',
+            ],
+            [
+              'Legend',
+              'Bottom start: a color scale with both ends and the unit labeled',
+            ],
+            ['Corners and separators', 'None'],
+            [
+              'Data view',
+              '"Show data" below the chart, or a visible table next to it, as "Show data" in {@link generic:chart-defaults} says',
+            ],
+          ],
         },
         {
           type: 'heading',
@@ -477,7 +704,35 @@ export const docs = {
           ],
         },
       ],
-      id: 'heatmaps',
+      id: 'guidelines-heatmaps',
+    },
+    {
+      title: 'Candlestick charts',
+      content: [
+        {
+          type: 'prose',
+          text: 'Use a candlestick chart for the open, high, low, and close of a price in each period, such as a share price on each trading day. The live example is **Daily share prices** (see "Daily share prices" under "Color sets" in {@link generic:chart-color-guidance}).',
+        },
+        {
+          type: 'table',
+          headers: ['Default', 'Candlestick chart'],
+          rows: [
+            ['Orientation', 'Trading days on the x-axis'],
+            [
+              'Non-color cue',
+              'A visible Up or Down mark on each filled candle, such as ▲ above a rising candle and ▼ below a falling one. The tooltip and the table also name the direction',
+            ],
+            ['Dots and value labels', 'None'],
+            ['Legend', 'Bottom start: Up and Down'],
+            ['Corners and separators', 'None'],
+            [
+              'Data view',
+              '"Show data" below the chart, or a visible table next to it, as "Show data" in {@link generic:chart-defaults} says',
+            ],
+          ],
+        },
+      ],
+      id: 'guidelines-candlestick-charts',
     },
   ],
 };

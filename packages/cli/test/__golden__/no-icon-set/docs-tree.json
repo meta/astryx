@@ -1612,33 +1612,43 @@
     "type": "docs.node",
     "children": [
       "visualization/chart-types/common-chart-types",
-      "visualization/chart-types/chart-defaults"
+      "visualization/chart-types/chart-defaults",
+      "visualization/chart-types/chart-type-recipes"
     ],
     "mentions": []
   },
   "visualization/chart-types/chart-defaults": {
     "type": "docs.detail",
     "sections": [
-      "chart-defaults",
-      "chart-frame",
-      "non-color-cues",
-      "orientation",
-      "dots-and-value-labels",
-      "legend",
-      "text-on-data-colors",
-      "show-data"
+      "guidelines-chart-defaults",
+      "guidelines-chart-frame",
+      "guidelines-non-color-cues",
+      "guidelines-orientation",
+      "guidelines-dots-and-value-labels",
+      "guidelines-legend",
+      "guidelines-text-on-data-colors",
+      "guidelines-show-data"
+    ],
+    "mentions": []
+  },
+  "visualization/chart-types/chart-type-recipes": {
+    "type": "docs.detail",
+    "sections": [
+      "implementation-chart-type-recipes",
+      "implementation-line-legend-and-data-recipes"
     ],
     "mentions": []
   },
   "visualization/chart-types/common-chart-types": {
     "type": "docs.detail",
     "sections": [
-      "bar-charts",
-      "line-charts",
-      "area-charts",
-      "combining-marks",
-      "scatter-charts",
-      "heatmaps"
+      "guidelines-bar-charts",
+      "guidelines-line-charts",
+      "guidelines-area-charts",
+      "guidelines-combining-marks",
+      "guidelines-scatter-charts",
+      "guidelines-heatmaps",
+      "guidelines-candlestick-charts"
     ],
     "mentions": []
   },
@@ -1670,8 +1680,6 @@
       "implementation-layout-and-updates",
       "implementation-details-and-controls",
       "implementation-recharts-d3-and-vega-lite",
-      "implementation-chart-type-recipes",
-      "implementation-line-legend-and-data-recipes",
       "implementation-motion",
       "implementation-example-walkthrough"
     ],

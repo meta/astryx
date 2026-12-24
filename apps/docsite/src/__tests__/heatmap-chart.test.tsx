@@ -250,8 +250,8 @@ it('splits the No data label over two lines when the cells are narrow', () => {
 
 it('shows the heatmap under Heatmaps, after Scatter charts, with its caption after the code', () => {
   const titles = chartTypes.sections.map(section => section.title);
-  expect(titles.at(-1)).toBe('Heatmaps');
-  expect(titles.at(-2)).toBe('Scatter charts');
+  const heatmaps = titles.indexOf('Heatmaps');
+  expect(titles[heatmaps - 1]).toBe('Scatter charts');
   const content =
     chartTypes.sections.find(section => section.title === 'Heatmaps')
       ?.content ?? [];

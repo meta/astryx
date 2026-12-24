@@ -97,7 +97,7 @@ export const docs = {
           style: 'unordered',
           items: [
             'Let content reflow without loss of information or function and without two-dimensional scrolling: at a width of 320 CSS pixels for content that scrolls vertically (1280 pixels at 400% zoom), and at a height of 256 CSS pixels for content that scrolls horizontally. Only parts that need a two-dimensional layout to be used or understood, such as some plots and data tables as a whole, may scroll both ways; the title, summary, legend, controls, and individual table cells must reflow.',
-            'Let text be resized up to 200% without loss of content or function: labels wrap, thin out, or move instead of overlapping or being clipped.',
+            'Let text be resized up to 200% without loss of content or function: category labels wrap, date labels thin out, and other labels move instead of overlapping or being clipped.',
             'Lose no content or function when people set line height to 1.5 times the font size, paragraph spacing to 2 times, letter spacing to 0.12 times, and word spacing to 0.16 times. Fixed-size label boxes clip the text.',
             "Don't lock the chart to portrait or landscape, unless a specific orientation is essential.",
           ],

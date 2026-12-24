@@ -87,7 +87,7 @@ describe('live example captions', () => {
   it('shows the prose after a Chart types example as its description, once', () => {
     view([
       {
-        id: 'combining-marks',
+        id: 'guidelines-combining-marks',
         title: 'Combining marks',
         content: [
           code('Orders against a weekly target'),

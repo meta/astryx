@@ -233,7 +233,9 @@ export function sectionAnchors(sections) {
  * slug redirects there, and the browser keeps the anchor across that redirect.
  * The data-colors guide moved from the root page to Styling; the
  * choose-a-chart and chart-anatomy guides moved from Chart types (then
- * /docs/visualization-chart-types-and-anatomy) to the root page.
+ * /docs/visualization-chart-types-and-anatomy) to the root page; the chart
+ * type recipes moved from Layout & interactions to Chart types. On a tabbed
+ * page the anchor alone opens the tab that holds it.
  * @type {Map<string, string[]>}
  */
 export const MOVED_GUIDE_ANCHORS = new Map([
@@ -242,7 +244,55 @@ export const MOVED_GUIDE_ANCHORS = new Map([
     'visualization-chart-types',
     ['visualization/choose-a-chart', 'visualization/chart-anatomy'],
   ],
+  [
+    'visualization-layout-and-interactions',
+    ['visualization/chart-types/chart-type-recipes'],
+  ],
 ]);
+
+/**
+ * Section anchors that a page no longer has, by page slug: each old anchor to
+ * the title of the section on the same page that now holds its text. A saved
+ * link to the old anchor opens that section.
+ * @type {Map<string, Record<string, string>>}
+ */
+export const RENAMED_SECTION_ANCHORS = new Map([
+  [
+    'visualization-chart-types',
+    {
+      'defaults-by-chart-type': 'Defaults for every chart',
+    },
+  ],
+]);
+
+/**
+ * Where each renamed anchor of a page opens: the anchor of the section that
+ * holds its text now, on the same page.
+ * @param {{topic: string, sections: Array<{title: string, content?: any[]}>}} page
+ * @param {Record<string, string>} renamed old anchor to section title
+ * @returns {Record<string, string>}
+ * @throws when the page still has an old anchor, which would forward to
+ *   itself, or has no section with a named title
+ */
+export function renamedAnchorRedirects(page, renamed) {
+  const anchors = outlineAnchors(page.sections);
+  /** @type {Record<string, string>} */
+  const out = {};
+  for (const [old, title] of Object.entries(renamed)) {
+    if (anchors.some(anchor => anchor.id === old)) {
+      throw new Error(`docs: /docs/${page.topic} still has #${old}.`);
+    }
+    const at = page.sections.findIndex(section => section.title === title);
+    const id = anchors.find(
+      anchor => anchor.section === at && anchor.block === null,
+    )?.id;
+    if (at < 0 || !id) {
+      throw new Error(`docs: /docs/${page.topic} has no section "${title}".`);
+    }
+    out[old] = `/docs/${page.topic}#${id}`;
+  }
+  return out;
+}
 
 /**
  * Where each old anchor of a moved guide opens: its anchor as the guide's

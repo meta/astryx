@@ -25,9 +25,12 @@ export const LAYOUT_INTERACTIONS_TABS = /** @type {const} */ ([
   {id: 'implementation', label: 'Implementation'},
 ]);
 
+export const CHART_TYPES_TABS = LAYOUT_INTERACTIONS_TABS;
+
 /** @type {ReadonlyMap<string, readonly DocTab[]>} */
 export const TABBED_DOC_PAGES = new Map([
   ['visualization-chart-styling', CHART_STYLING_TABS],
+  ['visualization-chart-types', CHART_TYPES_TABS],
   ['visualization-layout-and-interactions', LAYOUT_INTERACTIONS_TABS],
 ]);
 

@@ -524,7 +524,7 @@ describe('visualization guide links', () => {
       topic: 'visualization-chart-types',
       sections: [
         {
-          id: 'bar-charts',
+          id: 'guidelines-bar-charts',
           title: 'Bar charts',
           content: [
             {type: 'heading', text: 'Stacked bar chart'},
@@ -532,7 +532,7 @@ describe('visualization guide links', () => {
           ],
         },
         {
-          id: 'area-charts',
+          id: 'guidelines-area-charts',
           title: 'Area charts',
           content: [{type: 'code', label: 'Total order volume by channel'}],
         },
@@ -596,7 +596,9 @@ describe('visualization guide links', () => {
       linkOf(
         '**Area chart** (see "Area charts" in `astryx docs visualization/chart-types/common-chart-types`)',
       ),
-    ).toBe('[Area chart](/docs/visualization-chart-types#area-charts)');
+    ).toBe(
+      '[Area chart](/docs/visualization-chart-types?tab=guidelines#area-charts)',
+    );
     expect(
       linkOf(
         'See **how to style reference marks** (see "Annotations" under "Chart styling" in `astryx docs visualization/chart-styling/chart-color-guidance`).',
@@ -627,14 +629,14 @@ describe('visualization guide links', () => {
         '**Stacked bar chart** (see "Bar charts" in `astryx docs visualization/chart-types/common-chart-types`)',
       ),
     ).toBe(
-      '[Stacked bar chart](/docs/visualization-chart-types#bar-charts-stacked-bar-chart)',
+      '[Stacked bar chart](/docs/visualization-chart-types?tab=guidelines#bar-charts-stacked-bar-chart)',
     );
     expect(
       linkOf(
         '**Stacked area chart** (see "Area charts" in `astryx docs visualization/chart-types/common-chart-types`)',
       ),
     ).toBe(
-      '[Stacked area chart](/docs/visualization-chart-types#example-stacked-area-chart)',
+      '[Stacked area chart](/docs/visualization-chart-types?tab=guidelines#example-stacked-area-chart)',
     );
     // The section the link names does not hold the heading or the example.
     expect(() =>

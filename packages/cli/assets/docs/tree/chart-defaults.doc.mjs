@@ -1,16 +1,17 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * @file `astryx docs visualization/chart-types/chart-defaults`: the default
- * frame, cues, labels, legend, and data view for each chart type, so charts
- * built from the same request look the same in every renderer.
+ * @file `astryx docs visualization/chart-types/chart-defaults`: the defaults
+ * every chart type shares (frame, legend, cues, dots, and data view), so charts
+ * built from the same request look the same in every renderer. Each chart
+ * type's own defaults sit with its example in common-chart-types.
  */
 
 /** @type {import('@astryxdesign/cli/authoring').ReferenceDoc} */
 export const docs = {
   type: 'generic',
   name: 'chart-defaults',
-  title: 'Defaults by chart type',
+  title: 'Defaults for every chart',
   placement: {
     parent: 'namespace:chart-types',
     slot: 'guides',
@@ -18,7 +19,7 @@ export const docs = {
   },
   category: 'guide',
   description:
-    'The default frame, orientation, non-color cue, dots, value labels, legend, separators, corner radius, and data view for line, bar, area, combined, heatmap, and candlestick charts.',
+    'The defaults every chart type shares: the chart frame, the legend and its keys, non-color cues, bar orientation, dots and value labels, text on data colors, and the "Show data" table.',
   keywords: [
     'chart defaults',
     'chart frame',
@@ -27,158 +28,17 @@ export const docs = {
     'bar orientation',
     'horizontal bar chart',
     'legend position',
-    'stacked bar separator',
     'Other series',
     'text on data colors',
   ],
   sections: [
     {
-      id: 'chart-defaults',
-      title: 'Defaults by chart type',
+      id: 'guidelines-chart-defaults',
+      title: 'Defaults for every chart',
       content: [
         {
           type: 'prose',
-          text: 'Several guides allow more than one way to show a part of a chart. Use the defaults on this page, so charts built from the same request look the same in Astryx Charts, Recharts, D3, and Vega-Lite. Change a default only when the data or the task needs it.',
-        },
-        {
-          type: 'table',
-          headers: ['Chart type', 'Orientation', 'Non-color cue', 'Legend'],
-          rows: [
-            [
-              'Line',
-              'Time or the ordered x on the x-axis',
-              'The legend in series order, with legend highlight',
-              'Bottom start',
-            ],
-            [
-              'Bar',
-              "Vertical. Horizontal only when the category labels can't fit comfortably below the bars",
-              'None needed: one series has one color',
-              'None for one series',
-            ],
-            [
-              'Stacked bar',
-              'As for bars',
-              'The legend in stack order, with legend highlight, and a 1px separator between segments',
-              'Bottom start, in stack order',
-            ],
-            [
-              'Grouped bar',
-              'As for bars',
-              "The legend in series order, with legend highlight, the same series order in every group, and each group named under its bars. Name the groups in the subtitle only when the renderer can't label them",
-              'Bottom start, in group order',
-            ],
-            [
-              'Grouped and stacked bar',
-              'As for bars',
-              "Each segment in one color in every group, the cue for stacked bars, and each group named under its bars. Name the groups in the subtitle only when the renderer can't label them",
-              'Bottom start, in stack order',
-            ],
-            [
-              'Area',
-              'Time on the x-axis',
-              'None needed: one series has one color',
-              'None for one series',
-            ],
-            [
-              'Stacked area',
-              'Time on the x-axis',
-              'The legend in stack order, with legend highlight, and a top edge on each band in its series color',
-              'Bottom start, in stack order',
-            ],
-            [
-              'Bars and a line',
-              'Time or categories on the x-axis',
-              'The legend, with a square key for the bars and a line key for the line, and legend highlight',
-              'Bottom start',
-            ],
-            [
-              'Heatmap',
-              'Rows and columns in a meaningful order',
-              'Values in the tooltip and the table',
-              'Bottom start: a color scale with both ends and the unit labeled',
-            ],
-            [
-              'Candlestick',
-              'Trading days on the x-axis',
-              'A visible Up or Down mark on each filled candle, such as ▲ above a rising candle and ▼ below a falling one. The tooltip and the table also name the direction',
-              'Bottom start: Up and Down',
-            ],
-          ],
-        },
-        {
-          type: 'prose',
-          text: 'Marks and labels for each chart type:',
-        },
-        {
-          type: 'table',
-          headers: [
-            'Chart type',
-            'Dots',
-            'Value labels',
-            'Separators',
-            'Corner radius',
-          ],
-          rows: [
-            [
-              'Line',
-              'Off. A dot on hover, and at a reading with no neighbor',
-              'None',
-              'None',
-              'None',
-            ],
-            [
-              'Bar',
-              'None',
-              'Off. Add them when readers need exact numbers without interacting, such as in a static report',
-              'None',
-              'End away from the baseline, with `--radius-inner`',
-            ],
-            [
-              'Stacked bar',
-              'None',
-              'Off. When added, one total at the end of each stack',
-              '1px, in the surface color',
-              'Outer end of each stack only',
-            ],
-            [
-              'Grouped bar',
-              'None',
-              'Off, as for bars',
-              'None',
-              'End away from the baseline, on each bar',
-            ],
-            [
-              'Grouped and stacked bar',
-              'None',
-              'Off. When added, one total at the end of each stack',
-              '1px, in the surface color',
-              'Outer end of each stack only',
-            ],
-            ['Area', 'Off. A dot on hover', 'None', 'None', 'None'],
-            [
-              'Stacked area',
-              'Off. A dot on hover',
-              'None',
-              'The top edge of each band',
-              'None',
-            ],
-            [
-              'Bars and a line',
-              'Off. A dot on hover',
-              'Off, as for bars',
-              'None',
-              'End away from the baseline, on each bar',
-            ],
-            [
-              'Heatmap',
-              'None',
-              'None. Print values only when they fit every cell',
-              'None',
-              'None',
-            ],
-            ['Candlestick', 'None', 'None', 'None', 'None'],
-          ],
+          text: 'Several guides allow more than one way to show a part of a chart. Use the defaults on this page, and the defaults tables in **Chart types** (see {@link generic:common-chart-types}), so charts built from the same request look the same in Astryx Charts, Recharts, D3, and Vega-Lite. Change a default only when the data or the task needs it.',
         },
         {
           type: 'prose',
@@ -186,7 +46,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'These guides own the rules the table depends on:',
+          text: 'These guides own the rules the defaults depend on:',
         },
         {
           type: 'list',
@@ -201,7 +61,7 @@ export const docs = {
       ],
     },
     {
-      id: 'chart-frame',
+      id: 'guidelines-chart-frame',
       title: 'Chart frame',
       content: [
         {
@@ -259,12 +119,12 @@ export const docs = {
       ],
     },
     {
-      id: 'non-color-cues',
+      id: 'guidelines-non-color-cues',
       title: 'Non-color cues',
       content: [
         {
           type: 'prose',
-          text: 'Give each series a cue besides its color, as **Color and contrast** (see {@link generic:chart-color-and-contrast}) asks. Use the cue for the chart type:',
+          text: 'Give each series a cue besides its color, as **Color and contrast** (see {@link generic:chart-color-and-contrast}) asks. Use the cue for the chart type, which the defaults tables in **Chart types** (see {@link generic:common-chart-types}) also give:',
         },
         {
           type: 'list',
@@ -272,8 +132,8 @@ export const docs = {
           items: [
             'Lines, bars, stacks, stacked areas, and scatter charts with several series: the legend, in the same series order as the plot, the tooltip, and the table, with legend highlight.',
             'Stacks: also segments in legend order, with a 1px separator between them. In a stacked area, give each band a top edge in its series color.',
-            "Grouped and stacked bars: each segment in one color in every group, listed once in the legend, each group named under its bars, as category labels, plus the cue for stacks. Name the groups in the subtitle only when the renderer can't label them.",
-            'Candlesticks: a visible Up or Down mark on each candle, such as ▲ above a rising candle and ▼ below a falling one. Candles stay filled. The tooltip and the table also name the direction.',
+            "Grouped and stacked bars: each segment in one color in every group, listed once in the legend, each group named under its bars, as category labels, plus the cue for stacks. Use the subtitle for the group names only when the renderer can't draw them.",
+            'Candlesticks: a visible Up or Down mark on each candle, ▲ for rising and ▼ for falling. Candles stay filled. The tooltip and the table also name the direction.',
           ],
         },
         {
@@ -295,7 +155,7 @@ export const docs = {
       ],
     },
     {
-      id: 'orientation',
+      id: 'guidelines-orientation',
       title: 'Orientation',
       content: [
         {
@@ -329,7 +189,7 @@ export const docs = {
       ],
     },
     {
-      id: 'dots-and-value-labels',
+      id: 'guidelines-dots-and-value-labels',
       title: 'Dots and value labels',
       content: [
         {
@@ -363,7 +223,7 @@ export const docs = {
       ],
     },
     {
-      id: 'legend',
+      id: 'guidelines-legend',
       title: 'Legend',
       content: [
         {
@@ -395,12 +255,12 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'Render the legend as page text below the chart. For a legend and a tooltip key that work with Recharts, D3, and Vega-Lite, see "Legend below the chart" under "Line, legend, and data recipes" in {@link generic:layout-and-interactions-about}.',
+          text: 'Render the legend as page text below the chart. For a legend and a tooltip key that work with Recharts, D3, and Vega-Lite, see "Legend below the chart" under "Line, legend, and data recipes" in {@link generic:chart-type-recipes}.',
         },
       ],
     },
     {
-      id: 'text-on-data-colors',
+      id: 'guidelines-text-on-data-colors',
       title: 'Text on data colors',
       content: [
         {
@@ -414,7 +274,7 @@ export const docs = {
       ],
     },
     {
-      id: 'show-data',
+      id: 'guidelines-show-data',
       title: 'Show data',
       content: [
         {
@@ -423,7 +283,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'Use a native `details` element with the summary "Show data" in every renderer. The one exception is a compact card that can\'t grow, as "Chart frame" in this guide says. It is a disclosure: the browser tells assistive technology whether the table is shown, and it needs no script. The code is in "Show data" under "Line, legend, and data recipes" in {@link generic:layout-and-interactions-about}.',
+          text: 'Use a native `details` element with the summary "Show data" in every renderer. The one exception is a compact card that can\'t grow, as "Chart frame" in this guide says. It is a disclosure: the browser tells assistive technology whether the table is shown, and it needs no script. The code is in "Show data" under "Line, legend, and data recipes" in {@link generic:chart-type-recipes}.',
         },
       ],
     },
