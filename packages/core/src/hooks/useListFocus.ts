@@ -362,12 +362,14 @@ export function useListFocus<T extends HTMLElement = HTMLElement>(
   return useInternalListFocus<T>(options);
 }
 
-function isDisabledItem(el: HTMLElement): boolean {
+function isNativelyDisabled(el: HTMLElement): boolean {
   return (
-    el.getAttribute('aria-disabled') === 'true' ||
-    (el as HTMLButtonElement).disabled === true ||
-    el.hasAttribute('disabled')
+    (el as HTMLButtonElement).disabled === true || el.hasAttribute('disabled')
   );
+}
+
+function isDisabledItem(el: HTMLElement): boolean {
+  return el.getAttribute('aria-disabled') === 'true' || isNativelyDisabled(el);
 }
 
 /**
@@ -375,10 +377,14 @@ function isDisabledItem(el: HTMLElement): boolean {
  * row of disabled Buttons. The group keeps one Tab stop while every item is
  * disabled: the item that holds the stop, else the first enabled item, else
  * the first item. With an enabled item it places the stop as the default does.
+ * With `keepsDisabledStop`, a disabled item that can take focus keeps the stop
+ * it holds, for a group whose arrow keys reach disabled items: the group stays
+ * one Tab stop while focus is on one.
  */
 export function oneTabStopAmong(
   itemSelector: string,
   boundarySelector: string,
+  {keepsDisabledStop = false}: {keepsDisabledStop?: boolean} = {},
 ): (list: HTMLElement) => HTMLElement[] {
   return list => {
     const items = Array.from(
@@ -388,7 +394,13 @@ export function oneTabStopAmong(
     );
     const enabled = items.filter(el => !isDisabledItem(el));
     const candidates = enabled.length > 0 ? enabled : items;
+    const held = keepsDisabledStop
+      ? items.find(
+          el => el.getAttribute('tabindex') === '0' && !isNativelyDisabled(el),
+        )
+      : undefined;
     const stop =
+      held ??
       candidates.find(el => el.getAttribute('tabindex') === '0') ??
       candidates[0];
     return stop == null ? items : [stop, ...items.filter(el => el !== stop)];
@@ -507,7 +519,10 @@ export function useInternalListFocus<T extends HTMLElement = HTMLElement>(
   );
 
   const isSkippedByKeys = useCallback(
-    (el: HTMLElement): boolean => !reachesDisabledItems && isItemDisabled(el),
+    // An element with native `disabled` cannot take focus, so the keys pass
+    // over it even when they reach disabled items.
+    (el: HTMLElement): boolean =>
+      isNativelyDisabled(el) || (!reachesDisabledItems && isItemDisabled(el)),
     [reachesDisabledItems, isItemDisabled],
   );
 

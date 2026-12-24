@@ -305,7 +305,9 @@ export interface ToolbarProps extends BaseProps<HTMLDivElement> {
 // `a[href]` catches a Button rendered with `href`.
 const TOOLBAR_ITEMS = 'button, input, a[href], [tabindex]';
 const TOOLBAR_BOUNDARY = '[role="toolbar"], [popover]';
-const toolbarTabStop = oneTabStopAmong(TOOLBAR_ITEMS, TOOLBAR_BOUNDARY);
+const toolbarTabStop = oneTabStopAmong(TOOLBAR_ITEMS, TOOLBAR_BOUNDARY, {
+  keepsDisabledStop: true,
+});
 
 /**
  * General-purpose toolbar with start, center, and end content slots.
