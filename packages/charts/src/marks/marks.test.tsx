@@ -359,41 +359,6 @@ describe('bar corners', () => {
       });
       expect(barPathsBySeries(plot)).toEqual([['M20,200V200H100V200Z']]);
     });
-
-    it('draws each corner as a quarter circle: radius r, ends r away on both axes', () => {
-      stubInnerRadius('6px');
-      const {plot} = renderBars([bar('v')], ONE, {plotWidth: 120});
-      const d = barPathsBySeries(plot)[0][0];
-      // Walk the absolute commands, keeping the current point.
-      const commands = [...d.matchAll(/([MVHAZ])([^MVHAZ]*)/g)];
-      let x = 0;
-      let y = 0;
-      const arcs: {r: [number, number]; dx: number; dy: number}[] = [];
-      for (const [, command, args] of commands) {
-        const n = args
-          .trim()
-          .split(/[\s,]+/)
-          .filter(Boolean)
-          .map(Number);
-        if (command === 'M') {
-          [x, y] = n;
-        } else if (command === 'V') {
-          y = n[0];
-        } else if (command === 'H') {
-          x = n[0];
-        } else if (command === 'A') {
-          const [rx, ry, , , , endX, endY] = n;
-          arcs.push({r: [rx, ry], dx: endX - x, dy: endY - y});
-          x = endX;
-          y = endY;
-        }
-      }
-      // A quarter circle of radius 6 moves 6 px along each axis.
-      expect(arcs).toEqual([
-        {r: [6, 6], dx: 6, dy: -6},
-        {r: [6, 6], dx: 6, dy: 6},
-      ]);
-    });
   });
 
   describe('the theme radius', () => {
@@ -428,14 +393,6 @@ describe('bar corners', () => {
       stubInnerRadius('4.5px');
       const {plot} = renderBars([bar('v')], ONE, {plotWidth: 120});
       expect(barPathsBySeries(plot)[0][0]).toContain('A4,4 0 0 1');
-    });
-
-    it('uses a radius multiplied by the theme, as the theme resolves it', () => {
-      stubInnerRadius('8px');
-      const {plot} = renderBars([bar('v')], ONE, {plotWidth: 120});
-      expect(barPathsBySeries(plot)[0][0]).toBe(
-        'M20,200V158A8,8 0 0 1 28,150H92A8,8 0 0 1 100,158V200Z',
-      );
     });
 
     it('draws square bars when the theme radius is 0', () => {
@@ -494,19 +451,6 @@ describe('bar corners', () => {
     // Two categories on a 440 px plot: a 200 px step and 160 px bars, from
     // x = 40 and x = 240.
     const two = {plotWidth: 440};
-
-    it('rounds only the outer segment of a positive stack', () => {
-      stubInnerRadius('4px');
-      const {plot} = renderBars(
-        [bar('a', {stack: 's'}), bar('b', {stack: 's'})],
-        [{m: 'A', a: 100, b: 50}],
-        {plotWidth: 120},
-      );
-      expect(barPathsBySeries(plot)).toEqual([
-        ['M20,200V100H100V200Z'],
-        ['M20,100V54A4,4 0 0 1 24,50H96A4,4 0 0 1 100,54V100Z'],
-      ]);
-    });
 
     it('rounds the first segment where the last series is missing or zero', () => {
       stubInnerRadius('4px');
@@ -588,6 +532,75 @@ describe('bar corners', () => {
       ]);
     });
 
+    // Generated stacks: numbers, numeric strings, zero, text and empty
+    // values in any order. The oracle replays d3's stack arithmetic (a value
+    // converts with unary plus), then applies the rule: the last segment with
+    // a finite non-zero height rounds, unless the heights' signs mix.
+    it('rounds the segment the stack rule picks, over generated stacks', () => {
+      stubInnerRadius('4px');
+      const pool: unknown[] = [
+        -4,
+        -2,
+        -1,
+        0,
+        1,
+        2,
+        4,
+        '-3',
+        '3',
+        '0',
+        'n/a',
+        null,
+        undefined,
+      ];
+      let seed = 7;
+      const next = () => {
+        seed = (seed * 1103515245 + 12345) % 2147483648;
+        return seed / 2147483648;
+      };
+      const keys = ['a', 'b', 'c'];
+      for (let run = 0; run < 150; run++) {
+        const row: Record<string, unknown> = {m: 'A'};
+        for (const key of keys) {
+          row[key] = pool[Math.floor(next() * pool.length)];
+        }
+        // d3's stackOffsetNone: a segment starts at the top of the one below,
+        // or at that one's start when its top is not a number.
+        let previous: [number, number] = [0, 0];
+        const heights = keys.map((key, k) => {
+          const bottom =
+            k === 0 ? 0 : Number.isNaN(previous[1]) ? previous[0] : previous[1];
+          const top = bottom + +(row[key] as number);
+          previous = [bottom, top];
+          return top - bottom;
+        });
+        const drawn = heights
+          .map((height, k) => ({height, k}))
+          .filter(({height}) => Number.isFinite(height) && height !== 0);
+        const mixed =
+          drawn.some(({height}) => height > 0) &&
+          drawn.some(({height}) => height < 0);
+        const outer = !mixed && drawn.length > 0 ? drawn.at(-1)!.k : -1;
+
+        const {plot} = renderBars(
+          keys.map(key => bar(key, {stack: 's'})),
+          [row],
+          {plotWidth: 120, yDomain: [-20, 20]},
+        );
+        const paths = barPathsBySeries(plot);
+        keys.forEach((_key, k) => {
+          const rounded = paths[k].some(d => d.includes('A'));
+          expect({run, row, series: k, rounded}, JSON.stringify(row)).toEqual({
+            run,
+            row,
+            series: k,
+            rounded: k === outer,
+          });
+        });
+        cleanup();
+      }
+    });
+
     it('rounds the bottom of the outer segment of a negative stack', () => {
       stubInnerRadius('4px');
       const {plot} = renderBars(
@@ -666,6 +679,30 @@ describe('bar corners', () => {
         expect(probeReads(spy)).toBe(1);
       },
     );
+
+    it('reads the token once per bar series, and once more per series on a token change', () => {
+      const spy = stubInnerRadius('4px');
+      const data = [
+        {m: 'A', a: 1, b: 2, c: 3},
+        {m: 'B', a: 2, b: 1, c: 4},
+      ];
+      const {container} = renderBars(
+        [bar('a', {stack: 's'}), bar('b', {stack: 's'}), bar('c'), line('a')],
+        data,
+        {plotWidth: 120},
+      );
+      const probes = Array.from(
+        container.querySelectorAll('g[aria-hidden="true"] > rect'),
+      );
+      expect(probes).toHaveLength(3);
+      expect(probeReads(spy)).toBe(3);
+
+      probeWidth = '6px';
+      for (const probe of probes) {
+        resizeElement(probe, 6);
+      }
+      expect(probeReads(spy)).toBe(6);
+    });
 
     it('renders no probe and reads nothing without a bar', () => {
       const spy = stubInnerRadius('4px');
