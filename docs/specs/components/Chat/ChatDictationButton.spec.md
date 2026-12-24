@@ -187,7 +187,7 @@ Read from source, with no focused test yet:
 - FR2: no icon while listening, the bars scaling with `bands`, and the
   caller's `label` while listening.
 - FR4: the plain accent below the clipping threshold.
-- FR5: ARIA props reaching the wrapper, `className`, `style`, and `xstyle` composing on the wrapper, the
+- FR5: ARIA props reaching the wrapper (the FR5 implementation gap), `className`, `style`, and `xstyle` composing on the wrapper, the
   `chat-dictation-button` target, and `sm` sizing.
 - FR6: the reduced-motion transition removal.
 
