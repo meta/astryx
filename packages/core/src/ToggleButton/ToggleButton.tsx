@@ -35,7 +35,7 @@ import {useToggleButtonGroup} from './ToggleButtonGroupContext';
 import type {BaseProps} from '../BaseProps';
 import {themeDataAttributes, themeProps} from '../utils/themeProps';
 import {mergeProps} from '../utils/mergeProps';
-import {useSize} from '../SizeContext';
+import {useSize} from '../SizeContext/SizeContext';
 
 // =============================================================================
 // Styles
@@ -157,8 +157,9 @@ export interface ToggleButtonProps extends BaseProps<HTMLButtonElement> {
   pressedChangeAction?: (isPressed: boolean) => void | Promise<void>;
 
   /**
-   * The size of the toggle button.
-   * When used inside ToggleButtonGroup, defaults to the group's size.
+   * The size of the toggle button. Without one, it takes its
+   * ToggleButtonGroup's size, then the nearest size provider's (such as a
+   * Toolbar's), then `md`.
    * @default 'md'
    */
   size?: ButtonSize;

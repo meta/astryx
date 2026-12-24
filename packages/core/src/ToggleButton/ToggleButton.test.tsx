@@ -13,9 +13,9 @@ import {describe, it, expect, vi} from 'vitest';
 import {render, screen, act, fireEvent} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {useState, type MouseEvent} from 'react';
-import {Button} from '../Button';
-import {ButtonGroup} from '../ButtonGroup';
-import {Toolbar} from '../Toolbar';
+import {Button} from '../Button/Button';
+import {ButtonGroup} from '../ButtonGroup/ButtonGroup';
+import {Toolbar} from '../Toolbar/Toolbar';
 import {ToggleButton} from './ToggleButton';
 import {ToggleButtonGroup} from './ToggleButtonGroup';
 import {
@@ -78,6 +78,67 @@ describe('ToggleButton', () => {
       'data-size',
       'sm',
     );
+  });
+
+  describe('size inside a sized Toolbar', () => {
+    function sizeOf(name: string) {
+      return screen.getByRole('button', {name}).getAttribute('data-size');
+    }
+
+    it('gives the members of a group without size the toolbar size', () => {
+      render(
+        <Toolbar
+          label="Formatting"
+          size="sm"
+          startContent={
+            <ToggleButtonGroup
+              type="multiple"
+              label="Style"
+              value={[]}
+              onChange={() => {}}>
+              <ToggleButton value="bold" label="Bold" />
+              <ToggleButton value="italic" label="Italic" />
+            </ToggleButtonGroup>
+          }
+        />,
+      );
+
+      expect(sizeOf('Bold')).toBe('sm');
+      expect(sizeOf('Italic')).toBe('sm');
+    });
+
+    it('gives the members of a group with its own size the group size', () => {
+      render(
+        <Toolbar
+          label="Formatting"
+          size="sm"
+          startContent={
+            <ToggleButtonGroup
+              type="multiple"
+              label="Style"
+              size="lg"
+              value={[]}
+              onChange={() => {}}>
+              <ToggleButton value="bold" label="Bold" />
+            </ToggleButtonGroup>
+          }
+        />,
+      );
+
+      expect(sizeOf('Bold')).toBe('lg');
+    });
+
+    it('keeps a toggle with size="md" at md', () => {
+      render(
+        <Toolbar
+          label="Formatting"
+          size="sm"
+          startContent={<ToggleButton label="Bold" size="md" />}
+        />,
+      );
+
+      expect(sizeOf('Bold')).toBe('md');
+    });
   });
 
   describe('elevation', () => {
