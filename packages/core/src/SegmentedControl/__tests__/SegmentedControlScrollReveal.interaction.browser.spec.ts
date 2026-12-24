@@ -180,3 +180,31 @@ test('a mouse press on a scrolling control is tracked: Escape takes it back', as
   await page.mouse.up();
   expect((await readSelected(page, row)).index).toBe(before);
 });
+
+test('a mouse press that drifts from the selected segment highlights its target, and the lift selects it', async ({
+  page,
+}) => {
+  await page.setViewportSize({width: 390, height: 600});
+  await page.goto(
+    `${storybook()}/iframe.html?id=core-segmentedcontrol--overflow-scroll&viewMode=story`,
+  );
+  await expect(page.locator('[role="radiogroup"]').first()).toBeVisible();
+  await page.evaluate(async () => document.fonts.ready);
+  const row = 'scroll-first';
+  const track = page.locator(`[data-testid="${row}"] [role="radiogroup"]`);
+  const segments = track.locator('[role="radio"]');
+  const from = await segments.nth(0).boundingBox();
+  const to = await segments.nth(1).boundingBox();
+  if (from == null || to == null) {
+    throw new Error('segments have no box');
+  }
+  const y = from.y + from.height / 2;
+  await page.mouse.move(from.x + from.width / 2, y);
+  await page.mouse.down();
+  await page.mouse.move(to.x + to.width / 2, y, {steps: 8});
+  await expect
+    .poll(async () => segments.nth(1).getAttribute('data-astryx-press'))
+    .toBe('on');
+  await page.mouse.up();
+  await expect.poll(async () => (await readSelected(page, row)).index).toBe(1);
+});

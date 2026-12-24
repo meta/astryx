@@ -292,11 +292,12 @@ export function useSegmentedTouchTracking(
     tracksAlong: 'x',
     // The press controller paints the touched segment, as everywhere under a
     // finger. Once a press from another segment drags, the tracker paints the
-    // segment it would commit. A held lens shows the selected face instead.
+    // segment it would commit. A held lens shows the selected face instead,
+    // unless no pan carries it: then a drift paints its target from any press.
     paintsHighlight: item =>
-      (isDraggingRef.current || isDriftingRef.current) &&
-      !isLensPressRef.current &&
-      item.getAttribute('aria-checked') !== 'true',
+      item.getAttribute('aria-checked') !== 'true' &&
+      (isDriftingRef.current ||
+        (isDraggingRef.current && !isLensPressRef.current)),
     onCancel: () => {
       isCancelledRef.current = true;
       clickWait.end();
