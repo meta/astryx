@@ -7,7 +7,7 @@
  * more (the header's bottom edge in the row's own coordinates, in dp), the row answers for its own accessibility tree
  * through a node provider of its own: views that end at or above the edge are out, views with a node that cross it are
  * virtual nodes clipped to their part below it, and views below it are in as themselves; an edge at or below the row's
- * bottom leaves the whole row out. It changes nothing on the views inside. While TalkBack's focus is on a row of the
+ * bottom leaves the whole row out. It changes nothing on the views inside. Once TalkBack's focus is on a row of the
  * list, the list's rows only give nodes back (−1 or an edge higher up applies at once); an edge that covers more waits
  * until a finger touches or explores a row. −2 clears at once (the screen is not focused).
  * At −1 (the default) it is a plain View. The screen's list cell renderer sets it while the scroll rests

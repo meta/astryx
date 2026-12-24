@@ -238,6 +238,29 @@ internal class AstryxCoverRowViewTest {
   }
 
   @Test
+  fun aRebuiltTreeKeepsTalkBacksFocusOnTheSameViewAndEndsItWhenTheViewIsNoLongerVirtual() {
+    val r = mountRow()
+    cover(r.row, 150)
+    assertEquals("v0(Post)[v1(Reply)[],Share],Link", tree(r.row))
+    focus(r.row, 1)
+    // Held: an edge higher up applies; Reply still crosses it and keeps its id and the focus.
+    cover(r.row, 120)
+    assertEquals("v0(Post)[v1(Reply)[],Share],Link", tree(r.row))
+    instrumentation.runOnMainSync {
+      val provider = r.row.accessibilityNodeProvider!!
+      val focused = provider.findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY)!!
+      assertEquals("Reply", focused.contentDescription)
+      assertTrue(focused.isAccessibilityFocused)
+    }
+    // Reply now starts at the edge: it is itself again, so the virtual focus ends.
+    cover(r.row, 100)
+    assertEquals("v0(Post)[Reply,Share],Link", tree(r.row))
+    instrumentation.runOnMainSync {
+      assertNull(r.row.accessibilityNodeProvider!!.findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY))
+    }
+  }
+
+  @Test
   fun anUnfocusedScreenClearsAtOnceEvenWhileTalkBackHoldsTheTree() {
     val r = mountRow()
     cover(r.row, 250)

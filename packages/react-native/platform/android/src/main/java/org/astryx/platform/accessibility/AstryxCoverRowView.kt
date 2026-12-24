@@ -60,8 +60,11 @@ public class AstryxCoverRowView(context: ThemedReactContext) : ReactViewGroup(co
 
   /** The covered tree's top level, null while uncovered; empty: the whole row is out. */
   private var tree: List<Entry>? = null
-  private val virtuals = ArrayList<Entry>()
+  private val virtuals = HashMap<Int, Entry>()
   private val virtualParents = HashMap<Int, Int>()
+  /** One virtual id per view for the row's life, so TalkBack's focus stays on its view when the tree is rebuilt. */
+  private val idOf = WeakHashMap<View, Int>()
+  private var nextId = 0
   private var focusedVirtual = INVALID
   private val provider = CoverProvider()
   private val rect = Rect()
@@ -85,7 +88,10 @@ public class AstryxCoverRowView(context: ThemedReactContext) : ReactViewGroup(co
       uncover()
       return
     }
-    if (listState()?.frozen == true && !coversLess(px)) return
+    if (listState()?.frozen == true && !coversLess(px)) {
+      if (Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, "held edge=$px (applied $appliedPx)")
+      return
+    }
     apply()
   }
 
@@ -101,6 +107,7 @@ public class AstryxCoverRowView(context: ThemedReactContext) : ReactViewGroup(co
     }
     overLimit = false
     val built = ArrayList<Entry>()
+    val focusedBefore = virtuals[focusedVirtual]
     virtuals.clear()
     virtualParents.clear()
     if (edge < height) {
@@ -116,7 +123,13 @@ public class AstryxCoverRowView(context: ThemedReactContext) : ReactViewGroup(co
         return
       }
     }
+    if (focusedBefore != null && focusedVirtual !in virtuals) {
+      // The focused view is no longer a virtual node: TalkBack's focus on it ends.
+      sendVirtualEvent(focusedVirtual, AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUS_CLEARED, focusedBefore.view)
+      focusedVirtual = INVALID
+    }
     setTree(built, edge)
+    if (Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, "cover edge=$edge height=$height tree=${describeTree()}")
   }
 
   /** Covers nothing: the row's own children are its accessibility children again. */
@@ -134,7 +147,7 @@ public class AstryxCoverRowView(context: ThemedReactContext) : ReactViewGroup(co
   private fun setTree(next: List<Entry>?, edge: Float) {
     tree = next
     appliedPx = edge
-    if (focusedVirtual != INVALID && focusedVirtual >= virtuals.size) focusedVirtual = INVALID
+    if (focusedVirtual != INVALID && focusedVirtual !in virtuals) focusedVirtual = INVALID
     notifyChanged()
   }
 
@@ -157,7 +170,9 @@ public class AstryxCoverRowView(context: ThemedReactContext) : ReactViewGroup(co
       offsetDescendantRectToMyCoords(view, rect)
       if (rect.bottom <= edge) return
       val important = view.isImportantForAccessibility
-      if (rect.top >= edge || keepsItself(view)) {
+      val keeps = rect.top < edge && keepsItself(view)
+      if (keeps && Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, "keeps ${view.contentDescription ?: view.javaClass.simpleName} as itself")
+      if (rect.top >= edge || keeps) {
         if (important || view !is ViewGroup) out.add(Entry(view, INVALID, emptyList()))
         else children(view, parentVirtual, out)
         return
@@ -166,10 +181,10 @@ public class AstryxCoverRowView(context: ThemedReactContext) : ReactViewGroup(co
         if (view is ViewGroup) children(view, parentVirtual, out)
         return
       }
-      val id = virtuals.size
+      val id = idOf.getOrPut(view) { nextId++ }
       val inner = ArrayList<Entry>()
       val entry = Entry(view, id, inner)
-      virtuals.add(entry)
+      virtuals[id] = entry
       virtualParents[id] = parentVirtual
       if (view is ViewGroup) children(view, id, inner)
       out.add(entry)
@@ -196,11 +211,27 @@ public class AstryxCoverRowView(context: ThemedReactContext) : ReactViewGroup(co
     if (tree == null) super.addChildrenForAccessibility(outChildren)
   }
 
-  /** The edge on screen (px), for a clipped node's bounds. */
-  private fun edgeOnScreen(): Int {
+  /**
+   * Gives a virtual node the view's own bounds, clipped to the part below the edge: on screen, in its parent (this
+   * row) and, from API 34, in the window (TalkBack reads each).
+   */
+  private fun clipBounds(source: AccessibilityNodeInfo, info: AccessibilityNodeInfo) {
     val at = IntArray(2)
+    val bounds = Rect()
     getLocationOnScreen(at)
-    return at[1] + appliedPx.toInt()
+    source.getBoundsInScreen(bounds)
+    bounds.top = maxOf(bounds.top, at[1] + appliedPx.toInt())
+    info.setBoundsInScreen(bounds)
+    @Suppress("DEPRECATION") source.getBoundsInParent(bounds)
+    bounds.top = maxOf(bounds.top, appliedPx.toInt())
+    @Suppress("DEPRECATION") info.setBoundsInParent(bounds)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+      getLocationInWindow(at)
+      source.getBoundsInWindow(bounds)
+      bounds.top = maxOf(bounds.top, at[1] + appliedPx.toInt())
+      info.setBoundsInWindow(bounds)
+    }
+    if (Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, "clip ${source.contentDescription}: ${bounds.toShortString()}")
   }
 
   private fun addEntries(info: AccessibilityNodeInfo, entries: List<Entry>) {
@@ -218,16 +249,13 @@ public class AstryxCoverRowView(context: ThemedReactContext) : ReactViewGroup(co
         addEntries(info, entries)
         return info
       }
-      val entry = virtuals.getOrNull(virtualViewId) ?: return null
+      val entry = virtuals[virtualViewId] ?: return null
       val source = entry.view.createAccessibilityNodeInfo()
       val info = AccessibilityNodeInfo.obtain(this@AstryxCoverRowView, virtualViewId)
       copyNode(source, info)
       val parent = virtualParents[virtualViewId] ?: HOST
       if (parent == HOST) info.setParent(this@AstryxCoverRowView) else info.setParent(this@AstryxCoverRowView, parent)
-      val bounds = Rect()
-      @Suppress("DEPRECATION") source.getBoundsInScreen(bounds)
-      bounds.top = maxOf(bounds.top, edgeOnScreen())
-      @Suppress("DEPRECATION") info.setBoundsInScreen(bounds)
+      clipBounds(source, info)
       info.isVisibleToUser = true
       val focused = focusedVirtual == virtualViewId
       info.isAccessibilityFocused = focused
@@ -240,7 +268,7 @@ public class AstryxCoverRowView(context: ThemedReactContext) : ReactViewGroup(co
 
     override fun performAction(virtualViewId: Int, action: Int, arguments: Bundle?): Boolean {
       if (virtualViewId == HOST_VIEW_ID) return performAccessibilityAction(action, arguments)
-      val entry = virtuals.getOrNull(virtualViewId) ?: return false
+      val entry = virtuals[virtualViewId] ?: return false
       return when (action) {
         AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS -> {
           if (focusedVirtual == virtualViewId) return false
@@ -270,12 +298,12 @@ public class AstryxCoverRowView(context: ThemedReactContext) : ReactViewGroup(co
         }
   }
 
-  private fun sendVirtualEvent(virtualId: Int, type: Int) {
+  private fun sendVirtualEvent(virtualId: Int, type: Int, view: View? = virtuals[virtualId]?.view) {
     if (!accessibilityEnabled()) return
     val event = newEvent(type)
     event.setSource(this, virtualId)
     event.packageName = context.packageName
-    virtuals.getOrNull(virtualId)?.let { event.className = it.view.accessibilityClassName }
+    view?.let { event.className = it.accessibilityClassName }
     parent?.requestSendAccessibilityEvent(this, event)
   }
 

@@ -8,7 +8,7 @@
   swipe from the screen heading skipped the pinned header. While the header is pinned (on Android, once the scroll rests), a row it covers in full, every
   row above it and a section header it pushed off are now out of the accessibility order (the screen scroll props'
   new `CellRendererComponent`). On Android the row it crosses also leaves out its covered parts, and its parts that
-  cross the edge are clipped to what shows; while TalkBack's focus is inside the list, the list adds no cover (it only
+  cross the edge are clipped to what shows; once TalkBack's focus enters the list, the list adds no cover (it only
   gives covered parts back) until a finger touches or explores it. On iOS the row the header crosses stays whole.
   Nothing changes while no header is pinned. A `CellRendererComponent` of your own after the spread wins; one set
   before the spread is now replaced. A plain ScrollView's children are not covered. An app that sets its own `CellRendererComponent` before the spread now
