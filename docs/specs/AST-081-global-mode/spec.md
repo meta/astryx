@@ -18,6 +18,18 @@ affects_consumer_docs: [cli]
 
 # Global mode system spec
 
+<!-- path-applicability:v1 -->
+
+```json
+{
+  "paths": [
+    ".agents/plugins/marketplace.json",
+    ".claude-plugin/marketplace.json",
+    "plugins/astryx/**"
+  ]
+}
+```
+
 <!-- Describe the system, not the project: present tense, what it does. No
 proposals, history, pull requests, or research in the record; see
 docs/contributing/spec-writing.md and report its rubric results in the pull
