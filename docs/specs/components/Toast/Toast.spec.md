@@ -300,7 +300,19 @@ Read from source, with no focused test yet:
 
 ## Decision log
 
-No component-local decision is recorded.
+### DEC-3 — The swipe holds its touch with the one-way touch hold
+
+**Reference:** `component:Toast/DEC-3`
+**Decider:** `cixzhang`, pending
+
+The swipe holds a finger's touch with the gestures module's one-way touch
+hold on its own card (`spec:AST-094` FR19, FR15), not with the gesture host
+and arena, which cost about 24 KB gzip on every page that can show a toast.
+The hold costs about 3 KB and shares the pan's first-move rule and the host's
+rule for when the browser takes a touch. The swipe's own drawing stays in
+Toast, over `architecture:react-component-runtime` INV19's 300 lines.
+
+Rejected: a Toast-only copy of the touch rules; an arena participant.
 
 ## Open questions
 

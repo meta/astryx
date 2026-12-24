@@ -46,6 +46,7 @@ verified_by:
     "packages/core/src/gestures/pageHold.ts",
     "packages/core/src/gestures/touchAction.ts",
     "packages/core/src/gestures/touchActionRule.ts",
+    "packages/core/src/gestures/touchHold.ts",
     "packages/core/src/gestures/types.ts",
     "packages/core/src/gestures/useGestureRecognizer.ts",
     "packages/core/src/gestures/usePressTracker.ts",
@@ -562,6 +563,10 @@ a measured, sourced difference exists.
   on the same event, the innermost element's recognizer MUST win. Watchers
   are exempt from this exclusivity: they recognize alongside a claiming
   winner, which never fails or cancels them (DEC-7).
+  A toast's swipe takes no part in this arbitration: it holds its touch
+  with the gestures module's one-way touch hold on its own card, not through
+  the gesture host. A recognizer an app attaches above the toast stack (with
+  `isTopLayer={false}`) still sees the toast's touch (FR19).
 - **FR16 — Gestures keep the event clock.** Recognizers MUST read time from the
   input events' timestamps. Durations (a long press, the interval between
   taps) MUST be deadlines on that clock, so a blocked main thread delays the
@@ -625,7 +630,9 @@ a measured, sourced difference exists.
   a tap's wobble before cancelling MUST still cancel before a kept move could
   commit the native pan (DEC-29). A toast's swipe MAY cancel its
   touch's moves from a first move toward its dismiss edge (`component:Toast`
-  FR4).
+  FR4). It holds that touch with the gestures module's one-way touch hold,
+  `holdOneWayTouch`, which reads the first move as a one-way pan does and ends the hold when the
+  browser takes the touch, judged as the gesture host judges it (FR20).
   A recognizer that is cancelled while its touch is moving, other than by the
   browser taking that touch (FR20), such as a long press dragged past its
   tolerance after it began, keeps owning that touch until it lifts and MAY
@@ -637,7 +644,7 @@ a measured, sourced difference exists.
   travel, before the browser commits to the scroll; a screen-edge pan on an
   element within its band, which leaves the browser no horizontal scroll,
   decides within 15 px, and one on a wider element within 10 px (FR18). Only an element with a
-  recognizer that must claim mid-gesture registers that blocking listener; an
+  recognizer that must claim mid-gesture, or a toast card's one-way touch hold, registers that blocking listener; an
   element whose recognizers decide only at the lift keeps its `touchmove`
   listener passive, and its `touchend` listener stays cancelable so the
   gesture can cancel the click (FR21). While an element that holds, or sits inside, an element with a recognizer that claims moving touches moves on the compositor (iOS WebKit), the document MAY carry a non-passive `touchmove` listener; it cancels only the moves of a touch a recognizer owns under this rule and comes off when the motion ends. While it is on, a native scroll that starts anywhere on the page waits for a free main thread. Known limit: a native scroll that starts on an element with a
