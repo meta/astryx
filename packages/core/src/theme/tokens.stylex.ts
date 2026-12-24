@@ -265,8 +265,8 @@ export const radiusDefaults = {
   // A distinct token, so a theme can make chat rounder or squarer than its cards.
   '--radius-chat': 'var(--radius-container)',
   '--radius-full': '9999px',
-  // The 8 × 8 px data key of a chart legend or tooltip row. It stays fixed at
-  // every radius multiplier, so the key never turns into a circle.
+  // A chart legend or tooltip key is an 8 × 8 px square. This radius stays
+  // fixed at every multiplier, so the key never turns into a circle.
   '--radius-data-key': '2px',
 } as const;
 
