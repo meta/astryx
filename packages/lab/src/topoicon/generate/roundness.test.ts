@@ -391,6 +391,71 @@ describe('roundness: corners', () => {
     },
   );
 
+  it.each([
+    ['starts to become an arc', [100, 98]],
+    ['is an arc', [91, 89]],
+    ['starts, at a corner that a gap cuts', [76, 73]],
+    ['is an arc, at a corner that a gap cuts', [66, 64]],
+    ['starts to become a softer arc', [102, 100]],
+    ['is a softer arc', [111, 109]],
+  ] as const)('no drawing jumps where a drawn curve %s', (_, range) => {
+    for (const d of DRAWINGS) {
+      expect(largestStep(d, 500, range), d.id).toBeLessThan(0.09);
+    }
+  });
+
+  it.each(['camera', 'lock-open'])(
+    'a corner of %s that the ink ahead stops does not get softer again',
+    name => {
+      const {drawing: features} = drawing('heroicons outline ' + name).prepared;
+      const radiiAt = (percent: number) => [
+        ...cornerRadii(
+          features,
+          resolveRoundnessParams({cornerScale: percent / 100}),
+        ).values(),
+      ];
+      let before = radiiAt(100);
+      for (let percent = 99; percent >= 0; percent--) {
+        const now = radiiAt(percent);
+        now.forEach((r, i) => {
+          expect(r - before[i], `corner ${i} at ${percent}`).toBeLessThan(0.01);
+        });
+        before = now;
+      }
+    },
+  );
+
+  it('redrawn corners are true arcs outside the blend, and cornerBlend 0 turns it off', () => {
+    const d = drawing('lucide outline calendar');
+    const curves = (params: Partial<Record<string, number>>) =>
+      parsedContours(styled(d, params))
+        .flat()
+        .filter(s => s.kind === 'C').length;
+    expect(curves({cornerScale: 0.95})).toBeGreaterThan(0);
+    for (const cornerScale of [0.9, 0.5, 1.1, 1.5]) {
+      expect(curves({cornerScale}), String(cornerScale)).toBe(0);
+    }
+    expect(curves({cornerScale: 0.95, cornerBlend: 0})).toBe(0);
+  });
+
+  it('the stroke width at a corner changes evenly inside the blend', () => {
+    const frame = exactPathsOf('lucide-tests.bin', 'outline').find(
+      x => x.name === 'square',
+    )!.paths;
+    const prepared = prepareRoundness(frame, strokesOf(frame));
+    const widthAt = (cornerScale: number): number => {
+      const [outer, inner] = polygons(
+        applyRoundness(prepared, resolveRoundnessParams({cornerScale})),
+      ).map(loop => Math.min(...loop.map(([x, y]) => x + y)));
+      return (inner - outer) / Math.SQRT2;
+    };
+    const [from, to] = [widthAt(1), widthAt(0.9)];
+    for (let i = 1; i < 10; i++) {
+      const even = from + ((to - from) * i) / 10;
+      expect(Math.abs(widthAt(1 - i / 100) - even)).toBeLessThan(0.03);
+    }
+  });
+
   it('uses the stroke width of the drawing: 1.5 for Heroicons', () => {
     const d = drawing('heroicons outline folder-plus');
     expect(d.prepared.drawing.strokeWidth).toBeCloseTo(1.5, 1);
@@ -534,6 +599,17 @@ describe('roundness: corners that run under another stroke', () => {
 });
 
 describe('roundness: softer corners', () => {
+  it('a corner does not use up a side that ends at a point', () => {
+    for (const name of ['lock', 'video', 'film']) {
+      const d = drawing('lucide outline ' + name);
+      for (const w of [300, 700]) {
+        expect(largestStep(d, w, [175, 135]), `${name} ${w}`).toBeLessThan(
+          0.08,
+        );
+      }
+    }
+  });
+
   const SOFT = [1.1, 1.25, 1.5, 1.75, 2.5, 3];
 
   it.each(SOFT)('%s keeps the arcs of a group around one centre', scale => {
