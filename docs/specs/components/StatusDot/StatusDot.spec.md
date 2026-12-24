@@ -142,8 +142,9 @@ None.
 
 - **PR1 — CSS-only motion.** The pulse is a CSS animation; StatusDot registers
   no listener, observer, or timer of its own. The touch band AR2 requires for
-  a standalone dot with a tooltip is CSS, and reads layout only at a tap on it,
-  by a finger, a pen or a mouse while the band exists.
+  a standalone dot with a tooltip is CSS. It reads the dot's box once when a
+  press on it begins, and reads layout again only at a tap on its band, by a
+  finger, a pen or a mouse while the band exists.
 
 ## Accessibility contract
 

@@ -11,7 +11,8 @@
  *   that choice, for a group that takes its members' presses
  * @position Core-internal hook for the coarse-only 44 px target, whose band
  *   is CSS (internal/touchHitArea.stylex.ts). It reads the pressed control's
- *   box at a press and its neighbours' boxes at a click. It keeps no module
+ *   box at a press and, for a press on the band, that box and its neighbours'
+ *   boxes again at the click. It keeps no module
  *   state, so copies of Core share nothing here.
  *   SYNC: internal/touchHitArea.stylex.ts and touchHitArea.test.tsx.
  */

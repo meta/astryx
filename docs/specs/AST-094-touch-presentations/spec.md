@@ -926,12 +926,13 @@ under a finger, and a mouse follows `module:DropdownMenu/useMenuPress` FR3 and
   only claims empty space. A target marked as a grown hit input, such as a
   switch's, shows its parent's box. While the primary pointer is coarse, when
   a finger's, a pen's or a mouse's press begins, a press check reads the
-  pressed control's own box once. When the control moves between the press
+  pressed control's own box. When the control moves between the press
   and the click and still gets the click, a finger that went down on that box
   keeps the tap for the control. At
   the click, only when the finger landed on the control's band outside its
-  box, the check reads the elements under the finger within the control's
-  container, in one read. Where the finger is on another target's visible box, that target
+  box, the check reads the control's box again and the elements under the
+  finger within the control's container, in one read; a finger that is now on
+  the control's box keeps the tap. Where the finger is on another target's visible box, that target
   takes the tap, as it does without the band. In empty space where bands
   overlap, the target whose box is nearest the finger takes the tap. A target
   that takes a tap this way takes it as a native tap does: it takes the
