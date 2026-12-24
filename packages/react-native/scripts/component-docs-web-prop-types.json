@@ -1633,7 +1633,7 @@
    "hasAutoCorrect": "boolean"
   },
   "Theme": {
-   "theme": "{__adaptationRules?:array<{components?:{[string]:{[string]:{[string]:string|{[string]:string|{[string]:string}}|{[string]:string}}}}, localTokens?:{[string]:str… #3e4dc1aa",
+   "theme": "{__adaptationRules?:array<{components?:{[string]:{[string]:{[string]:string|{[string]:string|{[string]:string}}|{[string]:string}}}}, localTokens?:{[string]:str… #537c7732",
    "mode": "'dark' | 'light' | 'system'",
    "children": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string"
   },
