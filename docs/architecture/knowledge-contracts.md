@@ -608,7 +608,8 @@ the rest:
   It does not see a second component added inside an existing entry, a hook
   exported from a component's own entry, a new page that reuses the name of a
   base page, or a new page in a file git finds renamed from a base file; review
-  checks those.
+  checks those. A renamed docs file that git does not pair with its base file,
+  because most of its lines changed, counts as new.
 
 ## Path applicability
 

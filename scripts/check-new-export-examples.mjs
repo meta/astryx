@@ -24,8 +24,9 @@ const git = (...args) =>
 /**
  * What a commit holds for the check: Core's source files, its `exports` keys,
  * the hook names `hooks/index.ts` exports, and the page names its docs files
- * give: each file's name, and each `name:` followed by the `displayName:` that
- * every docs page entry carries (anatomy parts and props have none).
+ * give: each file's name, and each `name:` whose next line is a `displayName:`
+ * (anatomy parts and props have none; an entry with a line between, such as
+ * HStack's, gives only its file name).
  */
 export function coreAt(ref) {
   const files = git(
@@ -92,7 +93,7 @@ export function renamedSince(base) {
  * New Core components and hooks with no docs page, or whose page shows no
  * example: a hook needs a live one, a component a live or a setup one. A page
  * is new when its docs file is new (not renamed from a base file) and no docs
- * file at the base gives its name, so a moved or renamed page is not new; a component entry `./Name` with its own
+ * file at the base gives its name, so a page whose docs file git finds moved or renamed is not new; a component entry `./Name` with its own
  * `Name/Name.tsx` and a hook `hooks/index.ts` exports are new when the base
  * lacks them.
  */

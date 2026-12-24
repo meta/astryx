@@ -3745,7 +3745,7 @@ jobs:
       # Core component or hook has a docsite example. It writes only the
       # example index and the registries it reads.
       - name: Write the docsite example index
-        if: steps.api-report.outcome == 'success'
+        if: steps.scope.outputs.tooling_only != 'true' && steps.api-report.outcome == 'success'
         continue-on-error: true
         timeout-minutes: 2
         run: |
