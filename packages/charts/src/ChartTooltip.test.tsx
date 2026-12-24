@@ -30,7 +30,8 @@ import {
   useLocale,
   useTranslator,
 } from '@astryxdesign/core';
-import {ChartTooltip, placeCellCard} from './ChartTooltip';
+import {ChartTooltip} from './ChartTooltip';
+import {placeCard} from './cardPlacement';
 import {useCalendarSystem} from '@astryxdesign/core/internal/calendar-system';
 import {
   ChartBarShapeContext,
@@ -1180,7 +1181,14 @@ describe('ChartTooltip cell mode', () => {
       placement: 'auto' | 'left' | 'right' | 'top',
       rtl = false,
       card = {w: 80, h: 40},
-    ) => placeCellCard(b, card.w, card.h, 1000, 800, placement, rtl);
+    ) =>
+      placeCard(
+        b,
+        {width: card.w, height: card.h},
+        {width: 1000, height: 800},
+        placement,
+        {flipBelow: true, mirror: rtl},
+      );
 
     it('starts auto one gap past the box on the inline end', () => {
       expect(place(box, 'auto')).toEqual({x: 208, y: 50});

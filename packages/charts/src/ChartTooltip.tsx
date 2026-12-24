@@ -75,6 +75,7 @@ import {
   readHeatmapCells,
   type CellPick,
 } from './marks/heatmapHook';
+import {placeCard} from './cardPlacement';
 import {
   buildPointIndex,
   collectEligibleDots,
@@ -196,7 +197,6 @@ const styles = stylex.create({
 /** Radius and stroke of the hover-dot highlight, in CSS px. */
 const HOVER_DOT_RADIUS = 4;
 const HOVER_DOT_STROKE = 2;
-const CARD_GAP = 8;
 
 interface PointIndexInputs extends EligibilityContext {
   readonly series: readonly SeriesDef[];
@@ -255,20 +255,6 @@ function sameOverlayStack(
   return a.length === b.length && a.every((canvas, i) => canvas === b[i]);
 }
 
-/**
- * Whether a card that starts at `rightX` fits on the right. The test keeps the
- * clamp's viewport margin. Then the clamp does not move a card that fits into
- * its gap.
- */
-function fitsOnRight(
-  rightX: number,
-  cardWidth: number,
-  viewportWidth: number,
-  margin: number,
-): boolean {
-  return rightX + cardWidth <= viewportWidth - margin;
-}
-
 interface TintBox {
   readonly x: number;
   readonly y: number;
@@ -314,65 +300,6 @@ export function HoverBand(box: TintBox) {
       radius={cornerRadius(undefined, innerRadius, box.width, box.height)}
     />
   );
-}
-
-/** A box in viewport px. */
-interface ViewportBox {
-  readonly left: number;
-  readonly top: number;
-  readonly right: number;
-  readonly bottom: number;
-}
-
-/**
- * Where a cell-mode card goes, beside the hovered cell's paint box. `auto`
- * tries the inline-end side first: right of the box in a left-to-right
- * region, left of it in a right-to-left one, and takes the other side when
- * the card's far edge would pass the viewport margin. The card's top aligns
- * with the box's top, moving up to stay above the bottom margin but never
- * above the top margin. `top` centers the card above the box, or below it
- * when it would start inside the top margin. The horizontal clamp of the
- * grouped card then applies.
- */
-export function placeCellCard(
-  box: ViewportBox,
-  cardWidth: number,
-  cardHeight: number,
-  viewportWidth: number,
-  viewportHeight: number,
-  placement: ChartTooltipPlacement,
-  rightToLeft: boolean,
-): {x: number; y: number} {
-  const margin = CARD_GAP;
-  let x: number;
-  let y: number;
-  if (placement === 'top') {
-    x = (box.left + box.right) / 2 - cardWidth / 2;
-    y = box.top - CARD_GAP - cardHeight;
-    if (y < margin) {
-      y = box.bottom + CARD_GAP;
-    }
-  } else {
-    const rightX = box.right + CARD_GAP;
-    const leftX = box.left - CARD_GAP - cardWidth;
-    if (placement === 'right') {
-      x = rightX;
-    } else if (placement === 'left') {
-      x = leftX;
-    } else if (rightToLeft) {
-      x = leftX >= margin ? leftX : rightX;
-    } else {
-      x = fitsOnRight(rightX, cardWidth, viewportWidth, margin)
-        ? rightX
-        : leftX;
-    }
-    y = Math.max(
-      margin,
-      Math.min(box.top, viewportHeight - margin - cardHeight),
-    );
-  }
-  x = Math.max(margin, Math.min(x, viewportWidth - cardWidth - margin));
-  return {x, y};
 }
 
 /** Default tooltip body — used when `render` is not provided. */
@@ -618,44 +545,21 @@ export function ChartTooltip({
         const clearance = showHoverDots
           ? Math.max(HOVER_DOT_RADIUS + HOVER_DOT_STROKE / 2, target.radius)
           : target.radius;
-        const cardWidth = layerHost.offsetWidth;
-        const cardHeight = layerHost.offsetHeight;
-        const viewportWidth = window.innerWidth;
-        const viewportHeight = window.innerHeight;
-        const rightX = centerX + clearance + CARD_GAP;
-        const leftX = centerX - clearance - CARD_GAP - cardWidth;
-        let x: number;
-        let y = centerY - cardHeight / 2;
-        switch (placement) {
-          case 'left':
-            x = leftX;
-            break;
-          case 'right':
-            x = rightX;
-            break;
-          case 'top':
-            x = centerX - cardWidth / 2;
-            y = centerY - clearance - CARD_GAP - cardHeight;
-            break;
-          case 'auto':
-          default:
-            // Charts do not mirror. The card starts on the right on both page
-            // directions, whatever the y axes' sides or the x domain's order.
-            // It flips left when it would pass the margin the clamp keeps.
-            x = fitsOnRight(rightX, cardWidth, viewportWidth, CARD_GAP)
-              ? rightX
-              : leftX;
-        }
-        x = Math.max(
-          CARD_GAP,
-          Math.min(x, viewportWidth - cardWidth - CARD_GAP),
+        size = {width: layerHost.offsetWidth, height: layerHost.offsetHeight};
+        // A point card does not mirror. It starts on the right on both page
+        // directions, whatever the y axes' sides or the x domain's order.
+        position = placeCard(
+          {
+            left: centerX - clearance,
+            top: centerY - clearance,
+            right: centerX + clearance,
+            bottom: centerY + clearance,
+          },
+          size,
+          {width: window.innerWidth, height: window.innerHeight},
+          placement,
+          {centered: true},
         );
-        y = Math.max(
-          CARD_GAP,
-          Math.min(y, viewportHeight - cardHeight - CARD_GAP),
-        );
-        position = {x, y};
-        size = {width: cardWidth, height: cardHeight};
       }
       pointPlacementRef.current = {
         series: target.series,
@@ -809,14 +713,18 @@ export function ChartTooltip({
         const box = cellModel.paintBox(column, row);
         const left = svgRect.left + margin.left + box.x;
         const top = svgRect.top + margin.top + box.y;
-        const {x, y} = placeCellCard(
+        // A cell card mirrors in a right-to-left region; the x-group and
+        // point cards do not.
+        const {x, y} = placeCard(
           {left, top, right: left + box.width, bottom: top + box.height},
-          layerHost.offsetWidth,
-          layerHost.offsetHeight,
-          window.innerWidth,
-          window.innerHeight,
+          {width: layerHost.offsetWidth, height: layerHost.offsetHeight},
+          {width: window.innerWidth, height: window.innerHeight},
           placement,
-          getComputedStyle(svg.parentElement ?? svg).direction === 'rtl',
+          {
+            flipBelow: true,
+            mirror:
+              getComputedStyle(svg.parentElement ?? svg).direction === 'rtl',
+          },
         );
         cellPlacementStaleRef.current = false;
         setCardPosition(current =>
@@ -838,38 +746,14 @@ export function ChartTooltip({
       const svgRect = svg.getBoundingClientRect();
       const screenX = svgRect.left + margin.left + e.nearest.px;
       const screenY = svgRect.top + margin.top;
-      const cardWidth = layerHost.offsetWidth;
-      const cardHeight = layerHost.offsetHeight;
-      const viewportWidth = window.innerWidth;
-      const viewportHeight = window.innerHeight;
-      const gap = 8;
-
-      let x: number;
-      let y = screenY;
-      switch (placement) {
-        case 'left':
-          x = screenX - cardWidth - gap;
-          break;
-        case 'right':
-          x = screenX + gap;
-          break;
-        case 'top':
-          x = screenX - cardWidth / 2;
-          y = screenY - cardHeight - gap;
-          break;
-        case 'auto':
-        default: {
-          const rightX = screenX + gap;
-          x = fitsOnRight(rightX, cardWidth, viewportWidth, gap)
-            ? rightX
-            : screenX - cardWidth - gap;
-        }
-      }
-
-      // Clamp the card coordinates to the viewport. Oversized custom content
-      // keeps its caller-owned dimensions and may extend past the far edge.
-      x = Math.max(gap, Math.min(x, viewportWidth - cardWidth - gap));
-      y = Math.max(gap, Math.min(y, viewportHeight - cardHeight - gap));
+      // Oversized custom content keeps its caller-owned size and may extend
+      // past the far edge.
+      const {x, y} = placeCard(
+        {left: screenX, top: screenY, right: screenX, bottom: screenY},
+        {width: layerHost.offsetWidth, height: layerHost.offsetHeight},
+        {width: window.innerWidth, height: window.innerHeight},
+        placement,
+      );
 
       setCardPosition(current =>
         current.x === x && current.y === y ? current : {x, y},
