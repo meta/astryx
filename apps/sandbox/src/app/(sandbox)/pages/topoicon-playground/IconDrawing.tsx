@@ -12,6 +12,7 @@
 
 import {memo} from 'react';
 import * as stylex from '@stylexjs/stylex';
+import {dataVars} from '@astryxdesign/core/theme/dataTokens.stylex';
 import {
   colorVars,
   radiusVars,
@@ -43,9 +44,9 @@ const styles = stylex.create({
   },
 });
 
-const SECOND_COLOR = 'var(--color-data-categorical-blue)';
-const OVERLAY_COLOR = 'var(--color-data-categorical-orange)';
-const JUNCTION_COLOR = 'var(--color-data-categorical-pink)';
+const SECOND_COLOR = dataVars['--color-data-categorical-blue'];
+const OVERLAY_COLOR = dataVars['--color-data-categorical-orange'];
+const JUNCTION_COLOR = dataVars['--color-data-categorical-pink'];
 
 function IconPaths({icon, isPixel}: {icon: BuiltIcon; isPixel: boolean}) {
   return (
