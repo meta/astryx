@@ -138,6 +138,26 @@ describe('Tokenizer delimiters', () => {
     expect(input().value).toBe('b c');
   });
 
+  it('leaves a paste with no delimiter to the input, which joins its lines', () => {
+    const onChange = vi.fn();
+    render(<Field delimiters={[' ']} onChange={onChange} />);
+    act(() => paste('red\ngreen'));
+    // The browser inserts the paste, with its line break as a space, and
+    // fires the paste's own input event.
+    act(() => {
+      const field = input();
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        'value',
+      )?.set?.call(field, 'red green');
+      field.dispatchEvent(
+        new InputEvent('input', {bubbles: true, inputType: 'insertFromPaste'}),
+      );
+    });
+    expect(onChange).not.toHaveBeenCalled();
+    expect(input().value).toBe('red green');
+  });
+
   it('makes one token per line of a pasted spreadsheet column', () => {
     const onChange = vi.fn();
     render(<Field delimiters={[',', '\n']} onChange={onChange} />);

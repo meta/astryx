@@ -2208,7 +2208,11 @@ export function Tokenizer<T extends SearchableItem>({
                     onInput={composeEventHandlers(
                       rest.onInput,
                       (event: React.FormEvent<HTMLInputElement>) => {
-                        if (!(event.nativeEvent as InputEvent).isComposing) {
+                        const {inputType, isComposing} =
+                          event.nativeEvent as InputEvent;
+                        // A paste splits in onPaste, from its own text; its
+                        // input event carries text the input has flattened.
+                        if (!isComposing && inputType !== 'insertFromPaste') {
                           splitIntoTokens(
                             event.currentTarget,
                             event.currentTarget.value,
