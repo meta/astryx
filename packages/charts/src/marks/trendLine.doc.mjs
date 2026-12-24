@@ -9,7 +9,7 @@ export default {
   signature:
     'trendLine(dataKey: string, options?: TrendLineOptions): SeriesDef',
   description:
-    'Creates a dashed line that joins the value of each row, with an optional label badge at its last visible point. Use it for a target or a computed trend beside the data series.',
+    'Creates a dashed line that joins the value of each row, with an optional annotation label at its last visible point. Use it for a target or a computed trend beside the data series.',
   params: [
     {
       name: 'dataKey',
@@ -25,7 +25,8 @@ export default {
     {
       name: 'options.color',
       type: 'string',
-      description: 'Stroke and label color.',
+      description:
+        'Stroke color. It does not color the annotation label, which stays secondary text.',
       default: 'the secondary text color',
     },
     {
@@ -50,7 +51,7 @@ export default {
       name: 'options.label',
       type: 'string',
       description:
-        'Text of a badge at the last visible point. The badge is left out when the plot is too small for it.',
+        'Text of an annotation label at the last visible point, in secondary supporting text, on a surface-colored backing where it covers a bar, a dot or a line of a data series. The label is left out when the plot is too small for it.',
     },
   ],
   returns: [

@@ -423,7 +423,7 @@ describe('errorBar', () => {
 });
 
 describe('referenceLine', () => {
-  it('draws a dashed horizontal line across the plot with a label badge', () => {
+  it('draws a dashed horizontal line across the plot with an annotation label', () => {
     const {plot} = renderMarks([
       line('v'),
       referenceLine({y: 5, label: 'Target'}),
@@ -434,7 +434,6 @@ describe('referenceLine', () => {
     expect(dashed).toHaveAttribute('x2', '528'); // full plot width
     expect(dashed.getAttribute('y1')).toBe(dashed.getAttribute('y2'));
     expect(screen.getByText('Target')).toBeInTheDocument();
-    expect(plot.querySelector('rect[rx="3"]')).not.toBeNull(); // badge chip
   });
 
   it('shades a band between y and y2 bounded by two dashed lines', () => {

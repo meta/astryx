@@ -6,7 +6,7 @@
  *        ChartTooltip and its contexts, and the line, dot and trendLine marks;
  *        hand-computed scale math gives the expected path coordinates
  * @output Tests for the trendLine utility mark: its path per data row, gaps,
- *         default and custom styling, the label badge, its y-domain effect,
+ *         default and custom styling, the annotation label, its y-domain effect,
  *         the subtitle as the chart description, and its absence from the
  *         tooltip, legend, palette, data table, accessible name and pointer
  *         candidates
@@ -237,30 +237,43 @@ describe('trendLine styling', () => {
   });
 });
 
+/**
+ * The annotation label box of `text`: its corner from the group's translate(),
+ * and its size from the centered text, which sits at half its width and height.
+ */
+function labelBoxOf(text: Element) {
+  const g = text.closest('g')!;
+  const [, x, y] =
+    /translate\(([-\d.]+),([-\d.]+)\)/.exec(
+      g.getAttribute('transform') ?? '',
+    ) ?? [];
+  return {
+    x: Number(x),
+    y: Number(y),
+    width: 2 * Number(text.getAttribute('x')),
+    height: 2 * Number(text.getAttribute('y')),
+  };
+}
+
 describe('trendLine label', () => {
-  it('draws the label badge near the last drawn point', () => {
+  it('draws the annotation label near the last drawn point', () => {
     const {plot} = renderChart({
       data: NUMERIC,
       xKey: 'x',
       yDomain: [0, 10],
       series: [line('v'), trendLine('t', {label: 'Trend'})],
     });
-    const text = within(plot as HTMLElement).getByText('Trend');
-    const badge = text.closest('g')!;
-    const [, bx, by] =
-      /translate\(([-\d.]+),([-\d.]+)\)/.exec(
-        badge.getAttribute('transform') ?? '',
-      ) ?? [];
-    // The badge ends at the last point's x, kept 2px inside the plot edge,
-    // and sits just above the point.
-    const badgeW = Number(badge.querySelector('rect')!.getAttribute('width'));
-    expect(Number(bx) + badgeW).toBeLessThanOrEqual(px(10));
-    expect(Number(bx) + badgeW).toBeGreaterThanOrEqual(px(10) - 2);
-    expect(Number(by)).toBeLessThan(py(6));
-    expect(Number(by)).toBeGreaterThan(py(6) - 30);
+    const box = labelBoxOf(within(plot as HTMLElement).getByText('Trend'));
+    // 'Trend' is 5 glyphs: 5 × 0.6 × 12px = 36px wide, in a 20px line box.
+    expect(box.width).toBe(36);
+    expect(box.height).toBe(20);
+    // The box ends at the last point's x, kept 2px inside the plot edge,
+    // and sits 4px above the point.
+    expect(box.x + box.width).toBe(px(10) - 2);
+    expect(box.y).toBeCloseTo(py(6) - 4 - 20, 6);
   });
 
-  it('draws no badge when no drawn point is inside the plot', () => {
+  it('draws no label when no drawn point is inside the plot', () => {
     const {plot} = renderChart({
       data: NUMERIC.map(d => ({...d, t: 50})),
       xKey: 'x',
@@ -270,7 +283,7 @@ describe('trendLine label', () => {
     expect(within(plot as HTMLElement).queryByText('Trend')).toBeNull();
   });
 
-  it('moves the badge to the last visible point when the last point is outside the plot', () => {
+  it('moves the label to the last visible point when the last point is outside the plot', () => {
     const {plot} = renderChart({
       data: [
         {x: 0, v: 1, t: 2},
@@ -281,16 +294,11 @@ describe('trendLine label', () => {
       yDomain: [0, 10],
       series: [line('v'), trendLine('t', {label: 'Trend'})],
     });
-    const badge = within(plot as HTMLElement)
-      .getByText('Trend')
-      .closest('g')!;
-    const [, bx] =
-      /translate\(([-\d.]+),/.exec(badge.getAttribute('transform') ?? '') ?? [];
-    const badgeW = Number(badge.querySelector('rect')!.getAttribute('width'));
-    expect(Number(bx) + badgeW).toBeCloseTo(px(5), 1);
+    const box = labelBoxOf(within(plot as HTMLElement).getByText('Trend'));
+    expect(box.x + box.width).toBeCloseTo(px(5), 1);
   });
 
-  it('draws the badge on a line that joins across a missing value', () => {
+  it('draws the label on a line that joins across a missing value', () => {
     const {plot} = renderChart({
       data: [
         {x: 0, v: 1, t: 2},
@@ -301,17 +309,11 @@ describe('trendLine label', () => {
       yDomain: [0, 10],
       series: [line('v'), trendLine('t', {label: 'Trend'})],
     });
-    const badge = within(plot as HTMLElement)
-      .getByText('Trend')
-      .closest('g')!;
-    const [, bx] =
-      /translate\(([-\d.]+),/.exec(badge.getAttribute('transform') ?? '') ?? [];
-    const badgeW = Number(badge.querySelector('rect')!.getAttribute('width'));
-    expect(Number(bx) + badgeW).toBeLessThanOrEqual(px(10));
-    expect(Number(bx) + badgeW).toBeGreaterThanOrEqual(px(10) - 2);
+    const box = labelBoxOf(within(plot as HTMLElement).getByText('Trend'));
+    expect(box.x + box.width).toBe(px(10) - 2);
   });
 
-  it('draws no badge for a line with one finite point', () => {
+  it('draws no label for a line with one finite point', () => {
     const {plot} = renderChart({
       data: [
         {x: 0, v: 1, t: null},
@@ -325,7 +327,7 @@ describe('trendLine label', () => {
     expect(within(plot as HTMLElement).queryByText('Trend')).toBeNull();
   });
 
-  it('draws no badge when the stroke width is 0', () => {
+  it('draws no label when the stroke width is 0', () => {
     const {plot} = renderChart({
       data: NUMERIC,
       xKey: 'x',
@@ -335,7 +337,7 @@ describe('trendLine label', () => {
     expect(within(plot as HTMLElement).queryByText('Trend')).toBeNull();
   });
 
-  it('draws no badge when the plot is too narrow for it', () => {
+  it('draws no label when the plot is too narrow for it', () => {
     const {container} = render(
       <Chart
         data={NUMERIC}
@@ -344,18 +346,18 @@ describe('trendLine label', () => {
         series={[line('v'), trendLine('t', {label: 'A long trend label'})]}
       />,
     );
-    // A 100px chart leaves a 28px plot, narrower than the badge.
+    // A 100px chart leaves a 28px plot, narrower than the label.
     reportWidth(100);
     const plot = container.querySelector('g[clip-path]') as HTMLElement;
     expect(trendPath(plot)).not.toBeNull();
     expect(within(plot).queryByText('A long trend label')).toBeNull();
   });
 
-  it('keeps the badge only when the plot is at least 4px wider than it', () => {
-    // "Trend" is 5 characters: an estimated 5 x 6.5 + 12 = 44.5px badge, which
-    // needs a 2px inset on each side, so a 48.5px plot. The plot is the chart
+  it('keeps the label only when the plot is at least 4px wider than it', () => {
+    // "Trend" is 5 characters: an estimated 5 × 0.6 × 12 = 36px box, which
+    // needs a 2px inset on each side, so a 40px plot. The plot is the chart
     // width minus the 48px left and 24px right margins.
-    const badgeIn = (chartWidth: number) => {
+    const labelWidthIn = (chartWidth: number) => {
       const {container, unmount} = render(
         <Chart
           data={NUMERIC}
@@ -366,21 +368,19 @@ describe('trendLine label', () => {
       );
       reportWidth(chartWidth);
       const plot = container.querySelector('g[clip-path]') as HTMLElement;
-      const rect = within(plot)
-        .queryByText('Trend')
-        ?.closest('g')
-        ?.querySelector('rect');
+      const text = within(plot).queryByText('Trend');
+      const width = text ? labelBoxOf(text).width : null;
       unmount();
-      return rect?.getAttribute('width') ?? null;
+      return width;
     };
-    expect(badgeIn(120.5)).toBe('44.5');
-    expect(badgeIn(120)).toBeNull();
+    expect(labelWidthIn(112)).toBe(36);
+    expect(labelWidthIn(111.5)).toBeNull();
   });
 
-  it('keeps the badge in a plot exactly as tall as it, with no vertical inset', () => {
-    // The badge is 14px tall. The plot is the chart height minus the 24px top
-    // and 32px bottom margins, so a 70px chart gives a 14px plot.
-    const badgeTopIn = (chartHeight: number) => {
+  it('keeps the label in a plot exactly as tall as its line box, with no vertical inset', () => {
+    // The line box is 20px tall. The plot is the chart height minus the 24px
+    // top and 32px bottom margins, so a 76px chart gives a 20px plot.
+    const labelTopIn = (chartHeight: number) => {
       const {container, unmount} = render(
         <Chart
           data={NUMERIC}
@@ -392,26 +392,73 @@ describe('trendLine label', () => {
       );
       reportWidth(600);
       const plot = container.querySelector('g[clip-path]') as HTMLElement;
-      const badge = within(plot).queryByText('Trend')?.closest('g');
-      const top = badge
-        ? /translate\([-\d.]+,([-\d.]+)\)/.exec(
-            badge.getAttribute('transform') ?? '',
-          )?.[1]
-        : undefined;
+      const text = within(plot).queryByText('Trend');
+      const top = text ? labelBoxOf(text).y : null;
       unmount();
-      return top == null ? null : Number(top);
+      return top;
     };
-    expect(badgeTopIn(70)).toBe(0);
-    expect(badgeTopIn(69)).toBeNull();
+    expect(labelTopIn(76)).toBe(0);
+    expect(labelTopIn(75)).toBeNull();
   });
 
-  it('draws no badge without a label', () => {
+  it('draws no annotation label without a label', () => {
     const {plot} = renderChart({
       data: NUMERIC,
       xKey: 'x',
       series: [dot('v'), trendLine('t')],
     });
-    expect(plot.querySelector('rect[rx="3"]')).toBeNull();
+    expect(plot.querySelector('text')).toBeNull();
+  });
+});
+
+describe('trendLine annotation label style and backing', () => {
+  it('draws the annotation label as secondary supporting text whatever the color', () => {
+    const {plot} = renderChart({
+      data: NUMERIC,
+      xKey: 'x',
+      yDomain: [0, 10],
+      series: [dot('v'), trendLine('t', {label: 'Trend', color: '#ff0000'})],
+    });
+    const text = within(plot as HTMLElement).getByText('Trend');
+    expect(getComputedStyle(text).getPropertyValue('fill')).toBe(
+      'var(--color-text-secondary)',
+    );
+    expect(getComputedStyle(text).fontSize).toBe('var(--text-supporting-size)');
+    expect(text).not.toHaveAttribute('fill');
+    expect(trendPath(plot)).toHaveAttribute('stroke', '#ff0000');
+  });
+
+  it('backs the annotation label where it covers a line of a data series', () => {
+    // The trend ends at (528, 146.4): its box spans 490..526 × 122.4..142.4.
+    // The line from (264, 73.2) to (528, 131.76) is at y 123.3..131.3 there.
+    const data = [
+      {x: 0, v: 1, t: 2},
+      {x: 5, v: 7, t: 4},
+      {x: 10, v: 4.6, t: 4},
+    ];
+    const {plot} = renderChart({
+      data,
+      xKey: 'x',
+      yDomain: [0, 10],
+      series: [line('v'), trendLine('t', {label: 'Trend'})],
+    });
+    const text = within(plot as HTMLElement).getByText('Trend');
+    const backing = text.parentElement!.querySelector('rect');
+    expect(backing).not.toBeNull();
+    expect(getComputedStyle(backing!).getPropertyValue('fill')).toBe(
+      'var(--color-background-surface)',
+    );
+  });
+
+  it('draws no backing where the annotation label covers no mark', () => {
+    const {plot} = renderChart({
+      data: NUMERIC,
+      xKey: 'x',
+      yDomain: [0, 10],
+      series: [trendLine('t', {label: 'Trend'})],
+    });
+    const text = within(plot as HTMLElement).getByText('Trend');
+    expect(text.parentElement!.querySelector('rect')).toBeNull();
   });
 });
 

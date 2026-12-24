@@ -62,6 +62,12 @@ import {useChartColors} from './useChartColors';
 import {formatList} from './formatters';
 import {isUtilityMarkType} from './types';
 import {linkHook, type MarkLinks} from './marks/linkHook';
+import {hasAnnotationLabel, withAnnotationScene} from './marks/annotationLabel';
+import {
+  AnnotationLabelProbe,
+  useAnnotationLabelMetrics,
+} from './marks/annotationLabelMetrics';
+import {footprintOf, type Box} from './marks/markFootprint';
 import {formatValueText, type ValueTextContext} from './valueText';
 import {
   addTitleAllowance,
@@ -532,6 +538,23 @@ export function Chart({
     [data, xKey, layout, innerWidth, innerHeight],
   );
 
+  // Reference and trend lines draw their annotation labels in a pass after
+  // every mark, so a label's backing paints over the marks it covers.
+  const {metrics: annotationMetrics, probeRef: annotationProbeRef} =
+    useAnnotationLabelMetrics();
+  const hasAnnotationLabels = series.some(hasAnnotationLabel);
+  const annotationCovers = useMemo(() => {
+    if (!hasAnnotationLabels) {
+      return () => false;
+    }
+    const footprints = series.flatMap(s => {
+      const meets = isUtilityMarkType(s.type) ? undefined : footprintOf(s);
+      const points = s._uid ? layout.resolved.get(s._uid) : undefined;
+      return meets && points ? [{meets, points}] : [];
+    });
+    return (box: Box) => footprints.some(f => f.meets(f.points, box));
+  }, [series, layout, hasAnnotationLabels]);
+
   // ─── Event dispatch ───────────────────────────────────────────────────
   const onPointer = useCallback((handler: (e: ChartPointerEvent) => void) => {
     pointerHandlers.current.add(handler);
@@ -893,16 +916,48 @@ export function Chart({
               if (!resolved) {
                 return null;
               }
+              const ctx = markLinks?.context(s, seriesCtx) ?? seriesCtx;
               return (
                 <g key={s._uid}>
                   {s.render(
                     markLinks?.points(s) ?? resolved,
-                    markLinks?.context(s, seriesCtx) ?? seriesCtx,
+                    hasAnnotationLabel(s)
+                      ? withAnnotationScene(ctx, {
+                          phase: 'marks',
+                          metrics: annotationMetrics,
+                          covers: annotationCovers,
+                        })
+                      : ctx,
                   )}
                 </g>
               );
             })}
+            {hasAnnotationLabels &&
+              series.filter(hasAnnotationLabel).map(s => {
+                const resolved = s._uid
+                  ? layout.resolved.get(s._uid)
+                  : undefined;
+                if (!resolved) {
+                  return null;
+                }
+                const ctx = markLinks?.context(s, seriesCtx) ?? seriesCtx;
+                return (
+                  <g key={`${s._uid}-label`}>
+                    {s.render(
+                      markLinks?.points(s) ?? resolved,
+                      withAnnotationScene(ctx, {
+                        phase: 'labels',
+                        metrics: annotationMetrics,
+                        covers: annotationCovers,
+                      }),
+                    )}
+                  </g>
+                );
+              })}
           </g>
+          {hasAnnotationLabels && (
+            <AnnotationLabelProbe probeRef={annotationProbeRef} />
+          )}
 
           {/* 3. Axes, then the axis titles in their room outside the inset */}
           {axes}

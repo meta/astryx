@@ -2,31 +2,46 @@
 
 /**
  * @file marks/referenceLine.tsx
- * @output Horizontal or vertical reference line/band annotation. Labels are
- *   clamped to stay fully inside the plot (which is clipped) for both
- *   orientations, and a value with no position renders nothing. A number
+ * @output Horizontal or vertical reference line/band annotation. Annotation
+ *   labels are clamped to stay fully inside the plot (which is clipped) for
+ *   both orientations, and a value with no position renders nothing. A number
  *   places on a numeric x axis; a string names a category on a categorical
  *   one, and an x range covers its categories whole.
  */
 
 import {warnOnce} from '@astryxdesign/core/utils';
+import {dataVars} from '@astryxdesign/core/theme/dataTokens.stylex';
 import type {ChartScale, SeriesDef} from '../types';
 import {isBandScale} from '../utils';
 import {withDomainHint, type DomainHint} from '../domainHint';
-import {AnnotationLabel, BADGE_H, clamp, labelWidth} from './annotationLabel';
+import {
+  AnnotationLabel,
+  annotationLabelWidth,
+  annotationSceneOf,
+  clamp,
+  withAnnotationLabel,
+} from './annotationLabel';
+import type {Box} from './markFootprint';
 
 // Bundlers replace this value at build time, so production drops the warning
 // text. The declaration lets a product without Node's types type-check it.
 declare const process: {readonly env: {readonly NODE_ENV?: string}};
 
 interface ReferenceLineStyle {
-  /** Line/band color */
+  /**
+   * Line, edge and band color. Default: the data neutral color. It does not
+   * color the annotation label.
+   */
   color?: string;
   /** Stroke width (for lines) */
   strokeWidth?: number;
   /** Dash pattern */
   strokeDasharray?: string;
-  /** Text label */
+  /**
+   * Text of the annotation label, in secondary supporting text. Where it
+   * covers a bar, a dot or a line of a data series, it draws on a
+   * surface-colored backing.
+   */
   label?: string;
   /**
    * Label position: along the line for a horizontal reference; the bottom
@@ -128,14 +143,12 @@ function xExtent(
  * ```
  */
 export function referenceLine(options: ReferenceLineOptions): SeriesDef {
-  const color = options.color ?? 'var(--color-border-emphasized)';
+  const color = options.color ?? dataVars['--color-data-neutral'];
   const strokeWidth = options.strokeWidth ?? 1;
   const strokeDasharray = options.strokeDasharray ?? '6 3';
   const label = options.label;
   const labelPosition = options.labelPosition ?? 'end';
   const bandOpacity = options.bandOpacity ?? 0.1;
-
-  const textW = labelWidth(label);
 
   const def: SeriesDef = {
     type: 'referenceLine',
@@ -150,8 +163,46 @@ export function referenceLine(options: ReferenceLineOptions): SeriesDef {
 
     render(_resolved, ctx) {
       const {width, height, xScale, yScale} = ctx;
-      // Keep the badge fully inside the (clipped) plot on both axes.
-      const bxMax = width - textW - 2;
+      const {drawLines, drawLabels, metrics, covers} = annotationSceneOf(ctx);
+      const labelW = annotationLabelWidth(label, metrics);
+      const lineBox = metrics.lineBox;
+      const gap = metrics.gap;
+      const drawLabel = (box: Box | null) =>
+        drawLabels &&
+        label &&
+        box && <AnnotationLabel box={box} text={label} backed={covers(box)} />;
+      const vline = (x: number, box: Box | null, key = 0) => {
+        // A labelled line stops short of its label, so the dash never crosses
+        // the text.
+        let y1 = 0;
+        let y2 = height;
+        if (box && x >= box.x && x <= box.x + box.width) {
+          if (labelPosition === 'end') {
+            y1 = Math.min(height, box.y + box.height + gap);
+          } else {
+            y2 = Math.max(0, box.y - gap);
+          }
+        }
+        return (
+          <line
+            key={key}
+            x1={x}
+            x2={x}
+            y1={y1}
+            y2={y2}
+            stroke={color}
+            strokeWidth={strokeWidth}
+            strokeDasharray={strokeDasharray}
+          />
+        );
+      };
+      // A vertical reference's label sits at the top (`end`) or the bottom
+      // (`start`) of the plot.
+      const verticalLabelTop = clamp(
+        labelPosition === 'end' ? 0 : height - lineBox,
+        0,
+        Math.max(0, height - lineBox),
+      );
 
       // Horizontal reference line or band
       if (options.y != null) {
@@ -165,18 +216,24 @@ export function referenceLine(options: ReferenceLineOptions): SeriesDef {
         // The y scale's domain holds every counted reference value on an
         // automatic axis, so this test only removes values outside a fixed one.
         const yBounds = domainBounds(yScale.domain());
-        const desiredBx = labelPosition === 'end' ? bxMax : 2;
-        const bx = clamp(desiredBx, 2, bxMax);
-        const labelTopY = clamp(py - BADGE_H / 2, 0, height - BADGE_H);
-        const badge = label && (
-          <AnnotationLabel
-            x={bx}
-            topY={labelTopY}
-            width={textW}
-            color={color}
-            text={label}
-          />
-        );
+        // The label sits a gap above its line, or a gap below it where the
+        // room above is less than its line box.
+        const labelBox: Box | null = label
+          ? {
+              x: clamp(
+                labelPosition === 'end' ? width - labelW : 0,
+                0,
+                Math.max(0, width - labelW),
+              ),
+              y: clamp(
+                py - gap < lineBox ? py + gap : py - gap - lineBox,
+                0,
+                Math.max(0, height - lineBox),
+              ),
+              width: labelW,
+              height: lineBox,
+            }
+          : null;
         const yLine = (y: number, key = 0) => (
           <line
             key={key}
@@ -208,16 +265,18 @@ export function referenceLine(options: ReferenceLineOptions): SeriesDef {
           );
           return (
             <g>
-              <rect
-                x={0}
-                y={top}
-                width={width}
-                height={bottom - top}
-                fill={color}
-                opacity={bandOpacity}
-              />
-              {edges.map((v, i) => yLine(yScale(v), i))}
-              {badge}
+              {drawLines && (
+                <rect
+                  x={0}
+                  y={top}
+                  width={width}
+                  height={bottom - top}
+                  fill={color}
+                  opacity={bandOpacity}
+                />
+              )}
+              {drawLines && edges.map((v, i) => yLine(yScale(v), i))}
+              {drawLabel(labelBox)}
             </g>
           );
         }
@@ -227,8 +286,8 @@ export function referenceLine(options: ReferenceLineOptions): SeriesDef {
         }
         return (
           <g>
-            {yLine(py)}
-            {badge}
+            {drawLines && yLine(py)}
+            {drawLabel(labelBox)}
           </g>
         );
       }
@@ -241,6 +300,7 @@ export function referenceLine(options: ReferenceLineOptions): SeriesDef {
         const to = options.x2 != null ? xExtent(options.x2, xScale) : null;
         if (
           process.env.NODE_ENV !== 'production' &&
+          drawLines &&
           options.x2 != null &&
           to == null
         ) {
@@ -253,11 +313,6 @@ export function referenceLine(options: ReferenceLineOptions): SeriesDef {
             options.x2,
           );
         }
-        const labelTopY = clamp(
-          labelPosition === 'end' ? 4 : height - BADGE_H - 4,
-          0,
-          height - BADGE_H,
-        );
         let start: number;
         let end: number;
         let edges: number[];
@@ -293,71 +348,53 @@ export function referenceLine(options: ReferenceLineOptions): SeriesDef {
             return null;
           }
           edges = edges.filter(e => e >= 0 && e <= width);
-          // The badge needs its width plus a 2px inset on each side, and its
-          // full height; when the plot is smaller, the range draws no badge.
-          const badgeFits = bxMax >= 2 && height >= BADGE_H;
-          const bx = clamp(
-            (visibleStart + visibleEnd) / 2 - textW / 2,
-            2,
-            bxMax,
-          );
+          // The label needs its width plus a 2px inset on each side, and its
+          // line box; when the plot is smaller, the range draws no label.
+          const labelFits = width >= labelW + 4 && height >= lineBox;
+          const labelBox: Box | null =
+            label && labelFits
+              ? {
+                  x: clamp(
+                    (visibleStart + visibleEnd) / 2 - labelW / 2,
+                    2,
+                    width - labelW - 2,
+                  ),
+                  y: verticalLabelTop,
+                  width: labelW,
+                  height: lineBox,
+                }
+              : null;
           return (
             <g>
-              <rect
-                x={visibleStart}
-                y={0}
-                width={visibleEnd - visibleStart}
-                height={height}
-                fill={color}
-                opacity={bandOpacity}
-              />
-              {edges.map((edge, i) => (
-                <line
-                  key={i}
-                  x1={edge}
-                  x2={edge}
-                  y1={0}
-                  y2={height}
-                  stroke={color}
-                  strokeWidth={strokeWidth}
-                  strokeDasharray={strokeDasharray}
-                />
-              ))}
-              {label && badgeFits && (
-                <AnnotationLabel
-                  x={bx}
-                  topY={labelTopY}
-                  width={textW}
-                  color={color}
-                  text={label}
+              {drawLines && (
+                <rect
+                  x={visibleStart}
+                  y={0}
+                  width={visibleEnd - visibleStart}
+                  height={height}
+                  fill={color}
+                  opacity={bandOpacity}
                 />
               )}
+              {drawLines && edges.map((edge, i) => vline(edge, labelBox, i))}
+              {drawLabel(labelBox)}
             </g>
           );
         }
 
         const px = (start + end) / 2;
-        const bx = clamp(px - textW / 2, 2, bxMax);
+        const labelBox: Box | null = label
+          ? {
+              x: clamp(px - labelW / 2, 0, Math.max(0, width - labelW)),
+              y: verticalLabelTop,
+              width: labelW,
+              height: lineBox,
+            }
+          : null;
         return (
           <g>
-            <line
-              x1={px}
-              x2={px}
-              y1={0}
-              y2={height}
-              stroke={color}
-              strokeWidth={strokeWidth}
-              strokeDasharray={strokeDasharray}
-            />
-            {label && (
-              <AnnotationLabel
-                x={bx}
-                topY={labelTopY}
-                width={textW}
-                color={color}
-                text={label}
-              />
-            )}
+            {drawLines && vline(px, labelBox)}
+            {drawLabel(labelBox)}
           </g>
         );
       }
@@ -365,5 +402,8 @@ export function referenceLine(options: ReferenceLineOptions): SeriesDef {
       return null;
     },
   };
-  return withDomainHint(def, domainHintFor(options));
+  return withAnnotationLabel(
+    withDomainHint(def, domainHintFor(options)),
+    label,
+  );
 }

@@ -16,7 +16,9 @@ import {
   linePath,
   resolveLinePoints,
   type CurveType,
+  linePieces,
 } from './linePath';
+import {lineFootprint, withFootprint} from './markFootprint';
 
 export type {CurveType};
 
@@ -94,5 +96,10 @@ export function line(dataKey: string, options: LineOptions = {}): SeriesDef {
     },
   };
 
-  return seriesDef;
+  return withFootprint(
+    seriesDef,
+    lineFootprint(strokeWidth, dots ? dotRadius : 0, points =>
+      linePieces(points, curve),
+    ),
+  );
 }
