@@ -24,7 +24,7 @@ The most encouraging part of these six months hasn't simply been adoption. It's 
 
 ![GitHub metrics: 37,241 stars, 2,813 forks, 183 contributors, 10,032 commits, 68 published releases](/blog/astryx-in-6-months/astryx-six-months-github.png)
 
-As of today, the [Astryx repository](https://github.com/meta/astryx) has reached **37,241 stars**, making it the **second most-starred repository in the github.com/meta organization**. It also spent **four days at #1 on GitHub Trending**. The repository has **2,813 forks, 183 contributors, 10,032 commits, and 68 published releases**.
+As of today, the [Astryx repository](https://github.com/meta/astryx) has reached **37,241 stars**, making it the **second most-starred repository in the github.com/meta organization**. It also spent **four days at #1 on GitHub Trending**, and hit **#1 on GitHub Trending the week of Nov 9** ([@trending_repos](https://x.com/trending_repos/status/2122300773203923448)). The repository has **2,813 forks, 183 contributors, 10,032 commits, and 68 published releases**.
 
 ![Website metrics: 860K visitors to astryx.atmeta.com](/blog/astryx-in-6-months/astryx-six-months-website.png)
 
