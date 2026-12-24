@@ -198,10 +198,14 @@ These requirements apply to the text fields of `DateInput` and
   that names a date the locale's numeric order does not have, still commits on
   Enter or blur when it is a known form: an ISO date, or, with a four-digit year
   or no year, an English month name with a day or a numeric day and month in the
-  other order. `13/5/2026` in `en-US` commits 13 May 2026. A time after a
-  Gregorian date is ignored: the date is the one written, no zone moves it, and
-  it commits on Enter or blur. The field never uses the runtime's `Date`
-  parsing. Otherwise FR11 applies. A one-digit year is not a date.
+  other order. `13/5/2026` in `en-US` commits 13 May 2026. When a
+  Gregorian date that ends in a number is followed by a time in digits and
+  colons, such as `10:30` or `10:30:00 AM`, the time is ignored, with any UTC or
+  GMT offset or US zone abbreviation such as `EST`: the date is the one written,
+  no zone moves it, and it commits on Enter or blur. Text with another time
+  form, such as `22.30` or `um 22:30`, or with a time after a date that ends in
+  a word, such as `2026年11月9日 22:30`, is not a date. The field never uses the
+  runtime's `Date` parsing. Otherwise FR11 applies. A one-digit year is not a date.
 - **FR10 — Years are years of the calendar.** A typed year is a year of the
   active calendar, never a converted Gregorian year: `2026` in a Buddhist field
   is Buddhist year 2026. The format hint and the committed text show the era
